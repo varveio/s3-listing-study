@@ -62,6 +62,7 @@ from __future__ import annotations
 
 import hashlib
 import itertools
+import json
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -420,8 +421,11 @@ class FrozenRelease:
 
     release: str
     tag: str
-    plans: Mapping[str, str]
-    """Repo-relative plan path -> sha256 of its bytes, which its rows cite."""
+    plans: Mapping[str, str | None]
+    """Repo-relative plan path -> the ``plan_sha256`` the published rows cite for
+    it (``None`` where no published row cites one). Taken from the committed
+    rows, not the checkout's plan files, so editing a plan file cannot redefine
+    what is frozen."""
 
 
 @cache
@@ -440,12 +444,16 @@ def frozen_releases() -> Mapping[str, FrozenRelease]:
             raise PlanError(f"release spec {spec_path} is not readable YAML: {exc}") from None
         if not isinstance(spec, dict) or not spec.get("frozen_at_tag"):
             continue
-        plans = {
-            plan_path: hashlib.sha256((repo / plan_path).read_bytes()).hexdigest()
-            for plan_path in sorted({str(value) for value in (spec.get("plans") or {}).values()})
-            if (repo / plan_path).is_file()
-        }
         release = str(spec.get("release_id"))
+        plans: dict[str, str | None] = {
+            str(value): None for value in (spec.get("plans") or {}).values()
+        }
+        published = repo / "results" / release / "attempts.jsonl"
+        if published.is_file():
+            for line in published.read_text(encoding="utf-8").splitlines():
+                source = json.loads(line).get("source") or {} if line.strip() else {}
+                if source.get("plan_path") and source.get("plan_sha256"):
+                    plans[str(source["plan_path"])] = str(source["plan_sha256"])
         frozen[release] = FrozenRelease(release, str(spec["frozen_at_tag"]), plans)
     return MappingProxyType(frozen)
 
@@ -472,7 +480,7 @@ def frozen_binding(path: Path, raw: bytes | None = None) -> FrozenBinding | None
     digest = hashlib.sha256(path.read_bytes() if raw is None else raw).hexdigest()
     resolved = path.resolve()
     for frozen in frozen_releases().values():
-        for plan_path, plan_digest in frozen.plans.items():
+        for plan_path, plan_digest in sorted(frozen.plans.items()):
             if plan_digest == digest or (repo / plan_path).resolve() == resolved:
                 return FrozenBinding(frozen.release, frozen.tag, plan_path)
     return None

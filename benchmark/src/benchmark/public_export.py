@@ -424,7 +424,7 @@ def load_release_spec(path: Path) -> ReleaseSpec:
         )
     return ReleaseSpec(
         path=path,
-        release_id=str(document["release_id"]),
+        release_id=canonical_release_id(document.get("release_id"), path),
         title=str(document["title"]),
         status=str(document["status"]),
         claim_ceiling={str(k): v for k, v in ceiling.items()},
@@ -439,6 +439,33 @@ def load_release_spec(path: Path) -> ReleaseSpec:
         disclosures=disclosures,
         frozen_at_tag=(str(document["frozen_at_tag"]) if document.get("frozen_at_tag") else None),
     )
+
+
+RELEASE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+def canonical_release_id(value: object, where: Path) -> str:
+    """A release id is one path component, so the directory it names is itself.
+
+    ``./<id>`` or ``a/../<id>`` would name a frozen release's directory under
+    another spelling and slip past a freeze looked up by id.
+    """
+    if not isinstance(value, str) or RELEASE_ID.fullmatch(value) is None or ".." in value:
+        raise ExportError(
+            f"release spec {where} release_id {value!r} is not one canonical path component"
+        )
+    return value
+
+
+def refuse_frozen_directory(directory: Path, action: str) -> None:
+    """Refuse a write whose resolved destination is named like a frozen release."""
+    name = directory.resolve().name
+    frozen = bench.frozen_releases().get(name)
+    if frozen is not None:
+        raise ExportError(
+            f"{directory} resolves to the frozen release {name} (tag {frozen.tag}); "
+            f"{action} it from a checkout of that tag"
+        )
 
 
 def refuse_frozen(release_id: str, spec: ReleaseSpec | None, action: str) -> None:
@@ -470,7 +497,9 @@ def refuse_other_implementations(db_rows: Sequence[sqlite3.Row]) -> None:
     for row in db_rows:
         tool = str(row["tool"])
         try:
-            capsule = contract.implementation(tool, row["tool_slice_sha256"])
+            capsule = contract.row_implementation(
+                tool, row["tool_slice_sha256"], str(row["case_id"]), row["case_inputs"]
+            )
         except contract.LineageError:
             unknown.append(str(row["attempt_id"]))
             continue
@@ -478,8 +507,8 @@ def refuse_other_implementations(db_rows: Sequence[sqlite3.Row]) -> None:
             historical.setdefault(capsule, []).append(str(row["attempt_id"]))
     if unknown:
         raise ExportError(
-            f"{len(unknown)} row(s) of a reused tool id carry a tool slice on no record, so "
-            f"which implementation ran them is unknown: {_first(unknown)}"
+            f"{len(unknown)} row(s) carry a tool slice on no record for a reused tool id, or "
+            f"one their own case inputs contradict: {_first(unknown)}"
         )
     for capsule, attempts in sorted(historical.items()):
         record = contract.RETIRED_CAPSULES[capsule.split("/")[1]]
@@ -1581,7 +1610,9 @@ by hand for that.
 
 def render_release(release: Release, output_root: Path, *, chart_spec: Path | None) -> list[Path]:
     """Write every file of the release, then seal it with its own checksums."""
-    directory = output_root / release.spec.release_id
+    directory = output_root / canonical_release_id(release.spec.release_id, release.spec.path)
+    refuse_frozen(release.spec.release_id, release.spec, "export")
+    refuse_frozen_directory(directory, "export")
     directory.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
 

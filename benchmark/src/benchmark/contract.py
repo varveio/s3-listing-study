@@ -85,10 +85,6 @@ class RetiredCapsule:
     """Every ``tool_slice_sha256`` a row of this implementation carries. The
     slice is on every ledger row and every published row, including rows that
     report no version, and it changes with any change to what ran."""
-    successor_slices: frozenset[str] = frozenset()
-    """Verified slices of the implementation now at ``tools/<tool>/`` beyond the
-    one its registered build computes: earlier builds of the current
-    implementation whose rows a release may still carry."""
 
 
 RETIRED_CAPSULES: Mapping[str, RetiredCapsule] = MappingProxyType(
@@ -150,9 +146,11 @@ def implementation(tool: str, tool_slice: str | None) -> str:
 
     A tool id no retired capsule reuses is its own directory. For a reused id
     the row's tool slice decides, positively: a retired capsule's recorded
-    slice, or the current implementation's (its registered build's, or one in
-    ``successor_slices``). Any other slice is refused rather than guessed, so a
-    build nobody recorded, of either implementation, cannot pass as current.
+    slice, or exactly the slice the current registered build computes. Any
+    other slice is refused rather than guessed, so a build nobody recorded, of
+    either implementation, cannot pass as current. Rows of an earlier build of
+    the current implementation are therefore refused too; admitting them needs
+    an explicit, reviewed lineage record, not a looser rule here.
     """
     reusing = [(name, record) for name, record in RETIRED_CAPSULES.items() if record.tool == tool]
     if not reusing:
@@ -160,16 +158,40 @@ def implementation(tool: str, tool_slice: str | None) -> str:
     for name, record in reusing:
         if tool_slice in record.tool_slices:
             return f"tools/{name}/"
-    if tool_slice is not None and (
-        tool_slice == registered_tool_slice(tool)
-        or any(tool_slice in record.successor_slices for _, record in reusing)
-    ):
+    if tool_slice is not None and tool_slice == registered_tool_slice(tool):
         return f"tools/{tool}/"
     raise LineageError(
         f"{tool} tool slice {str(tool_slice)[:12]} is neither a recorded slice of the retired "
-        f"implementation at tools/{reusing[0][0]}/ nor the current one's (the registered "
-        "build's, or benchmark.contract.RETIRED_CAPSULES successor_slices)"
+        f"implementation at tools/{reusing[0][0]}/ nor the current registered build's"
     )
+
+
+def row_implementation(
+    tool: str, tool_slice: str | None, case_id: str, case_inputs: str | None
+) -> str:
+    """:func:`implementation`, after checking the row agrees with its own identity.
+
+    A ledger row stores the canonical document its case id was hashed from
+    (``case_inputs``), and that document names the tool slice. Where it does, the
+    row's slice column must be the one in it and the case id must be its hash,
+    or the row is refused before anything dispatches on it. This catches honest
+    mismatches (a row copied between ledgers, a column rewritten by a migration);
+    it is not a defence against a ledger edited by hand (``identity.md``).
+    """
+    from benchmark.identity import CASE_HASH_V2  # identity imports this module
+
+    try:
+        document = json.loads(case_inputs) if case_inputs else None
+    except json.JSONDecodeError:
+        document = None
+    if isinstance(document, dict) and "tool_slice_sha256" in document:
+        digest = hashlib.sha256(CASE_HASH_V2 + str(case_inputs).encode()).hexdigest()[:12]
+        if document["tool_slice_sha256"] != tool_slice or case_id != f"{tool}.{digest}":
+            raise LineageError(
+                f"{case_id}: the row's tool slice or case id disagrees with the case inputs "
+                "it was hashed from"
+            )
+    return implementation(tool, tool_slice)
 
 
 # The authenticated stratum's credential travels as ONE Batch secretVariable

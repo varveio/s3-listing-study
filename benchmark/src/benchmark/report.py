@@ -118,9 +118,9 @@ def stratum_for(row: sqlite3.Row, adapter_root: str) -> tuple[str, str]:
     unresolvable before any adapter is consulted, under any adapter root.
     """
     try:
-        if contract.implementation(row["tool"], row["tool_slice_sha256"]) != (
-            f"tools/{row['tool']}/"
-        ):
+        if contract.row_implementation(
+            row["tool"], row["tool_slice_sha256"], row["case_id"], row["case_inputs"]
+        ) != (f"tools/{row['tool']}/"):
             return "-", "-"
     except contract.LineageError:
         return "-", "-"
@@ -334,6 +334,10 @@ def rate_lines(rows: list[dict[str, Any]]) -> list[str]:
     """
     cases: dict[str, list[dict[str, Any]]] = {}
     for row in rows:
+        # An unclassified row (another implementation's, or an undeclared mode)
+        # is no more a rate data point than it is a timing.
+        if row.get("product") == "-":
+            continue
         if is_publishable_measurement(row) and row["statistic"] == "rate":
             cases.setdefault(row["case_id"], []).append(row)
     lines = []

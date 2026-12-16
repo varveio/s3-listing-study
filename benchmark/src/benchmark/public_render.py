@@ -419,10 +419,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
         release_id = json.loads((args.release_dir / "manifest.json").read_text())["release_id"]
-        frozen = bench.frozen_releases().get(str(release_id))
+        frozen = bench.frozen_releases().get(str(release_id)) or bench.frozen_releases().get(
+            args.release_dir.resolve().name
+        )
         if frozen is not None:
             raise RenderError(
-                f"release {release_id} is frozen at tag {frozen.tag}; redraw it from a "
+                f"release {frozen.release} is frozen at tag {frozen.tag}; redraw it from a "
                 "checkout of that tag"
             )
         rows = [

@@ -201,9 +201,11 @@ def _implementation(row: sqlite3.Row) -> str:
     receipt for a retired implementation's attempt would read as the current one.
     """
     try:
-        return contract.implementation(str(row["tool"]), row["tool_slice_sha256"])
+        return contract.row_implementation(
+            str(row["tool"]), row["tool_slice_sha256"], str(row["case_id"]), row["case_inputs"]
+        )
     except contract.LineageError:
-        return "unknown (tool slice on no record)"
+        return "unknown (tool slice on no record, or contradicted by its case inputs)"
 
 
 def render_markdown(document: Mapping[str, Any]) -> str:

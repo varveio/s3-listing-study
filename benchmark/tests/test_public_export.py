@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
-import dataclasses
+import hashlib
 import json
 import re
 import sqlite3
-from collections.abc import Iterable
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 import benchmark.contract as contract
+import benchmark.identity as identity
 import benchmark.ledger as ledger
 import benchmark.public_export as public_export
 import benchmark.public_render as public_render
@@ -393,16 +394,13 @@ def build(con: sqlite3.Connection, root: str, body: str = SPEC) -> public_export
 
 
 def reuse(
-    monkeypatch: pytest.MonkeyPatch, *, retired: set[str], successor: Iterable[str] = ()
+    monkeypatch: pytest.MonkeyPatch, *, retired: set[str], current: str | None = None
 ) -> None:
-    """Make `alpha` a reused id: a retired `alpha-old` capsule with these slices."""
-    record_ = contract.RetiredCapsule(
-        tool="alpha",
-        release=FROZEN,
-        tool_slices=frozenset(retired),
-        successor_slices=frozenset(successor),
-    )
+    """Make `alpha` a reused id: a retired `alpha-old` capsule with these slices,
+    and `current` the slice its registered build computes."""
+    record_ = contract.RetiredCapsule(tool="alpha", release=FROZEN, tool_slices=frozenset(retired))
     monkeypatch.setattr(contract, "RETIRED_CAPSULES", {"alpha-old": record_})
+    monkeypatch.setattr(contract, "registered_tool_slice", lambda tool: current)
 
 
 def test_a_frozen_release_is_not_exported_resealed_or_redrawn_here(tmp_path: Path) -> None:
@@ -461,9 +459,17 @@ def test_a_reused_tool_id_is_routed_by_tool_slice_and_unknown_slices_fail_closed
     with pytest.raises(public_export.ExportError, match="on no record"):
         build(con, root)
 
-    reuse(monkeypatch, retired={"f" * 64}, successor={"a" * 64})
+    reuse(monkeypatch, retired={"f" * 64}, current="a" * 64)
     release = build(con, root)
     assert release.subjects["alpha"]["capsule_path"] == "tools/alpha/"
+
+    # A row whose slice column disagrees with the case inputs it was hashed from
+    # is refused before any adapter, whatever the slice says.
+    inputs = identity.case_inputs_document({"e": 1}, {"mode": "text-full"}, "9" * 64, "b" * 64)
+    con.execute("UPDATE attempts SET case_inputs = ?", (inputs,))
+    con.commit()
+    with pytest.raises(public_export.ExportError, match="contradict"):
+        build(con, root)
 
 
 def test_the_published_swath_rows_resolve_to_the_retired_capsule_by_slice() -> None:
@@ -500,13 +506,10 @@ def test_chart_selection_does_not_cross_implementations(
     chart = {"id": "c", "select": {"pick": "best-successful-wall-per-tool"}}
     with pytest.raises(public_render.RenderError, match="neither a recorded slice"):
         public_render.select(chart, [go], {})
-    record_ = contract.RETIRED_CAPSULES["swath-java"]
-    monkeypatch.setattr(
-        contract,
-        "RETIRED_CAPSULES",
-        {"swath-java": dataclasses.replace(record_, successor_slices=frozenset({"e" * 64}))},
-    )
+    monkeypatch.setattr(contract, "registered_tool_slice", lambda tool: "e" * 64)
     assert public_render.select(chart, [go], {}) == [go]
+    # A homogeneous historical selection is accepted: one implementation.
+    assert public_render.select(chart, [java], {}) == [java]
     with pytest.raises(public_render.RenderError, match="more than one implementation"):
         public_render.select(chart, [java, go], {})
     explicit = {"id": "c", "select": {"attempt_ids": ["swath.java.s1", "swath.go.s1"]}}
@@ -555,3 +558,127 @@ def test_verify_does_not_normalize_another_implementations_row(tmp_path: Path) -
     assert prepared is None
     assert gap is not None and gap["reason"] == "identity"
     assert "tools/swath-java/" in str(gap["detail"])
+
+
+def test_a_row_agrees_with_its_case_inputs_or_is_refused() -> None:
+    env, config, tool_slice, platform = {"e": 1}, {"mode": "m"}, "a" * 64, "b" * 64
+    inputs = identity.case_inputs_document(env, config, tool_slice, platform)
+    case = identity.case_id("rclone", env, config, tool_slice, platform)
+    assert contract.row_implementation("rclone", tool_slice, case, inputs) == "tools/rclone/"
+    with pytest.raises(contract.LineageError):
+        contract.row_implementation("rclone", "c" * 64, case, inputs)
+    with pytest.raises(contract.LineageError):
+        contract.row_implementation("rclone", tool_slice, "rclone.000000000000", inputs)
+    # Rows that store no slice in their inputs (fixtures) are judged on the slice alone.
+    assert contract.row_implementation("rclone", tool_slice, case, '{"case": 1}') == "tools/rclone/"
+
+
+def test_a_release_id_must_be_one_component_and_no_write_lands_in_a_frozen_directory(
+    tmp_path: Path,
+) -> None:
+    body = SPEC.replace("release_id: test-release", f"release_id: ./{FROZEN}")
+    with pytest.raises(public_export.ExportError, match="one canonical path component"):
+        public_export.load_release_spec(spec_at(tmp_path, body))
+    # A destination that resolves to a frozen release's name is refused before writing.
+    frozen_dir = tmp_path / "out" / FROZEN
+    frozen_dir.mkdir(parents=True)
+    (tmp_path / "out" / "test-release").symlink_to(frozen_dir)
+    with pytest.raises(public_export.ExportError, match=f"frozen release {FROZEN}"):
+        export(tmp_path, tmp_path / "out")
+    assert list(frozen_dir.iterdir()) == []
+
+
+def test_verify_keeps_another_implementations_rate_attempt_out_of_the_rate(
+    tmp_path: Path,
+) -> None:
+    subject = verify.Subject(
+        attempt_id="swath.java.s1",
+        case_id="swath.java",
+        tool="swath",
+        mode="recursive-tsv",
+        purpose="measurement",
+        statistic="rate",
+        state="SUCCEEDED",
+        target_bucket="b",
+        target_prefix="",
+        result_prefix=str(tmp_path / "nowhere"),
+        config={},
+        replay=None,
+        result_binding={},
+        tool_slice_sha256="not-a-slice",
+    )
+    prepared, gaps, rates = verify._triage(
+        [subject], adapter_root="/nonexistent", work_dir=tmp_path
+    )
+    assert prepared == [] and rates == []
+    assert [gap["reason"] for gap in gaps] == ["identity"]
+    row = {"product": "-", "statistic": "rate", "purpose": "measurement", "case_id": "x"}
+    assert report.rate_lines([row]) == []
+
+
+def test_the_launch_preflight_refuses_a_stale_build_of_a_reused_tool(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Before anything renders or journals, so no other tool's attempt goes out first."""
+    from benchmark import campaign
+    from tests.test_campaign import image_set_document
+
+    reused = contract.RetiredCapsule(tool="aws-cli", release="r", tool_slices=frozenset())
+    monkeypatch.setattr(campaign, "RETIRED_CAPSULES", {"aws-cli-old": reused})
+    document = image_set_document()
+    entry = document["tools"]["aws-cli"]  # type: ignore[index]
+    registered = SimpleNamespace(
+        tool_build_sha256=entry["tool_build_sha256"],
+        adapter_bundle_sha256=entry["adapter_bundle_sha256"],
+    )
+    monkeypatch.setattr(campaign, "load_registered_selection", lambda _root, _tool: registered)
+    monkeypatch.setattr(campaign, "registered_tool_slice", lambda _tool: entry["tool_slice_sha256"])
+    path = tmp_path / "images.json"
+    path.write_text(json.dumps(document))
+    campaign.load_image_set(path, {"aws-cli", "rclone"})
+    for field in ("tool_slice_sha256", "tool_build_sha256", "adapter_bundle_sha256"):
+        stale = json.loads(json.dumps(document))
+        stale["tools"]["aws-cli"][field] = "0" * 64
+        path.write_text(json.dumps(stale))
+        with pytest.raises(ledger.CampaignError, match=field):
+            campaign.load_image_set(path, {"aws-cli", "rclone"})
+    # A plan that does not run the tool is not held to it.
+    campaign.load_image_set(path, {"rclone"})
+
+
+def test_frozen_plan_digests_come_from_the_published_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An edited plan file cannot redefine what is frozen."""
+    import benchmark.plan as bench
+
+    plans = tmp_path / "benchmark" / "plans"
+    (tmp_path / "benchmark" / "publication").mkdir(parents=True)
+    (plans / "campaigns").mkdir(parents=True)
+    (tmp_path / "results" / "r1").mkdir(parents=True)
+    published = b"spec_version: 2\n# the bytes the rows cite\n"
+    (plans / "campaigns" / "b.yaml").write_bytes(b"spec_version: 2\n# edited since\n")
+    (tmp_path / "benchmark" / "publication" / "r1.yaml").write_text(
+        "release_id: r1\nfrozen_at_tag: release/r1\nplans:\n  g: benchmark/plans/campaigns/b.yaml\n"
+    )
+    row = {
+        "source": {
+            "plan_path": "benchmark/plans/campaigns/b.yaml",
+            "plan_sha256": hashlib.sha256(published).hexdigest(),
+        }
+    }
+    (tmp_path / "results" / "r1" / "attempts.jsonl").write_text(json.dumps(row) + "\n")
+    monkeypatch.setattr(bench, "bench_dir", lambda: plans)
+    bench.frozen_releases.cache_clear()
+    try:
+        copy = tmp_path / "copy.yaml"
+        copy.write_bytes(published)
+        assert bench.frozen_binding(copy) == bench.FrozenBinding(
+            "r1", "release/r1", "benchmark/plans/campaigns/b.yaml"
+        )
+        copy.write_bytes((plans / "campaigns" / "b.yaml").read_bytes())
+        assert bench.frozen_binding(copy) is None
+        # The bound path itself stays refused, whatever its bytes now are.
+        assert bench.frozen_binding(plans / "campaigns" / "b.yaml") is not None
+    finally:
+        bench.frozen_releases.cache_clear()
