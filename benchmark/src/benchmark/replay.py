@@ -25,6 +25,11 @@ HOST_EVIDENCE_VERSION = 1
 # configuration, read-only.
 HOST_CGROUP_MOUNT = "/run/s3ls-host-cgroup"
 HOST_CGROUP_VOLUME = f"--volume=/sys/fs/cgroup:{HOST_CGROUP_MOUNT}:ro"
+# Rendered on the subject runnable together with the bind: the worker's
+# signal to collect host evidence. The worker reads it from its own
+# environment; the tool's environment is built from scratch
+# (measure.subject_env) and never carries it.
+HOST_EVIDENCE_ENV = "S3LS_REPLAY_HOST_EVIDENCE"
 REPLAY_ENDPOINT_PORT = 19090
 REPLAY_METRICS_PORT = 19192
 REPLAY_ENDPOINT_URL = f"http://127.0.0.1:{REPLAY_ENDPOINT_PORT}"

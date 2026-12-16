@@ -629,6 +629,11 @@ def render_batch_job(
             task_spec["environment"] = credential
         else:
             subject_runnable["environment"] = credential
+    if replay is not None and options.replay_host_cgroup_mount:
+        # The worker's signal, rendered with the bind and frozen with it.
+        subject_runnable.setdefault("environment", {})["variables"] = {
+            replay_contract.HOST_EVIDENCE_ENV: "1"
+        }
     policy: dict[str, Any] = {
         "machineType": attempt.machine_type,
         "provisioningModel": options.provisioning,

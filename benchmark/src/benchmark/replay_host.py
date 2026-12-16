@@ -2,8 +2,9 @@
 
 Everything here is evidence, never a gate, and it is built so it cannot reach
 the grading path. It runs only for an attempt rendered with the host cgroup
-mount (:func:`enabled`; ``campaign.py submit --replay-host-cgroup-mount``),
-so every other replay attempt runs exactly as before. It runs on its own
+mount and its worker-only signal (:func:`enabled`; ``campaign.py submit
+--replay-host-cgroup-mount``); any other replay attempt does nothing new. It
+runs on its own
 thread (:class:`HostCollector`), never on the CPU sampler in
 :mod:`benchmark.replay_runtime`; it keeps its own record and its own
 ``errors``, never ``replay_evidence.errors``; nothing waits for it before the
@@ -33,6 +34,7 @@ from benchmark import procs
 from benchmark.contract import canonical_json
 from benchmark.replay import (
     HOST_CGROUP_MOUNT,
+    HOST_EVIDENCE_ENV,
     HOST_EVIDENCE_VERSION,
     ReplayAllocation,
     allocation_cpu_sets,
@@ -58,35 +60,47 @@ view, which in Docker's private cgroup namespace shows only its own container.""
 MOUNTINFO = Path("/proc/self/mountinfo")
 
 
-def enabled(mountinfo: Path | None = None, mount: str = HOST_CGROUP_MOUNT) -> bool:
+def enabled(environ: Mapping[str, str] | None = None) -> bool:
     """Whether this attempt collects host evidence at all. Never raises.
 
-    Only when the provider rendered the host cgroup mount: the operator's one
-    opt-in (``--replay-host-cgroup-mount``, frozen in the request) switches the
-    mount and the collector together, and by default there is no collector at
-    all. The signal is the mount itself, read from this process's mount table:
-    a ``cgroup2`` filesystem mounted at ``mount``. A directory that merely
-    exists there, or a mount of any other filesystem, is not it. The decision
-    sits on the measurement path, so anything that goes wrong while reading it
-    leaves collection off and the worker carries on.
+    The operator's one opt-in (``--replay-host-cgroup-mount``) renders the
+    host cgroup bind and, beside it on the subject runnable, the worker-only
+    variable ``HOST_EVIDENCE_ENV``; both are frozen in the request. This reads
+    only that variable from the worker's own environment: a default attempt
+    does nothing new at all (no file read, no thread). Whether the mount is
+    really there is checked later, on the collector's own thread
+    (:func:`mount_status`), off the measurement path.
     """
     try:
-        table = MOUNTINFO if mountinfo is None else mountinfo
-        for line in table.read_text().splitlines():
-            # proc(5): "<id> <parent> <dev> <root> <mount point> <options> ...
-            # - <fstype> <source> <super options>".
-            mounted, separator, filesystem = line.partition(" - ")
-            fields = mounted.split()
-            if (
-                separator
-                and len(fields) >= 5
-                and fields[4] == mount
-                and filesystem.split()[:1] == ["cgroup2"]
-            ):
-                return True
-        return False
+        source = os.environ if environ is None else environ
+        return source.get(HOST_EVIDENCE_ENV) == "1"
     except Exception:
         return False
+
+
+def mount_status(mountinfo: Path | None = None, mount: str = HOST_CGROUP_MOUNT) -> str:
+    """What is mounted at ``mount`` in this process's mount table. Never raises.
+
+    ``cgroup2`` for the provider's bind; ``other`` for any other filesystem;
+    ``absent`` when nothing is mounted there (a directory that merely exists is
+    not a mount); ``unreadable`` when the table could not be read. The table is
+    parsed as bytes on its literal ASCII separators (proc(5): one line per
+    mount, fields split by single spaces, ``-`` before the filesystem type), so
+    a mount point that only looks like ``mount`` under Unicode whitespace never
+    matches.
+    """
+    try:
+        table = (MOUNTINFO if mountinfo is None else mountinfo).read_bytes()
+    except Exception:
+        return "unreadable"
+    wanted = mount.encode()
+    for line in table.split(b"\n"):
+        fields = line.split(b" ")
+        if len(fields) < 7 or fields[4] != wanted or b"-" not in fields[6:]:
+            continue
+        dash = fields.index(b"-", 6)
+        return "cgroup2" if fields[dash + 1 : dash + 2] == [b"cgroup2"] else "other"
+    return "absent"
 
 
 def parse_cpulist(text: str) -> frozenset[int]:
@@ -519,7 +533,9 @@ class HostCollector:
         limits: Callable[[], ServerLimits],
         *,
         probe_factory: Callable[[ServerLimits], HostProbe] = HostProbe.start,
+        mount_check: Callable[[], str] | None = None,
     ) -> None:
+        self._mount_check = mount_check
         # Resolved on the collector's thread, so even a bad allocation lands
         # in this record rather than in the worker.
         self._limits = limits
@@ -597,6 +613,18 @@ class HostCollector:
         return observation
 
     def _run(self) -> None:
+        # The opt-in's mount, verified here on this thread, off the measurement
+        # path. Without it there is nothing to collect: say so and stop.
+        mounted = (self._mount_check or mount_status)()
+
+        def activation(record: dict[str, object]) -> None:
+            record["activation"] = {"signal": True, "mount": mounted}
+            if mounted != "cgroup2":
+                record["discovery"] = {"state": "mount_unavailable", "seconds": None}
+                self._incomplete(record, f"host cgroup mount is {mounted}; nothing collected")
+
+        if not self._update(activation) or mounted != "cgroup2":
+            return
         try:
             probe = self._probe_factory(self._limits())
             described = probe.describe()

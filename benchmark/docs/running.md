@@ -86,8 +86,9 @@ tool enforces for you; a missing item surfaces as a provider error mid-campaign.
    carries one extra mount: the host's cgroup tree, read-only, at
    `/run/s3ls-host-cgroup`, so the worker can read the server container's
    memory, which the subject's private cgroup namespace hides. The same flag
-   switches on the worker's host evidence collection; without it no collector
-   runs. The subject's
+   renders `S3LS_REPLAY_HOST_EVIDENCE=1` on the subject runnable, the worker's
+   signal to collect host evidence (the tool's environment never carries it);
+   without the flag no collector runs. The subject's
    own `/sys/fs/cgroup`, limits, argv and environment are unchanged; the mount
    lets the tool under test read the host's cgroup hierarchy and resource
    configuration and change nothing

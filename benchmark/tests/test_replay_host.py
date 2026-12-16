@@ -334,7 +334,11 @@ def test_a_failing_or_stalled_host_reading_costs_only_its_own_record(
             raise PermissionError("injected discovery failure")
         return probe
 
-    collector = replay_host.HostCollector(lambda: LIMITS, probe_factory=factory).start()  # type: ignore[arg-type]
+    collector = replay_host.HostCollector(
+        lambda: LIMITS,
+        probe_factory=factory,  # type: ignore[arg-type]
+        mount_check=lambda: "cgroup2",
+    ).start()
     time.sleep(0.05)
     collector.mark_launch()
     time.sleep(0.05)
@@ -394,6 +398,7 @@ def test_a_late_first_reading_feeds_maxima_and_the_peak_but_no_interval_total() 
     collector = replay_host.HostCollector(
         lambda: LIMITS,
         probe_factory=lambda _limits: probe,  # type: ignore[arg-type,return-value]
+        mount_check=lambda: "cgroup2",
     )
     stop_signal.append(collector._stop)
     collector.start()
@@ -436,40 +441,66 @@ def test_a_failed_limit_read_publishes_a_code_not_a_path(tmp_path: Path) -> None
     assert str(tmp_path) not in published and "a" * 64 not in published
 
 
-MOUNT_LINE = (
-    "385 376 0:30 /../.. /run/s3ls-host-cgroup ro,nosuid,nodev,noexec,relatime - {fs} {fs} rw\n"
-)
-ROOT_LINE = "376 300 0:40 / / rw,relatime - overlay overlay rw\n"
+class _Denied:
+    """A mount table whose read is refused, whoever runs the test (root included)."""
+
+    def read_bytes(self) -> bytes:
+        raise PermissionError("injected denial")
+
+
+def _table(mount: str, filesystem: str) -> bytes:
+    """Mount-table lines as Docker writes them for the rendered bind (captured in a container)."""
+    return (
+        b"376 300 0:40 / / rw,relatime - overlay overlay rw\n"
+        + f"385 376 0:30 /../.. {mount} ro,nosuid,nodev,noexec,relatime - "
+        f"{filesystem} {filesystem} rw\n".encode()
+    )
+
+
+def test_only_the_worker_signal_switches_collection_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert replay_host.enabled({}) is False
+    assert replay_host.enabled({replay.HOST_EVIDENCE_ENV: "1"}) is True
+    assert replay_host.enabled({replay.HOST_EVIDENCE_ENV: "0"}) is False
+    monkeypatch.delenv(replay.HOST_EVIDENCE_ENV, raising=False)
+    assert replay_host.enabled() is False
 
 
 @pytest.mark.parametrize(
-    ("table", "expected"),
+    ("mounted_at", "filesystem", "expected"),
     [
-        # The line Docker writes for the rendered bind (captured in a container).
-        (ROOT_LINE + MOUNT_LINE.format(fs="cgroup2"), True),
-        # No mount there, even if an ordinary directory exists at the path.
-        (ROOT_LINE, False),
-        # Something else mounted at the path is not the provider's signal.
-        (ROOT_LINE + MOUNT_LINE.format(fs="ext4"), False),
+        ("{mount}", "cgroup2", "cgroup2"),
+        ("{mount}", "ext4", "other"),
+        # Only the literal path counts: a name that looks like it under
+        # Unicode whitespace is another mount point.
+        ("{mount}\u00a0", "cgroup2", "absent"),
+        ("{mount}\u2003x", "cgroup2", "absent"),
+        ("/elsewhere", "cgroup2", "absent"),
     ],
 )
-def test_collection_is_on_only_for_the_rendered_cgroup2_mount(
-    tmp_path: Path, table: str, expected: bool
+def test_the_mount_check_reads_the_table_not_the_filesystem(
+    tmp_path: Path, mounted_at: str, filesystem: str, expected: str
 ) -> None:
-    (tmp_path / "run" / "s3ls-host-cgroup").mkdir(parents=True)
+    # The path exists as an ordinary directory, so an existence check would
+    # pass where only the mount table should decide.
+    mount = tmp_path / "host-cgroup"
+    mount.mkdir()
     mountinfo = tmp_path / "mountinfo"
-    mountinfo.write_text(table)
-    assert replay_host.enabled(mountinfo) is expected
+    mountinfo.write_bytes(_table(mounted_at.format(mount=mount), filesystem))
+    assert replay_host.mount_status(mountinfo, mount=str(mount)) == expected
+    assert replay_host.mount_status(_Denied(), mount=str(mount)) == "unreadable"  # type: ignore[arg-type]
 
 
-def test_an_activation_check_that_fails_leaves_collection_off(tmp_path: Path) -> None:
-    unreadable = tmp_path / "mountinfo"
-    unreadable.write_text(ROOT_LINE + MOUNT_LINE.format(fs="cgroup2"))
-    unreadable.chmod(0)
-
-    class Exploding:
-        def read_text(self) -> str:
-            raise RuntimeError("injected")
-
-    assert replay_host.enabled(unreadable) is False
-    assert replay_host.enabled(Exploding()) is False  # type: ignore[arg-type]
+def test_a_signal_without_the_mount_records_that_and_collects_nothing() -> None:
+    probe_calls: list[object] = []
+    collector = replay_host.HostCollector(
+        lambda: LIMITS,
+        probe_factory=lambda limits: probe_calls.append(limits),  # type: ignore[arg-type,return-value]
+        mount_check=lambda: "absent",
+    ).start()
+    collector.mark_launch()
+    record = collector.finish(1.0)
+    assert record["activation"] == {"signal": True, "mount": "absent"}
+    assert probe_calls == [] and record["start"] is None and record["samples"] == []
+    incomplete = record["incomplete"]
+    assert isinstance(incomplete, list)
+    assert any("host cgroup mount is absent" in str(item) for item in incomplete)

@@ -748,6 +748,8 @@ def _fake_replay_worker(
     events: list[str],
     compiled: list[dict[str, object]],
     times: dict[str, float] | None = None,
+    subject_envs: list[dict[str, str]] | None = None,
+    subject_seconds: float = 0.03,
 ) -> None:
     """A replay worker whose server, CPU counters and upload are stand-ins.
 
@@ -758,7 +760,8 @@ def _fake_replay_worker(
 
     def compile_subject(*_args: object, **kwargs: object) -> tuple[tuple[str, ...], dict[str, str]]:
         compiled.append(kwargs)
-        return (sys.executable, "-c", "import time; time.sleep(.03); print('one')"), {}
+        sleep = f"import time; time.sleep({subject_seconds}); print('one')"
+        return (sys.executable, "-c", sleep), {}
 
     monkeypatch.setattr(adapters, "compile_command", compile_subject)
 
@@ -825,6 +828,8 @@ def _fake_replay_worker(
     ) -> dict[str, object]:
         events.append("timer")
         times.setdefault("timer", time.monotonic())
+        if subject_envs is not None:
+            subject_envs.append(dict(env))
         return real_run_tool(
             argv,
             attempt_dir,
@@ -872,28 +877,68 @@ def test_replay_readiness_precedes_timer_and_metrics_persist(
     assert verify.result_semantic_errors(result) == []
 
 
-def test_an_activation_check_that_fails_still_grades_and_publishes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+GO_GOLDEN = Path(__file__).parent / "golden" / "go-replay-v0.6.0-metrics.json"
+
+
+@pytest.mark.parametrize("activation", ["off", "denied", "stalled"])
+def test_host_activation_never_holds_the_worker_or_reaches_the_tool(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, activation: str
 ) -> None:
-    """Deciding whether to collect host evidence sits on the measurement path:
-    a mount table that cannot be read leaves collection off, and the attempt
-    is graded and published as if host evidence did not exist."""
+    """With the signal set, the mount check runs on the collector's thread: a
+    denied or stalled mount table delays neither readiness, sampling, launch
+    nor publication, and the grade over the golden v0.6.0 scrape stays
+    TIMING_VALID. Without the signal nothing new happens at all. The signal
+    is the worker's only: the tool's environment never carries it."""
+    golden = json.loads(GO_GOLDEN.read_text())
+    times: dict[str, float] = {}
+    subject_envs: list[dict[str, str]] = []
+    _fake_replay_worker(monkeypatch, [], [], times, subject_envs, subject_seconds=0.15)
 
-    class Denied:
-        def read_text(self) -> str:
-            raise PermissionError("injected denial")
+    def scrape(
+        _evidence: dict[str, object], phase: str, *, elapsed_s: float | None = None
+    ) -> dict[str, object]:
+        times.setdefault(phase, time.monotonic())
+        observation = dict(golden["after" if phase == "sample" else phase])
+        if elapsed_s is not None:
+            observation["elapsed_s"] = elapsed_s
+        return observation
 
-    monkeypatch.setattr(replay_host, "MOUNTINFO", Denied())
-    _fake_replay_worker(monkeypatch, [], [])
+    monkeypatch.setattr(replay_runtime, "scrape_metrics", scrape)
+    gate = threading.Event()
+
+    class Table:
+        def read_bytes(self) -> bytes:
+            if activation == "denied":
+                raise PermissionError("injected denial")
+            gate.wait(10)
+            return b""
+
+    monkeypatch.setattr(replay_host, "MOUNTINFO", Table())
+    if activation != "off":
+        monkeypatch.setenv(replay.HOST_EVIDENCE_ENV, "1")
     argv = basic_worker_argv(tmp_path, replay=True)
     argv[argv.index("--purpose") + 1] = "diagnostic"
-    assert measure.main(argv) == 0
+    try:
+        assert measure.main(argv) == 0
+    finally:
+        gate.set()
+
     result = json.loads((tmp_path / "attempt/result.json").read_text())
     evidence = result["replay_evidence"]
-    assert "host" not in evidence and evidence["errors"] == []
-    assert evidence["after"] is not None and result["worker_exit_code"] == 0
+    assert evidence["errors"] == [] and evidence["after"] is not None
+    assert len(evidence["resource_samples"]) >= 5
     config = replay.parse_document(replay_document())
     assert replay.replay_refusals(config, evidence, purpose="diagnostic") == ()
+    assert replay.replay_timing_assessment(config, evidence)["state"] == replay.TIMING_VALID
+    assert times["timer"] - times["before"] < 0.5
+    assert all(replay.HOST_EVIDENCE_ENV not in env for env in subject_envs) and subject_envs
+    if activation == "off":
+        assert "host" not in evidence
+    else:
+        host = evidence["host"]
+        assert host["start"] is None and host["incomplete"]
+        if activation == "denied":
+            assert host["activation"] == {"signal": True, "mount": "unreadable"}
 
 
 @pytest.mark.parametrize(
@@ -924,7 +969,8 @@ def test_host_collection_faults_leave_the_graded_evidence_as_without_it(
     baseline, baseline_launch = run(tmp_path / "baseline")
     assert "host" not in baseline
     # The opt-in, as the mount in the subject container switches it on.
-    monkeypatch.setattr(replay_host, "enabled", lambda: True)
+    monkeypatch.setenv(replay.HOST_EVIDENCE_ENV, "1")
+    monkeypatch.setattr(replay_host, "mount_status", lambda: "cgroup2")
 
     gate = threading.Event()
 

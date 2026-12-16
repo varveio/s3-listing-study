@@ -64,11 +64,17 @@ written, and server memory. This is evidence, not a gate.
 
 *When it runs.* Only for an attempt launched with
 `campaign.py submit --replay-host-cgroup-mount` (off by default): the one
-opt-in switches the host cgroup mount below and this collection together. The
-worker reads the signal from its own mount table, a `cgroup2` filesystem
-mounted at `/run/s3ls-host-cgroup` (an ordinary directory there does not
-count), and anything that goes wrong while reading it leaves collection off.
-By default there is no collector at all: no thread and no host record.
+opt-in switches the host cgroup mount below and this collection together. With
+the bind, the driver renders one variable on the subject runnable,
+`S3LS_REPLAY_HOST_EVIDENCE=1`, frozen in the request like the bind (a retry
+keeps both, and neither enters case identity). The worker reads only that
+variable from its own environment to decide; the tool's environment is built
+from a fixed base and never carries it. By default the variable is absent and
+there is nothing new at all: no file read, no thread, no host record. With
+it, the collector's own thread first checks its mount table for a `cgroup2`
+filesystem at `/run/s3ls-host-cgroup` (an ordinary directory there does not
+count); if the mount is absent, another filesystem or unreadable, the record
+says which and collects nothing.
 
 *When it reads.* Collection starts on its own thread when the worker begins
 the replay phase, before the readiness wait. There is no discovery barrier: at

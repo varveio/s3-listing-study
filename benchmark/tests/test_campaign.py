@@ -23,7 +23,17 @@ import pytest
 from google.api_core.exceptions import AlreadyExists, BadRequest, GoogleAPIError, NotFound
 from google.cloud import batch_v1
 
-from benchmark import adapters, batch_client, campaign, gcs, identity, ledger, measure, report
+from benchmark import (
+    adapters,
+    batch_client,
+    campaign,
+    gcs,
+    identity,
+    ledger,
+    measure,
+    replay,
+    report,
+)
 from benchmark import plan as bench
 from benchmark.contract import (
     CREDENTIAL_ENV_VAR,
@@ -2149,6 +2159,13 @@ def test_the_host_cgroup_mount_is_opt_in_and_a_retry_keeps_the_launch_choice(
         stage, initializer, server, subject = request["taskGroups"][0]["taskSpec"]["runnables"]
         mounted = "--volume=/sys/fs/cgroup:/run/s3ls-host-cgroup:ro"
         assert (mounted in subject["container"]["options"]) is choice
+        # The worker's signal rides with the bind, on the subject runnable only.
+        variables = subject.get("environment", {}).get("variables", {})
+        assert variables == ({replay.HOST_EVIDENCE_ENV: "1"} if choice else {})
+        assert all(
+            replay.HOST_EVIDENCE_ENV not in json.dumps(runnable)
+            for runnable in (stage, initializer, server)
+        )
         assert gcp_batch.request_host_cgroup_mount(request) is choice
         assert all(
             "/sys/fs/cgroup" not in runnable["container"].get("options", "")
