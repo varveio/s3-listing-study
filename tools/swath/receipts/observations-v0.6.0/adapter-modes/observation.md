@@ -37,11 +37,19 @@ not stored. So this endpoint cannot hold a key that is not UTF-8 or one over
 
 ## What ran
 
+From the repository root, inside its uv environment (`populate.py` with
+boto3 1.40.76; `observe.py` resolves the adapter as `tools/swath/adapter` from
+the working directory):
+
 ```sh
-python populate.py http://127.0.0.1:4566 swath-adapter-fixture keys.jsonl
-python observe.py s3study-swath-v0.6.0-install:local http://127.0.0.1:4566 \
-  swath-adapter-fixture keys.jsonl OUT
+python tools/swath/receipts/observations-v0.6.0/adapter-modes/populate.py \
+  http://127.0.0.1:4566 swath-adapter-fixture KEYS.jsonl
+python tools/swath/receipts/observations-v0.6.0/adapter-modes/observe.py \
+  s3study-swath-v0.6.0-install:local http://127.0.0.1:4566 swath-adapter-fixture \
+  KEYS.jsonl OUT
 ```
+
+The committed [`keys.jsonl`](keys.jsonl) is the KEYS file that run wrote.
 
 [`observe.py`](observe.py), per mode: compiles argv and environment with
 `benchmark.adapters.compile_command` (sink `/sink`, region `us-east-1`,
@@ -124,3 +132,12 @@ is always `.000000`) and it reports checksum columns AWS may not. The
 unsigned path is the only one run; nothing here exercises signing, the replay
 server, throttling, spilling, a memory-limited container, scale, or real-S3
 behaviour.
+
+## Reproduced
+
+Re-run once from the repository root by
+[`../reproduce.py`](../reproduce.py) with a fresh repopulation: the key list it
+wrote is byte-identical to [`keys.jsonl`](keys.jsonl), the image resolved to
+the ID above, and each mode's argv, environment, exit code, row counts and
+report outcome equal [`summary.json`](summary.json)'s —
+[`../reproduced-2026-12-16.json`](../reproduced-2026-12-16.json).
