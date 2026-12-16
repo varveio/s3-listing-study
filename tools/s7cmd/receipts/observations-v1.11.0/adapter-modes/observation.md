@@ -64,3 +64,27 @@ Notes:
 - First rows of four outputs are kept as samples: [`tsv.sample.txt`](tsv.sample.txt),
   [`json.sample.jsonl`](json.sample.jsonl), [`all-versions.sample.txt`](all-versions.sample.txt),
   [`shallow-tsv.sample.txt`](shallow-tsv.sample.txt).
+
+## Clarification (added 2026-12-16, after independent review)
+
+The text above is kept as first written. Two of its sentences say more than the record shows:
+that `adapter/normalize.py` reads each listing mode's output "with the same key set", and "Every
+recursive listing mode normalized to 2,549 rows". What the table records is three outcome groups:
+
+- seven recursive listing modes — `recursive-tsv`, `recursive-tsv-nosort`, `recursive-aligned`,
+  `recursive-json`, `recursive-one`, `recursive-one-nosort`, `all-versions` — normalized to 2,549
+  rows and one key-set digest (`e71289eb3c4e0dc0…`);
+- `max-depth` (which passes `-r`) and `shallow-tsv` normalized to the same six common prefixes
+  (`3b3428112df8b1f1…`);
+- `bucket-list` is a capability probe: it exited 1 on the anonymous `307` and was not normalized.
+
+No peak memory was recorded for any of these runs; it is unavailable, not zero.
+
+After the normalizer gained its framing and escape checks (field counts, `PRE`/`DELETE`/object
+layouts, aligned separators, refusal of s7cmd's `\xNN` escape in text keys), every mode was run
+once more on the same image, prefix and container settings, also on 2026-12-16. Every mode's exit
+code, row count and key-set digest matched the first run; only the two `--no-sort` modes' raw and
+normalized digests differ, as their order is not fixed. That run's hashes are in
+[`payload.framing-check.hashes`](payload.framing-check.hashes). Neither run reaches the engine's
+leaf-scan branch (the prefix's keys sit at most two levels below it), so neither says anything
+about the leaf-permit change.

@@ -668,7 +668,7 @@
     },
     {
       "id": "modes-and-tunables-inventoried",
-      "statement": "The full s7cmd ls surface was inventoried, resolving the inherited empty modes/tunables table: four output formatters (aligned, TSV, one-line, NDJSON); the recursive, shallow-delimiter, all-versions, max-depth, and bucket-listing modes; and the concurrency, fan-out-depth, queue-size, sort-threshold, max-keys, rate-limit, retry, and timeout tunables. The twelve v1.5.0 smoke runs exercised the mode surface; at v1.11.0 the captured ls --help carries the same surface and defaults, and every adapter mode was run once against a 2,549-key public prefix and normalized to one key set. The tunable sweeps are deferred to the benchmark phase.",
+      "statement": "The full s7cmd ls surface was inventoried, resolving the inherited empty modes/tunables table: four output formatters (aligned, TSV, one-line, NDJSON); the recursive, shallow-delimiter, all-versions, max-depth, and bucket-listing modes; and the concurrency, fan-out-depth, queue-size, sort-threshold, max-keys, rate-limit, retry, and timeout tunables. The twelve v1.5.0 smoke runs exercised the mode surface; at v1.11.0 the captured ls --help carries the same surface and defaults, and every adapter mode was run once against a 2,549-key public prefix: the seven recursive listing modes normalized to one 2,549-key set, max-depth and shallow-tsv to the same six common prefixes, and bucket-list (anonymous ListBuckets) exited 1 with no rows. The tunable sweeps are deferred to the benchmark phase.",
       "scope": "operability",
       "status": "supported",
       "disposition": "corrected",
@@ -901,11 +901,11 @@
     },
     {
       "id": "all-versions-omits-is-latest-by-default",
-      "statement": "The -r --all-versions mode switches the API to ListObjectVersions and adds VersionId and possible delete-marker rows, but the IsLatest column is not part of the default output: it requires the separate --show-is-latest flag, and the committed all-versions smoke run invoked --all-versions --tsv without --show-is-latest.",
+      "statement": "The -r --all-versions mode switches the API to ListObjectVersions and adds VersionId and possible delete-marker rows, but the IsLatest column is not part of the default text output: it requires the separate --show-is-latest flag, and the committed all-versions smoke run invoked --all-versions --tsv without --show-is-latest.",
       "scope": "output",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "This corrects an inherited overclaim about the all-versions output contract; --show-is-latest itself requires all_versions and the aligned formatter emits IS_LATEST only when that flag and a version id are present. The source anchors back the output contract; the run receipt records the invocation. The run's full TSV stdout (VersionId column, no IsLatest) is an external release-asset payload, not a committed artifact. Unchanged at s3ls-rs 1.4.3; the v1.11.0 round-trip observation's all-versions rows carry a VersionId column and no IsLatest column.",
+      "qualification": "The JSON formatter emits IsLatest for every version and delete marker without the flag. This corrects an inherited overclaim about the all-versions output contract; --show-is-latest itself requires all_versions and the aligned formatter emits IS_LATEST only when that flag and a version id are present. The source anchors back the output contract; the run receipt records the invocation. The run's full TSV stdout (VersionId column, no IsLatest) is an external release-asset payload, not a committed artifact. Unchanged at s3ls-rs 1.4.3; the v1.11.0 round-trip observation's all-versions rows carry a VersionId column and no IsLatest column.",
       "legacy_origins": [
         "PROSE-4"
       ],
@@ -966,6 +966,14 @@
         {
           "kind": "observation",
           "artifact": "../receipts/observations-v1.11.0/adapter-modes/all-versions.sample.txt"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/display/json.rs",
+          "lines": "67-73,120-127"
         }
       ]
     },
@@ -1153,11 +1161,11 @@
     },
     {
       "id": "parallel-path-algorithm",
-      "statement": "The parallel path spawns one tokio task per discovered prefix into a JoinSet, gates every task on one semaphore sized to max_parallel_listings, paginates each prefix with a slash delimiter while holding its permit, releases that permit before spawning and awaiting its children, and beyond the fan-out depth switches to a sequential no-delimiter scan of the leaf prefix. In s3ls-rs 1.4.3 (s7cmd 1.11.0) the leaf scan holds its permit until the scan returns, so the semaphore bounds every ListObjectsV2 request in flight; in s3ls-rs 1.0.3 (s7cmd 1.5.0) the leaf branch released its permit before awaiting the scan, so deep leaf scans were not bounded by the configured width.",
+      "statement": "The parallel path spawns one tokio task per discovered prefix into a JoinSet, gates every task on one semaphore sized to max_parallel_listings, paginates each prefix with a slash delimiter while holding its permit, releases that permit before spawning and awaiting its children, and beyond the fan-out depth switches to a sequential no-delimiter scan of the leaf prefix. In s3ls-rs 1.4.3 (s7cmd 1.11.0) the leaf scan holds its permit until the scan returns, so the semaphore is an upper bound on concurrent logical page fetches; in s3ls-rs 1.0.3 (s7cmd 1.5.0) the leaf branch released its permit before awaiting the scan, so deep leaf scans were not bounded by the configured width and the requests in flight could exceed it by the number of leaf scans running alongside the permit-holding discovery tasks.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "Source correction, not a runtime observation. Releasing a parent's permit before awaiting children is the deadlock-avoidance rule; at 1.4.3 no task acquires a second permit, so holding the leaf permit cannot deadlock. The inherited wording implied the semaphore bounded the whole walk, which holds at 1.4.3 but not at 1.0.3, the engine behind the groundwork receipts and every s7cmd row of the 2026-09-scale-diagnostics release: configured concurrency in those records is not proof of the achieved deep-leaf request width, and this correction makes no inference about their counts, timings or memory (docs/open-questions.md, s7cmd historical deep-leaf concurrency). Upstream's s3ls-rs 1.1.0 release note describes the same fix.",
+      "qualification": "Source correction, not a runtime observation; achieved width is not established by either engine's source and needs request instrumentation. Pagination is per parent: each discovery task finishes its own prefix before spawning its children, and branches overlap with no global level barrier. Releasing a parent's permit before awaiting children is the deadlock-avoidance rule; at 1.4.3 no task acquires a second permit, so holding the leaf permit cannot deadlock. The inherited wording implied the semaphore bounded the whole walk, which holds at 1.4.3 but not at 1.0.3, the engine behind the groundwork receipts and every s7cmd row of the 2026-09-scale-diagnostics release: configured concurrency in those records is not proof of the achieved deep-leaf request width, and this correction makes no inference about their counts, timings or memory (docs/open-questions.md, s7cmd historical deep-leaf concurrency). Upstream's s3ls-rs 1.1.0 release note describes the same fix.",
       "legacy_origins": [
         "B6"
       ],
@@ -1227,11 +1235,11 @@
     },
     {
       "id": "max-depth-one-emits-pre-one-call",
-      "statement": "In s7cmd v1.5.0, at the bucket root, --max-depth 1 makes exactly one API call and emits PRE rows at the boundary without recursing.",
+      "statement": "In the recorded s7cmd v1.5.0 run at the noaa-normals-pds bucket root, --max-depth 1 logged api_calls=1 and emitted PRE rows at the boundary without recursing.",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "This settles the boundary-synthesis path against the registered smoke bucket in a single anonymous run; the receipt records api_calls=1 and the stdout records the boundary PRE rows. The run is of s7cmd v1.5.0; the v1.11.0 adapter round-trip observation's max-depth mode on normals-hourly/ also logged api_calls=1 (receipts/observations-v1.11.0/adapter-modes/observation.md).",
+      "qualification": "One anonymous run; the receipt records api_calls=1 and the stdout records the boundary PRE rows. The general mechanism is one delimiter pagination of the target prefix with no child recursion, so a prefix whose first level spans several pages takes several calls. The v1.11.0 adapter round-trip observation's max-depth mode on normals-hourly/ also logged api_calls=1 (receipts/observations-v1.11.0/adapter-modes/observation.md).",
       "legacy_origins": [
         "B7"
       ],
@@ -1338,7 +1346,7 @@
     },
     {
       "id": "sort-uses-rayon-past-threshold",
-      "statement": "Default-mode sorting uses rayon par_sort_by only past --parallel-sort-threshold (default 1,000,000); below the threshold, the stdlib stable sort_by runs instead.",
+      "statement": "Default-mode sorting uses rayon par_sort_by when the entry count is at or above --parallel-sort-threshold (default 1,000,000); below the threshold, the stdlib stable sort_by runs instead.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -1443,7 +1451,7 @@
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The smoke bucket's keys are plain ASCII, so the escaping path was not stressed at runtime. The JSON-exemption facet is anchored in display/json.rs, which formats via serde rather than the text escaper. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records. Because the escape is the four characters \\xNN, a key that contains a control character and a key that contains that literal text print identically in text output; only --json or --raw-output carries such a key unambiguously.",
+      "qualification": "The smoke bucket's keys are plain ASCII, so the escaping path was not stressed at runtime. The JSON-exemption facet is anchored in display/json.rs, which formats via serde rather than the text escaper. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records. Because the escape is the four characters \\xNN, a key that contains a control character and a key that contains that literal text print identically in text output; only --json carries such a key losslessly. --raw-output prints the raw bytes instead, which a line-framed sink still cannot carry for a newline. The study's normalizer refuses a text-mode key that holds the escape sequence.",
       "legacy_origins": [
         "B12"
       ],
@@ -1527,28 +1535,28 @@
     },
     {
       "id": "bucket-listing-internals-unread",
-      "statement": "The bucket-listing mode's max_buckets and use_max_buckets internals were not source-read.",
+      "statement": "When groundwork ran, the bucket-listing mode's max_buckets and use_max_buckets internals had not been source-read; they were read at the v1.11.0 retarget (claim bucket-listing-mode-parameters).",
       "scope": "mechanism",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "The anonymous probe established only that listing buckets is blocked; the internal parameters were not audited.",
+      "qualification": "The anonymous probe established only that listing buckets is blocked. What remains unread is the directory-bucket path's request details beyond its pagination; no bucket listing has been run with credentials.",
       "legacy_origins": [
         "B13"
       ],
       "evidence": [
         {
           "kind": "none",
-          "reason": "The bucket-listing max_buckets and use_max_buckets internals were not source-read."
+          "reason": "No credentialed bucket listing has been run, and the directory-bucket request details beyond pagination were not read."
         }
       ]
     },
     {
       "id": "bucket-listing-mode-parameters",
-      "statement": "The bucket-listing mode issues a single async list_buckets call and exposes a max_buckets default of 1000, a --bucket-name-prefix filter, and a use_max_buckets flag for custom endpoints.",
+      "statement": "The bucket-listing mode paginates ListBuckets with continuation tokens until none is returned, sending MaxBuckets=1000 on each request unless a custom endpoint is configured; the only public control over the request is the --bucket-name-prefix filter, and the 1000 and its endpoint condition are internal.",
       "scope": "mechanism",
       "status": "supported",
-      "disposition": "retained",
-      "qualification": "This conserves the inherited dossier's bucket-listing-mode description at its base documentation strength; s7cmd groundwork did not independently source-read the max_buckets and use_max_buckets internals, which stays a separate observation (claim bucket-listing-internals-unread).",
+      "disposition": "corrected",
+      "qualification": "The inherited dossier described a single call and exposed max_buckets/use_max_buckets controls; source at both engines shows a pagination loop with a repeated-token bail and an internal MaxBuckets setting. --list-express-one-zone-buckets switches to a ListDirectoryBuckets loop filtered client-side by prefix. At 1.4.3 a CreationDate outside years -9999 to 9999 is shown as absent with a warning; at 1.0.3 a value outside chrono's much wider range was dropped silently. Supersedes claim bucket-listing-internals-unread for the request parameters.",
       "legacy_origins": [
         "B13"
       ],
@@ -1556,6 +1564,22 @@
         {
           "kind": "documentation",
           "path": "../research/tool-page.md"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/bucket_lister.rs",
+          "lines": "12-26,192-193,327-390"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "bf42067",
+          "path": "src/bucket_lister.rs",
+          "lines": "182-186,286-338"
         }
       ]
     },
@@ -1612,7 +1636,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Stalled-stream protection is on by default. s3ls-rs sets no operation, connect, or read timeout unless the user passes one, and then sets only the given fields; the SDK applies a 3.1 s connect timeout by default at both subjects. The SDK beneath this configuration moved (aws-sdk-s3 1.137.0 to 1.163.0, BehaviorVersion::latest() from v2026_01_12 to v2026_11_17), which plausibly brings the Retry Behavior 2.1 spec under s3ls-rs's explicit attempts and backoff; that layering was not traced (research/v1.11.0/report.md, Dependencies on the request path). Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
+      "qualification": "Stalled-stream protection is on by default. s3ls-rs sets no operation, connect, or read timeout unless the user passes one, and then sets only the given fields; the SDK applies a 3.1 s connect timeout by default at both subjects. The SDK beneath this configuration moved (aws-sdk-s3 1.137.0 to 1.163.0, BehaviorVersion::latest() from v2026_01_12 to v2026_11_17), which plausibly brings the Retry Behavior 2.1 spec under s3ls-rs's explicit attempts and backoff, and with a spec present the SDK backs off non-throttling errors from the spec's own base, leaving --initial-backoff-milliseconds to govern throttling retries only; that layering was not traced (research/v1.11.0/report.md, Dependencies on the request path). Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
       "legacy_origins": [
         "B15"
       ],
@@ -1698,11 +1722,11 @@
     },
     {
       "id": "default-mode-buffers-all",
-      "statement": "The default sorted mode buffers every entry into a vector before sorting or emitting anything, while --no-sort forwards each entry as it arrives and holds no listing-sized buffer; its in-flight entries are bounded by three channels of --object-listing-queue-size entries, not held constant.",
+      "statement": "The default sorted mode buffers every entry into a vector before sorting or emitting anything, while --no-sort forwards each entry as it arrives and holds no listing-sized output buffer; the queued entries between stages are bounded by three channels of --object-listing-queue-size messages, but that does not bound streaming memory as a whole.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "This is the source-established memory behavior, distinct from any scale measurement, and is the same at s3ls-rs 1.0.3 and 1.4.3. The inherited near-constant wording follows upstream's own ~84 MB measurement; the source bounds streaming memory by queue occupancy, which stays small only while stdout keeps up with the listing. No runtime consequence is asserted.",
+      "qualification": "Source-established and the same at s3ls-rs 1.0.3 and 1.4.3. Beyond the queues, both engines also hold each discovery level's full list of common prefixes, one pending tokio task per discovered prefix whether or not it has a permit, every fetched page while its sends are blocked on a full channel, and, under --max-depth, the set of boundary prefixes already emitted. The inherited near-constant wording follows upstream's own ~84 MB measurement; total streaming memory is unverified here, and no runtime consequence is asserted.",
       "legacy_origins": [
         "B17"
       ],
@@ -1746,6 +1770,14 @@
           "commit": "b745ccf",
           "path": "src/config/args/mod.rs",
           "lines": "526-528"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "492,520-539,642-673,750-776"
         }
       ]
     },
@@ -1803,11 +1835,11 @@
     },
     {
       "id": "no-crash-resume",
-      "statement": "s7cmd ls is a one-shot CLI with no persisted state and no resume or checkpoint of any kind; at v1.11.0 a SIGINT cancels the pipeline, abandons in-flight list requests and exits 130, where v1.5.0 cancelled the pipeline and exited 0.",
+      "statement": "s7cmd ls is a one-shot CLI with no persisted state and no resume or checkpoint of any kind. At v1.11.0 a SIGINT during an object listing cancels the pipeline, a page request still pending at that moment is abandoned, and the process exits 130 whatever the pipeline returned; v1.5.0 had no such override and mapped an interrupted run through its ordinary exit codes.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "The no-resume part confirms the inherited hypothesis from the wrapper source and the upstream Non-Goals and holds at both subjects. The exit-code facet reversed between them: s7cmd 1.8.0 ported the 130 exit, and s3ls-rs 1.4.3 (s7cmd 1.11.0) races each page request against cancellation. Only SIGINT is handled; a harness SIGTERM or SIGKILL ends the process with the signal's default action. Source only; interruption was never run.",
+      "qualification": "The no-resume part confirms the inherited hypothesis from the wrapper source and the upstream Non-Goals and holds at both subjects. At 1.4.3 each page fetch races the request against the token with a biased select, so a response already available is still used, and a fetch is abandoned only while it is pending. A sorted run interrupted while collecting prints nothing; one interrupted while emitting keeps the entries already written, because emission checks the token between entries. v1.5.0 exited 0 when the interrupted pipeline returned success or the engine's Cancelled error, and an error's own code otherwise. The bucket-listing path (no target) returns before the SIGINT handler is installed, so it gets the signal's default action at both subjects, as does any harness SIGTERM or SIGKILL. Source only; interruption was never run.",
       "legacy_origins": [
         "B19"
       ],
@@ -1847,6 +1879,22 @@
         {
           "kind": "documentation",
           "path": "../research/v1.11.0/report.md"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/aggregate.rs",
+          "lines": "76-131"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/display_writer.rs",
+          "lines": "49-53"
         }
       ]
     },
@@ -1914,11 +1962,11 @@
     },
     {
       "id": "rate-limit-floor-and-refill",
-      "statement": "The --rate-limit-api control has a floor of 10 requests per second enforced by a CLI validator and, since s3ls-rs 1.1.0, refills so that the limiter sustains exactly the configured rate; at s3ls-rs 1.0.3 it refilled one-tenth of the configured value per interval.",
+      "statement": "The --rate-limit-api control has a floor of 10 requests per second enforced by a CLI validator and, since s3ls-rs 1.1.0, schedules token refills so the limiter admits exactly the configured rate; at s3ls-rs 1.0.3 it refilled floor(rate / 10) tokens per interval (one token when the rate was 10).",
       "scope": "operability",
       "status": "supported",
       "disposition": "contradicted",
-      "qualification": "The floor is a CLI validator; at 1.4.3 the refill schedule picks the smallest divisor of 1000 ms that yields a whole-number refill. Upstream's 1.1.0 release note says the old schedule floored the effective rate to a multiple of 10. The study has never run with --rate-limit-api.",
+      "qualification": "The floor is a CLI validator; at 1.4.3 the refill schedule picks the smallest divisor of 1000 ms that yields a whole-number refill. The limiter gates page fetches; SDK retries within a fetch and the actual request throughput are separate. Upstream's 1.1.0 release note says the old schedule floored the effective rate to a multiple of 10. The study has never run with --rate-limit-api.",
       "legacy_origins": [
         "B22"
       ],

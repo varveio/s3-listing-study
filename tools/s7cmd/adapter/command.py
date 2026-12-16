@@ -80,8 +80,9 @@ MODES = {
     ),
     # The full-fidelity mode that reaches `--no-sort`: the Aggregator streams,
     # so records arrive in listing order (lexicographic within one op,
-    # interleaved across parallel ops) and RSS is bounded by the engine's
-    # channel queues instead of growing with the Vec.
+    # interleaved across parallel ops) and no listing-sized Vec is held. That
+    # does not make memory constant: the channel queues, prefix lists, pending
+    # tasks and blocked pages still grow with the walk (docs/mechanism.md).
     "recursive-tsv-nosort": Mode(
         product="text",
         fields=ALL_FIELDS,
