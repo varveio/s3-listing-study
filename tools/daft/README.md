@@ -41,8 +41,9 @@ What the pinned source shows (mechanisms and risks, not observations):
 - **Defaults a capsule must state.** Retry mode defaults to adaptive, and
   the resolved SDK runtime has an adaptive-limiter defect that upstream fixed in
   a later SDK release; `import daft` and each query attempt best-effort
-  telemetry unless opted out. A missing bucket would, by source, yield zero
-  rows and warnings rather than an error.
+  telemetry unless opted out. If listing a missing bucket returns a modeled
+  `NoSuchBucket`, the scan would by source yield zero rows and warnings rather
+  than an error.
 
 The [source report](research/report.md) carries the anchors, the knob table and
 the unreleased-changes section. The [onboarding checklist](research/onboarding.md)
