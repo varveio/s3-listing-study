@@ -52,14 +52,21 @@ appears. It:
 2. builds `S3Store(bucket, region=…, skip_signature=<unsigned>,
    virtual_hosted_style_request=False)`, adding `endpoint=…` and, for an
    `http://` endpoint, `client_options={"allow_http": True}`;
-3. calls `obstore.list(store, prefix or None, chunk_size=N)` and iterates it
+3. takes its scope from exactly one token, read by hand before argparse sees
+   the rest: `--whole-bucket`, or `--prefix=P/` with the literal S3 prefix,
+   final `/` included, which it removes before handing the rest to obstore.
+   A missing, doubled, empty or unterminated scope token is a usage error
+   (exit 2) before any request: it never falls back to the whole bucket;
+4. calls `obstore.list(store, prefix, chunk_size=N)` and iterates it
    synchronously, writing each chunk to stdout as it arrives, one JSON object
    per row: `path`, `size`, `e_tag` (null stays null) and `last_modified`
    (`datetime.isoformat()`, UTC), ASCII-escaped;
-4. exits 0 when the stream ends, and 1 on any exception, with the exception
-   class and message on stderr. It never iterates after an exception, because
-   the stream would then look exhausted (claim
-   `stream-ends-cleanly-after-error`).
+5. exits 0 when the stream ends, and stops at the first exception of any
+   class, exiting 1 with the exception class and message on stderr; it never
+   iterates again. That a further iteration would look like a clean end is
+   established only for errors from the listing itself, such as a key that
+   does not parse (claim `stream-ends-cleanly-after-error`); for other errors
+   the launcher's stopping is what matters.
 
 It sets no retry, timeout or client option beyond `allow_http`; those stay at
 obstore's defaults (claim `retry-defaults`). It reads no environment itself;
@@ -83,7 +90,7 @@ The argv:
 
 ```text
 /opt/obstore-venv/bin/python -I /opt/obstore/obstore_list.py --mode stream
-  --bucket BUCKET --region REGION [--prefix PREFIX]
+  --bucket BUCKET --region REGION (--whole-bucket | --prefix=PREFIX/)
   [--endpoint URL] (--unsigned | --signed) --chunk-size N
 ```
 
@@ -110,14 +117,19 @@ The argv:
   rendered as `--endpoint URL`, path-style; anything else is refused.
 - **Prefix.** obstore selects whole path segments (claim
   `prefix-is-segment-wise`), while the harness's prefix is a literal S3
-  prefix. An empty prefix lists the bucket. A non-empty one is accepted only
-  if it ends in `/` and, with that one `/` removed, is a path `object_store`
-  parses unchanged: no leading `/`, no empty, `.` or `..` segment, no control
-  character. The stripped form is passed and obstore re-appends the `/`, so
-  the request carries exactly the literal prefix asked for. Every other prefix
-  (`foo`, `/`, `/foo/`, `foo//` and the like) is refused before anything runs.
-  The prefix travels as one token, `--prefix=VALUE`, so one that begins with
-  `-` (`-a/`, `--help/`) is read as a value, not an option.
+  prefix. An empty prefix is rendered `--whole-bucket`. A non-empty one is
+  accepted only if it ends in `/` and, with that one `/` removed, is a path
+  `object_store` parses unchanged: no leading `/`, no empty, `.` or `..`
+  segment, no control character. It is rendered literally, final `/` included,
+  as one `--prefix=PREFIX/` token that the launcher splits off by hand, so a
+  prefix shaped like an option or a separator (`--/`, `-a/`, `--help/`,
+  `--prefix=x/`) is never reinterpreted; the launcher removes the `/` and
+  obstore re-appends it, so the request carries exactly the literal prefix
+  asked for. In the subject image, against a stub server, `--/`, `-/`, `=/`,
+  `-a/`, `--help/`, `--prefix=x/` and `-1/` each reached the server as exactly
+  that `prefix=` ([`replay/requests.json`](../receipts/observations-v0.12.1/replay/requests.json)).
+  Every other prefix (`foo`, `--`, `/`, `/foo/`, `foo//` and the like) is
+  refused before anything runs.
 - **Functional environment:** none. **Heap:** none; obstore is Python over
   Rust with no managed heap to size.
 
@@ -157,12 +169,13 @@ All four are local, preserved observations, not run records:
   unparseable key ending its listing; the adapter's prefix refusals; and the
   stream ending cleanly when iterated after an error:
   [`emulator/observation.md`](../receipts/observations-v0.12.1/emulator/observation.md).
-- **Replay**: the adapter against the pinned Go replay server. Each completed
-  listing reached the server as `ceil(N/1000)` requests in all, every one a
-  2xx worker page, on fixtures of 2,048 and exactly 3,000 objects and a
-  128-object prefix; a missing bucket drew one 404 request and
-  `GenericError`; plus a stub-server
-  capture of every request's target and header names:
+- **Replay**: the adapter against the pinned Go replay server. Each of the
+  three completed listings reached the server as `ceil(N/1000)` requests in
+  all, every one a 2xx worker page, on fixtures of 2,048 and exactly 3,000
+  objects and a 128-object prefix; separately, a run against a missing bucket
+  sent one list request, drew a 404 and raised `GenericError`. Plus a
+  stub-server capture of every request's target and header names, and of the
+  query each prefix spelling produced:
   [`replay/observation.md`](../receipts/observations-v0.12.1/replay/observation.md).
 - **The screen fixture's keys**: a query, not a run, over the FourCast fixture
   the screen serves, which holds no key obstore's path parser would rewrite or
@@ -171,9 +184,11 @@ All four are local, preserved observations, not run records:
 
 ## On the replay instrument
 
-obstore can run on the Go replay server as the harness configures it: every
-request the mode sent locally was a ListObjectsV2 page the server answered 2xx
-(claims `replay-pages-only`, `no-probe-requests`). The mode is a single continuation chain with no width
+obstore can run on the Go replay server as the harness configures it: in the
+three completed local listings every request was a ListObjectsV2 page the
+server answered 2xx, and no other request shape was sent in any run; the one
+non-2xx answer was the 404 to the run deliberately pointed at a bucket the
+server does not serve (claims `replay-pages-only`, `no-probe-requests`). The mode is a single continuation chain with no width
 setting (claim `list-is-one-serial-chain`), so under the 2026-12-16 screening
 change ([`docs/methodology.md`](../../../docs/methodology.md#stage-1--controlled-replay-screening))
 it is in the serial class: it fills neither selection category, runs only on

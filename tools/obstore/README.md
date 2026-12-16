@@ -57,7 +57,8 @@ Claim IDs resolve in [`data/claims.json`](data/claims.json).
 
 - **The listing is one serial chain.** One `ListObjectsV2` chain, one request
   in flight, no concurrency setting; on the replay server the mode asked for
-  one request per 1,000 objects, rounded up, every one a plain page request.
+  one request per 1,000 objects, rounded up, every one a plain page request,
+  in each of its three completed local listings.
   [`One continuation chain`](docs/mechanism.md#one-continuation-chain)
   · `list-is-one-serial-chain`, `replay-pages-only`
 
@@ -117,9 +118,11 @@ Two propositions are recorded `unverified`: behaviour at millions of keys
 
 ### Coverage gaps and benchmark questions
 
-- Nothing has run on AWS S3, on GCP Batch, at scale, under memory pressure,
-  or through a retry; local runs had a 2 GiB container limit but their peak
-  memory was not measured. No verifier has produced a verdict.
+- Nothing has run on AWS S3, on GCP Batch, at scale, or through a retry. The
+  emulator and Go replay listings ran under a 2 GiB container limit (the stub
+  capture under none); peak memory and how close any run came to the limit
+  were not measured, and memory pressure was not deliberately tested. No
+  verifier has produced a verdict.
 - The 2026-12 replay screen places obstore in the serial class, on the first
   rung only; its addendum plan has not run.
   [`docs/running.md`](docs/running.md#on-the-replay-instrument)

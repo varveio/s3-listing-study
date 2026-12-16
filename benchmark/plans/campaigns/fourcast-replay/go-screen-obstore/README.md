@@ -26,5 +26,6 @@ is the only one this mode runs; later rungs are projected from it by
 arithmetic and never become rows
 ([`docs/methodology.md`](../../../../../docs/methodology.md#stage-1--controlled-replay-screening)).
 Locally, against this server image and two small fixtures, the mode sent
-`ceil(N/1000)` requests in all, every one a 2xx worker page
+`ceil(N/1000)` requests in all for each completed listing, every one a
+2xx worker page (a run pointed at a missing bucket drew one 404)
 ([observation](../../../../../tools/obstore/receipts/observations-v0.12.1/replay/observation.md)).

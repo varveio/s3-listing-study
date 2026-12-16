@@ -149,11 +149,11 @@
     },
     {
       "id": "no-probe-requests",
-      "statement": "Listing sends no HeadBucket, GetBucketLocation, GetObject, ListObjects v1 or ListObjectVersions request: the only requests observed were ListObjectsV2 pages.",
+      "statement": "Listing sends no HeadBucket, GetBucketLocation, GetObject, ListObjects v1 or ListObjectVersions request: every request observed was a ListObjectsV2 list request.",
       "scope": "compatibility",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Observed on a stub endpoint and on the Go replay server for the stream-jsonl argv; the replay server's own counters show only worker-page requests. A signed run against AWS was not observed.",
+      "qualification": "Observed for the stream-jsonl argv on a stub endpoint, which recorded every request's method and target, and on the Go replay server, whose counters classify requests by their syntax only: for the three completed listings they counted only worker-page requests, all 2xx, and for the run against a missing bucket one request, answered 404. Counters alone cannot name a request's operation; the stub records can. A signed run against AWS was not observed.",
       "evidence": [
         {
           "kind": "observation",
@@ -517,7 +517,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading and a captured request. The adapter accepts only a slash-terminated prefix that this parse leaves unchanged, so what is sent equals what was asked for.",
+      "qualification": "Source reading and captured requests. The adapter accepts only a slash-terminated prefix that this parse leaves unchanged and hands it to the launcher literally, in one token read without argparse; the launcher removes the final slash. In the subject image, prefixes shaped like options or separators (--/, -/, =/, -a/, --help/, --prefix=x/, -1/) each reached the stub server as exactly the prefix asked for.",
       "evidence": [
         {
           "kind": "source",
