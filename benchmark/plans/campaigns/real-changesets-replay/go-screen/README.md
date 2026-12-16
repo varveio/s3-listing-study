@@ -52,6 +52,13 @@ record.
 run's per-shape round trips from the campaign zone to `us-west-2`
 ([`docs/instrument.md`](../../../../../docs/instrument.md#where-the-deadlines-come-from));
 the bundle's `fixture.json` carries the same profile, so the capture confirms
-them. The instrument page's independent serial control covers FourCast, NBM,
-NARA and blockchain but not this fixture, so no serial client has cross-checked
-these deadlines; that check remains open.
+them. The independent serial control the methodology requires ran on
+2026-12-16 with every connection counted
+([`serial-control-20261216-counted/`](serial-control-20261216-counted/observation.md)):
+100 unsigned 1,000-key pages, all HTTP 200, two connections (the client
+treated the 100th response on the first as closing it, `will_close`, and opened
+a second for the next page), p50 128.5 ms, so the 122 ms worker-page deadline is
+5 % below the serial median: inside the tolerance of about 15 %, and
+optimistic. The instrument page's serial-control table carries the row. An
+earlier attempt that day, which did not count connections, is
+[kept beside it](serial-control-20261216/observation.md).
