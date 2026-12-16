@@ -109,7 +109,8 @@ The table above remains the availability record for historical groundwork
 receipts. New comparative runs use the self-contained toolbox contract in
 [`../../benchmark/`](../../benchmark/) and prefer checksum-pinned
 official distributions. `s3-fast-list` is the sole native source-build
-exception because its selected fork has no matching release binary. These new
+exception because its selected source — the study's fork until 2026-12-16,
+unmodified upstream `f36fe97` since — has no matching release binary. These new
 images have not produced benchmark evidence yet.
 
 For rclone and s5cmd, the selected official release-archive binary differs from

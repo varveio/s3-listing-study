@@ -43,8 +43,8 @@ RUN /usr/bin/python3 -m zipfile -e /tmp/rclone.zip /tmp/rclone \
 
 FROM rust@sha256:cf9dd0ec73e75f827fe59123fff9dc65af1a1c8363c3c31ee8d7f8ad0b6a5fb2 AS s3_fast_list_build
 WORKDIR /usr/src/app
-ADD --checksum=sha256:43bebce8cc64c85c25ff4d7b5fe497b46849825b4ff37fb0c7c230dcdf4bb6a0 \
-    https://github.com/sagiba/s3-fast-list/archive/6c72f596e2ffe7311dec8cb7de29b114c0251207.tar.gz /tmp/source.tar.gz
+ADD --checksum=sha256:b7f02c41fdc579b9d2ea7f312a7a8a72491f364acb950606833712a6fa799cc2 \
+    https://github.com/aws-samples/s3-fast-list/archive/f36fe97194cfb3cdf9a108ec237679ef257fcaa3.tar.gz /tmp/source.tar.gz
 RUN tar xzf /tmp/source.tar.gz --strip-components=1
 COPY tools/s3-fast-list/build/Cargo.lock ./Cargo.lock
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
