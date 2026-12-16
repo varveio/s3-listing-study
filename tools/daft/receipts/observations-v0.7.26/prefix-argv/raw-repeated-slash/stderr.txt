@@ -1,1 +1,0 @@
-daft_list: prefix starts with '/' or holds '//', which Daft's glob drops as empty fragments, listing another prefix: 'a//b/'

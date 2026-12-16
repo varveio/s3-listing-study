@@ -24,8 +24,9 @@ harness's loader and runs the subject exactly as
 [`../adapter-modes/observation.md`](../adapter-modes/observation.md) describes,
 against a stub endpoint on the host that records every request's method, path
 and query, answers a `ListObjectsV2` request with an empty page and anything
-else with 404. [`summary.json`](summary.json) holds each case's argv, exit code
-and every request the stub received; each case's stderr is in its directory.
+else with 404. [`summary.json`](summary.json) holds each case's argv, exit code,
+every request the stub received and `stderr_lines`. Raw outputs are not
+committed; each case's `raw_outputs` give the SHA-256 and byte size of each.
 
 ## Result
 

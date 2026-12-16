@@ -16,7 +16,7 @@ Date (UTC): 2026-12-16.
 | --- | --- |
 | Subject image | `s3study-daft-0.7.26-install:local`, image ID `sha256:3cddc9692d209d9228e2ecaf86a55ff1f788d8acbd85bb2efaa8928386d87205`; see [`../build/observation.md`](../build/observation.md) |
 | Endpoint | LocalStack 4.8.1, image `localstack/localstack:4.8.1` (image ID `sha256:8c9756bddc44625cd6e890f5e4bcc29b045eebe108b268482b848f4f832ec153`), S3 service only, `http://127.0.0.1:4591`, started fresh |
-| Buckets | six, populated by [`populate.py`](populate.py) (boto3 1.40.76), which listed each bucket back and refused to continue unless it held exactly the keys written; the key lists are [`keys/`](keys/) |
+| Buckets | six, populated by [`populate.py`](populate.py) (boto3 1.40.76), which listed each bucket back and refused to continue unless it held exactly the keys written; each key list's object count and digest are under `populated_key_lists` in [`summary.json`](summary.json), and the `daft-awkward` list itself under `daft_awkward_keys` |
 | Host | linux x86_64, 4 vCPUs; no container memory limit, so Daft's IO pool had `min(8, 4)` = 4 threads |
 | Harness side | this repository's `benchmark` package, Python 3.13 under `uv` |
 
@@ -65,8 +65,12 @@ compares the rows with the bucket's key list after removing the objects
 `daftobs.glob_filters` (a transcription of Daft's `should_return`) says the
 glob drops. [`summary.json`](summary.json) holds every case's argv,
 environment, exit code, row counts, the comparison and what was left in the
-home and temporary directories; each case's stderr is kept in its directory,
-and the `awkward` case's product and normalized output are kept too.
+home and temporary directories. Raw outputs are not committed: each case's
+`raw_outputs` give the SHA-256 and byte size of its stdout, stderr, product and
+normalized output, and `stderr_lines` hold its standard error. The one raw
+product kept is the `awkward` case's listing,
+[`awkward-listing.jsonl`](awkward-listing.jsonl), which the adapter tests
+normalise.
 
 Every case ran `/opt/daft-venv/bin/python -I /opt/daft/daft_list.py
 --bucket=<bucket> --region=us-east-1 --prefix=<prefix>

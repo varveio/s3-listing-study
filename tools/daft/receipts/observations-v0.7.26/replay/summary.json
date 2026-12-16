@@ -136,7 +136,29 @@
       "mtime": 0,
       "storage_class": 0
     },
-    "equals_expected_after_filter": true
+    "equals_expected_after_filter": true,
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "dda0fc0ab5b4ed68d75ee610e5e25ef44d3f878f02496775104dfeafb2923099",
+        "bytes": 542
+      },
+      "native/listing.jsonl": {
+        "sha256": "f10498ec35996104d3698cb85f34e012050a0355b9f574194e8d0ed4c7202aec",
+        "bytes": 19513
+      },
+      "normalized.txt": {
+        "sha256": "daf4a334d6aa4171e8171b8fe1fe96ad2fb569a21d93d747fa2a836793211357",
+        "bytes": 8686
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.087, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-awkward/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://172.18.0.3:9000\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 327, \"seconds\": 0.533}"
+    ]
   },
   "awkward-concurrency-2": {
     "fixture": "awkward",
@@ -209,7 +231,29 @@
       "mtime": 0,
       "storage_class": 0
     },
-    "equals_expected_after_filter": true
+    "equals_expected_after_filter": true,
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "c6e5d85d0f2c27c59594fbbbe4b22a224435afa5347ee3bc835eb9cfa391a5f6",
+        "bytes": 542
+      },
+      "native/listing.jsonl": {
+        "sha256": "fcbebb6748a048f65be277afdbd229d5662ae4166bcca5cd66fa28ca3b9549d1",
+        "bytes": 19513
+      },
+      "normalized.txt": {
+        "sha256": "3c1f8517d8b0274c5a7ae1a7a0f283dbfa710eb212d2721831427d925de02c8e",
+        "bytes": 8686
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.086, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-awkward/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://172.18.0.3:9000\", \"max_connections_per_io_thread\": 2, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 327, \"seconds\": 0.519}"
+    ]
   },
   "awkward-signed": {
     "fixture": "awkward",
@@ -286,7 +330,29 @@
       "mtime": 0,
       "storage_class": 0
     },
-    "equals_expected_after_filter": true
+    "equals_expected_after_filter": true,
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "6eaec606b928fccf57da8f6114d70cebd6fd736bb4d6215b06014f48a65f9c59",
+        "bytes": 543
+      },
+      "native/listing.jsonl": {
+        "sha256": "a2596c8655148629c719465fceede4f31e426e51f038b34d52400a2e83de894f",
+        "bytes": 19513
+      },
+      "normalized.txt": {
+        "sha256": "27bcbcf9e03b6848e896bbf1ba2cb960d4d32844d9484b83d8720c126fc6fa3c",
+        "bytes": 8686
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.082, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-awkward/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": false, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://172.18.0.3:9000\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 327, \"seconds\": 0.441}"
+    ]
   },
   "prefix-spark": {
     "fixture": "awkward",
@@ -356,7 +422,29 @@
       "mtime": 0,
       "storage_class": 0
     },
-    "equals_expected_after_filter": true
+    "equals_expected_after_filter": true,
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "afb7ae3655a48e96f3c66f60e54571e4cc73e1d6611db9f28c86e6cd97370a85",
+        "bytes": 546
+      },
+      "native/listing.jsonl": {
+        "sha256": "e3bc81858fe1c56c9bd6904a69a842424631de17731afe0b59aad4917a14ce1b",
+        "bytes": 185
+      },
+      "normalized.txt": {
+        "sha256": "70fdceca2f5c4ecfeb46a10782f335d45c906fcb2d924a6fa84793674cd326fb",
+        "bytes": 86
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.084, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-awkward/spark/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://172.18.0.3:9000\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 3, \"seconds\": 0.134}"
+    ]
   },
   "prefix-option-shaped": {
     "fixture": "awkward",
@@ -418,7 +506,29 @@
       "mtime": 0,
       "storage_class": 0
     },
-    "equals_expected_after_filter": true
+    "equals_expected_after_filter": true,
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "3b9460f55874ef2d5b2ed3d28b24058d42f9c5d522f4cdd00d2b3999806f05d2",
+        "bytes": 543
+      },
+      "native/listing.jsonl": {
+        "sha256": "25fe724f5e4e53c3959fcff855b5827dba9be6b0239956601fe4e678740a18a3",
+        "bytes": 54
+      },
+      "normalized.txt": {
+        "sha256": "54a32ae147d1897def4518b630dbc9e1e56c5e484dafd22422505e8c40eb0930",
+        "bytes": 21
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.083, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-awkward/-a/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://172.18.0.3:9000\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 1, \"seconds\": 0.132}"
+    ]
   },
   "prefix-empty-scope": {
     "fixture": "awkward",
@@ -464,7 +574,26 @@
       "shape:structure_probe": 1.0,
       "status:2xx": 1.0,
       "status:4xx": 1.0
-    }
+    },
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "7b5cec5d637a00bb6265a79901b5f31eff9c5c55866492022d5b64bd7fb153f6",
+        "bytes": 828
+      },
+      "native/listing.jsonl": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.081, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-awkward/nothing-here/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://172.18.0.3:9000\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "Error when running pipeline node Glob Scan",
+      "daft_list: listing failed after 0 rows: MiscTransientError('MiscTransient\\n\\nCaused by the following errors:\\n  1: Misc Transient error trying to read path `s3://daft-awkward/nothing-here`\\n  2: unhandled error\\n  3: Error { s3_extended_request_id: \"S3LISTINGREPLAY\", aws_request_id: \"S3LISTINGREPLAY\" }')"
+    ]
   },
   "missing-bucket": {
     "fixture": "awkward",
@@ -509,7 +638,28 @@
     "server_requests": {
       "requests": 1.0,
       "status:4xx": 1.0
-    }
+    },
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "7b9d1921bc7bb9b4b3fd784d769905108bd9d4d4bca7b416bd20453c2b776862",
+        "bytes": 779
+      },
+      "native/listing.jsonl": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.08, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-no-such-bucket/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://172.18.0.3:9000\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "File not found: s3://daft-no-such-bucket/",
+      "No matching file found by glob paths: 's3://daft-no-such-bucket/**'",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.091}",
+      "daft_list: Daft reported 1 listing(s) not found (first: 's3://daft-no-such-bucket/'); the listing is not a complete result"
+    ]
   },
   "wide": {
     "fixture": "wide",
@@ -572,7 +722,29 @@
       "mtime": 0,
       "storage_class": 0
     },
-    "equals_expected_after_filter": true
+    "equals_expected_after_filter": true,
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "74db32c843168e06fb9e0b26471e4e86a1ddfd73314ccdf0f71e08e5264b419e",
+        "bytes": 540
+      },
+      "native/listing.jsonl": {
+        "sha256": "2028bd9bf27e315f71888eef756a7365029beb0589184c2389225b9343a99cac",
+        "bytes": 50600
+      },
+      "normalized.txt": {
+        "sha256": "b98671ba3efc88652a95ef464bb6b4cab9865c2cf68eddb25381cf9582b9b092",
+        "bytes": 17600
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.082, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-wide/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://172.18.0.4:9000\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 1100, \"seconds\": 0.356}"
+    ]
   },
   "tree": {
     "fixture": "tree",
@@ -635,7 +807,29 @@
       "mtime": 0,
       "storage_class": 0
     },
-    "equals_expected_after_filter": true
+    "equals_expected_after_filter": true,
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "3f130c237a4d9196b60ace61dfabc5b57975beae5499b11f27b91427aee05805",
+        "bytes": 541
+      },
+      "native/listing.jsonl": {
+        "sha256": "a0144f020f2970138b5e4ca760d13eab5de06c50f30087d656e1e37e2eb3a0a4",
+        "bytes": 1640000
+      },
+      "normalized.txt": {
+        "sha256": "b3f6ef20855bc0f951ec0da0479549925ada7120f38dd45162faae5e3e8856ac",
+        "bytes": 680000
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.091, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-tree/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://172.18.0.5:9000\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 32000, \"seconds\": 0.505}"
+    ]
   },
   "tree-concurrency-32": {
     "fixture": "tree",
@@ -698,7 +892,29 @@
       "mtime": 0,
       "storage_class": 0
     },
-    "equals_expected_after_filter": true
+    "equals_expected_after_filter": true,
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "2ca31cf26124da78241faebd9a8c0cd2721a69c0b21ea2ff43293de46da28180",
+        "bytes": 540
+      },
+      "native/listing.jsonl": {
+        "sha256": "d3dd67686bc8e08307c7e7989470d52e8ecfb083872cb0690147e17c3f2a2d21",
+        "bytes": 1640000
+      },
+      "normalized.txt": {
+        "sha256": "00399f8fe8ce22fd5314e6acafd818093645118dc2ee0f025260049f15320432",
+        "bytes": 680000
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.08, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-tree/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://172.18.0.5:9000\", \"max_connections_per_io_thread\": 32, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 32000, \"seconds\": 0.41}"
+    ]
   },
   "ctrl-byte": {
     "fixture": "ctrl-byte",
@@ -760,7 +976,29 @@
       "mtime": 0,
       "storage_class": 0
     },
-    "equals_expected_after_filter": true
+    "equals_expected_after_filter": true,
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "118fc5e7ab57a1d96aa7632ef3420dfdea366329e4b2e024b3b5b708cbef09f8",
+        "bytes": 542
+      },
+      "native/listing.jsonl": {
+        "sha256": "7d87643e6f31d9d7c78f41808a5aab1b65c25d4181640d6761e95a054358ca31",
+        "bytes": 107
+      },
+      "normalized.txt": {
+        "sha256": "7779a9717659ab14167a427ecbffba1eabfd7df57201d34190df9d557ec8c97d",
+        "bytes": 32
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.081, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-ctrl-byte/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://172.18.0.8:9000\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 2, \"seconds\": 0.131}"
+    ]
   },
   "double-slash": {
     "fixture": "double-slash",
@@ -804,7 +1042,24 @@
       "requests": 1576.0,
       "shape:structure_probe": 1576.0,
       "status:2xx": 1576.0
-    }
+    },
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "d04ce72affef3572ca99b84b8fe4ce1b6c85bc742d27fac6e927b8b69b034adf",
+        "bytes": 471
+      },
+      "native/listing.jsonl": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.081, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-double-slash/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://172.18.0.6:9000\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}"
+    ]
   },
   "lead-slash": {
     "fixture": "lead-slash",
@@ -848,7 +1103,24 @@
       "requests": 1574.0,
       "shape:structure_probe": 1574.0,
       "status:2xx": 1574.0
-    }
+    },
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "7771184d7a6393214febbe22cfdd3322ce8bb0644d5c98cbac927b42a67e7be5",
+        "bytes": 469
+      },
+      "native/listing.jsonl": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.151, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-lead-slash/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://172.18.0.7:9000\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}"
+    ]
   },
   "capture": {
     "packets": 37084,
@@ -888,5 +1160,44 @@
       "osstelemetry.io A": 2,
       "osstelemetry.io AAAA": 2
     }
+  },
+  "raw_outputs_note": "Raw outputs are not committed; each run's raw_outputs give the SHA-256 and byte size of what it produced, and stderr_lines hold its standard error. The two packet captures are identified under captures.",
+  "captures": {
+    "capture.pcap": {
+      "sha256": "834615b7f9a1677b00916f0922f2505d0895d1198f3d4d16cfd1aea54add1964",
+      "bytes": 20060247,
+      "parsed_as": "capture"
+    },
+    "control.pcap": {
+      "sha256": "0f18f67c46d3732e7d2fe370f40ab718cfa2d267e380ac14850c6960e25f7f58",
+      "bytes": 1712,
+      "parsed_as": "control"
+    }
+  },
+  "server_logs": {
+    "awkward": [
+      "swath_replay endpoint=http://0.0.0.0:9000 bucket=daft-awkward fixture=/fixture serving_mode=SORTED parquet_connections=64 inject_latency=worker_page=85ms,pivot_probe=35ms,structure_probe=37ms latency_scale=1.0 metrics_endpoint=http://0.0.0.0:9090/metrics max_concurrent_requests=4096 protocols=s3 response_buffer_budget=268435456 max_response_bytes=67108864 max_responses=8192 output_chunk_bytes=262144 fixture_identity=f8934202cc7595bfe2c724df0addeeb38a07e7815ebc4a0f41f0acf7833cf438 ordering_profile=unsigned-utf8-byte-order metadata_policy=fixture-plus-synthetic profiles={s3=list-objects-v2} native_endpoints=s3:http://0.0.0.0:9000/daft-awkward?list-type=2",
+      "swath_replay list_index state=built max_bytes=67108864 workers=4 groups_indexed=1 groups_skipped=0 groups_failed=0 parts_failed=0 pages=1 entries=1 bytes=608 budget_exhausted=false has_index=true seconds=0.000"
+    ],
+    "ctrl-byte": [
+      "swath_replay endpoint=http://0.0.0.0:9000 bucket=daft-ctrl-byte fixture=/fixture serving_mode=SORTED parquet_connections=64 inject_latency=worker_page=85ms,pivot_probe=35ms,structure_probe=37ms latency_scale=1.0 metrics_endpoint=http://0.0.0.0:9090/metrics max_concurrent_requests=4096 protocols=s3 response_buffer_budget=268435456 max_response_bytes=67108864 max_responses=8192 output_chunk_bytes=262144 fixture_identity=115320c55396b9a21ae7fffa8db42659e52dbcf28319f87e8566e4c8eefe2f99 ordering_profile=unsigned-utf8-byte-order metadata_policy=fixture-plus-synthetic profiles={s3=list-objects-v2} native_endpoints=s3:http://0.0.0.0:9000/daft-ctrl-byte?list-type=2",
+      "swath_replay list_index state=built max_bytes=67108864 workers=4 groups_indexed=0 groups_skipped=1 groups_failed=0 parts_failed=0 pages=1 entries=0 bytes=0 budget_exhausted=false has_index=false seconds=0.000"
+    ],
+    "double-slash": [
+      "swath_replay endpoint=http://0.0.0.0:9000 bucket=daft-double-slash fixture=/fixture serving_mode=SORTED parquet_connections=64 inject_latency=worker_page=85ms,pivot_probe=35ms,structure_probe=37ms latency_scale=1.0 metrics_endpoint=http://0.0.0.0:9090/metrics max_concurrent_requests=4096 protocols=s3 response_buffer_budget=268435456 max_response_bytes=67108864 max_responses=8192 output_chunk_bytes=262144 fixture_identity=04f2245d278352661314b6ea6232610450bfce19dc5fd9c2c6b5ae10a65aa94e ordering_profile=unsigned-utf8-byte-order metadata_policy=fixture-plus-synthetic profiles={s3=list-objects-v2} native_endpoints=s3:http://0.0.0.0:9000/daft-double-slash?list-type=2",
+      "swath_replay list_index state=built max_bytes=67108864 workers=4 groups_indexed=1 groups_skipped=0 groups_failed=0 parts_failed=0 pages=1 entries=1 bytes=580 budget_exhausted=false has_index=true seconds=0.000"
+    ],
+    "lead-slash": [
+      "swath_replay endpoint=http://0.0.0.0:9000 bucket=daft-lead-slash fixture=/fixture serving_mode=SORTED parquet_connections=64 inject_latency=worker_page=85ms,pivot_probe=35ms,structure_probe=37ms latency_scale=1.0 metrics_endpoint=http://0.0.0.0:9090/metrics max_concurrent_requests=4096 protocols=s3 response_buffer_budget=268435456 max_response_bytes=67108864 max_responses=8192 output_chunk_bytes=262144 fixture_identity=5182e4ffb5d9d850694d8038c0e34c7e2933b256fb75837c41908ba8e90572b6 ordering_profile=unsigned-utf8-byte-order metadata_policy=fixture-plus-synthetic profiles={s3=list-objects-v2} native_endpoints=s3:http://0.0.0.0:9000/daft-lead-slash?list-type=2",
+      "swath_replay list_index state=built max_bytes=67108864 workers=4 groups_indexed=1 groups_skipped=0 groups_failed=0 parts_failed=0 pages=1 entries=1 bytes=584 budget_exhausted=false has_index=true seconds=0.000"
+    ],
+    "tree": [
+      "swath_replay endpoint=http://0.0.0.0:9000 bucket=daft-tree fixture=/fixture serving_mode=SORTED parquet_connections=64 inject_latency=worker_page=85ms,pivot_probe=35ms,structure_probe=37ms latency_scale=1.0 metrics_endpoint=http://0.0.0.0:9090/metrics max_concurrent_requests=4096 protocols=s3 response_buffer_budget=268435456 max_response_bytes=67108864 max_responses=8192 output_chunk_bytes=262144 fixture_identity=6d7d5b51da335da562a53979c99ddc7b39a4a53ead3f453b8af8bd137c311a09 ordering_profile=unsigned-utf8-byte-order metadata_policy=fixture-plus-synthetic profiles={s3=list-objects-v2} native_endpoints=s3:http://0.0.0.0:9000/daft-tree?list-type=2",
+      "swath_replay list_index state=built max_bytes=67108864 workers=4 groups_indexed=1 groups_skipped=0 groups_failed=0 parts_failed=0 pages=32 entries=72 bytes=5648 budget_exhausted=false has_index=true seconds=0.003"
+    ],
+    "wide": [
+      "swath_replay endpoint=http://0.0.0.0:9000 bucket=daft-wide fixture=/fixture serving_mode=SORTED parquet_connections=64 inject_latency=worker_page=85ms,pivot_probe=35ms,structure_probe=37ms latency_scale=1.0 metrics_endpoint=http://0.0.0.0:9090/metrics max_concurrent_requests=4096 protocols=s3 response_buffer_budget=268435456 max_response_bytes=67108864 max_responses=8192 output_chunk_bytes=262144 fixture_identity=231fe3a00f9911005b64339f1fc5c7c02389592ba5df7c9819b9b0da6bd4ec9f ordering_profile=unsigned-utf8-byte-order metadata_policy=fixture-plus-synthetic profiles={s3=list-objects-v2} native_endpoints=s3:http://0.0.0.0:9000/daft-wide?list-type=2",
+      "swath_replay list_index state=built max_bytes=67108864 workers=4 groups_indexed=1 groups_skipped=0 groups_failed=0 parts_failed=0 pages=2 entries=2 bytes=656 budget_exhausted=false has_index=true seconds=0.000"
+    ]
   }
 }

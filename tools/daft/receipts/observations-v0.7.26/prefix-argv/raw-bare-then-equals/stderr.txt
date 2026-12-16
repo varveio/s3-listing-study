@@ -1,1 +1,0 @@
-daft_list: string options must be spelled --name=VALUE; got bare ['--prefix']

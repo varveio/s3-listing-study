@@ -20,7 +20,7 @@ Date (UTC): 2026-12-16.
 
 The fixtures are `daft-awkward`, `daft-wide`, `daft-double-slash`,
 `daft-lead-slash` and `daft-ctrl-byte` from
-[`../adapter-modes/keys/`](../adapter-modes/keys/), and `daft-tree`, generated
+the key lists `../adapter-modes/populate.py` writes, and `daft-tree`, generated
 by `observe_replay.py` (`tree_keys`): 32,000 keys under 40 top-level prefixes,
 twenty with three sub-prefixes of 300 keys, ten with forty sub-prefixes of five
 keys (more than the fan-out threshold of 1,024 / 40 leaves each), ten with
@@ -55,11 +55,11 @@ eight seconds' sleep. The second command re-reads both captures with the
 committed `summarize_pcap` and rewrites only their parses in `summary.json`;
 it re-runs nothing.
 
-Retained here: [`summary.json`](summary.json) (every case's argv, environment,
-exit code, row counts, server request counts, and the parse of both captures),
-the control capture [`control.pcap`](control.pcap), each case's stderr in its
-directory, and each server's log as `server-<fixture>.txt`. The 19 MB main
-capture is not retained; its parse is in `summary.json`.
+[`summary.json`](summary.json) holds every case's argv, environment, exit
+code, row counts, server request counts and `stderr_lines`, the parse of both
+captures (`capture`, `control`), and each server's log (`server_logs`). Raw
+outputs are not committed: each case's `raw_outputs`, and `captures` for the
+two packet captures, give the SHA-256 and byte size of each.
 
 | Case | Fixture, bucket asked, prefix, width | Exit | Rows normalized / counted | Requests the server counted |
 | --- | --- | --- | --- | --- |

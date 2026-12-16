@@ -2776,14 +2776,14 @@ def test_daft_observed_product_normalises_to_the_bucket_less_the_filtered_object
     """The real v0.7.26 product from the emulator observation, through the
     harness's normaliser: the 337 keys written less the ten the glob filter names."""
     observed = REPO / "tools/daft/receipts/observations-v0.7.26/adapter-modes"
-    payload = (observed / "awkward/native/listing.jsonl").read_bytes()
-    keys = [
-        json.loads(line)
-        for line in (observed / "keys/daft-awkward.keys.jsonl").read_text().splitlines()
-    ]
+    record = json.loads((observed / "summary.json").read_text())
+    payload = (observed / "awkward-listing.jsonl").read_bytes()
+    outputs = record["awkward"]["raw_outputs"]
+    assert hashlib.sha256(payload).hexdigest() == outputs["native/listing.jsonl"]["sha256"]
+    keys = record["daft_awkward_keys"]
     done = run("daft", "glob-jsonl", "", payload)
     assert done.returncode == 0, done.stderr
-    assert done.stdout == (observed / "awkward/normalized.txt").read_bytes()
+    assert hashlib.sha256(done.stdout).hexdigest() == outputs["normalized.txt"]["sha256"]
     records = list(read_records(io.BytesIO(done.stdout)))
     emitted = {record.key: int(record.size or "-1") for record in records}
     filtered = {

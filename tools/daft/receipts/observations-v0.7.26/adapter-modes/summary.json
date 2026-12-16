@@ -1,5 +1,7 @@
 {
   "image": "s3study-daft-0.7.26-install:local",
+  "image_id": "sha256:3cddc9692d209d9228e2ecaf86a55ff1f788d8acbd85bb2efaa8928386d87205",
+  "raw_outputs_note": "Raw outputs are not committed; each run's raw_outputs give the SHA-256 and byte size of what it produced, and stderr_lines hold its standard error.",
   "endpoint": "http://127.0.0.1:4591",
   "awkward": {
     "bucket": "daft-awkward",
@@ -66,7 +68,29 @@
       "mtime": 0,
       "storage_class": 0
     },
-    "equals_expected_after_filter": true
+    "equals_expected_after_filter": true,
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "cbca9daf2c13016dba05eb589a1ba87f5bbc4496f2a7a8b127b59ee9089008de",
+        "bytes": 541
+      },
+      "native/listing.jsonl": {
+        "sha256": "91c08280dcfc382b33458a3b96cce8513f98acfa2d3671507f9072b928034a53",
+        "bytes": 19513
+      },
+      "normalized.txt": {
+        "sha256": "33d80dce9526b9d49670e7eb06f0e498bd800cea3fd30b9afd1e93fef0ca4b32",
+        "bytes": 8686
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.085, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-awkward/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:4591\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 327, \"seconds\": 0.158}"
+    ]
   },
   "awkward-signed": {
     "bucket": "daft-awkward",
@@ -137,7 +161,29 @@
       "mtime": 0,
       "storage_class": 0
     },
-    "equals_expected_after_filter": true
+    "equals_expected_after_filter": true,
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "5d06b5c4661352835bbaef061469f60b976d3e6c7aaaa6989912879b9f871628",
+        "bytes": 542
+      },
+      "native/listing.jsonl": {
+        "sha256": "c2aeefc72333a4f7104bf11715d7e7ee4b3761999d09a03afdd8a761c1561736",
+        "bytes": 19513
+      },
+      "normalized.txt": {
+        "sha256": "3e71b6f07afec6741401033b52bb756831152bf7a4a807cacf5b1667e3d0b31c",
+        "bytes": 8686
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.082, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-awkward/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": false, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:4591\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 327, \"seconds\": 0.156}"
+    ]
   },
   "awkward-concurrency-1": {
     "bucket": "daft-awkward",
@@ -204,7 +250,29 @@
       "mtime": 0,
       "storage_class": 0
     },
-    "equals_expected_after_filter": true
+    "equals_expected_after_filter": true,
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "a30c6adcdd5eaf018c8b05bb27d95455ce688b21f53bbaebe4db742e90caab46",
+        "bytes": 541
+      },
+      "native/listing.jsonl": {
+        "sha256": "5aebe3bf8796c838208038debabc9d094eee23afde2e34430169869d3e24073a",
+        "bytes": 19513
+      },
+      "normalized.txt": {
+        "sha256": "7d6316c8cd91ffac0f09ee7ce8d77d1c53dcb52c425cc0e70612d713e847dac8",
+        "bytes": 8686
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.089, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-awkward/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:4591\", \"max_connections_per_io_thread\": 1, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 327, \"seconds\": 0.169}"
+    ]
   },
   "prefix-spark": {
     "bucket": "daft-awkward",
@@ -268,7 +336,29 @@
       "mtime": 0,
       "storage_class": 0
     },
-    "equals_expected_after_filter": true
+    "equals_expected_after_filter": true,
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "4af4fedad20349b8161c3d5879e13c04065b0bcf50a034c2a17951924d547c9d",
+        "bytes": 544
+      },
+      "native/listing.jsonl": {
+        "sha256": "e3bc81858fe1c56c9bd6904a69a842424631de17731afe0b59aad4917a14ce1b",
+        "bytes": 185
+      },
+      "normalized.txt": {
+        "sha256": "70fdceca2f5c4ecfeb46a10782f335d45c906fcb2d924a6fa84793674cd326fb",
+        "bytes": 86
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.08, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-awkward/spark/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:4591\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 3, \"seconds\": 0.094}"
+    ]
   },
   "prefix-option-shaped": {
     "bucket": "daft-awkward",
@@ -324,7 +414,29 @@
       "mtime": 0,
       "storage_class": 0
     },
-    "equals_expected_after_filter": true
+    "equals_expected_after_filter": true,
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "2fde74fa302fd790abd46067f57ca780191531ddb8eba22b85127a0047ac866d",
+        "bytes": 541
+      },
+      "native/listing.jsonl": {
+        "sha256": "25fe724f5e4e53c3959fcff855b5827dba9be6b0239956601fe4e678740a18a3",
+        "bytes": 54
+      },
+      "normalized.txt": {
+        "sha256": "54a32ae147d1897def4518b630dbc9e1e56c5e484dafd22422505e8c40eb0930",
+        "bytes": 21
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.08, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-awkward/-a/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:4591\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 1, \"seconds\": 0.094}"
+    ]
   },
   "prefix-empty-scope": {
     "bucket": "daft-awkward",
@@ -364,7 +476,28 @@
       "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.1}",
       "daft_list: Daft reported 1 listing(s) not found (first: 's3://daft-awkward/nothing-here'); the listing is not a complete result"
     ],
-    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "fd8fd48c5702356ea4adb354e1db76554fe8fdf7907f9d078b9c4d2c95183b69",
+        "bytes": 799
+      },
+      "native/listing.jsonl": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.083, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-awkward/nothing-here/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:4591\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "File not found: s3://daft-awkward/nothing-here",
+      "No matching file found by glob paths: 's3://daft-awkward/nothing-here/**'",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.1}",
+      "daft_list: Daft reported 1 listing(s) not found (first: 's3://daft-awkward/nothing-here'); the listing is not a complete result"
+    ]
   },
   "wide": {
     "bucket": "daft-wide",
@@ -420,7 +553,29 @@
       "mtime": 0,
       "storage_class": 0
     },
-    "equals_expected_after_filter": true
+    "equals_expected_after_filter": true,
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "ac61b4603acf00685fe27b9fdd64477c06ebccf1efbde4bbca0f4f835ba48404",
+        "bytes": 539
+      },
+      "native/listing.jsonl": {
+        "sha256": "2028bd9bf27e315f71888eef756a7365029beb0589184c2389225b9343a99cac",
+        "bytes": 50600
+      },
+      "normalized.txt": {
+        "sha256": "b98671ba3efc88652a95ef464bb6b4cab9865c2cf68eddb25381cf9582b9b092",
+        "bytes": 17600
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.082, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-wide/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:4591\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 1100, \"seconds\": 0.148}"
+    ]
   },
   "ctrl-byte": {
     "bucket": "daft-ctrl-byte",
@@ -459,7 +614,26 @@
       "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.083, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-ctrl-byte/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:4591\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
       "daft_list: listing failed after 0 rows: MiscTransientError(\"MiscTransient\\n\\nCaused by the following errors:\\n  1: Misc Transient error trying to read path `s3://daft-ctrl-byte/`\\n  2: unhandled error\\n  3: XML parse error\\n  4: invalid character data at 2:220 cause a non-XML character '\\\\u{1}' found at 2:224\")"
     ],
-    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "ab553e44160bad1bcae0fd707d653c9c56a8b3181d7d085fd23d3348daecb39c",
+        "bytes": 823
+      },
+      "native/listing.jsonl": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.083, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-ctrl-byte/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:4591\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "Error when running pipeline node Glob Scan",
+      "daft_list: listing failed after 0 rows: MiscTransientError(\"MiscTransient\\n\\nCaused by the following errors:\\n  1: Misc Transient error trying to read path `s3://daft-ctrl-byte/`\\n  2: unhandled error\\n  3: XML parse error\\n  4: invalid character data at 2:220 cause a non-XML character '\\\\u{1}' found at 2:224\")"
+    ]
   },
   "missing-bucket": {
     "bucket": "daft-no-such-bucket",
@@ -499,7 +673,28 @@
       "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.101}",
       "daft_list: Daft reported 1 listing(s) not found (first: 's3://daft-no-such-bucket/'); the listing is not a complete result"
     ],
-    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "007c5f71d150aabb3bfff22284030c999aac22ed0ede3dcfd49506ae2b79dad7",
+        "bytes": 779
+      },
+      "native/listing.jsonl": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.081, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-no-such-bucket/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:4591\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "File not found: s3://daft-no-such-bucket/",
+      "No matching file found by glob paths: 's3://daft-no-such-bucket/**'",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.101}",
+      "daft_list: Daft reported 1 listing(s) not found (first: 's3://daft-no-such-bucket/'); the listing is not a complete result"
+    ]
   },
   "double-slash": {
     "bucket": "daft-double-slash",
@@ -537,7 +732,24 @@
     "stderr_daft_list": [
       "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.083, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-double-slash/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:4591\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}"
     ],
-    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "614fc7023946ce06e257847ab53d33efe5ee91bce017a9cebad3bcfd478c02ad",
+        "bytes": 470
+      },
+      "native/listing.jsonl": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.083, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-double-slash/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:4591\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}"
+    ]
   },
   "lead-slash": {
     "bucket": "daft-lead-slash",
@@ -575,7 +787,24 @@
     "stderr_daft_list": [
       "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.08, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-lead-slash/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:4591\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}"
     ],
-    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "c3944ad8918886a9d250b7ede2df7280ca2ae3a4b32562006fb44ff90629303d",
+        "bytes": 467
+      },
+      "native/listing.jsonl": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.08, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-lead-slash/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:4591\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}"
+    ]
   },
   "empty-prefix-head-found": {
     "bucket": "daft-head-shadow",
@@ -631,7 +860,30 @@
       "mtime": 0,
       "storage_class": 0
     },
-    "equals_expected_after_filter": true
+    "equals_expected_after_filter": true,
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "1ae48e27963a78c3d74607966119c4d2421877d4ec9256a7ad91efe4457aa242",
+        "bytes": 610
+      },
+      "native/listing.jsonl": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "normalized.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.1, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-head-shadow/p/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:4591\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "No matching file found by glob paths: 's3://daft-head-shadow/p/**'",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 0, \"seconds\": 0.245}"
+    ]
   },
   "missing-bucket-daft-log-error": {
     "bucket": "daft-no-such-bucket",
@@ -673,6 +925,1409 @@
       "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.101}",
       "daft_list: Daft reported 1 listing(s) not found (first: 's3://daft-no-such-bucket/'); the listing is not a complete result"
     ],
-    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-  }
+    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "raw_outputs": {
+      "stdout.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "stderr.txt": {
+        "sha256": "a12d0014df1ceba5d7c8088fc16bb3a5d907edaabf02eb9cec2a341b0572acd0",
+        "bytes": 779
+      },
+      "native/listing.jsonl": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "stderr_lines": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.085, \"log_level\": \"WARN\", \"pattern\": \"s3://daft-no-such-bucket/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:4591\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "File not found: s3://daft-no-such-bucket/",
+      "No matching file found by glob paths: 's3://daft-no-such-bucket/**'",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.101}",
+      "daft_list: Daft reported 1 listing(s) not found (first: 's3://daft-no-such-bucket/'); the listing is not a complete result"
+    ]
+  },
+  "populated_key_lists": {
+    "daft-awkward": {
+      "sha256": "c96c0d3144895ff65a802753f99724cfcf1eedc765ea0018d3af153a7d9b3bc1",
+      "bytes": 13699,
+      "objects": 337
+    },
+    "daft-ctrl-byte": {
+      "sha256": "4e7ba8601a909ceb955ba0b64858d962e9d39d02c19fefe83b1982722b39a6ac",
+      "bytes": 65,
+      "objects": 2
+    },
+    "daft-double-slash": {
+      "sha256": "96dff35a25e7952f33ceaca8b07fbe287abc48927b9b0ff298ec6c6481f2d1be",
+      "bytes": 27,
+      "objects": 1
+    },
+    "daft-head-shadow": {
+      "sha256": "1c71992158957598cf0e7f719753219c6b8549d68ac9315399e5876e274c3382",
+      "bytes": 25,
+      "objects": 1
+    },
+    "daft-lead-slash": {
+      "sha256": "75766c5623eb98c3f53110853dde370baac0f773aec9a1618b871635df34ac60",
+      "bytes": 28,
+      "objects": 1
+    },
+    "daft-wide": {
+      "sha256": "2b3b5864c9712da43a3caf2aa8b088299c16578089a1bba1d3aab3b82311f4e5",
+      "bytes": 33000,
+      "objects": 1100
+    }
+  },
+  "daft_awkward_keys": [
+    {
+      "key": "  leading and trailing  ",
+      "size": 6
+    },
+    {
+      "key": "-",
+      "size": 4
+    },
+    {
+      "key": "-a/file.txt",
+      "size": 20
+    },
+    {
+      "key": "_SUCCESS",
+      "size": 0
+    },
+    {
+      "key": "a/b/c/d/e/f/g/h/deep.txt",
+      "size": 4
+    },
+    {
+      "key": "back\\slash",
+      "size": 9
+    },
+    {
+      "key": "brace{a,b}.txt",
+      "size": 5
+    },
+    {
+      "key": "crc.dir.crc/file.txt",
+      "size": 22
+    },
+    {
+      "key": "data/d00/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d00/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d00/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d00/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d00/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d00/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d00/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d00/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d00/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d00/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d00/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d00/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d00/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d00/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d00/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d00/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d00/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d00/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d00/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d00/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d00/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d00/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d00/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d00/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d00/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d00/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d00/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d00/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d00/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d00/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d01/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d01/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d01/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d01/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d01/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d01/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d01/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d01/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d01/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d01/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d01/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d01/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d01/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d01/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d01/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d01/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d01/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d01/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d01/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d01/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d01/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d01/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d01/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d01/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d01/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d01/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d01/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d01/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d01/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d01/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d02/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d02/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d02/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d02/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d02/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d02/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d02/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d02/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d02/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d02/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d02/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d02/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d02/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d02/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d02/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d02/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d02/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d02/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d02/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d02/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d02/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d02/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d02/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d02/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d02/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d02/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d02/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d02/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d02/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d02/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d03/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d03/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d03/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d03/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d03/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d03/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d03/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d03/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d03/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d03/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d03/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d03/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d03/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d03/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d03/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d03/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d03/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d03/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d03/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d03/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d03/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d03/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d03/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d03/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d03/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d03/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d03/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d03/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d03/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d03/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d04/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d04/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d04/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d04/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d04/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d04/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d04/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d04/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d04/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d04/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d04/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d04/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d04/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d04/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d04/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d04/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d04/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d04/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d04/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d04/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d04/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d04/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d04/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d04/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d04/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d04/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d04/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d04/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d04/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d04/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d05/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d05/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d05/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d05/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d05/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d05/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d05/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d05/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d05/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d05/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d05/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d05/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d05/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d05/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d05/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d05/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d05/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d05/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d05/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d05/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d05/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d05/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d05/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d05/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d05/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d05/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d05/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d05/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d05/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d05/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d06/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d06/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d06/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d06/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d06/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d06/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d06/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d06/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d06/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d06/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d06/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d06/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d06/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d06/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d06/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d06/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d06/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d06/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d06/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d06/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d06/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d06/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d06/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d06/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d06/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d06/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d06/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d06/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d06/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d06/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d07/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d07/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d07/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d07/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d07/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d07/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d07/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d07/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d07/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d07/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d07/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d07/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d07/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d07/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d07/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d07/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d07/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d07/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d07/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d07/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d07/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d07/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d07/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d07/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d07/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d07/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d07/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d07/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d07/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d07/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d08/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d08/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d08/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d08/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d08/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d08/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d08/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d08/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d08/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d08/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d08/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d08/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d08/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d08/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d08/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d08/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d08/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d08/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d08/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d08/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d08/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d08/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d08/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d08/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d08/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d08/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d08/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d08/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d08/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d08/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d09/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d09/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d09/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d09/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d09/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d09/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d09/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d09/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d09/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d09/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d09/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d09/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d09/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d09/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d09/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d09/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d09/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d09/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d09/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d09/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d09/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d09/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d09/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d09/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d09/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d09/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d09/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d09/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d09/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d09/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "delbyte",
+      "size": 3
+    },
+    {
+      "key": "dir#1/file.txt",
+      "size": 7
+    },
+    {
+      "key": "dir-with-marker/",
+      "size": 0
+    },
+    {
+      "key": "dir-with-marker/child.txt",
+      "size": 5
+    },
+    {
+      "key": "dir?x/file.txt",
+      "size": 4
+    },
+    {
+      "key": "empty-object",
+      "size": 0
+    },
+    {
+      "key": "glob[1].txt",
+      "size": 7
+    },
+    {
+      "key": "hash#key",
+      "size": 4
+    },
+    {
+      "key": "marker/",
+      "size": 0
+    },
+    {
+      "key": "nonzero-slash/",
+      "size": 9
+    },
+    {
+      "key": "pct%2Fdir/file.txt",
+      "size": 6
+    },
+    {
+      "key": "percent%20and+plus&amp",
+      "size": 3
+    },
+    {
+      "key": "question?key",
+      "size": 8
+    },
+    {
+      "key": "quote\"and'apostrophe",
+      "size": 6
+    },
+    {
+      "key": "space dir/file.txt",
+      "size": 8
+    },
+    {
+      "key": "space in name.txt",
+      "size": 6
+    },
+    {
+      "key": "spark/.part-00000.parquet.crc",
+      "size": 3
+    },
+    {
+      "key": "spark/Part-00001.CRC",
+      "size": 3
+    },
+    {
+      "key": "spark/_COMMITTED_456",
+      "size": 1
+    },
+    {
+      "key": "spark/_Common_Metadata",
+      "size": 6
+    },
+    {
+      "key": "spark/_SUCCESS",
+      "size": 0
+    },
+    {
+      "key": "spark/_metadata",
+      "size": 4
+    },
+    {
+      "key": "spark/_started_123",
+      "size": 1
+    },
+    {
+      "key": "spark/_success.txt",
+      "size": 17
+    },
+    {
+      "key": "spark/part-00000.parquet",
+      "size": 4
+    },
+    {
+      "key": "spark/x_success",
+      "size": 17
+    },
+    {
+      "key": "star*.txt",
+      "size": 4
+    },
+    {
+      "key": "unicode/café/日本語/😀.txt",
+      "size": 7
+    },
+    {
+      "key": "ünï/file.txt",
+      "size": 6
+    }
+  ]
 }

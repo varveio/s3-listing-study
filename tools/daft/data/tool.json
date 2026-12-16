@@ -12,7 +12,7 @@
     "repository": "https://github.com/Eventual-Inc/Daft",
     "version": {
       "value": "0.7.26",
-      "provenance": { "kind": "observation", "reference": "../receipts/observations-v0.7.26/build/version.txt" }
+      "provenance": { "kind": "observation", "reference": "../receipts/observations-v0.7.26/build/summary.json" }
     },
     "revision": {
       "value": "aad22b926e340b09449b4bcc61d95d9964473d31",

@@ -14,7 +14,7 @@ Date (UTC): 2026-12-16.
 | Artifact | `https://files.pythonhosted.org/packages/51/b3/b569a3806e64b23d1377adabb7520f0ee91f74cced28f3f244a29eac2cf9/daft-0.7.26-cp310-abi3-manylinux_2_24_x86_64.whl` |
 | SHA-256 | `c4e47f5c2bd4d24183c79bee2d8ce340bed0478c6095cd493325d476c02cb01c`, the digest the [research entry](../../../research/onboarding.md#the-subject-to-build) names and PyPI lists for the file |
 | Release | v0.7.26, tag commit `aad22b926e340b09449b4bcc61d95d9964473d31` |
-| Listing crates in the installed wheel's CycloneDX SBOM | [`sbom-listing-crates.txt`](sbom-listing-crates.txt): `aws-sdk-s3` 1.124.0, `aws-config` 1.8.14, `aws-smithy-runtime` 1.10.2, the versions the tag's `Cargo.lock` resolves |
+| Listing crates in the installed wheel's CycloneDX SBOM | `sbom_listing_crates_and_direct_url` in [`summary.json`](summary.json): `aws-sdk-s3` 1.124.0, `aws-config` 1.8.14, `aws-smithy-runtime` 1.10.2, the versions the tag's `Cargo.lock` resolves |
 
 PyPI serves a publish attestation for the file
 (`https://pypi.org/integrity/daft/0.7.26/daft-0.7.26-cp310-abi3-manylinux_2_24_x86_64.whl/provenance`).
@@ -40,8 +40,8 @@ which resolved `packaging` 26.4, `pyarrow` 25.0.1, `tqdm` 4.67.3 and
 found. Each lock line keeps only the hash of the one file this platform
 installs, taken from PyPI's JSON API and equal to the compiled hash; the Daft
 line names the wheel the stage fetched, under its own hash. pip installs the
-lock with `--require-hashes --no-deps`. [`pip-freeze.txt`](pip-freeze.txt) is
-what the virtual environment holds afterwards: those five distributions plus
+lock with `--require-hashes --no-deps`. `pip_freeze_all` in
+[`summary.json`](summary.json) is what the virtual environment holds afterwards: those five distributions plus
 the `pip` and `setuptools` that `python3 -m venv` seeds.
 
 ## Toolbox stage
@@ -76,9 +76,10 @@ docker run --rm --network none --user 10001:10001 s3study-daft-0.7.26-install:lo
 The probe imported Daft, printed `daft.get_version()` and
 `daft.get_build_type()`, called `daft.set_runner_native()` and printed the
 runner type and class, and printed each installed distribution's version. All
-three exited 0; their output is [`version.txt`](version.txt) (Daft 0.7.26,
-build type `release`, CPython 3.11.2, runner `native` / `NativeRunner`),
-[`pip-freeze.txt`](pip-freeze.txt) and [`launcher-help.txt`](launcher-help.txt).
+three exited 0. Their output is held line by line in [`summary.json`](summary.json):
+`version_probe_output` (Daft 0.7.26, build type `release`, CPython 3.11.2,
+runner `native` / `NativeRunner`), `pip_freeze_all` and `launcher_help`. Raw outputs are not committed as files; the record holds their text and the
+image ID they came from.
 The SBOM extract was read from the installed `daft-0.7.26.dist-info/sboms/`
 in the same image, together with pip's `direct_url.json`, which records the
 wheel's hash.

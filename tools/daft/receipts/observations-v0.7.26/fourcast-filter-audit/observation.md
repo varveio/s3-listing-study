@@ -25,6 +25,9 @@ uv run python tools/daft/receipts/observations-v0.7.26/fourcast-filter-audit/aud
 
 ## Result
 
+The fixture is not committed; `audit.py` checks its manifest digest, and the
+record, [`summary.json`](summary.json), holds every count below.
+
 [`summary.json`](summary.json): 4,081,170 rows; **0** that Daft's glob filter
 drops (no key ends in `/`, and no file name is `_metadata`, `_common_metadata`
 or `_success`, ends `.crc`, or starts `_started` or `_committed`, in any case);
