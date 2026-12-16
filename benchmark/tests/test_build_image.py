@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import re
@@ -75,11 +76,6 @@ def test_dockerfile_is_self_contained_and_checksum_pinned() -> None:
     assert "_PARENT" not in source
     assert "SHARED_BASE" not in source
     assert source.count("ADD --checksum=sha256:") == 10
-    assert (
-        "FROM ghcr.io/varveio/swath@sha256:"
-        "0bbc96c10b4b63d184cce76734679dd4a2f54a1c81c7c94c1000f7114eab8e43 "
-        "AS swath_install"
-    ) in source
     for stage in (
         "aws_cli_install",
         "minio_mc_install",
@@ -90,7 +86,6 @@ def test_dockerfile_is_self_contained_and_checksum_pinned() -> None:
         "s3p_install",
         "s5cmd_install",
         "s7cmd_install",
-        "swath_install",
     ):
         assert f"AS {stage}" in source
     final_stage = source.index("FROM runtime_base AS toolbox")
@@ -110,6 +105,9 @@ def test_toolbox_context_contains_only_runtime_adapters_and_exact_build_inputs()
         "!tools/*/",
         "!tools/*/adapter/",
         "!tools/*/adapter/*.py",
+        # The retired Java Swath capsule is history, not a subject: its adapter
+        # stays out of the worker image.
+        "tools/swath-java",
         "!tools/s3-fast-list/build/",
         "!tools/s3-fast-list/build/Cargo.lock",
         "!tools/s4cmd/build/",
@@ -162,25 +160,45 @@ def test_declared_artifact_must_appear_in_executed_stage() -> None:
     with pytest.raises(build_image.BuildError, match="aws-cli"):
         build_image.validate_executed_sources(selections, ROOT, broken)
 
-    broken_swath = source.replace(
-        selections["swath"].tool_artifact_sha256,
-        "0" * 64,
+
+def test_a_container_image_artifact_must_be_the_pinned_parent_of_its_stage() -> None:
+    """The container-image branch, with no registered capsule currently shipping one.
+
+    The retired Java Swath capsule was the one container-image subject; until a
+    registered capsule declares that kind again, s3-fast-list's digest-pinned
+    `rust` base stands in for it so the check keeps a test.
+    """
+    selections = dict(build_image.registered_selections(ROOT))
+    source = (ROOT / "benchmark/build/Dockerfile").read_text()
+    match = re.search(
+        r"^FROM (?P<base>\S+)@sha256:(?P<digest>[0-9a-f]{64}) AS s3_fast_list_build$",
+        source,
+        re.MULTILINE,
     )
-    with pytest.raises(build_image.BuildError, match="swath"):
-        build_image.validate_executed_sources(selections, ROOT, broken_swath)
+    assert match is not None
+    selections["s3-fast-list"] = dataclasses.replace(
+        selections["s3-fast-list"],
+        tool_artifact_kind="container-image",
+        tool_artifact_locator=match.group("base"),
+        tool_artifact_sha256=match.group("digest"),
+    )
+    build_image.validate_executed_sources(selections, ROOT, source)
+    broken = source.replace(match.group("digest"), "0" * 64)
+    with pytest.raises(build_image.BuildError, match="s3-fast-list"):
+        build_image.validate_executed_sources(selections, ROOT, broken)
 
 
 def test_a_pinned_base_digest_moves_only_the_slice_that_reaches_it() -> None:
-    match = re.search(r"^FROM (?P<base>\S+) AS swath_install$", RECIPE, re.MULTILINE)
+    match = re.search(r"^FROM (?P<base>\S+) AS s3_fast_list_build$", RECIPE, re.MULTILINE)
     assert match is not None
     base = match.group("base")
     bumped = RECIPE.replace(base, f"{base.split('@')[0]}@sha256:{'0' * 64}")
     before, before_platform = slices(RECIPE)
     after, after_platform = slices(bumped)
-    assert after["swath"] != before["swath"]
+    assert after["s3-fast-list"] != before["s3-fast-list"]
     assert after_platform == before_platform
-    assert {tool: after[tool] for tool in after if tool != "swath"} == {
-        tool: before[tool] for tool in before if tool != "swath"
+    assert {tool: after[tool] for tool in after if tool != "s3-fast-list"} == {
+        tool: before[tool] for tool in before if tool != "s3-fast-list"
     }
 
 

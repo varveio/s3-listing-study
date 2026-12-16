@@ -20,6 +20,7 @@ from pathlib import Path
 
 from benchmark import plan as bench
 from benchmark import replay as replay_contract
+from benchmark.contract import RETIRED_CAPSULES
 
 
 def repo_root() -> Path:
@@ -27,9 +28,18 @@ def repo_root() -> Path:
 
 
 def registered_tools(root: Path | None = None) -> set[str]:
-    """Every tool carrying a toolbox build declaration."""
+    """Every tool carrying a toolbox build declaration.
+
+    A retired capsule keeps its ``build/image.json`` byte-identical as the record
+    of what its release rows ran, so it is excluded by name rather than by the
+    absence of the file (:data:`benchmark.contract.RETIRED_CAPSULES`).
+    """
     base = repo_root() if root is None else root
-    return {path.parents[1].name for path in base.glob("tools/*/build/image.json")}
+    return {
+        path.parents[1].name
+        for path in base.glob("tools/*/build/image.json")
+        if path.parents[1].name not in RETIRED_CAPSULES
+    }
 
 
 def build_parser() -> argparse.ArgumentParser:

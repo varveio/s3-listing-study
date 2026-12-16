@@ -48,7 +48,6 @@ PORTED = (
     "s4cmd",
     "s5cmd",
     "s7cmd",
-    "swath",
 )
 
 
@@ -68,12 +67,9 @@ def read_records(stream: io.BytesIO) -> Iterator[Record]:
 # Modes whose output is a DIRECTORY dataset, not a stream. They take no stdin,
 # so the stdin-payload fixture harness cannot express them; they are exercised
 # through a published native/ directory instead.
-DATASET_MODES = {
-    ("swath", "recursive-parquet"),
-    ("swath", "recursive-parquet-sorted"),
-    ("swath", "recursive-tsv-dataset"),
-    ("swath", "recursive-tsv-zstd"),
-}
+# None today: the retired Java Swath capsule's four dataset modes were the only
+# ones, and it is no longer a registered subject.
+DATASET_MODES: set[tuple[str, str]] = set()
 
 UNEXERCISED = {
     "ps3": {"list-versions"},
@@ -93,18 +89,6 @@ UNEXERCISED = {
     # Streaming one-line output is new campaign coverage and has no committed
     # raw product in the capsule's immutable groundwork corpus yet.
     "s7cmd": {"recursive-one-nosort"},
-    # v0.1.0 receipts were retired with that subject; v0.2.0 currently has
-    # observations only, so no mode has a replayable committed payload yet.
-    "swath": {
-        "recursive-tsv",
-        "recursive-jsonl",
-        "recursive-table",
-        "seed-none",
-        "recursive-parquet",
-        "recursive-parquet-sorted",
-        "recursive-tsv-dataset",
-        "recursive-tsv-zstd",
-    },
 }
 
 # A mode whose input is a BINARY stream, where a lone newline is not an empty
@@ -384,35 +368,6 @@ FIXTURES: dict[tuple[str, str], tuple[bytes, str, list[bytes]]] = {
     ),
     ("s7cmd", "recursive-one-nosort"): (
         b"normals-hourly/access/A.csv\n",
-        "normals-hourly/",
-        [b"normals-hourly/access/A.csv"],
-    ),
-    # swath emits FULL keys, so no fixture here reconstructs one. The TSV sink
-    # writes a header line, which the row_type filter drops.
-    ("swath", "recursive-tsv"): (
-        b"key\tsize\tlast_modified\tetag\tstorage_class\trow_type\n"
-        b"normals-hourly/access/A.csv\t3184153\t2026-03-16T14:41:50Z\t8f60\tSTANDARD\tOBJECT\n"
-        b"normals-hourly/1981-2010/\t\t\t\t\tCOMMON_PREFIX\n",
-        "normals-hourly/",
-        [b"normals-hourly/access/A.csv"],
-    ),
-    ("swath", "seed-none"): (
-        b"key\tsize\tlast_modified\tetag\tstorage_class\trow_type\n"
-        b"index.html\t36822\t2025-11-24T20:33:44Z\t0d68\tSTANDARD\tOBJECT\n",
-        "",
-        [b"index.html"],
-    ),
-    ("swath", "recursive-jsonl"): (
-        b'{"key":"normals-hourly/access/A.csv","size":3184153,'
-        b'"last_modified":"2026-03-16T14:41:50Z","etag":"8f60",'
-        b'"storage_class":"STANDARD","row_type":"OBJECT"}\n',
-        "normals-hourly/",
-        [b"normals-hourly/access/A.csv"],
-    ),
-    # AlignedFormatter: size right-justified in columns [1,14], the instant from
-    # column 17, the key from column 43.
-    ("swath", "recursive-table"): (
-        b"       3184153  2026-03-16T14:41:50Z      normals-hourly/access/A.csv\n",
         "normals-hourly/",
         [b"normals-hourly/access/A.csv"],
     ),
@@ -850,48 +805,6 @@ def test_empty_existing_raw_path_matches_empty_stdin(tool: str, mode: str, tmp_p
     assert by_path.stderr == by_stdin.stderr
 
 
-def test_swath_table_drops_non_object_rows() -> None:
-    payload = (
-        f"{'PRE':>14}  {'':24}  normals-hourly/prefix/\n"
-        f"{'-':>14}  {'':24}  normals-hourly/deleted\n"
-        f"{3184153:>14}  {'2026-03-16T14:41:50Z':24}  normals-hourly/object\n"
-    ).encode()
-    done = run("swath", "recursive-table", "normals-hourly/", payload)
-    assert done.returncode == 0, done.stderr
-    assert [record.key for record in read_records(io.BytesIO(done.stdout))] == [
-        b"normals-hourly/object"
-    ]
-
-
-@pytest.mark.parametrize("mode", ["recursive-tsv", "recursive-table"])
-def test_swath_text_modes_refuse_ambiguous_control_escapes(mode: str) -> None:
-    if mode == "recursive-tsv":
-        payload = b"literal\\x09key\t1\t2026-03-16T14:41:50Z\tetag\tSTANDARD\tOBJECT\n"
-    else:
-        payload = f"{1:>14}  {'2026-03-16T14:41:50Z':24}  literal\\x09key\n".encode()
-    done = run("swath", mode, "", payload)
-    assert done.returncode != 0
-    assert b"ambiguous swath" in done.stderr
-
-
-@pytest.mark.parametrize(
-    "mode",
-    sorted(load_adapter(REPO, "swath").MODES - {mode for tool, mode in DATASET_MODES}),
-)
-def test_swath_treats_a_closed_downstream_as_success(
-    monkeypatch: pytest.MonkeyPatch, mode: str
-) -> None:
-    adapter = load_adapter(REPO, "swath")
-
-    def broken_pipe(*_args: object, **_kwargs: object) -> int:
-        raise BrokenPipeError
-
-    monkeypatch.setattr(adapter, "normalize", broken_pipe)
-    monkeypatch.setattr(adapter.sys, "stdin", SimpleNamespace(buffer=io.BytesIO()))
-    monkeypatch.setattr(adapter.sys, "stdout", SimpleNamespace(buffer=io.BytesIO()))
-    assert adapter.main([mode]) == 0
-
-
 # Modes where every physical line is a record, so a lone newline is one record
 # with an empty key -- a malformed listing the adapter refuses, not an empty one
 # (see test_s3kor_refuses_lines_that_are_not_records).
@@ -940,117 +853,6 @@ def test_a_newline_only_parquet_stream_is_refused() -> None:
     assert b"not readable parquet" in done.stderr
 
 
-def test_a_swath_dataset_without_its_success_marker_is_refused(tmp_path: Path) -> None:
-    """A killed swath run leaves valid-but-short parts and no ``_SUCCESS``.
-
-    Normalizing those parts would produce a clean short listing, which the
-    verifier would read as the tool having missed keys rather than as a run that
-    never finished.
-    """
-    dataset = tmp_path / "listing"
-    (dataset / "data").mkdir(parents=True)
-    (dataset / "data" / "part-w0-00000.parquet").write_bytes(b"PAR1")
-    done = subprocess.run(
-        [str(adapter_path("swath")), "recursive-parquet", "--dataset", str(dataset)],
-        capture_output=True,
-        check=False,
-    )
-    assert done.returncode == 1
-    assert done.stdout == b""
-    assert b"_SUCCESS" in done.stderr
-
-
-@pytest.mark.parametrize("mode", ["recursive-parquet", "recursive-parquet-sorted"])
-def test_swath_dataset_count_and_normalize_accept_native_parent(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mode: str
-) -> None:
-    import duckdb
-
-    native = tmp_path / "native"
-    dataset = native / "listing"
-    (dataset / "data").mkdir(parents=True)
-    part = dataset / "data" / "part-w0-00000.parquet"
-    duckdb.connect().execute(
-        """COPY (
-               SELECT 'object' AS "key", 1::UBIGINT AS "size", 'etag' AS "etag",
-                      TIMESTAMPTZ '2026-03-16 14:41:50+00' AS "last_modified",
-                      'STANDARD' AS "storage_class", 'OBJECT' AS "row_type"
-               UNION ALL
-               SELECT 'prefix/', NULL, NULL, NULL, NULL, 'COMMON_PREFIX'
-           ) TO $part (FORMAT parquet)""",
-        {"part": str(part)},
-    )
-    (dataset / "_SUCCESS").touch()
-
-    by_root = subprocess.run(
-        [str(adapter_path("swath")), mode, "--dataset", str(dataset)],
-        capture_output=True,
-        check=False,
-    )
-    by_parent = subprocess.run(
-        [str(adapter_path("swath")), mode, "--dataset", str(native)],
-        capture_output=True,
-        check=False,
-    )
-    assert by_root.returncode == 0, by_root.stderr
-    assert by_parent.returncode == 0, by_parent.stderr
-    assert by_parent.stdout == by_root.stdout
-    assert len(by_parent.stdout.splitlines()) == 1
-
-    adapter = load_adapter(REPO, "swath")
-
-    def forbidden(*_args: object, **_kwargs: object) -> None:
-        raise AssertionError("dataset count selected or emitted contract records")
-
-    monkeypatch.setattr(duckdb_adapter, "Record", forbidden)
-    monkeypatch.setattr(adapter, "emit_result", forbidden)
-    assert adapter.count_rows(b"", mode, native_root=str(native)) == 1
-
-
-def test_swath_tsv_dataset_count_and_normalize_stream_parts(tmp_path: Path) -> None:
-    import zstandard
-
-    native = tmp_path / "native"
-    dataset = native / "listing"
-    (dataset / "data").mkdir(parents=True)
-    header = b"key\tsize\tlast_modified\tetag\tstorage_class\trow_type\n"
-    (dataset / "data/part-w0-00000.tsv").write_bytes(
-        header + b"a\t1\t2026-03-16T14:41:50Z\te1\tSTANDARD\tOBJECT\n"
-    )
-    compressed = (
-        header
-        + b"prefix/\t\t\t\t\tCOMMON_PREFIX\n"
-        + b"b\t2\t2026-03-16T14:41:51Z\te2\tSTANDARD\tOBJECT\n"
-    )
-    (dataset / "data/part-w1-00000.tsv.zst").write_bytes(
-        zstandard.ZstdCompressor().compress(compressed)
-    )
-    (dataset / "_SUCCESS").touch()
-
-    done = subprocess.run(
-        [
-            str(adapter_path("swath")),
-            "recursive-tsv-zstd",
-            "--dataset",
-            str(native),
-        ],
-        capture_output=True,
-        check=False,
-    )
-    assert done.returncode == 0, done.stderr
-    assert [line.split(b"\t", 1)[0] for line in done.stdout.splitlines()] == [b"a", b"b"]
-    adapter = load_adapter(REPO, "swath")
-    assert adapter.count_rows(b"", "recursive-tsv-zstd", native_root=str(native)) == 2
-
-    (dataset / "data/part-w2-00000.tsv.zst").write_bytes(
-        zstandard.ZstdCompressor().compress(
-            header + b"ambiguous\\x0akey\t3\t2026-03-16T14:41:52Z\te3\tSTANDARD\tOBJECT\n"
-        )
-    )
-    with pytest.raises(ContractViolation, match="ambiguous"):
-        adapter.count_rows(b"", "recursive-tsv-zstd", native_root=str(native))
-
-
 def test_count_rows_preserves_malformed_and_row_filter_semantics() -> None:
     import duckdb
 
@@ -1059,19 +861,6 @@ def test_count_rows_preserves_malformed_and_row_filter_semantics() -> None:
         aws.count_rows(
             b'a/b.csv\t12\t"deadbeef"\t2026-03-16T14:41:50+00:00\n',
             "s3api-v2-text",
-        )
-
-    swath = load_adapter(REPO, "swath")
-    payload = (
-        b"key\tsize\tlast_modified\tetag\tstorage_class\trow_type\n"
-        b"object\t1\t2026-03-16T14:41:50Z\te\tSTANDARD\tOBJECT\n"
-        b"prefix/\t\t\t\t\tCOMMON_PREFIX\n"
-    )
-    assert swath.count_rows(payload, "recursive-tsv") == 1
-    with pytest.raises(ContractViolation, match="ambiguous swath"):
-        swath.count_rows(
-            b"literal\\x09key\t1\t2026-03-16T14:41:50Z\te\tSTANDARD\tOBJECT\n",
-            "recursive-tsv",
         )
 
 
@@ -1544,8 +1333,7 @@ def test_s3kor_refuses_lines_that_are_not_records(mode: str, payload: bytes) -> 
 def test_the_modes_no_committed_payload_reaches_are_the_known_ones(tool: str) -> None:
     """Pins today's coverage, per tool — see ``UNEXERCISED``.
 
-    Some declared modes have no replayable committed payload, including every
-    current Swath mode because that capsule has observations only. The synthetic
+    Some declared modes have no replayable committed payload. The synthetic
     fixture matrix still checks their adapter behavior, while the pinned corpus
     gate explicitly records that historical payload coverage says nothing about
     them. If this fails, either coverage arrived or the corpus stopped reaching

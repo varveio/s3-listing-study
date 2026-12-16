@@ -55,9 +55,19 @@ resource evidence, and uploads `result.json` last. `campaign submit
 investigation or explicit verification. Secret-pattern scanning was removed
 entirely; credential delivery remains scoped to the subject environment and is
 never written into result metadata. Since 2026-09-02 the subject's own run
-report inside the output tree (Swath's `_swath_summary.json`) is kept on every
-attempt even when the product is dropped, so a live-S3 row can carry its
-listing phase.
+report inside the output tree (the Java Swath's `_swath_summary.json`) is kept
+on every attempt even when the product is dropped, so a live-S3 row can carry
+its listing phase.
+
+**Roster change — 2026-12-16.** Swath was rewritten upstream in Go and its Java
+implementation retired. Every Swath row in `2026-09-scale-diagnostics` ran a
+Java build; that capsule moved byte-identical to `tools/swath-java/` as their
+record and left the roster, and the release is frozen at its tag
+(`release/2026-09-scale-diagnostics`), where its plans are reproduced. Rows
+are told apart by the tool slice each carries, not by version or date. The Go
+capsule takes `tools/swath/` as a new subject; until it lands the roster is ten
+tools. Wherever this file says "Swath" about a past run, it means the Java
+implementation.
 
 **Protocol note.** The comparative measurement plan predates comparative
 results. The groundwork procedure was improved after the aws-cli and
@@ -330,7 +340,8 @@ Two details to handle up front:
   The worker uses that identity only to upload its own result prefix. Current
   commands and controller state are owned by [`../benchmark/`](../benchmark/).
 - **The JVM sees cgroup limits and reacts.** Under `--memory`, a modern JVM sizes
-  its heap from the container limit. Swath is the only JVM entrant, so
+  its heap from the container limit. Swath, through its Java implementation
+  (retired 2026-12-16), was the only JVM entrant, so
   memory-capped runs are not a neutral environment for it — its behaviour under a
   cap is *different in kind*, not just degree, from a Go binary hitting the OOM
   killer. Record heap settings explicitly and don't let Swath silently benefit (or

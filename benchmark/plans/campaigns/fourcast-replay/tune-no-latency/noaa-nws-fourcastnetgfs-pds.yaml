@@ -48,4 +48,3 @@ exclude:
   - {tool: s3p, reason: focused s3-fast-list mode correction}
   - {tool: s5cmd, reason: focused s3-fast-list mode correction}
   - {tool: s7cmd, reason: focused s3-fast-list mode correction}
-  - {tool: swath, reason: focused s3-fast-list mode correction}

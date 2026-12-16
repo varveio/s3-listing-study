@@ -88,7 +88,7 @@ uv run s3-listing-study validate-capsule --tool <tool>   # one capsule against t
 uv run s3-listing-study check-links                      # relative Markdown links on current-state pages
 ```
 
-Toolbox construction and its eleven-executable smoke are defined in
+Toolbox construction and its per-executable smoke are defined in
 `.github/workflows/benchmark-toolbox.yml`; they run from a clean revision.
 
 ## Commits

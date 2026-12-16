@@ -7,6 +7,12 @@ ledger, logs, listing products and fixture bytes stay private. This page is
 the short version; every claim on it names its run in the table at the end,
 and the public rows are one click below.
 
+Every Swath figure on this page is the **Java implementation** of Swath
+(0.3.2 and earlier builds), the only one that ran in this release. Swath has
+since been rewritten in Go; the Go implementation has no row here, and nothing
+on this page describes it. The Java capsule is kept at
+[`tools/swath-java/`](tools/swath-java/README.md) as the record behind these rows.
+
 ## A billion objects in four minutes, ten billion in twenty
 
 On 2026-09-03 we pointed Swath 0.3.2 at five large public buckets, one run
@@ -84,7 +90,7 @@ memory.
 
 ## What we found
 
-Eleven tools were researched. Ten have attempts in this release; s4cmd lists
+Eleven tools were researched, counting Swath's Java implementation. Ten have attempts in this release; s4cmd lists
 through the legacy v1 API, which the replay server does not serve, and needs
 credentials on live S3. Ten tools completed the 4.08-million-object rung. Four
 were taken to 143 million. Where a tool was not taken further, that was a

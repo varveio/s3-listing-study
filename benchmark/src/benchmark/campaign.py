@@ -32,7 +32,13 @@ from google.auth.exceptions import DefaultCredentialsError
 from benchmark import gcs, identity
 from benchmark import plan as bench
 from benchmark import replay as replay_contract
-from benchmark.contract import TOOL_IMAGE_FIELDS, TOOLBOX_TOOLS, canonical_json
+from benchmark.contract import (
+    RETIRED_CAPSULES,
+    TOOL_IMAGE_FIELDS,
+    TOOLBOX_TOOLS,
+    canonical_json,
+    registered_tool_slice,
+)
 from benchmark.ledger import (
     STATE_FILENAME,
     UNSUCCESSFUL_STATES,
@@ -52,6 +58,7 @@ from benchmark.ledger import (
     validate_suite,
 )
 from benchmark.plan import Case, Plan
+from benchmark.runtime.build_selection import BuildSelectionError, load_registered_selection
 from benchmark.runtime.command_adapter import CommandAdapterError, LoadedCommandAdapter
 
 if TYPE_CHECKING:
@@ -98,6 +105,40 @@ class ImageSet:
             "harness_revision": self.harness_revision,
             **self.tools[tool],
         }
+
+
+def require_registered_build(
+    tools: Mapping[str, Mapping[str, str]], required_tools: set[str]
+) -> None:
+    """A reused tool id runs only the build registered at ``tools/<id>/`` now.
+
+    The preflight, before anything renders, journals or launches, so a stale
+    image set is refused whole rather than after its other tools' attempts went
+    out; ``ledger.journal_intent`` checks each attempt's slice again. The image
+    set's recorded build facts (tool slice, build hash, adapter digest) must all
+    be the registered ones: an image built before a reimplementation names the
+    same tool, and its worker runs the adapter it carries.
+    """
+    reused = {record.tool for record in RETIRED_CAPSULES.values()}
+    for tool in sorted(required_tools & reused & set(tools)):
+        try:
+            registered = load_registered_selection(bench.capsules_dir().parent, tool)
+        except BuildSelectionError as exc:
+            raise CampaignError(
+                f"{tool}: no registered build to check the image against: {exc}"
+            ) from None
+        expected = {
+            "tool_slice_sha256": registered_tool_slice(tool),
+            "tool_build_sha256": registered.tool_build_sha256,
+            "adapter_bundle_sha256": registered.adapter_bundle_sha256,
+        }
+        stale = sorted(name for name, value in expected.items() if tools[tool][name] != value)
+        if stale:
+            raise CampaignError(
+                f"{tool}: the image set's {', '.join(stale)} is not the registered build's; "
+                f"{tool} names a reimplemented tool, and an older image would run the retired "
+                "implementation under the current id. Rebuild the toolbox"
+            )
 
 
 def load_image_set(path: str | Path, required_tools: set[str]) -> ImageSet:
@@ -175,6 +216,7 @@ def load_image_set(path: str | Path, required_tools: set[str]) -> ImageSet:
     missing = sorted(required_tools - set(tools))
     if missing:
         raise CampaignError(f"image set is missing plan tool(s): {', '.join(missing)}")
+    require_registered_build(tools, required_tools)
     canonical = canonical_json(document).encode()
     return ImageSet(
         image_uri,

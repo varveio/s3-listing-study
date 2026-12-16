@@ -16,7 +16,7 @@ facts under `tools/<tool>/build/`.
 - `plans/` contains the precommitted per-bucket plans and shared allocation/tool
   tables.
 - `build/` holds the toolbox build inputs: `Dockerfile` builds one linux/amd64
-  toolbox directly from the eleven checked-in capsule recipes (it consumes no
+  toolbox directly from the registered capsule recipes (it consumes no
   parent image or retired image job), alongside its context policy and the
   pinned worker requirements. The replay server is an external digest-pinned
   plan input rather than an image this repository rebuilds (the released Go
@@ -68,7 +68,7 @@ facts under `tools/<tool>/build/`.
     content and prefix shape, scans physical raw-key order and part boundaries,
     separately validates strict sorted replay startup, and can upload the
     complete bundle with create-only GCS writes.
-  - `runtime/` is the contract layer the eleven capsule adapters import
+  - `runtime/` is the contract layer the capsule adapters import
     (`benchmark.runtime.*`); it runs both inside the image and orchestrator-side
     during verification.
 
@@ -137,7 +137,7 @@ provision a host firewall or require a host-global network setup step. Every
 subject drops all Linux capabilities and enables Docker's no-new-privileges
 rule.
 
-After the eleven one-shot canaries finish, compare their saved listings:
+After the one-shot canaries finish (one per registered tool), compare their saved listings:
 
 ```sh
 uv run python benchmark/src/benchmark/verify.py \
@@ -289,8 +289,9 @@ uploads the final `result.json` marker with
 deterministic attempt prefix. Raw listing products are omitted by default; pass
 `campaign submit --retain-products` when manual content investigation or
 verification needs them. A subject's own run report inside its output tree
-(Swath's `_swath_summary.json`) is kept on every attempt regardless, at its
-native-relative path, and `native_manifest` binds it.
+(`measure.RUN_REPORT_NAMES`) is kept on every attempt regardless, at its
+native-relative path, and `native_manifest` binds it. The retired Java Swath's
+`_swath_summary.json` was the only one; no registered subject names one today.
 
 ### Replay reporting is row-count-only
 

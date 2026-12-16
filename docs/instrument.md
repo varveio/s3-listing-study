@@ -24,7 +24,10 @@ The server, `swath-replay`, is part of the [Swath](https://github.com/varveio/sw
 repository. It serves path-style `ListObjectsV2` only: no authentication, no
 `GetObject`, no versions, listing metadata only. A fixture is a sorted Parquet
 copy of a bucket's listing, captured by one Swath run against the live bucket
-and identified by digest.
+and identified by digest. Every capture behind the `2026-09-scale-diagnostics`
+fixtures was a run of the Java implementation of Swath, since retired upstream
+in favour of a Go rewrite; the server itself ships with Swath and is described
+here as it ran in that release.
 
 Every request is classified into one of three shapes by its syntax:
 
@@ -60,10 +63,14 @@ Swath has shipped two replay servers, and the study has used one per era.
 **The Java server (2026-09 release).** Every replay row in
 `2026-09-scale-diagnostics` ran on the Java `swath-replay serve`, which Swath
 has since retired. That release stays a Java-instrument release. The harness
-at HEAD no longer launches the Java server: a replay plan that does not state
-`server_implementation: go` still loads, but submitting, dry-running or
-retrying it is refused, and the refusal names the `release/2026-09-scale-diagnostics`
-tag, where the Java launch path and the release's plans run as they did.
+at HEAD no longer launches the Java server: the release's own plans are
+refused at load, and any other replay plan that does not state
+`server_implementation: go` and is otherwise valid against the current roster
+and adapters still loads but is refused when submitted, dry-run or retried (an
+older plan may fail earlier on roster or capsule checks, without naming the
+tag). Both refusals name the `release/2026-09-scale-diagnostics`
+tag, where the Java launch path and the release's plans run as they did
+([`../benchmark/docs/publishing.md`](../benchmark/docs/publishing.md#freezing-a-release-at-its-tag)).
 
 **The Go server (new work).** From 2026-12 the instrument is the Go
 `swath-replay` that Swath v0.6.0 releases as a signed image:

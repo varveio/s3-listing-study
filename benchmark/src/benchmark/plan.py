@@ -62,10 +62,13 @@ from __future__ import annotations
 
 import hashlib
 import itertools
+import json
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import cache
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 import yaml
@@ -409,6 +412,134 @@ def buckets_dir() -> Path:
     return bench_dir() / "examples"
 
 
+def publication_dir() -> Path:
+    """``benchmark/publication``: one release spec per public release."""
+    return bench_dir().parent / "publication"
+
+
+@dataclass(frozen=True)
+class FrozenRelease:
+    """A release reproduced only at its tag, and the plans it binds."""
+
+    release: str
+    tag: str
+    plans: Mapping[str, str | None]
+    """Repo-relative plan path -> the ``plan_sha256`` the published rows cite for
+    it (``None`` where no published row cites one). Taken from the committed
+    rows, not the checkout's plan files, so editing a plan file cannot redefine
+    what is frozen."""
+
+
+@cache
+def frozen_releases() -> Mapping[str, FrozenRelease]:
+    """Every release spec under ``benchmark/publication`` that declares ``frozen_at_tag``.
+
+    Read once per process: the specs and the bound plans are committed files a
+    run does not change, and a plan load should not re-parse them.
+    """
+    repo = bench_dir().parents[1]
+    frozen: dict[str, FrozenRelease] = {}
+    for spec_path in sorted(publication_dir().glob("*.yaml")):
+        try:
+            spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
+            raise PlanError(f"release spec {spec_path} is not readable YAML: {exc}") from None
+        if not isinstance(spec, dict) or not spec.get("frozen_at_tag"):
+            continue
+        release = str(spec.get("release_id"))
+        plans: dict[str, str | None] = {
+            str(value): None for value in (spec.get("plans") or {}).values()
+        }
+        published = repo / "results" / release / "attempts.jsonl"
+        if published.is_file():
+            for line in published.read_text(encoding="utf-8").splitlines():
+                source = json.loads(line).get("source") or {} if line.strip() else {}
+                if source.get("plan_path") and source.get("plan_sha256"):
+                    plans[str(source["plan_path"])] = str(source["plan_sha256"])
+        frozen[release] = FrozenRelease(release, str(spec["frozen_at_tag"]), plans)
+    return MappingProxyType(frozen)
+
+
+RELEASE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+def is_canonical_release_id(value: object) -> bool:
+    """One path component, so the directory it names is itself.
+
+    ``./<id>`` or ``a/../<id>`` would name a frozen release's directory under
+    another spelling and slip past a freeze looked up by id. Shared by export,
+    reseal and render, for a spec's id and a manifest's alike.
+    """
+    return isinstance(value, str) and RELEASE_ID.fullmatch(value) is not None and ".." not in value
+
+
+class FrozenWriteError(ValueError):
+    """A write whose destination lands inside a frozen release."""
+
+
+def frozen_destination(paths: Iterable[Path]) -> tuple[Path, FrozenRelease] | None:
+    """The first write destination that lands inside a frozen release, if any.
+
+    A convenience against ordinary mistakes, not the protection of record (that
+    is the tracked tree, its checksum seal and the release tag;
+    ``publishing.md``). A path counts if any component of it as written, or of
+    it resolved, is named for a frozen release, or if it resolves to a frozen
+    release's resolved root or below it. Resolution follows symlinks; hard
+    links are invisible to it.
+    """
+    frozen = frozen_releases()
+    repo = bench_dir().parents[1]
+    roots = {(repo / "results" / release).resolve(): record for release, record in frozen.items()}
+    for path in paths:
+        resolved = path.resolve()
+        for part in (*path.parts, *resolved.parts):
+            if part in frozen:
+                return path, frozen[part]
+        for root, record in roots.items():
+            if resolved == root or root in resolved.parents:
+                return path, record
+    return None
+
+
+def refuse_frozen_writes(paths: Iterable[Path], action: str) -> None:
+    """Raise :class:`FrozenWriteError` if any destination lands inside a frozen release."""
+    hit = frozen_destination(paths)
+    if hit is not None:
+        path, record = hit
+        raise FrozenWriteError(
+            f"{path} resolves inside the frozen release {record.release} (tag {record.tag}); "
+            f"{action} it from a checkout of that tag"
+        )
+
+
+@dataclass(frozen=True)
+class FrozenBinding:
+    """A plan a frozen release is bound to, and where that release is reproduced."""
+
+    release: str
+    tag: str
+    plan_path: str
+
+
+def frozen_binding(path: Path, raw: bytes | None = None) -> FrozenBinding | None:
+    """The frozen release this plan is bound to, matched by path or by bytes.
+
+    A release spec that declares ``frozen_at_tag`` is reproduced only at that
+    tag. Every plan its ``plans:`` names keeps its bytes, because the release's
+    rows carry ``plan_sha256`` over them, and is refused here rather than
+    resolved against capsules that may no longer be the ones it ran with. A copy
+    elsewhere is caught by its digest; a plan whose bytes differ is a new plan.
+    """
+    repo = bench_dir().parents[1]
+    digest = hashlib.sha256(path.read_bytes() if raw is None else raw).hexdigest()
+    resolved = path.resolve()
+    for frozen in frozen_releases().values():
+        for plan_path, plan_digest in sorted(frozen.plans.items()):
+            if plan_digest == digest or (repo / plan_path).resolve() == resolved:
+                return FrozenBinding(frozen.release, frozen.tag, plan_path)
+    return None
+
+
 def default_path(bucket: str) -> Path:
     return buckets_dir() / f"{bucket}.yaml"
 
@@ -537,6 +668,15 @@ def _load(
     adapters: Mapping[str, LoadedCommandAdapter] | None,
 ) -> Plan:
     raw, doc = _read_yaml_mapping(path, "plan")
+    frozen = frozen_binding(path, raw)
+    if frozen is not None:
+        raise PlanError(
+            f"plan {path} is bound to the published release {frozen.release} (as "
+            f"{frozen.plan_path}), which is frozen at tag {frozen.tag}: its rows cite these "
+            "bytes, and the capsules and harness that resolved them are the ones at that "
+            f"tag, not at this commit. Reproduce it from a checkout of {frozen.tag}; to run "
+            "its intent against today's capsules, write a new plan"
+        )
 
     _reject_unknown(doc, TOP_LEVEL, "plan", path)
     if doc.get("spec_version") not in {SPEC_VERSION, REPLAY_SPEC_VERSION}:

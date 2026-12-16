@@ -35,13 +35,3 @@ tools:
   s3kor:
   s3p:
   ps3:
-
-  swath:
-    cases:
-      - {mode: recursive-tsv}
-      - product:
-          mode: [recursive-parquet, recursive-parquet-sorted]
-          zip:
-            - {vcpus: 2, memory_gb: 4, container_memory_gb: 2}
-            - {vcpus: 2, memory_gb: 4, container_memory_gb: 4}
-            - {vcpus: 4, memory_gb: 8, container_memory_gb: 8}

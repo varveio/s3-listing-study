@@ -98,7 +98,7 @@ The layout and the reasoning are in [`model.md`](model.md).
 ## What lives in argv, and never surfaces
 
 A capsule compiles the subject's complete argv, and the harness does not parse
-it. That is the point: eleven tools have eleven vocabularies, and a harness that
+it. That is the point: every tool has its own vocabulary, and a harness that
 understood them would need changing every time one of them did.
 
 The cost is that a value pinned inside `build_command` is **invisible to
@@ -113,7 +113,7 @@ capsule with such a knob declares it under that name instead of pinning it in
 argv. Today that is `mode` and `concurrency`; page size is the obvious next one.
 The meanings stay per-tool — `-c 8` and `--checkers 8` do not mean the same
 thing, and no schema can make them — but the *name* is shared, which is what
-makes one query answer the question for eleven subjects. See
+makes one query answer the question for every subject. See
 [`capsule-contract.md`](capsule-contract.md).
 
 ## What the planner does

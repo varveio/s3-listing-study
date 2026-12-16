@@ -6,6 +6,7 @@
 !tools/*/
 !tools/*/adapter/
 !tools/*/adapter/*.py
+tools/swath-java
 !tools/s3-fast-list/build/
 !tools/s3-fast-list/build/Cargo.lock
 !tools/s4cmd/build/

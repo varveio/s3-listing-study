@@ -6,9 +6,12 @@ it serves, and where the boundaries lie between current explanation, canonical
 data, historical research, executable integration, and evidence. Throughout,
 a runnable tool directory in this shape is called a *capsule*.
 
-All eleven runnable tools implement this contract: ten were converted in the
-migration wave completed 2026-07-20, and one — `swath` — was written directly in
-this shape and carries no migration stratum. The migration stratum described
+Every runnable tool implements this contract: ten were converted in the
+migration wave completed 2026-07-20, and Swath's Java capsule was written
+directly in this shape and carries no migration stratum. That capsule is now a
+retired record at `tools/swath-java/` (see [Lifecycle](#lifecycle)); the Go
+capsule that replaces it at `tools/swath/` is born canonical, and until it lands
+the roster is ten tools. The migration stratum described
 below therefore exists **where present**, not on every capsule: a born-canonical
 capsule has no frozen pre-restructure page, no conservation audit, and no
 `legacy_origins` on any claim. A tool's current README must describe the files
@@ -297,8 +300,8 @@ comparison stream.
 Every runnable capsule keeps a `build/Dockerfile` and `build/image.json` as
 auditable build facts. The Dockerfile records the selected checksum-pinned
 artifact or source recipe. It is not built or published as a standalone parent
-image. [`../../benchmark/build/Dockerfile`](../../benchmark/build/Dockerfile) assembles all
-eleven subjects directly in isolated build stages and copies their runtime
+image. [`../../benchmark/build/Dockerfile`](../../benchmark/build/Dockerfile) assembles every
+registered subject directly in isolated build stages and copies their runtime
 closures into one toolbox.
 
 `build/image.json` has an exact field set: `tool`, `tool_version`,
@@ -385,8 +388,40 @@ about the current subject. Four conditions bind it, and all four are checkable a
 Condition 1 is the one that matters and the one a reader cannot verify from the
 diff alone, which is why it is written down: the rule is deliberately easier to
 audit than to abuse, but it is not self-enforcing, and an owner who wanted to
-bury a result could satisfy conditions 2 through 4 while lying about 1. `swath` is the worked example: its v0.1.0-era receipts,
+bury a result could satisfy conditions 2 through 4 while lying about 1. Swath's Java capsule (now `tools/swath-java/`) is the worked example: its v0.1.0-era receipts,
 research and stratum were retired together when the capsule moved to v0.2.0.
+
+### Reimplementation under one id
+
+Subject retirement does not apply to a subject that was **released**. When
+upstream replaces a released subject with a different implementation under the
+same name — Swath, rewritten from Java to Go after the Java builds' rows were
+published in `2026-09-scale-diagnostics` — the released capsule is the record
+behind those rows and nothing in it is deleted. Added 2026-12-16, the procedure
+is:
+
+1. **Freeze the release first.** Tag it (`benchmark/docs/publishing.md`
+   § *Changing a release*) and set `frozen_at_tag` in its spec, so its plans,
+   its export and its reseal are reproduced at the tag rather than at a HEAD
+   whose capsules have moved.
+2. **Move the capsule byte-identical** to `tools/<tool>-<implementation>/` in a
+   commit of its own, so the diff reviews as a rename. Its data files keep the
+   tool id its rows carry; its `build/image.json` keeps the
+   `tool_build_sha256` recorded over the paths it had when registered.
+3. **Register the retirement** in `benchmark.contract.RETIRED_CAPSULES`: the
+   directory, the id, the release, and every tool slice the retired
+   implementation's rows carry (the release's `subjects.json` lists them). Rows
+   are routed by slice, and a slice on no record is refused. The validator then
+   checks the directory under that id and its build metadata's structural
+   contract, CI keeps
+   its links checked, and the roster, the toolbox, the worker image, the
+   exporter and the chart renderer treat it as history.
+4. **Put a retirement notice at the top of its landing page** (the validator
+   requires one) naming the final version, the release it is the record for,
+   the tag, and where the current capsule lives. The rest of the page stays as
+   it was.
+
+The current implementation then lands at `tools/<tool>/` as a new subject.
 
 The derivation records otherwise retire only once their conclusions are
 conserved in the ledger and provenance no longer points at them — a

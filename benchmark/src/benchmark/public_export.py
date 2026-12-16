@@ -44,7 +44,8 @@ from typing import Any
 
 import yaml
 
-from benchmark import gcs, public_render, report
+from benchmark import contract, gcs, public_render, report
+from benchmark import plan as bench
 from benchmark import replay as replay_contract
 from benchmark.ledger import SCHEMA_VERSION as LEDGER_SCHEMA_VERSION
 from benchmark.ledger import STATE_FILENAME, TERMINAL_STATES, attempt_rows, ledger
@@ -324,11 +325,15 @@ def evidence_cache(directory: Path | None) -> Any:
     if directory is None:
         yield
         return
+    bench.refuse_frozen_writes([directory], "cache")
+    directory = directory.resolve()
     directory.mkdir(parents=True, exist_ok=True)
     download, exists = gcs.download_bytes, gcs.blob_exists
 
     def cached_download(uri: str) -> bytes:
         path = directory / f"{hashlib.sha256(uri.encode()).hexdigest()}.blob"
+        # Raises FrozenWriteError, which every evidence-read handler re-raises.
+        bench.refuse_frozen_writes([path], "cache")
         if path.exists():
             raw = path.read_bytes()
             if not raw:
@@ -345,6 +350,8 @@ def evidence_cache(directory: Path | None) -> Any:
     def cached_exists(uri: str) -> bool:
         try:
             return bool(cached_download(uri))
+        except bench.FrozenWriteError:
+            raise
         except Exception:
             return False
 
@@ -377,6 +384,10 @@ class ReleaseSpec:
     # campaigns were run (an evolving harness, a shared host disk) that a reader
     # of the manifest needs and the exporter cannot derive from the ledger.
     disclosures: list[dict[str, Any]]
+    # The tag this release is reproduced at, once it is frozen. A frozen release
+    # is not exported or resealed at any other commit: its rows were classified
+    # by the capsules at the tag, which HEAD's may no longer be.
+    frozen_at_tag: str | None = None
 
 
 def load_release_spec(path: Path) -> ReleaseSpec:
@@ -419,7 +430,7 @@ def load_release_spec(path: Path) -> ReleaseSpec:
         )
     return ReleaseSpec(
         path=path,
-        release_id=str(document["release_id"]),
+        release_id=canonical_release_id(document.get("release_id"), path),
         title=str(document["title"]),
         status=str(document["status"]),
         claim_ceiling={str(k): v for k, v in ceiling.items()},
@@ -432,7 +443,93 @@ def load_release_spec(path: Path) -> ReleaseSpec:
             str(k): str(v) for k, v in (document.get("withheld_workloads") or {}).items()
         },
         disclosures=disclosures,
+        frozen_at_tag=(str(document["frozen_at_tag"]) if document.get("frozen_at_tag") else None),
     )
+
+
+def canonical_release_id(value: object, where: Path) -> str:
+    """A release id is one path component (``plan.is_canonical_release_id``)."""
+    if not bench.is_canonical_release_id(value):
+        raise ExportError(f"{where} release_id {value!r} is not one canonical path component")
+    return str(value)
+
+
+def refuse_frozen_destinations(paths: Sequence[Path], action: str) -> None:
+    """Refuse before writing if any destination resolves inside a frozen release."""
+    try:
+        bench.refuse_frozen_writes(paths, action)
+    except bench.FrozenWriteError as exc:
+        raise ExportError(str(exc)) from None
+
+
+def refuse_frozen(release_id: str, spec: ReleaseSpec | None, action: str) -> None:
+    """A frozen release is exported, resealed and redrawn only at its tag.
+
+    The repository's own frozen specs are consulted by release id as well as
+    the spec in hand, so an older or edited copy of a spec that lacks
+    ``frozen_at_tag`` cannot reopen a frozen release.
+    """
+    frozen = bench.frozen_releases().get(release_id)
+    tag = (spec.frozen_at_tag if spec is not None else None) or (frozen.tag if frozen else None)
+    if tag:
+        raise ExportError(
+            f"release {release_id} is frozen at tag {tag}; {action} it from a checkout of "
+            "that tag, or publish a new release that names what it supersedes"
+        )
+
+
+def refuse_other_implementations(db_rows: Sequence[sqlite3.Row]) -> None:
+    """Refuse rows the current capsule at ``tools/<tool>/`` did not produce.
+
+    A tool id can outlive an implementation (``RETIRED_CAPSULES``); the row's
+    tool slice says which one ran it. Checked before anything consults an
+    adapter, so a retired implementation's row is never classified by the
+    current capsule, and a slice on no record is refused rather than guessed.
+    """
+    historical: dict[str, list[str]] = {}
+    unknown: list[str] = []
+    for row in db_rows:
+        tool = str(row["tool"])
+        try:
+            capsule = contract.row_implementation(
+                tool, row["tool_slice_sha256"], str(row["case_id"]), row["case_inputs"]
+            )
+        except contract.LineageError:
+            unknown.append(str(row["attempt_id"]))
+            continue
+        if capsule != f"tools/{tool}/":
+            historical.setdefault(capsule, []).append(str(row["attempt_id"]))
+    if unknown:
+        raise ExportError(
+            f"{len(unknown)} row(s) carry a tool slice on no record for a reused tool id, or "
+            f"one their own case inputs contradict: {_first(unknown)}"
+        )
+    for capsule, attempts in sorted(historical.items()):
+        record = contract.RETIRED_CAPSULES[capsule.split("/")[1]]
+        frozen = bench.frozen_releases().get(record.release)
+        where = f"at tag {frozen.tag}" if frozen else "at the commit that published it"
+        raise ExportError(
+            f"{len(attempts)} {record.tool} row(s) ran the retired implementation kept at "
+            f"{capsule} (by tool slice): {_first(attempts)}. They are published by release "
+            f"{record.release}, reproduced {where}; a release exported here carries only "
+            f"the implementation at tools/{record.tool}/"
+        )
+
+
+def refuse_unclassified(bound_rows: Sequence[Mapping[str, Any]]) -> None:
+    """A (tool, mode) the current capsule does not declare is refused, not nulled."""
+    unresolved = sorted(str(row["attempt_id"]) for row in bound_rows if row["product"] == "-")
+    if unresolved:
+        raise ExportError(
+            f"{len(unresolved)} row(s) name a (tool, mode) the capsule at tools/<tool>/ "
+            f"does not declare, so their product and fields cannot be classified: "
+            f"{_first(unresolved)}"
+        )
+
+
+def _first(attempts: Sequence[str]) -> str:
+    ordered = sorted(attempts)
+    return ", ".join(ordered[:10]) + (" …" if len(ordered) > 10 else "")
 
 
 # --------------------------------------------------------------------------
@@ -1118,17 +1215,28 @@ def _fixture_metadata_uri(fixture_uri: str) -> str:
     return fixture_uri.rsplit("/", 1)[0] + "/fixture.json"
 
 
+NATIVE_SUMMARY_TOOLS: frozenset[str] = frozenset()
+"""Tools whose retained run report :func:`native_summary_block` may project.
+
+Empty: the projection reads the run-report shape of the retired Java Swath
+(``_swath_summary.json``), the only subject that ever wrote one, and nothing
+registered today writes that shape. Gating on the tool name alone would hand
+whatever a later ``swath`` writes to a parser written for a different
+implementation. A capsule whose report this projection is verified to fit
+names its tool here."""
+
+
 def _load_native_summary(
     db_row: sqlite3.Row, result: Mapping[str, Any] | None
 ) -> dict[str, Any] | None:
-    """The Swath run summary, wherever the attempt published one.
+    """The run summary, wherever the attempt published one.
 
     A full-evidence attempt lists it in ``native_manifest`` (hashes); a
     minimal-evidence replay attempt lists it in ``native_files`` (sizes). The
     two are read together, because the first release read only the second and
     so carried a listing phase for one replay capture and no live-S3 row.
     """
-    if not result or db_row["tool"] != "swath":
+    if not result or db_row["tool"] not in NATIVE_SUMMARY_TOOLS:
         return None
     names: set[str] = set()
     for field in ("native_manifest", "native_files"):
@@ -1177,11 +1285,14 @@ def build_release(
     releasable = [
         row for row in db_rows if str(row["target_bucket"]) not in spec.withheld_workloads
     ]
+    refuse_frozen(spec.release_id, spec, "export")
     terminal = [row for row in releasable if row["state"] in TERMINAL_STATES]
     skipped = sorted(
         str(row["attempt_id"]) for row in releasable if row["state"] not in TERMINAL_STATES
     )
+    refuse_other_implementations(terminal)
     bound_rows = report.report_rows(list(terminal), adapter_root=adapter_root)
+    refuse_unclassified(bound_rows)
     bound_by_id = {str(bound["attempt_id"]): bound for bound in bound_rows}
 
     plan_digests: dict[str, str | None] = {}
@@ -1228,6 +1339,8 @@ def build_release(
             return None
         try:
             return dict(json.loads(gcs.download_bytes(_fixture_metadata_uri(uri))))
+        except bench.FrozenWriteError:
+            raise
         except Exception:
             return None
 
@@ -1516,9 +1629,40 @@ by hand for that.
 """
 
 
+RELEASE_FILES = (
+    "attempts.jsonl",
+    "summary.csv",
+    "fixtures.json",
+    "subjects.json",
+    "manifest.json",
+    "checksums.sha256",
+)
+"""Every generated file of a release directory; charts are checked by the renderer."""
+
+
 def render_release(release: Release, output_root: Path, *, chart_spec: Path | None) -> list[Path]:
     """Write every file of the release, then seal it with its own checksums."""
-    directory = output_root / release.spec.release_id
+    directory = output_root / canonical_release_id(release.spec.release_id, release.spec.path)
+    refuse_frozen(release.spec.release_id, release.spec, "export")
+    refuse_frozen_destinations(
+        [
+            output_root,
+            directory,
+            output_root / "latest.json",
+            output_root / "README.md",
+            *(directory / name for name in (*RELEASE_FILES, "charts")),
+            *(
+                public_render.chart_paths(chart_spec, directory / "charts")
+                if chart_spec is not None
+                else ()
+            ),
+        ],
+        "export",
+    )
+    # Validated, then resolved: directories are created along the path that
+    # was checked, never along a spelling whose `..` the check collapsed.
+    output_root = output_root.resolve()
+    directory = directory.resolve()
     directory.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
 
@@ -1617,7 +1761,7 @@ def main(argv: list[str] | None = None) -> int:
                 adapter_root=args.adapter_root,
             )
         written = render_release(release, args.output, chart_spec=args.charts)
-    except (ExportError, OSError, KeyError, ValueError) as exc:
+    except (ExportError, public_render.RenderError, OSError, KeyError, ValueError) as exc:
         print(f"public-export: {exc}", file=sys.stderr)
         return 1
     print(

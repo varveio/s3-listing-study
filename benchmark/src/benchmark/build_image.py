@@ -41,7 +41,6 @@ TOOL_STAGES = {
     "s3p": "s3p_install",
     "s5cmd": "s5cmd_install",
     "s7cmd": "s7cmd_install",
-    "swath": "swath_install",
 }
 SLICE_DOMAIN = b"s3-listing-study-image-slice-v1\0"
 TOOL_SLICE_FACTS = (

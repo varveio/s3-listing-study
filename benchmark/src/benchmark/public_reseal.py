@@ -38,7 +38,9 @@ def reseal(release_dir: Path, *, spec_path: Path | None, charts_path: Path) -> l
     ]
     fixtures = json.loads((release_dir / "fixtures.json").read_text())
     manifest = json.loads((release_dir / "manifest.json").read_text())
-    release_id = str(manifest["release_id"])
+    release_id = public_export.canonical_release_id(
+        manifest["release_id"], release_dir / "manifest.json"
+    )
     if spec_path is None:
         spec_path = Path("benchmark/publication") / f"{release_id}.yaml"
     spec = public_export.load_release_spec(spec_path)
@@ -46,6 +48,16 @@ def reseal(release_dir: Path, *, spec_path: Path | None, charts_path: Path) -> l
         raise public_export.ExportError(
             f"{spec_path} declares release {spec.release_id}; the directory is {release_id}"
         )
+    public_export.refuse_frozen(release_id, spec, "reseal")
+    public_export.refuse_frozen_destinations(
+        [
+            release_dir,
+            *(release_dir / name for name in (*GENERATED_HERE, "charts")),
+            *public_render.chart_paths(charts_path, release_dir / "charts"),
+        ],
+        "reseal",
+    )
+    release_dir = release_dir.resolve()
 
     (release_dir / "summary.csv").write_text(public_export.summary_csv(rows, fixtures))
     public_render.render_charts(
@@ -105,7 +117,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
         sealed = reseal(args.release_dir, spec_path=args.spec, charts_path=args.charts)
-    except (OSError, ValueError, KeyError, public_export.ExportError) as exc:
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        public_export.ExportError,
+        public_render.RenderError,
+    ) as exc:
         print(f"public-reseal: {exc}", file=sys.stderr)
         return 1
     print(f"public-reseal: resealed {len(sealed)} file(s) under {args.release_dir}")

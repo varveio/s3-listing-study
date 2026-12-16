@@ -2,20 +2,25 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sqlite3
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+import benchmark.contract as contract
+import benchmark.identity as identity
 import benchmark.ledger as ledger
 import benchmark.public_export as public_export
 import benchmark.public_render as public_render
 import benchmark.public_reseal as public_reseal
 import benchmark.public_validate as public_validate
 import benchmark.report as report
+import benchmark.verify as verify
 from tests.test_report import (
     adapter_root,
     complete_replay_evidence,
@@ -550,3 +555,560 @@ def test_spec_disclosures_reach_the_manifest(tmp_path: Path) -> None:
     release = export(tmp_path, tmp_path / "out", body=body)
     ids = [entry["id"] for entry in release.manifest["disclosures"]]
     assert "shared-host-disk" in ids
+
+
+# ── guards against publishing a row under the wrong subject ──────────────────
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+FROZEN = "2026-09-scale-diagnostics"
+FROZEN_TAG = "release/2026-09-scale-diagnostics"
+JAVA_SLICE = "07cef940d84c4fafaf57b5e4997970f41005bdc88e903e157fe867ecac14ab03"
+
+
+def build(con: sqlite3.Connection, root: str, body: str = SPEC) -> public_export.Release:
+    return public_export.build_release(
+        ledger.attempt_rows(con),
+        spec=public_export.load_release_spec(spec_at(Path(root).parent, body)),
+        commit=COMMIT,
+        repo_root=REPO_ROOT,
+        adapter_root=root,
+    )
+
+
+def reuse(
+    monkeypatch: pytest.MonkeyPatch, *, retired: set[str], current: str | None = None
+) -> None:
+    """Make `alpha` a reused id: a retired `alpha-old` capsule with these slices,
+    and `current` the slice its registered build computes."""
+    record_ = contract.RetiredCapsule(tool="alpha", release=FROZEN, tool_slices=frozenset(retired))
+    monkeypatch.setattr(contract, "RETIRED_CAPSULES", {"alpha-old": record_})
+    monkeypatch.setattr(contract, "registered_tool_slice", lambda tool: current)
+
+
+def test_a_frozen_release_is_not_exported_resealed_or_redrawn_here(tmp_path: Path) -> None:
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    with pytest.raises(public_export.ExportError, match="frozen at tag release/x"):
+        export(tmp_path / "a", tmp_path / "a" / "out", body=SPEC + "frozen_at_tag: release/x\n")
+    # An older copy of the spec without frozen_at_tag cannot reopen the release:
+    # the repository's frozen specs are consulted by release id.
+    stale = SPEC.replace("release_id: test-release", f"release_id: {FROZEN}")
+    with pytest.raises(public_export.ExportError, match=FROZEN_TAG):
+        export(tmp_path / "b", tmp_path / "b" / "out", body=stale)
+    release = REPO_ROOT / "results" / FROZEN
+    before = {path: path.read_bytes() for path in release.rglob("*") if path.is_file()}
+    with pytest.raises(public_export.ExportError, match=FROZEN_TAG):
+        public_reseal.reseal(
+            release,
+            spec_path=spec_at(tmp_path, stale),
+            charts_path=REPO_ROOT / "benchmark/publication/charts.yaml",
+        )
+    assert public_render.main(["--release-dir", str(release)]) == 1
+    assert before == {path: path.read_bytes() for path in release.rglob("*") if path.is_file()}
+
+
+def test_a_mode_the_current_capsule_does_not_declare_is_refused_not_nulled(
+    tmp_path: Path,
+) -> None:
+    con = fixture_ledger(tmp_path)
+    write_evidence(record(con, tmp_path, tool="alpha", digest="aaaa", purpose="diagnostic"))
+    write_evidence(
+        record(con, tmp_path, tool="alpha", digest="dddd", purpose="diagnostic", mode="gone")
+    )
+    root = adapter_root(tmp_path, "alpha")
+    with pytest.raises(public_export.ExportError, match=r"alpha\.dddd\.s1"):
+        build(con, root)
+
+
+def test_a_reused_tool_id_is_routed_by_tool_slice_and_unknown_slices_fail_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Java and Go Swath share the id; the slice every row carries tells them apart."""
+    con = fixture_ledger(tmp_path)
+    write_evidence(record(con, tmp_path, tool="alpha", digest="aaaa", purpose="diagnostic"))
+    root = adapter_root(tmp_path, "alpha")
+
+    reuse(monkeypatch, retired={"a" * 64})
+    with pytest.raises(public_export.ExportError) as refused:
+        build(con, root)
+    assert "alpha.aaaa.s1" in str(refused.value)
+    assert "tools/alpha-old/" in str(refused.value)
+    assert f"at tag {FROZEN_TAG}" in str(refused.value)
+    # The current capsule is never consulted for it.
+    assert report.stratum_for(ledger.attempt_rows(con)[0], root) == ("-", "-")
+
+    reuse(monkeypatch, retired={"f" * 64})
+    with pytest.raises(public_export.ExportError, match="on no record"):
+        build(con, root)
+
+    reuse(monkeypatch, retired={"f" * 64}, current="a" * 64)
+    release = build(con, root)
+    assert release.subjects["alpha"]["capsule_path"] == "tools/alpha/"
+
+    # A row whose slice column disagrees with the case inputs it was hashed from
+    # is refused before any adapter, whatever the slice says.
+    inputs = identity.case_inputs_document({"e": 1}, {"mode": "text-full"}, "9" * 64, "b" * 64)
+    con.execute("UPDATE attempts SET case_inputs = ?", (inputs,))
+    con.commit()
+    with pytest.raises(public_export.ExportError, match="contradict"):
+        build(con, root)
+
+
+def test_the_published_swath_rows_resolve_to_the_retired_capsule_by_slice() -> None:
+    rows = [
+        json.loads(line)
+        for line in (REPO_ROOT / "results" / FROZEN / "attempts.jsonl").read_text().splitlines()
+    ]
+    swath = [row for row in rows if row["tool"]["name"] == "swath"]
+    assert len(swath) == 163
+    assert sum(row["tool"]["version"] is None for row in swath) == 7
+    assert {
+        contract.implementation("swath", row["tool"]["tool_slice_sha256"]) for row in swath
+    } == {"tools/swath-java/"}
+    subjects = json.loads((REPO_ROOT / "results" / FROZEN / "subjects.json").read_text())
+    assert (
+        set(subjects["swath"]["tool_slice_sha256"])
+        == contract.RETIRED_CAPSULES["swath-java"].tool_slices
+    )
+
+
+def test_chart_selection_does_not_cross_implementations(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def row(attempt: str, tool_slice: str, wall: float) -> dict[str, Any]:
+        return {
+            "attempt_id": attempt,
+            "tool": {"name": "swath", "tool_slice_sha256": tool_slice},
+            "state": {"provider": "SUCCEEDED"},
+            "classification": {"publication_status": "diagnostic"},
+            "outcome": {"wall_seconds": wall},
+        }
+
+    java = row("swath.java.s1", JAVA_SLICE, 10.0)
+    go = row("swath.go.s1", "e" * 64, 20.0)
+    chart = {"id": "c", "select": {"pick": "best-successful-wall-per-tool"}}
+    with pytest.raises(public_render.RenderError, match="neither a recorded slice"):
+        public_render.select(chart, [go], {})
+    monkeypatch.setattr(contract, "registered_tool_slice", lambda tool: "e" * 64)
+    assert public_render.select(chart, [go], {}) == [go]
+    # A homogeneous historical selection is accepted: one implementation.
+    assert public_render.select(chart, [java], {}) == [java]
+    with pytest.raises(public_render.RenderError, match="more than one implementation"):
+        public_render.select(chart, [java, go], {})
+    explicit = {"id": "c", "select": {"attempt_ids": ["swath.java.s1", "swath.go.s1"]}}
+    with pytest.raises(public_render.RenderError, match="more than one implementation"):
+        public_render.select(explicit, [java, go], {})
+
+
+def test_no_attempt_of_a_retired_or_unknown_implementation_is_journaled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Submit, retry, a resolved slot and the Docker session all journal through here."""
+    con = fixture_ledger(tmp_path)
+    reuse(monkeypatch, retired={"a" * 64})
+    with pytest.raises(
+        ledger.CampaignError, match="retired implementation kept at tools/alpha-old/"
+    ):
+        record(con, tmp_path, tool="alpha", digest="aaaa")
+    reuse(monkeypatch, retired={"f" * 64})
+    with pytest.raises(ledger.CampaignError, match="neither a recorded slice"):
+        record(con, tmp_path, tool="alpha", digest="bbbb")
+    assert ledger.attempt_rows(con) == []
+    # Swath itself, between implementations: no slice is current.
+    monkeypatch.undo()
+    with pytest.raises(ledger.CampaignError, match="swath"):
+        record(con, tmp_path, tool="swath", digest="cccc")
+
+
+def test_verify_does_not_normalize_another_implementations_row(tmp_path: Path) -> None:
+    subject = verify.Subject(
+        attempt_id="swath.java.s1",
+        case_id="swath.java",
+        tool="swath",
+        mode="recursive-tsv",
+        purpose="measurement",
+        statistic="timing",
+        state="SUCCEEDED",
+        target_bucket="b",
+        target_prefix="",
+        result_prefix=str(tmp_path / "nowhere"),
+        config={},
+        replay=None,
+        result_binding={},
+        tool_slice_sha256=JAVA_SLICE,
+    )
+    prepared, gap = verify.prepare_subject(subject, adapter_root="/nonexistent", work_dir=tmp_path)
+    assert prepared is None
+    assert gap is not None and gap["reason"] == "identity"
+    assert "tools/swath-java/" in str(gap["detail"])
+
+
+def test_a_row_agrees_with_its_case_inputs_or_is_refused() -> None:
+    env, config, tool_slice, platform = {"e": 1}, {"mode": "m"}, "a" * 64, "b" * 64
+    inputs = identity.case_inputs_document(env, config, tool_slice, platform)
+    case = identity.case_id("rclone", env, config, tool_slice, platform)
+    assert contract.row_implementation("rclone", tool_slice, case, inputs) == "tools/rclone/"
+    with pytest.raises(contract.LineageError):
+        contract.row_implementation("rclone", "c" * 64, case, inputs)
+    with pytest.raises(contract.LineageError):
+        contract.row_implementation("rclone", tool_slice, "rclone.000000000000", inputs)
+    # Rows that store no slice in their inputs (fixtures) are judged on the slice alone.
+    assert contract.row_implementation("rclone", tool_slice, case, '{"case": 1}') == "tools/rclone/"
+
+
+def test_a_release_id_must_be_one_component_and_no_write_lands_in_a_frozen_directory(
+    tmp_path: Path,
+) -> None:
+    body = SPEC.replace("release_id: test-release", f"release_id: ./{FROZEN}")
+    with pytest.raises(public_export.ExportError, match="one canonical path component"):
+        public_export.load_release_spec(spec_at(tmp_path, body))
+    # A destination that resolves to a frozen release's name is refused before writing.
+    frozen_dir = tmp_path / "out" / FROZEN
+    frozen_dir.mkdir(parents=True)
+    (tmp_path / "out" / "test-release").symlink_to(frozen_dir)
+    with pytest.raises(public_export.ExportError, match=f"frozen release {FROZEN}"):
+        export(tmp_path, tmp_path / "out")
+    assert list(frozen_dir.iterdir()) == []
+
+
+def test_verify_keeps_another_implementations_rate_attempt_out_of_the_rate(
+    tmp_path: Path,
+) -> None:
+    subject = verify.Subject(
+        attempt_id="swath.java.s1",
+        case_id="swath.java",
+        tool="swath",
+        mode="recursive-tsv",
+        purpose="measurement",
+        statistic="rate",
+        state="SUCCEEDED",
+        target_bucket="b",
+        target_prefix="",
+        result_prefix=str(tmp_path / "nowhere"),
+        config={},
+        replay=None,
+        result_binding={},
+        tool_slice_sha256="not-a-slice",
+    )
+    prepared, gaps, rates = verify._triage(
+        [subject], adapter_root="/nonexistent", work_dir=tmp_path
+    )
+    assert prepared == [] and rates == []
+    assert [gap["reason"] for gap in gaps] == ["identity"]
+    row = {"product": "-", "statistic": "rate", "purpose": "measurement", "case_id": "x"}
+    assert report.rate_lines([row]) == []
+
+
+def test_the_launch_preflight_refuses_a_stale_build_of_a_reused_tool(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Before anything renders or journals, so no other tool's attempt goes out first."""
+    from benchmark import campaign
+    from tests.test_campaign import image_set_document
+
+    reused = contract.RetiredCapsule(tool="aws-cli", release="r", tool_slices=frozenset())
+    monkeypatch.setattr(campaign, "RETIRED_CAPSULES", {"aws-cli-old": reused})
+    document = image_set_document()
+    entry = document["tools"]["aws-cli"]  # type: ignore[index]
+    registered = SimpleNamespace(
+        tool_build_sha256=entry["tool_build_sha256"],
+        adapter_bundle_sha256=entry["adapter_bundle_sha256"],
+    )
+    monkeypatch.setattr(campaign, "load_registered_selection", lambda _root, _tool: registered)
+    monkeypatch.setattr(campaign, "registered_tool_slice", lambda _tool: entry["tool_slice_sha256"])
+    path = tmp_path / "images.json"
+    path.write_text(json.dumps(document))
+    campaign.load_image_set(path, {"aws-cli", "rclone"})
+    for field in ("tool_slice_sha256", "tool_build_sha256", "adapter_bundle_sha256"):
+        stale = json.loads(json.dumps(document))
+        stale["tools"]["aws-cli"][field] = "0" * 64
+        path.write_text(json.dumps(stale))
+        with pytest.raises(ledger.CampaignError, match=field):
+            campaign.load_image_set(path, {"aws-cli", "rclone"})
+    # A plan that does not run the tool is not held to it.
+    campaign.load_image_set(path, {"rclone"})
+
+
+def test_frozen_plan_digests_come_from_the_published_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An edited plan file cannot redefine what is frozen."""
+    import benchmark.plan as bench
+
+    plans = tmp_path / "benchmark" / "plans"
+    (tmp_path / "benchmark" / "publication").mkdir(parents=True)
+    (plans / "campaigns").mkdir(parents=True)
+    (tmp_path / "results" / "r1").mkdir(parents=True)
+    published = b"spec_version: 2\n# the bytes the rows cite\n"
+    (plans / "campaigns" / "b.yaml").write_bytes(b"spec_version: 2\n# edited since\n")
+    (tmp_path / "benchmark" / "publication" / "r1.yaml").write_text(
+        "release_id: r1\nfrozen_at_tag: release/r1\nplans:\n  g: benchmark/plans/campaigns/b.yaml\n"
+    )
+    row = {
+        "source": {
+            "plan_path": "benchmark/plans/campaigns/b.yaml",
+            "plan_sha256": hashlib.sha256(published).hexdigest(),
+        }
+    }
+    (tmp_path / "results" / "r1" / "attempts.jsonl").write_text(json.dumps(row) + "\n")
+    monkeypatch.setattr(bench, "bench_dir", lambda: plans)
+    bench.frozen_releases.cache_clear()
+    try:
+        copy = tmp_path / "copy.yaml"
+        copy.write_bytes(published)
+        assert bench.frozen_binding(copy) == bench.FrozenBinding(
+            "r1", "release/r1", "benchmark/plans/campaigns/b.yaml"
+        )
+        copy.write_bytes((plans / "campaigns" / "b.yaml").read_bytes())
+        assert bench.frozen_binding(copy) is None
+        # The bound path itself stays refused, whatever its bytes now are.
+        assert bench.frozen_binding(plans / "campaigns" / "b.yaml") is not None
+    finally:
+        bench.frozen_releases.cache_clear()
+
+
+# ── no write lands inside a frozen release, under any spelling ───────────────
+
+
+def _frozen_dir(tmp_path: Path) -> Path:
+    frozen = tmp_path / "elsewhere" / FROZEN
+    (frozen / "charts").mkdir(parents=True)
+    (frozen / "attempts.jsonl").write_text("published\n")
+    return frozen
+
+
+def _snapshot(directory: Path) -> dict[Path, bytes]:
+    return {path: path.read_bytes() for path in directory.rglob("*") if path.is_file()}
+
+
+def test_an_export_whose_output_root_is_a_frozen_release_writes_nothing(tmp_path: Path) -> None:
+    frozen = _frozen_dir(tmp_path)
+    before = _snapshot(frozen)
+    with pytest.raises(public_export.ExportError, match=f"inside the frozen release {FROZEN}"):
+        export(tmp_path, frozen)
+    assert _snapshot(frozen) == before
+    assert not (frozen / "latest.json").exists() and not (frozen / "test-release").exists()
+
+
+def test_a_symlinked_release_file_cannot_carry_an_export_into_a_frozen_release(
+    tmp_path: Path,
+) -> None:
+    frozen = _frozen_dir(tmp_path)
+    before = _snapshot(frozen)
+    target = tmp_path / "out" / "test-release"
+    target.mkdir(parents=True)
+    (target / "attempts.jsonl").symlink_to(frozen / "attempts.jsonl")
+    with pytest.raises(public_export.ExportError, match=r"attempts\.jsonl resolves inside"):
+        export(tmp_path, tmp_path / "out")
+    assert _snapshot(frozen) == before
+
+
+def test_chart_ids_are_one_component_and_chart_writes_stay_out_of_frozen_releases(
+    tmp_path: Path,
+) -> None:
+    frozen = _frozen_dir(tmp_path)
+    before = _snapshot(frozen)
+    rows: list[dict[str, Any]] = []
+    traversal = tmp_path / "traversal.yaml"
+    traversal.write_text(
+        CHARTS.replace("id: alpha-wall", f"id: ../../elsewhere/{FROZEN}/charts/alpha-wall")
+    )
+    out = tmp_path / "release" / "charts"
+    with pytest.raises(public_render.RenderError, match="one canonical path component"):
+        public_render.render_charts(traversal, rows=rows, output_dir=out)
+    linked = tmp_path / "linked" / "charts"
+    linked.parent.mkdir()
+    linked.symlink_to(frozen / "charts")
+    with pytest.raises(public_render.RenderError, match="is a symlink"):
+        public_render.render_charts(charts_at(tmp_path), rows=rows, output_dir=linked)
+    assert _snapshot(frozen) == before
+
+
+def test_a_reseal_refuses_a_child_symlink_into_a_frozen_release(tmp_path: Path) -> None:
+    export(tmp_path, tmp_path / "out")
+    release = tmp_path / "out" / "test-release"
+    frozen = _frozen_dir(tmp_path)
+    (frozen / "summary.csv").write_text("published\n")
+    before = _snapshot(frozen)
+    (release / "summary.csv").unlink()
+    (release / "summary.csv").symlink_to(frozen / "summary.csv")
+    with pytest.raises(public_export.ExportError, match=r"summary\.csv resolves inside"):
+        public_reseal.reseal(release, spec_path=spec_at(tmp_path), charts_path=charts_at(tmp_path))
+    assert _snapshot(frozen) == before
+
+
+def test_an_unclassified_success_is_an_attempt_but_not_a_successful_timing() -> None:
+    timing = {
+        "purpose": "measurement",
+        "statistic": "timing",
+        "capacity_status": "-",
+        "replay_timing": "-",
+        "state": "SUCCEEDED",
+        "evidence_state": "RESULT_BOUND",
+        "exit": 0,
+        "worker_exit": 0,
+        "replay_state": "-",
+        "row_count": 4,
+        "wall_seconds": 1.5,
+    }
+    assert "1 successful timing(s)" in report.summary_line([{**timing, "product": "text"}])
+    uncounted = report.summary_line([{**timing, "product": "-"}])
+    assert "**1 attempt(s)**" in uncounted
+    assert "0 successful timing(s)" in uncounted
+
+
+def test_the_evidence_cache_never_writes_into_a_frozen_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import benchmark.gcs as gcs
+    import benchmark.plan as bench
+
+    frozen = _frozen_dir(tmp_path)
+    before = _snapshot(frozen)
+    monkeypatch.setattr(gcs, "download_bytes", lambda uri: b'{"a": 1}')
+    with pytest.raises(bench.FrozenWriteError), public_export.evidence_cache(frozen / "cache"):
+        pass
+    assert not (frozen / "cache").exists()
+    # A dangling blob symlink inside an ordinary cache, pointing into the
+    # frozen release: the refusal propagates through every read handler.
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    uri = "gs://bucket/prefix/result.json"
+    blob = cache / f"{hashlib.sha256(uri.encode()).hexdigest()}.blob"
+    blob.symlink_to(frozen / "stolen.blob")
+    with public_export.evidence_cache(cache):
+        with pytest.raises(bench.FrozenWriteError):
+            gcs.blob_exists(uri)
+        with pytest.raises(bench.FrozenWriteError):
+            report.load_json_at("gs://bucket/prefix", "result.json")
+    assert _snapshot(frozen) == before
+
+
+def test_a_dotdot_through_a_frozen_release_creates_nothing_inside_it(tmp_path: Path) -> None:
+    frozen = _frozen_dir(tmp_path)
+    before = sorted(frozen.rglob("*"))
+    with pytest.raises(public_export.ExportError, match="frozen release"):
+        export(tmp_path, frozen / "newdir" / ".." / ".." / "other")
+    assert sorted(frozen.rglob("*")) == before
+
+
+def test_a_frozen_release_root_reached_through_a_symlink_is_still_frozen(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import benchmark.plan as bench
+
+    plans = tmp_path / "repo" / "benchmark" / "plans"
+    plans.mkdir(parents=True)
+    (tmp_path / "repo" / "benchmark" / "publication").mkdir()
+    (tmp_path / "repo" / "benchmark" / "publication" / "r1.yaml").write_text(
+        "release_id: r1\nfrozen_at_tag: release/r1\nplans: {}\n"
+    )
+    storage = tmp_path / "storage" / "blobstore"
+    storage.mkdir(parents=True)
+    (tmp_path / "repo" / "results").mkdir()
+    (tmp_path / "repo" / "results" / "r1").symlink_to(storage)
+    monkeypatch.setattr(bench, "bench_dir", lambda: plans)
+    bench.frozen_releases.cache_clear()
+    try:
+        hit = bench.frozen_destination([storage / "attempts.jsonl"])
+        assert hit is not None and hit[1].release == "r1"
+        assert bench.frozen_destination([tmp_path / "storage" / "other"]) is None
+    finally:
+        bench.frozen_releases.cache_clear()
+
+
+def test_chart_destinations_are_refused_before_any_release_file_is_written(
+    tmp_path: Path,
+) -> None:
+    bad = tmp_path / "bad-charts.yaml"
+    bad.write_text(CHARTS.replace("id: alpha-wall", "id: ../escape"))
+    con, root = tiny_campaign(tmp_path)
+    release = public_export.build_release(
+        ledger.attempt_rows(con),
+        spec=public_export.load_release_spec(spec_at(tmp_path)),
+        commit=COMMIT,
+        repo_root=Path(report.DEFAULT_ADAPTER_ROOT).parent.resolve(),
+        adapter_root=root,
+    )
+    with pytest.raises(public_render.RenderError, match="one canonical path component"):
+        public_export.render_release(release, tmp_path / "out", chart_spec=bad)
+    assert not (tmp_path / "out").exists()
+    # The reseal CLI refuses the same spec cleanly, before rewriting anything.
+    (tmp_path / "second").mkdir()
+    export(tmp_path / "second", tmp_path / "second" / "out")
+    sealed = tmp_path / "second" / "out" / "test-release"
+    before = _snapshot(sealed)
+    argv = ["--release-dir", str(sealed), "--spec", str(spec_at(tmp_path)), "--charts", str(bad)]
+    assert public_reseal.main(argv) == 1
+    assert _snapshot(sealed) == before
+
+
+def test_render_refuses_a_manifest_id_an_older_exporter_could_have_written(
+    tmp_path: Path,
+) -> None:
+    """The pre-guard exporter accepted `./<id>`; its scratch copy names a frozen release."""
+    export(tmp_path, tmp_path / "out")
+    scratch = tmp_path / "out" / "test-release"
+    manifest = json.loads((scratch / "manifest.json").read_text())
+    manifest["release_id"] = f"./{FROZEN}"
+    (scratch / "manifest.json").write_text(json.dumps(manifest))
+    before = _snapshot(scratch)
+    assert (
+        public_render.main(["--release-dir", str(scratch), "--charts", str(charts_at(tmp_path))])
+        == 1
+    )
+    assert _snapshot(scratch) == before
+    with pytest.raises(public_export.ExportError, match="canonical path component"):
+        public_reseal.reseal(scratch, spec_path=spec_at(tmp_path), charts_path=charts_at(tmp_path))
+
+
+def test_every_declared_chart_id_is_checked_and_a_linked_charts_dir_is_refused_up_front(
+    tmp_path: Path,
+) -> None:
+    pending = tmp_path / "pending.yaml"
+    pending.write_text(CHARTS.replace("id: later", "id: ../later"))
+    with pytest.raises(public_render.RenderError, match="one canonical path component"):
+        public_render.chart_paths(pending, tmp_path / "charts")
+    # A charts symlink to a harmless place is still refused before any release write.
+    con, root = tiny_campaign(tmp_path)
+    release = public_export.build_release(
+        ledger.attempt_rows(con),
+        spec=public_export.load_release_spec(spec_at(tmp_path)),
+        commit=COMMIT,
+        repo_root=Path(report.DEFAULT_ADAPTER_ROOT).parent.resolve(),
+        adapter_root=root,
+    )
+    target = tmp_path / "out" / "test-release"
+    target.mkdir(parents=True)
+    (tmp_path / "harmless").mkdir()
+    (target / "charts").symlink_to(tmp_path / "harmless")
+    with pytest.raises(public_render.RenderError, match="is a symlink"):
+        public_export.render_release(release, tmp_path / "out", chart_spec=charts_at(tmp_path))
+    assert sorted(path.name for path in target.iterdir()) == ["charts"]
+
+
+def test_a_chart_symlink_is_seen_through_a_dotdot_output_spelling(tmp_path: Path) -> None:
+    """`missing/../out` hides an existing link from is_symlink() on the path as written."""
+    con, root = tiny_campaign(tmp_path)
+    release = public_export.build_release(
+        ledger.attempt_rows(con),
+        spec=public_export.load_release_spec(spec_at(tmp_path)),
+        commit=COMMIT,
+        repo_root=Path(report.DEFAULT_ADAPTER_ROOT).parent.resolve(),
+        adapter_root=root,
+    )
+    spelled = tmp_path / "missing" / ".." / "out"
+    target = tmp_path / "out" / "test-release"
+    target.mkdir(parents=True)
+    (tmp_path / "harmless").mkdir()
+    (target / "charts").symlink_to(tmp_path / "harmless")
+    with pytest.raises(public_render.RenderError, match="is a symlink"):
+        public_export.render_release(release, spelled, chart_spec=charts_at(tmp_path))
+    assert sorted(path.name for path in target.iterdir()) == ["charts"]
+    # A chart-file symlink inside a real charts directory, same spelling.
+    (target / "charts").unlink()
+    (target / "charts").mkdir()
+    (target / "charts" / "alpha-wall.svg").symlink_to(tmp_path / "harmless" / "x.svg")
+    with pytest.raises(public_render.RenderError, match="is a symlink"):
+        public_export.render_release(release, spelled, chart_spec=charts_at(tmp_path))
+    assert sorted(path.name for path in target.iterdir()) == ["charts"]

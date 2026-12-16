@@ -23,7 +23,7 @@ group did it. Do not promote a step because a neighbouring step worked.
 
 | Step | Exercised against real Batch? |
 | --- | --- |
-| Toolbox build + eleven-executable check | **yes** — the `benchmark-toolbox` workflow, Docker |
+| Toolbox build + per-executable check | **yes** — the `benchmark-toolbox` workflow, Docker |
 | `submit` | **yes** — historical bounded three-tool bundled-fixture replay canary on the Java server; the Go launch path no (its canary, `plans/canaries/go-replay/`, has not run) |
 | `poll` / `status` | **yes** — same canary |
 | `retry` / `cancel` / `accept-failure` | no |
@@ -76,8 +76,11 @@ tool enforces for you; a missing item surfaces as a provider error mid-campaign.
 5. **Replay fixture identity pinned.** The replay server image and fixture digest
    in the plan bind what is served. The server is the Go `swath-replay`
    (`replay.server_implementation: go`, image pinned by digest); a replay plan
-   that does not state it is Java-era and is refused at render, naming the
-   `release/2026-09-scale-diagnostics` tag to run it from. A Go case always stages its
+   that does not state it is Java-era and, if otherwise valid against the
+   current roster and adapters, is refused at render (or, if the 2026-09
+   release binds it, already at load), naming the
+   `release/2026-09-scale-diagnostics` tag to run it from. An older plan may
+   fail earlier on roster or capsule checks without naming the tag. A Go case always stages its
    fixture. A staged `fixture_uri` also requires that
    digest; staging recomputes it before the server starts. No correctness
    manifest is generated or bound. The worker counts rows inside the container
@@ -94,8 +97,11 @@ tool enforces for you; a missing item surfaces as a provider error mid-campaign.
    fixture canary does not qualify that download and manifest-check branch. Before
    hashing or uploading a fixture, apply the separate
    [fixture-preparation and sorted-eligibility rule](../plans/README.md#fixture-preparation-and-sorted-eligibility):
-   current Swath `--sort` output is already prepared, while ordered-but-unstamped
-   Parquet is not.
+   output of the Java Swath's `list --sort` is already prepared, while
+   ordered-but-unstamped Parquet is not. Which tool captured a given fixture is
+   that fixture's own record: in the 2026-09 release three fixture entries name
+   Swath as their capture tool, four carry no capture metadata, and the
+   runner replay canary's fixture is synthetic.
 6. **Credential secret**, if any case signs: one
    `projects/<p>/secrets/<s>/versions/<v>` resource whose payload is the
    `KEY=VALUE` lines described in
@@ -203,7 +209,7 @@ from `resolve-plan --json` and pair it with the tool:
 ```sh
 uv run python benchmark/src/benchmark/campaign.py submit \
   ... \
-  --case 'swath:recursive-parquet.purpose-diagnostic.concurrency-64...'
+  --case 's3-fast-list:list-hinted.segments-16...'
 ```
 
 Repeat `--case TOOL:LABEL` to select more than one row. Selection happens only

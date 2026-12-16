@@ -193,6 +193,14 @@ def test_normalize_to_path_always_forwards_the_config_blob() -> None:
 
 
 def test_native_parquet_count_and_normalize_are_file_backed(tmp_path: Path) -> None:
+    """The worker's dataset-sink path, driven through a real Parquet dataset adapter.
+
+    No registered capsule declares a dataset-sink mode while Swath is between
+    implementations, so this drives the retired Java capsule's byte-identical
+    adapter: it exercises the harness's file-backed count and normalize path,
+    not that subject. Repoint it at a registered dataset-sink capsule when one
+    lands.
+    """
     import duckdb
 
     native = tmp_path / "native/listing"
@@ -206,7 +214,7 @@ def test_native_parquet_count_and_normalize_are_file_backed(tmp_path: Path) -> N
         [str(native / "data/part.parquet")],
     )
     con.close()
-    adapter = ROOT / "tools/swath/adapter"
+    adapter = ROOT / "tools/swath-java/adapter"
     stdout = tmp_path / "stdout.log"
     stdout.write_bytes(b"")
     assert (
@@ -1039,11 +1047,14 @@ def test_default_upload_keeps_the_run_report_out_of_a_dropped_native_tree(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The dataset stays behind; the subject's own run report travels, at the
-    native-relative path a retained tree would have given it."""
+    native-relative path a retained tree would have given it.
+
+    No registered subject names a run report today, so the test names one."""
+    monkeypatch.setattr(measure, "RUN_REPORT_NAMES", frozenset({"_run_report.json"}))
     attempt = tmp_path / "attempt"
     (attempt / "native/listing/data").mkdir(parents=True)
     (attempt / "native/listing/data/part-0.tsv.zst").write_bytes(b"rows")
-    (attempt / "native/listing/_swath_summary.json").write_text('{"objects": 4}')
+    (attempt / "native/listing/_run_report.json").write_text('{"objects": 4}')
     (attempt / "stderr.log.gz").write_bytes(b"log")
     (attempt / "result.json").write_text("{}")
     uploaded: list[str] = []
@@ -1052,16 +1063,16 @@ def test_default_upload_keeps_the_run_report_out_of_a_dropped_native_tree(
 
     assert measure.upload(attempt, "gs://bucket/leaf/")
 
-    assert "gs://bucket/leaf/native/listing/_swath_summary.json" in uploaded
+    assert "gs://bucket/leaf/native/listing/_run_report.json" in uploaded
     assert not any(uri.endswith("part-0.tsv.zst") or uri.endswith("/native") for uri in uploaded)
     assert uploaded[-1] == "gs://bucket/leaf/result.json"
     assert measure.run_report_manifest(attempt / "native") == {
-        "listing/_swath_summary.json": sha256_of(attempt / "native/listing/_swath_summary.json")
+        "listing/_run_report.json": sha256_of(attempt / "native/listing/_run_report.json")
     }
 
     local = tmp_path / "results" / "leaf"
     assert measure.upload(attempt, str(local))
-    assert (local / "native/listing/_swath_summary.json").read_text() == '{"objects": 4}'
+    assert (local / "native/listing/_run_report.json").read_text() == '{"objects": 4}'
     assert not (local / "native/listing/data").exists()
 
 

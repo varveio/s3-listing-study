@@ -48,10 +48,12 @@ The complete resolved config blob reaches **both** capsule entry points,
 `command.py` and `normalize.py`, and is recorded with the final argv. The runner
 does not define a least-common-denominator flag set. Each capsule may expose its
 tool's full supported tuning surface through `CONFIG_KEYS`, validate those
-values, and translate them into argv or functional environment. Swath currently
-uses this capacity more deeply than the other subjects; the mechanism is not
-Swath-specific, and another tool adds an argument without adding a runner
-branch.
+values, and translate them into argv or functional environment. The retired
+Java Swath capsule used this capacity more deeply than the other subjects; the
+mechanism is not Swath-specific, and another tool adds an argument without
+adding a runner branch. (Examples on this page that name `swath` describe that
+Java capsule, now the record at `tools/swath-java/`; it is not a registered
+subject.)
 
 Opaque does not mean unrecorded shell text. A plan supplies typed JSON values,
 the capsule compiles argv, and both inputs and result argv remain bound evidence.
@@ -170,7 +172,7 @@ this table exists to prevent.
 ## Signing is declared, never assumed
 
 Whether a request is signed is a fact about the subject, not a plan's
-preference. Four of the eleven tools have no unsigned request path. So the
+preference. Four of the ten registered tools have no unsigned request path. So the
 capsule declares what it can issue, and the resolver obeys:
 
 - no unsigned path → the case signs;
@@ -198,9 +200,9 @@ ran unsigned, because four capsules pinned `--no-sign-request` in argv and never
 read the stratum at all.
 
 The harness passes a derived `signed` boolean — `auth_role is not None` —
-because signing is also an argv decision inside six capsules: `--no-sign-request`
-in aws-cli, s5cmd, s3-fast-list and swath, `--target-no-sign-request` in s7cmd,
-and a branch in rclone. *Which* identity signs stays the harness's business and
+because signing is also an argv decision inside five registered capsules:
+`--no-sign-request` in aws-cli, s5cmd and s3-fast-list, `--target-no-sign-request`
+in s7cmd, and a branch in rclone (the retired Java Swath capsule was a sixth). *Which* identity signs stays the harness's business and
 never reaches the subject.
 
 ## A custom endpoint is a request, not a global redirect
@@ -299,9 +301,23 @@ Reserving a name costs a line in a capsule; discovering after a campaign that
 the axis was unrecorded costs the campaign.
 
 **A tool with no such knob is a different answer from a tool we did not ask.**
-Six of the eleven expose nothing and list at whatever their own default is, and
-the study does not currently know those numbers. That is an honest absent value
-rather than a hidden one — and unfinished work under the comparable-setup-effort
+The registered adapters declare the axis differently by tool and by mode. Three
+cases are distinct, both in what is declared and in how a missing value is
+read:
+
+- **Structurally serial.** aws-cli, minio-mc and s3kor declare no
+  `concurrency` axis on any mode, and each adapter records why: its listing is
+  one continuation chain, one request at a time, so concurrency is 1 by
+  construction, not an unknown.
+- **Fixed or settable.** ps3 pins it at `Fixed(256)` on `list`; rclone,
+  s3-fast-list, s5cmd and s7cmd make it settable on some modes and inert or
+  absent on the rest; s3p and s4cmd make it settable on every mode.
+- **Unknown effective width.** A mode with no axis that is not documented as
+  serial lists at whatever its own default is, and even a declared ceiling or
+  default says what was asked, not what the run achieved. The study does not
+  currently know those effective numbers.
+
+That is an honest absent value rather than a hidden one — and unfinished work under the comparable-setup-effort
 rule in [`../../AGENTS.md`](../../AGENTS.md). Those defaults are facts about
 each tool, established by reading its source or running it and recorded on its
 tool page, never assumed.
@@ -315,15 +331,15 @@ tangled there, with different owners:
 | The value | What it is | Owner |
 | --- | --- | --- |
 | The share — `75` percent | How much of the visible ceiling a managed runtime may take, chosen once so tuned and untuned tools are compared on equal terms | harness |
-| The translation — `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage={percent}` | How *this* runtime is told: which variable, which syntax, proportion or absolute MiB | capsule |
+| The translation — `NODE_OPTIONS=--max-old-space-size={MiB}` for s3p's V8 (the retired Java Swath capsule rendered `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage={percent}`) | How *this* runtime is told: which variable, which syntax, proportion or absolute MiB | capsule |
 
 The share is a methodology decision under the comparable-setup-effort rule:
 pushing it into eleven capsules would let each drift to its own number, which is
 exactly the tuning asymmetry that rule prevents. The translation is tool
-knowledge the harness has no business holding — that swath is a JVM and s3p is
-V8 is a fact about those two tools and nothing else.
+knowledge the harness has no business holding — that s3p is V8 (and the
+retired Java Swath was a JVM) is a fact about those tools and nothing else.
 
-Neither is a plan's business. Nine of eleven tools have no heap to size, so a
+Neither is a plan's business. Nine of the ten registered tools have no heap to size, so a
 per-bucket heap knob would be one most cases ignored and every plan restated;
 the Go, Rust and Python tools take what they take.
 
@@ -477,14 +493,15 @@ gzip applied to already-compressed columnar data, under a name that called it a
 log. `output_target` has been a hashed field of every measurement identity,
 fixed at `"file"`, the whole time.
 
-Only two of the eleven subjects can write a listing to a path, so
+Only one of the ten registered subjects can write a listing to a path (the
+retired Java Swath was the second), so
 `product_channel` says which mechanism this mode uses:
 
 | Channel | Who writes it | Subjects |
 | --- | --- | --- |
-| `stdout` | the worker redirects fd 1 into the declared path | the nine that only print — `aws-cli`, `s5cmd`, `rclone`, `minio-mc`, `s7cmd`, `s3kor`, `s3p`, `ps3`, `s4cmd`, plus swath's text formats |
+| `stdout` | the worker redirects fd 1 into the declared path | the nine that only print — `aws-cli`, `s5cmd`, `rclone`, `minio-mc`, `s7cmd`, `s3kor`, `s3p`, `ps3`, `s4cmd` (and the retired Java Swath's streaming modes: `recursive-tsv`, `recursive-jsonl`, `recursive-table`, `seed-none`) |
 | `file` | the capsule points the tool's own flag there | `s3-fast-list` (`--output-parquet-file`) |
-| `dataset` | the same, except what it writes is a directory of parts | swath's Parquet modes (`-o`) |
+| `dataset` | the same, except what it writes is a directory of parts | none registered now; the retired Java Swath's directory modes (`-o`): `recursive-tsv-dataset`, `recursive-tsv-zstd`, `recursive-parquet`, `recursive-parquet-sorted` |
 
 `aws-cli`'s `--output` is the *format* selector (`text`/`json`/`yaml-stream`),
 not a destination, which is why it sits in the first row.

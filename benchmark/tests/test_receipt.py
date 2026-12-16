@@ -130,6 +130,9 @@ def test_receipt_export_is_deterministic_and_keeps_both_exit_codes(tmp_path: Pat
     evidence = cast(dict[str, Any], exported["evidence"])
     result = cast(dict[str, Any], evidence["result"])
     assert exported["request"] == {"provider": "request"}
+    # Named by tool slice, so a reused tool id never prints bare.
+    assert exported["implementation"] == f"tools/{exported['tool']}/"
+    assert f"| {exported['tool']} | tools/{exported['tool']}/ |" in receipt.render_markdown(first)
     assert evidence["state"] == "BOUND"
     assert result["exit_code"] == 0
     assert result["worker_exit_code"] == 0

@@ -70,7 +70,7 @@ from typing import Any
 
 import duckdb
 
-from benchmark import adapters, gcs
+from benchmark import adapters, contract, gcs
 from benchmark import replay as replay_contract
 from benchmark.contract import (
     EXIT_BINDING_MISMATCH,
@@ -375,6 +375,11 @@ class Subject:
     config: dict[str, object]
     replay: replay_contract.ReplayConfig | None
     result_binding: dict[str, object]
+    tool_slice_sha256: str | None = None
+    """Which build ran it: the one thing on a row that tells two implementations
+    of one tool id apart (``benchmark.contract.implementation``)."""
+    case_inputs: str | None = None
+    """The canonical document the case id was hashed from, which names the slice."""
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Subject:
@@ -400,6 +405,8 @@ class Subject:
             config=json.loads(row["config"]),
             replay=replay,
             result_binding=expected_result_binding(row),
+            tool_slice_sha256=row["tool_slice_sha256"],
+            case_inputs=row["case_inputs"],
         )
 
 
@@ -800,10 +807,33 @@ def rate_summary(subjects: Sequence[Subject]) -> dict[str, object]:
     }
 
 
+def lineage_gap(subject: Subject) -> dict[str, object] | None:
+    """An identity gap for a row the capsule at ``tools/<tool>/`` did not produce.
+
+    Decided from the row's tool slice and its own case inputs, before any
+    adapter: such a row is never normalized, counted as a rate success, or
+    given a verdict or a verify.json.
+    """
+    try:
+        capsule = contract.row_implementation(
+            subject.tool, subject.tool_slice_sha256, subject.case_id, subject.case_inputs
+        )
+    except contract.LineageError as exc:
+        return _gap(subject, "identity", str(exc))
+    if capsule != f"tools/{subject.tool}/":
+        return _gap(
+            subject, "identity", f"ran the retired implementation kept at {capsule}; not used here"
+        )
+    return None
+
+
 def prepare_subject(
     subject: Subject, *, adapter_root: str, work_dir: Path
 ) -> tuple[Prepared | None, dict[str, object] | None]:
     """Bind one subject's evidence and normalize it, or report why it cannot be."""
+    lineage = lineage_gap(subject)
+    if lineage is not None:
+        return None, lineage
     if not has_result_marker(subject.result_prefix):
         detail = f"no result.json under {subject.result_prefix}"
         return None, _gap(subject, "missing-evidence", detail)
@@ -870,6 +900,12 @@ def _triage(
     prepared: list[Prepared] = []
     rate_cases: dict[str, list[Subject]] = {}
     for subject in subjects:
+        # Before the rate/timing split, so a rate case cannot count another
+        # implementation's attempt as one of its successes.
+        lineage = lineage_gap(subject)
+        if lineage is not None:
+            gaps.append(lineage)
+            continue
         if subject.statistic == "rate":
             rate_cases.setdefault(subject.case_id, []).append(subject)
             continue

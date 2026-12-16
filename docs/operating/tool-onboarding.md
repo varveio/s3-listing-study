@@ -81,8 +81,9 @@ validate unchanged.
 ## Re-deriving an existing subject at a new upstream version
 
 A capsule describes one version, and upstreams release. When the subject moves
-— first done for `swath`, whose v0.1.0-era capsule was retargeted to v0.2.0 —
-the trigger is a **subject change, not doc staleness**. Editing the existing
+— first done for Swath's Java capsule (now the retired record at
+`tools/swath-java/`), whose v0.1.0-era capsule was retargeted to v0.2.0 — the
+trigger is a **subject change, not doc staleness**. Editing the existing
 pages in place silently inherits whatever the old pages got wrong, which is the
 exact failure this study exists to correct, so the derivation is redone rather
 than patched. Only the seams that differ from the sequence above:
@@ -98,7 +99,7 @@ than patched. Only the seams that differ from the sequence above:
    deliberately retired. Either way `research/README.md` must say which
    subject each file describes — a research directory holding two versions of
    one tool is unreadable without that router (see
-   [`../../tools/swath/research/README.md`](../../tools/swath/research/README.md)).
+   [`../../tools/swath-java/research/README.md`](../../tools/swath-java/research/README.md)).
 3. **Check the adapter against the new version's real CLI.** Swath's legacy
    command wrapper still emitted `--max-parallel-listings`, `--seed` and
    `--force-sort`, none of which exist at v0.2.0 — every mode it drove would
@@ -115,6 +116,12 @@ than patched. Only the seams that differ from the sequence above:
    documentation rather than from runs, not because the version moved.
 
 Validation and review are unchanged from step 4 above.
+
+A **reimplementation** — upstream replacing the code under the same name, as
+Swath did when it moved from Java to Go — is not a version bump. The released
+capsule is moved aside as a retired record and the new implementation is
+onboarded as a new subject; the procedure is
+[`tool-structure.md`](tool-structure.md#reimplementation-under-one-id).
 
 ## What this page deliberately does not contain
 

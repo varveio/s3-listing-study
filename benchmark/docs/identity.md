@@ -253,9 +253,9 @@ stage bodies**, because the pinned base of a stage is part of what ran:
 The closure requirement is load-bearing, and the obvious implementation misses
 it. Capturing a stage body *after* its `FROM` line would leave three externally
 pinned bases outside both slices: `rust@sha256:cf9dd0…` (s3-fast-list),
-`node@sha256:2cf067cf…` (s3p), and
-`ghcr.io/varveio/swath@sha256:776e7882…`, which is the direct base of the single
-`swath_install` stage. A Swath image bump would then change nothing about
+`node@sha256:2cf067cf…` (s3p), and, while the Java Swath capsule was registered,
+`ghcr.io/varveio/swath@sha256:776e7882…`, the direct base of its single
+`swath_install` stage. A Swath image bump would then have changed nothing about
 swath's identity, which is the unrepairable direction of error.
 
 **Attribution is what keeps the roster additive.** Hash the final stage whole
@@ -276,7 +276,8 @@ Three rules, and a refusal when they do not cover the file.
 per tool; the slice is that stage plus every stage reachable from it by `FROM`,
 including the `FROM` lines themselves. Following the edge is what picks up
 the `rust` and `node` bases, while including the selected stage's own `FROM`
-line picks up Swath's digest-pinned image. A stage reachable from more than one
+line picks up a subject image pinned as the stage's base, as the Java Swath
+stage was. A stage reachable from more than one
 tool — `runtime_base`, which nine of them build on — belongs to the platform,
 because a change there really does affect all of them.
 
@@ -314,6 +315,67 @@ cannot bind evidence to what produced it, and the adapter bundle — which sits
 outside the manifest — is exactly the edit that could otherwise change the
 subject's behaviour without changing anything the controller verifies. The tool
 slice closes that.
+
+## When a tool id outlives its implementation
+
+`tool` is not a hash input, and nothing on a row says which implementation of a
+tool ran it: Swath's Java and Go builds both run as `swath`, and seven of the
+2026-09 release's Java rows report no version at all. The tool slice is on
+every row and moves with any change to what ran, but a slice alone does not
+say which capsule produced it, so the mapping is declared:
+`benchmark.contract.RETIRED_CAPSULES` records every slice the retired
+implementation's rows carry (for Swath, the eleven the release's
+`subjects.json` lists), and the current implementation is exactly the slice its
+registered build computes from the tree. `benchmark.contract.implementation`
+answers from that and refuses any other slice. A clock cannot do this job: when
+a row was journaled says nothing about which executable it ran. Rows of an
+earlier build of the *current* implementation are refused too; the next time a
+reused id is retargeted, its superseded build gets its own explicit, reviewed
+lineage record rather than a looser rule.
+
+Where a ledger row stores the case inputs its case id was hashed from, the
+row's slice must be the one those inputs name and the case id must be their
+hash (`benchmark.contract.row_implementation`), or the row is refused before
+anything dispatches on it.
+
+What each reader does with a row its current capsule did not produce:
+
+- **report** leaves it unclassified (out of every stratum and every rate line);
+- **verify** records an identity gap, before splitting rate from timing cases,
+  so it is never normalized, counted as a rate success, or given a verdict or
+  a `verify.json`;
+- **export** refuses it, before any adapter is consulted;
+- **the chart renderer** refuses a selection that mixes implementations under
+  one tool name or holds an unknown slice; a selection that is wholly one
+  implementation, historical rows included, is drawn, by design;
+- **receipts** label every attempt with its implementation;
+- **submission** refuses an image set whose recorded slice, build hash or
+  adapter digest for a reused id is not the registered build's, before anything
+  renders or launches, and the ledger refuses to journal any attempt (submit,
+  retry, resolved slot, Docker session) whose slice is not current.
+
+### The trust boundary
+
+These guards defend against stale, mixed or mistaken inputs produced by the
+harness's own tooling: an old image set, an old ledger row, a retry of a
+frozen request, a wrong or outdated release spec. They do not defend against a
+ledger, image set or release file someone edited by hand to carry identities it
+did not earn. Known limits, deliberately not built:
+
+- a slice is not bound to the image's immutable metadata at run time, so an
+  image set whose recorded facts were all rewritten to the registered build's
+  would pass the preflight;
+- public rows are not checked against the release tag's provenance when a
+  release is rendered, so a hand-edited `attempts.jsonl` carrying a different
+  slice would be drawn as that slice says;
+- the publication writers' path guard checks the resolved path of every output
+  and cache destination against frozen release roots, and requires
+  single-component release and chart ids; it does not detect hard links to
+  frozen files or writes by other tools.
+
+The protection of record is the committed tree, its checksum seal and the
+release tag; `git status -- results/` and `benchmark.public_validate` reveal a
+stray write (`publishing.md` § *What the write guard does and does not do*).
 
 ## Executor strata
 

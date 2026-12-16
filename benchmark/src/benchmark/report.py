@@ -41,7 +41,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from benchmark import adapters
+from benchmark import adapters, contract
 from benchmark import replay as replay_contract
 from benchmark.ledger import (
     STATE_FILENAME,
@@ -52,6 +52,7 @@ from benchmark.ledger import (
     producer_summary,
     slot_owed_reason,
 )
+from benchmark.plan import FrozenWriteError
 from benchmark.verify import (
     expected_result_binding,
     has_result_marker,
@@ -103,6 +104,8 @@ def load_json_at(result_prefix: str, name: str) -> tuple[dict[str, object], byte
         raw = read_bytes_at(result_prefix, name)
         value = json.loads(raw)
         return (value, raw) if isinstance(value, dict) else None
+    except FrozenWriteError:  # a refused cache write is not an unavailable read
+        raise
     except Exception:
         # Any read failure degrades to "unavailable" rather than crashing a
         # summary over one bad prefix.
@@ -114,8 +117,17 @@ def stratum_for(row: sqlite3.Row, adapter_root: str) -> tuple[str, str]:
 
     Unresolvable -- a capsule that no longer declares the mode -- renders as "-"
     and drops the attempt out of every stratum: what cannot be classified must
-    not be ranked.
+    not be ranked. A row the capsule at ``tools/<tool>/`` did not produce (its
+    tool slice names a retired implementation, or none on record) is
+    unresolvable before any adapter is consulted, under any adapter root.
     """
+    try:
+        if contract.row_implementation(
+            row["tool"], row["tool_slice_sha256"], row["case_id"], row["case_inputs"]
+        ) != (f"tools/{row['tool']}/"):
+            return "-", "-"
+    except contract.LineageError:
+        return "-", "-"
     try:
         manifest = adapters.mode_manifest(
             adapters.adapter_dir_for(row["tool"], adapter_root), row["tool"], row["mode"]
@@ -351,6 +363,10 @@ def rate_lines(rows: list[dict[str, Any]]) -> list[str]:
     """
     cases: dict[str, list[dict[str, Any]]] = {}
     for row in rows:
+        # An unclassified row (another implementation's, or an undeclared mode)
+        # is no more a rate data point than it is a timing.
+        if row.get("product") == "-":
+            continue
         if counts_as_measurement(row) and row["statistic"] == "rate":
             cases.setdefault(row["case_id"], []).append(row)
     lines = []
@@ -460,7 +476,8 @@ def summary_line(rows: list[dict[str, Any]]) -> str:
     successful_timings = sum(
         1
         for row in rows
-        if is_timing(row)
+        if row.get("product") != "-"  # unclassified: counted as an attempt, never a timing
+        and is_timing(row)
         and subject_succeeded(row)
         and not isinstance(row["wall_seconds"], bool)
         and isinstance(row["wall_seconds"], (int, float))

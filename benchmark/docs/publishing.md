@@ -104,6 +104,23 @@ until the exporter runs again. The validator will say so.
   be shown to derive from one bound original.
 - **Gaps are recorded, not filled.** A datum the ledger and the evidence do not
   carry exports as `null` and is named in `manifest.disclosures`.
+- **Classification is refused, not nulled.** A row whose `(tool, mode)` the
+  capsule at `tools/<tool>/` no longer declares has no product or fields this
+  tree can give it, and the export stops rather than publishing them as `null`.
+- **One implementation per tool name.** A tool id can outlive the code it named
+  (`benchmark.contract.RETIRED_CAPSULES`). Every row carries the tool slice of
+  the build that ran it, and `benchmark.contract.implementation` maps a reused
+  id's slice to a capsule positively: a retired capsule's recorded slices, or
+  exactly the current registered build's. A retired implementation's row is
+  refused before any adapter classifies it, with the release and tag that
+  publish it; a slice on no record, or one the row's own case inputs
+  contradict, is refused as unknown. Version does not route these rows: some
+  report none. The chart renderer refuses a figure whose rows for one tool name
+  come from more than one implementation, or from an unknown one. What these
+  guards do and do not defend against is `identity.md` § *The trust boundary*.
+- **A release id is one path component**, and so is a chart id. What the
+  writers check before writing is in § *What the write guard does and does
+  not do*.
 
 ## What the validator checks
 
@@ -245,12 +262,79 @@ No leaders, no survivors, no podium.
 
 ## Changing a release
 
+**A stated limitation.** The exporter takes every terminal attempt in the
+ledger (`include: all-terminal`). A cumulative ledger that still holds
+September's rows will therefore halt any later export at the guard above, by
+design. The next release needs a release-scoped input before it is cut: either
+a ledger snapshot holding only its campaigns, or an explicit group selection in
+its release spec (an `include` rule beside `all-terminal`, read by
+`public_export.load_release_spec`). Either way failed attempts inside the scope
+still export.
+
 A release directory is mutable while it lives on a draft branch and immutable
 once an annotated tag or GitHub Release names it. Before the tag, regenerate
 or reseal freely. After it, correct by publishing a new release that names
 what it supersedes; do not touch the old directory, its manifest included.
 Prose and links already published elsewhere would silently change their
 evidence.
+
+### Freezing a release at its tag
+
+The tag is the commit at which a release is reproduced: its plans resolve, its
+rows classify and its files reseal against the capsules and harness of that
+commit. Before tagging, `public_validate` passes on the release directory, and
+every plan in the spec's `plans:` hashes to the `plan_sha256` its rows carry.
+Name the tag `release/<release-id>` and annotate it; the owner creates it.
+
+Then set `frozen_at_tag: release/<release-id>` in the release spec. From that
+commit on, `Plan.load` refuses every plan the spec binds (by path, or a
+byte-identical copy by digest) and names the tag, and `public_export` and
+`public_reseal` refuse the spec. The plans stay where they are, byte for byte:
+the rows' `source.plan_path` and `source.plan_sha256` cite both. A change that
+would make HEAD's capsules disagree with a published release's — retiring an
+implementation whose id a later one reuses is the case that introduced this —
+waits for the freeze.
+
+**Where Java-era runs are reproduced.** One tag, `release/2026-09-scale-diagnostics`,
+holds everything the Java era needs: the Java Swath capsule at `tools/swath/`,
+the Java replay launch path, and the release's plans. Two refusals at HEAD
+send an operator there, and they cover different plans. The 24 plans the
+release binds are refused when they are **loaded** (`frozen_at_tag` above), so
+they never reach a launch. Any other replay plan that does not state
+`server_implementation: go` (the old runner canary, say) and is otherwise valid
+against the current roster and adapters loads, but is refused when a submit,
+dry run or retry **renders** it (`docs/instrument.md`). An older plan file may
+instead fail earlier, on roster validation or capsule resolution, with a
+message that does not name the tag; the tag is still where it runs. Both
+messages name the same tag; `benchmark.drivers.gcp_batch.JAVA_REPLAY_RELEASE_TAG`
+and the spec's `frozen_at_tag` are held equal by a test.
+
+### What the write guard does and does not do
+
+The protection of record for a frozen release is the committed tree, its
+checksum seal and the release tag. A stray write into it shows up in
+
+```
+git status -- results/
+uv run python -m benchmark.public_validate --release-dir results/<release-id>
+```
+
+On top of that, the publication writers carry a convenience guard against
+ordinary mistakes. A destination is refused if a component of its path as
+written or as resolved is named for a frozen release, or if it resolves to a
+frozen release's resolved root or below it. `public_export`, `public_reseal`
+and `public_render` check every release destination they will write (each
+output file, chart file, directory and root-level index file) before their
+first release write. The exporter's evidence cache is checked earlier, during
+evidence collection and before that preflight: its directory immediately
+before it is created and each blob immediately before it is read or written.
+Cache writes can therefore precede an export that is then refused at its
+release destinations. Release
+ids (in a spec or a manifest) and every declared chart id must be one
+canonical path component, a symlinked chart directory or chart file is
+refused, and directories are created along the resolved path that was
+checked. The guard follows symlinks; it does not detect hard links to frozen
+files, and it knows nothing of writes by other tools.
 
 ### Resealing without the ledger
 

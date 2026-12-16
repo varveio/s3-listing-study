@@ -20,6 +20,7 @@ import argparse
 import csv
 import io
 import json
+import re
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -28,9 +29,13 @@ from xml.sax.saxutils import escape
 
 import yaml
 
+from benchmark import plan as bench
+from benchmark.contract import LineageError, implementation
 from benchmark.report import MEASUREMENT_REFUSED
 
 SPEC_VERSION = 1
+# A chart id names two files beside each other; it may not name a path.
+CHART_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 PALETTE = ("#2f6f9f", "#b4643c", "#4f8a5b", "#7a5ea8", "#9a8232", "#8a5060")
 FAILED_FILL = "#b03a3a"
@@ -74,6 +79,30 @@ def matches(row: Mapping[str, Any], where: Mapping[str, Any], fixtures: Mapping[
     return True
 
 
+def refuse_lineage_mix(chart: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> None:
+    """One tool name, one implementation per figure, decided by each row's tool slice.
+
+    A tool id can outlive an implementation (``RETIRED_CAPSULES``), and a figure
+    that drew or picked across that boundary would set two different programs
+    side by side under one label. Checked before any pick, for every selection
+    rule, on whatever committed release the renderer is pointed at.
+    """
+    lineages: dict[str, set[str]] = {}
+    for row in rows:
+        name = str(row["tool"]["name"])
+        try:
+            capsule = implementation(name, row["tool"].get("tool_slice_sha256"))
+        except LineageError as exc:
+            raise RenderError(f"chart {chart['id']}: {row['attempt_id']}: {exc}") from None
+        lineages.setdefault(name, set()).add(capsule)
+    mixed = sorted(name for name, seen in lineages.items() if len(seen) > 1)
+    if mixed:
+        raise RenderError(
+            f"chart {chart['id']}: selects {', '.join(mixed)} rows from more than one "
+            "implementation (by tool slice); split the figure or narrow its selection"
+        )
+
+
 def select(
     chart: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], fixtures: Mapping[str, Any]
 ) -> list[Mapping[str, Any]]:
@@ -94,6 +123,7 @@ def select(
         named = [attempt for attempt in explicit if attempt in refused]
         if named:
             raise RenderError(f"chart {chart['id']}: refused measurement(s): {', '.join(named)}")
+        refuse_lineage_mix(chart, [by_id[attempt] for attempt in explicit])
         return [by_id[attempt] for attempt in explicit]
     chosen = [
         row
@@ -101,6 +131,7 @@ def select(
         if str(row["attempt_id"]) not in refused
         and matches(row, selection.get("where") or {}, fixtures)
     ]
+    refuse_lineage_mix(chart, chosen)
     rule = selection.get("pick", "all")
     if rule == "best-successful-wall-per-tool":
         best: dict[str, Mapping[str, Any]] = {}
@@ -365,6 +396,42 @@ def load_spec(path: Path) -> list[Mapping[str, Any]]:
     return [dict(chart) for chart in document.get("charts") or []]
 
 
+def chart_paths(spec_path: Path, output_dir: Path) -> list[Path]:
+    """Every path drawing the spec's rendered charts would write, ids and layout validated.
+
+    Every declared chart id must be one canonical path component, pending ones
+    included. The chart directory and its files must be the release's own:
+    a symlink there would put the files outside the release directory, which
+    the exporter's own bookkeeping cannot describe, so it is refused here.
+    Exposed so a writer can check chart destinations with everything else it is
+    about to write, before it writes anything.
+    """
+    declared = load_spec(spec_path)
+    for chart in declared:
+        if not isinstance(chart.get("id"), str) or CHART_ID.fullmatch(chart["id"]) is None:
+            raise RenderError(f"chart id {chart.get('id')!r} is not one canonical path component")
+    charts = [chart for chart in declared if chart.get("status") == "rendered"]
+    files = [
+        output_dir / f"{chart['id']}.{suffix}" for chart in charts for suffix in ("svg", "csv")
+    ]
+    # Looked up from the resolved release directory, keeping the final
+    # component for lstat: a spelling such as `missing/../out` makes
+    # is_symlink() on the path as written fail to see an existing link.
+    anchored = output_dir.parent.resolve() / output_dir.name
+    external = [
+        path for path in (anchored, *(anchored / path.name for path in files)) if path.is_symlink()
+    ]
+    if external:
+        raise RenderError(
+            f"{external[0]} is a symlink; the charts directory and its files must be the "
+            "release's own, not links to elsewhere"
+        )
+    return [
+        output_dir,
+        *(output_dir / f"{chart['id']}.{suffix}" for chart in charts for suffix in ("svg", "csv")),
+    ]
+
+
 def render_charts(
     spec_path: Path,
     *,
@@ -374,11 +441,17 @@ def render_charts(
 ) -> list[Path]:
     """Draw every chart whose spec entry is `status: rendered`."""
     fixtures = fixtures or {}
+    charts = [chart for chart in load_spec(spec_path) if chart.get("status") == "rendered"]
+    hit = bench.frozen_destination(chart_paths(spec_path, output_dir))
+    if hit is not None:
+        raise RenderError(
+            f"{hit[0]} resolves inside the frozen release {hit[1].release} (tag {hit[1].tag}); "
+            "redraw it from a checkout of that tag"
+        )
+    output_dir = output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
-    for chart in load_spec(spec_path):
-        if chart.get("status") != "rendered":
-            continue
+    for chart in charts:
         selected = select(chart, rows, fixtures)
         if not selected:
             raise RenderError(f"chart {chart['id']}: selected no rows")
@@ -407,6 +480,21 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
+        release_id = json.loads((args.release_dir / "manifest.json").read_text())["release_id"]
+        # Validated before the frozen lookup: an older exporter accepted ids
+        # such as "./<id>", which name a frozen release under another spelling.
+        if not bench.is_canonical_release_id(release_id):
+            raise RenderError(
+                f"manifest release_id {release_id!r} is not one canonical path component"
+            )
+        frozen = bench.frozen_releases().get(str(release_id)) or bench.frozen_releases().get(
+            args.release_dir.resolve().name
+        )
+        if frozen is not None:
+            raise RenderError(
+                f"release {frozen.release} is frozen at tag {frozen.tag}; redraw it from a "
+                "checkout of that tag"
+            )
         rows = [
             json.loads(line)
             for line in (args.release_dir / "attempts.jsonl").read_text().splitlines()
@@ -416,7 +504,7 @@ def main(argv: list[str] | None = None) -> int:
         written = render_charts(
             args.charts, rows=rows, output_dir=args.release_dir / "charts", fixtures=fixtures
         )
-    except (OSError, RenderError, ValueError, yaml.YAMLError) as exc:
+    except (OSError, RenderError, ValueError, KeyError, yaml.YAMLError) as exc:
         print(f"public-render: {exc}", file=sys.stderr)
         return 1
     print(f"public-render: wrote {len(written)} file(s)")

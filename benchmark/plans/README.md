@@ -114,9 +114,14 @@ replay:
 The instrument is the Go `swath-replay` server
 ([`docs/instrument.md`](../../docs/instrument.md)), and a plan states it:
 `server_implementation: go`. A replay block without that line is a Java-era
-plan. It still loads, so `plan_cli` can show it and recorded attempts stay
-readable, but every submit, dry run and retry refuses to render it and names
-the `release/2026-09-scale-diagnostics` tag, where the Java launch path lives on.
+plan. If the 2026-09 release binds it, it is refused at load. Otherwise, if it
+is valid against the current roster and adapters, it still loads, so
+`plan_cli` can show it and recorded attempts stay readable, but every submit,
+dry run and retry refuses to render it; an older plan may instead fail earlier
+on roster or capsule checks, with a message that does not name the tag. Both
+tag-naming refusals name the
+`release/2026-09-scale-diagnostics` tag, where the Java launch path lives on
+([`../docs/publishing.md`](../docs/publishing.md#freezing-a-release-at-its-tag)).
 Spelling `server_implementation: java` is refused: absent already means that.
 Stating Go is also a claim about the image: a Go case renders only with a
 digest listed in `APPROVED_GO_REPLAY_IMAGES` (`benchmark/src/benchmark/replay.py`,
@@ -278,6 +283,12 @@ memory (about 300 bytes a row), so it suits captures of a few million rows
 A SeekParquet dataset written from 2026-11-05 to 2026-11-08 (format 2) is not
 served; re-list it.
 
+Whether a fixture is a Java-era `--sort` capture is the fixture's own record,
+not something to assume: in the 2026-09 release three fixture entries name
+Swath (its Java implementation, now the retired record at
+[`tools/swath-java/`](../../tools/swath-java/README.md)) as their capture tool
+and four carry no capture metadata.
+
 `benchmark.fixture_bundle` does not infer that physical-order fact from replay
 startup. Before generating companions or uploading a new bundle, it scans raw
 BLOB keys in lexicographic part-filename and physical row-number order, fails on
@@ -338,8 +349,8 @@ refused duplicate.
 ### Signing is the capsule's fact, not the plan's preference
 
 Whether a request is signed says nothing about whether the bucket is private —
-every target here is public. It is a fact about the subject: four of the eleven
-tools have no unsigned request path, and one (minio-mc) resolves credentials
+every target here is public. It is a fact about the subject: four of the ten
+registered tools have no unsigned request path, and one (minio-mc) resolves credentials
 from a static alias and cannot carry a per-request one. So each capsule declares
 what it can issue, and the plan does not get to overrule it:
 
@@ -361,6 +372,12 @@ estate. A plan whose roster resolves any case to signing without an `auth_role`
 is refused.
 
 ## Cases are an ordered union
+
+The `swath` examples below use the retired Java capsule's mode names and
+illustrate plan syntax only. That capsule is the record at
+[`tools/swath-java/`](../../tools/swath-java/README.md), not a registered
+subject, so they will not resolve as written; the plans that ran it are bound
+to the `2026-09-scale-diagnostics` release and are reproduced at its tag.
 
 Each entry in `cases` is either one literal row or an explicit `product`
 generator. Entries form an ordered union and each generator expands in place.
@@ -466,9 +483,9 @@ ceiling larger than the box is refused, since it would constrain nothing.
 
 How much of that a managed runtime may use as heap is set once, in
 [`tools.yaml`](tools.yaml) beside the policies it configures — **not** in a
-plan. Only swath's JVM and s3p's V8 are told; the Go, Rust and Python tools have
-no such ceiling, so a per-bucket setting would be a knob nine cases in eleven
-ignore and every plan restates. It matters at all because both runtimes default
+plan. Only s3p's V8 is told today (the retired Java Swath's JVM was the other);
+the Go, Rust and Python tools have no such ceiling, so a per-bucket setting
+would be a knob nine cases in ten ignore and every plan restates. It matters at all because both runtimes default
 to a *fraction* of the memory they can see, so leaving them alone would make the
 runtime own heuristic the independent variable rather than the memory the case
 asked for.
@@ -515,11 +532,11 @@ gs://<results-bucket>/<suite>/<target-bucket>/<tool>.<hash>.s<attempt>/
 ```
 
 **The product is a file the mode declares, and stdout is a log.** Nine of the
-eleven subjects only print, so the worker lands fd 1 in the declared file and
-there is no separate stdout capture at all — those bytes *are* the product.
-The two with an output flag of their own (`s3-fast-list`, `swath`) are pointed
-at the same path by their capsule, and their stdout uploads beside it as the
-log it is. `result.json` records which channel applied, so no reader infers it
+ten registered subjects only print, so the worker lands fd 1 in the declared
+file and there is no separate stdout capture at all — those bytes *are* the
+product. The one with an output flag of its own (`s3-fast-list`; the retired
+Java Swath was the other) is pointed at the same path by its capsule, and its
+stdout uploads beside it as the log it is. `result.json` records which channel applied, so no reader infers it
 from which files happen to be there —
 [`../docs/model.md`](../docs/model.md) § *What an attempt publishes* has the
 block, and [`../docs/capsule-contract.md`](../docs/capsule-contract.md)
