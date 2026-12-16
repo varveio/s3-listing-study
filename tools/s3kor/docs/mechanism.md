@@ -95,12 +95,14 @@ the `ls` path: the custom-endpoint notice, errors and the log-file notice all go
 [SRC s3kor.go:234; s3kor.go:165-167; errors.go:87-102]. A key containing a newline cannot be
 framed.
 
-Fields are printed through `aws.ToString` [SRC list.go:185; list.go:191], so an object entry whose
-`Key` the SDK left unset prints as an empty line, and a version whose `VersionId` is unset prints
-with an empty id; v0.0.37 dereferenced the pointers and would have panicked instead
-[INFERRED — from the v0.0.37 source, see the derivation report]. A well-formed response carries
-a key on every entry [INFERRED — S3 API reference, not checked here], so this only shapes a
-malformed response; the adapter refuses such lines.
+Fields are printed through `aws.ToString` [SRC list.go:185; list.go:191], so an unset field prints
+as an empty string: in `ls` an entry with no `Key` is an empty line; in `--all-versions` an entry
+with no `VersionId` is a space and the key, one with no `Key` is the id and a space, and one with
+neither is a lone space. v0.0.37 dereferenced the pointers and would have panicked instead
+[INFERRED — from the v0.0.37 source, see the derivation report]. The API model marks these fields
+optional, so the study does not assume they are always present. The adapter requires a non-empty
+key in `ls`, and a non-empty version id, one space and a non-empty key in `--all-versions`; it
+refuses every other line shape, in counting and normalization alike.
 
 ## Credentials: no unsigned path
 

@@ -71,9 +71,9 @@ S3-compatible server (moto 5.1.4) holding a seeded, unversioned 2,500-key prefix
 | `list-versions`, endpoint inserted by hand | 0 | 2,500 `null <key>` lines; normalized key set equal to the seeded set |
 | `-c 1`, `-c 1000` | 0 | stdout byte-identical to the default on this fixture |
 | `list` repeated four more times | 0 each | same bytes |
-| no credential, IMDS disabled | 1 | fails while resolving the request's credentials; the endpoint logged no request |
-| retired credential-starved environment, local endpoint | 2 | `role ARN is not set`, no panic; the endpoint logged no request |
-| retired credential-starved environment, AWS S3 | 2 | `role ARN is not set`, no panic; no request capture was made |
+| no credential, IMDS disabled | 1 | fails while resolving the request's credentials; no recorded bucket GET beyond the successful listings' |
+| retired credential-starved environment, local endpoint | 2 | `role ARN is not set`, no panic; no recorded bucket GET beyond the successful listings'; failing before listing dispatch is source-derived |
+| retired credential-starved environment, AWS S3 | 2 | `role ARN is not set`, no panic; no request capture was made; failing before listing dispatch is source-derived |
 | `-c 0` | 2 | refused at argument parsing |
 
 What this does not cover: any run with a real credential against AWS S3, any listing longer than
@@ -112,8 +112,9 @@ knob (see [`mechanism.md`](mechanism.md) § "Flags that touch a listing"). Bench
 
 ## Groundwork at v0.0.37 (historical receipts)
 
-Everything in this section describes the v0.0.37 subject and the image built for it. The receipts
-are immutable and are not evidence about v0.2.2.
+Everything in this section describes the v0.0.37 subject and the image built for it, except two
+groundwork-era attempts whose records do not establish a version (below). The receipts are
+immutable and are not evidence about v0.2.2.
 
 **Build.** The groundwork image was a multi-stage `go install
 github.com/sethkor/s3kor@844fe3d7931fcca415c8b8a4e22f048886e6b82b` build (CGO off), built locally
@@ -177,9 +178,11 @@ not run: there was no output to verify.
 **Authenticated diagnostic attempts.** Three later `list` attempts under
 [`../receipts/smoke/list/`](../receipts/smoke/list/) ran authenticated on x86_64, argv
 `ls --region us-east-1 s3://noaa-normals-pds/normals-hourly/`, each exit 0 with 118,254 bytes of
-stdout; `attempt-3/collected.json` records 2,549 rows, and only `attempt-3/result.json` records the
-tool version, v0.0.37 (the other two record none). They are diagnostic `result.json` attempts, not
-receipts, and no verifier verdict exists for any of them.
+stdout; `attempt-3/collected.json` records 2,549 rows. Only `attempt-3/result.json` records a tool
+version, v0.0.37 (subject image `sha256:47bb8166…`). Attempts 1 and 2 record no version and ran a
+different subject image (`sha256:765aa9c3…`); matching output does not establish which binary they
+ran, so they are groundwork-era runs, not v0.0.37 evidence. All three are diagnostic `result.json`
+attempts, not receipts, and no verifier verdict exists for any of them.
 
 **Adapter self-test.** The adapter was self-tested on synthetic fixtures for both modes, including
 keys containing spaces [OBS `../receipts/smoke/_adapter/self-test.txt`; host self-tests].
@@ -197,6 +200,6 @@ A rerun adds a new record rather than editing an existing one.
 | GoReleaser release archives, v0.2.2 | native | native | Linux also 386, armv6, armv7; Darwin amd64 and arm64; Windows amd64 and arm64 (claim `amd64-native-support`) |
 | Source build (Go) | native | native | pure Go, CGO off |
 
-The v0.2.2 observations ran the amd64 image on an amd64 host. Of the v0.0.37 groundwork, the
+The v0.2.2 observations ran the amd64 image on an amd64 host. Of the groundwork, the v0.0.37
 anonymous capability probes ran natively on arm64 (claim `smoke-ran-arm64-native`) and the
-authenticated diagnostic attempts on x86_64.
+authenticated diagnostic attempts (only the third records v0.0.37) on x86_64.

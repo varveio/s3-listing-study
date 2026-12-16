@@ -3,7 +3,7 @@
 NOT A RECEIPT. Direct `docker run` invocations on the study maintainer's workstation against a
 local [moto](https://github.com/getmoto/moto) 5.1.4 server, not through the benchmark worker, made
 to choose how `adapter/command.py` should spell a prefix. One run per case; no verifier verdict;
-peak memory was not collected.
+neither wall time nor peak memory was collected for any of the 18 cases (unavailable, not zero).
 
 Date (UTC)   : 2026-12-16
 Image        : s3kor-retarget:v0.2.2, sha256:cd53bb3d2abf99ecb82bd65ab918ec436791f58e2f495804c9f7ffdd3018ff7a

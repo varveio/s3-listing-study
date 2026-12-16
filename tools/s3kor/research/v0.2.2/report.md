@@ -108,8 +108,8 @@ flag, whenever no region is configured anywhere. The README now names the flag c
 `ls` builds one `ListObjectsV2Input` with the bucket and, if the URI has a path, a `Prefix`; no
 `Delimiter`, `MaxKeys`, `StartAfter` or `EncodingType` is set [SRC list.go:198-208 @ f6531dc]. It is
 driven by SDK v2's `NewListObjectsV2Paginator` in one loop that calls `NextPage` once per iteration
-and stops at the first error [SRC list.go:212-225 @ f6531dc]. s3kor issues no request outside that
-loop and starts the next `NextPage` only after the previous one returned, so continuation tokens
+and stops at the first error [SRC list.go:212-225 @ f6531dc]. s3kor issues no LIST request outside
+that loop (the region probes are a separate, earlier request path; see below) and starts the next `NextPage` only after the previous one returned, so continuation tokens
 chain serially; that each `NextPage` call is one blocking request is an aws-sdk-go-v2 property this
 record did not audit, consistent with the local endpoint's three requests per three-page listing.
 `--all-versions` does the same with
@@ -134,7 +134,9 @@ is accurate about the channel and silent about the goroutines. At v0.0.37 the va
 `50` in `switchCommand` and `ls` had no flag [SRC s3kor.go:214-216 @ 844fe3d]; the default
 invocation's buffer is now 30.
 
-`-c` changes neither the request pattern nor the output bytes, so it is not a listing-concurrency
+`-c` changes neither request concurrency nor the output format. It is not shown to leave output bytes
+unchanged in general — the page hand-off just below is unordered — and byte equality across `-c`
+values was observed only for the recorded fixture and settings. It is not a listing-concurrency
 knob, and the adapter does not expose it (see [Adapter](#adapter-against-the-real-cli)).
 
 Because each page is sent by its own goroutine, two pages waiting to be sent can be delivered in
@@ -167,12 +169,18 @@ unbuffered, so each key is one `write(2)`. Keys are printed as the SDK decoded t
 a newline cannot be framed.
 
 The printer now reads fields through `aws.ToString` [SRC list.go:185; list.go:191 @ f6531dc] where
-v0.0.37 dereferenced pointers [SRC list.go:159; list.go:165 @ 844fe3d]. If the SDK leaves a `Key`
-or `VersionId` unset, v0.2.2 prints an empty line, or a version line with an empty id, where
-v0.0.37 would have panicked on the nil pointer. A well-formed response carries a key on every entry
-(the S3 API reference's account, not checked here), so this only changes what a malformed response
-looks like; the adapter refuses such lines rather than
-skipping them (see [Adapter](#adapter-against-the-real-cli)).
+v0.0.37 dereferenced pointers [SRC list.go:159; list.go:165 @ 844fe3d]. Where v0.0.37 would have
+panicked on a nil pointer, v0.2.2 prints:
+
+- in `ls`, an entry with no `Key`: an empty line;
+- in `--all-versions`, an entry with no `VersionId`: a space followed by the key;
+- in `--all-versions`, an entry with a `VersionId` but no `Key`: the id followed by a space;
+- in `--all-versions`, an entry with neither: a lone space.
+
+The API model marks these response fields optional, so this record does not claim such entries
+never occur. The adapter requires a non-empty key in `ls` and a non-empty version id, one space and
+a non-empty key in `--all-versions`, and refuses every shape above rather than skipping it (see
+[Adapter](#adapter-against-the-real-cli)).
 
 ### Retries
 
@@ -272,13 +280,17 @@ In short, each a single run:
 - The endpoint logged three ListObjectsV2 requests per plain listing (initial plus two
   continuations) and none carried `max-keys`, `delimiter` or `encoding-type`; the log has
   second-resolution timestamps and no durations.
-- The endpoint notice was on stderr in every case that got past argument parsing.
+- The endpoint notice was on stderr in every custom-endpoint invocation that got past argument
+  parsing (the AWS S3 probe had no custom endpoint and printed only its error).
 - With no credential in the environment, `ls` exited 1 with
   `get identity: get credentials: failed to refresh cached credentials, no EC2 IMDS role found`;
   under the retired smoke wrapper's credential-starved environment it exited 2 with
   `s3kor: error: role ARN is not set` and no stack trace, against both the local endpoint and AWS S3.
-  The local endpoint logged no request during the three failing cases that targeted it; the AWS
-  probe had no request capture.
+  The endpoint's bucket-GET log has no entries beyond the 24 of the successful listings, so the
+  three failing cases that targeted it made no recorded bucket GET; the AWS probe had no request
+  capture. That the starved configuration fails before any listing request is dispatched is
+  source-derived: the configuration error is returned before a client exists
+  [SRC s3kor.go:305-311 @ f6531dc].
 - `-c 0` was refused at parsing, exit 2.
 
 What was not run: anything against AWS S3 with a credential, any listing of more than three pages,
@@ -342,5 +354,5 @@ the ledger, the current pages, the adapter and the local-endpoint observation re
   beyond the tested fixture; within-page order had been claimed for `list-versions`; every S3 client
   had been said to come from `awsSession.s3Client`; and the README and adapter dated `ls -c` to v0.2.0. `ls`
   has taken `-c` since v0.1.1 (commit `efc0b00`).
-- The current pages had dropped the v0.0.37 authenticated amd64 diagnostic attempts under
+- The current pages had dropped the groundwork-era authenticated amd64 diagnostic attempts under
   `receipts/smoke/list/`; they are disclosed again in `docs/running.md` and the README.

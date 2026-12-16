@@ -35,8 +35,8 @@ Current subject: s3kor **v0.2.2**, retargeted on 2026-12-16. The current release
 | Question | Current answer |
 | --- | --- |
 | Tested subject | Upstream s3kor at release tag `v0.2.2`, commit `f6531dc`, installed from the official GoReleaser Linux amd64 archive (no upstream image or Dockerfile was found). The binary self-reports `0.2.2 f6531dcc7d4d… 2026-12-15T15:25:19Z`. The groundwork receipts describe the earlier pin `v0.0.37` (`844fe3d`). Canonical identity is in [`data/tool.json`](data/tool.json). |
-| Exercised coverage | v0.2.2: one local observation against a local S3-compatible server (2,500 keys, three pages), both modes, plus credential, flag and prefix-spelling edge cases; no credentialed listing against AWS S3 (one credential-starved probe against AWS S3 failed before listing), no listing longer than three pages, no release row. v0.0.37: the anonymous groundwork smoke (blocked, arm64), three authenticated `list` diagnostic attempts on amd64 over `s3://noaa-normals-pds/normals-hourly/` (each exit 0, 2,549 lines, no verifier verdict), and the release's `list` rows to 4.08M objects (section above). |
-| Correctness | No verdict for either version. In the v0.2.2 local observation every listing's normalized key set equalled the seeded set, which is agreement with a seed list, not verification against a manifest. The v0.0.37 authenticated attempts produced listings that nothing audited against a reference manifest. |
+| Exercised coverage | v0.2.2: one local observation against a local S3-compatible server (2,500 keys, three pages), both modes, plus credential, flag and prefix-spelling edge cases; no credentialed listing against AWS S3 (one credential-starved probe against AWS S3 failed before listing), no listing longer than three pages, no release row. v0.0.37: the anonymous groundwork smoke (blocked, arm64). Groundwork era: three authenticated `list` diagnostic attempts on amd64 over `s3://noaa-normals-pds/normals-hourly/` (each exit 0, 2,549 lines, no verifier verdict); only attempt 3 records its tool version (v0.0.37), while attempts 1 and 2 record none and ran a different subject image. v0.0.37 in the release: `list` rows to 4.08M objects (section above). |
+| Correctness | No verdict for either version. In the v0.2.2 local observation every listing's normalized key set equalled the seeded set, which is agreement with a seed list, not verification against a manifest. The groundwork-era authenticated attempts produced listings that nothing audited against a reference manifest. |
 | Observation | At v0.2.2, under the study's retired credential-starved environment, `ls` exits 2 with `role ARN is not set` and no panic; with no credential at all it exits 1. Single local runs, not receipts. |
 | Results | No calibrated benchmark or comparative result exists in this study. The current release's rows (section above) are diagnostic and ran v0.0.37. |
 
@@ -54,7 +54,7 @@ stdout; notices and errors go to stderr. Full detail: [`docs/mechanism.md`](docs
 
 | Mode | Upstream purpose | What this study exercised |
 | --- | --- | --- |
-| `list` | Recursively list a bucket or prefix through ListObjectsV2, printing one key per line. | v0.2.2: the adapter's argv against a local S3-compatible server, once plus four repeats (observation, not a receipt). v0.0.37: anonymously **blocked** in groundwork, then three authenticated diagnostic attempts (exit 0, unverified); **Release:** ran in `2026-09-scale-diagnostics` (fixtures to 4.08M objects; section above). |
+| `list` | Recursively list a bucket or prefix through ListObjectsV2, printing one key per line. | v0.2.2: the adapter's argv against a local S3-compatible server, once plus four repeats (observation, not a receipt). v0.0.37: anonymously **blocked** in groundwork. Groundwork era: three authenticated diagnostic attempts (exit 0, unverified; only attempt 3 records v0.0.37). **Release:** ran in `2026-09-scale-diagnostics` (fixtures to 4.08M objects; section above). |
 | `list-versions` | List every object version and delete marker via ListObjectVersions (`--all-versions`), printing `<versionId> <key>`. | v0.2.2: once against a local S3-compatible server on an unversioned bucket (observation). v0.0.37: anonymously **blocked** in groundwork; not run in the release. |
 
 s3kor's transfer subcommands (`cp`, `sync`, `rm`) are out of listing scope and were not exercised.
@@ -120,8 +120,8 @@ resolve in [`data/claims.json`](data/claims.json).
 - `list-versions` is manifest-comparable only on an unversioned bucket, and
   `normalize.py` does not enforce that. Canonical claim
   `list-versions-manifest-comparable-only-unversioned`.
-- The v0.0.37 anonymous capability probes ran arm64 and its authenticated
-  diagnostic attempts amd64; v0.2.2 ships native amd64 and arm64 binaries and
+- The v0.0.37 anonymous capability probes ran arm64, and the groundwork-era
+  authenticated diagnostic attempts (only the third records v0.0.37) ran amd64; v0.2.2 ships native amd64 and arm64 binaries and
   was observed on amd64. Canonical claims `amd64-native-support`,
   `smoke-ran-arm64-native`.
 

@@ -95,7 +95,7 @@
       "scope": "runtime",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The v0.2.2 facts are one local observation of the list argv under the retired smoke wrapper's environment: against a local endpoint, which logged no request during the run, and against AWS S3, where no request capture was made. That the failure precedes any request is source-supported (the configuration error is returned before a client exists), not observed on the AWS probe. list-versions was not run under that environment at v0.2.2. The v0.0.37 facts are receipt-backed but describe that subject only. This settles that s3kor cannot list under CREDS=none, not any correctness verdict.",
+      "qualification": "The v0.2.2 facts are one local observation of the list argv under the retired smoke wrapper's environment, against a local endpoint and against AWS S3. The endpoint's bucket-GET log has no entry beyond the 24 of the successful listings, so the local run made no recorded bucket GET; the AWS probe had no request capture. That the failure comes before any listing request is dispatched is source-derived: the configuration error is returned before a client exists. list-versions was not run under that environment at v0.2.2. The v0.0.37 facts are receipt-backed but describe that subject only. This settles that s3kor cannot list under CREDS=none, not any correctness verdict.",
       "legacy_origins": ["M5", "N1"],
       "evidence": [
         {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/observation.md"},
@@ -103,7 +103,8 @@
         {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/stderr.list-starved-env-aws.txt"},
         {"kind": "run", "receipt": "../receipts/smoke/_capability/list", "artifact": "../receipts/smoke/_capability/list/receipt.md"},
         {"kind": "run", "receipt": "../receipts/smoke/_capability/list-versions", "artifact": "../receipts/smoke/_capability/list-versions/receipt.md"},
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "305-311"}
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "305-311"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/summary.json"}
       ]
     },
     {
@@ -112,14 +113,16 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source establishes the absence of an unsigned listing path at v0.2.2 on aws-sdk-go-v2. At v0.0.37 a second anonymous client, in the S3-to-S3 copy download, also existed and was not the listing client either. A local observation shows the consequence: with no credential in the environment, ls exits 1 with an error raised while resolving the request's credentials, and the local endpoint logged no request.",
+      "qualification": "Source establishes the absence of an unsigned listing path at v0.2.2 on aws-sdk-go-v2. At v0.0.37 a second anonymous client, in the S3-to-S3 copy download, also existed and was not the listing client either. A local observation shows the consequence: with no credential in the environment, ls exits 1 with an error raised while resolving the request's credentials, and the endpoint's bucket-GET log records no GET for that run.",
       "legacy_origins": ["N1"],
       "evidence": [
         {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "199-212"},
         {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "262-275"},
         {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "common.go", "lines": "38-76"},
         {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "296-305"},
-        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/stderr.list-no-credentials.txt"}
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/stderr.list-no-credentials.txt"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/endpoint-requests.log"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/summary.json"}
       ]
     },
     {
@@ -128,7 +131,7 @@
       "scope": "runtime",
       "status": "supported",
       "disposition": "contradicted",
-      "qualification": "The v0.2.2 behaviour is source plus one local observation each against a local endpoint, which logged no request, and against AWS S3, where no request capture was made; the v0.0.37 panic is receipt-backed for that subject only. The error is specific to an environment that sets a web-identity token file with an empty role ARN; with no credential source at all, ls instead fails when the listing request resolves credentials, with exit 1.",
+      "qualification": "The v0.2.2 behaviour is source plus one local observation each against a local endpoint, whose bucket-GET log records no GET for that run, and against AWS S3, where no request capture was made; that the failure precedes listing dispatch is source-derived. The v0.0.37 panic is receipt-backed for that subject only. The error is specific to an environment that sets a web-identity token file with an empty role ARN; with no credential source at all, ls instead fails when the listing request resolves credentials, with exit 1.",
       "legacy_origins": ["N2"],
       "evidence": [
         {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "262-275"},
@@ -136,7 +139,9 @@
         {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/stderr.list-starved-env-endpoint.txt"},
         {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/stderr.list-starved-env-aws.txt"},
         {"kind": "run", "receipt": "../receipts/smoke/_capability/list", "artifact": "../receipts/smoke/_capability/list/stderr.txt"},
-        {"kind": "run", "receipt": "../receipts/smoke/_capability/list-versions", "artifact": "../receipts/smoke/_capability/list-versions/stderr.txt"}
+        {"kind": "run", "receipt": "../receipts/smoke/_capability/list-versions", "artifact": "../receipts/smoke/_capability/list-versions/stderr.txt"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/endpoint-requests.log"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/summary.json"}
       ]
     },
     {
@@ -227,7 +232,7 @@
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "The inherited quick-check sub-hypothesis is unrun. At v0.0.37 both modes were blocked in the anonymous capability probes; at v0.2.2 both ran once against a local endpoint, with no performance comparison made.",
+      "qualification": "The inherited quick-check sub-hypothesis is unrun. At v0.0.37 both modes were blocked in the anonymous capability probes. At v0.2.2 both modes completed locally against a moto endpoint, list exercised in seven plain listings and list-versions once; no comparative performance experiment was made.",
       "legacy_origins": ["D2"],
       "evidence": [{"kind": "none", "reason": "No performance comparison between the modes was run at any version; at v0.2.2 list-versions ran once, over three pages against a local endpoint."}]
     },

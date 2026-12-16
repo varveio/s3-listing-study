@@ -77,8 +77,9 @@ What the cases show, each from one run unless stated:
   ListObjectsV2 requests (`list-type=2&prefix=p/`, then two more adding `continuation-token`), and
   `list-versions` made three ListObjectVersions requests (`prefix=p/&versions=`, then two adding
   `key-marker` and `version-id-marker=null`). Requests are path-style, and none carries `max-keys`,
-  `delimiter` or `encoding-type`. The endpoint logged no request during the three failing cases that
-  targeted it (`list-no-credentials`, `list-starved-env-endpoint`, `list-c0`).
+  `delimiter` or `encoding-type`. The log has no bucket GET beyond those 24, so the three failing
+  cases that targeted the endpoint (`list-no-credentials`, `list-starved-env-endpoint`, `list-c0`)
+  made no recorded bucket GET; the log does not cover other request types.
 - With no credentials, the run exited 1 after the endpoint notice with
   `s3kor: error: listing s3://s3kor-obs: operation error S3: ListObjectsV2, get identity: get credentials: failed to refresh cached credentials, no EC2 IMDS role found, …`
   ([`stderr.list-no-credentials.txt`](stderr.list-no-credentials.txt)).
