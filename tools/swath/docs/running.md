@@ -136,14 +136,25 @@ would occupy memory outside the process whose peak RSS Swath reports (claim
 Two consequences follow. The default spill cap follows the sink filesystem's
 free space (claim `spill-cap-default`), so the size of the sink disk is an
 input to a run. And a killed text run leaves its scratch directory, with any
-spill in it, in the sink (claim `killed-text-run-leaves-scratch`), where the
-worker publishes it with the rest of the attempt. `TMPDIR` is a disclosed part
-of the invocation, recorded with the argv, not a tuning knob.
+spill in it, in the sink (claim `killed-text-run-leaves-scratch`). The sink is
+the attempt's `native/` tree, which the worker uploads whole only when the
+attempt retains its products; by default it uploads just the run report from
+it, so the scratch, like a dataset's sidecars, is evidence only on a
+product-retaining attempt (the worker's `upload` in
+[`measure.py`](../../../benchmark/src/benchmark/measure.py)). `TMPDIR` is a
+disclosed part of the invocation, not a tuning knob, but `result.json`
+records only the argv, not the environment the capsule compiles; the
+capsule's `build_env` is where it is stated, and the local observations
+record it separately in their summaries.
 
 ## What the normaliser accepts and refuses
 
 [`../adapter/normalize.py`](../adapter/normalize.py) turns each product into
-the five-field contract.
+the five-field contract. The worker's row count (`count_rows`) and the
+verifier's normalization run one pipeline: every row is decoded and validated
+as a contract record in both, so a product one refuses the other refuses. The
+capsule's tests feed every payload class below to both and require the same
+answer; the one exception is stated under **Known gap**.
 
 **Text** (`list-tsv` from stdin or a file, `list-tsv-zst` from the file Swath
 wrote). Columns are located by name from the header line. A field that is
@@ -151,39 +162,62 @@ wrote). Columns are located by name from the header line. A field that is
 `\\`, `\t`, `\n`, `\r` and lowercase `\xHH` are undone to the bytes they stand
 for (claim `tsv-escaping-lossless`). Times lose their six-digit fraction by
 truncation, since the contract has no sub-second field (claim
-`mtime-microseconds-truncated`).
-Keys are full bucket keys, so the prefix argument is not used. It refuses:
-a header missing a contract column or carrying a versions column; an escape
-Swath does not write; a row whose field count differs from the header's; a
-blank line inside the stream; a malformed time; a `.zst` input that is not a
-Zstandard frame; and a key that unescapes to TAB, LF or CR, which the
-contract cannot carry. A 0-byte stream or a header-only TSV is an empty
-listing.
+`mtime-microseconds-truncated`). Keys are full bucket keys. It refuses: a
+header missing a contract column or carrying a versions column; an escape
+Swath does not write; a null key; a row whose field count differs from the
+header's; a blank line inside the stream; a last record with no terminating
+LF (a product cut short); a malformed time; a size, ETag or storage class that
+is not ASCII; a key over 1,024 bytes, outside the listed prefix, or not
+strictly after the previous key (Swath emits unique keys in ascending byte
+order, claim `global-order-guard`); a key that unescapes to TAB, LF or CR,
+which the contract cannot carry; and, for `.zst`, an input that is not
+Zstandard, a frame that declares no content checksum, fails it, or ends before
+its end. A 0-byte stream or a header-only TSV is an empty listing.
 
 **Dataset** (`list-dataset`). It reads `manifest.json` and only the parts the
-manifest names, each checked for path safety, size and SHA-256 before it is
-read and for row count against its Parquet footer. It refuses: a missing
-manifest (a run that died before committing, claim `manifest-is-commit`); a
-`CURRENT` pointer, `manifests/` or `patches/` (a refreshed dataset); an
-`error.json`; any format, schema, extension version or refresh lineage other
-than a fresh SeekParquet draft-1 `swath/s3-objects/v1` listing; coverage not
-recorded as complete with `end_of_scope`, or with unreadable entries, filters
-or exclusions; and a sliced part.
+manifest names, in manifest order. It refuses: a missing manifest (a run that
+died before committing, claim `manifest-is-commit`); a `CURRENT` pointer,
+`manifests/` or `patches/` (a refreshed dataset); an `error.json`; a manifest
+that is not exactly SeekParquet format 0 draft revision 1 (integers, not
+booleans) with the key declaration `{"column": "key", "unique": true}` and
+schema `swath/s3-objects/v1`, or not written by Swath 0.6.0; an extension
+version other than 1 or any refresh lineage; a scope that contradicts the
+recorded source address; coverage not complete with `end_of_scope`, or with
+unreadable entries, filters or exclusions; a part entry that is a slice, has
+an unsafe path, lacks canonical key bounds, or does not start after the
+previous part ends; a part file whose size or SHA-256 disagrees with the
+manifest, whose footer lacks the five SeekParquet stamps with their canonical
+values, whose physical schema lacks a registered column of the registered
+type (the key physically required), or whose footer row count disagrees; and
+any row whose key is null, over 1,024 bytes, outside the scope's prefix, out of
+ascending order or outside its part's bounds. The rules are upstream's
+`docs/format/manifest.md`, `docs/format/schemas.md`, `docs/dataset.md` and
+`reader/schema.go` at the tag, cited in the normaliser.
 
 **The run-report cross-check.** Exit 0 does not mean a complete listing: a
 stdout reader that closes early also exits 0, with the report saying
 `stopped` and `downstream_closed` (claim `stdout-close-exit-0`), and rows
 already written to stdout carry nothing that marks them incomplete (claim
-`stdout-partial-on-failure`). So the worker's row count (`count_rows`)
-requires `swath-report.json` to record outcome `written` (text) or
-`committed` (dataset), class `ok`, `complete`, `end_of_scope`, the mode's own
-text format and compression, and an output counter equal to the rows the
-worker counted: `output.text.rows` for text, `output.rows_committed` (with no
-retained rows and no replaced dataset) for a dataset. Any disagreement, or a
-missing report, leaves the attempt with no row count and the refusal recorded.
-The counter is compared only after the outcome check because
-`output.text.rows` counts rows handed to the writer, not rows delivered
-(claim `text-rows-counts-buffered`).
+`stdout-partial-on-failure`). So `swath-report.json` must be report version 1
+from Swath 0.6.0 and record outcome `written` (text) or `committed`
+(dataset), class `ok`, `complete`, `end_of_scope`, no unreadable entries and
+exit code 0; an invocation of schema `swath/s3-objects/v1` from an S3
+address, not resumed, not narrowed or seeded, with no filter or version
+option in its argv and `swath-report.json` as its report; no filtered or
+retained rows and no replaced dataset; and counters equal to the product.
+For text those are `output.text.rows` (data rows, header excluded) and
+`output.text.bytes` (bytes delivered, after compression) against the
+product's rows and length, with the mode's own format, compression and
+destination. For a dataset they are `output.rows_committed`,
+`output.output_bytes` and `output.committed_object_bytes` against the
+manifest, the invocation's source against the manifest's source, and the
+report's attempt and run against the dataset's own `run.json`, which binds the
+report to the attempt that committed those parts. The rows counter is compared
+only after the outcome check because `output.text.rows` counts rows handed to
+the writer, not rows delivered (claim `text-rows-counts-buffered`). The
+worker always has the sink and requires the report in every mode; any
+disagreement, or a missing report, leaves the attempt with no row count and
+the refusal recorded.
 
 What the cross-check is not: `complete` and `end_of_scope` are Swath's own
 account. For the range engine `complete` is true on every run that returns
@@ -193,13 +227,21 @@ The cross-check lets the study refuse a run Swath itself reports as stopped,
 filtered, resumed or miscounted; it does not establish that an accepted
 listing is complete.
 
-**Known gap.** The verifier's path normalizes the product it is handed. For
-`list-dataset` that includes the report beside the dataset directory, so the
-same check runs there. For the two text modes it does not: the verifier sees
-the TSV alone, and a text product would normalize whether or not its report
-said the listing completed. A text attempt's completeness check therefore
-lives in the worker's row count for that attempt, not in the verifier's
-normalization.
+**Known gap.** `normalize` checks the report wherever one can be found: beside
+the dataset directory (required), and beside the `--input` file for text.
+The verifier hands `list-tsv-zst` the file as published, beside its report,
+but hands `list-tsv` a decompressed copy outside the attempt's tree, where no
+report can be found; for that one path normalization applies the content
+checks alone. The worker's row count is where that attempt's report check is
+recorded, and the verifier does not read it: `verify.prepare_subject` refuses
+an attempt whose subject failed or timed out but does not look at
+`worker_exit_code` or `row_count_error`, and a Docker session closed with
+`local-close --settle-complete` records an interrupted attempt `SUCCEEDED`
+because its `result.json` exists. A product whose report check failed can
+therefore still be compared. This is a harness-wide gap that affects every
+tool, not a property of this capsule, and it is tracked for a separate change
+to the harness; until then, a text verdict for this subject is read together
+with the attempt's recorded `row_count_error`.
 
 ## The local observation
 
@@ -237,8 +279,10 @@ What it shows, for that bucket and that endpoint:
 - The dataset directory held, beside `manifest.json` and its one part, a
   `run.json` byte-identical to the `--report` file, a `cuts.txt`, and Swath's
   `.swath/` workspace with `journal`, `lock` and `progress.json` (claim
-  `s3-dataset-journaled`) [OBS adapter-modes/list-dataset/native/]. The
-  worker publishes these with the dataset; the normaliser reads none of them.
+  `s3-dataset-journaled`) [OBS adapter-modes/list-dataset/native/]. They
+  travel with the dataset when an attempt retains its products, and not
+  otherwise; the normaliser reads `run.json` only to bind the run report to
+  the attempt that committed the dataset, and none of the others.
 
 What it does not show:
 
@@ -277,9 +321,10 @@ graceful stop and forces an exit only 15 s later, with a further 5 s backstop
 (claim `signal-handling`), and writes its report at the end of that stop but
 not when it is killed with SIGKILL (claim `report-written-on-failure`). The
 5 s grace is shorter than that stop, so a timed-out attempt can be killed
-before its report exists; its row count is then refused for want of a report,
-a dataset can be left with parts and no manifest (claim `manifest-is-commit`),
-and a text run's scratch stays in the sink. This is inferred from the two
+before its report exists, a dataset can be left with parts and no manifest
+(claim `manifest-is-commit`), and a text run's scratch stays in the sink. A
+timed-out attempt gets no row count in any case: the worker skips counting
+for every timeout, report or not (the timeout branch of `measure.py`). This is inferred from the two
 sources and has not been observed. Outside the timeout path, a Swath that
 stops on a signal re-raises it on itself (claim `signal-exit-by-death`), so
 the worker records a death by signal rather than exit 130 or 143.
