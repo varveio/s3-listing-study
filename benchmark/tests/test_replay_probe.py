@@ -223,12 +223,42 @@ def test_stages_are_sized_to_reach_every_minimum_at_the_served_deadlines() -> No
         )
 
 
+def test_stage_sizing_is_exact_at_its_boundaries() -> None:
+    """61/35/37 ms at 8:1:1 needs exactly 210 s, and 9:1:1 at 218/218/220 ms
+    exactly the 900 s cap: neither may be rounded past it."""
+    at_61 = replay_probe.design(
+        target_concurrency=64,
+        deadlines_ms={"worker_page": 61.0, "pivot_probe": 35.0, "structure_probe": 37.0},
+        warmup_s=10,
+        start_stagger_ms=100,
+        min_observations=200,
+    )
+    assert at_61["duration_s"]["mixed"]["serial"] == 210.0
+    at_cap = replay_probe.design(
+        target_concurrency=64,
+        deadlines_ms={"worker_page": 218.0, "pivot_probe": 218.0, "structure_probe": 220.0},
+        warmup_s=10,
+        start_stagger_ms=100,
+        min_observations=200,
+        mix={"worker_page": 9, "pivot_probe": 1, "structure_probe": 1},
+    )
+    assert at_cap["duration_s"]["mixed"]["serial"] == 900.0
+
+
 # ---------------------------------------------------------------------------
 # Acceptance
 
 
-def meters(shape_count: int, shape_sum: float, http_count: int, errors: int = 0) -> dict[str, Any]:
-    return {
+def meters(
+    shape_count: float,
+    shape_sum: float,
+    http_count: float,
+    errors: int = 0,
+    *,
+    timed: float | None = None,
+    overruns: int | None = None,
+) -> dict[str, Any]:
+    document: dict[str, Any] = {
         "meters": [
             {
                 "name": replay_probe.SHAPE_TIMER,
@@ -241,34 +271,40 @@ def meters(shape_count: int, shape_sum: float, http_count: int, errors: int = 0)
                 "name": replay_probe.HTTP_TIMER,
                 "type": "timer",
                 "tags": {},
-                "count": http_count,
+                "count": http_count if timed is None else timed,
                 "sum_ms": 100.0 * http_count,
             },
             {"name": replay.REQUEST_COUNTER, "type": "counter", "tags": {}, "count": http_count},
             {"name": replay.ERROR_COUNTER, "type": "counter", "tags": {}, "count": errors},
         ]
     }
+    if overruns is not None:
+        document["meters"].append(
+            {
+                "name": replay.INJECT_OVERRUN_COUNTER,
+                "type": "counter",
+                "tags": {"shape": "worker_page"},
+                "count": overruns,
+            }
+        )
+    return document
 
 
 SECOND = 1_000_000_000
+LATENCY = {"min": 100.2, "median": 101.0, "p90": 104.0, "p99": 110.0, "max": 115.0}
 
 
 def stage(load: str, **overrides: Any) -> dict[str, Any]:
     """One worker-page stage at a 100 ms deadline that should pass every default.
 
     The opening scrape runs from 0 to 1 s, the CPU baseline is at 1 s, load
-    from 1 s to 11 s, the closing CPU reading at 11 s, its scrape after.
+    from 1 s to 11 s, the closing CPU reading at 11 s, its scrape after. 500
+    requests were sent in the window and 2 after it.
     """
     workers = {"serial": 1, "half": 2, "target": 4}[load]
-    shape = {
-        "count": 500,
-        "errors": 0,
-        "mismatches": 0,
-        "new_connections": 0,
-        "latency_ms": {"median": 101.0, "p99": 110.0},
-    }
-    shape.update(overrides.pop("shape", {}))
     clean = {"count": 500, "errors": 0, "mismatches": 0, "new_connections": 0}
+    shape = {**clean, "latency_ms": dict(LATENCY)}
+    shape.update(overrides.pop("shape", {}))
     document = {
         "phase": "worker_page",
         "load": load,
@@ -277,8 +313,12 @@ def stage(load: str, **overrides: Any) -> dict[str, Any]:
         "start_ns": 1 * SECOND,
         "drained_ns": 11 * SECOND,
         "warmup": {**clean, "count": 50, "new_connections": workers},
+        "shapes": {"worker_page": shape},
+        "all": dict(clean),
         "run": {**clean, "count": 502},
         "sent": {"worker_page": 502},
+        "sent_after_stop": 2,
+        "unsolicited_at_close": 0,
         "at_start": {
             "cpu_at_ns": 1 * SECOND,
             "cpu_seconds": 1.0,
@@ -293,14 +333,16 @@ def stage(load: str, **overrides: Any) -> dict[str, Any]:
                 "body": meters(502, 251.0, 502),
             },
         },
-        "shapes": {"worker_page": shape},
     }
     document.update(overrides)
     return document
 
 
-def summary(*stages: dict[str, Any]) -> dict[str, Any]:
-    one_phase = {**DESIGN, "phases": [{"name": "worker_page", "mix": {"worker_page": 1}}]}
+def summary(*stages: dict[str, Any], phases: Any = None) -> dict[str, Any]:
+    one_phase = {
+        **DESIGN,
+        "phases": phases or [{"name": "worker_page", "mix": {"worker_page": 1}}],
+    }
     return {"plan": {"header": {"design": one_phase}}, "runtime": {"num_cpu": 2}, "stages": stages}
 
 
@@ -324,35 +366,51 @@ def scraped(body: dict[str, Any]) -> dict[str, Any]:
     return ended(server={**stage("target")["at_end"]["server"], "body": body})
 
 
-NAN_LATENCY = {"latency_ms": {"median": float("nan"), "p99": 1.0}}
-CLEAN = {"count": 502, "errors": 0, "mismatches": 0, "new_connections": 0}
+def without(field: str) -> dict[str, Any]:
+    return {field: None}
+
+
+RUN = {"count": 502, "errors": 0, "mismatches": 0, "new_connections": 0}
 
 
 @pytest.mark.parametrize(
     ("overrides", "deadlines", "verdict"),
     [
         ({}, DEADLINE, "pass"),
-        (shaped(latency_ms={"median": 2.0, "p99": 3.0}), DEADLINE, "fail"),
-        (shaped(latency_ms={"median": 104.0, "p99": 130.0}), DEADLINE, "fail"),
-        ({"run": {**CLEAN, "errors": 1}}, DEADLINE, "fail"),  # an error after the window
-        ({"warmup": {**CLEAN, "mismatches": 1, "new_connections": 4}}, DEADLINE, "fail"),
-        ({"run": {**CLEAN, "new_connections": 1}}, DEADLINE, "fail"),
+        # Checks that fail.
+        (shaped(latency_ms=dict.fromkeys(LATENCY, 2.0)), DEADLINE, "fail"),  # no hold
+        (shaped(latency_ms={**LATENCY, "p99": 130.0, "max": 130.0}), DEADLINE, "fail"),
+        ({"run": {**RUN, "errors": 1}}, DEADLINE, "fail"),  # an error after the window
+        ({"warmup": {**RUN, "mismatches": 1, "new_connections": 4}}, DEADLINE, "fail"),
+        ({"run": {**RUN, "new_connections": 1}}, DEADLINE, "fail"),
+        ({"unsolicited_at_close": 1}, DEADLINE, "fail"),
         ({"achieved_mean_concurrency": 3.0}, DEADLINE, "fail"),
         (scraped(meters(502, 251.0, 502, errors=1)), DEADLINE, "fail"),
-        # 17 CPU-seconds over 10 s on 2 CPUs is 85%: the client measured itself.
+        # Measured saturation: 17 CPU-seconds over 10 s on 2 CPUs is 85%.
         (ended(cpu_seconds=18.0), DEADLINE, "void"),
-        (ended(cpu_seconds=None), DEADLINE, "void"),
-        (ended(cpu_seconds=0.5), DEADLINE, "void"),  # the counter went backwards
-        (ended(cpu_at_ns=None), DEADLINE, "void"),
-        # The CPU baseline was taken before the opening scrape finished.
-        (opened(cpu_at_ns=SECOND // 2), DEADLINE, "void"),
-        (shaped(count=19), DEADLINE, "insufficient"),
-        (shaped(**NAN_LATENCY), DEADLINE, "insufficient"),
+        # Unreadable CPU evidence is insufficient, not saturation.
+        (ended(cpu_seconds=None), DEADLINE, "insufficient"),
+        (ended(cpu_seconds=0.5), DEADLINE, "insufficient"),  # the counter went backwards
+        (ended(cpu_at_ns=None), DEADLINE, "insufficient"),
+        (opened(cpu_at_ns=SECOND // 2), DEADLINE, "insufficient"),  # inside the scrape
+        # Server evidence that is missing or does not add up.
         (ended(server=None), DEADLINE, "insufficient"),
         (scraped({}), DEADLINE, "insufficient"),
         (scraped(meters(400, 200.0, 502)), DEADLINE, "insufficient"),  # does not reconcile
+        (scraped(meters(502, 251.0, 502, timed=1)), DEADLINE, "insufficient"),
+        (scraped(meters(502.5, 251.0, 502)), DEADLINE, "insufficient"),
+        (scraped(meters(502, 251.0, 502, overruns=503)), DEADLINE, "insufficient"),
+        # A summary that does not add up, or is partial.
+        (shaped(count=19), DEADLINE, "insufficient"),
+        (shaped(count=999_999), DEADLINE, "insufficient"),
+        ({"sent_after_stop": 1}, DEADLINE, "insufficient"),
+        (shaped(latency_ms={**LATENCY, "p99": -1.0}), DEADLINE, "insufficient"),
+        (shaped(latency_ms={**LATENCY, "median": float("nan")}), DEADLINE, "insufficient"),
         ({"concurrency": 1, "achieved_mean_concurrency": 1.0}, DEADLINE, "insufficient"),
-        ({"run": None}, DEADLINE, "insufficient"),
+        ({"achieved_mean_concurrency": 9.0}, DEADLINE, "insufficient"),
+        (without("run"), DEADLINE, "insufficient"),
+        (without("achieved_mean_concurrency"), DEADLINE, "insufficient"),
+        (without("drained_ns"), DEADLINE, "insufficient"),
         ({}, {}, "insufficient"),
     ],
 )  # fmt: skip
@@ -360,7 +418,9 @@ def test_acceptance_never_passes_on_a_failed_requirement_or_unusable_evidence(
     overrides: dict[str, Any], deadlines: dict[str, float], verdict: str
 ) -> None:
     target = stage("target", **overrides)
-    result = replay_probe.acceptance(summary(stage("serial"), stage("half"), target), deadlines)
+    result = replay_probe.acceptance(
+        summary(stage("serial"), stage("half"), target), deadlines, server_cpus={0}
+    )
     rows = {row["load"]: row for row in result["rows"]}
     assert rows["target"]["verdict"] == verdict, rows["target"]["reasons"]
     assert rows["serial"]["verdict"] == ("pass" if deadlines else "insufficient")
@@ -368,14 +428,77 @@ def test_acceptance_never_passes_on_a_failed_requirement_or_unusable_evidence(
     assert result["tolerances"]["median_low"] == 0.98
 
 
-def test_a_missing_stage_is_a_row_and_an_unreadable_summary_is_insufficient() -> None:
-    result = replay_probe.acceptance(summary(stage("serial"), stage("target")), DEADLINE)
+@pytest.mark.parametrize(
+    "broken",
+    [
+        {"stages": "x"},
+        summary(stage("serial"), stage("half"), stage("target"), stage("target")),
+        summary(stage("serial"), phases=[{"name": "worker_page"}]),
+        summary(stage("serial"), phases=[{"name": "worker_page", "mix": {}}]),
+        summary(stage("serial"), phases=[{"name": "a", "mix": {"worker_page": 1}}] * 2),
+    ],
+)
+def test_a_summary_that_cannot_be_read_is_insufficient_and_never_raises(
+    broken: dict[str, Any],
+) -> None:
+    result = replay_probe.acceptance(broken, DEADLINE)
+    assert result["overall"] == "insufficient"
+
+
+def test_a_missing_stage_is_a_row_and_each_row_reports_this_stage() -> None:
+    short = stage("serial", at_start={**stage("serial")["at_start"], "proc_stat": ["cpu0 1 2"]})
+    result = replay_probe.acceptance(summary(short, stage("target")), DEADLINE, server_cpus={0})
     rows = {row["load"]: row for row in result["rows"]}
     assert rows["half"]["verdict"] == "insufficient"
     assert result["overall"] == "insufficient"
     assert rows["serial"]["server"]["shape_mean_ms"] == 0.5
+    assert rows["serial"]["server_cpu_fraction"] is None  # a short /proc/stat line
     assert rows["serial"]["client_cpu_fraction"] == 0.2
-    assert replay_probe.acceptance({"stages": "x"}, DEADLINE)["overall"] == "insufficient"
+    assert set(result["ratios"]["worker_page/worker_page"]) == {"serial", "half", "target"}
+
+
+def record(grade: str = "TIMING_VALID", **changes: Any) -> dict[str, Any]:
+    rows = [{"verdict": "pass", "checks": {"clean": True}}] * 3
+    document: dict[str, Any] = {
+        "outcome": "complete",
+        "replay_refusals": [],
+        "server_grade": {"state": grade},
+        "acceptance": {"rows": rows},
+    }
+    document.update(changes)
+    return document
+
+
+def rows(*verdicts: str, clean: bool = True) -> dict[str, Any]:
+    return {"rows": [{"verdict": v, "checks": {"clean": clean}} for v in verdicts]}
+
+
+@pytest.mark.parametrize(
+    ("evidence", "outcome"),
+    [
+        (record(), "qualified"),
+        (record("INSUFFICIENT_EVIDENCE"), "invalid_evidence"),
+        (record("NOT_APPLICABLE"), "invalid_evidence"),
+        (record(server_grade=None), "invalid_evidence"),
+        (record(replay_refusals=["x"]), "invalid_evidence"),
+        (record(outcome="refused", acceptance=None), "invalid_evidence"),
+        (record(acceptance=rows()), "invalid_evidence"),
+        (record(acceptance=rows("pass", "insufficient")), "invalid_evidence"),
+        (record(acceptance="garbage"), "invalid_evidence"),
+        (record(acceptance=rows("pass", "fail", clean=False)), "correctness_failure"),
+        (record("NOT_APPLICABLE", acceptance=rows("fail", clean=False)), "correctness_failure"),
+        (record(acceptance=rows("pass", "void")), "client_saturation"),
+        (record("PRESSURE_DEGRADED"), "server_pressure"),
+        (record("CAPACITY_FAILED", acceptance=rows("pass", "fail")), "server_pressure"),
+        (record(acceptance=rows("pass", "fail")), "latency_failure"),
+    ],
+)  # fmt: skip
+def test_every_record_lands_in_exactly_one_ordered_outcome(
+    evidence: dict[str, Any], outcome: str
+) -> None:
+    result = replay_probe.qualification_outcome(evidence)
+    assert result["outcome"] == outcome
+    assert result["outcome"] in replay_probe.OUTCOMES
 
 
 # ---------------------------------------------------------------------------
@@ -625,6 +748,7 @@ def test_every_worker_outcome_publishes_a_probe_record(
     assert record["record_type"] == "replay-probe" and record["measurement"] is False
     assert record["outcome"] == outcome
     assert any(message in reason for reason in record["reasons"]), record["reasons"]
+    assert record["qualification"]["outcome"] == "invalid_evidence"
     if outcome == "refused":
         assert record["replay_evidence"]["readiness"] is None
         assert "probe_argv" not in record

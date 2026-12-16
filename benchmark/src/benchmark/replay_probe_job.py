@@ -15,10 +15,15 @@ every case identity. Instead:
 - ``render`` resolves a replay plan, takes one unsigned case, renders that
   case's job exactly as ``campaign.py submit --dry-run`` does (fixture
   staging, the server runnable, its argv and environment, the cpusets, the
-  machine), and replaces only the subject runnable's image (the probe image,
-  derived from the very toolbox the case names) and command. It checks the
-  probe plan belongs to the case's fixture and fits its timeout, prints the
-  request, and submits nothing.
+  machine), and replaces only the subject runnable's image (the probe image)
+  and command. It checks that the image document names the case's toolbox
+  and revision, and that the probe plan belongs to the case's fixture and
+  deadlines and fits its timeout; it prints the request and submits nothing.
+  It trusts the image document, which the repository's ``build-image``
+  writes, and does not inspect the registry: a forged document is outside
+  the probe's trust boundary (``docs/instrument.md``). The worker's check of
+  the toolbox metadata embedded in the image it runs in is the guard against
+  a mismatched build.
 - ``run`` is that subject. It drives the replay evidence as the measurement
   worker does for a subject (readiness, the declared warm-up, the ``before``
   scrape, the interval and cpuset sampler, the ``after`` scrape) around the
@@ -429,6 +434,7 @@ def run(args: argparse.Namespace) -> int:
         except Exception as exc:
             record["outcome"] = "failed"
             reasons.append(f"evaluating the evidence failed: {type(exc).__name__}: {exc}")
+    record["qualification"] = replay_probe.qualification_outcome(record)
     record["finished_at"] = datetime.now(UTC).isoformat()
     (output / RECORD_NAME).write_text(
         json.dumps(record, indent=2, sort_keys=True, default=str) + "\n"

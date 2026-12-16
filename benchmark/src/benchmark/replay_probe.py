@@ -6,8 +6,13 @@ against a **plan**: the requests and what each answer must contain, derived
 here from a fixture's own key listing with DuckDB and no Swath code, plus the
 run's frozen design. Its client-side latencies are then read against the
 served deadlines by :func:`acceptance`, a pure function whose tolerances are
-parameters recorded in its output. Neither decides anything about the
-instrument by itself; see ``docs/instrument.md`` § *The client-side probe*.
+parameters recorded in its output, and :func:`qualification_outcome` gives a
+probe record its one outcome under the documented decision rule.
+
+Acceptance is trusted to read every summary the probe binary can write,
+including partial ones, into verdicts without raising. Its consistency checks
+on a summary catch accidents, not a hand-edited summary; see
+``docs/instrument.md`` § *What the probe is trusted to get right*.
 
 ``python -m benchmark.replay_probe plan FIXTURE_DIR OUT ...`` writes a plan
 and prints its SHA-256; ``python -m benchmark.replay_probe accept SUMMARY
@@ -24,6 +29,7 @@ import random
 import sys
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -323,14 +329,28 @@ def stage_seconds(
     shape of weight w in W arrives at ``workers / mean_time * w / W`` per
     second; the stage must hold ``margin * min_observations`` of its rarest
     shape. The length is rounded up to whole tens of seconds, at least
-    ``floor_s``.
+    ``floor_s``. The arithmetic is exact (rationals from the decimal values
+    as written), so a length that is exactly a multiple of ten seconds is not
+    rounded past it.
     """
+
+    def exact(value: float) -> Fraction:
+        return Fraction(str(value))
+
     weights = {shape: weight for shape, weight in mix.items() if weight}
     total = sum(weights.values())
-    mean_s = latency_factor * sum(w * deadlines_ms[s] for s, w in weights.items()) / total / 1e3
-    rate = workers / mean_s
-    needed = max(margin * min_observations / (rate * w / total) for w in weights.values())
-    return max(floor_s, 10.0 * math.ceil(needed / 10.0))
+    # Seconds per request on average, and the stage length the rarest shape
+    # needs: margin * minimum / (workers / mean * w / total).
+    mean_s = (
+        exact(latency_factor)
+        * sum(w * exact(deadlines_ms[s]) for s, w in weights.items())
+        / total
+        / 1000
+    )
+    needed = max(
+        exact(margin) * min_observations * mean_s * total / (workers * w) for w in weights.values()
+    )
+    return max(floor_s, 10.0 * math.ceil(needed / 10))
 
 
 def design(
@@ -543,17 +563,34 @@ def served_deadlines_ms(config: replay.ReplayConfig) -> dict[str, float]:
 
 
 class Insufficient(Exception):
-    """A row's evidence cannot be read; its verdict is ``insufficient``."""
+    """A row's evidence cannot be read or does not add up; its verdict is ``insufficient``."""
 
 
-class Void(Exception):
-    """A row's client evidence cannot be trusted; its verdict is ``void``."""
+# What reading a summary can raise when the summary is partial or malformed:
+# each is caught at a row (or summary) boundary and becomes a verdict.
+EVIDENCE_ERRORS = (
+    Insufficient,
+    KeyError,
+    TypeError,
+    ValueError,
+    AttributeError,
+    ArithmeticError,
+    IndexError,
+    StopIteration,
+)
 
 
-def _number(value: object, what: str, error: type[Exception] = Insufficient) -> float:
+def _number(value: object, what: str) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
-        raise error(f"{what} is missing or not a finite number")
+        raise Insufficient(f"{what} is missing or not a finite number")
     return float(value)
+
+
+def _count(value: object, what: str) -> int:
+    number = _number(value, what)
+    if number < 0 or not number.is_integer():
+        raise Insufficient(f"{what} is not a non-negative whole number")
+    return int(number)
 
 
 def _boundary_scrape(boundary: object, which: str) -> tuple[Mapping[str, Any], float, float]:
@@ -577,10 +614,11 @@ def _server_view(stage: Mapping[str, Any], shape: str) -> dict[str, float]:
     requests and no others. The v0.6.0 server registers the HTTP request and
     error counters, the HTTP timer and every shape timer at startup
     (``internal/replay/server/server.go``), so each must be present once, finite
-    and non-decreasing at both boundaries; anything else is insufficient
-    evidence, not zero. The shape timer is what the timing grade reads; the
-    HTTP timer runs from arrival to the start of the write, so it includes the
-    wait for an execution slot.
+    and non-decreasing at both boundaries, and every count must be a whole
+    number. Its HTTP timer and HTTP request counter both record every answer
+    it writes (``route.go`` ``write``), so their deltas must agree; a shape
+    cannot overrun more often than it was served. Anything else is
+    insufficient evidence, not zero.
     """
     before, _, _ = _boundary_scrape(stage.get("at_start"), "opening")
     after, _, _ = _boundary_scrape(stage.get("at_end"), "closing")
@@ -597,22 +635,27 @@ def _server_view(stage: Mapping[str, Any], shape: str) -> dict[str, float]:
             )
         return value
 
-    def mean(name: str, tags: Mapping[str, str]) -> float:
-        count, total = delta(name, "timer", tags, "count"), delta(name, "timer", tags, "sum_ms")
-        if count == 0:
-            raise Insufficient(f"{name}{dict(tags) or ''} recorded no request in the stage")
-        return total / count
+    def count(name: str, kind: str, tags: Mapping[str, str], absent: bool = False) -> int:
+        return _count(delta(name, kind, tags, "count", absent), f"{name} count")
 
+    shape_requests = count(SHAPE_TIMER, "timer", {"shape": shape})
+    http_timed = count(HTTP_TIMER, "timer", {})
+    http_requests = count(replay.REQUEST_COUNTER, "counter", {})
+    overruns = count(replay.INJECT_OVERRUN_COUNTER, "counter", {"shape": shape}, absent=True)
+    if http_timed != http_requests:
+        raise Insufficient(f"the server timed {http_timed} answers and counted {http_requests}")
+    if overruns > shape_requests:
+        raise Insufficient(f"{overruns} overruns of {shape_requests} {shape} requests")
+    if shape_requests == 0 or http_timed == 0:
+        raise Insufficient(f"the server recorded no {shape} request in the stage")
     return {
-        "shape_requests": delta(SHAPE_TIMER, "timer", {"shape": shape}, "count"),
-        "shape_mean_ms": mean(SHAPE_TIMER, {"shape": shape}),
-        "http_requests": delta(replay.REQUEST_COUNTER, "counter", {}, "count"),
-        "http_mean_ms": mean(HTTP_TIMER, {}),
-        "http_errors": delta(replay.ERROR_COUNTER, "counter", {}, "count"),
-        # The one meter the server publishes at its first event: absent is zero.
-        "overruns": delta(
-            replay.INJECT_OVERRUN_COUNTER, "counter", {"shape": shape}, "count", absent=True
-        ),
+        "shape_requests": shape_requests,
+        "shape_mean_ms": delta(SHAPE_TIMER, "timer", {"shape": shape}, "sum_ms") / shape_requests,
+        "http_timed": http_timed,
+        "http_requests": http_requests,
+        "http_mean_ms": delta(HTTP_TIMER, "timer", {}, "sum_ms") / http_timed,
+        "http_errors": count(replay.ERROR_COUNTER, "counter", {}),
+        "overruns": overruns,
     }
 
 
@@ -627,43 +670,41 @@ def _cpuset_busy(lines: object, cpus: Collection[int]) -> tuple[int, int] | None
         index = name.removeprefix("cpu")
         if not index.isdigit() or int(index) not in cpus:
             continue
-        fields = [int(value) for value in rest.split()]
-        idle = fields[3] + (fields[4] if len(fields) > 4 else 0)
-        total += sum(fields)
-        busy += sum(fields) - idle
+        fields = rest.split()
+        if len(fields) < 4 or not all(value.isdigit() for value in fields):
+            return None
+        values = [int(value) for value in fields]
+        idle = values[3] + (values[4] if len(values) > 4 else 0)
+        total += sum(values)
+        busy += sum(values) - idle
         found.add(int(index))
     return (busy, total) if found == set(cpus) else None
 
 
 def _client_cpu(stage: Mapping[str, Any], allocation: float) -> float:
-    """The probe's CPU share of its allocation over the stage; ``Void`` when unreadable.
+    """The probe's CPU share of its allocation over the stage.
 
     The two readings must bracket the load and lie outside both scrapes: the
     opening one after the opening scrape and before the first send, the
     closing one after the drain and before the closing scrape. Its CPU seconds
-    must not decrease.
+    must not decrease. Unreadable CPU evidence is insufficient evidence, not a
+    saturated client.
     """
     start, end = stage.get("at_start"), stage.get("at_end")
     if not isinstance(start, Mapping) or not isinstance(end, Mapping):
-        raise Void("a boundary's CPU reading is missing")
-    t0, t1 = (
-        _number(start.get("cpu_at_ns"), "the opening CPU time", Void),
-        _number(end.get("cpu_at_ns"), "the closing CPU time", Void),
-    )
-    c0, c1 = (
-        _number(start.get("cpu_seconds"), "the opening CPU seconds", Void),
-        _number(end.get("cpu_seconds"), "the closing CPU seconds", Void),
-    )
-    first, drained = (
-        _number(stage.get("start_ns"), "start_ns"),
-        _number(stage.get("drained_ns"), "drained_ns"),
-    )
+        raise Insufficient("a boundary's CPU reading is missing")
+    t0 = _number(start.get("cpu_at_ns"), "the opening CPU time")
+    t1 = _number(end.get("cpu_at_ns"), "the closing CPU time")
+    c0 = _number(start.get("cpu_seconds"), "the opening CPU seconds")
+    c1 = _number(end.get("cpu_seconds"), "the closing CPU seconds")
+    first = _number(stage.get("start_ns"), "start_ns")
+    drained = _number(stage.get("drained_ns"), "drained_ns")
     _, _, opened = _boundary_scrape(start, "opening")
     _, closing, _ = _boundary_scrape(end, "closing")
     if not (opened <= t0 <= first <= drained <= t1 <= closing):
-        raise Void("the CPU readings do not bracket the load outside the scrapes")
+        raise Insufficient("the CPU readings do not bracket the load outside the scrapes")
     if c1 < c0 or t1 <= t0:
-        raise Void("the probe's CPU counter decreased or its window is empty")
+        raise Insufficient("the probe's CPU counter decreased or its window is empty")
     return (c1 - c0) / ((t1 - t0) / 1e9 * allocation)
 
 
@@ -679,6 +720,72 @@ def _server_cpu(stage: Mapping[str, Any], server_cpus: Collection[int] | None) -
     if a is None or b is None or b[1] <= a[1] or b[0] < a[0]:
         return None
     return (b[0] - a[0]) / (b[1] - a[1])
+
+
+def _check_design(run_design: object) -> tuple[list[dict[str, Any]], int]:
+    """The design's phases and minimum, or ``Insufficient`` for a design that cannot be read."""
+    if not isinstance(run_design, Mapping):
+        raise Insufficient("the summary carries no design")
+    phases = run_design.get("phases")
+    if not isinstance(phases, list) or not phases:
+        raise Insufficient("the design has no phases")
+    names: set[str] = set()
+    for phase in phases:
+        mix = phase.get("mix") if isinstance(phase, Mapping) else None
+        name = phase.get("name") if isinstance(phase, Mapping) else None
+        if not isinstance(name, str) or name in names:
+            raise Insufficient(f"a phase name is missing or repeated: {name!r}")
+        if (
+            not isinstance(mix, Mapping)
+            or set(mix) - set(SHAPES)
+            or not all(
+                isinstance(w, int) and not isinstance(w, bool) and w >= 0 for w in mix.values()
+            )
+            or not any(mix.values())
+        ):
+            raise Insufficient(f"phase {name} has no usable mix")
+        names.add(name)
+    if tuple(run_design.get("loads") or ()) != LOADS:
+        raise Insufficient(f"the design's loads are not {LOADS}")
+    if _count(run_design.get("target_concurrency"), "target_concurrency") < 4:
+        raise Insufficient("the design's target concurrency is below 4")
+    minimum = _count(run_design.get("min_observations"), "min_observations")
+    if minimum < 1:
+        raise Insufficient("the design's minimum observations is below 1")
+    return phases, minimum
+
+
+def _check_stage(stage: Mapping[str, Any], workers: int) -> None:
+    """The stage's own totals must add up; these catch accidents, not forgery."""
+    shapes, every, run = stage["shapes"], stage["all"], stage["run"]
+    sent, after = stage["sent"], _count(stage["sent_after_stop"], "sent_after_stop")
+    _count(stage["unsolicited_at_close"], "unsolicited_at_close")
+    for field in ("count", "errors", "mismatches", "new_connections"):
+        total = sum(_count(s[field], f"a shape's {field}") for s in shapes.values())
+        if total != _count(every[field], f"all {field}"):
+            raise Insufficient(f"the shapes' {field} add to {total}, all says {every[field]}")
+        if _count(run[field], f"run {field}") < total:
+            raise Insufficient(f"the run's {field} is below the measured window's")
+    sent_total = sum(_count(n, "a sent count") for n in sent.values())
+    if sent_total != run["count"] or run["count"] != every["count"] + after:
+        raise Insufficient(
+            f"sent {sent_total}, run {run['count']}, measured {every['count']} and "
+            f"{after} after the window do not add up"
+        )
+    for shape, stats in shapes.items():
+        if sent.get(shape, 0) < stats["count"]:
+            raise Insufficient(f"more {shape} measured than sent")
+        latency = stats.get("latency_ms")
+        if latency is not None:
+            points = [_number(latency.get(k), f"{shape} {k}") for k in LATENCY_ORDER]
+            if points[0] < 0 or points != sorted(points):
+                raise Insufficient(f"{shape} latency statistics are not ordered: {points}")
+    achieved = _number(stage["achieved_mean_concurrency"], "achieved concurrency")
+    if not 0 <= achieved <= workers * (1 + 1e-9):
+        raise Insufficient(f"achieved concurrency {achieved} is outside 0..{workers}")
+
+
+LATENCY_ORDER = ("min", "median", "p90", "p99", "max")
 
 
 def acceptance(
@@ -698,44 +805,52 @@ def acceptance(
     - ``insufficient``: the stage is missing or does not run the design's
       concurrency, it holds fewer than the design's minimum observations of
       the shape, a latency statistic is missing or not finite, a mandatory
-      server meter is missing, repeated or decreasing at a boundary, the
-      server's counts do not reconcile with what the probe sent, no deadline
-      was injected for the shape, or the evidence is malformed;
-    - ``void``: the probe's CPU readings are missing, out of order or
-      decreasing, or its CPU use reached the limit, so its latencies measure
-      the client;
+      server meter is missing, repeated, fractional or decreasing at a
+      boundary, the server's own counts disagree or do not reconcile with what
+      the probe sent, the stage's totals do not add up, the probe's CPU
+      readings are missing, decreasing or do not bracket the load, no deadline
+      was injected for the shape, or the evidence is otherwise malformed;
+    - ``void``: the probe's measured CPU use reached the limit, so its
+      latencies measure the client;
     - ``fail``: a check failed;
     - ``pass``: every check passed.
 
     ``clean`` covers the whole stage, warm-up and requests sent after the
     measured window included: no transport, protocol or status error, no wrong
-    answer, no reopened connection, no 5xx counted by the server. Latency
-    statistics come from requests sent inside the window only. ``overall`` is
-    ``pass`` only when every required row passes; missing data never passes,
-    and malformed evidence never raises.
+    answer, no reopened connection, no unsolicited bytes at close, no 5xx
+    counted by the server. Latency statistics come from requests sent inside
+    the window only. ``overall`` is ``pass`` only when every required row
+    passes. Missing data never passes, and a partial, interrupted or malformed
+    summary yields verdicts, never an exception. ``ratios`` reports each
+    shape's median and p99 over its deadline at every load, for reading, with
+    no category assigned.
     """
     result: dict[str, Any] = {
         "tolerances": asdict(tolerances),
         "deadlines_ms": dict(deadlines_ms),
         "rows": [],
+        "ratios": {},
     }
     try:
         run_design = summary["plan"]["header"]["design"]
-        minimum = int(run_design["min_observations"])
-        phases = list(run_design["phases"])
-        loads = list(run_design["loads"])
+        phases, minimum = _check_design(run_design)
         allocation = _number(
             cpu_allocation if cpu_allocation is not None else summary["runtime"]["num_cpu"],
             "the CPU allocation",
         )
-        if allocation <= 0 or minimum < 1 or not phases or tuple(loads) != LOADS:
-            raise ValueError("the design or the allocation is out of range")
-        stages = {(s["phase"], s["load"]): s for s in summary["stages"]}
-    except (KeyError, TypeError, ValueError, Insufficient) as exc:
-        return {**result, "overall": "insufficient", "reasons": [f"unreadable summary: {exc}"]}
+        if allocation <= 0:
+            raise Insufficient("the CPU allocation is not positive")
+        stages: dict[tuple[object, object], Mapping[str, Any]] = {}
+        for stage in summary["stages"]:
+            key = (stage["phase"], stage["load"])
+            if key in stages:
+                raise Insufficient(f"stage {key} appears twice")
+            stages[key] = stage
+    except EVIDENCE_ERRORS as exc:
+        return {**result, "overall": "insufficient", "reasons": [f"unreadable summary: {exc!r}"]}
     result.update(min_observations=minimum, cpu_allocation=allocation)
     for phase in phases:
-        for load in loads:
+        for load in LOADS:
             for shape in SHAPES:
                 if not phase["mix"].get(shape):
                     continue
@@ -758,13 +873,16 @@ def acceptance(
                             server_cpus,
                         )
                     )
-                except (KeyError, TypeError, ValueError, AttributeError, ZeroDivisionError) as exc:
+                except EVIDENCE_ERRORS as exc:
                     row.update(verdict="insufficient", reasons=[f"malformed evidence: {exc!r}"])
                 result["rows"].append(row)
+                ratios = result["ratios"].setdefault(f"{phase['name']}/{shape}", {})
+                ratios[load] = {"median": row.get("median_ratio"), "p99": row.get("p99_ratio")}
     verdicts = {row["verdict"] for row in result["rows"]}
-    overall = "pass" if verdicts == {"pass"} else next(
-        v for v in ("fail", "void", "insufficient") if v in verdicts
-    )  # fmt: skip
+    if verdicts == {"pass"}:
+        overall = "pass"
+    else:
+        overall = next((v for v in ("fail", "void") if v in verdicts), "insufficient")
     return {**result, "overall": overall}
 
 
@@ -780,7 +898,7 @@ def _row(
 ) -> dict[str, Any]:
     if stage is None:
         return {"verdict": "insufficient", "reasons": ["the stage is missing"]}
-    stats = (stage.get("shapes") or {}).get(shape) or {}
+    stats = stage["shapes"].get(shape) or {}
     run, warmup = stage["run"], stage["warmup"]
     sent = stage["sent"]
     latency = stats.get("latency_ms") or {}
@@ -793,18 +911,35 @@ def _row(
         "p99_ms": p99,
         "target_concurrency": workers,
         "achieved_mean_concurrency": achieved,
-        "stage_errors": run["errors"] + warmup["errors"],
-        "stage_mismatches": run["mismatches"] + warmup["mismatches"],
-        "reopened_connections": run["new_connections"] + warmup["new_connections"] - workers,
+        "stage_errors": _count(run["errors"], "run errors")
+        + _count(warmup["errors"], "warm-up errors"),
+        "stage_mismatches": _count(run["mismatches"], "run mismatches")
+        + _count(warmup["mismatches"], "warm-up mismatches"),
+        "reopened_connections": _count(run["new_connections"], "run connections")
+        + _count(warmup["new_connections"], "warm-up connections")
+        - workers,
+        "unsolicited_at_close": stage["unsolicited_at_close"],
         "server_cpu_fraction": _server_cpu(stage, server_cpus),
     }
     reasons: list[str] = []
+
+    def note(exc: BaseException) -> None:
+        reasons.append(str(exc) if isinstance(exc, Insufficient) else repr(exc))
+
+    try:
+        _check_stage(stage, workers)
+    except EVIDENCE_ERRORS as exc:
+        note(exc)
     server: dict[str, float] | None = None
     try:
         server = _server_view(stage, shape)
-    except Insufficient as exc:
-        reasons.append(str(exc))
+    except EVIDENCE_ERRORS as exc:
+        note(exc)
     row["server"] = server
+    try:
+        row["client_cpu_fraction"] = _client_cpu(stage, allocation)
+    except EVIDENCE_ERRORS as exc:
+        note(exc)
     if stage.get("concurrency") != workers:
         reasons.append(f"the stage ran {stage.get('concurrency')} workers, the design {workers}")
     if count < minimum:
@@ -832,6 +967,7 @@ def _row(
     checks: dict[str, bool | None] = {
         "clean": clean_run
         and row["reopened_connections"] == 0
+        and row["unsolicited_at_close"] == 0
         and (server is None or server["http_errors"] == 0),
         "concurrency_reached": achieved >= tolerances.min_concurrency * workers,
         "client_not_bound": None,
@@ -847,14 +983,11 @@ def _row(
             tolerances.median_low <= row["median_ratio"] <= tolerances.median_high
         )
         checks["p99_within"] = row["p99_ratio"] <= tolerances.p99_high
+    if "client_cpu_fraction" in row:
+        checks["client_not_bound"] = row["client_cpu_fraction"] < tolerances.max_client_cpu
     row["checks"] = checks
     if reasons:
         return {**row, "verdict": "insufficient", "reasons": reasons}
-    try:
-        row["client_cpu_fraction"] = _client_cpu(stage, allocation)
-    except Void as exc:
-        return {**row, "verdict": "void", "reasons": [str(exc)]}
-    checks["client_not_bound"] = row["client_cpu_fraction"] < tolerances.max_client_cpu
     if not checks["client_not_bound"]:
         share = row["client_cpu_fraction"]
         return {**row, "verdict": "void", "reasons": [f"the probe used {share:.0%} of its CPU"]}
@@ -867,6 +1000,64 @@ def _finite(*values: object) -> bool:
     return all(
         isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v) for v in values
     )
+
+
+# The outcomes of one allocation's probe record, in the order they are
+# tested; the first that applies is the outcome (docs/instrument.md § The
+# decision rule for a qualification).
+OUTCOMES = (
+    "correctness_failure",
+    "invalid_evidence",
+    "client_saturation",
+    "server_pressure",
+    "latency_failure",
+    "qualified",
+)
+
+
+def qualification_outcome(record: Mapping[str, Any]) -> dict[str, Any]:
+    """Exactly one outcome for a probe record, with every outcome that applies.
+
+    - ``correctness_failure``: a row's ``clean`` check failed (a wrong answer,
+      a protocol, transport or status error, a reopened connection, unsolicited
+      bytes, a 5xx);
+    - ``invalid_evidence``: the record is not complete, has replay refusals,
+      its server grade is absent or neither ``TIMING_VALID``,
+      ``PRESSURE_DEGRADED`` nor ``CAPACITY_FAILED``, its acceptance is absent,
+      has no rows, or has an ``insufficient`` row;
+    - ``client_saturation``: a ``void`` row (measured probe CPU at the limit);
+    - ``server_pressure``: the server grade is ``PRESSURE_DEGRADED`` or
+      ``CAPACITY_FAILED``;
+    - ``latency_failure``: a ``fail`` row on latency or concurrency alone;
+    - ``qualified``: none of these.
+    """
+    try:
+        acceptance_result = record.get("acceptance")
+        rows = (
+            list(acceptance_result.get("rows") or [])
+            if isinstance(acceptance_result, Mapping)
+            else []
+        )
+        grade = (record.get("server_grade") or {}).get("state")
+        verdicts = [row.get("verdict") for row in rows]
+        applies = {
+            "correctness_failure": any(
+                (row.get("checks") or {}).get("clean") is False for row in rows
+            ),
+            "invalid_evidence": record.get("outcome") != "complete"
+            or bool(record.get("replay_refusals"))
+            or grade not in (replay.TIMING_VALID, replay.PRESSURE_DEGRADED, replay.CAPACITY_FAILED)
+            or not rows
+            or "insufficient" in verdicts
+            or any(v not in ("pass", "fail", "void", "insufficient") for v in verdicts),
+            "client_saturation": "void" in verdicts,
+            "server_pressure": grade in (replay.PRESSURE_DEGRADED, replay.CAPACITY_FAILED),
+            "latency_failure": "fail" in verdicts,
+        }
+    except EVIDENCE_ERRORS as exc:
+        return {"outcome": "invalid_evidence", "applies": ["invalid_evidence"], "error": repr(exc)}
+    applying = [name for name in OUTCOMES[:-1] if applies[name]]
+    return {"outcome": applying[0] if applying else "qualified", "applies": applying}
 
 
 def render_table(result: Mapping[str, Any]) -> str:
