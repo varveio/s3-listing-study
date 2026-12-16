@@ -33,6 +33,8 @@ from typing import Any
 
 import pytest
 
+from benchmark import adapters
+from benchmark.adapters import AdapterError
 from benchmark.runtime import duckdb_adapter
 from benchmark.runtime.contract import FIELD_COUNT, MTIME_RE, ContractViolation, Record, parse_line
 from benchmark.runtime.duckdb_adapter import emit_result, existing_input_path
@@ -46,6 +48,7 @@ from tests.adapters.equivalence import (
 
 PORTED = (
     "aws-cli",
+    "datachain",
     "minio-mc",
     "ps3",
     "rclone",
@@ -77,7 +80,10 @@ def read_records(stream: io.BytesIO) -> Iterator[Record]:
 # through a published native/ directory instead.
 # The retired Java Swath capsule's four dataset modes were the earlier entries;
 # it is no longer a registered subject.
-DATASET_MODES: set[tuple[str, str]] = {("swath", "list-dataset")}
+DATASET_MODES: set[tuple[str, str]] = {
+    ("swath", "list-dataset"),
+    ("datachain", "read-storage-snapshot"),
+}
 
 UNEXERCISED = {
     "ps3": {"list-versions"},
@@ -99,6 +105,8 @@ UNEXERCISED = {
     "s7cmd": {"recursive-one-nosort"},
     # Observations only (receipts/observations-v0.6.0): no run.meta payload.
     "swath": {"list-tsv", "list-tsv-zst", "list-dataset"},
+    # Observations only (receipts/observations-0.63.4): no run.meta payload.
+    "datachain": {"list-storage-tsv", "read-storage-snapshot"},
 }
 
 # A mode whose input is a BINARY stream, where a lone newline is not an empty
@@ -502,6 +510,24 @@ FIXTURES[("swath", "list-tsv-zst")] = (
     SWATH_KEYS,
 )
 
+# DataChain 0.63.4 through the study's launcher: the real stream of the emulator
+# observation, whose keys are the populated keys less the five slash-keys
+# DataChain drops (see its observation.md).
+DATACHAIN_OBSERVED = REPO / "tools/datachain/receipts/observations-0.63.4/adapter-modes"
+DATACHAIN_KEYS = sorted(
+    key
+    for key in (
+        json.loads(line)["key"].encode("utf-8")
+        for line in (DATACHAIN_OBSERVED / "keys.jsonl").read_text().splitlines()
+    )
+    if not key.endswith(b"/") and not key.startswith(b"/")
+)
+FIXTURES[("datachain", "list-storage-tsv")] = (
+    (DATACHAIN_OBSERVED / "list-storage-tsv/native/listing.tsv").read_bytes(),
+    "",
+    DATACHAIN_KEYS,
+)
+
 FIXTURES[("s3-fast-list", "list")] = (
     parquet_payload(),
     "normals-hourly/",
@@ -849,7 +875,13 @@ def test_empty_existing_raw_path_matches_empty_stdin(tool: str, mode: str, tmp_p
 # Modes where every physical line is a record, so a lone newline is one record
 # with an empty key -- a malformed listing the adapter refuses, not an empty one
 # (see test_s3kor_refuses_lines_that_are_not_records).
-LINE_IS_RECORD_MODES = {("s3kor", "list"), ("s3kor", "list-versions")}
+# The DataChain launcher terminates every row and writes nothing for an empty
+# listing, so a lone newline is a row with no fields, not an empty listing.
+LINE_IS_RECORD_MODES = {
+    ("s3kor", "list"),
+    ("s3kor", "list-versions"),
+    ("datachain", "list-storage-tsv"),
+}
 
 # Every (mode, empty payload) pair, minus the combinations that are not an
 # empty listing at all — excluded from the parametrization rather than skipped
@@ -2539,3 +2571,212 @@ def test_swath_a_symlinked_text_input_is_judged_by_the_report_beside_its_name(
     (native / "listing.tsv.zst").symlink_to(elsewhere / "listing.tsv.zst")
     _report(native, lambda r: r["output"]["text"].__setitem__("rows", 1))
     assert _swath_agree("list-tsv-zst", native, reason="output.text.rows is 1") == "refuse"
+
+
+# ── datachain: the 0.63.4 launcher and catalog, against real observed output ──
+
+
+def _datachain_catalog(tmp_path: Path, run_name: str = "read-storage-snapshot") -> Path:
+    """A writable copy of one observed snapshot run's catalog directory."""
+    catalog = tmp_path / "datachain"
+    shutil.copytree(DATACHAIN_OBSERVED / run_name / "native/datachain", catalog)
+    return catalog
+
+
+def _datachain_snapshot(catalog: Path) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(
+        [str(adapter_path("datachain")), "read-storage-snapshot", "", "--dataset", str(catalog)],
+        capture_output=True,
+        check=False,
+    )
+
+
+def test_datachain_snapshot_round_trips_to_the_stream(tmp_path: Path) -> None:
+    """DataChain's own catalog, read back after the subject, is the listing the
+    stream mode printed for the same bucket: same rows, same fields."""
+    catalog = _datachain_catalog(tmp_path)
+    done = _datachain_snapshot(catalog)
+    assert done.returncode == 0, done.stderr
+    stream = run(
+        "datachain", "list-storage-tsv", "", FIXTURES[("datachain", "list-storage-tsv")][0]
+    )
+    assert done.stdout == stream.stdout
+    assert [r.key for r in read_records(io.BytesIO(done.stdout))] == DATACHAIN_KEYS
+    adapter = load_adapter(REPO, "datachain")
+    assert adapter.count_rows(b"", "read-storage-snapshot", "", str(tmp_path)) == len(
+        DATACHAIN_KEYS
+    )
+
+
+def _sql(catalog: Path, statement: str) -> None:
+    import sqlite3
+
+    connection = sqlite3.connect(catalog / "db")
+    try:
+        # Changes land in the database file itself, where an immutable reader looks.
+        connection.execute("PRAGMA journal_mode=DELETE")
+        connection.execute(statement)
+        connection.commit()
+    finally:
+        connection.close()
+
+
+_TABLE = '"src_system_listing_lst__current__s3://datachain-adapter-fixture/_1_0_0"'
+
+
+@pytest.mark.parametrize(
+    ("statement", "message"),
+    [
+        ("UPDATE datasets_versions SET status = 2", b"status 2"),
+        ("UPDATE datasets_versions SET num_objects = num_objects + 1", b"its version says"),
+        (f"UPDATE {_TABLE} SET file__is_latest = 0 WHERE sys__id = 3", b"not a current"),
+        (f"UPDATE {_TABLE} SET file__version = 'v1' WHERE sys__id = 3", b"not a current"),
+        (
+            f"UPDATE {_TABLE} SET file__last_modified = '2026-12-16 18:46:38+01:00' "
+            "WHERE sys__id = 3",
+            b"is not UTC text",
+        ),
+        (f"UPDATE {_TABLE} SET file__etag = '' WHERE sys__id = 3", b"has no etag"),
+        (f"UPDATE {_TABLE} SET file__path = 'a\tb' WHERE sys__id = 3", b"cannot carry"),
+        ("UPDATE datasets SET name = 'lst__s3://datachain-adapter-fixture/'", b"current-object"),
+        (f"DROP TABLE {_TABLE}", b"is absent"),
+        (
+            "INSERT INTO datasets_versions (id, uuid, dataset_id, version, status, "
+            "feature_schema, created_at, num_objects, size, preview, sources, query_script, "
+            "schema, error_message, error_stack, script_output, pending_metadata_drop) SELECT 2, "
+            "'u2', dataset_id, '1.0.1', status, feature_schema, created_at, num_objects, size, "
+            "preview, sources, query_script, schema, error_message, error_stack, script_output, "
+            "pending_metadata_drop "
+            "FROM datasets_versions",
+            b"2 snapshot versions",
+        ),
+    ],
+)
+def test_datachain_refuses_a_catalog_that_is_not_one_complete_current_snapshot(
+    tmp_path: Path, statement: str, message: bytes
+) -> None:
+    catalog = _datachain_catalog(tmp_path)
+    _sql(catalog, statement)
+    done = _datachain_snapshot(catalog)
+    assert done.returncode != 0
+    assert message in done.stderr, done.stderr
+    with pytest.raises(Exception):  # noqa: B017 - the worker records any refusal
+        load_adapter(REPO, "datachain").count_rows(b"", "read-storage-snapshot", "", str(tmp_path))
+
+
+def test_datachain_refuses_a_catalog_with_an_unapplied_log(tmp_path: Path) -> None:
+    catalog = _datachain_catalog(tmp_path)
+    (catalog / "db-wal").write_bytes(b"x")
+    done = _datachain_snapshot(catalog)
+    assert done.returncode != 0
+    assert b"unapplied db-wal" in done.stderr
+
+
+def test_datachain_refuses_a_directory_without_a_catalog(tmp_path: Path) -> None:
+    (tmp_path / "datachain").mkdir()
+    done = _datachain_snapshot(tmp_path / "datachain")
+    assert done.returncode != 0
+    assert b"holds no DataChain catalog" in done.stderr
+
+
+def test_datachain_stream_unescapes_keys_and_cuts_times_to_seconds() -> None:
+    payload = (
+        b"back\\\\slash\t1\tabc\t2026-12-16T18:46:38.987654+00:00\n"
+        b"plain\t0\td41d8cd98f00b204e9800998ecf8427e\t2026-12-16T18:46:38+00:00\n"
+    )
+    done = run("datachain", "list-storage-tsv", "", payload)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout == (
+        b"back\\slash\t1\tabc\t2026-12-16T18:46:38Z\t-\n"
+        b"plain\t0\td41d8cd98f00b204e9800998ecf8427e\t2026-12-16T18:46:38Z\t-\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        (b"k\t1\te\n", b"3 fields"),
+        (b"k\t1\te\t2026-12-16T18:46:38+00:00\textra\n", b"5 fields"),
+        (b"k\\x\t1\te\t2026-12-16T18:46:38+00:00\n", b"unknown or trailing escape"),
+        (b"k\\\t1\te\t2026-12-16T18:46:38+00:00\n", b"unknown or trailing escape"),
+        (b"k\t1\te\t2026-12-16T18:46:38\n", b"is not UTC"),
+        (b"k\t1\te\t2026-12-16T18:46:38+01:00\n", b"is not UTC"),
+        (b"k\t1\te\tyesterday\n", b"not ISO 8601"),
+        (b"k\t1\t\t2026-12-16T18:46:38+00:00\n", b"has no etag"),
+        (b"k\t-1\te\t2026-12-16T18:46:38+00:00\n", b"size must be decimal digits"),
+        (b'k\t1\t"e"\t2026-12-16T18:46:38+00:00\n', b"UNQUOTED"),
+        (b"tab\\there\t1\te\t2026-12-16T18:46:38+00:00\n", b"cannot carry"),
+        (b"k\t1\te\t2026-12-16T18:46:38+00:00", b"not terminated"),
+    ],
+)
+def test_datachain_stream_refuses_what_the_launcher_does_not_write(
+    payload: bytes, message: bytes
+) -> None:
+    done = run("datachain", "list-storage-tsv", "", payload)
+    assert done.returncode != 0
+    assert message in done.stderr, done.stderr
+    with pytest.raises(Exception):  # noqa: B017 - the worker records any refusal
+        load_adapter(REPO, "datachain").count_rows(payload, "list-storage-tsv")
+
+
+@pytest.mark.parametrize(
+    "run_name", ["list-storage-tsv-unframeable", "read-storage-snapshot-unframeable"]
+)
+def test_datachain_an_unframeable_key_is_a_count_error_not_rows(
+    tmp_path: Path, run_name: str
+) -> None:
+    """The observed TAB and LF keys: the subject exited 0 with a usable product,
+    and the worker's count must fail (recorded as ``row_count_error``, settling as
+    a postprocessing failure) rather than count or emit anything."""
+    native = tmp_path / "native"
+    shutil.copytree(DATACHAIN_OBSERVED / run_name / "native", native)
+    mode = run_name.removesuffix("-unframeable")
+    stdout = native / "listing.tsv" if mode == "list-storage-tsv" else tmp_path / "stdout.log"
+    stdout.touch()
+    with pytest.raises(AdapterError, match="cannot carry"):
+        adapters.count_rows(REPO / "tools/datachain/adapter", "datachain", mode, "", stdout, native)
+
+
+DATACHAIN_OPTION_PREFIXES = REPO / "tools/datachain/receipts/observations-0.63.4/option-prefixes"
+
+
+@pytest.mark.parametrize("prefix", ["-a/", "--help/", "-1/", "--config=x/"])
+def test_datachain_option_shaped_prefixes_through_the_harness_invocation(
+    tmp_path: Path, prefix: str
+) -> None:
+    """The observed products for prefixes shaped like options: the harness's
+    normalise path and count path read them literally and agree."""
+    run_dir = DATACHAIN_OPTION_PREFIXES / (
+        "list-storage-tsv" + prefix.replace("/", "").replace("=", "_")
+    )
+    product = run_dir / "listing.tsv"
+    normalized = tmp_path / "normalized.txt"
+    adapters.normalize_to_path(
+        REPO / "tools/datachain/adapter",
+        "datachain",
+        "list-storage-tsv",
+        prefix,
+        normalized,
+        input_path=product,
+    )
+    keys = [parse_line(line).key for line in normalized.read_bytes().splitlines()]
+    assert keys and all(key.startswith(prefix.encode()) for key in keys)
+    assert normalized.read_bytes() == (run_dir / "normalized.txt").read_bytes()
+    count = adapters.count_rows(
+        REPO / "tools/datachain/adapter", "datachain", "list-storage-tsv", prefix, product, tmp_path
+    )
+    assert count == len(keys)
+    snapshot = tmp_path / "datachain"
+    shutil.copytree(DATACHAIN_OBSERVED / "read-storage-snapshot" / "native/datachain", snapshot)
+    done = subprocess.run(
+        [
+            str(adapter_path("datachain")),
+            "read-storage-snapshot",
+            prefix,
+            "--dataset",
+            str(snapshot),
+        ],
+        capture_output=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr

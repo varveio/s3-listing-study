@@ -1,0 +1,13 @@
+{
+  "tool": "datachain",
+  "tool_version": "0.63.4",
+  "tool_build_sha256": "bf8d1e90917d6a7b7106326b6e5fa08ac80ea6acd14a7768d93ef89b3a5f2951",
+  "tool_artifact": {"kind":"release-archive","locator":"https://files.pythonhosted.org/packages/60/ed/05a8b1ac0257d9d2c2b285d321026318ed8734c1262c54ccf9bf4ead8eec/datachain-0.63.4-py3-none-any.whl","sha256":"301956c608e3f96a6aed2740aefc6335e5ea06a3e5f8440ceb97557047912995"},
+  "subject_workdir": "/opt/datachain",
+  "executable": [
+    "/opt/datachain/bin/datachain-list"
+  ],
+  "command": "adapter/command.py",
+  "normalizer": "adapter/normalize.py",
+  "adapter_bundle_sha256": "6e40f7be0d6b229afa4f85f2b777b5722132d93c7e2250f57dedc4c89a42a531"
+}

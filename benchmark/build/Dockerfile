@@ -105,6 +105,24 @@ RUN mkdir -p /tmp/swath \
     && tar xzf /tmp/swath.tar.gz -C /tmp/swath swath \
     && install -D -m 0755 /tmp/swath/swath /opt/swath/swath
 
+# DataChain is a Python library: its wheel, its hash-locked dependency closure
+# and the study's launcher, in one venv on the shared Python 3.11. See
+# tools/datachain/build/Dockerfile.
+FROM runtime_base AS datachain_install
+ADD --checksum=sha256:301956c608e3f96a6aed2740aefc6335e5ea06a3e5f8440ceb97557047912995 \
+    https://files.pythonhosted.org/packages/60/ed/05a8b1ac0257d9d2c2b285d321026318ed8734c1262c54ccf9bf4ead8eec/datachain-0.63.4-py3-none-any.whl \
+    /tmp/datachain/datachain-0.63.4-py3-none-any.whl
+COPY tools/datachain/build/requirements.txt /tmp/datachain/requirements.txt
+COPY tools/datachain/build/datachain-list.py /tmp/datachain/datachain-list.py
+RUN /usr/bin/python3 -m venv /opt/datachain-venv \
+    && /opt/datachain-venv/bin/python -m pip install --no-cache-dir \
+      --require-hashes --no-deps -r /tmp/datachain/requirements.txt \
+    && /opt/datachain-venv/bin/python -m pip install --no-cache-dir --no-deps \
+      /tmp/datachain/datachain-0.63.4-py3-none-any.whl \
+    && /opt/datachain-venv/bin/python -m pip check \
+    && /opt/datachain-venv/bin/python -I -c 'import datachain; assert datachain.__version__ == "0.63.4", datachain.__version__' \
+    && install -D -m 0755 /tmp/datachain/datachain-list.py /opt/datachain/bin/datachain-list
+
 # Only subject runtime binaries and closures cross into the final toolbox.
 FROM runtime_base AS toolbox
 COPY --from=aws_cli_install /opt/aws-cli/ /opt/aws-cli/
@@ -121,6 +139,8 @@ COPY --from=s3p_install /build/node_modules/ /opt/s3p/node_modules/
 COPY --from=s5cmd_install /s5cmd /s5cmd
 COPY --from=s7cmd_install /usr/local/bin/s7cmd /usr/local/bin/s7cmd
 COPY --from=swath_install /opt/swath/swath /opt/swath/swath
+COPY --from=datachain_install /opt/datachain-venv/ /opt/datachain-venv/
+COPY --from=datachain_install /opt/datachain/ /opt/datachain/
 # Per-tool work stays in its own instruction so a `# slice:` marker can attribute
 # it; an unmarked line is platform, which over-invalidates rather than hides.
 # slice: aws-cli

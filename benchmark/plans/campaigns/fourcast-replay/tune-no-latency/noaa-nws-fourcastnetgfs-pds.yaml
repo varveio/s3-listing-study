@@ -41,6 +41,7 @@ tools:
 # owner exclusion remains central in tools.yaml and is intentionally not repeated.
 exclude:
   - {tool: aws-cli, reason: focused s3-fast-list mode correction}
+  - {tool: datachain, reason: focused s3-fast-list mode correction}
   - {tool: minio-mc, reason: focused s3-fast-list mode correction}
   - {tool: ps3, reason: focused s3-fast-list mode correction}
   - {tool: rclone, reason: focused s3-fast-list mode correction}

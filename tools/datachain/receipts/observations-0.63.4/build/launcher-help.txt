@@ -1,0 +1,14 @@
+usage: datachain-list [-h] --region REGION (--anonymous | --signed)
+                      [--endpoint-url ENDPOINT_URL]
+                      {list-storage-tsv,read-storage-snapshot} uri
+
+positional arguments:
+  {list-storage-tsv,read-storage-snapshot}
+  uri
+
+options:
+  -h, --help            show this help message and exit
+  --region REGION
+  --anonymous
+  --signed
+  --endpoint-url ENDPOINT_URL

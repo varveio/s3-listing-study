@@ -40,6 +40,7 @@ LISTING = "listing"
 ROOT = Path(__file__).parents[2]
 TOOLS = (
     "aws-cli",
+    "datachain",
     "minio-mc",
     "ps3",
     "rclone",
@@ -399,7 +400,12 @@ def _swath(mode: str, prefix: str) -> tuple[str, ...]:
     )
 
 
+def _datachain(mode: str, prefix: str) -> tuple[str, ...]:
+    return (mode, f"s3://{BUCKET}/{prefix}", "--region", REGION, "--anonymous")
+
+
 EXPECTED: dict[str, Callable[[str, str], tuple[str, ...]]] = {
+    "datachain": _datachain,
     "aws-cli": _aws,
     "minio-mc": _minio,
     "ps3": _ps3,
@@ -414,6 +420,7 @@ EXPECTED: dict[str, Callable[[str, str], tuple[str, ...]]] = {
 }
 FIXED_PREFIXES = {
     "aws-cli": ("/usr/local/bin/aws",),
+    "datachain": ("/opt/datachain/bin/datachain-list",),
     "minio-mc": ("/usr/bin/mc",),
     "ps3": ("/usr/local/bin/pS3",),
     "rclone": ("/usr/local/bin/rclone",),
@@ -487,6 +494,7 @@ EXPECTED_MODES = {
         "bucket-list",
     },
     "swath": {"list-tsv", "list-tsv-zst", "list-dataset"},
+    "datachain": {"list-storage-tsv", "read-storage-snapshot"},
 }
 
 
@@ -604,6 +612,17 @@ def test_an_empty_endpoint_is_byte_identical_for_every_capsule_mode(tool: str) -
             {},
         ),
         ("swath", "list-tsv", "p/", ("--endpoint-url", ENDPOINT), {"TMPDIR": SINK}),
+        (
+            "datachain",
+            "list-storage-tsv",
+            "p/",
+            ("--endpoint-url", ENDPOINT),
+            {
+                "DATACHAIN_DIR": f"{SINK}/datachain",
+                "DATACHAIN_NO_ANALYTICS": "1",
+                "DATACHAIN_RANGE_LISTING": "1",
+            },
+        ),
     ],
 )
 def test_compatible_capsules_render_the_receipted_endpoint_mechanism(
@@ -1327,3 +1346,98 @@ def test_swath_declares_one_engine_with_three_sinks() -> None:
         CommandRequest("list-tsv", BUCKET, REGION, tool="swath", signed=True, sink_dir=SINK)
     )
     assert "--anonymous" not in signed
+
+
+DATACHAIN_ENV = {
+    "DATACHAIN_DIR": f"{SINK}/datachain",
+    "DATACHAIN_NO_ANALYTICS": "1",
+}
+
+
+@pytest.mark.parametrize("mode", ["list-storage-tsv", "read-storage-snapshot"])
+@pytest.mark.parametrize(
+    ("config", "switch"),
+    [({}, "1"), ({"range_listing": "on"}, "1"), ({"range_listing": "off"}, "0")],
+)
+def test_datachain_renders_signing_state_directory_and_range_switch(
+    mode: str, config: dict[str, object], switch: str
+) -> None:
+    """Signing is explicit both ways, DataChain's state lives in a fresh directory
+    in the sink, telemetry is off, and the one documented range switch reaches the
+    environment; nothing reaches argv but the mode, URI, region and signing."""
+    adapter = load_command_adapter(adapter_path("datachain"))
+    for signed, flag in ((False, "--anonymous"), (True, "--signed")):
+        request = CommandRequest(
+            mode, BUCKET, REGION, tool="datachain", signed=signed, config=config, sink_dir=SINK
+        )
+        assert adapter.compile(request) == (
+            "/opt/datachain/bin/datachain-list",
+            mode,
+            f"s3://{BUCKET}/",
+            "--region",
+            REGION,
+            flag,
+        )
+        assert adapter.build_env(request) == {**DATACHAIN_ENV, "DATACHAIN_RANGE_LISTING": switch}
+    with pytest.raises(CommandAdapterError, match="sink directory"):
+        adapter.compile(CommandRequest(mode, BUCKET, REGION, tool="datachain"))
+
+
+@pytest.mark.parametrize("prefix", ["p", "/p/", "p*/", "p?/", "p[0]/", "p{a,b}/", "a/b"])
+def test_datachain_refuses_a_prefix_it_would_read_as_another_scope(prefix: str) -> None:
+    adapter = load_command_adapter(adapter_path("datachain"))
+    for mode in sorted(adapter.modes):
+        with pytest.raises(CommandAdapterError, match="another scope"):
+            adapter.compile(
+                CommandRequest(mode, BUCKET, REGION, prefix, tool="datachain", sink_dir=SINK)
+            )
+
+
+@pytest.mark.parametrize("value", ["true", "ON", "0", 0, 1, True])
+def test_datachain_range_switch_takes_only_on_or_off(value: object) -> None:
+    adapter = load_command_adapter(adapter_path("datachain"))
+    with pytest.raises(CommandAdapterError, match="range_listing"):
+        adapter.compile(
+            CommandRequest(
+                "list-storage-tsv",
+                BUCKET,
+                REGION,
+                tool="datachain",
+                config={"range_listing": value},
+                sink_dir=SINK,
+            )
+        )
+
+
+def test_datachain_declares_two_products_and_no_width_axis() -> None:
+    """A text stream and DataChain's own SQLite catalog: different products, four
+    fields each, and no concurrency axis, since upstream documents no width."""
+    adapter = load_command_adapter(adapter_path("datachain"))
+    stream, snapshot = adapter.modes["list-storage-tsv"], adapter.modes["read-storage-snapshot"]
+    assert (stream.product, stream.product_channel, stream.product_file) == (
+        "text",
+        "stdout",
+        "listing.tsv",
+    )
+    assert stream.compresses_product
+    assert (snapshot.product, snapshot.product_channel, snapshot.product_file) == (
+        "sqlite",
+        "dataset",
+        "datachain",
+    )
+    assert not snapshot.compresses_product
+    for manifest in (stream, snapshot):
+        assert manifest.fields == ("key", "size", "etag", "mtime")
+        assert dict(manifest.axes) == {}
+    assert adapter.accepted_config_keys == {"mode", "range_listing"}
+    assert adapter.supports_signed and adapter.supports_unsigned
+
+
+@pytest.mark.parametrize("prefix", ["-a/", "--help/", "-1/", "--config=x/"])
+def test_datachain_carries_an_option_shaped_prefix_inside_its_uri(prefix: str) -> None:
+    adapter = load_command_adapter(adapter_path("datachain"))
+    argv = adapter.compile(
+        CommandRequest("list-storage-tsv", BUCKET, REGION, prefix, tool="datachain", sink_dir=SINK)
+    )
+    assert argv[2] == f"s3://{BUCKET}/{prefix}"
+    assert prefix not in argv[3:]

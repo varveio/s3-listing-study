@@ -1,0 +1,112 @@
+# Observation — both adapter modes, end to end, against a local S3 emulator
+
+[OBS local adapter run] A preserved observation, not a run receipt and not a
+benchmark. It shows that each mode's argv and environment, compiled by
+`adapter/command.py` through the harness's own loader, run the launcher and
+DataChain 0.63.4 to exit 0, and that `adapter/normalize.py` turns what they
+wrote into contract rows. No cloud resource, no AWS S3, no timing claim: the
+endpoint is an emulator on the same host and the bucket holds 321 objects.
+
+Date (UTC): 2026-12-16.
+
+## Setup
+
+| | |
+| --- | --- |
+| Subject image | `s3study-datachain-0.63.4-install:local`, image ID `sha256:f9af204c95684652e7cbec2fef190ac960d9a45e8331695584767abbdc178580` — see [`../build/observation.md`](../build/observation.md) |
+| Endpoint | LocalStack 4.8.1, image `localstack/localstack:4.8.1` (image ID `sha256:8c9756bddc44625cd6e890f5e4bcc29b045eebe108b268482b848f4f832ec153`), S3 service only, `http://127.0.0.1:4566`, started fresh with `docker run -d --rm --name dc-obs-localstack -p 127.0.0.1:4566:4566 -e SERVICES=s3 localstack/localstack:4.8.1` |
+| Buckets | `datachain-adapter-fixture`, 321 objects, and `datachain-unframeable`, 3 objects, both populated by [`populate.py`](populate.py) (boto3 1.40.76); the first's sorted keys and sizes are [`keys.jsonl`](keys.jsonl) |
+| Subject container | `docker run --rm --network host --cpuset-cpus 0-1 --user 10001:10001 --workdir /opt/datachain`, the sink mounted at `/sink`; no memory limit (`memory.max` = `max`); DataChain's `usable_cpu_count()` resolved 2 |
+| Subject environment | exactly what the worker builds (`benchmark.measure.subject_env`): `PATH`, `HOME`, `LANG`, `LC_ALL`, `AWS_EC2_METADATA_DISABLED`, `AWS_REGION`, `AWS_DEFAULT_REGION`, the capsule's `DATACHAIN_DIR=/sink/datachain`, `DATACHAIN_NO_ANALYTICS=1` and `DATACHAIN_RANGE_LISTING`; the signed run adds LocalStack's test credential (`test`/`test`) as the two AWS key variables |
+| Harness side | this repository's `benchmark` package, Python 3.13 under `uv` |
+
+`datachain-adapter-fixture` holds 300 plain keys under `data/` and 21 others:
+a space; leading and trailing blanks; `#`; `?` and `=`; `%`, `+` and `&`;
+multi-byte UTF-8 including a 4-byte character; an interior `//`; a leading `/`
+and a leading `//`; an empty `marker/`; a 27-byte `nonempty-marker/`; a 7-byte
+`nested/dir/` beside `nested/dir/child.txt`; an empty object; backslashes;
+quotes; a 0x01 byte; a 0x7f byte; a key that is `-`; an eight-deep path; and a
+two-part multipart upload (ETag with a `-2` suffix).
+`datachain-unframeable` holds `plain-key`, `tab<TAB>here` and `line<LF>feed`.
+
+## What ran
+
+From the repository root:
+
+```sh
+uv run --no-project --with boto3==1.40.76 python \
+  tools/datachain/receipts/observations-0.63.4/adapter-modes/populate.py \
+  http://127.0.0.1:4566 datachain-adapter-fixture datachain-unframeable KEYS.jsonl
+uv run python tools/datachain/receipts/observations-0.63.4/adapter-modes/observe.py \
+  s3study-datachain-0.63.4-install:local http://127.0.0.1:4566 \
+  datachain-adapter-fixture datachain-unframeable KEYS.jsonl OUT
+```
+
+The committed [`keys.jsonl`](keys.jsonl) is the KEYS file that run wrote, and
+this directory holds `OUT`: per run, `native/` as the sink held it,
+`stderr.txt`, `normalized.txt` where normalisation succeeded, and for the
+snapshot mode the empty `stdout.txt` the worker's count is handed. Every run's
+argv, capsule environment, environment keys, exit code, row counts, populated
+fields and sink-file digests are in [`summary.json`](summary.json). For each
+run [`observe.py`](observe.py) compiles argv and environment with
+`benchmark.adapters.compile_command` (sink `/sink`, region `us-east-1`, the
+endpoint above), lands fd 1 in the declared product on the stdout channel, then
+runs `benchmark.adapters.normalize_to_path` (the verifier's path) and
+`benchmark.adapters.count_rows` (the worker's path) on what landed.
+
+Every argv is `/opt/datachain/bin/datachain-list <mode> s3://<bucket>/<prefix>
+--region us-east-1 --anonymous --endpoint-url http://127.0.0.1:4566`, with
+`--signed` in place of `--anonymous` in the signed run.
+
+| Run | Mode | `range_listing` | Exit | Rows normalised | `count_rows` |
+| --- | --- | --- | --- | --- | --- |
+| `list-storage-tsv` | `list-storage-tsv` | on (default) | 0 | 316 | 316 |
+| `read-storage-snapshot` | `read-storage-snapshot` | on (default) | 0 | 316 | 316 |
+| `list-storage-tsv-range-off` | `list-storage-tsv` | off | 0 | 316 | 316 |
+| `read-storage-snapshot-range-off` | `read-storage-snapshot` | off | 0 | 316 | 316 |
+| `list-storage-tsv-signed` | `list-storage-tsv`, signed | on | 0 | 316 | 316 |
+| `list-storage-tsv-prefix` | `list-storage-tsv`, prefix `data/d01/` | on | 0 | 30 | 30 |
+| `read-storage-snapshot-prefix` | `read-storage-snapshot`, prefix `data/d01/` | on | 0 | 30 | 30 |
+| `list-storage-tsv-unframeable` | `list-storage-tsv` on `datachain-unframeable` | on | 0 | refused | refused |
+| `read-storage-snapshot-unframeable` | `read-storage-snapshot` on `datachain-unframeable` | on | 0 | refused | refused |
+
+## What it showed
+
+- **Dropped keys.** Every whole-bucket run's keys equal the 321 populated keys
+  less exactly five: `marker/` (0 bytes), `nonempty-marker/` (27 bytes),
+  `nested/dir/` (7 bytes), `/leading-slash` and `//two-leading-slashes`
+  (`summary.json` `dropped_by_rule`). `double//slash//key` and
+  `nested/dir/child.txt` are kept. Every other awkward key came back with the
+  bytes it was written with. Nothing on stderr mentions the dropped keys; stderr
+  holds DataChain's progress bar only.
+- **Agreement.** The five whole-bucket runs, both modes, both settings, signed
+  and unsigned, produced byte-identical normalised output (SHA-256
+  `605ea5b90896fac97577c592101cf06bad694303f8798834be05b88a60e66206`) in
+  ascending key-byte order; the two prefix runs agree with each other
+  (`28f541b6…`) and hold the 30 keys under `data/d01/`. Agreement is not
+  completeness: both modes read one engine.
+- **Fields.** Every row carries size, ETag (the multipart one with its `-2`)
+  and mtime; storage class is never present, as the mode manifests declare.
+  LocalStack's times are whole seconds, so the cut to whole seconds dropped
+  nothing here.
+- **State directory.** After every `list-storage-tsv` run the sink holds only
+  `listing.tsv`: `DATACHAIN_DIR` was never created. After every
+  `read-storage-snapshot` run it holds `datachain/db` (one SQLite file, 524,288
+  bytes for 316 rows) and empty `datachain/cache` and `datachain/tmp`
+  directories, which Git does not keep. The snapshot read back holds one
+  dataset, `lst__current__s3://<bucket>/` in `system`/`listing`, one complete
+  version whose table row count equals its `num_objects`.
+- **Unframeable keys.** With a TAB and a LF in two keys the launcher wrote
+  `tab\there` and `line\nfeed` (escaped) and the snapshot stored them verbatim;
+  both subjects exited 0, and both the normaliser and `count_rows` refused at
+  the first such key with the contract's error, so no row was emitted or
+  counted for either product.
+
+## Limits
+
+LocalStack is not AWS S3. 321 keys are below every point at which DataChain's
+range engine splits or starts child processes (the replay observation,
+[`../replay/observation.md`](../replay/observation.md), covers those). Signing
+was exercised against an emulator that accepts any credential. Nothing here
+exercises throttling, faults, a memory-limited container, scale, or real-S3
+behaviour.

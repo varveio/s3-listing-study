@@ -86,6 +86,8 @@ EXPECTED_PAYLOADS = {
     "s7cmd": 13,
     # Observations only (receipts/observations-v0.6.0), no replayable run.meta.
     "swath": 0,
+    # Observations only (receipts/observations-0.63.4), no replayable run.meta.
+    "datachain": 0,
 }
 
 

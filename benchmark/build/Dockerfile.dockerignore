@@ -14,5 +14,8 @@ tools/swath-java
 !tools/s3p/build/
 !tools/s3p/build/package.json
 !tools/s3p/build/package-lock.json
+!tools/datachain/build/
+!tools/datachain/build/requirements.txt
+!tools/datachain/build/datachain-list.py
 **/__pycache__
 **/*.pyc

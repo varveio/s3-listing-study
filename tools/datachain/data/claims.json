@@ -1,0 +1,1167 @@
+{
+  "$schema": "../../../schemas/claims.schema.json",
+  "schema_version": 1,
+  "tool": "datachain",
+  "claims": [
+    {
+      "id": "wheel-matches-tag",
+      "statement": "The pinned PyPI wheel datachain-0.63.4-py3-none-any.whl (sha256 301956c6...2995) carries a datachain/ package byte-identical to src/datachain/ at the 0.63.4 tag, commit 8b7e923, and the toolbox stage installs it with a 144-entry hash-locked dependency closure in which s3fs is 2026.9.0, aiobotocore 3.10.0 and botocore 1.43.117.",
+      "scope": "structure",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Observed locally on 2026-12-16 with diff -rq of the extracted wheel against a checkout of the tag, and from the built stage's pip freeze and pip check; upstream ships no lockfile, so the closure is the study's resolution of the release's version ranges, recorded in build/requirements.txt.",
+      "evidence": [
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/build/observation.md"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/build/pip-freeze.txt"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/build/version.txt"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "pyproject.toml",
+          "lines": "20,35-38"
+        }
+      ]
+    },
+    {
+      "id": "two-entry-points",
+      "statement": "dc.list_storage() returns a Listing whose iteration lists the storage and yields FileRow tuples, listing again on every iteration and saving nothing unless save() is called; dc.read_storage() returns a chain over a listing snapshot saved in DataChain's catalog, writing one or reusing an existing one, and update=True asks for a fresh scan.",
+      "scope": "structure",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. What read_storage then stores depends on snapshot deduplication and publication, which this entry has not derived.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/lib/dc/storage.py",
+          "lines": "351-421"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/lib/dc/storage.py",
+          "lines": "483-516"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/lib/dc/storage.py",
+          "lines": "559-629"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/lib/dc/storage.py",
+          "lines": "679-744"
+        }
+      ]
+    },
+    {
+      "id": "upstream-runs-both-paths",
+      "statement": "Upstream's benchmark page at 0.63.4 runs list_storage(..., versions=False) for a listing without persistence and read_storage with persistence, and its table that names other listing tools states that the DataChain operation is read_storage, including writing the dataset.",
+      "scope": "structure",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Documentation at the pinned commit; the figures on that page are dated upstream claims and are not study results.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "docs/benchmarks.md",
+          "lines": "10-29"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "docs/benchmarks.md",
+          "lines": "31-80"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/datachain-ai/datachain/blob/8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257/docs/benchmarks.md"
+        }
+      ]
+    },
+    {
+      "id": "cli-no-streaming-listing",
+      "statement": "The CLI has no command that streams a listing with sizes, ETags and times: datachain ls prints names (with --long, a time) for one level, datachain find prints only du, name, path, size and type, and on their ordinary folder path both create or reuse a catalog listing with versions=True.",
+      "scope": "structure",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/cli/commands/ls.py",
+          "lines": "45-80,121-193"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/cli/parser/__init__.py",
+          "lines": "405-461"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/cli/parser/utils.py",
+          "lines": "9"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/catalog/catalog.py",
+          "lines": "656-719,724-760,2098,2558-2612"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/lib/listing.py",
+          "lines": "594-609"
+        }
+      ]
+    },
+    {
+      "id": "cli-index-versions-true",
+      "statement": "datachain index runs Catalog.index, which enlists each source with only_index=True: it selects a catalog listing with get_listing and writes or refreshes it through ensure_listing and write_listing, the writer read_storage also uses, but always with versions=True, so it is not the read_storage(..., update=True, versions=False) call the read-storage-snapshot mode makes.",
+      "scope": "structure",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. With versions=True a fresh S3 listing can first ask for the bucket's versioning state (claim default-versions-probe).",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/cli/commands/index.py",
+          "lines": "7-12"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/cli/parser/__init__.py",
+          "lines": "463-470"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/catalog/catalog.py",
+          "lines": "657-703,724-751,2616-2628"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/lib/dc/storage.py",
+          "lines": "706-736"
+        }
+      ]
+    },
+    {
+      "id": "single-object-bypass",
+      "statement": "A URI without a trailing / or glob that names an existing object is not listed: both functions return that object's file info as a row; any other such URI is listed as the folder uri/.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. The adapter always passes a URI ending in /, so this path is not taken.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/lib/listing.py",
+          "lines": "453-474,509-524"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/lib/dc/storage.py",
+          "lines": "316-320,528-536,697-708"
+        }
+      ]
+    },
+    {
+      "id": "versions-false-listobjectsv2",
+      "statement": "With versions=False the S3 filesystem is not version-aware and a listing uses ListObjectsV2 with no versioning probe.",
+      "scope": "compatibility",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. Observed on the Go replay server: in every versions=False run the server counted only its listing shapes, all answered 2xx (claim replay-requests-by-shape).",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/fsspec.py",
+          "lines": "254-258"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/lib/dc/storage.py",
+          "lines": "44-53"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/lib/storage_config.py",
+          "lines": "81-84"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/s3.py",
+          "lines": "149-150,1095-1103"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/replay/observation.md"
+        }
+      ]
+    },
+    {
+      "id": "default-versions-probe",
+      "statement": "With the default versions=True, unless the bucket name ends --x-s3 or the endpoint is Cloudflare R2, a listing first sends GetBucketVersioning; only AccessDenied or NotImplemented answers fall back (through one ListObjectVersions with MaxKeys=1), and any other error raises. On the Go replay server the GetBucketVersioning request was answered 400 InvalidArgument and the listing raised after that one request.",
+      "scope": "compatibility",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag, and one local observation against swath-replay 0.6.0 of dc.list_storage with the default versions; that call is not an adapter mode. It is why both modes pass versions=False.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/s3.py",
+          "lines": "1089-1129"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/replay/observation.md"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/replay/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "request-shape",
+      "statement": "Every listing request carries MaxKeys 1,000 (1 for probes and child warm-ups) and a Prefix; Delimiter is sent only for one-level listings and the folder cut; ListObjectsV2 sends ContinuationToken when it has a token, otherwise StartAfter when the range start is non-empty.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/s3.py",
+          "lines": "1131-1168"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/fsspec.py",
+          "lines": "165"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/s3.py",
+          "lines": "1193-1198"
+        }
+      ]
+    },
+    {
+      "id": "uri-patterns",
+      "statement": "Braces in a URI are expanded, the first path segment holding *, ? or [ starts a pattern, and a leading / is stripped from listing prefixes, so a prefix with those characters can select a population other than the literal prefix.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. The adapter refuses such prefixes.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/lib/dc/storage_pattern.py",
+          "lines": "39-99,121-141"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/fsspec.py",
+          "lines": "978-1001"
+        }
+      ]
+    },
+    {
+      "id": "region-cache-default",
+      "statement": "Unless AWS_REGION or AWS_ENDPOINT_URL is set in the environment, DataChain turns on s3fs's bucket-region cache by default; the harness sets AWS_REGION in every subject environment.",
+      "scope": "compatibility",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. Whether the cache would add a request on this path was not derived; the local observations ran with AWS_REGION set and saw no request other than listings.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/s3.py",
+          "lines": "872-876"
+        }
+      ]
+    },
+    {
+      "id": "anon-none-chooses",
+      "statement": "With anon=None, DataChain itself chooses unsigned requests when it finds no credentials or the bucket answers anonymously; anon=True or False skips that choice.",
+      "scope": "compatibility",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. The adapter always passes True (unsigned) or False (signed).",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/lib/storage_config.py",
+          "lines": "71-80"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/s3.py",
+          "lines": "674-705"
+        }
+      ]
+    },
+    {
+      "id": "range-engine-default",
+      "statement": "A listing that is not a one-level listing goes through the key-range engine, which starts with one range from the empty key to the open end; splitting is on unless DATACHAIN_RANGE_LISTING is set to a value other than 1, true, yes or on, and is skipped for --x-s3 buckets and R2 endpoints.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/ranges.py",
+          "lines": "194,200-201"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/utils.py",
+          "lines": "661-665"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/ranges.py",
+          "lines": "355-356"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/lib/listing.py",
+          "lines": "105-121"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/fsspec.py",
+          "lines": "996-1011"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "docs/guide/env.md",
+          "lines": "18"
+        }
+      ]
+    },
+    {
+      "id": "range-listing-off-single-chain",
+      "statement": "With DATACHAIN_RANGE_LISTING=0 the engine never splits: it makes no folder-cut request, adds no range, starts no child process and has no range boundary to probe, so the listing is the one initial range read page by page through its continuation tokens. On the Go replay server every such run counted only worker-page requests, one per 1,000 keys.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag and upstream's environment page, plus local observations on swath-replay 0.6.0 (25,000-key fixtures: 25 worker pages; 1,000,000 keys: 1,000); not observed on FourCast.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/ranges.py",
+          "lines": "200-201,303-327,329-370,372-396"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "docs/guide/env.md",
+          "lines": "18"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/replay/observation.md"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/replay/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "folder-cut",
+      "statement": "After the initial range's first page, when that page has a token and splitting is allowed, one Delimiter=/ request starting after the page's last key names the folders past it; if that answer is not truncated, up to max_ranges of those folders, thinned by a stride, each start a range ending at the next, and the initial range ends at the first. The folders bound key ranges listed with StartAfter under the one listing prefix; none is listed as a prefix of its own.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag; on the replay server each range-on run sent exactly one structure-probe request, and on the 50-folder fixture no request beyond the cut and the ranges' pages (claim replay-requests-by-shape).",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/ranges.py",
+          "lines": "269-301,310-314"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/s3.py",
+          "lines": "730-734"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/replay/observation.md"
+        }
+      ]
+    },
+    {
+      "id": "split-conditions",
+      "statement": "After an accepted page that has a token and whose last key lies inside its range and above its start, a range that has a start key or has read more than one page may hand up to two computed split keys to new ranges while open ranges are below max_ranges; whether a listing splits at all therefore depends on its length and on whether split keys qualify.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. On the replay server a 25,000-key single-folder fixture split (it drew more worker pages than keys / 1,000); the split-key arithmetic is not derived here.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/ranges.py",
+          "lines": "25-26,94-164,329-370"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/replay/observation.md"
+        }
+      ]
+    },
+    {
+      "id": "max-ranges",
+      "statement": "The engine runs max_ranges range workers, each with one page fetch in flight: 64 when a pool of child processes with capacity above zero exists, 16 otherwise; requests the parent sends itself pass a 16-permit semaphore.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. These are the engine's limits, not the achieved width, which no observation here measured.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/ranges.py",
+          "lines": "18-20,196,205,208-209,236-257,303-327"
+        }
+      ]
+    },
+    {
+      "id": "child-process-maximum",
+      "statement": "The pool's size is min(8, usable CPUs) when the interpreter has an executable, is not frozen and sees more than one usable CPU, else zero; usable CPUs is the process's CPU affinity capped by its cgroups' CPU quotas, rounded up.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. In the local observations a container limited to CPUs 0-1 resolved 2 usable CPUs.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/listing_worker.py",
+          "lines": "29-31,151-162"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/utils.py",
+          "lines": "482-495"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/adapter-modes/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "child-start-condition",
+      "statement": "Child processes are spawned only when a page reaches the split step after at least 10,000 rows were handed over; each rebuilds the parent's client and makes one MaxKeys=1 warm-up request before taking pages. On the replay server, with two usable CPUs, two child processes appeared on single-folder fixtures of 25,000 and 1,000,000 keys; the server counted two pivot-probe requests, as many as the children, on the larger one and none on the smaller; on the 50-folder 25,000-key fixture, whose ranges each ended within one page, no child started.",
+      "scope": "runtime",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag plus local observations (process samples every 0.2 s and the server's counts); how many pages children fetched was not measured.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/ranges.py",
+          "lines": "21-24,349-352"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/listing_worker.py",
+          "lines": "58-89,170-205,260-267,291-292,336-349"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/replay/observation.md"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/replay/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "child-reply-timeout",
+      "statement": "With a pool, each range page goes to the available child with the fewest pending replies; the parent fetches a page itself when no child is available, the chosen child's input is closing, the child reports a failure, or it does not answer within DATACHAIN_LISTING_REPLY_TIMEOUT (300 s by default) plus one second, after which that child is killed.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/listing_worker.py",
+          "lines": "32-35,174-244"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/ranges.py",
+          "lines": "245-257"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "docs/guide/env.md",
+          "lines": "19"
+        }
+      ]
+    },
+    {
+      "id": "delivery-queue",
+      "statement": "Pages reach the caller through one queue of at most 32 pages.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. A bound on queued pages, not a measured memory bound (claim memory-unverified).",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/fsspec.py",
+          "lines": "395-424"
+        }
+      ]
+    },
+    {
+      "id": "over-read",
+      "statement": "S3 cannot stop a request at a range's upper bound, so a bounded range's last page can hold keys past it; they make no rows there, and the range stops after a page whose last key is past its bound. On the replay server range-on runs drew more objects than they emitted rows: 49,500 objects for 25,000 rows on the 50-folder fixture.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag and the replay server's object counts in local observations; the ratio depends on the fixture and on timing, and nothing here predicts it on FourCast. Upstream issue 2050 reports the extra requests on its workloads.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/fsspec.py",
+          "lines": "1020-1033"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/ranges.py",
+          "lines": "341-345"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/replay/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "guards-detect-symptoms",
+      "statement": "The engine keeps only rows inside each range, checks each range boundary from both sides (probing the server when they disagree), turns splitting off or raises on out-of-order keys, and raises on a page that returns the token it was given; each guard detects a symptom and none certifies a complete listing.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/ranges.py",
+          "lines": "42-67,258-266,335-349,372-407"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/fsspec.py",
+          "lines": "1035-1047"
+        }
+      ]
+    },
+    {
+      "id": "recovery-none",
+      "statement": "The range cursor lives only in memory: an interrupted listing leaves no resumable state and a fresh scan starts over.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. Behaviour of read_storage snapshots on interruption was not derived.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/ranges.py",
+          "lines": "179-206"
+        }
+      ]
+    },
+    {
+      "id": "drops-slash-keys",
+      "statement": "Keys ending in / (of any size) and keys starting with / produce no row; a key with an interior // is kept. On the emulator both modes dropped exactly marker/ (empty), nonempty-marker/ (27 bytes), nested/dir/ (7 bytes), /leading-slash and //two-leading-slashes, and kept double//slash//key.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag and one local observation against LocalStack 4.8.1. Leading-slash support is open upstream issue 2040. The FourCast fixture holds neither kind of key.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/fsspec.py",
+          "lines": "488-496"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/ranges.py",
+          "lines": "56-67"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/adapter-modes/observation.md"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/adapter-modes/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "row-fields",
+      "statement": "A listed S3 object becomes a row with its key, size, ETag with quotes stripped, and last-modified time; with versions=False the version is empty and every row is current and not deleted.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. Observed on the emulator: every normalised row carried size, ETag and mtime.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/lib/file.py",
+          "lines": "1357-1371"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/s3.py",
+          "lines": "153-165,409-414,1210-1226"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/adapter-modes/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "storage-class-not-kept",
+      "statement": "DataChain does not keep an object's storage class, so of the study's five fields it can supply key, size, ETag and mtime.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/s3.py",
+          "lines": "227-237"
+        }
+      ]
+    },
+    {
+      "id": "snapshot-layout",
+      "statement": "With versions=False a read_storage snapshot of an S3 URI is a dataset named lst__current__ plus the listing URI in the system namespace's listing project, stored in the SQLite catalog under DATACHAIN_DIR in a table src_<namespace>_<project>_<name>_<version with . as _>, with its times stored as naive UTC text.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag; on the emulator each snapshot held one such dataset with one complete version whose table held exactly the rows the normaliser read back.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/lib/listing.py",
+          "lines": "47,54,453-476"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/data_storage/warehouse.py",
+          "lines": "63-64,267-284"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/data_storage/sqlite.py",
+          "lines": "803-830,962-968"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/sql/sqlite/base.py",
+          "lines": "317-328,345-346,471-472"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/utils.py",
+          "lines": "59-121"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/adapter-modes/observation.md"
+        }
+      ]
+    },
+    {
+      "id": "datachain-dir",
+      "statement": "DATACHAIN_DIR, when set, is the root of DataChain's catalog, cache and temporary directories; unset, DataChain uses .datachain in the working directory or reuses one in an ancestor inside the same Git project. On the emulator list-storage-tsv created nothing there, and read-storage-snapshot left its catalog db and empty cache and tmp directories.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag and local observations; the adapter points it at a fresh directory in each attempt's sink, and the launcher refuses one that already holds anything.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/utils.py",
+          "lines": "59-133"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/adapter-modes/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "telemetry-switch",
+      "statement": "Any non-empty DATACHAIN_NO_ANALYTICS disables DataChain's telemetry.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. The adapter sets it to 1.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/telemetry.py",
+          "lines": "12-27"
+        }
+      ]
+    },
+    {
+      "id": "retry-defaults",
+      "statement": "On the session its S3 filesystem uses, DataChain sets the default retry mode to adaptive and the default maximum attempts to 11.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. Defaults only; claim retry-precedence says what overrides them.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/s3.py",
+          "lines": "706-712"
+        }
+      ]
+    },
+    {
+      "id": "retry-precedence",
+      "statement": "Those retry values apply only when nothing earlier in botocore's resolution sets them: an instance variable, AWS_RETRY_MODE or AWS_MAX_ATTEMPTS, the config file, or a retries entry in the client configuration win, and an SDK defaults mode other than legacy replaces the mode default with standard.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading of botocore 1.43.117 and aiobotocore 3.10.0, the versions the lock installs. The subject environment carries none of those variables or files and the adapter passes no retries entry, so the resolved values were not observed.",
+      "evidence": [
+        {
+          "kind": "documentation",
+          "url": "https://github.com/boto/botocore/blob/ece3056055b8891b9a3a57fee4017f37cca19907/botocore/configprovider.py#L171-L175"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/boto/botocore/blob/ece3056055b8891b9a3a57fee4017f37cca19907/botocore/configprovider.py#L436-L455"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/boto/botocore/blob/ece3056055b8891b9a3a57fee4017f37cca19907/botocore/configprovider.py#L650-L675"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/boto/botocore/blob/ece3056055b8891b9a3a57fee4017f37cca19907/botocore/configprovider.py#L730-L749"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/boto/botocore/blob/ece3056055b8891b9a3a57fee4017f37cca19907/botocore/args.py#L600-L644"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/boto/botocore/blob/ece3056055b8891b9a3a57fee4017f37cca19907/botocore/data/sdk-default-configuration.json#L1-L18"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/aio-libs/aiobotocore/blob/65f5b5a795bbe8480e977ed2574ecb9f5651772e/aiobotocore/session.py#L291-L298"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/aio-libs/aiobotocore/blob/65f5b5a795bbe8480e977ed2574ecb9f5651772e/aiobotocore/configprovider.py#L4-L15"
+        }
+      ]
+    },
+    {
+      "id": "adaptive-limiter-per-client",
+      "statement": "In adaptive retry mode aiobotocore registers a rate limiter per client, so the parent and each child process throttle independently.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading of aiobotocore 3.10.0; no throttling was observed or provoked.",
+      "evidence": [
+        {
+          "kind": "documentation",
+          "url": "https://github.com/aio-libs/aiobotocore/blob/65f5b5a795bbe8480e977ed2574ecb9f5651772e/aiobotocore/args.py#L14-L40"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/aio-libs/aiobotocore/blob/65f5b5a795bbe8480e977ed2574ecb9f5651772e/aiobotocore/client.py#L155-L188"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/aio-libs/aiobotocore/blob/65f5b5a795bbe8480e977ed2574ecb9f5651772e/aiobotocore/retries/adaptive.py#L19-L55"
+        }
+      ]
+    },
+    {
+      "id": "s3fs-timeouts",
+      "statement": "s3fs sets a 5-second connect timeout and a 15-second read timeout unless its config_kwargs give their own.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading of s3fs 2026.9.0; the adapter passes none.",
+      "evidence": [
+        {
+          "kind": "documentation",
+          "url": "https://github.com/fsspec/s3fs/blob/62f45e6f667e1fe745b2f613d0217b296b2de0db/s3fs/core.py#L361-L363"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/fsspec/s3fs/blob/62f45e6f667e1fe745b2f613d0217b296b2de0db/s3fs/core.py#L578-L584"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/fsspec/s3fs/blob/62f45e6f667e1fe745b2f613d0217b296b2de0db/s3fs/core.py#L638-L662"
+        }
+      ]
+    },
+    {
+      "id": "max-pool-connections",
+      "statement": "DataChain defaults the S3 client's max_pool_connections to 64; a client configuration can only change it.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. The adapter leaves it at 64.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/datachain-ai/datachain",
+          "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+          "path": "src/datachain/client/s3.py",
+          "lines": "867-870"
+        }
+      ]
+    },
+    {
+      "id": "emulator-both-modes",
+      "statement": "Run through the harness's own command loader and normaliser against LocalStack 4.8.1 holding 321 objects, both modes, unsigned and with range_listing on and off, exited 0 and gave 316 rows whose keys equal the populated keys less the five the drop rule names, and list-storage-tsv signed did the same; both modes and both settings agreed on the key set, and a 30-key prefix scope gave its 30 keys in both modes.",
+      "scope": "runtime",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "One local run of the built stage on 2026-12-16, CPUs 0-1 visible; LocalStack is not AWS S3, and cross-mode agreement is not completeness: both modes read one engine.",
+      "evidence": [
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/adapter-modes/observation.md"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/adapter-modes/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "unframeable-key-refused",
+      "statement": "A key holding a TAB or a LF reaches both products intact (escaped in the stream, verbatim in the snapshot), the subject exits 0, and the normaliser and the worker's row count both refuse it rather than emit a row.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "One local run against LocalStack 4.8.1; the five-field contract cannot carry such a key.",
+      "evidence": [
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/adapter-modes/observation.md"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/adapter-modes/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "option-shaped-prefixes",
+      "statement": "Prefixes shaped like options (-a/, --help/, -1/, --config=x/) travel inside the URI argument, and both modes, run through the adapter against LocalStack 4.8.1, exited 0 and normalised and counted exactly the keys under each prefix, the two modes byte-identical per prefix.",
+      "scope": "compatibility",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "One local run per mode and prefix on 2026-12-16, through the harness's own normalise and count calls.",
+      "evidence": [
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/option-prefixes/observation.md"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/option-prefixes/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "replay-requests-by-shape",
+      "statement": "Against swath-replay 0.6.0 started with the argv the harness renders for this tool's screen cell, in every adapter run the server's request total equalled the sum of its three listing shapes and every answer was 2xx, with no 4xx, 5xx or HTTP error counted: range_listing off sent worker pages only; range_listing on sent worker pages, exactly one structure probe (the folder cut), and pivot probes only where child processes started; all runs counted every fixture key.",
+      "scope": "compatibility",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Local observations on 2026-12-16 with fixtures of 25,000 (two layouts) and 1,000,000 keys; counts are the server's own meters, which are totals per shape and status class and do not show individual requests. Not run on FourCast, and no fault was injected.",
+      "evidence": [
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/replay/observation.md"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-0.63.4/replay/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "memory-unverified",
+      "statement": "Resident memory of either mode at the FourCast rung or larger, with or without child processes.",
+      "scope": "performance",
+      "status": "unverified",
+      "disposition": "retained",
+      "qualification": "No run at scale exists.",
+      "evidence": [
+        {
+          "kind": "none",
+          "reason": "No committed run measured memory; the local observations ran 25,000 to 1,000,000 keys without a memory limit or a memory measurement."
+        }
+      ]
+    },
+    {
+      "id": "throughput-unverified",
+      "statement": "Listing time or rate of either mode on any fixture or bucket.",
+      "scope": "performance",
+      "status": "unverified",
+      "disposition": "retained",
+      "qualification": "Local observation times are not measurements.",
+      "evidence": [
+        {
+          "kind": "none",
+          "reason": "No run has measured it; the study states no speed for DataChain."
+        }
+      ]
+    },
+    {
+      "id": "completeness-at-scale-unverified",
+      "statement": "That either mode lists every current key of a large bucket or fixture with splitting and child processes engaged.",
+      "scope": "correctness",
+      "status": "unverified",
+      "disposition": "retained",
+      "qualification": "The local observations matched fixture key sets up to 1,000,000 keys; nothing larger has run.",
+      "evidence": [
+        {
+          "kind": "none",
+          "reason": "No run at the FourCast rung or above exists."
+        }
+      ]
+    }
+  ]
+}

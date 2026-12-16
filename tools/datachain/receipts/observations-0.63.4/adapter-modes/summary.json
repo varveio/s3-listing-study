@@ -1,0 +1,555 @@
+{
+  "image": "s3study-datachain-0.63.4-install:local",
+  "image_id": "sha256:f9af204c95684652e7cbec2fef190ac960d9a45e8331695584767abbdc178580",
+  "endpoint": "http://127.0.0.1:4566",
+  "buckets": {
+    "main": "datachain-adapter-fixture",
+    "unframeable": "datachain-unframeable"
+  },
+  "populated_keys": 321,
+  "dropped_by_rule": [
+    "//two-leading-slashes",
+    "/leading-slash",
+    "marker/",
+    "nested/dir/",
+    "nonempty-marker/"
+  ],
+  "runs": {
+    "list-storage-tsv": {
+      "mode": "list-storage-tsv",
+      "bucket": "datachain-adapter-fixture",
+      "prefix": "",
+      "config": {},
+      "signed": false,
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-adapter-fixture/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4566"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "1"
+      },
+      "subject_env_keys": [
+        "AWS_DEFAULT_REGION",
+        "AWS_EC2_METADATA_DISABLED",
+        "AWS_REGION",
+        "DATACHAIN_DIR",
+        "DATACHAIN_NO_ANALYTICS",
+        "DATACHAIN_RANGE_LISTING",
+        "HOME",
+        "LANG",
+        "LC_ALL",
+        "PATH"
+      ],
+      "allocation": [
+        "memory.max=max",
+        "usable_cpu_count= 2"
+      ],
+      "exit_code": 0,
+      "container_wall_s": 1.288,
+      "stdout_bytes": 25177,
+      "normalized_rows": 316,
+      "normalized_sha256": "605ea5b90896fac97577c592101cf06bad694303f8798834be05b88a60e66206",
+      "fields_populated": {
+        "size": 316,
+        "etag": 316,
+        "mtime": 316,
+        "storage_class": 0
+      },
+      "count_rows": 316,
+      "sink_files": {
+        "listing.tsv": {
+          "bytes": 25177,
+          "sha256": "8923d2ba5934666a249a17fdc676c73062c8a4ff5ef0ad5f6fe354c1e59b78ab"
+        }
+      },
+      "sink_dirs": [],
+      "key_set_equals_expected": true,
+      "keys_in_byte_order": true
+    },
+    "read-storage-snapshot": {
+      "mode": "read-storage-snapshot",
+      "bucket": "datachain-adapter-fixture",
+      "prefix": "",
+      "config": {},
+      "signed": false,
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-adapter-fixture/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4566"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "1"
+      },
+      "subject_env_keys": [
+        "AWS_DEFAULT_REGION",
+        "AWS_EC2_METADATA_DISABLED",
+        "AWS_REGION",
+        "DATACHAIN_DIR",
+        "DATACHAIN_NO_ANALYTICS",
+        "DATACHAIN_RANGE_LISTING",
+        "HOME",
+        "LANG",
+        "LC_ALL",
+        "PATH"
+      ],
+      "allocation": [
+        "memory.max=max",
+        "usable_cpu_count= 2"
+      ],
+      "exit_code": 0,
+      "container_wall_s": 1.6,
+      "stdout_bytes": 0,
+      "normalized_rows": 316,
+      "normalized_sha256": "605ea5b90896fac97577c592101cf06bad694303f8798834be05b88a60e66206",
+      "fields_populated": {
+        "size": 316,
+        "etag": 316,
+        "mtime": 316,
+        "storage_class": 0
+      },
+      "count_rows": 316,
+      "sink_files": {
+        "datachain/db": {
+          "bytes": 524288,
+          "sha256": "94ce4fe337e15319a98dad2839b5c57a98da1b9107d2427b3629369f5cdacbae"
+        }
+      },
+      "sink_dirs": [
+        "datachain",
+        "datachain/cache",
+        "datachain/tmp"
+      ],
+      "key_set_equals_expected": true,
+      "keys_in_byte_order": true
+    },
+    "list-storage-tsv-range-off": {
+      "mode": "list-storage-tsv",
+      "bucket": "datachain-adapter-fixture",
+      "prefix": "",
+      "config": {
+        "range_listing": "off"
+      },
+      "signed": false,
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-adapter-fixture/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4566"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "0"
+      },
+      "subject_env_keys": [
+        "AWS_DEFAULT_REGION",
+        "AWS_EC2_METADATA_DISABLED",
+        "AWS_REGION",
+        "DATACHAIN_DIR",
+        "DATACHAIN_NO_ANALYTICS",
+        "DATACHAIN_RANGE_LISTING",
+        "HOME",
+        "LANG",
+        "LC_ALL",
+        "PATH"
+      ],
+      "allocation": [
+        "memory.max=max",
+        "usable_cpu_count= 2"
+      ],
+      "exit_code": 0,
+      "container_wall_s": 1.37,
+      "stdout_bytes": 25177,
+      "normalized_rows": 316,
+      "normalized_sha256": "605ea5b90896fac97577c592101cf06bad694303f8798834be05b88a60e66206",
+      "fields_populated": {
+        "size": 316,
+        "etag": 316,
+        "mtime": 316,
+        "storage_class": 0
+      },
+      "count_rows": 316,
+      "sink_files": {
+        "listing.tsv": {
+          "bytes": 25177,
+          "sha256": "8923d2ba5934666a249a17fdc676c73062c8a4ff5ef0ad5f6fe354c1e59b78ab"
+        }
+      },
+      "sink_dirs": [],
+      "key_set_equals_expected": true,
+      "keys_in_byte_order": true
+    },
+    "read-storage-snapshot-range-off": {
+      "mode": "read-storage-snapshot",
+      "bucket": "datachain-adapter-fixture",
+      "prefix": "",
+      "config": {
+        "range_listing": "off"
+      },
+      "signed": false,
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-adapter-fixture/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4566"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "0"
+      },
+      "subject_env_keys": [
+        "AWS_DEFAULT_REGION",
+        "AWS_EC2_METADATA_DISABLED",
+        "AWS_REGION",
+        "DATACHAIN_DIR",
+        "DATACHAIN_NO_ANALYTICS",
+        "DATACHAIN_RANGE_LISTING",
+        "HOME",
+        "LANG",
+        "LC_ALL",
+        "PATH"
+      ],
+      "allocation": [
+        "memory.max=max",
+        "usable_cpu_count= 2"
+      ],
+      "exit_code": 0,
+      "container_wall_s": 1.788,
+      "stdout_bytes": 0,
+      "normalized_rows": 316,
+      "normalized_sha256": "605ea5b90896fac97577c592101cf06bad694303f8798834be05b88a60e66206",
+      "fields_populated": {
+        "size": 316,
+        "etag": 316,
+        "mtime": 316,
+        "storage_class": 0
+      },
+      "count_rows": 316,
+      "sink_files": {
+        "datachain/db": {
+          "bytes": 524288,
+          "sha256": "39695b717643c5ae2fd1342cdd1ff220ccc0a2ef9329199f4610decfb2366a74"
+        }
+      },
+      "sink_dirs": [
+        "datachain",
+        "datachain/cache",
+        "datachain/tmp"
+      ],
+      "key_set_equals_expected": true,
+      "keys_in_byte_order": true
+    },
+    "list-storage-tsv-signed": {
+      "mode": "list-storage-tsv",
+      "bucket": "datachain-adapter-fixture",
+      "prefix": "",
+      "config": {},
+      "signed": true,
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-adapter-fixture/",
+        "--region",
+        "us-east-1",
+        "--signed",
+        "--endpoint-url",
+        "http://127.0.0.1:4566"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "1"
+      },
+      "subject_env_keys": [
+        "AWS_ACCESS_KEY_ID",
+        "AWS_DEFAULT_REGION",
+        "AWS_EC2_METADATA_DISABLED",
+        "AWS_REGION",
+        "AWS_SECRET_ACCESS_KEY",
+        "DATACHAIN_DIR",
+        "DATACHAIN_NO_ANALYTICS",
+        "DATACHAIN_RANGE_LISTING",
+        "HOME",
+        "LANG",
+        "LC_ALL",
+        "PATH"
+      ],
+      "allocation": [
+        "memory.max=max",
+        "usable_cpu_count= 2"
+      ],
+      "exit_code": 0,
+      "container_wall_s": 1.449,
+      "stdout_bytes": 25177,
+      "normalized_rows": 316,
+      "normalized_sha256": "605ea5b90896fac97577c592101cf06bad694303f8798834be05b88a60e66206",
+      "fields_populated": {
+        "size": 316,
+        "etag": 316,
+        "mtime": 316,
+        "storage_class": 0
+      },
+      "count_rows": 316,
+      "sink_files": {
+        "listing.tsv": {
+          "bytes": 25177,
+          "sha256": "8923d2ba5934666a249a17fdc676c73062c8a4ff5ef0ad5f6fe354c1e59b78ab"
+        }
+      },
+      "sink_dirs": [],
+      "key_set_equals_expected": true,
+      "keys_in_byte_order": true
+    },
+    "list-storage-tsv-prefix": {
+      "mode": "list-storage-tsv",
+      "bucket": "datachain-adapter-fixture",
+      "prefix": "data/d01/",
+      "config": {},
+      "signed": false,
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-adapter-fixture/data/d01/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4566"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "1"
+      },
+      "subject_env_keys": [
+        "AWS_DEFAULT_REGION",
+        "AWS_EC2_METADATA_DISABLED",
+        "AWS_REGION",
+        "DATACHAIN_DIR",
+        "DATACHAIN_NO_ANALYTICS",
+        "DATACHAIN_RANGE_LISTING",
+        "HOME",
+        "LANG",
+        "LC_ALL",
+        "PATH"
+      ],
+      "allocation": [
+        "memory.max=max",
+        "usable_cpu_count= 2"
+      ],
+      "exit_code": 0,
+      "container_wall_s": 1.28,
+      "stdout_bytes": 2391,
+      "normalized_rows": 30,
+      "normalized_sha256": "28f541b6f063b207deacc0c4d745124e019e66ef9016bda0981a7aba434cd608",
+      "fields_populated": {
+        "size": 30,
+        "etag": 30,
+        "mtime": 30,
+        "storage_class": 0
+      },
+      "count_rows": 30,
+      "sink_files": {
+        "listing.tsv": {
+          "bytes": 2391,
+          "sha256": "1d450d26bc1814625e9d73f2bfae453e0d7c4fa9b3aee6cb7c650e5ff13ecc0f"
+        }
+      },
+      "sink_dirs": [],
+      "key_set_equals_expected": true,
+      "keys_in_byte_order": true
+    },
+    "read-storage-snapshot-prefix": {
+      "mode": "read-storage-snapshot",
+      "bucket": "datachain-adapter-fixture",
+      "prefix": "data/d01/",
+      "config": {},
+      "signed": false,
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-adapter-fixture/data/d01/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4566"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "1"
+      },
+      "subject_env_keys": [
+        "AWS_DEFAULT_REGION",
+        "AWS_EC2_METADATA_DISABLED",
+        "AWS_REGION",
+        "DATACHAIN_DIR",
+        "DATACHAIN_NO_ANALYTICS",
+        "DATACHAIN_RANGE_LISTING",
+        "HOME",
+        "LANG",
+        "LC_ALL",
+        "PATH"
+      ],
+      "allocation": [
+        "memory.max=max",
+        "usable_cpu_count= 2"
+      ],
+      "exit_code": 0,
+      "container_wall_s": 1.752,
+      "stdout_bytes": 0,
+      "normalized_rows": 30,
+      "normalized_sha256": "28f541b6f063b207deacc0c4d745124e019e66ef9016bda0981a7aba434cd608",
+      "fields_populated": {
+        "size": 30,
+        "etag": 30,
+        "mtime": 30,
+        "storage_class": 0
+      },
+      "count_rows": 30,
+      "sink_files": {
+        "datachain/db": {
+          "bytes": 475136,
+          "sha256": "2adbf2c02b2347abcadaf2fc6d71cedbe9b7a0ef0da855005afd560811228e75"
+        }
+      },
+      "sink_dirs": [
+        "datachain",
+        "datachain/cache",
+        "datachain/tmp"
+      ],
+      "key_set_equals_expected": true,
+      "keys_in_byte_order": true
+    },
+    "list-storage-tsv-unframeable": {
+      "mode": "list-storage-tsv",
+      "bucket": "datachain-unframeable",
+      "prefix": "",
+      "config": {},
+      "signed": false,
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-unframeable/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4566"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "1"
+      },
+      "subject_env_keys": [
+        "AWS_DEFAULT_REGION",
+        "AWS_EC2_METADATA_DISABLED",
+        "AWS_REGION",
+        "DATACHAIN_DIR",
+        "DATACHAIN_NO_ANALYTICS",
+        "DATACHAIN_RANGE_LISTING",
+        "HOME",
+        "LANG",
+        "LC_ALL",
+        "PATH"
+      ],
+      "allocation": [
+        "memory.max=max",
+        "usable_cpu_count= 2"
+      ],
+      "exit_code": 0,
+      "container_wall_s": 1.138,
+      "stdout_bytes": 214,
+      "normalize_error": "datachain normalize.py (list-storage-tsv) exited 1: normalize.py: list-storage-tsv: DataChainOutputError: line 1: key: key contains b'\\n', which the one-record-per-line, 5-column format cannot carry, and this contract escapes nothing: b'line\\nfeed'\n",
+      "count_rows_error": "datachain: count_rows failed: line 1: key: key contains b'\\n', which the one-record-per-line, 5-column format cannot carry, and this contract escapes nothing: b'line\\nfeed'",
+      "sink_files": {
+        "listing.tsv": {
+          "bytes": 214,
+          "sha256": "f1e8ef9436fbf299bc33316268f3429ca2752d4cfcc134b525d99994c07e1d4a"
+        }
+      },
+      "sink_dirs": []
+    },
+    "read-storage-snapshot-unframeable": {
+      "mode": "read-storage-snapshot",
+      "bucket": "datachain-unframeable",
+      "prefix": "",
+      "config": {},
+      "signed": false,
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-unframeable/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4566"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "1"
+      },
+      "subject_env_keys": [
+        "AWS_DEFAULT_REGION",
+        "AWS_EC2_METADATA_DISABLED",
+        "AWS_REGION",
+        "DATACHAIN_DIR",
+        "DATACHAIN_NO_ANALYTICS",
+        "DATACHAIN_RANGE_LISTING",
+        "HOME",
+        "LANG",
+        "LC_ALL",
+        "PATH"
+      ],
+      "allocation": [
+        "memory.max=max",
+        "usable_cpu_count= 2"
+      ],
+      "exit_code": 0,
+      "container_wall_s": 1.38,
+      "stdout_bytes": 0,
+      "normalize_error": "datachain normalize.py (read-storage-snapshot) exited 1: normalize.py: read-storage-snapshot: DataChainOutputError: row 1: key: key contains b'\\n', which the one-record-per-line, 5-column format cannot carry, and this contract escapes nothing: b'line\\nfeed'\n",
+      "count_rows_error": "datachain: count_rows failed: row 1: key: key contains b'\\n', which the one-record-per-line, 5-column format cannot carry, and this contract escapes nothing: b'line\\nfeed'",
+      "sink_files": {
+        "datachain/db": {
+          "bytes": 475136,
+          "sha256": "a25ecc314bab2a1cf93926c5bc5cdbed319eab506b1c16d2d7166c1563a06c8d"
+        }
+      },
+      "sink_dirs": [
+        "datachain",
+        "datachain/cache",
+        "datachain/tmp"
+      ]
+    }
+  },
+  "whole_bucket_runs_agree_on_key_set": true
+}

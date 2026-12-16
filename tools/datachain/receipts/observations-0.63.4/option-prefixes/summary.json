@@ -1,0 +1,219 @@
+{
+  "image": "s3study-datachain-0.63.4-install:local",
+  "endpoint": "http://127.0.0.1:4566",
+  "bucket": "datachain-option-prefixes",
+  "keys": [
+    "-a/one",
+    "-a/two",
+    "--help/one",
+    "-1/one",
+    "--config=x/one",
+    "plain/one"
+  ],
+  "runs": [
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "-a/",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/-a/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4566"
+      ],
+      "exit_code": 0,
+      "normalized_keys": [
+        "-a/one",
+        "-a/two"
+      ],
+      "count_rows": 2,
+      "expected_keys": [
+        "-a/one",
+        "-a/two"
+      ],
+      "normalized_sha256": "2ca9bb22e1f0ace0cc808a609fa260f4c7fc139c98134db8d1347b7dcbe4804f",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "-a/",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/-a/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4566"
+      ],
+      "exit_code": 0,
+      "normalized_keys": [
+        "-a/one",
+        "-a/two"
+      ],
+      "count_rows": 2,
+      "expected_keys": [
+        "-a/one",
+        "-a/two"
+      ],
+      "normalized_sha256": "2ca9bb22e1f0ace0cc808a609fa260f4c7fc139c98134db8d1347b7dcbe4804f",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true
+    },
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "--help/",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/--help/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4566"
+      ],
+      "exit_code": 0,
+      "normalized_keys": [
+        "--help/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "--help/one"
+      ],
+      "normalized_sha256": "98d5cff94ee276c50999a470ab2e42f75d64564ba2383d71d823391df3bd1d74",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "--help/",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/--help/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4566"
+      ],
+      "exit_code": 0,
+      "normalized_keys": [
+        "--help/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "--help/one"
+      ],
+      "normalized_sha256": "98d5cff94ee276c50999a470ab2e42f75d64564ba2383d71d823391df3bd1d74",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true
+    },
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "-1/",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/-1/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4566"
+      ],
+      "exit_code": 0,
+      "normalized_keys": [
+        "-1/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "-1/one"
+      ],
+      "normalized_sha256": "e827d934c18570617ed9b6469f32f08d7e45d2008791bb48f1ea9ecc24bfb80f",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "-1/",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/-1/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4566"
+      ],
+      "exit_code": 0,
+      "normalized_keys": [
+        "-1/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "-1/one"
+      ],
+      "normalized_sha256": "e827d934c18570617ed9b6469f32f08d7e45d2008791bb48f1ea9ecc24bfb80f",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true
+    },
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "--config=x/",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/--config=x/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4566"
+      ],
+      "exit_code": 0,
+      "normalized_keys": [
+        "--config=x/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "--config=x/one"
+      ],
+      "normalized_sha256": "1f71e94fa7f5cbe33fb82cb5ca3c3e59a5a62652073a710c275eec7925cf1978",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "--config=x/",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/--config=x/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4566"
+      ],
+      "exit_code": 0,
+      "normalized_keys": [
+        "--config=x/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "--config=x/one"
+      ],
+      "normalized_sha256": "1f71e94fa7f5cbe33fb82cb5ca3c3e59a5a62652073a710c275eec7925cf1978",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true
+    }
+  ]
+}

@@ -1,0 +1,680 @@
+{
+  "image": "s3study-datachain-0.63.4-install:local",
+  "image_id": "sha256:f9af204c95684652e7cbec2fef190ac960d9a45e8331695584767abbdc178580",
+  "rendered_for_case": "datachain.bd0adfae6106",
+  "server_image": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+  "server_commands": [
+    "serve",
+    "--fixture",
+    "/fixtures/source",
+    "--bucket",
+    "noaa-nws-fourcastnetgfs-pds",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "19090",
+    "--metrics-port",
+    "19192",
+    "--serving-mode",
+    "sorted",
+    "--parquet-connections",
+    "64",
+    "--max-concurrent-requests",
+    "4096",
+    "--prefetch-window-rows",
+    "12500",
+    "--prefetch-max-windows",
+    "192",
+    "--list-index=true",
+    "--inject-latency",
+    "worker_page=85ms,pivot_probe=35ms,structure_probe=37ms",
+    "--latency-scale",
+    "1.0"
+  ],
+  "server_environment": {
+    "GOMAXPROCS": "4",
+    "GOMEMLIMIT": "3221225472"
+  },
+  "server_rendered_options": "--network host --cpuset-cpus=0-1,4-5 --memory=4g --memory-swap=4g --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source",
+  "server_local_options": "--network host --cpuset-cpus 2-3 --memory 4g, fixture mounted read-only",
+  "fixtures": {
+    "folders": {
+      "manifest_sha256": "69a235f9edfbfcaceae2616f8986776422791702043bbbd0f6c7260a225ad9b4",
+      "parts": [
+        {
+          "path": "data/part-00000.parquet",
+          "rows": 25000,
+          "bytes": 43993,
+          "min_key_base64": "ZjAwL29iamVjdC0wMDAwMDAuZGF0",
+          "max_key_base64": "ZjQ5L29iamVjdC0wMjQ5OTkuZGF0",
+          "sha256": "7ca703b8eeb1c1aa53dd84ccb907a279b6e032e3651b04e99a8f4d748cf3fed4"
+        }
+      ],
+      "keys": 25000,
+      "readiness": {
+        "state": "ready",
+        "wait_ms": 5,
+        "attempts": 1,
+        "last_error": null
+      }
+    },
+    "flat": {
+      "manifest_sha256": "91a9c3bafe57d347578781cc953b3637e2648d2d9e3d0d8fdd1408e36ef99dab",
+      "parts": [
+        {
+          "path": "data/part-00000.parquet",
+          "rows": 25000,
+          "bytes": 42642,
+          "min_key_base64": "ZmxhdC9vYmplY3QtMDAwMDAwLmRhdA==",
+          "max_key_base64": "ZmxhdC9vYmplY3QtMDI0OTk5LmRhdA==",
+          "sha256": "c084c10ec822c91cd4f8531493add27487c12c582655f8541a0915c5b667cc4f"
+        }
+      ],
+      "keys": 25000,
+      "readiness": {
+        "state": "ready",
+        "wait_ms": 2,
+        "attempts": 1,
+        "last_error": null
+      }
+    },
+    "flat-large": {
+      "manifest_sha256": "6b373588758d7800620e399ab61bcd33a957c3eac43f215b70f9b692e7f95b76",
+      "parts": [
+        {
+          "path": "data/part-00000.parquet",
+          "rows": 1000000,
+          "bytes": 1613449,
+          "min_key_base64": "YmlnL29iamVjdC0wMDAwMDAwLmRhdA==",
+          "max_key_base64": "YmlnL29iamVjdC0wOTk5OTk5LmRhdA==",
+          "sha256": "8f6ffa4904f40943afcacc5080138e8a223a381db04d9338502cdb1073b2a23c"
+        }
+      ],
+      "keys": 1000000,
+      "readiness": {
+        "state": "ready",
+        "wait_ms": 1003,
+        "attempts": 2,
+        "last_error": "<urlopen error [Errno 111] Connection refused>"
+      }
+    }
+  },
+  "runs": {
+    "folders/list-storage-tsv": {
+      "mode": "list-storage-tsv",
+      "config": {
+        "range_listing": "on"
+      },
+      "subject_cpus": "0-1",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://noaa-nws-fourcastnetgfs-pds/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:19090"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "1"
+      },
+      "exit_code": 0,
+      "container_wall_s": 2.297,
+      "count_rows": 25000,
+      "normalized_rows": 25000,
+      "key_set_equals_fixture": true,
+      "normalized_sha256": "2759b01b8cb2216434202b914bb1c8574da12ed2a0319c576493f404cfb06e62",
+      "server_count_deltas": {
+        "http.errors": 0.0,
+        "http.requests": 51.0,
+        "objects.delimiter": 0.0,
+        "objects.page": 49500.0,
+        "request.pivot_probe": 0.0,
+        "request.structure_probe": 1.0,
+        "request.worker_page": 50.0,
+        "status.2xx": 51.0
+      },
+      "python_processes_max": 1,
+      "python_commands_seen": [
+        "/opt/datachain-venv/bin/python -I /opt/datachain/bin/datachain-list list-storage-tsv s3://noaa-nws-fourcastnetgfs-pds/ -"
+      ],
+      "sink_bytes": {
+        "listing.tsv": 2166024
+      },
+      "scrape_errors": [],
+      "sink_sha256": {
+        "listing.tsv": "616595968dc89165333f1968aee33b6ce6dfa6f20bf3b64f8b181d596255cccc"
+      }
+    },
+    "folders/list-storage-tsv-range-off": {
+      "mode": "list-storage-tsv",
+      "config": {
+        "range_listing": "off"
+      },
+      "subject_cpus": "0-1",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://noaa-nws-fourcastnetgfs-pds/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:19090"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "0"
+      },
+      "exit_code": 0,
+      "container_wall_s": 4.388,
+      "count_rows": 25000,
+      "normalized_rows": 25000,
+      "key_set_equals_fixture": true,
+      "normalized_sha256": "d507753688b832ab78e21d7a5b645d9d26c1855d37798983aa05d5aba83fb1e1",
+      "server_count_deltas": {
+        "http.errors": 0.0,
+        "http.requests": 25.0,
+        "objects.delimiter": 0.0,
+        "objects.page": 25000.0,
+        "request.pivot_probe": 0.0,
+        "request.structure_probe": 0.0,
+        "request.worker_page": 25.0,
+        "status.2xx": 25.0
+      },
+      "python_processes_max": 1,
+      "python_commands_seen": [
+        "/opt/datachain-venv/bin/python -I /opt/datachain/bin/datachain-list list-storage-tsv s3://noaa-nws-fourcastnetgfs-pds/ -"
+      ],
+      "sink_bytes": {
+        "listing.tsv": 2166024
+      },
+      "scrape_errors": [],
+      "sink_sha256": {
+        "listing.tsv": "f73824d92296de2f8c677a3a14b52b3646c0fdddfcb3c6bc5c409404266c822a"
+      }
+    },
+    "folders/read-storage-snapshot": {
+      "mode": "read-storage-snapshot",
+      "config": {
+        "range_listing": "on"
+      },
+      "subject_cpus": "0-1",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://noaa-nws-fourcastnetgfs-pds/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:19090"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "1"
+      },
+      "exit_code": 0,
+      "container_wall_s": 3.233,
+      "count_rows": 25000,
+      "normalized_rows": 25000,
+      "key_set_equals_fixture": true,
+      "normalized_sha256": "dda54095b4ade2854a535a7e93528f1c3d9aed1a1146c0fd73b3e4fc9d0ece36",
+      "server_count_deltas": {
+        "http.errors": 0.0,
+        "http.requests": 51.0,
+        "objects.delimiter": 0.0,
+        "objects.page": 49500.0,
+        "request.pivot_probe": 0.0,
+        "request.structure_probe": 1.0,
+        "request.worker_page": 50.0,
+        "status.2xx": 51.0
+      },
+      "python_processes_max": 1,
+      "python_commands_seen": [
+        "/opt/datachain-venv/bin/python -I /opt/datachain/bin/datachain-list read-storage-snapshot s3://noaa-nws-fourcastnetgfs-p"
+      ],
+      "sink_bytes": {
+        "datachain/db": 3801088
+      },
+      "scrape_errors": [],
+      "sink_sha256": {
+        "datachain/db": "b8b0913b29c234ffcea65d39cb4da855101c34f7aa336448b615b959b9afd36d"
+      }
+    },
+    "folders/read-storage-snapshot-range-off": {
+      "mode": "read-storage-snapshot",
+      "config": {
+        "range_listing": "off"
+      },
+      "subject_cpus": "0-1",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://noaa-nws-fourcastnetgfs-pds/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:19090"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "0"
+      },
+      "exit_code": 0,
+      "container_wall_s": 4.847,
+      "count_rows": 25000,
+      "normalized_rows": 25000,
+      "key_set_equals_fixture": true,
+      "normalized_sha256": "d507753688b832ab78e21d7a5b645d9d26c1855d37798983aa05d5aba83fb1e1",
+      "server_count_deltas": {
+        "http.errors": 0.0,
+        "http.requests": 25.0,
+        "objects.delimiter": 0.0,
+        "objects.page": 25000.0,
+        "request.pivot_probe": 0.0,
+        "request.structure_probe": 0.0,
+        "request.worker_page": 25.0,
+        "status.2xx": 25.0
+      },
+      "python_processes_max": 1,
+      "python_commands_seen": [
+        "/opt/datachain-venv/bin/python -I /opt/datachain/bin/datachain-list read-storage-snapshot s3://noaa-nws-fourcastnetgfs-p"
+      ],
+      "sink_bytes": {
+        "datachain/db": 3801088
+      },
+      "scrape_errors": [],
+      "sink_sha256": {
+        "datachain/db": "b9c75006363e22b14d816b52483948a09503d6c7aca6fb099beec4433a9c44a6"
+      }
+    },
+    "folders/list-storage-tsv-one-cpu": {
+      "mode": "list-storage-tsv",
+      "config": {
+        "range_listing": "on"
+      },
+      "subject_cpus": "0",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://noaa-nws-fourcastnetgfs-pds/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:19090"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "1"
+      },
+      "exit_code": 0,
+      "container_wall_s": 3.065,
+      "count_rows": 25000,
+      "normalized_rows": 25000,
+      "key_set_equals_fixture": true,
+      "normalized_sha256": "0d604db08462919fdea05adcf64038a20a190cf04c87ec3bbd699646bf5cdd86",
+      "server_count_deltas": {
+        "http.errors": 0.0,
+        "http.requests": 36.0,
+        "objects.delimiter": 0.0,
+        "objects.page": 33500.0,
+        "request.pivot_probe": 0.0,
+        "request.structure_probe": 1.0,
+        "request.worker_page": 35.0,
+        "status.2xx": 36.0
+      },
+      "python_processes_max": 1,
+      "python_commands_seen": [
+        "/opt/datachain-venv/bin/python -I /opt/datachain/bin/datachain-list list-storage-tsv s3://noaa-nws-fourcastnetgfs-pds/ -"
+      ],
+      "sink_bytes": {
+        "listing.tsv": 2166024
+      },
+      "scrape_errors": [],
+      "sink_sha256": {
+        "listing.tsv": "b9ab2a3249c7f2c0fc59c0a5878059abf4d429d915b879bd05d6b4eeff950969"
+      }
+    },
+    "folders/default-versions-probe": {
+      "argv": [
+        "/opt/datachain-venv/bin/python",
+        "-I",
+        "-c",
+        "<DEFAULT_VERSIONS_PROBE>",
+        "s3://noaa-nws-fourcastnetgfs-pds/",
+        "http://127.0.0.1:19090"
+      ],
+      "program": "import datachain as dc, sys\nrows = list(dc.list_storage(sys.argv[1], anon=True, client_config={\n    'region_name': 'us-east-1', 'endpoint_url': sys.argv[2],\n    'config_kwargs': {'s3': {'addressing_style': 'path'}}}))\nprint(len(rows))\n",
+      "exit_code": 1,
+      "stdout": "",
+      "stderr_tail": [
+        "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "  File \"/opt/datachain-venv/lib/python3.11/site-packages/aiobotocore/client.py\", line 449, in _make_api_call",
+        "    raise error_class(parsed_response, operation_name)",
+        "botocore.exceptions.ClientError: An error occurred (InvalidArgument) when calling the GetBucketVersioning operation: only ListObjectsV2 is supported"
+      ],
+      "server_count_deltas": {
+        "http.errors": 0.0,
+        "http.requests": 1.0,
+        "objects.delimiter": 0.0,
+        "objects.page": 0.0,
+        "request.pivot_probe": 0.0,
+        "request.structure_probe": 0.0,
+        "request.worker_page": 0.0,
+        "status.2xx": 0.0,
+        "status.4xx": 1.0
+      }
+    },
+    "flat/list-storage-tsv": {
+      "mode": "list-storage-tsv",
+      "config": {
+        "range_listing": "on"
+      },
+      "subject_cpus": "0-1",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://noaa-nws-fourcastnetgfs-pds/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:19090"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "1"
+      },
+      "exit_code": 0,
+      "container_wall_s": 3.451,
+      "count_rows": 25000,
+      "normalized_rows": 25000,
+      "key_set_equals_fixture": true,
+      "normalized_sha256": "753f1f087a9866974360b8df30455e2d0efd40444a557ccb33509a533e838fea",
+      "server_count_deltas": {
+        "http.errors": 0.0,
+        "http.requests": 44.0,
+        "objects.delimiter": 0.0,
+        "objects.page": 39000.0,
+        "request.pivot_probe": 0.0,
+        "request.structure_probe": 1.0,
+        "request.worker_page": 43.0,
+        "status.2xx": 44.0
+      },
+      "python_processes_max": 3,
+      "python_commands_seen": [
+        "/opt/datachain-venv/bin/python -I /opt/datachain/bin/datachain-list list-storage-tsv s3://noaa-nws-fourcastnetgfs-pds/ -",
+        "/opt/datachain-venv/bin/python -c # before any import: ignore Ctrl-C, and send stray prints to stderr import os, signal,"
+      ],
+      "sink_bytes": {
+        "listing.tsv": 2191024
+      },
+      "scrape_errors": [],
+      "sink_sha256": {
+        "listing.tsv": "a72bb8b37ab8cd160125659bbcab16be1dd9d612847a804b9fe0b9e52fc2867a"
+      }
+    },
+    "flat/list-storage-tsv-range-off": {
+      "mode": "list-storage-tsv",
+      "config": {
+        "range_listing": "off"
+      },
+      "subject_cpus": "0-1",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://noaa-nws-fourcastnetgfs-pds/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:19090"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "0"
+      },
+      "exit_code": 0,
+      "container_wall_s": 4.497,
+      "count_rows": 25000,
+      "normalized_rows": 25000,
+      "key_set_equals_fixture": true,
+      "normalized_sha256": "34a0f934f4356aaf0bab5d5f61d30ee8e8917f312cb15179962bc68d69af7463",
+      "server_count_deltas": {
+        "http.errors": 0.0,
+        "http.requests": 25.0,
+        "objects.delimiter": 0.0,
+        "objects.page": 25000.0,
+        "request.pivot_probe": 0.0,
+        "request.structure_probe": 0.0,
+        "request.worker_page": 25.0,
+        "status.2xx": 25.0
+      },
+      "python_processes_max": 1,
+      "python_commands_seen": [
+        "/opt/datachain-venv/bin/python -I /opt/datachain/bin/datachain-list list-storage-tsv s3://noaa-nws-fourcastnetgfs-pds/ -"
+      ],
+      "sink_bytes": {
+        "listing.tsv": 2191024
+      },
+      "scrape_errors": [],
+      "sink_sha256": {
+        "listing.tsv": "ef413522efd744207978bb28675b15f11479c2965c75703a378107611f58cd1b"
+      }
+    },
+    "flat/read-storage-snapshot": {
+      "mode": "read-storage-snapshot",
+      "config": {
+        "range_listing": "on"
+      },
+      "subject_cpus": "0-1",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://noaa-nws-fourcastnetgfs-pds/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:19090"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "1"
+      },
+      "exit_code": 0,
+      "container_wall_s": 3.919,
+      "count_rows": 25000,
+      "normalized_rows": 25000,
+      "key_set_equals_fixture": true,
+      "normalized_sha256": "5e64ea7cad2eb0b11ca496b90f1833ba5e11a53330658b8b962cacf9118996f0",
+      "server_count_deltas": {
+        "http.errors": 0.0,
+        "http.requests": 45.0,
+        "objects.delimiter": 0.0,
+        "objects.page": 40000.0,
+        "request.pivot_probe": 0.0,
+        "request.structure_probe": 1.0,
+        "request.worker_page": 44.0,
+        "status.2xx": 45.0
+      },
+      "python_processes_max": 3,
+      "python_commands_seen": [
+        "/opt/datachain-venv/bin/python -I /opt/datachain/bin/datachain-list read-storage-snapshot s3://noaa-nws-fourcastnetgfs-p",
+        "/opt/datachain-venv/bin/python -c # before any import: ignore Ctrl-C, and send stray prints to stderr import os, signal,"
+      ],
+      "sink_bytes": {
+        "datachain/db": 3850240
+      },
+      "scrape_errors": [],
+      "sink_sha256": {
+        "datachain/db": "8d2ea2cadb6f0339791e41ab58f3b63b4e2c2bfff715fa81ac536863cbb8728c"
+      }
+    },
+    "flat-large/list-storage-tsv": {
+      "mode": "list-storage-tsv",
+      "config": {
+        "range_listing": "on"
+      },
+      "subject_cpus": "0-1",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://noaa-nws-fourcastnetgfs-pds/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:19090"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "1"
+      },
+      "exit_code": 0,
+      "container_wall_s": 22.387,
+      "count_rows": 1000000,
+      "normalized_rows": 1000000,
+      "key_set_equals_fixture": true,
+      "normalized_sha256": "1ed7d64afc1faf0c3cc850b34e2f243a6fae43f2cbc0f02f05992e5358b02b08",
+      "server_count_deltas": {
+        "http.errors": 0.0,
+        "http.requests": 1559.0,
+        "objects.delimiter": 0.0,
+        "objects.page": 1553000.0,
+        "objects.seek": 2.0,
+        "request.pivot_probe": 2.0,
+        "request.structure_probe": 1.0,
+        "request.worker_page": 1556.0,
+        "status.2xx": 1559.0
+      },
+      "python_processes_max": 3,
+      "python_commands_seen": [
+        "/opt/datachain-venv/bin/python -I /opt/datachain/bin/datachain-list list-storage-tsv s3://noaa-nws-fourcastnetgfs-pds/ -",
+        "/opt/datachain-venv/bin/python -c # before any import: ignore Ctrl-C, and send stray prints to stderr import os, signal,"
+      ],
+      "sink_bytes": {
+        "listing.tsv": 88893072
+      },
+      "scrape_errors": [],
+      "sink_sha256": {
+        "listing.tsv": "98b792a01e728e4cf449854c42b4093af63e9bbd339c96e19dba566da0e7fad4"
+      }
+    },
+    "flat-large/list-storage-tsv-range-off": {
+      "mode": "list-storage-tsv",
+      "config": {
+        "range_listing": "off"
+      },
+      "subject_cpus": "0-1",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://noaa-nws-fourcastnetgfs-pds/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:19090"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "0"
+      },
+      "exit_code": 0,
+      "container_wall_s": 99.325,
+      "count_rows": 1000000,
+      "normalized_rows": 1000000,
+      "key_set_equals_fixture": true,
+      "normalized_sha256": "51c27cc87c6a2534b775f50d6ddb684a9db7cccf8162fb49dbe5524fc31b2466",
+      "server_count_deltas": {
+        "http.errors": 0.0,
+        "http.requests": 1000.0,
+        "objects.delimiter": 0.0,
+        "objects.page": 1000000.0,
+        "objects.seek": 0.0,
+        "request.pivot_probe": 0.0,
+        "request.structure_probe": 0.0,
+        "request.worker_page": 1000.0,
+        "status.2xx": 1000.0
+      },
+      "python_processes_max": 1,
+      "python_commands_seen": [
+        "/opt/datachain-venv/bin/python -I /opt/datachain/bin/datachain-list list-storage-tsv s3://noaa-nws-fourcastnetgfs-pds/ -"
+      ],
+      "sink_bytes": {
+        "listing.tsv": 88893072
+      },
+      "scrape_errors": [],
+      "sink_sha256": {
+        "listing.tsv": "c96e9eb1f2ab935309f107abebdf84c81298466bca38234bac54d9910cf9ebaa"
+      }
+    },
+    "flat-large/read-storage-snapshot": {
+      "mode": "read-storage-snapshot",
+      "config": {
+        "range_listing": "on"
+      },
+      "subject_cpus": "0-1",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://noaa-nws-fourcastnetgfs-pds/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:19090"
+      ],
+      "capsule_env": {
+        "DATACHAIN_DIR": "/sink/datachain",
+        "DATACHAIN_NO_ANALYTICS": "1",
+        "DATACHAIN_RANGE_LISTING": "1"
+      },
+      "exit_code": 0,
+      "container_wall_s": 15.562,
+      "count_rows": 1000000,
+      "normalized_rows": 1000000,
+      "key_set_equals_fixture": true,
+      "normalized_sha256": "f437c063c592610706e584ea7cac7b47d65dfefc51f2975d9175a48d99827f90",
+      "server_count_deltas": {
+        "http.errors": 0.0,
+        "http.requests": 1528.0,
+        "objects.delimiter": 0.0,
+        "objects.page": 1522000.0,
+        "objects.seek": 2.0,
+        "request.pivot_probe": 2.0,
+        "request.structure_probe": 1.0,
+        "request.worker_page": 1525.0,
+        "status.2xx": 1528.0
+      },
+      "python_processes_max": 3,
+      "python_commands_seen": [
+        "/opt/datachain-venv/bin/python -I /opt/datachain/bin/datachain-list read-storage-snapshot s3://noaa-nws-fourcastnetgfs-p",
+        "/opt/datachain-venv/bin/python -c # before any import: ignore Ctrl-C, and send stray prints to stderr import os, signal,"
+      ],
+      "sink_bytes": {
+        "datachain/db": 137084928
+      },
+      "scrape_errors": [],
+      "sink_sha256": {
+        "datachain/db": "2ca817a79b565610e4da5e91ae623280490543a324bfc81046745a5e7bb7ff76"
+      }
+    }
+  }
+}

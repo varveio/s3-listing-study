@@ -174,7 +174,8 @@ def test_the_committed_plan_loads() -> None:
     loaded = bench.Plan.load(bench.default_path("noaa-ghcn-pds"))
     assert loaded.bucket == "noaa-ghcn-pds"
     assert loaded.region == "us-east-1"
-    # Ten of the eleven registered tools; s4cmd is the shared owner exclusion.
+    # Ten of the twelve registered tools; s4cmd is the shared owner exclusion and
+    # DataChain, registered after the example was written, its own.
     assert len(loaded.tools()) == 10
     # Nine bare tools, plus s3-fast-list's two rows.
     assert len(loaded.cases) == 11
@@ -182,6 +183,10 @@ def test_the_committed_plan_loads() -> None:
         bench.Exclusion(
             tool="s4cmd",
             reason="owner decision — excluded from comparative and replay runs",
+        ),
+        bench.Exclusion(
+            tool="datachain",
+            reason="registered after this example; its cases are unchanged",
         ),
     )
     assert loaded.cases_for("swath")[0].mode == "list-tsv"
@@ -199,7 +204,7 @@ def test_the_repeatability_canary_keeps_the_full_roster() -> None:
     )
     loaded = bench.Plan.load(path, default_exclusions=exclusions)
     bench.check_roster(loaded, bench_cli.registered_tools())
-    assert len(loaded.cases) == 11
+    assert len(loaded.cases) == 12
     assert all(case.reps == 1 and case.purpose == "canary" for case in loaded.cases)
 
 
@@ -1464,11 +1469,12 @@ def test_resolve_plan_reports_a_bad_plan_without_a_traceback(
 def test_every_registered_tool_is_discoverable() -> None:
     """The roster check is only as good as the set it compares against.
 
-    Eleven, with Swath's Go capsule at ``tools/swath/``; the retired Java
-    capsule keeps its build declaration as a record and is excluded by name.
+    Twelve, with Swath's Go capsule at ``tools/swath/`` and DataChain; the
+    retired Java capsule keeps its build declaration as a record and is
+    excluded by name.
     """
     assert bench_cli.registered_tools() == set(TOOLBOX_TOOLS)
-    assert len(bench_cli.registered_tools()) == 11
+    assert len(bench_cli.registered_tools()) == 12
     assert "swath" in bench_cli.registered_tools()
     assert "swath-java" not in bench_cli.registered_tools()
 
