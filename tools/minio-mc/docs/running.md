@@ -13,6 +13,23 @@ status vocabulary (`supported`, `confirmed`, `unverified`, `unverifiable`).
 
 [image.json](../build/image.json) selects MinIO's official mc.RELEASE.2025-08-13T08-35-41Z Linux amd64 binary. Shared assembly is defined once in [tool-structure.md](../../../docs/operating/tool-structure.md). Historical receipts below continue to describe the images and artifacts they name.
 
+**Artifact source moved 2026-12-16; the subject did not.** The binary was
+downloaded from
+`https://dl.min.io/client/mc/release/linux-amd64/archive/mc.RELEASE.2025-08-13T08-35-41Z`
+until that host withdrew it: it answers HTTP 410 Gone, on or before 2026-12-16.
+Upstream archived the `minio/mc` repository. The same release file is still
+published as the GitHub release asset
+`https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.linux-amd64.RELEASE.2025-08-13T08-35-41Z`,
+and its sha256 is the recorded
+`01f866e9c5f9b87c2b09116fa5d7c06695b106242d829a8bb32990c00312e891` (checked on
+download 2026-12-16; upstream's `.sha256sum` asset states the same value). The
+build still verifies that digest, so the bytes installed are the bytes recorded;
+only the locator changed. Because the locator is a build input,
+`tool_build_sha256` and the tool slice changed with it: cases built from this
+recipe have new case hashes, and rows built from the `dl.min.io` recipe keep
+theirs. The availability risk is recorded in
+[artifact-availability.md](../../../docs/operating/artifact-availability.md#toolbox-artifact-source-changes).
+
 ## Image
 
 Upstream official `minio/mc:RELEASE.2025-08-13T08-35-41Z`, pinned by digest:
@@ -179,6 +196,11 @@ immutable evidence; a rerun adds a new receipt rather than editing an existing o
 | Upstream image `minio/mc` (this tag) | yes native (`sha256:eb4ea988…`) | yes native (`sha256:37d109dd…`) | yes ppc64le |
 | Prebuilt binaries `dl.min.io/client/mc/...` | yes | yes | per-arch archives; `Dockerfile.release` fetches `linux-${TARGETARCH}` |
 | Source build (Go) | yes | yes | any Go target |
+
+The matrix describes the channels as found during groundwork. Since then the
+pinned `dl.min.io` binary has been withdrawn (HTTP 410, on or before
+2026-12-16); the same linux-amd64 file remains a GitHub release asset of the
+archived `minio/mc` repository. Other architectures were not rechecked.
 
 amd64 (the campaign's expected common denominator) is natively supported — no
 emulation needed for either candidate arch. Smoke ran on arm64 natively; smoke
