@@ -166,8 +166,8 @@ resolve in [`data/claims.json`](data/claims.json).
   single runs, not a sweep.
 - v1.76.1 has no verifier-checked receipt and no release row. Its listing path
   was bounded against v1.74.4 by source diff and by one paired observation on a
-  2,549-key prefix; the AWS SDK and Go toolchain moves underneath it were not
-  read ([`docs/mechanism.md`](docs/mechanism.md#what-changed-at-v1761)).
+  2,549-key prefix; the AWS SDK, `smithy-go`, `x/net`, `extsort` and Go
+  toolchain moves underneath it were not read ([`docs/mechanism.md`](docs/mechanism.md#what-changed-at-v1761)).
 - The directory-preserving recursive arm has no groundwork receipt and no
   release row. Rclone's `IsDir` output does not by itself distinguish a real
   trailing-slash object from synthesized hierarchy, so the mode is useful only
@@ -180,8 +180,9 @@ resolve in [`data/claims.json`](data/claims.json).
   bucket with such keys has been listed. Source reading, unchanged between
   v1.74.4 and v1.76.1 ([`docs/mechanism.md`](docs/mechanism.md#what-changed-at-v1761)).
 - From v1.76.0 a listing whose `https://` endpoint redirects to plaintext HTTP
-  fails instead of following the redirect, unless `--allow-https-downgrade` is
-  set. Source reading.
+  fails instead of following the redirect. For the S3 backend no flag restores
+  the old behaviour: `--allow-https-downgrade` lifts only the transport's check,
+  not the S3 client's own redirect policy. Source reading.
 
 ### Harness and verifier notes
 

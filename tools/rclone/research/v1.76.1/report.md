@@ -32,21 +32,36 @@ file:
 | Name decoding | `lib/encoder/encoder.go` | `Decode` of a trailing escaped space, period or control character; the S3 default mask sets none of those flags. |
 | HTTP transport | `fs/fshttp/http.go`, `fs/fshttp/fault.go`, `fs/dump.go` | HTTPS→HTTP redirect refusal, `--dump errors`, `--dump trace`, a test fault-injection hook. |
 | Retry classification | `fs/fserrors/` | `ENETDOWN`, `ENETUNREACH` and `http2: server sent GOAWAY` now count as retriable. |
-| Dependencies | `go.mod` | AWS SDK for Go v2 `v1.41.5` → `v1.47.3`, `service/s3` `v1.99.0` → `v1.114.3` [SRC go.mod:27,31 @ 90b51bb9b]; Go toolchain `go1.26.5` → `go1.27.5` (self-reported, below). |
+| Dependencies | `go.mod` | AWS SDK for Go v2 `v1.41.5` → `v1.47.3`, `service/s3` `v1.99.0` → `v1.114.3`, `smithy-go` `v1.24.3` → `v1.28.5` [SRC go.mod:27,31,33 @ 90b51bb9b]; `lanrat/extsort` `v1.4.2` → `v1.5.0` [SRC go.mod:60 @ 90b51bb9b]; `golang.org/x/net` `v0.55.0` → `v0.62.0` [SRC go.mod:101 @ 90b51bb9b]; Go toolchain `go1.26.5` → `go1.27.5` (self-reported, below). |
 
 `lib/pacer`, `fs/dirtree` and `cmd/lsjson` are unchanged. That diff is small and reviewable, so a
-bounded delta is the right tool: nothing in it changes how a page is requested, how pages are
-chained, or how wide the walk fans out.
+bounded delta is the right tool: nothing in **rclone's own code** changes how a page is
+requested, how pages are chained, or how wide the walk fans out.
 
-What this bound does **not** cover: the AWS SDK move (fifteen `service/s3` minor versions) was not
-read. It owns request signing, XML deserialisation, and the SDK retryer that rclone configures
-with `RetryMaxAttempts = --low-level-retries` [SRC backend/s3/s3.go:1567-1568 @ 90b51bb9b]. Nor
-was the Go 1.26 → 1.27 runtime change. The paired observation below shows byte-identical output
-for one small prefix, which is not a reading of that code.
+What this bound does **not** cover is dependency behaviour, and every "unchanged" below means
+rclone-owned request construction and pagination only:
+
+- The AWS SDK and `smithy-go` moves (fifteen `service/s3` minor versions) were not read. They own
+  request serialisation and signing, XML deserialisation of each page, and the SDK retryer that
+  rclone configures with `RetryMaxAttempts = --low-level-retries`
+  [SRC backend/s3/s3.go:1567-1568 @ 90b51bb9b]. A change there could alter what a page request
+  looks like, how a response is decoded, or how a failure is retried, without any rclone diff.
+- `golang.org/x/net` and the Go 1.26 → 1.27 runtime own HTTP/2 and connection handling; not read.
+- `lanrat/extsort` changed substantively between v1.4.2 and v1.5.0 (upstream's compare lists 28
+  commits: sort-pipeline correctness fixes, chunks grown rather than preallocated, a binary record
+  codec, batched merges); its code was not read. It is reached only through `list.DirSortedFn`
+  [SRC fs/list/list.go:97-102 @ 90b51bb9b], which `march` calls (sync, copy, check)
+  [SRC fs/march/march.go:139 @ 90b51bb9b]; the `walk.ListR` and `DirSorted` paths that `lsjson`
+  and `lsf` use never construct a `Sorter`. It bears on the scope of the external-sort claim, not
+  on any study mode.
+
+The paired observation below shows byte-identical output and the same request lines for one small
+prefix, which bounds none of this beyond that prefix.
 
 ## What changed on the listing path
 
-**Request issuance and pagination are unchanged.** The S3 lister still builds one
+**rclone's request construction and pagination are unchanged** (dependency behaviour aside, as
+above). The S3 lister still builds one
 `ListObjectsV2` request with `MaxKeys = --s3-list-chunk`
 [SRC backend/s3/s3.go:2463,2498 @ 90b51bb9b] and follows continuation tokens serially;
 `walk.ListR` still takes the backend's flat `ListR` whenever recursion is unbounded and no
@@ -90,11 +105,17 @@ from `walk.Walk` with `--fast-list` (sync, check and similar), not from `walk.Li
 `ctx.Done()` and exits, sending the context error [SRC fs/walk/walk.go:398-404 @ 90b51bb9b]. This
 reaches the `--disable ListR` modes only, and changes behaviour only when the run is cancelled.
 
-**HTTPS→HTTP redirects are refused** unless `--allow-https-downgrade` is set
-[SRC fs/fshttp/http.go:638; fs/config.go:151 @ 90b51bb9b], and the S3 client's
-redirect policy now strips a wider set of secret headers on a cross-host hop
-[SRC backend/s3/s3.go:1380 @ 90b51bb9b]. A listing against an `https://` endpoint that answers
-with a plaintext redirect now fails where v1.74.4 followed it. Every request also passes a
+**HTTPS→HTTP redirects are refused, unconditionally for S3.** Two layers changed. The shared
+transport refuses a downgrade hop unless `--allow-https-downgrade` is set
+[SRC fs/fshttp/http.go:638; fs/config.go:151 @ 90b51bb9b]. Independently, the S3 client installs
+its own redirect policy [SRC backend/s3/s3.go:1354,1380 @ 90b51bb9b], built by
+`StripHeadersOnCrossHostRedirectFn`, which calls `RefuseHTTPSDowngradeRedirectFn` first and
+returns `ErrHTTPSDowngrade` for any HTTPS→HTTP hop with no flag check
+[SRC lib/rest/rest.go:297-305,323-327 @ 90b51bb9b]; it also strips a wider set of secret headers
+on a cross-host hop. The transport flag therefore cannot re-enable a downgrade for the S3
+backend. A listing against an `https://` endpoint that answers with a plaintext redirect now
+fails where v1.74.4's S3 policy, which only capped redirects at ten and dropped the session token
+across hosts, followed it. Every request also passes a
 fault-injection hook that is nil unless a test installs it
 [SRC fs/fshttp/fault.go:38; fs/fshttp/http.go:731 @ 90b51bb9b].
 

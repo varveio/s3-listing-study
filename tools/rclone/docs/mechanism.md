@@ -22,8 +22,10 @@ the form claim `some-id` resolve in the canonical ledger,
 `5bc93a2a7` anchors. The move to v1.76.1 was bounded by diffing the listing path
 ([`../research/v1.76.1/report.md`](../research/v1.76.1/report.md)): request
 issuance, pagination, the `ListR`/walk selection, `--checkers`, the pacer and the
-`lsjson`/`lsf` output paths are unchanged in substance, so what follows holds at
-v1.76.1 with its line numbers shifted. What v1.76.1 adds is in
+`lsjson`/`lsf` output paths are unchanged in substance in rclone's own code, so
+what follows holds at v1.76.1 with its line numbers shifted — subject to the
+dependency moves listed there, which were not read. Every `[RUN]` is a v1.74.4
+receipt: a mechanism it traced is `supported`, not `confirmed`, for v1.76.1. What v1.76.1 adds is in
 [What changed at v1.76.1](#what-changed-at-v1761).
 
 ## Two request patterns — and what selects them
@@ -97,7 +99,7 @@ page, process `Contents` and `CommonPrefixes`, stop when `IsTruncated` is false 
 requested with the previous response's `NextContinuationToken` (v2) or
 `NextMarker`/last-key (v1) [SRC `:2204-2214,2147-2162` @ 5bc93a2a7] — so **paging
 within a prefix is strictly sequential** (page N+1 needs page N's cursor; the v2
-continuation chain is receipt-confirmed as claim `pagination-is-serial-within-prefix`,
+continuation chain is receipt-backed on v1.74.4 and `supported` for v1.76.1 as claim `pagination-is-serial-within-prefix`,
 the v1 marker chain is source-supported as claim `pagination-v1-serial-marker`). There is no bisection, cut-point, or
 key-range sharding; the only parallelism is the walk splitting *distinct
 directories* across `--checkers` [SRC `:2472`, `fs/walk/walk.go:380` @ 5bc93a2a7,
@@ -298,11 +300,16 @@ observation unless marked. The full record is
   `．．`, not `..`, by `lsjson` and `lsf` — unchanged from v1.74.4, and a fidelity
   gap the adapter does not undo; no bucket with such keys has been listed
   (`EDGE_BUCKET=none`).
-- **HTTPS→HTTP redirects are refused** unless `--allow-https-downgrade` is set
-  [SRC `fs/fshttp/http.go:638`, `fs/config.go:151` @ 90b51bb9b], and the S3
-  client strips a wider set of secret headers on a cross-host redirect [SRC
-  `backend/s3/s3.go:1380` @ 90b51bb9b]. A listing whose `https://` endpoint
-  redirects to plaintext now fails rather than following it.
+- **HTTPS→HTTP redirects are refused, and for S3 the refusal has no
+  override.** The shared transport refuses a downgrade hop unless
+  `--allow-https-downgrade` is set [SRC `fs/fshttp/http.go:638`,
+  `fs/config.go:151` @ 90b51bb9b]. The S3 client also installs its own redirect
+  policy [SRC `backend/s3/s3.go:1354,1380` @ 90b51bb9b], which calls
+  `RefuseHTTPSDowngradeRedirectFn` with no flag check [SRC
+  `lib/rest/rest.go:297-305,323-327` @ 90b51bb9b] and strips a wider set of
+  secret headers on a cross-host redirect, so the transport flag cannot
+  re-enable a downgrade for S3. A listing whose `https://` endpoint redirects
+  to plaintext now fails; v1.74.4 followed it.
 - **The `--checkers` walk stops on cancellation**: each worker also selects on
   the context and exits with its error [SRC `fs/walk/walk.go:398-404` @
   90b51bb9b]. It changes nothing in a run that is not cancelled.
@@ -314,9 +321,13 @@ observation unless marked. The full record is
   index files and is not a listing product [SRC `fs/operations/index.go:329` @
   90b51bb9b].
 - **Not read**: the AWS SDK for Go v2 moved from `v1.41.5` to `v1.47.3`
-  (`service/s3` `v1.99.0` to `v1.114.3`) [SRC `go.mod:27,31` @ 90b51bb9b], and the
-  toolchain from Go 1.26.5 to 1.27.5. Request signing, XML decoding and the SDK
-  retryer live there; a paired observation on one 2,549-key prefix produced
+  (`service/s3` `v1.99.0` to `v1.114.3`, `smithy-go` `v1.24.3` to `v1.28.5`), `golang.org/x/net` from
+  `v0.55.0` to `v0.62.0`, `lanrat/extsort` from `v1.4.2` to `v1.5.0` [SRC
+  `go.mod:27,31,33,60,101` @ 90b51bb9b], and the toolchain from Go 1.26.5 to 1.27.5.
+  Request serialisation and signing, XML decoding, the SDK retryer and HTTP/2
+  live there, so "unchanged" on this page means rclone's own request
+  construction and pagination only. `extsort` is reached through `march`
+  (sync, copy, check), not through the `lsjson`/`lsf` paths. A paired observation on one 2,549-key prefix produced
   byte-identical output and the same request lines on both versions [OBS
   `../receipts/observations-v1.76.1/adapter-modes/observation.md`], which is not a
   reading of that code.

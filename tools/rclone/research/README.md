@@ -21,8 +21,10 @@ delta that moved the capsule to **v1.76.1** (`90b51bb9b`) on 2026-12-16.
 The v1.76.1 move kept the ledger and its claim IDs. Its source anchors were
 re-pointed at `90b51bb9b` after each cited range was matched line for line
 against `5bc93a2a7` (three ranges with an inserted or rewritten line were
-re-read); the `confirmed` claims still rest on the v1.74.4 receipts, and each
-says so. Behaviour that is new at v1.76.1 is described in
+re-read). Every receipt is a v1.74.4 run, so a `confirmed` claim is scoped to
+v1.74.4 in its own wording and cites `5bc93a2a7`; a mechanism the receipts traced
+that is stated of the current subject is `supported`, with the receipts kept as
+v1.74.4 evidence beside the v1.76.1 observations. Behaviour that is new at v1.76.1 is described in
 [`../docs/mechanism.md`](../docs/mechanism.md#what-changed-at-v1761) rather than
 added as claims, because every claim in this ledger must name a legacy origin in
 the sealed migration map, and none of these has one.
