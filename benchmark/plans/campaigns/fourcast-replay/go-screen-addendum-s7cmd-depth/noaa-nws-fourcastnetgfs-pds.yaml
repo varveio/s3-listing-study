@@ -23,9 +23,9 @@
 # as did the two assisted modes; the serial chains have no width knob and
 # s4cmd did not run. This is s7cmd's other documented discovery knob, explored
 # once. ps3's prefix count is already explored; rclone's walk has no discovery
-# depth; s3p's bisection and Swath's range engine have none (Swath's fixed
-# two-level structure probe, tuned on this bucket, is disclosed in
-# ../go-screen/README.md).
+# depth; s3p's bisection and Swath's range engine have none (Swath's cap of
+# two folder levels on a bounded range's structure probe, tuned on this bucket,
+# is disclosed in ../go-screen/README.md).
 #
 # Selection: the configuration sits in the prefix-discovery category. It moves
 # a knob off its documented default (depth), so in the preference order it

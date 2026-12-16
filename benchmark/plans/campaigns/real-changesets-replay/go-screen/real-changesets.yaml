@@ -13,7 +13,7 @@
 # drain one chain whatever their width or depth; ps3 discovers character
 # prefixes without a delimiter, so it can still divide this keyspace, and it
 # runs only prefix-count 500 because its 5000 arm is unresolved on FourCast
-# (receipts/fourcast-go-screen-20261216/).
+# (receipts/fourcast-go-screen-20261216/grading.json).
 #
 # Every cell is CONDITIONAL: it is dispatched only if the same configuration
 # passed rule 1 (after any permitted replacement) on every rung it entered
@@ -36,9 +36,21 @@
 # docs/instrument.md) and the timeout. On a flat namespace rclone's walk and
 # s7cmd drain one chain of about 13,869 pages, which at these deadlines is
 # 1,220 to 1,692 s before any client cost; the screen's 1,800 s would decide
-# those cells, so this rung uses the release's flat timeout, 5,400 s. The box, split and replay settings are the screen's:
-# n4-highcpu-8, subject 2 vCPU / 8 GiB, replay 4 vCPU / 4 GiB, on Spot, one
-# attempt per cell, unverified as a fit for this fixture.
+# those cells, so this rung uses the release's flat timeout, 5,400 s. The
+# box, split and replay settings are the screen's: n4-highcpu-8, subject
+# 2 vCPU / 8 GiB, replay 4 vCPU / 4 GiB, on Spot, one attempt per cell,
+# unverified as a fit for this fixture.
+#
+# PRECONDITION for dispatching any cell here: the independent latency
+# cross-check the methodology requires of a capture's deadlines
+# (docs/methodology.md, "Latency-treatment provenance, 2026-09-02"): a
+# same-bucket serial sample of about 100 unsigned 1,000-key pages over one
+# keep-alive connection from the runner's zone, whose p50 must be within about
+# 15 % of the 122 ms worker-page deadline. It does not exist for this fixture:
+# docs/instrument.md's serial-control table covers FourCast, NBM, NARA and
+# blockchain only. Until it is run and recorded, this rung's deadlines are
+# disclosed as unverified against a serial control, and the rung is not
+# dispatched.
 #
 # Staged count (rule 1): 13,868,442, the rows of the staged part (the bundle's
 # fixture.json and the audit's scan agree). The fixture holds no directory
