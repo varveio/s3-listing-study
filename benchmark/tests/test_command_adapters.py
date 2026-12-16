@@ -8,6 +8,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+from urllib.parse import quote
 
 import pytest
 
@@ -264,7 +265,8 @@ def _s3_fast_list(mode: str, prefix: str) -> tuple[str, ...]:
 
 
 def _s3kor(mode: str, prefix: str) -> tuple[str, ...]:
-    uri = f"s3://{BUCKET}" + (f"/{prefix}" if prefix else "")
+    # s3kor url.Parse-decodes its S3Uri, so the prefix travels percent-encoded.
+    uri = f"s3://{BUCKET}" + (f"/{quote(prefix, safe='/')}" if prefix else "")
     versions = ("--all-versions",) if mode == "list-versions" else ()
     return "ls", *versions, "--region", REGION, uri
 
@@ -687,6 +689,32 @@ def test_compatible_capsules_render_the_receipted_endpoint_mechanism(
         for index in range(len(argv) - len(argv_fragment) + 1)
     )
     assert adapter.build_env(request) == expected_env
+
+
+@pytest.mark.parametrize("mode", ["list", "list-versions"])
+@pytest.mark.parametrize(
+    ("prefix", "rendered"),
+    [
+        ("plain/prefix/", "plain/prefix/"),
+        ("a#b/", "a%23b/"),
+        ("a?b/", "a%3Fb/"),
+        ("a%2Fb/", "a%252Fb/"),
+        ("a%zz/", "a%25zz/"),
+        ("a b/ü/", "a%20b/%C3%BC/"),
+        ("/lead//x/", "/lead//x/"),
+    ],
+)
+def test_s3kor_spells_its_prefix_as_url_path_data(mode: str, prefix: str, rendered: str) -> None:
+    """s3kor `url.Parse`-decodes its S3Uri, so the prefix must arrive percent-encoded.
+
+    Observed on the v0.2.2 image against a local endpoint: literal `#` and `?` end
+    the path and list the parent, a literal `%2F` lists under `a/b/`, and a literal
+    `%zz` fails URL parsing; every encoded spelling lists exactly the prefix
+    (`tools/s3kor/receipts/observations-v0.2.2/prefix-spelling/`).
+    """
+    adapter = load_command_adapter(adapter_path("s3kor"))
+    request = CommandRequest(mode, BUCKET, REGION, prefix, tool="s3kor", signed=True)
+    assert adapter.compile(request)[-1] == f"s3://{BUCKET}/{rendered}"
 
 
 @pytest.mark.parametrize(
