@@ -43,6 +43,12 @@ facts under `tools/<tool>/build/`.
   qualifies submit, poll/status, report, and receipt export. The Go replay
   launch path, the current plan's staged-fixture path, recovery, content
   verification, and real-S3 remain `VERIFIED: no`.
+- `probe/` is the replay probe, the study's client-side known-answer check of
+  the replay instrument (Go, standard library only), and the recipe of its own
+  image: the pinned toolbox, unchanged, plus the probe binary. It is
+  instrument, not a subject, and is in no toolbox slice. What it measures and
+  what it cannot see are in
+  [`docs/instrument.md`](../docs/instrument.md#the-client-side-probe).
 - `src/benchmark/` is the importable package — the only part of this directory
   the toolbox image contains:
   - `build_image.py` validates recipe, artifact, executable, and adapter
@@ -63,6 +69,10 @@ facts under `tools/<tool>/build/`.
     including frozen requests and bound result/verification identities.
   - `replay_fixture.py` generates the small synthetic canary fixture outside the
     checkout and computes the content identity required by staged Parquet.
+  - `replay_probe.py` derives a probe plan from a fixture's key listing and
+    reads a probe summary against the served deadlines; `replay_probe_job.py`
+    builds the probe image, renders a probe job from one replay case's own job
+    and is that job's subject. Neither touches case identity or the ledger.
   - `fixture_bundle.py` reproducibly captures a public bucket with an immutable
     Swath image, writes sorted Parquet, derives s3-fast-list hints, measures
     content and prefix shape, scans physical raw-key order and part boundaries,
