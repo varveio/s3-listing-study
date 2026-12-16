@@ -1,0 +1,182 @@
+OBSERVATION, NOT A RUN RECEIPT.
+Version and help output of the local f36fe97 builder-stage build (../build.txt),
+captured 2026-12-16 by direct docker run; each block is verbatim stdout+stderr
+followed by the exit status.
+
+image: s3-fast-list-build:f36fe97 sha256:b0de44c9a67f0aa38158f108e459aaf871191e3b5671099fce2e6f605cdf7db5 amd64/linux
+
+== $ docker run --rm --entrypoint /usr/src/app/target/release/s3-fast-list s3-fast-list-build:f36fe97 --version
+s3-fast-list 1.1.0
+[exit 0]
+
+== $ docker run --rm --entrypoint /usr/src/app/target/release/s3-fast-list s3-fast-list-build:f36fe97 --help
+concurrently list Amazon S3 bucket
+
+Usage: s3-fast-list [OPTIONS] <COMMAND>
+
+Commands:
+  list  fast list and export results
+  diff  bi-dir fast list and diff results
+  help  Print this message or the help of the given subcommand(s)
+
+Options:
+  -p, --prefix <PREFIX>
+          prefix to start with [default: /]
+  -t, --threads <THREADS>
+          worker threads for runtime [default: 10]
+  -c, --concurrency <CONCURRENCY>
+          max concurrency tasks for list operation [default: 100]
+  -k, --ks-file <KS_FILE>
+          input key space hints file [default: {region}_{bucket}_ks_hints.input]
+  -f, --filter <FILTER>
+          object filter expresion
+  -l, --log
+          log to file [default: fastlist_{datetime}.log]
+      --endpoint-url <ENDPOINT>
+          custom S3 endpoint URL
+      --force-path-style
+          force path-style addressing (default when using --endpoint-url)
+      --no-sign-request
+          do not sign requests, access bucket anonymously (--region is recommended)
+      --output-log-file <OUTPUT_LOG_FILE>
+          log file path (implies --log) [default: fastlist_{datetime}.log]
+      --output-ks-file <OUTPUT_KS_FILE>
+          keyspace file output path [default: {region}_{bucket}_{datetime}.ks]
+      --output-parquet-file <OUTPUT_PARQUET_FILE>
+          parquet file output path [default: {region}_{bucket}_{datetime}.parquet]
+  -h, --help
+          Print help
+  -V, --version
+          Print version
+[exit 0]
+
+== $ docker run --rm --entrypoint /usr/src/app/target/release/s3-fast-list s3-fast-list-build:f36fe97 list --help
+fast list and export results
+
+Usage: s3-fast-list list [OPTIONS] --bucket <BUCKET>
+
+Options:
+      --region <REGION>
+          source aws region (optional, uses AWS SDK defaults if not provided)
+      --bucket <BUCKET>
+          source bucket to list
+  -p, --prefix <PREFIX>
+          prefix to start with [default: /]
+  -t, --threads <THREADS>
+          worker threads for runtime [default: 10]
+  -c, --concurrency <CONCURRENCY>
+          max concurrency tasks for list operation [default: 100]
+  -k, --ks-file <KS_FILE>
+          input key space hints file [default: {region}_{bucket}_ks_hints.input]
+  -f, --filter <FILTER>
+          object filter expresion
+  -l, --log
+          log to file [default: fastlist_{datetime}.log]
+      --endpoint-url <ENDPOINT>
+          custom S3 endpoint URL
+      --force-path-style
+          force path-style addressing (default when using --endpoint-url)
+      --no-sign-request
+          do not sign requests, access bucket anonymously (--region is recommended)
+      --output-log-file <OUTPUT_LOG_FILE>
+          log file path (implies --log) [default: fastlist_{datetime}.log]
+      --output-ks-file <OUTPUT_KS_FILE>
+          keyspace file output path [default: {region}_{bucket}_{datetime}.ks]
+      --output-parquet-file <OUTPUT_PARQUET_FILE>
+          parquet file output path [default: {region}_{bucket}_{datetime}.parquet]
+  -h, --help
+          Print help
+  -V, --version
+          Print version
+[exit 0]
+
+== $ docker run --rm --entrypoint /usr/src/app/target/release/s3-fast-list s3-fast-list-build:f36fe97 diff --help
+bi-dir fast list and diff results
+
+Usage: s3-fast-list diff [OPTIONS] --bucket <BUCKET> --target-bucket <TARGET_BUCKET>
+
+Options:
+      --region <REGION>
+          source aws region (optional, uses AWS SDK defaults if not provided)
+      --bucket <BUCKET>
+          source bucket to list
+  -p, --prefix <PREFIX>
+          prefix to start with [default: /]
+      --target-region <TARGET_REGION>
+          target aws region (optional, uses AWS SDK defaults if not provided)
+  -t, --threads <THREADS>
+          worker threads for runtime [default: 10]
+      --target-bucket <TARGET_BUCKET>
+          target bucket to list
+  -c, --concurrency <CONCURRENCY>
+          max concurrency tasks for list operation [default: 100]
+  -k, --ks-file <KS_FILE>
+          input key space hints file [default: {region}_{bucket}_ks_hints.input]
+  -f, --filter <FILTER>
+          object filter expresion
+  -l, --log
+          log to file [default: fastlist_{datetime}.log]
+      --endpoint-url <ENDPOINT>
+          custom S3 endpoint URL
+      --force-path-style
+          force path-style addressing (default when using --endpoint-url)
+      --no-sign-request
+          do not sign requests, access bucket anonymously (--region is recommended)
+      --output-log-file <OUTPUT_LOG_FILE>
+          log file path (implies --log) [default: fastlist_{datetime}.log]
+      --output-ks-file <OUTPUT_KS_FILE>
+          keyspace file output path [default: {region}_{bucket}_{datetime}.ks]
+      --output-parquet-file <OUTPUT_PARQUET_FILE>
+          parquet file output path [default: {region}_{bucket}_{datetime}.parquet]
+  -h, --help
+          Print help
+  -V, --version
+          Print version
+[exit 0]
+
+== $ docker run --rm --entrypoint /usr/src/app/target/release/ks-tool s3-fast-list-build:f36fe97 --version
+ks-tool 1.2.0
+[exit 0]
+
+== $ docker run --rm --entrypoint /usr/src/app/target/release/ks-tool s3-fast-list-build:f36fe97 --help
+Usage: ks-tool <COMMAND>
+
+Commands:
+  split      Read from local ks file, split to target number of prefix segments
+  inventory  Parse inventory manifest at S3, download inventory files and export to local ks file
+  help       Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+[exit 0]
+
+== $ docker run --rm --entrypoint /usr/src/app/target/release/ks-tool s3-fast-list-build:f36fe97 split --help
+Read from local ks file, split to target number of prefix segments
+
+Usage: ks-tool split --ks <KS> --count <COUNT> --output <OUTPUT>
+
+Options:
+  -k, --ks <KS>          ks input file
+  -c, --count <COUNT>    target count of prefix segments to split
+  -o, --output <OUTPUT>  output ks hints file
+                         expected file name convention: {region}_{bucket}_ks_hints.input
+  -h, --help             Print help
+  -V, --version          Print version
+[exit 0]
+
+== $ docker run --rm --entrypoint /usr/src/app/target/release/ks-tool s3-fast-list-build:f36fe97 inventory --help
+Parse inventory manifest at S3, download inventory files and export to local ks file
+
+Usage: ks-tool inventory [OPTIONS] --region <REGION> --manifest <MANIFEST>
+
+Options:
+  -r, --region <REGION>            region of S3 inventory
+  -m, --manifest <MANIFEST>        S3 URI of inventory manifest.json
+                                   - format S3://{bucket}/{dest_prefix}/{src_bucket}/{config_id}/{YYYY-MM-DDTHH-MMZ}/manifest.json
+  -k, --ks <KS>                    output ks input file [default: {region}_{bucket}.ks]
+  -c, --concurrency <CONCURRENCY>  max concurrency for download and process inventory files [default: 1]
+      --no-sign-request            do not sign requests, access inventory anonymously
+  -h, --help                       Print help
+  -V, --version                    Print version
+[exit 0]
