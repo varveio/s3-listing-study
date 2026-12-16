@@ -5,7 +5,7 @@ import hashlib
 import json
 import sqlite3
 from pathlib import Path
-from typing import TypedDict
+from typing import Any, TypedDict
 
 import duckdb
 import pytest
@@ -14,7 +14,7 @@ import benchmark.adapters as adapters
 import benchmark.campaign as campaign
 import benchmark.ledger as ledger
 import benchmark.verify as verify
-from benchmark.contract import EXIT_INCOMPLETE_GROUP, sha256_of
+from benchmark.contract import EXIT_FAILED_WORKER, EXIT_INCOMPLETE_GROUP, sha256_of
 
 COMMAND_PY = """
 from benchmark.runtime.command_adapter import Executable, Mode
@@ -600,19 +600,73 @@ def test_provider_success_does_not_hide_a_failed_rate_subject(tmp_path: Path) ->
     }
 
 
-@pytest.mark.parametrize("malformation", ("wrong-binding", "missing-capture"))
+@pytest.mark.parametrize("malformation", ("wrong-binding", "missing-capture", "uncounted"))
 def test_rate_success_requires_fully_bound_evidence(tmp_path: Path, malformation: str) -> None:
     con = fixture_ledger(tmp_path)
     attempt = record(con, tmp_path, tool="alpha", digest="aaaa", statistic="rate")
     if malformation == "wrong-binding":
         write_evidence(attempt, tool="wrong")
-    else:
+    elif malformation == "missing-capture":
         write_evidence(attempt, stderr=None)
+    else:
+        write_evidence(attempt, row_count=None, row_count_error="count_rows failed")
     root = adapter_root(tmp_path, "alpha")
 
     _code, report = verify.verify_group(con, "g1", adapter_root=root, write_record=False)
 
     assert report["buckets"][0]["rates"][0]["successes"] == 0
+
+
+# Every marker shape the semantic checker accepts for a subject that reached the
+# worker, with what a rate success said before the shared worker rule (`before`)
+# and after it. The only change is a count recorded beside a count error, which
+# measure.py never writes with worker exit 0 and which is no success.
+RATE_TRUTH_TABLE = [
+    pytest.param("measurement", {}, True, True, id="clean"),
+    pytest.param("measurement", {"worker_exit_code": 1}, False, False, id="worker-nonzero"),
+    pytest.param(
+        "measurement",
+        {"worker_exit_code": 11, "row_count": None, "row_count_error": "x"},
+        False,
+        False,
+        id="count-refused",
+    ),
+    pytest.param(
+        "measurement", {"row_count_error": "x"}, True, False, id="count-beside-count-error"
+    ),
+    pytest.param(
+        "measurement",
+        {"worker_exit_code": 12, "row_count": None, "product_error": "x"},
+        False,
+        False,
+        id="product-refused",
+    ),
+    pytest.param(
+        "measurement",
+        {"row_count": None, "product_error": "x"},
+        False,
+        False,
+        id="product-error-beside-zero-worker-exit",
+    ),
+    pytest.param(
+        "measurement", {"exit_code": 1, "row_count": None}, False, False, id="failed-subject"
+    ),
+    pytest.param("preparation", {"row_count": None}, False, False, id="uncounted-preparation"),
+]
+
+
+@pytest.mark.parametrize(("purpose", "overrides", "before", "after"), RATE_TRUTH_TABLE)
+def test_rate_success_truth_table(
+    tmp_path: Path, purpose: str, overrides: dict[str, Any], before: bool, after: bool
+) -> None:
+    con = fixture_ledger(tmp_path)
+    attempt = record(con, tmp_path, tool="alpha", digest="aaaa", statistic="rate", purpose=purpose)
+    prefix = write_evidence(attempt, **overrides)
+    result = json.loads((prefix / "result.json").read_text())
+    assert verify.result_semantic_errors(result, purpose=purpose) == []
+    subject = verify.Subject.from_row(ledger.attempt_rows(con)[0])
+    assert verify.rate_subject_succeeded(subject) is after
+    assert before == after or overrides == {"row_count_error": "x"}
 
 
 def test_a_mode_is_only_compared_within_its_product_and_field_set(tmp_path: Path) -> None:
@@ -746,6 +800,101 @@ def test_a_zero_exit_subject_is_still_refused_on_dirty_evidence(
         result["execution"] = execution
     assert verify.check_failed_subject(result) is not None
     assert verify.check_failed_subject({**result, "execution": CLEAN_EXECUTION}) is None
+
+
+# Each a worker record a subject that exited 0 can still leave behind. The
+# product is on disk and normalizes cleanly in every one, so nothing but the
+# worker record stands between it and a comparison.
+UNCLEAN_WORKER_RECORDS = [
+    pytest.param({"worker_exit_code": None}, id="worker-exit-missing"),
+    pytest.param({"worker_exit_code": False}, id="worker-exit-not-an-integer"),
+    pytest.param({"worker_exit_code": 1}, id="worker-exit-nonzero"),
+    pytest.param(
+        {"worker_exit_code": 11, "row_count": None, "row_count_error": "count_rows failed"},
+        id="count-refused",
+    ),
+    pytest.param(
+        {"row_count": None, "row_count_error": "count_rows failed"},
+        id="count-error-beside-a-zero-worker-exit",
+    ),
+    pytest.param(
+        {"worker_exit_code": 12, "row_count": None, "product_error": "not written"},
+        id="product-refused",
+    ),
+    pytest.param({"row_count": None}, id="counted-mode-without-a-count"),
+    pytest.param({"row_count": True}, id="count-not-an-integer"),
+]
+
+
+@pytest.mark.parametrize("overrides", UNCLEAN_WORKER_RECORDS)
+def test_a_clean_subject_is_refused_on_an_unclean_worker_record(
+    tmp_path: Path, overrides: dict[str, Any]
+) -> None:
+    con = fixture_ledger(tmp_path)
+    attempt = record(con, tmp_path, tool="alpha", digest="aaaa")
+    prefix = write_evidence(attempt, **overrides)
+    result = json.loads((prefix / "result.json").read_text())
+    assert verify.check_failed_subject(result) is None
+    assert verify.check_worker_record(result, purpose="measurement") is not None
+
+    subject = verify.Subject.from_row(ledger.attempt_rows(con)[0])
+    ready, gap = verify.prepare_subject(
+        subject, adapter_root=adapter_root(tmp_path, "alpha"), work_dir=tmp_path / "work"
+    )
+    assert ready is None
+    assert gap is not None
+    assert (gap["reason"], gap["exit_code"]) == ("failed-worker", EXIT_FAILED_WORKER)
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        pytest.param({"worker_exit_code": 0}, id="worker-exit-alone"),
+        pytest.param(
+            {"worker_exit_code": 0, "exit_code": 0, "row_count": None}, id="no-timeout-record"
+        ),
+        pytest.param(
+            {"worker_exit_code": 0, "exit_code": None, "timed_out": False}, id="no-subject-exit"
+        ),
+        pytest.param(
+            {"worker_exit_code": 0, "exit_code": True, "timed_out": False}, id="boolean-exit"
+        ),
+    ],
+)
+def test_a_marker_cannot_waive_its_count_by_omitting_subject_fields(
+    marker: dict[str, object],
+) -> None:
+    assert verify.check_worker_record(marker, purpose="measurement") is not None
+
+
+@pytest.mark.parametrize(
+    ("purpose", "overrides"),
+    [
+        pytest.param("measurement", {}, id="counted"),
+        pytest.param("preparation", {"row_count": None}, id="preparation-is-never-counted"),
+        pytest.param(
+            "measurement", {"exit_code": 1, "row_count": None}, id="failed-subject-is-not-counted"
+        ),
+        pytest.param(
+            "measurement", {"timed_out": True, "row_count": None}, id="timeout-is-not-counted"
+        ),
+    ],
+)
+def test_a_clean_worker_owes_a_count_only_where_it_counted(
+    tmp_path: Path, purpose: str, overrides: dict[str, Any]
+) -> None:
+    con = fixture_ledger(tmp_path)
+    attempt = record(con, tmp_path, tool="alpha", digest="aaaa", purpose=purpose)
+    prefix = write_evidence(attempt, **overrides)
+    result = json.loads((prefix / "result.json").read_text())
+    assert verify.check_worker_record(result, purpose=purpose) is None
+    if verify.check_failed_subject(result) is not None:
+        return  # refused as a failed subject before the worker record is read
+    subject = verify.Subject.from_row(ledger.attempt_rows(con)[0])
+    ready, gap = verify.prepare_subject(
+        subject, adapter_root=adapter_root(tmp_path, "alpha"), work_dir=tmp_path / "work"
+    )
+    assert (ready is not None, gap) == (True, None)
 
 
 def test_artifact_hashes_bind_stream_and_native_bytes(tmp_path: Path) -> None:

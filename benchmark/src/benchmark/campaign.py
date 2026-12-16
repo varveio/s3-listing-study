@@ -1752,7 +1752,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     local_close.add_argument(
         "--settle-complete",
         action="store_true",
-        help="record RUNNING rows whose result.json exists as SUCCEEDED from that evidence",
+        help=(
+            "settle RUNNING rows whose result.json exists from that evidence: SUCCEEDED "
+            "where it records a clean worker, FAILED where it does not"
+        ),
     )
     local_close.set_defaults(func=cmd_local_close)
 

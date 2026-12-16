@@ -16,8 +16,8 @@ from pathlib import Path
 from types import MappingProxyType
 
 # verify.py's refusal ladder: a distinct code per reason a comparison did not
-# reach a verdict, never folded into FAIL. Codes 0-8 are per comparison; 9 is the
-# group rung, for a ledger group that never reached one.
+# reach a verdict, never folded into FAIL. Codes 0-8 and 10 are per comparison; 9
+# is the group rung, for a ledger group that never reached one.
 EXIT_PASS = 0
 EXIT_FAIL = 1
 EXIT_DRIFT = 2
@@ -28,6 +28,7 @@ EXIT_NORMALIZE_FAILED = 6
 EXIT_FAILED_SUBJECT = 7
 EXIT_MALFORMED_INPUT = 8
 EXIT_INCOMPLETE_GROUP = 9
+EXIT_FAILED_WORKER = 10
 
 VERDICT_EXIT_CODES = {"PASS": EXIT_PASS, "DRIFT": EXIT_DRIFT, "FAIL": EXIT_FAIL}
 

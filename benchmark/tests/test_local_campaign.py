@@ -209,13 +209,59 @@ def test_local_close_refuses_batch_and_preserves_terminal_docker_rows(
     con.close()
 
 
+CLEAN_WORKER: dict[str, object] = {
+    "exit_code": 0,
+    "timed_out": False,
+    "worker_exit_code": 0,
+    "row_count": 3,
+    "row_count_error": None,
+    "product_error": None,
+}
+
+
+@pytest.mark.parametrize(
+    ("marker", "settled", "detail"),
+    [
+        pytest.param(CLEAN_WORKER, "SUCCEEDED", "Docker exit unknown", id="clean-worker"),
+        pytest.param(
+            {**CLEAN_WORKER, "exit_code": 1, "row_count": None},
+            "SUCCEEDED",
+            "Docker exit unknown",
+            id="failed-subject-clean-worker",
+        ),
+        pytest.param(
+            {**CLEAN_WORKER, "worker_exit_code": 11, "row_count": None, "row_count_error": "x"},
+            "FAILED",
+            "worker exited 11",
+            id="uncounted-product",
+        ),
+        pytest.param({}, "FAILED", "worker exit code is missing", id="no-worker-record"),
+        pytest.param(
+            {"worker_exit_code": 0},
+            "FAILED",
+            "subject exit code is missing",
+            id="worker-exit-alone",
+        ),
+        pytest.param(
+            {"worker_exit_code": 0, "exit_code": 0, "row_count": None},
+            "FAILED",
+            "subject timeout is missing",
+            id="no-timeout-record",
+        ),
+        pytest.param("[" * 100_000, "FAILED", "unreadable", id="too-deep-to-decode"),
+    ],
+)
 def test_local_close_refuses_to_fail_a_running_row_with_complete_evidence(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    marker: dict[str, object] | str,
+    settled: str,
+    detail: str,
 ) -> None:
     state = tmp_path / "campaign.db"
     result = tmp_path / "results" / "attempt"
     result.mkdir(parents=True)
-    (result / "result.json").write_text("{}")
+    (result / "result.json").write_text(marker if isinstance(marker, str) else json.dumps(marker))
     con = ledger.open_ledger(str(state), suite=SUITE)
     attempt = _journal_attempt(
         con,
@@ -255,6 +301,8 @@ def test_local_close_refuses_to_fail_a_running_row_with_complete_evidence(
     )
     con = ledger.open_ledger(str(state), readonly=True)
     row = ledger.attempt_rows(con, group_id="docker-group")[0]
-    assert row["state"] == "SUCCEEDED"
-    assert "Docker exit unknown" in row["state_detail"]
+    # The marker is the only witness to the lost exit, so it settles the row the
+    # way the live session would have: SUCCEEDED only for a clean worker.
+    assert row["state"] == settled
+    assert detail in row["state_detail"]
     con.close()
