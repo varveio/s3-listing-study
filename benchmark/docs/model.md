@@ -201,8 +201,10 @@ The vocabulary above assumes a failed attempt is a hole: `FAILED` is an owed
 retry, `ACCEPTED` is an absent measurement, and `verify` reads either as a
 missing subject. For one class of case that is exactly backwards.
 
-s3kor's listing path spawns its printer goroutine before binding the channel it
-reads, so a run either succeeds, hangs, or panics. The useful result is not one
+s3kor v0.0.37's listing path spawned its printer goroutine before binding the
+channel it read, so a run could succeed, hang, or panic (v0.2.2 binds the
+channel first; see the s3kor capsule's `ls-concurrency-race-source`). For such a
+subject the useful result is not one
 timing — it is **a rate over twenty attempts of one identical case**, and the
 hangs are the finding. The same inversion applies to a diagnostic that
 successfully reproduces its own failure: s4cmd exiting 124 at a 300-second

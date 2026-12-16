@@ -1,0 +1,12 @@
+[list]
+exit=0
+wall_s=6.03
+normalizer_exit=0
+normalized_rows=2549
+distinct_keys=2549
+keys_outside_prefix=0
+keyset_sha256=e71289eb3c4e0dc0f4d4f163e2b22414d0a93d5876fe5e11535490e5fd50dc54
+normalized_sha256=eec47133e18f0bfb345483105213566c0b4c9fa98a80083345ad2fc2d2872607
+listing.parquet=7c6167d9000c2b9097d0fb4c65384bf6fb3c88087235dac903f981346617251b (69579 bytes)
+keyspace.ks=1df0898a3a42cbe1ebcd7ee905641f84cfb952f64ae1e9e6236ab4d04171cac6 (427 bytes)
+stdout_bytes=0

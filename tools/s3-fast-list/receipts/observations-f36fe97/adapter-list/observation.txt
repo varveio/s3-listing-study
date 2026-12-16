@@ -1,0 +1,49 @@
+OBSERVATION, NOT A RUN RECEIPT.
+One unsigned listing through the adapter's `list` argv on a local f36fe97
+build, 2026-12-16, on the study maintainer's amd64 Linux development VM. No
+attempt record, no harness, no verifier verdict, no reference manifest.
+
+Image: s3-fast-list-build:f36fe97, manifest list
+sha256:b0de44c9a67f0aa38158f108e459aaf871191e3b5671099fce2e6f605cdf7db5
+(the builder stage recorded in ../build.txt). The binary was run from the
+build directory, /usr/src/app/target/release/s3-fast-list, not from the
+toolbox's /usr/bin path; no credentials or AWS environment were passed to
+the container.
+
+Target: s3://noaa-normals-pds/normals-hourly/ (us-east-1), anonymous.
+
+Argv: compiled by tools/s3-fast-list/adapter/command.py on this branch from
+CommandRequest(mode="list", bucket="noaa-normals-pds", region="us-east-1",
+prefix="normals-hourly/", signed=False, sink_dir="/out"); verbatim in
+argv.json. Element zero was mapped from /usr/bin/s3-fast-list to the build
+path above. Executed as:
+
+  docker run --rm -v <host sink dir>:/out \
+    --entrypoint /usr/src/app/target/release/s3-fast-list \
+    s3-fast-list-build:f36fe97 \
+    --no-sign-request --output-parquet-file /out/listing.parquet \
+    --output-ks-file /out/keyspace.ks --prefix normals-hourly/ \
+    list --region us-east-1 --bucket noaa-normals-pds
+
+Result: exit 0, 6.03 s wall clock measured around `docker run` (container
+start included; not a timing result). The tool's stderr is in stderr.txt;
+stdout was empty. The tool wrote listing.parquet and keyspace.ks into the
+sink.
+
+Normalization:
+
+  uv run python tools/s3-fast-list/adapter/normalize.py list < listing.parquet
+
+exit 0; 2,549 rows, 2,549 distinct keys, every key under normals-hourly/.
+Digests are in payload.hashes. Key-set digest recipe: sha256 of the distinct
+keys sorted under LC_ALL=C, joined by LF with a trailing LF.
+
+What this does and does not show. The row count equals the 2,549 the
+groundwork receipt recorded for the same prefix on the fork build
+(../../smoke/list/hourly/), and the key-set digest equals the one recorded for
+the same prefix by Swath's 2026-09-03 adapter observation
+(tools/swath/receipts/observations-v0.3.2/adapter-modes/payload.hashes). Agreement
+across runs and tools cannot detect a key every run omits or substitutes the
+same way, so this is not a completeness check. The LastModified values on
+2026-12-16 are from 2026-12-03, so the objects under the prefix were
+rewritten after the groundwork snapshot; only keys were compared.

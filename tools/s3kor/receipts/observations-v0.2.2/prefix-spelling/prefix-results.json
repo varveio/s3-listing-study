@@ -1,0 +1,240 @@
+[
+ {
+  "prefix": "a#b/",
+  "spelling": "literal",
+  "uri": "s3://s3kor-prefix/a#b/",
+  "exit": 0,
+  "keys": [
+   "a",
+   "a b/1",
+   "a b/2",
+   "a#b/1",
+   "a#b/2",
+   "a%2Fb/1",
+   "a%2Fb/2",
+   "a%zz/1",
+   "a%zz/2",
+   "a+b/1",
+   "a+b/2",
+   "a/decoy",
+   "a;b/1",
+   "a;b/2",
+   "a?b/1",
+   "a?b/2"
+  ],
+  "keys_are_the_prefix_set": false,
+  "stderr": "N on region [us-east-1]\n"
+ },
+ {
+  "prefix": "a#b/",
+  "spelling": "encoded",
+  "uri": "s3://s3kor-prefix/a%23b/",
+  "exit": 0,
+  "keys": [
+   "a#b/1",
+   "a#b/2"
+  ],
+  "keys_are_the_prefix_set": true,
+  "stderr": "N on region [us-east-1]\n"
+ },
+ {
+  "prefix": "a?b/",
+  "spelling": "literal",
+  "uri": "s3://s3kor-prefix/a?b/",
+  "exit": 0,
+  "keys": [
+   "a",
+   "a b/1",
+   "a b/2",
+   "a#b/1",
+   "a#b/2",
+   "a%2Fb/1",
+   "a%2Fb/2",
+   "a%zz/1",
+   "a%zz/2",
+   "a+b/1",
+   "a+b/2",
+   "a/decoy",
+   "a;b/1",
+   "a;b/2",
+   "a?b/1",
+   "a?b/2"
+  ],
+  "keys_are_the_prefix_set": false,
+  "stderr": "N on region [us-east-1]\n"
+ },
+ {
+  "prefix": "a?b/",
+  "spelling": "encoded",
+  "uri": "s3://s3kor-prefix/a%3Fb/",
+  "exit": 0,
+  "keys": [
+   "a?b/1",
+   "a?b/2"
+  ],
+  "keys_are_the_prefix_set": true,
+  "stderr": "N on region [us-east-1]\n"
+ },
+ {
+  "prefix": "a%2Fb/",
+  "spelling": "literal",
+  "uri": "s3://s3kor-prefix/a%2Fb/",
+  "exit": 0,
+  "keys": [],
+  "keys_are_the_prefix_set": false,
+  "stderr": "N on region [us-east-1]\n"
+ },
+ {
+  "prefix": "a%2Fb/",
+  "spelling": "encoded",
+  "uri": "s3://s3kor-prefix/a%252Fb/",
+  "exit": 0,
+  "keys": [
+   "a%2Fb/1",
+   "a%2Fb/2"
+  ],
+  "keys_are_the_prefix_set": true,
+  "stderr": "N on region [us-east-1]\n"
+ },
+ {
+  "prefix": "a%zz/",
+  "spelling": "literal",
+  "uri": "s3://s3kor-prefix/a%zz/",
+  "exit": 2,
+  "keys": [],
+  "keys_are_the_prefix_set": false,
+  "stderr": "N on region [us-east-1]\ns3kor: error: parse \"s3://s3kor-prefix/a%zz/\": invalid URL escape \"%zz\"\n"
+ },
+ {
+  "prefix": "a%zz/",
+  "spelling": "encoded",
+  "uri": "s3://s3kor-prefix/a%25zz/",
+  "exit": 0,
+  "keys": [
+   "a%zz/1",
+   "a%zz/2"
+  ],
+  "keys_are_the_prefix_set": true,
+  "stderr": "N on region [us-east-1]\n"
+ },
+ {
+  "prefix": "a b/",
+  "spelling": "literal",
+  "uri": "s3://s3kor-prefix/a b/",
+  "exit": 0,
+  "keys": [
+   "a b/1",
+   "a b/2"
+  ],
+  "keys_are_the_prefix_set": true,
+  "stderr": "N on region [us-east-1]\n"
+ },
+ {
+  "prefix": "a b/",
+  "spelling": "encoded",
+  "uri": "s3://s3kor-prefix/a%20b/",
+  "exit": 0,
+  "keys": [
+   "a b/1",
+   "a b/2"
+  ],
+  "keys_are_the_prefix_set": true,
+  "stderr": "N on region [us-east-1]\n"
+ },
+ {
+  "prefix": "ü/",
+  "spelling": "literal",
+  "uri": "s3://s3kor-prefix/ü/",
+  "exit": 0,
+  "keys": [
+   "ü/1",
+   "ü/2"
+  ],
+  "keys_are_the_prefix_set": true,
+  "stderr": "N on region [us-east-1]\n"
+ },
+ {
+  "prefix": "ü/",
+  "spelling": "encoded",
+  "uri": "s3://s3kor-prefix/%C3%BC/",
+  "exit": 0,
+  "keys": [
+   "ü/1",
+   "ü/2"
+  ],
+  "keys_are_the_prefix_set": true,
+  "stderr": "N on region [us-east-1]\n"
+ },
+ {
+  "prefix": "a+b/",
+  "spelling": "literal",
+  "uri": "s3://s3kor-prefix/a+b/",
+  "exit": 0,
+  "keys": [
+   "a+b/1",
+   "a+b/2"
+  ],
+  "keys_are_the_prefix_set": true,
+  "stderr": "N on region [us-east-1]\n"
+ },
+ {
+  "prefix": "a+b/",
+  "spelling": "encoded",
+  "uri": "s3://s3kor-prefix/a%2Bb/",
+  "exit": 0,
+  "keys": [
+   "a+b/1",
+   "a+b/2"
+  ],
+  "keys_are_the_prefix_set": true,
+  "stderr": "N on region [us-east-1]\n"
+ },
+ {
+  "prefix": "a;b/",
+  "spelling": "literal",
+  "uri": "s3://s3kor-prefix/a;b/",
+  "exit": 0,
+  "keys": [
+   "a;b/1",
+   "a;b/2"
+  ],
+  "keys_are_the_prefix_set": true,
+  "stderr": "N on region [us-east-1]\n"
+ },
+ {
+  "prefix": "a;b/",
+  "spelling": "encoded",
+  "uri": "s3://s3kor-prefix/a%3Bb/",
+  "exit": 0,
+  "keys": [
+   "a;b/1",
+   "a;b/2"
+  ],
+  "keys_are_the_prefix_set": true,
+  "stderr": "N on region [us-east-1]\n"
+ },
+ {
+  "prefix": "/lead/",
+  "spelling": "literal",
+  "uri": "s3://s3kor-prefix//lead/",
+  "exit": 0,
+  "keys": [
+   "/lead/1",
+   "/lead/2"
+  ],
+  "keys_are_the_prefix_set": true,
+  "stderr": "N on region [us-east-1]\n"
+ },
+ {
+  "prefix": "/lead/",
+  "spelling": "encoded",
+  "uri": "s3://s3kor-prefix//lead/",
+  "exit": 0,
+  "keys": [
+   "/lead/1",
+   "/lead/2"
+  ],
+  "keys_are_the_prefix_set": true,
+  "stderr": "N on region [us-east-1]\n"
+ }
+]

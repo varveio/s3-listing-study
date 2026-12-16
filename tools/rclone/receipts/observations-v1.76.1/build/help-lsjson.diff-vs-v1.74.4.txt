@@ -1,0 +1,7 @@
+101a102,105
+> On the bucket-based remotes (e.g. s3, gcs, b2) a directory is a key prefix
+> rather than an object, so a listing without `-R` shows each prefix as one
+> directory entry and not the objects stored under it.
+> 
+133a138
+>       --files-from0 stringArray             Read list of source-file names from file using NUL as separator (use - to read from stdin)
