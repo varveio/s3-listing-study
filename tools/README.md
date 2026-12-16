@@ -84,7 +84,7 @@ These tools have source research and an onboarding checklist but no runnable cap
 
 | candidate | pinned source | what it is | entry |
 | --- | --- | --- | --- |
-| disky | `Open-Athena/disky` branch `cloud` @ `1e0b516a5` (no release) | `disk-tree bulk-list -a`: adaptive range splitting with a `HeadObject` per range start; Parquet output | [`disky/`](disky/) |
+| disky | `Open-Athena/disky` branch `cloud` @ `1e0b516a5` (no release) | `disk-tree bulk-list -a`: adaptive range splitting with a `HeadObject` on each non-empty range start; Parquet output | [`disky/`](disky/) |
 
 ### Not run, kept for context
 
