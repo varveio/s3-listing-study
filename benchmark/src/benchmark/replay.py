@@ -35,6 +35,13 @@ GO_MAX_CONCURRENT_REQUESTS = 1 << 30
 GO_MAX_RESPONSE_BYTES = 64 * 1024 * 1024
 GO_DEFAULT_RESPONSE_BUFFER_BUDGET = 256 * 1024 * 1024
 _INT64_MAX = (1 << 63) - 1
+# The listing index's retained-bytes budget when a case leaves it to the server
+# (`--list-index-max-bytes` default, swath v0.6.0 serve --help).
+GO_DEFAULT_LIST_INDEX_MAX_BYTES = 64 * 1024 * 1024
+# Each scrape states its sample time (wall clock) and uptime (monotonic since
+# start); their difference is the process start. Scrapes of one process agree on
+# it to within rounding and wall-clock adjustment.
+GO_START_TOLERANCE_MS = 1000
 # The Go replay images this harness launches, by image-index digest, with the
 # release each one is. Stating `server_implementation: go` is a claim about the
 # image; this table is what backs it. A new server release is one reviewed line.
@@ -344,9 +351,10 @@ def counter_value(observation: object, name: str) -> float | None:
     return matches[0] if len(matches) == 1 else None
 
 
-def _meter(
+def _meter_matches(
     observation: object, name: str, kind: str, tags: Mapping[str, str]
-) -> Mapping[str, object] | None:
+) -> list[Mapping[str, object]] | None:
+    """Every meter of this identity in one observation; ``None`` if the observation is malformed."""
     if not isinstance(observation, Mapping):
         return None
     metrics = observation.get("metrics")
@@ -355,7 +363,7 @@ def _meter(
     meters = metrics.get("meters")
     if not isinstance(meters, Sequence) or isinstance(meters, str | bytes):
         return None
-    matches = [
+    return [
         meter
         for meter in meters
         if isinstance(meter, Mapping)
@@ -363,7 +371,13 @@ def _meter(
         and meter.get("type") == kind
         and meter.get("tags") == tags
     ]
-    return matches[0] if len(matches) == 1 else None
+
+
+def _meter(
+    observation: object, name: str, kind: str, tags: Mapping[str, str]
+) -> Mapping[str, object] | None:
+    matches = _meter_matches(observation, name, kind, tags)
+    return matches[0] if matches is not None and len(matches) == 1 else None
 
 
 def _finite_nonnegative(value: object) -> float | None:
@@ -389,10 +403,15 @@ def _meter_delta(
 ) -> float | None:
     values: list[float] = []
     for observation in (before, after):
-        meter = _meter(observation, name, kind, tags)
-        if meter is None and absent_is_zero:
+        matches = _meter_matches(observation, name, kind, tags)
+        if matches is None or len(matches) > 1:
+            # A malformed observation or a duplicated meter is not evidence of
+            # zero; only a meter the server legitimately omits may be absent.
+            return None
+        if not matches and absent_is_zero:
             values.append(0.0)
             continue
+        meter = matches[0] if matches else None
         value = _finite_nonnegative(meter.get(field) if meter is not None else None)
         if value is None:
             return None
@@ -407,9 +426,16 @@ def served_deadline_ns(base_ms: int, scale: float) -> int:
     Both servers divide every injected delay by ``--latency-scale`` (Go v0.6.0
     ``internal/replay/latency/latency.go`` ``divide``; Java v0.3.x
     ``ServeOptions --latency-scale``), and Go truncates toward zero when it
-    converts the quotient to a duration.
+    converts the quotient to a duration. Go saturates a quotient past the int64
+    range at about 292 years; such a treatment is refused here rather than
+    graded against a deadline no run can meet.
     """
-    return int(base_ms * 1_000_000 / scale)
+    quotient = base_ms * 1_000_000 / scale
+    if not math.isfinite(quotient) or quotient >= float(1 << 63):
+        raise ReplayError(
+            f"a {base_ms} ms deadline at scale {scale} saturates the server's duration range"
+        )
+    return int(quotient)
 
 
 def require_approved_go_image(image_uri: str) -> None:
@@ -429,18 +455,44 @@ def _go_payload(observation: object) -> Mapping[str, object] | None:
     return metrics if isinstance(metrics, Mapping) else None
 
 
+def _go_observations(evidence: Mapping[str, object]) -> tuple[list[tuple[str, object]], list[str]]:
+    """Every retained scrape in server order: before, each interval sample, after."""
+    errors: list[str] = []
+    samples = evidence.get("samples", [])
+    if not isinstance(samples, list):
+        errors.append("replay interval samples is not a list")
+        samples = []
+    observations: list[tuple[str, object]] = [("before", evidence.get("before"))]
+    observations.extend((f"sample {index}", sample) for index, sample in enumerate(samples))
+    observations.append(("after", evidence.get("after")))
+    return observations, errors
+
+
+def _nonnegative_int(value: object) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value
+
+
 def go_serving_errors(
     config: ReplayConfig, evidence: object, *, bucket: str | None = None
 ) -> list[str]:
     """Where the Go server's own account of what it served contradicts the case.
 
     The schema-2 ``/metrics`` payload states the server's serving configuration
-    (swath v0.6.0 ``internal/replay/server/endpoint.go`` ``Snapshot``). Each of
-    the ``before``/``after`` scrapes must state this case's serving mode,
-    injection, request ceiling and response budget (and bucket, when the caller
-    knows it), and both must come from one server process over one fixture. A
-    contradiction the list-index meters prove is included. A missing scrape is
-    not reported here; the counter checks already refuse it. Empty for Java.
+    (swath v0.6.0 ``internal/replay/server/endpoint.go`` ``Snapshot``). Every
+    retained scrape (before, each interval sample, after) must be that payload
+    and state this case's serving mode, injection, request ceiling, response
+    budget and response cap (and bucket, when the caller knows it); all must
+    name one fixture identity and one process start. A scrape that is missing,
+    malformed or contradictory is an error, and so is any contradiction the
+    list-index meters prove. Empty for Java.
+
+    Restart detection rests on the start time each scrape implies (sample time
+    minus uptime): it cannot see a restart whose new start falls within
+    ``GO_START_TOLERANCE_MS`` of the old one, or a wall-clock step of that size
+    that hides one. Counters reset by a restart are caught separately, as
+    non-monotonic.
     """
     if not config.backend.is_go or not isinstance(evidence, Mapping):
         return []
@@ -450,19 +502,23 @@ def go_serving_errors(
         "latency_injection": "off" if config.backend.latency_deadlines_ms is None else "shape",
         "max_concurrent_requests": allocation.replay_max_concurrent_requests,
         "response_buffer_budget": GO_DEFAULT_RESPONSE_BUFFER_BUDGET if budget is None else budget,
+        "max_response_bytes": GO_MAX_RESPONSE_BYTES,
         "protocols": ["s3"],
     }
     if bucket is not None:
         expected["bucket"] = bucket
-    errors: list[str] = []
-    identities: list[object] = []
-    uptimes: list[object] = []
-    for phase in ("before", "after"):
-        payload = _go_payload(evidence.get(phase))
-        if payload is None:
-            continue
-        serving = payload.get("serving")
-        if payload.get("schema_version") != 2 or not isinstance(serving, Mapping):
+    observations, errors = _go_observations(evidence)
+    identities: set[object] = set()
+    starts: list[int] = []
+    previous_uptime = -1
+    for phase, observation in observations:
+        payload = _go_payload(observation)
+        serving = payload.get("serving") if payload is not None else None
+        if (
+            payload is None
+            or payload.get("schema_version") != 2
+            or not isinstance(serving, Mapping)
+        ):
             errors.append(f"{phase} scrape is not the Go server's schema-2 metrics payload")
             continue
         if payload.get("serving_mode") != "SORTED":
@@ -471,26 +527,48 @@ def go_serving_errors(
             if serving.get(field) != value:
                 stated = serving.get(field)
                 errors.append(f"{phase} scrape states {field}={stated!r}, the case asked {value!r}")
-        identities.append(serving.get("fixture_identity"))
-        uptimes.append(payload.get("uptime_ms"))
-    if len(identities) == 2:
-        if not all(isinstance(value, str) and value for value in identities):
-            errors.append("a scrape states no fixture identity")
-        elif identities[0] != identities[1]:
-            errors.append("the fixture identity changed between the before and after scrapes")
-        before_up, after_up = uptimes
-        if (
-            not isinstance(before_up, int)
-            or not isinstance(after_up, int)
-            or isinstance(before_up, bool)
-            or isinstance(after_up, bool)
-            or after_up < before_up
-        ):
-            errors.append("the server's uptime does not continue from before to after")
+        identity = serving.get("fixture_identity")
+        if not isinstance(identity, str) or not identity:
+            errors.append(f"{phase} scrape states no fixture identity")
+        identities.add(identity)
+        uptime = _nonnegative_int(payload.get("uptime_ms"))
+        sampled = _nonnegative_int(payload.get("sampled_at_epoch_ms"))
+        if uptime is None or sampled is None or sampled == 0 or uptime > sampled:
+            errors.append(f"{phase} scrape has no valid uptime_ms and sampled_at_epoch_ms")
+            continue
+        if uptime < previous_uptime:
+            errors.append(f"{phase} scrape's uptime runs backwards")
+        previous_uptime = uptime
+        starts.append(sampled - uptime)
+    if len(identities) > 1:
+        errors.append("the fixture identity changed between scrapes")
+    if starts and max(starts) - min(starts) > GO_START_TOLERANCE_MS:
+        errors.append(
+            "the scrapes imply different server start times: the server restarted "
+            f"(spread {max(starts) - min(starts)} ms > {GO_START_TOLERANCE_MS} ms)"
+        )
     summary = list_index_summary(config, evidence)
     reasons = summary.get("reasons") if summary is not None else None
     if isinstance(reasons, list):
         errors.extend(f"list index: {reason}" for reason in reasons)
+    return errors
+
+
+def _counter_errors(evidence: Mapping[str, object]) -> list[str]:
+    """The request and error counters every replay server publishes from startup."""
+    errors: list[str] = []
+    before_requests = counter_value(evidence.get("before"), REQUEST_COUNTER)
+    after_requests = counter_value(evidence.get("after"), REQUEST_COUNTER)
+    if before_requests is None or after_requests is None:
+        errors.append("replay request counter is missing or ambiguous")
+    elif after_requests <= before_requests:
+        errors.append("replay request counter did not increase during the subject interval")
+    before_errors = counter_value(evidence.get("before"), ERROR_COUNTER)
+    after_errors = counter_value(evidence.get("after"), ERROR_COUNTER)
+    if before_errors is None or after_errors is None:
+        errors.append("replay error counter is missing or ambiguous")
+    elif after_errors != before_errors:
+        errors.append("replay error counter changed during the subject interval")
     return errors
 
 
@@ -525,6 +603,9 @@ def replay_timing_assessment(
     # A Go server that says it served something other than the case, or whose
     # index meters contradict the request, cannot be graded at all.
     reasons.extend(go_serving_errors(config, evidence, bucket=bucket))
+    # Missing, duplicated or contradictory required meters refuse the evidence
+    # and therefore the grade too.
+    reasons.extend(_counter_errors(evidence))
 
     before, after = evidence.get("before"), evidence.get("after")
     shapes: dict[str, object] = {}
@@ -555,9 +636,11 @@ def replay_timing_assessment(
             kind="counter",
             tags=tags,
             field="count",
-            # Micrometer does not publish a tagged counter until its first
-            # event. Absence on either boundary therefore means zero overruns,
-            # not missing evidence; the request timer is the activity proof.
+            # The one meter a server legitimately omits: Micrometer (Java) and
+            # Go v0.6.0 (metrics/defs.go, "on first use") publish a tagged
+            # overrun counter only at its first event. Absence means zero; a
+            # duplicate is still refused. Every other meter read here is
+            # published from startup, so its absence is missing evidence.
             absent_is_zero=True,
         )
         if requests is None or total_ms is None or overruns is None:
@@ -638,13 +721,33 @@ def _gauge(observation: object, name: str, tags: Mapping[str, str]) -> int | flo
     return int(value) if value.is_integer() else value
 
 
+def _index_startup(observation: object) -> dict[str, object] | None:
+    """The startup-fixed index meters of one scrape, or ``None`` if any is missing."""
+    build: dict[str, object] = {}
+    for field, name, tags in LIST_INDEX_BUILD_GAUGES:
+        value = _gauge(observation, name, tags)
+        if value is None:
+            return None
+        build[field] = value
+    latency = _meter(observation, LIST_INDEX_BUILD_LATENCY_TIMER, "timer", {})
+    recorded = _finite_nonnegative(latency.get("count") if latency is not None else None)
+    total_ms = _finite_nonnegative(latency.get("sum_ms") if latency is not None else None)
+    if recorded is None or total_ms is None or not recorded.is_integer():
+        return None
+    build["builds_recorded"] = int(recorded)
+    build["sum_ms"] = total_ms
+    return build
+
+
 def list_index_summary(config: ReplayConfig, evidence: object) -> dict[str, object] | None:
     """The Go server's listing index as the retained raw meters show it.
 
-    Derived, like the timing assessment, from the ``before``/``after``
-    observations the worker already keeps; never persisted as a verdict. The
-    build gauges are fixed at server startup, so they are read from ``before``;
-    skips and declines are deltas over the subject run. ``None`` for the Java
+    Derived, like the timing assessment, from the observations the worker
+    already keeps; never persisted as a verdict. The build gauges and build
+    timer are fixed at server startup (swath v0.6.0
+    ``server/storemeters.go`` ``initListIndexMeters``), so every scrape must
+    carry them, and carry the same values; skips and declines are published
+    from startup and read as deltas over the subject run. ``None`` for the Java
     server, which has no listing index.
 
     The build timer records a failed build as well as a completed one, so the
@@ -654,45 +757,64 @@ def list_index_summary(config: ReplayConfig, evidence: object) -> dict[str, obje
     """
     if not config.backend.is_go:
         return None
-    observations = evidence if isinstance(evidence, Mapping) else {}
-    before, after = observations.get("before"), observations.get("after")
-    build: dict[str, object] = {
-        field: _gauge(before, name, tags) for field, name, tags in LIST_INDEX_BUILD_GAUGES
+    observations: list[tuple[str, object]] = [("before", None), ("after", None)]
+    if isinstance(evidence, Mapping):
+        observations, _ = _go_observations(evidence)
+    before, after = observations[0][1], observations[-1][1]
+    reasons: list[str] = []
+    startups = [(phase, _index_startup(observation)) for phase, observation in observations]
+    missing = [phase for phase, startup in startups if startup is None]
+    if missing:
+        reasons.append(f"list-index build meters are missing in {', '.join(missing)}")
+    distinct = {
+        tuple(sorted(startup.items())) for _phase, startup in startups if startup is not None
     }
-    latency = _meter(before, LIST_INDEX_BUILD_LATENCY_TIMER, "timer", {})
-    recorded = _finite_nonnegative(latency.get("count") if latency is not None else None)
-    total_ms = _finite_nonnegative(latency.get("sum_ms") if latency is not None else None)
-    build["builds_recorded"] = None if recorded is None else int(recorded)
-    build["seconds"] = round(total_ms / 1000, 6) if recorded == 1 and total_ms is not None else None
-    interval: dict[str, object] = {
-        "skips": _meter_delta(
-            before, after, name=LIST_INDEX_SKIPS_COUNTER, kind="counter", tags={}, field="count"
-        ),
-        "declines": {
-            reason: _meter_delta(
-                before,
-                after,
-                name=LIST_INDEX_DECLINES_COUNTER,
-                kind="counter",
-                tags={"reason": reason},
-                field="count",
-            )
-            for reason in LIST_INDEX_DECLINE_REASONS
-        },
+    if len(distinct) > 1:
+        reasons.append("list-index build meters change between scrapes")
+    build = dict(startups[0][1] or {})
+    total_ms = build.pop("sum_ms", None)
+    recorded = build.get("builds_recorded")
+    build["seconds"] = (
+        round(float(total_ms) / 1000, 6) if recorded == 1 and isinstance(total_ms, float) else None
+    )
+    skips = _meter_delta(
+        before, after, name=LIST_INDEX_SKIPS_COUNTER, kind="counter", tags={}, field="count"
+    )
+    declines = {
+        reason: _meter_delta(
+            before,
+            after,
+            name=LIST_INDEX_DECLINES_COUNTER,
+            kind="counter",
+            tags={"reason": reason},
+            field="count",
+        )
+        for reason in LIST_INDEX_DECLINE_REASONS
     }
+    interval: dict[str, object] = {"skips": skips, "declines": declines}
+    if skips is None or any(value is None for value in declines.values()):
+        reasons.append("list-index skip or decline counters are missing or non-monotonic")
     requested_max = config.allocation.replay_list_index_max_bytes
     seekparquet = config.backend.fixture_layout == FIXTURE_LAYOUT_SEEKPARQUET
-    reasons: list[str] = []
-    if any(build[field] is None for field, _name, _tags in LIST_INDEX_BUILD_GAUGES):
-        reasons.append("list-index build meters are missing")
-    elif recorded is None:
-        reasons.append("list-index build timer is missing")
-    elif config.list_index_requested and seekparquet and recorded != 1:
-        reasons.append("list index was requested over a SeekParquet dataset but no build ran")
-    elif not (config.list_index_requested and seekparquet) and recorded != 0:
-        reasons.append("the server recorded a list-index build that was not requested")
-    elif recorded == 1 and requested_max is not None and build["max_bytes"] != requested_max:
-        reasons.append("list-index max_bytes differs from the requested budget")
+    expects_build = config.list_index_requested and seekparquet
+    if not missing:
+        if expects_build and recorded != 1:
+            reasons.append("list index was requested over a SeekParquet dataset but no build ran")
+        elif not expects_build:
+            # Off, or a Java-era fixture: the server builds nothing, so every
+            # build gauge is zero and no rollup can skip through an index.
+            if recorded != 0:
+                reasons.append("the server recorded a list-index build that was not requested")
+            if any(build[field] != 0 for field, _name, _tags in LIST_INDEX_BUILD_GAUGES):
+                reasons.append("list-index build gauges are not zero without a build")
+            if skips or any(declines.values()):
+                reasons.append("the server reports index skips or declines without an index")
+        else:
+            budget = GO_DEFAULT_LIST_INDEX_MAX_BYTES if requested_max is None else requested_max
+            if build["max_bytes"] != budget:
+                reasons.append(
+                    f"list-index max_bytes is {build['max_bytes']}, the case's budget is {budget}"
+                )
     return {
         "requested": {
             "enabled": config.list_index_requested,
@@ -731,20 +853,7 @@ def evidence_errors(
     elif recorded_errors:
         errors.append("replay evidence records collection errors")
     errors.extend(go_serving_errors(config, evidence, bucket=bucket))
-
-    before_requests = counter_value(evidence.get("before"), REQUEST_COUNTER)
-    after_requests = counter_value(evidence.get("after"), REQUEST_COUNTER)
-    if before_requests is None or after_requests is None:
-        errors.append("replay request counter is missing or ambiguous")
-    elif after_requests <= before_requests:
-        errors.append("replay request counter did not increase during the subject interval")
-
-    before_errors = counter_value(evidence.get("before"), ERROR_COUNTER)
-    after_errors = counter_value(evidence.get("after"), ERROR_COUNTER)
-    if before_errors is None or after_errors is None:
-        errors.append("replay error counter is missing or ambiguous")
-    elif after_errors != before_errors:
-        errors.append("replay error counter changed during the subject interval")
+    errors.extend(_counter_errors(evidence))
 
     if purpose == "measurement" and config.capacity_status == "calibrated":
         samples = evidence.get("samples")

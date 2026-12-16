@@ -44,10 +44,11 @@ def seekparquet_identity(directory: Path) -> str:
     match its entry is refused.
     """
     try:
-        seekparquet_check.verify_dataset(str(directory))
+        digest, _parts = seekparquet_check.verify_dataset(str(directory))
     except seekparquet_check.ManifestError as exc:
         raise ReplayError(str(exc)) from None
-    return hashlib.sha256((directory / SEEKPARQUET_MANIFEST_NAME).read_bytes()).hexdigest()
+    # The digest of the very bytes that were checked, not of a second read.
+    return digest
 
 
 def generate_parquet(query_path: Path, output_path: Path) -> None:

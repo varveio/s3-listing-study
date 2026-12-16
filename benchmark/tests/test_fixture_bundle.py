@@ -184,6 +184,33 @@ def test_dataset_uri_replaces_the_capture(tmp_path: Path) -> None:
         )
 
 
+def test_the_sorted_serving_launch_refuses_an_unapproved_image(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A programmatic caller that skips parse_args still cannot launch the
+    release's Java image: the check sits at the docker launch too."""
+    import argparse
+    import subprocess
+
+    from benchmark import fixture_bundle
+
+    launched: list[object] = []
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: launched.append(a))
+    args = argparse.Namespace(
+        bucket="real-changesets",
+        replay_image="ghcr.io/varveio/swath-replay@sha256:"
+        "3955f242f25294d3ebc6d63d3cf23e2a2694f7f1c9a5334dc6ec1054b0a69097",
+        replay_memory_gb=4,
+        validation_port=29090,
+        validation_metrics_port=29192,
+        ready_timeout_s=1,
+    )
+    latency = {"deadlines_ms": {"worker_page": 1, "pivot_probe": 1, "structure_probe": 1}}
+    with pytest.raises(FixtureBundleError, match="not an approved Go replay image"):
+        fixture_bundle._validate_sorted_serving(args, tmp_path, latency, tmp_path / "log")
+    assert launched == []
+
+
 def test_string_annotated_keys_are_read_as_bytes(tmp_path: Path) -> None:
     """Swath 0.3.1 writes the key column as a UTF-8 string; the bundle must treat it as bytes."""
     data_dir = tmp_path / "data"

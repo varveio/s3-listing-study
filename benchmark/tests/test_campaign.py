@@ -2246,6 +2246,31 @@ def test_the_seekparquet_staging_check_refuses_parts_outside_the_manifest(tmp_pa
         assert "refused" in listed.stderr
 
 
+def test_staging_refuses_case_variant_lineage_and_a_symlinked_root(tmp_path: Path) -> None:
+    """The staging half of the paired regressions in test_replay."""
+    dataset = tmp_path / "dataset"
+    _seekparquet_dataset(dataset)
+
+    def run(*args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-c", gcp_batch.SEEKPARQUET_STAGING_PY, *args],
+            capture_output=True,
+            text=True,
+        )
+
+    link = tmp_path / "link"
+    link.symlink_to(dataset, target_is_directory=True)
+    for command in (("list", "gs://fixtures/ds/", str(link)), ("verify", str(link))):
+        refused = run(*command)
+        assert refused.returncode == 1 and "not a directory" in refused.stderr
+    manifest = json.loads((dataset / "manifest.json").read_text())
+    manifest["extensions"] = {"swath": {"INITIAL_MANIFEST_SHA256": "a" * 64}}
+    (dataset / "manifest.json").write_text(json.dumps(manifest))
+    for command in (("list", "gs://fixtures/ds/", str(dataset)), ("verify", str(dataset))):
+        refused = run(*command)
+        assert refused.returncode == 1 and "refreshed snapshot" in refused.stderr
+
+
 def test_a_go_case_on_an_unapproved_image_is_refused_at_render_time(tmp_path: Path) -> None:
     """Stating Go is a claim about the image: the release's Java image under a Go
     label must not launch."""

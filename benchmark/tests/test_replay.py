@@ -88,7 +88,11 @@ def timing_evidence(
     *, mean_ratio: float, overruns: int, cpu: tuple[float, ...]
 ) -> dict[str, object]:
     def observation(*, requests: int, sum_ms: float, overrun_count: int) -> dict[str, object]:
-        meters: list[dict[str, object]] = []
+        # The request and error counters every server publishes from startup.
+        meters: list[dict[str, object]] = [
+            {"name": replay.REQUEST_COUNTER, "type": "counter", "tags": {}, "count": requests},
+            {"name": replay.ERROR_COUNTER, "type": "counter", "tags": {}, "count": 0},
+        ]
         for shape in replay.INJECT_SHAPES:
             active = shape == "worker_page"
             meters.append(
@@ -651,3 +655,166 @@ def test_a_symlinked_part_has_no_identity(tmp_path: Path) -> None:
     (dataset / "data" / "part-00000.parquet").symlink_to(outside)
     with pytest.raises(replay.ReplayError, match="not a regular file"):
         replay_fixture.seekparquet_identity(dataset)
+
+
+def _meters(observation: dict[str, Any]) -> list[dict[str, Any]]:
+    meters = observation["metrics"]["meters"]
+    assert isinstance(meters, list)
+    return meters
+
+
+def _set_meter(observation: dict[str, Any], name: str, field: str, value: object) -> None:
+    for meter in _meters(observation):
+        if meter["name"] == name:
+            meter[field] = value
+
+
+def _forge_interval_off(observed: dict[str, Any]) -> None:
+    observed["samples"][0]["metrics"]["serving"]["latency_injection"] = "off"
+
+
+def _forge_interval_without_serving(observed: dict[str, Any]) -> None:
+    del observed["samples"][0]["metrics"]["serving"]
+
+
+def _forge_response_cap(observed: dict[str, Any]) -> None:
+    observed["after"]["metrics"]["serving"]["max_response_bytes"] = 1024
+
+
+def _forge_restart(observed: dict[str, Any]) -> None:
+    # Uptime still rises, but the after scrape implies a later process start.
+    observed["after"]["metrics"]["uptime_ms"] = 12000
+
+
+def _forge_negative_uptime(observed: dict[str, Any]) -> None:
+    observed["before"]["metrics"]["uptime_ms"] = -5
+
+
+def _forge_missing_after_index(observed: dict[str, Any]) -> None:
+    after = observed["after"]["metrics"]
+    after["meters"] = [m for m in after["meters"] if "delimiter.index" not in m["name"]]
+
+
+def _forge_after_build_count(observed: dict[str, Any]) -> None:
+    _set_meter(observed["after"], replay.LIST_INDEX_BUILD_LATENCY_TIMER, "count", 0)
+
+
+def _forge_duplicate_overrun(observed: dict[str, Any]) -> None:
+    for phase in ("before", "after"):
+        for _ in range(2):
+            _meters(observed[phase]).append(
+                {
+                    "name": replay.INJECT_OVERRUN_COUNTER,
+                    "type": "counter",
+                    "tags": {"shape": "worker_page"},
+                    "count": 0 if phase == "before" else 10,
+                }
+            )
+
+
+def _forge_missing_request_counter(observed: dict[str, Any]) -> None:
+    after = observed["after"]["metrics"]
+    after["meters"] = [m for m in after["meters"] if m["name"] != replay.REQUEST_COUNTER]
+
+
+@pytest.mark.parametrize(
+    ("forge", "reason"),
+    [
+        (_forge_interval_off, "sample 0 scrape states latency_injection='off'"),
+        (_forge_interval_without_serving, "sample 0 scrape is not the Go server's"),
+        (_forge_response_cap, "max_response_bytes=1024"),
+        (_forge_restart, "different server start times"),
+        (_forge_negative_uptime, "no valid uptime_ms"),
+        (_forge_missing_after_index, "build meters are missing in after"),
+        (_forge_after_build_count, "build meters change between scrapes"),
+        (_forge_duplicate_overrun, None),
+        (_forge_missing_request_counter, "request counter is missing"),
+    ],
+)
+def test_missing_duplicated_or_contradictory_go_evidence_never_grades_valid(
+    forge: Any, reason: str | None
+) -> None:
+    """Required evidence that is missing, duplicated, malformed or contradictory
+    keeps a run off TIMING_VALID; only the overrun counter may be absent."""
+    go = golden_case()
+    observed = json.loads(json.dumps(golden_evidence()))
+    forge(observed)
+    if reason is not None:
+        errors = replay.evidence_errors(
+            go, observed, purpose="canary", bucket="runner-replay-canary"
+        )
+        assert any(reason in error for error in errors), errors
+    timing = replay.replay_timing_assessment(go, observed, bucket="runner-replay-canary")
+    assert timing["state"] != replay.TIMING_VALID
+
+
+def test_an_absent_overrun_counter_is_zero_but_every_other_meter_is_required() -> None:
+    observed = golden_evidence()
+    names = {meter["name"] for meter in _meters(observed["after"])}
+    # The golden run had no overruns, so the server never published the counter.
+    assert replay.INJECT_OVERRUN_COUNTER not in names
+    assert replay.replay_timing_assessment(golden_case(), observed)["state"] == (
+        replay.TIMING_VALID
+    )
+
+
+def test_index_meters_must_fit_a_disabled_index_and_an_implicit_budget() -> None:
+    observed = json.loads(json.dumps(golden_evidence()))
+    for phase in ("before", "after"):
+        for meter in _meters(observed[phase]):
+            if meter["name"] == replay.LIST_INDEX_BUILD_LATENCY_TIMER:
+                meter.update(count=0, sum_ms=0.0)
+            elif meter["type"] == "gauge" and "delimiter.index" in meter["name"]:
+                meter["value"] = 0.0
+    observed["samples"] = [observed["after"]]
+    off = replay.parse_document(
+        go_document(
+            latency_model=INJECTED, replay_max_concurrent_requests=64, replay_list_index=False
+        )
+    )
+    summary = replay.list_index_summary(off, observed)
+    assert summary is not None
+    # The golden after scrape still counts 80 skips through an index.
+    assert summary["reasons"] == ["the server reports index skips or declines without an index"]
+
+    implicit = replay.parse_document(
+        go_document(latency_model=INJECTED, replay_max_concurrent_requests=64)
+    )
+    assert replay.list_index_summary(implicit, golden_evidence())["reasons"] == []  # type: ignore[index]
+    wrong = json.loads(json.dumps(golden_evidence()))
+    for observation in (wrong["before"], *wrong["samples"], wrong["after"]):
+        _set_meter(observation, "swath.replay.delimiter.index.max_bytes", "value", 1024.0)
+    reasons = replay.list_index_summary(implicit, wrong)["reasons"]  # type: ignore[index]
+    assert reasons == ["list-index max_bytes is 1024, the case's budget is 67108864"]
+
+
+@pytest.mark.parametrize("scale", [1e-12, 1e-310])
+def test_a_scale_that_saturates_the_servers_duration_is_refused(scale: float) -> None:
+    document = timing_config().as_dict()
+    backend = document["backend"]
+    assert isinstance(backend, dict) and isinstance(backend["latency_model"], dict)
+    backend["latency_model"]["scale"] = scale
+    with pytest.raises(replay.ReplayError, match="saturates"):
+        replay.parse_document(document)
+
+
+@pytest.mark.parametrize(
+    "lineage",
+    ["INITIAL_MANIFEST_SHA256", "Refreshed_Ranges", "refreshed_ranges"],
+)
+def test_lineage_keys_are_refused_in_any_letter_case(tmp_path: Path, lineage: str) -> None:
+    """Swath decodes these with Go's case-insensitive JSON matching."""
+    _dataset(tmp_path / "dataset", extensions={"swath": {lineage: []}})
+    with pytest.raises(replay.ReplayError, match="refreshed snapshot"):
+        replay_fixture.seekparquet_identity(tmp_path / "dataset")
+
+
+def test_a_symlinked_dataset_root_has_no_identity(tmp_path: Path) -> None:
+    real = tmp_path / "real"
+    _dataset(real)
+    link = tmp_path / "link"
+    link.symlink_to(real, target_is_directory=True)
+    with pytest.raises(replay.ReplayError, match="not a directory"):
+        replay_fixture.seekparquet_identity(link)
+    with pytest.raises(replay.ReplayError, match="not a directory"):
+        replay_fixture.seekparquet_identity(Path(str(link) + "/"))

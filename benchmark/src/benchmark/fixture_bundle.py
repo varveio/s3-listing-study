@@ -430,6 +430,12 @@ def _validate_sorted_serving(
         f"{name}={int(deadlines[name])}ms"
         for name in ("worker_page", "pivot_probe", "structure_probe")
     )
+    # Checked again at the launch itself, not only when the CLI parsed it: a
+    # programmatic caller must not reach docker with an unapproved server.
+    try:
+        require_approved_go_image(args.replay_image)
+    except ReplayError as exc:
+        raise FixtureBundleError(str(exc)) from None
     name = "fixture-validation-" + re.sub(r"[^a-z0-9-]", "-", args.bucket)[:34]
     volume = f"{data_dir}:/fixture:ro"
     command = (
