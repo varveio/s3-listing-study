@@ -11,15 +11,25 @@ What it does, and nothing more:
 1. builds an unprefixed ``S3Store`` for the bucket, path-style, with the
    region, the signing choice and (for replay) the endpoint taken from argv;
 2. calls ``obstore.list(store, prefix, chunk_size=N)`` and iterates it
-   synchronously;
+   synchronously, over exactly the scope argv names (below);
 3. writes each row to stdout as it arrives, one JSON object per line: ``path``,
    ``size``, ``e_tag`` (null stays null) and ``last_modified`` in ISO 8601 with
    its UTC offset, ASCII-escaped.
 
-Any exception ends the run with a non-zero exit and its message on stderr. The
-loop never catches an exception and keeps iterating: obstore's list stream is
-fused and its pagination state is done after an error, so a further ``next``
-would look like a clean end of the listing.
+The scope is one token, and it is required: ``--whole-bucket``, or
+``--prefix=P`` where ``P`` is the literal S3 prefix, ending in ``/``. That
+token is read here, by hand, before argparse sees the rest: whatever follows
+``--prefix=`` is the prefix, character for character, so a prefix shaped like
+an option or a separator (``--/``, ``-a/``, ``--help/``) is never
+reinterpreted. One final ``/`` is removed (obstore lists by path segment and
+appends it again); a prefix with no final ``/``, or nothing before it, is
+refused. No scope token, or more than one, is refused too: the launcher never
+falls back to listing the whole bucket.
+
+The launcher stops at the first exception, whatever its class, with a non-zero
+exit and the message on stderr; it never iterates again. (For an error from
+the listing itself, such as a key that does not parse, obstore's stream would
+look exhausted if iterated again; that is established for those errors only.)
 
 Retry, timeout and client settings stay at obstore's defaults. The launcher
 reads no environment of its own; ``S3Store`` itself starts from the ``AWS_*``
@@ -41,21 +51,65 @@ EXPECTED_OBSTORE = "0.12.1"
 EXPECTED_OBJECT_STORE = "0.14.2"
 
 EXIT_LISTING_FAILED = 1
+EXIT_USAGE = 2
 EXIT_WRONG_SUBJECT = 3
+
+PREFIX_TOKEN = "--prefix="
+WHOLE_BUCKET_TOKEN = "--whole-bucket"
+
+
+class ScopeError(ValueError):
+    """The argv does not name exactly one valid listing scope."""
+
+
+def split_scope(argv: list[str]) -> tuple[list[str], list[str]]:
+    """Separate the scope tokens from the rest of argv, by hand rather than by
+    argparse, whose handling of values that look like options or ``--`` differs
+    between Python versions."""
+    scopes = [arg for arg in argv if arg.startswith(PREFIX_TOKEN) or arg == WHOLE_BUCKET_TOKEN]
+    return scopes, [arg for arg in argv if arg not in scopes]
+
+
+def scope_prefix(scopes: list[str]) -> str | None:
+    """The obstore prefix the one scope token names, or None for the whole bucket."""
+    if len(scopes) != 1:
+        raise ScopeError(
+            f"exactly one of {WHOLE_BUCKET_TOKEN} or {PREFIX_TOKEN}PREFIX/ is required; "
+            f"got {len(scopes)}"
+        )
+    if scopes[0] == WHOLE_BUCKET_TOKEN:
+        return None
+    literal = scopes[0][len(PREFIX_TOKEN) :]
+    stripped = literal.removesuffix("/")
+    if stripped == literal or not stripped:
+        raise ScopeError(f"a prefix must end in '/' after at least one character; got {literal!r}")
+    return stripped
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="obstore_list", allow_abbrev=False)
+    raw = list(sys.argv[1:] if argv is None else argv)
+    parser = argparse.ArgumentParser(
+        prog="obstore_list",
+        allow_abbrev=False,
+        epilog=(
+            f"scope, exactly one, read before the options above: {WHOLE_BUCKET_TOKEN}, or "
+            f"{PREFIX_TOKEN}PREFIX/ with the literal S3 prefix ending in '/'"
+        ),
+    )
     parser.add_argument("--mode", required=True, choices=("stream",))
     parser.add_argument("--bucket", required=True)
     parser.add_argument("--region", required=True)
-    parser.add_argument("--prefix", default="", help="already in obstore's path form")
     parser.add_argument("--endpoint", default="")
     signing = parser.add_mutually_exclusive_group(required=True)
     signing.add_argument("--unsigned", action="store_true")
     signing.add_argument("--signed", action="store_true")
     parser.add_argument("--chunk-size", type=int, required=True)
-    args = parser.parse_args(argv)
+    scopes, rest = split_scope(raw)
+    args = parser.parse_args(rest)
+    try:
+        args.prefix = scope_prefix(scopes)
+    except ScopeError as exc:
+        parser.error(str(exc))
     if args.chunk_size < 1:
         parser.error("--chunk-size must be a positive integer")
     return args
@@ -91,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     rows = 0
     try:
         store = S3Store(args.bucket, client_options=client_options, **options)
-        stream = obstore.list(store, args.prefix or None, chunk_size=args.chunk_size)
+        stream = obstore.list(store, args.prefix, chunk_size=args.chunk_size)
         for chunk in stream:
             out.write(
                 "".join(

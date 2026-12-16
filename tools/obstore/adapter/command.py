@@ -26,15 +26,17 @@ Knobs (``docs/mechanism.md``; claims in ``data/claims.json``):
 * Page size is not exposed by the library (no ``max-keys`` is sent).
 
 Prefixes: obstore prefixes are whole path segments and are themselves parsed by
-``Path::parse``, while ``CommandRequest.prefix`` is a literal S3 prefix. An
-empty prefix lists the bucket. A non-empty prefix is accepted only when it ends
-in ``/`` and, with that one ``/`` removed, survives ``Path::parse`` unchanged;
-that stripped form is passed, and obstore sends it back with the ``/``
-re-appended (claim ``prefix-is-segment-wise``), so the request carries exactly
-the literal prefix asked for. Every other non-empty prefix is refused. The
-prefix is rendered as one ``--prefix=VALUE`` token, so a prefix that begins with
-``-`` (``-a/``, ``--help/``) reaches the launcher as a value, never as an
-option.
+``Path::parse``, while ``CommandRequest.prefix`` is a literal S3 prefix. The
+scope is always explicit: an empty prefix renders ``--whole-bucket``; a
+non-empty one is accepted only when it ends in ``/`` and, with that one ``/``
+removed, survives ``Path::parse`` unchanged, and is rendered literally, final
+``/`` included, as one ``--prefix=PREFIX`` token. The launcher reads that token
+by hand, not through argparse, removes the ``/`` and hands obstore the rest,
+which obstore sends back with the ``/`` re-appended (claim
+``prefix-is-segment-wise``), so the request carries exactly the literal prefix
+asked for, whatever it looks like (``--/``, ``-a/``, ``--help/``). Every other
+non-empty prefix is refused here, and a scope token the launcher cannot read
+is refused there; nothing falls back to a whole-bucket listing.
 """
 
 from benchmark.runtime.command_adapter import (
@@ -109,7 +111,7 @@ def _path_parse_unchanged(value: str) -> bool:
 
 def _prefix(request: CommandRequest) -> tuple[str, ...]:
     if not request.prefix:
-        return ()
+        return ("--whole-bucket",)
     stripped = request.prefix.removesuffix(DELIMITER)
     if stripped == request.prefix or not _path_parse_unchanged(stripped):
         raise CommandAdapterError(
@@ -117,8 +119,9 @@ def _prefix(request: CommandRequest) -> tuple[str, ...]:
             "'/', be a path obstore parses unchanged (no leading '/', no empty, '.' or '..' "
             f"segment, no control character); got: {request.prefix!r}"
         )
-    # One token: argparse reads what follows "=" as the value whatever it looks like.
-    return (f"--prefix={stripped}",)
+    # One token, the literal S3 prefix: the launcher splits it off by hand before
+    # argparse, whose reading of values like "--" differs between Python versions.
+    return (f"--prefix={request.prefix}",)
 
 
 def _endpoint(request: CommandRequest) -> tuple[str, ...]:

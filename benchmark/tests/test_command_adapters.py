@@ -403,8 +403,8 @@ def _swath(mode: str, prefix: str) -> tuple[str, ...]:
 
 def _obstore(mode: str, prefix: str) -> tuple[str, ...]:
     assert mode == "stream-jsonl"
-    # A slash-terminated prefix goes to obstore without its final "/", which the
-    # library appends again; an unsigned stratum; obstore's own chunk size, 50.
+    # The scope is always explicit: the literal prefix in one token, or the
+    # whole bucket; an unsigned stratum; obstore's own chunk size, 50.
     return (
         "--mode",
         "stream",
@@ -412,7 +412,7 @@ def _obstore(mode: str, prefix: str) -> tuple[str, ...]:
         BUCKET,
         "--region",
         REGION,
-        *((f"--prefix={prefix.removesuffix('/')}",) if prefix else ()),
+        f"--prefix={prefix}" if prefix else "--whole-bucket",
         "--unsigned",
         "--chunk-size",
         "50",
@@ -1403,18 +1403,48 @@ def test_obstore_states_signing_endpoint_and_chunk_size_explicitly() -> None:
         argv(endpoint_url="127.0.0.1:19090")
 
 
-@pytest.mark.parametrize("prefix", ["-a/", "--help/", "--prefix=x/", "-1/", "--/"])
-def test_obstore_option_shaped_prefixes_reach_the_launcher_as_values(prefix: str) -> None:
-    """The real launcher's own parser reads the compiled argv: a prefix that looks
-    like an option arrives as the prefix, never as a flag (and never exits 2)."""
-    # Executed from source, not imported: an import would leave a __pycache__ in
-    # build/, whose every file is a hashed build input. parse_args needs no obstore.
+def _obstore_launcher() -> dict[str, Any]:
+    """The launcher's functions, executed from source rather than imported: an
+    import would leave a __pycache__ in build/, whose every file is a hashed build
+    input. Nothing called here imports obstore."""
     path = ROOT / "tools/obstore/build/obstore_list.py"
     launcher: dict[str, Any] = {"__name__": "_obstore_launcher"}
     exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), launcher)
+    return launcher
+
+
+@pytest.mark.parametrize(
+    "prefix", ["", "--/", "-/", "=/", "-a/", "--help/", "--prefix=x/", "-1/", "--whole-bucket/"]
+)
+def test_obstore_every_prefix_spelling_reaches_the_launcher_literally(prefix: str) -> None:
+    """The scope token is split off by hand before argparse, so a prefix shaped
+    like an option or a separator is the prefix; an empty one is the explicit
+    whole-bucket token. The in-image check of the queries these send is the
+    observation receipts/observations-v0.12.1/replay/requests.json."""
     adapter = load_command_adapter(adapter_path("obstore"))
     argv = adapter.compile(CommandRequest("stream-jsonl", BUCKET, REGION, prefix, tool="obstore"))
     assert argv[:3] == FIXED_PREFIXES["obstore"]
-    parsed = launcher["parse_args"](list(argv[3:]))
-    assert parsed.prefix == prefix.removesuffix("/")
+    parsed = _obstore_launcher()["parse_args"](list(argv[3:]))
+    assert parsed.prefix == (prefix.removesuffix("/") if prefix else None)
     assert (parsed.bucket, parsed.region, parsed.unsigned) == (BUCKET, REGION, True)
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        (),
+        ("--whole-bucket", "--prefix=a/"),
+        ("--prefix=a/", "--prefix=b/"),
+        ("--prefix=",),
+        ("--prefix=/",),
+        ("--prefix=abc",),
+        ("--prefix", "a/"),
+    ],
+)
+def test_obstore_launcher_refuses_any_scope_but_exactly_one(scope: tuple[str, ...]) -> None:
+    """No silent fallback to the whole bucket: a missing, doubled, empty or
+    unterminated scope is a usage error before anything is listed."""
+    base = ["--mode", "stream", "--bucket", BUCKET, "--region", REGION, "--unsigned"]
+    with pytest.raises(SystemExit) as exited:
+        _obstore_launcher()["parse_args"]([*base, *scope, "--chunk-size", "50"])
+    assert exited.value.code == 2

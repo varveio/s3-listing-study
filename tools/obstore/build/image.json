@@ -1,7 +1,7 @@
 {
   "tool": "obstore",
   "tool_version": "0.12.1",
-  "tool_build_sha256": "b469fd7f632898e05f2527825bcaf606b122e603378630e01769c0b5d0efe9db",
+  "tool_build_sha256": "3c1388a826c4891ea12f0ba5b1e0812ce38a7f988643453e8b77450788c3979a",
   "tool_artifact": {"kind":"release-archive","locator":"https://files.pythonhosted.org/packages/9f/de/dc6eb84ef8d1f96af626c83b3da436b1a4d6b89aa52b560d4451f9ca8ef8/obstore-0.12.1-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl","sha256":"d31b255aec88d37636d374a651f5efc684c89716ab64dea6ac89d75801933af2"},
   "subject_workdir": "/opt/obstore",
   "executable": [
@@ -11,5 +11,5 @@
   ],
   "command": "adapter/command.py",
   "normalizer": "adapter/normalize.py",
-  "adapter_bundle_sha256": "76f5f97ed13b0654ec9c096e65332b929b5065e86987d88cb89442151c569167"
+  "adapter_bundle_sha256": "8df73de56112713a385110cc92ed8f007f7c1785f107682fb85ce2b28e6fe2e8"
 }
