@@ -12,7 +12,7 @@ import duckdb
 import pytest
 
 from benchmark import campaign, replay, replay_fixture, replay_probe, replay_probe_job
-from benchmark.plan import Plan
+from benchmark.plan import Plan, late_registrations_for, load_late_registrations
 from tests.test_campaign import REPLAY_CANARY, SUITE, image_set_document, options
 
 ROOT = Path(__file__).parents[2]
@@ -591,6 +591,20 @@ def injected_canary(tmp_path: Path) -> Path:
         "    deadlines_ms: {worker_page: 85, pivot_probe: 35, structure_probe: 37}\n"
         "    scale: 1.0\n"
         "    jitter: none\n",
+    )
+    # The copy is a new plan at other bytes, so the committed canary's exemption from
+    # tools registered after it does not carry over: the copy excludes them itself.
+    late = late_registrations_for(Plan.load(REPLAY_CANARY), load_late_registrations())
+    assert (
+        text.rstrip().splitlines()[-1].startswith("  - {tool: ")
+    )  # the exclude block ends the file
+    text = (
+        text.rstrip()
+        + "".join(
+            f"\n  - {{tool: {entry.tool}, reason: registered after the canary was written}}"
+            for entry in late
+        )
+        + "\n"
     )
     path = tmp_path / "injected" / REPLAY_CANARY.name
     path.parent.mkdir(exist_ok=True)

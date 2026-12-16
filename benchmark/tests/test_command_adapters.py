@@ -8,6 +8,7 @@ import subprocess
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 from urllib.parse import quote
 
 import pytest
@@ -40,8 +41,11 @@ LISTING = "listing"
 ROOT = Path(__file__).parents[2]
 TOOLS = (
     "aws-cli",
+    "daft",
+    "datachain",
     "disky",
     "minio-mc",
+    "obstore",
     "ps3",
     "rclone",
     "s3-fast-list",
@@ -377,6 +381,19 @@ def _s7cmd(mode: str, prefix: str) -> tuple[str, ...]:
     }[mode]
 
 
+def _daft(mode: str, prefix: str) -> tuple[str, ...]:
+    assert mode == "glob-jsonl"
+    return (
+        f"--bucket={BUCKET}",
+        f"--region={REGION}",
+        f"--prefix={prefix}",
+        f"--output={SINK}/listing.jsonl",
+        # No row states one here, so the capsule renders Daft's own declared 8.
+        "--max-connections",
+        "8",
+    )
+
+
 def _swath(mode: str, prefix: str) -> tuple[str, ...]:
     uri = f"s3://{BUCKET}" + (f"/{prefix}" if prefix else "")
     output = {
@@ -402,6 +419,28 @@ def _swath(mode: str, prefix: str) -> tuple[str, ...]:
     )
 
 
+def _obstore(mode: str, prefix: str) -> tuple[str, ...]:
+    assert mode == "stream-jsonl"
+    # The scope is always explicit: the literal prefix in one token, or the
+    # whole bucket; an unsigned stratum; obstore's own chunk size, 50.
+    return (
+        "--mode",
+        "stream",
+        "--bucket",
+        BUCKET,
+        "--region",
+        REGION,
+        f"--prefix={prefix}" if prefix else "--whole-bucket",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+    )
+
+
+def _datachain(mode: str, prefix: str) -> tuple[str, ...]:
+    return (mode, f"s3://{BUCKET}/{prefix}", "--region", REGION, "--anonymous")
+
+
 def _disky(mode: str, prefix: str) -> tuple[str, ...]:
     widths = {"adaptive": ("-P", "2", "-w", "3"), "serial": ("-P", "1", "-w", "1")}[mode]
     return (
@@ -420,9 +459,12 @@ def _disky(mode: str, prefix: str) -> tuple[str, ...]:
 
 
 EXPECTED: dict[str, Callable[[str, str], tuple[str, ...]]] = {
+    "datachain": _datachain,
     "aws-cli": _aws,
+    "daft": _daft,
     "disky": _disky,
     "minio-mc": _minio,
+    "obstore": _obstore,
     "ps3": _ps3,
     "rclone": _rclone,
     "s3-fast-list": _s3_fast_list,
@@ -435,8 +477,11 @@ EXPECTED: dict[str, Callable[[str, str], tuple[str, ...]]] = {
 }
 FIXED_PREFIXES = {
     "aws-cli": ("/usr/local/bin/aws",),
+    "daft": ("/opt/daft-venv/bin/python", "-I", "/opt/daft/daft_list.py"),
+    "datachain": ("/opt/datachain/bin/datachain-list",),
     "disky": ("/opt/disky-venv/bin/disk-tree",),
     "minio-mc": ("/usr/bin/mc",),
+    "obstore": ("/opt/obstore-venv/bin/python", "-I", "/opt/obstore/obstore_list.py"),
     "ps3": ("/usr/local/bin/pS3",),
     "rclone": ("/usr/local/bin/rclone",),
     "s3-fast-list": ("/usr/bin/s3-fast-list",),
@@ -459,6 +504,7 @@ EXPECTED_MODES = {
         "s3-ls-recursive",
         "s3-ls-delimiter",
     },
+    "daft": {"glob-jsonl"},
     "minio-mc": {
         "recursive",
         "recursive-json",
@@ -468,6 +514,7 @@ EXPECTED_MODES = {
         "find",
         "find-json",
     },
+    "obstore": {"stream-jsonl"},
     "ps3": {"list", "list-versions", "head"},
     "rclone": {
         "recursive-fastlist",
@@ -509,6 +556,7 @@ EXPECTED_MODES = {
         "bucket-list",
     },
     "swath": {"list-tsv", "list-tsv-zst", "list-dataset"},
+    "datachain": {"list-storage-tsv", "read-storage-snapshot"},
     "disky": {"adaptive", "serial"},
 }
 
@@ -592,12 +640,26 @@ def test_an_empty_endpoint_is_byte_identical_for_every_capsule_mode(tool: str) -
     [
         ("aws-cli", "s3api-v2-text", "p/", ("--endpoint-url", ENDPOINT), {}),
         (
+            "daft",
+            "glob-jsonl",
+            "p/",
+            (f"--endpoint-url={ENDPOINT}",),
+            {
+                "DO_NOT_TRACK": "1",
+                "SCARF_NO_ANALYTICS": "true",
+                "DAFT_ANALYTICS_ENABLED": "0",
+                "DAFT_RUNNER": "native",
+                "DAFT_PROGRESS_BAR": "0",
+            },
+        ),
+        (
             "minio-mc",
             "recursive",
             "p/",
             (),
             {"MC_HOST_s3": ENDPOINT, "MC_REGION": REGION},
         ),
+        ("obstore", "stream-jsonl", "p/", ("--endpoint", ENDPOINT), {}),
         ("ps3", "list", "", ("--endpoint-url", ENDPOINT), {}),
         (
             "rclone",
@@ -627,6 +689,17 @@ def test_an_empty_endpoint_is_byte_identical_for_every_capsule_mode(tool: str) -
             {},
         ),
         ("swath", "list-tsv", "p/", ("--endpoint-url", ENDPOINT), {"TMPDIR": SINK}),
+        (
+            "datachain",
+            "list-storage-tsv",
+            "p/",
+            ("--endpoint-url", ENDPOINT),
+            {
+                "DATACHAIN_DIR": f"{SINK}/datachain",
+                "DATACHAIN_NO_ANALYTICS": "1",
+                "DATACHAIN_RANGE_LISTING": "1",
+            },
+        ),
         ("disky", "serial", "", ("-E", ENDPOINT), {"DT_S3_ADDRESSING_STYLE": "path"}),
     ],
 )
@@ -1354,6 +1427,363 @@ def test_swath_declares_one_engine_with_three_sinks() -> None:
         CommandRequest("list-tsv", BUCKET, REGION, tool="swath", signed=True, sink_dir=SINK)
     )
     assert "--anonymous" not in signed
+
+
+def test_daft_renders_one_launcher_argv_and_states_signing_explicitly() -> None:
+    """Unsigned is the default and renders nothing; signed renders ``--signed``,
+    the launcher's cue to pass the credential explicitly, never the SDK chain."""
+    adapter = load_command_adapter(adapter_path("daft"))
+    manifest = adapter.modes["glob-jsonl"]
+    assert manifest.fields == ("key", "size")
+    assert manifest.product == "text"
+    assert manifest.product_channel == "file"
+    assert dict(manifest.artifacts) == {"listing": "listing.jsonl"}
+    assert manifest.axes["concurrency"] == Ceiling(8, "source@aad22b9")
+    assert "heap_percent" not in manifest.axes
+    assert adapter.supports_unsigned and adapter.supports_signed
+    unsigned = adapter.compile(
+        CommandRequest("glob-jsonl", BUCKET, REGION, tool="daft", sink_dir=SINK)
+    )
+    signed = adapter.compile(
+        CommandRequest("glob-jsonl", BUCKET, REGION, tool="daft", signed=True, sink_dir=SINK + "/")
+    )
+    assert "--signed" not in unsigned
+    assert signed == (*unsigned, "--signed")
+    with pytest.raises(CommandAdapterError, match="sink directory"):
+        adapter.compile(CommandRequest("glob-jsonl", BUCKET, REGION, tool="daft"))
+
+
+@pytest.mark.parametrize("prefix", ["-a/", "--help/", "-1/", "--output=/x/", "p x/雪/", "a#b%2F/"])
+def test_daft_spells_a_string_value_as_one_token(prefix: str) -> None:
+    """A prefix that looks like an option stays the value of ``--prefix=``."""
+    adapter = load_command_adapter(adapter_path("daft"))
+    argv = adapter.compile(
+        CommandRequest("glob-jsonl", BUCKET, REGION, prefix, tool="daft", sink_dir=SINK)
+    )
+    assert argv.count(f"--prefix={prefix}") == 1
+    assert sum(token.startswith("--output=") for token in argv) == 1
+
+
+@pytest.mark.parametrize(
+    ("prefix", "reason"),
+    [
+        ("p", "recursive only"),
+        ("p/q", "recursive only"),
+        ("p*/", "glob syntax"),
+        ("p?/", "glob syntax"),
+        ("p[0]/", "glob syntax"),
+        ("p{a,b}/", "glob syntax"),
+        ("/", "starts with '/'"),
+        ("/a/", "starts with '/'"),
+        ("a//b/", "holds '//'"),
+        ("//", "starts with '/'"),
+        ("p\\q/", "glob syntax"),
+    ],
+)
+def test_daft_refuses_a_prefix_its_glob_would_not_list_literally(prefix: str, reason: str) -> None:
+    adapter = load_command_adapter(adapter_path("daft"))
+    with pytest.raises(CommandAdapterError, match=reason):
+        adapter.compile(
+            CommandRequest("glob-jsonl", BUCKET, REGION, prefix, tool="daft", sink_dir=SINK)
+        )
+
+
+@pytest.mark.parametrize("value", [0, -1, 2**32, True, 1.5, "8"])
+def test_daft_refuses_a_width_its_u32_cannot_hold_at_compile_time(value: object) -> None:
+    adapter = load_command_adapter(adapter_path("daft"))
+    with pytest.raises(CommandAdapterError, match="concurrency"):
+        adapter.compile(
+            CommandRequest(
+                "glob-jsonl",
+                BUCKET,
+                REGION,
+                tool="daft",
+                sink_dir=SINK,
+                config={"concurrency": value},
+            )
+        )
+
+
+def test_daft_accepts_the_largest_u32_width() -> None:
+    adapter = load_command_adapter(adapter_path("daft"))
+    argv = adapter.compile(
+        CommandRequest(
+            "glob-jsonl",
+            BUCKET,
+            REGION,
+            tool="daft",
+            sink_dir=SINK,
+            config={"concurrency": 2**32 - 1},
+        )
+    )
+    assert argv[argv.index("--max-connections") + 1] == str(2**32 - 1)
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        "data",  # not segment-terminated: obstore would list data/ and not data.txt
+        "/",  # the stripped form is empty: a whole-bucket listing
+        "/data/",  # obstore's parser drops the leading "/"
+        "data//",  # ...and the trailing one, so "data/" would be listed
+        "a//b/",
+        "a/./",
+        "a/../",
+        "ctrl\x01/",
+        "del\x7f/",
+    ],
+)
+def test_obstore_refuses_a_prefix_its_path_parser_would_change(prefix: str) -> None:
+    """obstore lists by whole path segment and re-parses its prefix; only a
+    slash-terminated prefix that parses unchanged means the literal S3 prefix."""
+    adapter = load_command_adapter(adapter_path("obstore"))
+    request = CommandRequest("stream-jsonl", BUCKET, REGION, prefix, tool="obstore")
+    with pytest.raises(CommandAdapterError, match="whole path segment"):
+        adapter.compile(request)
+
+
+def test_obstore_states_signing_endpoint_and_chunk_size_explicitly() -> None:
+    adapter = load_command_adapter(adapter_path("obstore"))
+    manifest = adapter.modes["stream-jsonl"]
+    # One continuation chain: no width axis, and no storage class to emit.
+    assert dict(manifest.axes) == {}
+    assert manifest.fields == ("key", "size", "etag", "mtime")
+    assert manifest.product_channel == "stdout"
+
+    def argv(**overrides: Any) -> tuple[str, ...]:
+        return adapter.compile(
+            CommandRequest("stream-jsonl", BUCKET, REGION, tool="obstore", **overrides)
+        )
+
+    assert argv()[-3:] == ("--unsigned", "--chunk-size", "50")
+    assert argv(signed=True)[-3:] == ("--signed", "--chunk-size", "50")
+    assert argv(config={"chunk_size": 1000})[-1] == "1000"
+    assert argv(config={"chunk_size": 2**64 - 1})[-1] == str(2**64 - 1)
+    # Beyond a 64-bit usize the binding raises OverflowError before any request.
+    for bad in (0, -1, True, "50", 1.5, 2**64):
+        with pytest.raises(CommandAdapterError, match="chunk_size"):
+            argv(config={"chunk_size": bad})
+    https = "https://s3.example.test"
+    assert argv(endpoint_url=https)[-5:-3] == ("--endpoint", https)
+    with pytest.raises(CommandAdapterError, match="http:// or https://"):
+        argv(endpoint_url="127.0.0.1:19090")
+
+
+def _obstore_launcher() -> dict[str, Any]:
+    """The launcher's functions, executed from source rather than imported: an
+    import would leave a __pycache__ in build/, whose every file is a hashed build
+    input. Nothing called here imports obstore."""
+    path = ROOT / "tools/obstore/build/obstore_list.py"
+    launcher: dict[str, Any] = {"__name__": "_obstore_launcher"}
+    exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), launcher)
+    return launcher
+
+
+@pytest.mark.parametrize(
+    "prefix", ["", "--/", "-/", "=/", "-a/", "--help/", "--prefix=x/", "-1/", "--whole-bucket/"]
+)
+def test_obstore_every_prefix_spelling_reaches_the_launcher_literally(prefix: str) -> None:
+    """The scope token is split off by hand before argparse, so a prefix shaped
+    like an option or a separator is the prefix; an empty one is the explicit
+    whole-bucket token. The in-image check of the queries these send is the
+    observation receipts/observations-v0.12.1/replay/requests.json."""
+    adapter = load_command_adapter(adapter_path("obstore"))
+    argv = adapter.compile(CommandRequest("stream-jsonl", BUCKET, REGION, prefix, tool="obstore"))
+    assert argv[:3] == FIXED_PREFIXES["obstore"]
+    parsed = _obstore_launcher()["parse_args"](list(argv[3:]))
+    assert parsed.prefix == (prefix.removesuffix("/") if prefix else None)
+    assert (parsed.bucket, parsed.region, parsed.unsigned) == (BUCKET, REGION, True)
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        (),
+        ("--whole-bucket", "--prefix=a/"),
+        ("--prefix=a/", "--prefix=b/"),
+        ("--prefix=",),
+        ("--prefix=/",),
+        ("--prefix=abc",),
+        ("--prefix", "a/"),
+        # Paths object_store's parser would change: listed as something else.
+        ("--prefix=//",),
+        ("--prefix=a//",),
+        ("--prefix=/a/",),
+        ("--prefix=/a//",),
+        ("--prefix=a/./",),
+        ("--prefix=a/../",),
+        ("--prefix=a\x01/",),
+        ("--prefix=a\x7f/",),
+    ],
+)
+def test_obstore_launcher_refuses_any_scope_but_exactly_one(scope: tuple[str, ...]) -> None:
+    """No silent fallback to the whole bucket: a missing, doubled, empty or
+    unterminated scope is a usage error before anything is listed."""
+    base = ["--mode", "stream", "--bucket", BUCKET, "--region", REGION, "--unsigned"]
+    with pytest.raises(SystemExit) as exited:
+        _obstore_launcher()["parse_args"]([*base, *scope, "--chunk-size", "50"])
+    assert exited.value.code == 2
+
+
+OBSTORE_PREFIX_SPELLINGS = (
+    "a/", "a/b/", "--/", "-/", "=/", "-a/", "--help/", "--prefix=x/", "-1/", "caf\u00e9/",
+    "a b/", "a", "/", "//", "a//", "/a/", "/a//", "a//b/", "./", "a/./", "a/../", "../",
+    "a\x01/", "a\x7f/", "a\t/",
+)  # fmt: skip
+
+
+@pytest.mark.parametrize("prefix", OBSTORE_PREFIX_SPELLINGS)
+def test_obstore_launcher_and_adapter_accept_exactly_the_same_prefixes(prefix: str) -> None:
+    """The launcher repeats the adapter's unchanged-path rule; on every spelling
+    the two agree, and what both accept the launcher passes on as the adapter
+    rendered it."""
+    from benchmark.runtime.command_adapter import CommandAdapterError as Refused
+
+    adapter = load_command_adapter(adapter_path("obstore"))
+    try:
+        adapter.compile(CommandRequest("stream-jsonl", BUCKET, REGION, prefix, tool="obstore"))
+        adapter_accepts = True
+    except Refused:
+        adapter_accepts = False
+    launcher = _obstore_launcher()
+    try:
+        parsed = launcher["scope_prefix"]([f"--prefix={prefix}"])
+        launcher_accepts = True
+    except launcher["ScopeError"]:
+        launcher_accepts = False
+    assert adapter_accepts == launcher_accepts
+    if launcher_accepts:
+        assert parsed == prefix.removesuffix("/")
+
+
+DATACHAIN_ENV = {
+    "DATACHAIN_DIR": f"{SINK}/datachain",
+    "DATACHAIN_NO_ANALYTICS": "1",
+}
+
+
+@pytest.mark.parametrize("mode", ["list-storage-tsv", "read-storage-snapshot"])
+@pytest.mark.parametrize(
+    ("config", "switch"),
+    [({}, "1"), ({"range_listing": "on"}, "1"), ({"range_listing": "off"}, "0")],
+)
+def test_datachain_renders_signing_state_directory_and_range_switch(
+    mode: str, config: dict[str, object], switch: str
+) -> None:
+    """Signing is explicit both ways, DataChain's state lives in a fresh directory
+    in the sink, telemetry is off, and the one documented range switch reaches the
+    environment; nothing reaches argv but the mode, URI, region and signing."""
+    adapter = load_command_adapter(adapter_path("datachain"))
+    for signed, flag in ((False, "--anonymous"), (True, "--signed")):
+        request = CommandRequest(
+            mode, BUCKET, REGION, tool="datachain", signed=signed, config=config, sink_dir=SINK
+        )
+        assert adapter.compile(request) == (
+            "/opt/datachain/bin/datachain-list",
+            mode,
+            f"s3://{BUCKET}/",
+            "--region",
+            REGION,
+            flag,
+        )
+        assert adapter.build_env(request) == {**DATACHAIN_ENV, "DATACHAIN_RANGE_LISTING": switch}
+    with pytest.raises(CommandAdapterError, match="sink directory"):
+        adapter.compile(CommandRequest(mode, BUCKET, REGION, tool="datachain"))
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        "p",
+        "--",
+        "/p/",
+        "p*/",
+        "p?/",
+        "p[0]/",
+        "p[/",
+        "p{a,b}/",
+        "p{1..3}/",
+        "p{a..c}/",
+        "{{a,b}}/",
+        "a/b",
+    ],
+)
+def test_datachain_refuses_a_prefix_it_would_read_as_another_scope(prefix: str) -> None:
+    adapter = load_command_adapter(adapter_path("datachain"))
+    for mode in sorted(adapter.modes):
+        with pytest.raises(CommandAdapterError, match="another scope"):
+            adapter.compile(
+                CommandRequest(mode, BUCKET, REGION, prefix, tool="datachain", sink_dir=SINK)
+            )
+
+
+@pytest.mark.parametrize("value", ["true", "ON", "0", 0, 1, True])
+def test_datachain_range_switch_takes_only_on_or_off(value: object) -> None:
+    adapter = load_command_adapter(adapter_path("datachain"))
+    with pytest.raises(CommandAdapterError, match="range_listing"):
+        adapter.compile(
+            CommandRequest(
+                "list-storage-tsv",
+                BUCKET,
+                REGION,
+                tool="datachain",
+                config={"range_listing": value},
+                sink_dir=SINK,
+            )
+        )
+
+
+def test_datachain_declares_two_products_and_no_width_axis() -> None:
+    """A text stream and DataChain's own SQLite catalog: different products, four
+    fields each, and no concurrency axis, since upstream documents no width."""
+    adapter = load_command_adapter(adapter_path("datachain"))
+    stream, snapshot = adapter.modes["list-storage-tsv"], adapter.modes["read-storage-snapshot"]
+    assert (stream.product, stream.product_channel, stream.product_file) == (
+        "text",
+        "stdout",
+        "listing.tsv",
+    )
+    assert stream.compresses_product
+    assert (snapshot.product, snapshot.product_channel, snapshot.product_file) == (
+        "sqlite",
+        "dataset",
+        "datachain",
+    )
+    assert not snapshot.compresses_product
+    for manifest in (stream, snapshot):
+        assert manifest.fields == ("key", "size", "etag", "mtime")
+        assert dict(manifest.axes) == {}
+    assert adapter.accepted_config_keys == {"mode", "range_listing"}
+    assert adapter.supports_signed and adapter.supports_unsigned
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        "-a/",
+        "--help/",
+        "-1/",
+        "--config=x/",
+        "--/",
+        "-/",
+        "=/",
+        # Literal to DataChain: a lone `]` is not glob magic, and a brace group
+        # with no comma and no range body, or one never closed, is not expanded.
+        "x{a}]/",
+        "x]/",
+        "x{}/",
+        "x{/",
+        "x}/",
+        "a{a..9}/",
+    ],
+)
+def test_datachain_carries_an_option_shaped_prefix_inside_its_uri(prefix: str) -> None:
+    adapter = load_command_adapter(adapter_path("datachain"))
+    argv = adapter.compile(
+        CommandRequest("list-storage-tsv", BUCKET, REGION, prefix, tool="datachain", sink_dir=SINK)
+    )
+    assert argv[2] == f"s3://{BUCKET}/{prefix}"
+    assert prefix not in argv[3:]
 
 
 def _disky_request(

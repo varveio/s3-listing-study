@@ -1,0 +1,29 @@
+{
+  "manifest_sha256": "eb0e7f5af5a2dca9bf1b733572dcb3deef8b6573478021280c0627b6401f6684",
+  "parts": [
+    "part-00000.parquet"
+  ],
+  "rows": 4081170,
+  "dropped_by_daft_glob_filter": 0,
+  "dropped_keys_first_20": [],
+  "trailing_slash_keys": 0,
+  "repeated_slash_keys": 0,
+  "leading_slash_keys": 0,
+  "xml_invalid_char_keys": 0,
+  "null_sizes": 0,
+  "not_utf8_keys": 0,
+  "root_level_objects": 1,
+  "top_level_prefixes": 669,
+  "top_level_prefixes_with_subprefixes": 669,
+  "subprefix_count_histogram": {
+    "1": 3,
+    "2": 8,
+    "3": 28,
+    "4": 630
+  },
+  "expected_requests_by_source_model": {
+    "structure_probe": 673,
+    "worker_page": 4536,
+    "flat_chains": 667
+  }
+}

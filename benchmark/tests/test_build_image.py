@@ -75,12 +75,16 @@ def test_dockerfile_is_self_contained_and_checksum_pinned() -> None:
     source = (ROOT / "benchmark/build/Dockerfile").read_text()
     assert "_PARENT" not in source
     assert "SHARED_BASE" not in source
-    # Twelve subject artifacts, plus the uv and CPython disky's stage fetches
-    # beside its source archive.
-    assert source.count("ADD --checksum=sha256:") == 14
+    # obstore's stage fetches two wheels: the subject's and its one dependency's.
+    # DataChain's fetches one, its own; pip installs its locked closure by hash.
+    # disky's fetches three: uv, CPython and its source archive.
+    assert source.count("ADD --checksum=sha256:") == 18
     for stage in (
         "aws_cli_install",
+        "daft_install",
+        "datachain_install",
         "minio_mc_install",
+        "obstore_install",
         "ps3_install",
         "rclone_install",
         "s3_fast_list_build",
@@ -112,22 +116,37 @@ def test_toolbox_context_contains_only_runtime_adapters_and_exact_build_inputs()
         # The retired Java Swath capsule is history, not a subject: its adapter
         # stays out of the worker image.
         "tools/swath-java",
+        "!tools/daft/build/",
+        "!tools/daft/build/requirements.txt",
+        "!tools/daft/build/daft_list.py",
         "!tools/s3-fast-list/build/",
         "!tools/s3-fast-list/build/Cargo.lock",
+        "!tools/obstore/build/",
+        "!tools/obstore/build/requirements.txt",
+        "!tools/obstore/build/obstore_list.py",
         "!tools/s4cmd/build/",
         "!tools/s4cmd/build/requirements.txt",
         "!tools/s3p/build/",
         "!tools/s3p/build/package.json",
         "!tools/s3p/build/package-lock.json",
+        "!tools/datachain/build/",
+        "!tools/datachain/build/requirements.txt",
+        "!tools/datachain/build/datachain-list.py",
         "!tools/disky/build/",
         "!tools/disky/build/build-constraints.txt",
         "**/__pycache__",
         "**/*.pyc",
     ]
     required_inputs = {
+        "tools/daft/build/requirements.txt",
+        "tools/daft/build/daft_list.py",
+        "tools/obstore/build/requirements.txt",
+        "tools/obstore/build/obstore_list.py",
         "tools/s3-fast-list/build/Cargo.lock",
         "tools/s3p/build/package.json",
         "tools/s3p/build/package-lock.json",
+        "tools/datachain/build/requirements.txt",
+        "tools/datachain/build/datachain-list.py",
         "tools/disky/build/build-constraints.txt",
     }
     assert all((ROOT / path).is_file() for path in required_inputs)

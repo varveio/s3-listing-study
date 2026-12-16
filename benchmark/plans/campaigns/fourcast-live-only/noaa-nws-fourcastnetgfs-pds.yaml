@@ -94,3 +94,6 @@ exclude:
   - {tool: s7cmd, reason: "outside the live-only cells of the 2026-12 campaign"}
   - {tool: swath, reason: "outside the live-only cells of the 2026-12 campaign"}
   - {tool: s4cmd, reason: "its live-only cell is a separate change"}
+  - {tool: obstore, reason: "not part of this live-only comparison"}
+  - {tool: daft, reason: "not part of this live-only comparison"}
+  - {tool: datachain, reason: "not part of this live-only comparison"}

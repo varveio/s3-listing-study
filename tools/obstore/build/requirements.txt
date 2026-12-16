@@ -1,0 +1,11 @@
+# The obstore subject's whole Python closure, installed with
+#   pip install --no-index --find-links /tmp/obstore-wheels --require-hashes --no-deps
+# from the two wheels the build fetches by checksum. Upstream ships no lock for
+# the library; this file is the study's, made on 2026-12-16 from the wheel's own
+# metadata (obstore 0.12.1 declares one runtime dependency, typing-extensions,
+# for Python below 3.13; the toolbox Python is 3.11) and PyPI's published
+# SHA-256 for each file, each re-hashed after download.
+obstore==0.12.1 \
+    --hash=sha256:d31b255aec88d37636d374a651f5efc684c89716ab64dea6ac89d75801933af2
+typing-extensions==4.16.0 \
+    --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8

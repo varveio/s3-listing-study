@@ -1,0 +1,1124 @@
+{
+  "image": "s3study-datachain-0.63.4-install:local",
+  "endpoint": "http://127.0.0.1:4566",
+  "proxy": "http://127.0.0.1:4567",
+  "bucket": "datachain-option-prefixes",
+  "keys": [
+    "-a/one",
+    "-a/two",
+    "--help/one",
+    "-1/one",
+    "--config=x/one",
+    "--/one",
+    "-/one",
+    "=/one",
+    "x{a}]/one",
+    "x{}/one",
+    "plain/one"
+  ],
+  "runs": [
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "-a/",
+      "run_directory": "list-storage-tsv-8cdbdc23",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/-a/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=-a%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "-a/"
+      ],
+      "normalized_keys": [
+        "-a/one",
+        "-a/two"
+      ],
+      "count_rows": 2,
+      "expected_keys": [
+        "-a/one",
+        "-a/two"
+      ],
+      "normalized_sha256": "a99a1e30cb78b72471818da7ae2c59c97be1565cfbbcad0dea432dfc84aa96d8",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "outputs": {
+        "stderr": {
+          "sha256": "b356957eacc46ecc4f3cf29fffbdc8203c234834746e22b59f6a1d715526fb66",
+          "bytes": 226
+        },
+        "normalized": {
+          "sha256": "a99a1e30cb78b72471818da7ae2c59c97be1565cfbbcad0dea432dfc84aa96d8",
+          "bytes": 130
+        },
+        "stdout_product": {
+          "sha256": "4941dcca4db04c70f09fcc824d5deab9995f81750add1f25a99fb011c5bf9082",
+          "bytes": 136
+        }
+      }
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "-a/",
+      "run_directory": "read-storage-snapshot-8cdbdc23",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/-a/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=-a%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "-a/"
+      ],
+      "normalized_keys": [
+        "-a/one",
+        "-a/two"
+      ],
+      "count_rows": 2,
+      "expected_keys": [
+        "-a/one",
+        "-a/two"
+      ],
+      "normalized_sha256": "a99a1e30cb78b72471818da7ae2c59c97be1565cfbbcad0dea432dfc84aa96d8",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "catalog": {
+        "db": {
+          "sha256": "36f61cef4ede92c2e9a80e109503961de649d4195a269cd0386f0119be9d20d9",
+          "bytes": 475136
+        },
+        "namespaces": [
+          {
+            "id": 1,
+            "uuid": "24e8006b-6938-4fc7-919a-f16faf05604b",
+            "name": "system",
+            "description": "System namespace",
+            "created_at": "2026-12-16 19:56:37.903634"
+          }
+        ],
+        "projects": [
+          {
+            "id": 1,
+            "uuid": "5d2d4870-f654-4783-ad05-b9d92a886ab7",
+            "name": "listing",
+            "description": "Listing project",
+            "created_at": "2026-12-16 19:56:37.904653",
+            "namespace_id": 1
+          }
+        ],
+        "datasets": [
+          {
+            "id": 1,
+            "uuid": "dbf739a6-b9f1-4000-ae05-31ccf48c5a92",
+            "project_id": 1,
+            "name": "lst__current__s3://datachain-option-prefixes/-a/",
+            "description": null,
+            "attrs": "[]",
+            "status": 4,
+            "feature_schema": "{\"file\":\"File@v1\",\"_custom_types\":{\"File@v1\":{\"schema_version\":2,\"name\":\"File@v1\",\"fields\":{\"source\":\"str\",\"path\":\"str\",\"size\":\"int\",\"version\":\"str\",\"etag\":\"str\",\"is_latest\":\"bool\",\"last_modified\":\"datetime\",\"location\":\"Union[dict, list[dict], NoneType]\",\"md5\":\"str\",\"is_deleted\":\"bool\"},\"bases\":[[\"File\",\"datachain.lib.file\",\"File@v1\"],[\"DataModel\",\"datachain.lib.data_model\",\"DataModel@v1\"],[\"BaseModel\",\"pydantic.main\",null],[\"object\",\"builtins\",null]],\"hidden_fields\":[\"source\",\"version\",\"etag\",\"is_latest\",\"last_modified\",\"location\",\"md5\",\"is_deleted\"]}}}",
+            "created_at": "2026-12-16 19:56:38.128871",
+            "finished_at": "2026-12-16 19:56:38.233354",
+            "error_message": "",
+            "error_stack": "",
+            "script_output": "",
+            "sources": "",
+            "query_script": "",
+            "schema": "{\"file__source\":{\"type\":\"String\"},\"file__path\":{\"type\":\"String\"},\"file__size\":{\"type\":\"Int64\"},\"file__version\":{\"type\":\"String\"},\"file__etag\":{\"type\":\"String\"},\"file__is_latest\":{\"type\":\"Boolean\"},\"file__last_modified\":{\"type\":\"DateTime\"},\"file__location\":{\"type\":\"JSON\"},\"file__md5\":{\"type\":\"String\"},\"file__is_deleted\":{\"type\":\"Boolean\"}}"
+          }
+        ],
+        "datasets_versions": [
+          {
+            "id": 1,
+            "uuid": "16f1c82e-ab0e-4659-8331-9a7cf0728d89",
+            "dataset_id": 1,
+            "version": "1.0.0",
+            "status": 4,
+            "feature_schema": "{\"file\":\"File@v1\",\"_custom_types\":{\"File@v1\":{\"schema_version\":2,\"name\":\"File@v1\",\"fields\":{\"source\":\"str\",\"path\":\"str\",\"size\":\"int\",\"version\":\"str\",\"etag\":\"str\",\"is_latest\":\"bool\",\"last_modified\":\"datetime\",\"location\":\"Union[dict, list[dict], NoneType]\",\"md5\":\"str\",\"is_deleted\":\"bool\"},\"bases\":[[\"File\",\"datachain.lib.file\",\"File@v1\"],[\"DataModel\",\"datachain.lib.data_model\",\"DataModel@v1\"],[\"BaseModel\",\"pydantic.main\",null],[\"object\",\"builtins\",null]],\"hidden_fields\":[\"source\",\"version\",\"etag\",\"is_latest\",\"last_modified\",\"location\",\"md5\",\"is_deleted\"]}}}",
+            "created_at": "2026-12-16 19:56:38.130443",
+            "finished_at": "2026-12-16 19:56:38.233354",
+            "error_message": "",
+            "error_stack": "",
+            "script_output": "",
+            "num_objects": 2,
+            "size": 2,
+            "sources": "",
+            "query_script": "",
+            "schema": "{\"file__source\":{\"type\":\"String\"},\"file__path\":{\"type\":\"String\"},\"file__size\":{\"type\":\"Int64\"},\"file__version\":{\"type\":\"String\"},\"file__etag\":{\"type\":\"String\"},\"file__is_latest\":{\"type\":\"Boolean\"},\"file__last_modified\":{\"type\":\"DateTime\"},\"file__location\":{\"type\":\"JSON\"},\"file__md5\":{\"type\":\"String\"},\"file__is_deleted\":{\"type\":\"Boolean\"}}",
+            "job_id": null,
+            "content_hash": "listing-v1:2:9b4de0fd3f20ca3a247c1ebc139747d7",
+            "removed_at": null,
+            "pending_metadata_drop": 0
+          }
+        ],
+        "table": "src_system_listing_lst__current__s3://datachain-option-prefixes/-a/_1_0_0",
+        "table_rows": 2,
+        "table_ddl": "CREATE TABLE \"src_system_listing_lst__current__s3://datachain-option-prefixes/-a/_1_0_0\" (\n\tsys__id INTEGER NOT NULL, \n\tsys__rand INTEGER DEFAULT (abs(random())) NOT NULL, \n\tfile__source VARCHAR, \n\tfile__path VARCHAR, \n\tfile__size INTEGER, \n\tfile__version VARCHAR, \n\tfile__etag VARCHAR, \n\tfile__is_latest BOOLEAN, \n\tfile__last_modified DATETIME, \n\tfile__location JSON, \n\tfile__md5 VARCHAR, \n\tfile__is_deleted BOOLEAN, \n\tPRIMARY KEY (sys__id)\n)"
+      },
+      "outputs": {
+        "stderr": {
+          "sha256": "2a3901b3c14b82aa459ea76b1cb5bd84b29e71abf7eb4fda8f993406fb1372d9",
+          "bytes": 147
+        },
+        "normalized": {
+          "sha256": "a99a1e30cb78b72471818da7ae2c59c97be1565cfbbcad0dea432dfc84aa96d8",
+          "bytes": 130
+        },
+        "stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
+      }
+    },
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "--help/",
+      "run_directory": "list-storage-tsv-36180c52",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/--help/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=--help%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "--help/"
+      ],
+      "normalized_keys": [
+        "--help/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "--help/one"
+      ],
+      "normalized_sha256": "462f2f59fd5ca2b584bb6f8d228934bd7505624fe3c5eadbcfd6a98673c8b093",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "outputs": {
+        "stderr": {
+          "sha256": "4cbb782a5a7f53537e2adc32a45eaf3638ec3326b16d3060a5c297b80dba2d95",
+          "bytes": 226
+        },
+        "normalized": {
+          "sha256": "462f2f59fd5ca2b584bb6f8d228934bd7505624fe3c5eadbcfd6a98673c8b093",
+          "bytes": 69
+        },
+        "stdout_product": {
+          "sha256": "2392f856825015ceca310ddb4665c5c998d99bad0071991e57afc751df8c4aef",
+          "bytes": 72
+        }
+      }
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "--help/",
+      "run_directory": "read-storage-snapshot-36180c52",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/--help/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=--help%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "--help/"
+      ],
+      "normalized_keys": [
+        "--help/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "--help/one"
+      ],
+      "normalized_sha256": "462f2f59fd5ca2b584bb6f8d228934bd7505624fe3c5eadbcfd6a98673c8b093",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "catalog": {
+        "db": {
+          "sha256": "1724f820019c0e79292a95260795328de44a6cceccbe8bd21f71e05ebafba95e",
+          "bytes": 475136
+        },
+        "namespaces": [
+          {
+            "id": 1,
+            "uuid": "27de332a-a3a4-4481-a9f0-203d1c39fe18",
+            "name": "system",
+            "description": "System namespace",
+            "created_at": "2026-12-16 19:56:40.097010"
+          }
+        ],
+        "projects": [
+          {
+            "id": 1,
+            "uuid": "fca99f85-866f-4ee1-b599-38b5dc7f0b25",
+            "name": "listing",
+            "description": "Listing project",
+            "created_at": "2026-12-16 19:56:40.098036",
+            "namespace_id": 1
+          }
+        ],
+        "datasets": [
+          {
+            "id": 1,
+            "uuid": "d9e9d864-bdbb-405c-8ccb-a0ff12988b6c",
+            "project_id": 1,
+            "name": "lst__current__s3://datachain-option-prefixes/--help/",
+            "description": null,
+            "attrs": "[]",
+            "status": 4,
+            "feature_schema": "{\"file\":\"File@v1\",\"_custom_types\":{\"File@v1\":{\"schema_version\":2,\"name\":\"File@v1\",\"fields\":{\"source\":\"str\",\"path\":\"str\",\"size\":\"int\",\"version\":\"str\",\"etag\":\"str\",\"is_latest\":\"bool\",\"last_modified\":\"datetime\",\"location\":\"Union[dict, list[dict], NoneType]\",\"md5\":\"str\",\"is_deleted\":\"bool\"},\"bases\":[[\"File\",\"datachain.lib.file\",\"File@v1\"],[\"DataModel\",\"datachain.lib.data_model\",\"DataModel@v1\"],[\"BaseModel\",\"pydantic.main\",null],[\"object\",\"builtins\",null]],\"hidden_fields\":[\"source\",\"version\",\"etag\",\"is_latest\",\"last_modified\",\"location\",\"md5\",\"is_deleted\"]}}}",
+            "created_at": "2026-12-16 19:56:40.324014",
+            "finished_at": "2026-12-16 19:56:40.427667",
+            "error_message": "",
+            "error_stack": "",
+            "script_output": "",
+            "sources": "",
+            "query_script": "",
+            "schema": "{\"file__source\":{\"type\":\"String\"},\"file__path\":{\"type\":\"String\"},\"file__size\":{\"type\":\"Int64\"},\"file__version\":{\"type\":\"String\"},\"file__etag\":{\"type\":\"String\"},\"file__is_latest\":{\"type\":\"Boolean\"},\"file__last_modified\":{\"type\":\"DateTime\"},\"file__location\":{\"type\":\"JSON\"},\"file__md5\":{\"type\":\"String\"},\"file__is_deleted\":{\"type\":\"Boolean\"}}"
+          }
+        ],
+        "datasets_versions": [
+          {
+            "id": 1,
+            "uuid": "7c360f13-cc29-430a-8217-94827564dbff",
+            "dataset_id": 1,
+            "version": "1.0.0",
+            "status": 4,
+            "feature_schema": "{\"file\":\"File@v1\",\"_custom_types\":{\"File@v1\":{\"schema_version\":2,\"name\":\"File@v1\",\"fields\":{\"source\":\"str\",\"path\":\"str\",\"size\":\"int\",\"version\":\"str\",\"etag\":\"str\",\"is_latest\":\"bool\",\"last_modified\":\"datetime\",\"location\":\"Union[dict, list[dict], NoneType]\",\"md5\":\"str\",\"is_deleted\":\"bool\"},\"bases\":[[\"File\",\"datachain.lib.file\",\"File@v1\"],[\"DataModel\",\"datachain.lib.data_model\",\"DataModel@v1\"],[\"BaseModel\",\"pydantic.main\",null],[\"object\",\"builtins\",null]],\"hidden_fields\":[\"source\",\"version\",\"etag\",\"is_latest\",\"last_modified\",\"location\",\"md5\",\"is_deleted\"]}}}",
+            "created_at": "2026-12-16 19:56:40.325619",
+            "finished_at": "2026-12-16 19:56:40.427667",
+            "error_message": "",
+            "error_stack": "",
+            "script_output": "",
+            "num_objects": 1,
+            "size": 1,
+            "sources": "",
+            "query_script": "",
+            "schema": "{\"file__source\":{\"type\":\"String\"},\"file__path\":{\"type\":\"String\"},\"file__size\":{\"type\":\"Int64\"},\"file__version\":{\"type\":\"String\"},\"file__etag\":{\"type\":\"String\"},\"file__is_latest\":{\"type\":\"Boolean\"},\"file__last_modified\":{\"type\":\"DateTime\"},\"file__location\":{\"type\":\"JSON\"},\"file__md5\":{\"type\":\"String\"},\"file__is_deleted\":{\"type\":\"Boolean\"}}",
+            "job_id": null,
+            "content_hash": "listing-v1:1:1e6b43b379a7c4546d4709ad24296915",
+            "removed_at": null,
+            "pending_metadata_drop": 0
+          }
+        ],
+        "table": "src_system_listing_lst__current__s3://datachain-option-prefixes/--help/_1_0_0",
+        "table_rows": 1,
+        "table_ddl": "CREATE TABLE \"src_system_listing_lst__current__s3://datachain-option-prefixes/--help/_1_0_0\" (\n\tsys__id INTEGER NOT NULL, \n\tsys__rand INTEGER DEFAULT (abs(random())) NOT NULL, \n\tfile__source VARCHAR, \n\tfile__path VARCHAR, \n\tfile__size INTEGER, \n\tfile__version VARCHAR, \n\tfile__etag VARCHAR, \n\tfile__is_latest BOOLEAN, \n\tfile__last_modified DATETIME, \n\tfile__location JSON, \n\tfile__md5 VARCHAR, \n\tfile__is_deleted BOOLEAN, \n\tPRIMARY KEY (sys__id)\n)"
+      },
+      "outputs": {
+        "stderr": {
+          "sha256": "2a3901b3c14b82aa459ea76b1cb5bd84b29e71abf7eb4fda8f993406fb1372d9",
+          "bytes": 147
+        },
+        "normalized": {
+          "sha256": "462f2f59fd5ca2b584bb6f8d228934bd7505624fe3c5eadbcfd6a98673c8b093",
+          "bytes": 69
+        },
+        "stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
+      }
+    },
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "-1/",
+      "run_directory": "list-storage-tsv-e706879d",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/-1/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=-1%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "-1/"
+      ],
+      "normalized_keys": [
+        "-1/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "-1/one"
+      ],
+      "normalized_sha256": "aabd19cb450b34f14dc94745df1c88fe71bc5491a5947254ede93d1943554db4",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "outputs": {
+        "stderr": {
+          "sha256": "d327501f074b52fb5c99effdfd88483315952edf40052d6cf94df2c8e2fda3bf",
+          "bytes": 226
+        },
+        "normalized": {
+          "sha256": "aabd19cb450b34f14dc94745df1c88fe71bc5491a5947254ede93d1943554db4",
+          "bytes": 65
+        },
+        "stdout_product": {
+          "sha256": "53d11d7ea31554b7769bcb49f1e2b576a48c0e143e10032c6989769e953a8e2e",
+          "bytes": 68
+        }
+      }
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "-1/",
+      "run_directory": "read-storage-snapshot-e706879d",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/-1/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=-1%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "-1/"
+      ],
+      "normalized_keys": [
+        "-1/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "-1/one"
+      ],
+      "normalized_sha256": "aabd19cb450b34f14dc94745df1c88fe71bc5491a5947254ede93d1943554db4",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "catalog": {
+        "db": {
+          "sha256": "3f7bcb3225dda8abd1150a8de86ba1640ab0438d1e13243842e9fca3b98b5cd3"
+        }
+      },
+      "outputs": {
+        "stderr": {
+          "sha256": "2a3901b3c14b82aa459ea76b1cb5bd84b29e71abf7eb4fda8f993406fb1372d9",
+          "bytes": 147
+        },
+        "normalized": {
+          "sha256": "aabd19cb450b34f14dc94745df1c88fe71bc5491a5947254ede93d1943554db4",
+          "bytes": 65
+        },
+        "stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
+      }
+    },
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "--config=x/",
+      "run_directory": "list-storage-tsv-ddcff4ba",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/--config=x/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=--config%3Dx%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "--config=x/"
+      ],
+      "normalized_keys": [
+        "--config=x/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "--config=x/one"
+      ],
+      "normalized_sha256": "0be508caf338f845b6c0410c7d60f2cc7c1720340a8f5e6fdebc0b472ed4ea14",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "outputs": {
+        "stderr": {
+          "sha256": "cc34ffa029842d6c528649b07fcd2cf831509346e7a398658006f08b4c1b5a66",
+          "bytes": 226
+        },
+        "normalized": {
+          "sha256": "0be508caf338f845b6c0410c7d60f2cc7c1720340a8f5e6fdebc0b472ed4ea14",
+          "bytes": 73
+        },
+        "stdout_product": {
+          "sha256": "3c1d8c96b1f7926e395d0763d6a7e04826fb53ee73ce423d1a11a08e2bf4d131",
+          "bytes": 76
+        }
+      }
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "--config=x/",
+      "run_directory": "read-storage-snapshot-ddcff4ba",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/--config=x/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=--config%3Dx%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "--config=x/"
+      ],
+      "normalized_keys": [
+        "--config=x/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "--config=x/one"
+      ],
+      "normalized_sha256": "0be508caf338f845b6c0410c7d60f2cc7c1720340a8f5e6fdebc0b472ed4ea14",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "catalog": {
+        "db": {
+          "sha256": "2e3f37e0bee5560dc1cdae4847417c079427bbded059d05ee25b41e35ff10879"
+        }
+      },
+      "outputs": {
+        "stderr": {
+          "sha256": "2a3901b3c14b82aa459ea76b1cb5bd84b29e71abf7eb4fda8f993406fb1372d9",
+          "bytes": 147
+        },
+        "normalized": {
+          "sha256": "0be508caf338f845b6c0410c7d60f2cc7c1720340a8f5e6fdebc0b472ed4ea14",
+          "bytes": 73
+        },
+        "stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
+      }
+    },
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "--/",
+      "run_directory": "list-storage-tsv-d6aeda93",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/--/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=--%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "--/"
+      ],
+      "normalized_keys": [
+        "--/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "--/one"
+      ],
+      "normalized_sha256": "268fd39cac8639d6a7c07bdad7e0b87fd83cd02603dd7bbfa03a1fa34f203415",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "outputs": {
+        "stderr": {
+          "sha256": "f5644cec0c09ca5be22e02c422ba0523b46517788aea03b782da1a069bbcd13b",
+          "bytes": 226
+        },
+        "normalized": {
+          "sha256": "268fd39cac8639d6a7c07bdad7e0b87fd83cd02603dd7bbfa03a1fa34f203415",
+          "bytes": 65
+        },
+        "stdout_product": {
+          "sha256": "e91283cf714755181a9dffb66855c41ad6e1236f46c5465d91b076b2e88e349b",
+          "bytes": 68
+        }
+      }
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "--/",
+      "run_directory": "read-storage-snapshot-d6aeda93",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/--/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=--%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "--/"
+      ],
+      "normalized_keys": [
+        "--/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "--/one"
+      ],
+      "normalized_sha256": "268fd39cac8639d6a7c07bdad7e0b87fd83cd02603dd7bbfa03a1fa34f203415",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "catalog": {
+        "db": {
+          "sha256": "66d6714dc457c30211f20d56958df3abf9cf1db33551a4ad93dea6caada216a0"
+        }
+      },
+      "outputs": {
+        "stderr": {
+          "sha256": "2a3901b3c14b82aa459ea76b1cb5bd84b29e71abf7eb4fda8f993406fb1372d9",
+          "bytes": 147
+        },
+        "normalized": {
+          "sha256": "268fd39cac8639d6a7c07bdad7e0b87fd83cd02603dd7bbfa03a1fa34f203415",
+          "bytes": 65
+        },
+        "stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
+      }
+    },
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "-/",
+      "run_directory": "list-storage-tsv-7cf4b02f",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/-/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=-%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "-/"
+      ],
+      "normalized_keys": [
+        "-/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "-/one"
+      ],
+      "normalized_sha256": "18474ee3ac696175ac9e1e7d469b6f183444ab8a647c6ffcab071073842335fd",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "outputs": {
+        "stderr": {
+          "sha256": "bd1348099cf0fc1490062f0f6b969790542581bd21421b348eab9c6408906883",
+          "bytes": 226
+        },
+        "normalized": {
+          "sha256": "18474ee3ac696175ac9e1e7d469b6f183444ab8a647c6ffcab071073842335fd",
+          "bytes": 64
+        },
+        "stdout_product": {
+          "sha256": "5deef382820a259b6d4cba4c9d77e68c48473f2255aaae638aa93bc5386dfa50",
+          "bytes": 67
+        }
+      }
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "-/",
+      "run_directory": "read-storage-snapshot-7cf4b02f",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/-/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=-%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "-/"
+      ],
+      "normalized_keys": [
+        "-/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "-/one"
+      ],
+      "normalized_sha256": "18474ee3ac696175ac9e1e7d469b6f183444ab8a647c6ffcab071073842335fd",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "catalog": {
+        "db": {
+          "sha256": "e7f8f0c9a3022fc25b01f5b51398b22bb62d2d33a192194d70f56c3ce0326dee"
+        }
+      },
+      "outputs": {
+        "stderr": {
+          "sha256": "2a3901b3c14b82aa459ea76b1cb5bd84b29e71abf7eb4fda8f993406fb1372d9",
+          "bytes": 147
+        },
+        "normalized": {
+          "sha256": "18474ee3ac696175ac9e1e7d469b6f183444ab8a647c6ffcab071073842335fd",
+          "bytes": 64
+        },
+        "stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
+      }
+    },
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "=/",
+      "run_directory": "list-storage-tsv-70ec249f",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/=/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=%3D%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "=/"
+      ],
+      "normalized_keys": [
+        "=/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "=/one"
+      ],
+      "normalized_sha256": "97c07ab68b51fb97a366c8faec2843a9440aac01e9f082bcc5676f117173dc36",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "outputs": {
+        "stderr": {
+          "sha256": "cfbe3bf5de3b20d4985946e559d2b818e7dcdb858be8071a9d4ab238e2c08e1c",
+          "bytes": 226
+        },
+        "normalized": {
+          "sha256": "97c07ab68b51fb97a366c8faec2843a9440aac01e9f082bcc5676f117173dc36",
+          "bytes": 64
+        },
+        "stdout_product": {
+          "sha256": "90806641a9f0ac9f0619c3970a4fcf627ed178ce9c1e0eccef13b07d81d73d9f",
+          "bytes": 67
+        }
+      }
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "=/",
+      "run_directory": "read-storage-snapshot-70ec249f",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/=/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=%3D%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "=/"
+      ],
+      "normalized_keys": [
+        "=/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "=/one"
+      ],
+      "normalized_sha256": "97c07ab68b51fb97a366c8faec2843a9440aac01e9f082bcc5676f117173dc36",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "catalog": {
+        "db": {
+          "sha256": "31afa5a081d8eb0d59eb969c97ac6257f0795ed8380b07c4a329097123a3e42e"
+        }
+      },
+      "outputs": {
+        "stderr": {
+          "sha256": "2a3901b3c14b82aa459ea76b1cb5bd84b29e71abf7eb4fda8f993406fb1372d9",
+          "bytes": 147
+        },
+        "normalized": {
+          "sha256": "97c07ab68b51fb97a366c8faec2843a9440aac01e9f082bcc5676f117173dc36",
+          "bytes": 64
+        },
+        "stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
+      }
+    },
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "x{a}]/",
+      "run_directory": "list-storage-tsv-c732be4a",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/x{a}]/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=x%7Ba%7D%5D%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "x{a}]/"
+      ],
+      "normalized_keys": [
+        "x{a}]/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "x{a}]/one"
+      ],
+      "normalized_sha256": "3d87dd784b9b08c6ecfaad5a1569a55ee26880a5c46dde0ab0356f6c3185319e",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "outputs": {
+        "stderr": {
+          "sha256": "d87194ff30a631c02bc0e666ff186e638fd7ecb4e583bbf26613dae9ac92c7ee",
+          "bytes": 226
+        },
+        "normalized": {
+          "sha256": "3d87dd784b9b08c6ecfaad5a1569a55ee26880a5c46dde0ab0356f6c3185319e",
+          "bytes": 68
+        },
+        "stdout_product": {
+          "sha256": "ae04a5919f37683169635d6b0f27016e1426ccbbbf3f81106e96a2a1d99dd217",
+          "bytes": 71
+        }
+      }
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "x{a}]/",
+      "run_directory": "read-storage-snapshot-c732be4a",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/x{a}]/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=x%7Ba%7D%5D%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "x{a}]/"
+      ],
+      "normalized_keys": [
+        "x{a}]/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "x{a}]/one"
+      ],
+      "normalized_sha256": "3d87dd784b9b08c6ecfaad5a1569a55ee26880a5c46dde0ab0356f6c3185319e",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "catalog": {
+        "db": {
+          "sha256": "dfada7c2b2962892a5f1dc0cda41209679289fa550a44bddadd2ae5e65832103",
+          "bytes": 475136
+        },
+        "namespaces": [
+          {
+            "id": 1,
+            "uuid": "0fb72f09-2a13-4df6-9793-7d3c2d1126a1",
+            "name": "system",
+            "description": "System namespace",
+            "created_at": "2026-12-16 19:56:53.391046"
+          }
+        ],
+        "projects": [
+          {
+            "id": 1,
+            "uuid": "f7fd8085-5d92-469a-85aa-7f12c2d1c101",
+            "name": "listing",
+            "description": "Listing project",
+            "created_at": "2026-12-16 19:56:53.392171",
+            "namespace_id": 1
+          }
+        ],
+        "datasets": [
+          {
+            "id": 1,
+            "uuid": "02ba34bc-c992-490b-a447-6235d0a98a8a",
+            "project_id": 1,
+            "name": "lst__current__s3://datachain-option-prefixes/x_x7ba_x7d_x5d/",
+            "description": null,
+            "attrs": "[]",
+            "status": 4,
+            "feature_schema": "{\"file\":\"File@v1\",\"_custom_types\":{\"File@v1\":{\"schema_version\":2,\"name\":\"File@v1\",\"fields\":{\"source\":\"str\",\"path\":\"str\",\"size\":\"int\",\"version\":\"str\",\"etag\":\"str\",\"is_latest\":\"bool\",\"last_modified\":\"datetime\",\"location\":\"Union[dict, list[dict], NoneType]\",\"md5\":\"str\",\"is_deleted\":\"bool\"},\"bases\":[[\"File\",\"datachain.lib.file\",\"File@v1\"],[\"DataModel\",\"datachain.lib.data_model\",\"DataModel@v1\"],[\"BaseModel\",\"pydantic.main\",null],[\"object\",\"builtins\",null]],\"hidden_fields\":[\"source\",\"version\",\"etag\",\"is_latest\",\"last_modified\",\"location\",\"md5\",\"is_deleted\"]}}}",
+            "created_at": "2026-12-16 19:56:53.621681",
+            "finished_at": "2026-12-16 19:56:53.748759",
+            "error_message": "",
+            "error_stack": "",
+            "script_output": "",
+            "sources": "",
+            "query_script": "",
+            "schema": "{\"file__source\":{\"type\":\"String\"},\"file__path\":{\"type\":\"String\"},\"file__size\":{\"type\":\"Int64\"},\"file__version\":{\"type\":\"String\"},\"file__etag\":{\"type\":\"String\"},\"file__is_latest\":{\"type\":\"Boolean\"},\"file__last_modified\":{\"type\":\"DateTime\"},\"file__location\":{\"type\":\"JSON\"},\"file__md5\":{\"type\":\"String\"},\"file__is_deleted\":{\"type\":\"Boolean\"}}"
+          }
+        ],
+        "datasets_versions": [
+          {
+            "id": 1,
+            "uuid": "df8850d8-c79d-4540-bf0a-74a419ad0034",
+            "dataset_id": 1,
+            "version": "1.0.0",
+            "status": 4,
+            "feature_schema": "{\"file\":\"File@v1\",\"_custom_types\":{\"File@v1\":{\"schema_version\":2,\"name\":\"File@v1\",\"fields\":{\"source\":\"str\",\"path\":\"str\",\"size\":\"int\",\"version\":\"str\",\"etag\":\"str\",\"is_latest\":\"bool\",\"last_modified\":\"datetime\",\"location\":\"Union[dict, list[dict], NoneType]\",\"md5\":\"str\",\"is_deleted\":\"bool\"},\"bases\":[[\"File\",\"datachain.lib.file\",\"File@v1\"],[\"DataModel\",\"datachain.lib.data_model\",\"DataModel@v1\"],[\"BaseModel\",\"pydantic.main\",null],[\"object\",\"builtins\",null]],\"hidden_fields\":[\"source\",\"version\",\"etag\",\"is_latest\",\"last_modified\",\"location\",\"md5\",\"is_deleted\"]}}}",
+            "created_at": "2026-12-16 19:56:53.623256",
+            "finished_at": "2026-12-16 19:56:53.748759",
+            "error_message": "",
+            "error_stack": "",
+            "script_output": "",
+            "num_objects": 1,
+            "size": 1,
+            "sources": "",
+            "query_script": "",
+            "schema": "{\"file__source\":{\"type\":\"String\"},\"file__path\":{\"type\":\"String\"},\"file__size\":{\"type\":\"Int64\"},\"file__version\":{\"type\":\"String\"},\"file__etag\":{\"type\":\"String\"},\"file__is_latest\":{\"type\":\"Boolean\"},\"file__last_modified\":{\"type\":\"DateTime\"},\"file__location\":{\"type\":\"JSON\"},\"file__md5\":{\"type\":\"String\"},\"file__is_deleted\":{\"type\":\"Boolean\"}}",
+            "job_id": null,
+            "content_hash": "listing-v1:1:a5eea6cf88f6e660f37046bae37b9c0b",
+            "removed_at": null,
+            "pending_metadata_drop": 0
+          }
+        ],
+        "table": "src_system_listing_lst__current__s3://datachain-option-prefixes/x_x7ba_x7d_x5d/_1_0_0",
+        "table_rows": 1,
+        "table_ddl": "CREATE TABLE \"src_system_listing_lst__current__s3://datachain-option-prefixes/x_x7ba_x7d_x5d/_1_0_0\" (\n\tsys__id INTEGER NOT NULL, \n\tsys__rand INTEGER DEFAULT (abs(random())) NOT NULL, \n\tfile__source VARCHAR, \n\tfile__path VARCHAR, \n\tfile__size INTEGER, \n\tfile__version VARCHAR, \n\tfile__etag VARCHAR, \n\tfile__is_latest BOOLEAN, \n\tfile__last_modified DATETIME, \n\tfile__location JSON, \n\tfile__md5 VARCHAR, \n\tfile__is_deleted BOOLEAN, \n\tPRIMARY KEY (sys__id)\n)"
+      },
+      "outputs": {
+        "stderr": {
+          "sha256": "25504f51b91304ec522f1e45a582c9b401d30d71b9919215e5dc98b83f956c8f",
+          "bytes": 226
+        },
+        "normalized": {
+          "sha256": "3d87dd784b9b08c6ecfaad5a1569a55ee26880a5c46dde0ab0356f6c3185319e",
+          "bytes": 68
+        },
+        "stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
+      }
+    },
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "x{}/",
+      "run_directory": "list-storage-tsv-6bfcc7ac",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/x{}/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=x%7B%7D%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "x{}/"
+      ],
+      "normalized_keys": [
+        "x{}/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "x{}/one"
+      ],
+      "normalized_sha256": "54b6db0be0ad7b2f6ecea86907cb17360b96e8979cf5fd4654fb4b5e1ed7b4a3",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "outputs": {
+        "stderr": {
+          "sha256": "c0c0c3f2bf71d69333dcd46ea7f140b6532287c39e5405f40f6e4c4400c87038",
+          "bytes": 226
+        },
+        "normalized": {
+          "sha256": "54b6db0be0ad7b2f6ecea86907cb17360b96e8979cf5fd4654fb4b5e1ed7b4a3",
+          "bytes": 66
+        },
+        "stdout_product": {
+          "sha256": "059fe5a933c21e178a3a4f653169f2dc16e7c689215f1ddf67e5430f3c841c32",
+          "bytes": 69
+        }
+      }
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "x{}/",
+      "run_directory": "read-storage-snapshot-6bfcc7ac",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/x{}/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=x%7B%7D%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "x{}/"
+      ],
+      "normalized_keys": [
+        "x{}/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "x{}/one"
+      ],
+      "normalized_sha256": "54b6db0be0ad7b2f6ecea86907cb17360b96e8979cf5fd4654fb4b5e1ed7b4a3",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true,
+      "catalog": {
+        "db": {
+          "sha256": "e1bbf2b52ebbe1eb97379a73e8982a3bddf5cc180932fa5cec031792b0d73f5c"
+        }
+      },
+      "outputs": {
+        "stderr": {
+          "sha256": "2a3901b3c14b82aa459ea76b1cb5bd84b29e71abf7eb4fda8f993406fb1372d9",
+          "bytes": 147
+        },
+        "normalized": {
+          "sha256": "54b6db0be0ad7b2f6ecea86907cb17360b96e8979cf5fd4654fb4b5e1ed7b4a3",
+          "bytes": 66
+        },
+        "stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
+      }
+    }
+  ],
+  "compile_refusals": {
+    "--": "refused: datachain: could not compile command: datachain lists a prefix only when it ends in '/', does not start with '/', holds none of '*', '?' and '[' and holds no brace group DataChain expands: DataChain would read '--' as another scope",
+    "x{a,b}/": "refused: datachain: could not compile command: datachain lists a prefix only when it ends in '/', does not start with '/', holds none of '*', '?' and '[' and holds no brace group DataChain expands: DataChain would read 'x{a,b}/' as another scope",
+    "x[a]/": "refused: datachain: could not compile command: datachain lists a prefix only when it ends in '/', does not start with '/', holds none of '*', '?' and '[' and holds no brace group DataChain expands: DataChain would read 'x[a]/' as another scope"
+  },
+  "image_id": null,
+  "subject_command": "docker run --rm --network host --cpuset-cpus 0-1 --user 10001:10001 --workdir /opt/datachain [-e NAME=VALUE for each subject environment variable, sorted by name] -v <run directory>/native:/sink <image> <argv...>"
+}

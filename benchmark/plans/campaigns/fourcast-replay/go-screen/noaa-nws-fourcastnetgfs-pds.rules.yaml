@@ -1,0 +1,27 @@
+# What `campaign.py rules` reads for the plan beside it (benchmark/plans/README.md,
+# "A screen's declarations sit beside its plan"). It transcribes the plan
+# header, committed before any result of the rung, and adds nothing to it. The
+# plan's bytes are unchanged; plan_sha256 binds this file to them.
+rules_version: 1
+plan: noaa-nws-fourcastnetgfs-pds.yaml
+plan_sha256: 6f01d6e891cab4396cb911d30d8ed299fb26eb7594a1c8a5192789cb531b9d5d
+
+# Rule 1: the manifest's row total (re-read from the manifest). No key ends in
+# "/", and no mode here prints common prefixes as rows: no exclusion.
+staged_count: {rows: 4081170, source: manifest, exclusions: []}
+
+# Rule 2.
+accumulating:
+  - {tool: s3-fast-list, mode: list, basis: "claim listing-accumulates-before-dump"}
+  - {tool: s3-fast-list, mode: list-hinted-fixture, basis: "claim listing-accumulates-before-dump"}
+  - {tool: rclone, mode: recursive-walk, basis: "precaution: the walk accumulates each directory's listing (the plan header)"}
+
+# Rule 3: single continuation chains, citing tools/<tool>/data/claims.json; no
+# request of the other two shapes is declared for any of them.
+serial:
+  - {tool: aws-cli, mode: s3api-v2-text, claims: [both-surfaces-paginate-listobjectsv2]}
+  - {tool: minio-mc, mode: recursive-json, claims: [listing-is-serial-single-goroutine]}
+  - {tool: s3kor, mode: list, claims: [listing-is-serial-paginator]}
+  - {tool: rclone, mode: recursive-fastlist, claims: [flat-listr-is-serial-undelimited-chain]}
+  - {tool: s5cmd, mode: recursive-with-dirs, claims: [ls-is-one-serial-list-chain]}
+  - {tool: s3-fast-list, mode: list, claims: [concurrency-needs-multiple-ranges, application-retry-layer]}

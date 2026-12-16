@@ -2534,6 +2534,48 @@ def test_the_committed_go_screen_renders_every_cell_on_spot(tmp_path: Path) -> N
             assert (digest in staging) is (digest in dict(case.config).values())
 
 
+GO_SCREEN_DATACHAIN = GO_SCREEN.parent.parent / "go-screen-addendum-datachain" / GO_SCREEN.name
+GO_SCREEN_DATACHAIN_MATRIX = {
+    ("datachain", "list-storage-tsv", None, (("range_listing", "on"),), False, WIDE_BOX),
+    ("datachain", "read-storage-snapshot", None, (("range_listing", "on"),), False, WIDE_BOX),
+    ("datachain", "list-storage-tsv", None, (("range_listing", "off"),), False, SERIAL_BOX),
+    ("datachain", "read-storage-snapshot", None, (("range_listing", "off"),), False, SERIAL_BOX),
+}
+
+
+def test_the_datachain_addendum_shares_the_go_screen_rung_and_declares_four_cells() -> None:
+    """Both modes at DataChain's default (range listing on, the range-splitting
+    cohort) and as one chain (off, the serial cohort), on the go-screen rung's own
+    fixture, backend, deadlines, schedule and boxes; go-screen itself is left as
+    it ran."""
+    plan = Plan.load(GO_SCREEN_DATACHAIN)
+    screen = Plan.load(GO_SCREEN)
+    assert {_go_screen_cell(case) for case in plan.cases} == GO_SCREEN_DATACHAIN_MATRIX
+    assert len(plan.cases) == 4
+    assert {case.purpose for case in plan.cases} == {"diagnostic"}
+    assert {(case.reps, case.timeout_s) for case in plan.cases} == {(1, 1800)}
+    (backend,) = {case.replay.backend for case in plan.cases if case.replay is not None}
+    (screen_backend,) = {case.replay.backend for case in screen.cases if case.replay is not None}
+    assert backend == screen_backend
+    assert (plan.bucket, plan.region) == (screen.bucket, screen.region)
+    assert list(plan.tools()) == ["datachain"]
+    assert "datachain" not in screen.tools()
+
+
+def test_the_committed_datachain_addendum_renders_every_cell_on_spot(tmp_path: Path) -> None:
+    plan = Plan.load(GO_SCREEN_DATACHAIN)
+    images = image_set(tmp_path)
+    for case in plan.cases:
+        launch = context(plan, case, images)
+        attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+        request = gcp_batch.render_batch_job(
+            attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
+        )
+        policy = request["allocationPolicy"]["instances"][0]["policy"]
+        assert policy["provisioningModel"] == "SPOT"
+        assert policy["machineType"] == case.resources.machine_type
+
+
 def test_a_go_screen_copy_without_its_companion_digests_refuses_the_assisted_cells(
     tmp_path: Path,
 ) -> None:
@@ -2642,3 +2684,82 @@ def test_a_later_go_screen_rung_declares_its_cells_and_renders_each(
         )
         policy = request["allocationPolicy"]["instances"][0]["policy"]
         assert (policy["provisioningModel"], policy["machineType"]) == ("SPOT", "n4-highcpu-8")
+
+
+GO_SCREEN_DAFT = GO_SCREEN.parent.parent / "go-screen-addendum-daft" / GO_SCREEN.name
+
+
+def test_the_daft_screen_addendum_declares_two_cells_on_the_go_screen_backend() -> None:
+    """Daft's addendum to the FourCast rung: its default width and one other, on
+    the n4-highcpu-8 cohort, unsigned, against the rung's own backend; the rung's
+    own plan keeps its population and both cover the registered roster."""
+    plan = Plan.load(GO_SCREEN_DAFT)
+    rung = Plan.load(GO_SCREEN)
+    cells = {_go_screen_cell(case) for case in plan.cases}
+    assert len(plan.cases) == 2
+    assert cells == {
+        ("daft", "glob-jsonl", 8, (), False, WIDE_BOX),
+        ("daft", "glob-jsonl", 32, (), False, WIDE_BOX),
+    }
+    assert {case.purpose for case in plan.cases} == {"diagnostic"}
+    assert {(case.reps, case.timeout_s) for case in plan.cases} == {(1, 1800)}
+    (backend,) = {case.replay.backend for case in plan.cases if case.replay is not None}
+    (rung_backend,) = {case.replay.backend for case in rung.cases if case.replay is not None}
+    assert backend == rung_backend
+    for case in plan.cases:
+        assert case.replay is not None and case.replay.capacity_status == "uncalibrated"
+        assert case.replay.allocation.replay_list_index is True
+    assert plan.tools() == ["daft"]
+    assert "daft" not in rung.tools()
+    assert {_go_screen_cell(case) for case in rung.cases} == GO_SCREEN_MATRIX
+    bench.check_roster(plan, TOOLBOX_TOOLS)
+    bench.check_roster(rung, TOOLBOX_TOOLS)
+
+
+def test_the_committed_daft_screen_addendum_renders_every_cell_on_spot(tmp_path: Path) -> None:
+    plan = Plan.load(GO_SCREEN_DAFT)
+    images = image_set(tmp_path)
+    for case in plan.cases:
+        launch = context(plan, case, images)
+        attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+        request = gcp_batch.render_batch_job(
+            attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
+        )
+        policy = request["allocationPolicy"]["instances"][0]["policy"]
+        assert policy["provisioningModel"] == "SPOT"
+        assert policy["machineType"] == "n4-highcpu-8"
+
+
+GO_SCREEN_OBSTORE = GO_SCREEN.parents[1] / "go-screen-addendum-obstore" / GO_SCREEN.name
+
+
+def test_the_obstore_screen_addendum_is_one_serial_cell_on_the_same_backend(
+    tmp_path: Path,
+) -> None:
+    """The addendum adds obstore's one mode on the serial box, unsigned, with
+    go-screen's backend, and renders on Spot; every other tool is excluded."""
+    plan = Plan.load(GO_SCREEN_OBSTORE)
+    screen = Plan.load(GO_SCREEN)
+    # No width and no stated knob: chunk_size stays obstore's own, rendered by the
+    # adapter, so the config blob carries the mode alone.
+    assert [_go_screen_cell(case) for case in plan.cases] == [
+        ("obstore", "stream-jsonl", None, (), False, SERIAL_BOX)
+    ]
+    (case,) = plan.cases
+    assert (case.purpose, case.reps, case.timeout_s) == ("diagnostic", 1, 1800)
+    assert case.replay is not None and case.replay.capacity_status == "uncalibrated"
+    assert {c.replay.backend for c in screen.cases if c.replay is not None} == {case.replay.backend}
+    # A tool registered after this addendum was written is covered by its entry in
+    # late-registrations.yaml; the plan itself does not name it.
+    late = {
+        entry.tool for entry in bench.late_registrations_for(plan, bench.load_late_registrations())
+    }
+    assert {e.tool for e in plan.exclusions} == set(TOOLBOX_TOOLS) - {"obstore"} - late
+    images = image_set(tmp_path)
+    launch = context(plan, case, images)
+    attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+    request = gcp_batch.render_batch_job(
+        attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
+    )
+    policy = request["allocationPolicy"]["instances"][0]["policy"]
+    assert (policy["provisioningModel"], policy["machineType"]) == ("SPOT", "n4-highcpu-4")

@@ -1,0 +1,1223 @@
+{
+ "$schema": "../../../schemas/claims.schema.json",
+ "schema_version": 1,
+ "tool": "daft",
+ "claims": [
+  {
+   "id": "subject-wheel-identity",
+   "statement": "The subject is the official PyPI wheel daft-0.7.26-cp310-abi3-manylinux_2_24_x86_64.whl, SHA-256 c4e47f5c2bd4d24183c79bee2d8ce340bed0478c6095cd493325d476c02cb01c, whose PyPI publish attestation names the publish-pypi.yml workflow at refs/tags/v0.7.26 and source commit aad22b926e340b09449b4bcc61d95d9964473d31; installed, it reports version 0.7.26 and build type release, and its embedded SBOM lists aws-sdk-s3 1.124.0, aws-config 1.8.14 and aws-smithy-runtime 1.10.2.",
+   "scope": "structure",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "One local build and one attestation check, recorded as observations; the lock for the four Python dependencies is the study's own, made with uv and installed with --require-hashes.",
+   "evidence": [
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/build/observation.md"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/build/summary.json"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "Cargo.lock",
+     "lines": "869-870,1122-1123"
+    }
+   ]
+  },
+  {
+   "id": "public-glob-metadata-api",
+   "statement": "daft.from_glob_path(path, io_config) is a public API that builds a lazy glob-scan DataFrame of file paths and sizes; with io_config None it takes the planning config's default IOConfig.",
+   "scope": "structure",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. The launcher always passes an explicit IOConfig.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "daft/io/file_path.py",
+     "lines": "12-58"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "daft/logical/builder.py",
+     "lines": "127-138"
+    }
+   ]
+  },
+  {
+   "id": "native-runner-explicit",
+   "statement": "Without an explicit choice, DAFT_RUNNER or a detected Ray environment selects the runner; daft.set_runner_native() before any runner exists selects the native runner, which is then locked for the process.",
+   "scope": "operability",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. Every observed run's launcher start line reported the native runner.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-runners/src/runners.rs",
+     "lines": "255-279"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "daft/runners/__init__.py",
+     "lines": "22-64"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/build/summary.json"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/adapter-modes/summary.json"
+    }
+   ]
+  },
+  {
+   "id": "glob-scan-reads-no-objects",
+   "statement": "The native glob scan calls the object source's glob and builds path and size columns from what it returns, filling num_rows with nulls; it calls no file-format reader and reads no object body.",
+   "scope": "mechanism",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. In the replay observation, in the whole-bucket fixture listings that completed, every request the server counted had a listing shape (replay-request-shapes); two other runs, a prefix holding no keys and a bucket the server does not serve, each drew one request with no recorded listing shape.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-local-execution/src/sources/glob_scan.rs",
+     "lines": "60-134"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/observation.md"
+    }
+   ]
+  },
+  {
+   "id": "two-of-five-fields",
+   "statement": "Each listed object becomes a record with an s3://bucket/key path, an optional size and a file type; the ETag, modification time and storage class in the ListObjectsV2 response are dropped, so of the five contract fields this subject can emit only key and size.",
+   "scope": "output",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. Every row of every observed listing carried a size and none carried the other three fields.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_io.rs",
+     "lines": "269-274"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "1008-1022"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/adapter-modes/summary.json"
+    }
+   ]
+  },
+  {
+   "id": "path-is-bucket-and-raw-key",
+   "statement": "The emitted path is s3://{bucket}/{key} with the key as the SDK returned it; Daft's own URL parser trims every leading slash from a key, so a key is recovered by removing the literal s3://{bucket}/ prefix, not by parsing the path.",
+   "scope": "output",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. Observed keys with #, ?, %2F, spaces, a DEL byte and 4-byte UTF-8 came back equal to the keys written; a leading-slash key was never emitted in any observed run (see leading-slash-cycle).",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "1018-1022"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/utils.rs",
+     "lines": "43-46"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/adapter-modes/observation.md"
+    }
+   ]
+  },
+  {
+   "id": "glob-drops-empty-fragments",
+   "statement": "from_glob_path splits a pattern on '/' and discards empty fragments, so s3://b//a/** lists the prefix a/, s3://b/a//b/** lists a/b/, and s3://b//** lists the bucket root.",
+   "scope": "correctness",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. The adapter and the launcher refuse a prefix that starts with '/' or holds '//' for that reason; in the built image the launcher refused /a/, a//b/ and / before sending any request.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "185-212"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/prefix-argv/summary.json"
+    }
+   ]
+  },
+  {
+   "id": "glob-filters-markers",
+   "statement": "On the wildcard path every record passes should_return, which drops zero-byte keys ending in '/', files named _metadata, _common_metadata or _success, names ending .crc, and names starting _started or _committed, matching a lowercased copy of the path; directory entries are never returned.",
+   "scope": "output",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. Observed on a local emulator and on the replay server: of 337 objects the ten these rules name were absent and the other 327, a nonzero 'nonzero-slash/' among them, were present. A complete glob is therefore not an unfiltered inventory.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "28-33"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "301-333"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "671-684"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/adapter-modes/observation.md"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/summary.json"
+    }
+   ]
+  },
+  {
+   "id": "emitted-paths-deduplicated",
+   "statement": "The glob scan keeps a seen_paths set per incoming batch of glob paths and emits each distinct path once.",
+   "scope": "output",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. No observed listing held a duplicate; the normaliser does not deduplicate, so a duplicate would stay visible.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-local-execution/src/sources/glob_scan.rs",
+     "lines": "64-104"
+    }
+   ]
+  },
+  {
+   "id": "delimiter-walk-per-directory",
+   "statement": "For a ** pattern each directory is visited by its own spawned task, which lists it with delimiter=/ and reads the directory's pages into a buffer before passing anything on; each common prefix found is visited as a new task, with its fan-out multiplied by the number of directories in the listing that found it.",
+   "scope": "mechanism",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. Mechanism; the replay observation's request counts by shape fit it (delimiter requests for directories below the threshold).",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "431-437"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "447-457"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "233-299"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "459-488"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "59-66"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/observation.md"
+    }
+   ]
+  },
+  {
+   "id": "flat-fallback-is-serial",
+   "statement": "When a directory's common-prefix count exceeds 1,024 divided by its accumulated fan-out, its buffered listing is discarded and its whole subtree is listed as one flat, non-delimited page chain.",
+   "scope": "mechanism",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. On a replay fixture of 1,100 top-level prefixes the server counted two delimiter pages and then two plain pages, which fits a fallback after the second delimiter page.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "233-299"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "68"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/summary.json"
+    }
+   ]
+  },
+  {
+   "id": "flat-namespace-buffered",
+   "statement": "A directory whose common-prefix count never exceeds its threshold, which includes a flat namespace's root, is paged with delimiter=/ as one dependent chain and held whole in the buffer before its first row is emitted.",
+   "scope": "mechanism",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. Mechanism only; no memory figure was observed.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "233-299"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_io.rs",
+     "lines": "351-391"
+    }
+   ]
+  },
+  {
+   "id": "page-size-and-fanout-fixed",
+   "statement": "The S3 source's glob uses a fan-out limit of 1,024 and a page size of 1,000 (sent as max-keys) when its caller passes none, and the native glob scan passes none, so neither is reachable from from_glob_path.",
+   "scope": "operability",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "68"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "1395-1418"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-local-execution/src/sources/glob_scan.rs",
+     "lines": "60-134"
+    }
+   ]
+  },
+  {
+   "id": "listobjectsv2-and-conditional-head",
+   "statement": "Listing uses ListObjectsV2 with a prefix, an optional delimiter, a continuation token and max-keys, and no EncodingType; a HEAD is sent for a pattern with no glob character that does not end in '/', and when a delimiter listing's first page is empty for a key containing '/'.",
+   "scope": "compatibility",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. On the replay server, in every whole-bucket run that completed, every request the server counted was a listing; a run under a prefix holding no keys sent one more request after an empty delimiter page, which the server answered 4xx. A stub endpoint that records requests saw that request as a HEAD of the exact key.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "963-1005"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "364-398"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "1382-1393"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "1466-1490"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/observation.md"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/prefix-argv/summary.json"
+    }
+   ]
+  },
+  {
+   "id": "replay-request-shapes",
+   "statement": "Against the Go replay server's local fixtures, in every whole-bucket run that completed (unsigned, and signed against a server that checks no signature), the server's HTTP request total equalled its count of listing requests by shape, all in the 2xx class, with no pivot probe: 34 delimiter requests for the 337-object awkward fixture, 2 delimiter and 2 plain pages for the 1,100-prefix fixture, 111 delimiter and 10 plain pages for the 32,000-key tree fixture at widths 8 and 32 alike. Two other runs each drew one request with no recorded listing shape, answered 4xx: a prefix holding no keys (by source and a request-recording stub, the HEAD of its exact key), and a bucket the server does not serve (the meters record nothing more).",
+   "scope": "compatibility",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "One local run per case of the approved replay image (swath v0.6.0) on a shared host; the server prices every delimiter request at the structure-probe deadline, so this subject's cost model on the instrument differs from a flat chain's.",
+   "evidence": [
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/summary.json"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/observation.md"
+    }
+   ]
+  },
+  {
+   "id": "walk-model-matches-replay",
+   "statement": "A model of the ** walk read from source (delimiter pages of 1,000 entries until a directory's common-prefix count exceeds 1,024 over its fan-out, then one flat chain for its subtree) gives exactly the requests by shape the replay server counted on the three observed fixtures, and on the FourCast screen fixture gives 673 delimiter requests and 4,536 plain pages in 667 flat chains.",
+   "scope": "mechanism",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "The match is on three small local fixtures; the FourCast figure is the model's expectation for a run with no retry, not an observation.",
+   "evidence": [
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/daftobs.py"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/summary.json"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/fourcast-filter-audit/summary.json"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "233-299"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "447-488"
+    }
+   ]
+  },
+  {
+   "id": "fourcast-fixture-unfiltered",
+   "statement": "Daft's glob filter drops none of the 4,081,170 objects of the FourCast screen fixture (manifest eb0e7f5a), which also holds no key with a repeated or leading slash, no XML-invalid character and no null size; the expected Daft count there is the full 4,081,170.",
+   "scope": "correctness",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "An audit of the fixture with a transcription of the filter; whether Daft reaches the count is what the screen observes.",
+   "evidence": [
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/fourcast-filter-audit/summary.json"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/fourcast-filter-audit/observation.md"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "301-333"
+    }
+   ]
+  },
+  {
+   "id": "empty-prefix-fails-on-replay",
+   "statement": "On the Go replay server, a run under a prefix that holds no keys exits 1: the empty first delimiter page leads to a request the server answers 4xx, and Daft ends the scan with that service error; on the local emulator Daft instead drained the same scope with no rows and a not-found warning.",
+   "scope": "compatibility",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "One local run on each endpoint. The source reading identifies the second request as the HEAD of the exact key (listobjectsv2-and-conditional-head); the server's meters record only its status class. A whole-bucket run, the screen's shape, does not take this path in the observations.",
+   "evidence": [
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/observation.md"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/adapter-modes/summary.json"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "1466-1490"
+    }
+   ]
+  },
+  {
+   "id": "max-connections-per-io-thread",
+   "statement": "Concurrent S3 requests are bounded by a semaphore of max_connections times the IO pool's thread count, min(8, available parallelism); S3Config(max_connections=...) is the per-thread value, default 8, and a permit is held for one page request including its SDK retries.",
+   "scope": "mechanism",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. 16 permits at the default on 2 visible CPUs, 64 on eight or more. Permits and live page chains are upper bounds; the achieved concurrency is unmeasured (achieved-concurrency-unmeasured).",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "736-750"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/common/runtime/src/lib.rs",
+     "lines": "25-27"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/common/runtime/src/lib.rs",
+     "lines": "248-259"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/common/io-config/src/python.rs",
+     "lines": "614-615"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/common/io-config/src/s3.rs",
+     "lines": "239-269"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "1442-1460"
+    }
+   ]
+  },
+  {
+   "id": "adaptive-retry-default",
+   "statement": "S3Config defaults to retry_mode adaptive, 25 tries, an initial backoff of 1,000 ms and connect and read timeouts of 30,000 ms, handed to the AWS SDK as an explicit retry and timeout configuration.",
+   "scope": "operability",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. Every observed run's launcher start line reported these values as S3Config resolved them (retry mode, tries, initial backoff, connect and read timeouts); the launcher leaves them at their defaults, which are listed, not tuned.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/common/io-config/src/s3.rs",
+     "lines": "239-269"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "558-673"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/adapter-modes/summary.json"
+    }
+   ]
+  },
+  {
+   "id": "adaptive-limiter-defect-risk",
+   "statement": "The resolved aws-smithy-runtime 1.10.2 deducts a request's cost from the adaptive client rate limiter even when it returns a delay; the SDK changelog entry for the later fix describes sleeps that grow with the number of concurrent tasks and a request rate that can fall near zero after a throttling event.",
+   "scope": "operability",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Read from the SDK crate source and changelog, not from a run. The limiter engages only after a throttling response; the replay server never throttles.",
+   "evidence": [
+    {
+     "kind": "documentation",
+     "url": "https://docs.rs/crate/aws-smithy-runtime/1.10.2/source/src/client/retries/client_rate_limiter.rs"
+    },
+    {
+     "kind": "documentation",
+     "url": "https://github.com/awslabs/aws-sdk-rust/blob/main/CHANGELOG.md"
+    }
+   ]
+  },
+  {
+   "id": "results-buffer-size-ignored",
+   "statement": "iter_rows, to_arrow_iter and iter_partitions accept results_buffer_size and forward it, but the native runner's run_iter never reads it.",
+   "scope": "operability",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. The launcher leaves it unset; it is not an axis.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "daft/dataframe/dataframe.py",
+     "lines": "573-602"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "daft/dataframe/dataframe.py",
+     "lines": "616-670"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "daft/dataframe/dataframe.py",
+     "lines": "673-740"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "daft/runners/native_runner.py",
+     "lines": "85-159"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "daft/runners/native_runner.py",
+     "lines": "197-201"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-runners/src/runners.rs",
+     "lines": "110-140"
+    }
+   ]
+  },
+  {
+   "id": "telemetry-on-import-and-query",
+   "statement": "import daft and each native-runner query call a telemetry hook that, unless SCARF_NO_ANALYTICS or DO_NOT_TRACK is true or 1, DAFT_ANALYTICS_ENABLED is 0 or false, or the build is a dev build, starts a daemon thread making best-effort GETs to daft.gateway.scarf.sh and osstelemetry.io.",
+   "scope": "operability",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. A control in the replay observation, import daft with the opt-out unset in a namespace with no route out, issued DNS questions for both hostnames.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "daft/__init__.py",
+     "lines": "54"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "daft/runners/native_runner.py",
+     "lines": "90"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "daft/scarf_telemetry.py",
+     "lines": "32-37"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "daft/scarf_telemetry.py",
+     "lines": "40-129"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/observation.md"
+    }
+   ]
+  },
+  {
+   "id": "adapter-sends-nothing-off-endpoint",
+   "statement": "With the adapter's environment and launcher, a capture of the observed replay runs' whole network namespace held, over IPv4, only TCP to the replay servers' port 9000; the rest was ARP and ten IPv6 ICMPv6 packets (neighbour discovery and multicast listener reports, from a link-local or the unspecified address to multicast), and no DNS question over IPv4 or IPv6.",
+   "scope": "operability",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "One local observation on a docker network with no route out; the capture method is shown to see telemetry by its control. Not observed on GCP Batch.",
+   "evidence": [
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/observation.md"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/summary.json"
+    }
+   ]
+  },
+  {
+   "id": "seen-paths-retained",
+   "statement": "For one whole-bucket pattern the glob scan's seen_paths set retains every distinct emitted path until the listing ends, even when the consumer iterates; the glob result channel holds up to 16,384 entries and iter_rows converts each partition with to_pydict before yielding rows.",
+   "scope": "performance",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. Memory therefore grows with the listing; no memory figure was observed (peak-memory-unmeasured).",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-local-execution/src/sources/glob_scan.rs",
+     "lines": "64-104"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-local-execution/src/sources/glob_scan.rs",
+     "lines": "178-195"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "423-424"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "daft/dataframe/dataframe.py",
+     "lines": "599-609"
+    }
+   ]
+  },
+  {
+   "id": "notfound-dropped-other-errors-fail",
+   "statement": "A NotFound from any listing is logged and dropped rather than failing the scan, and a modeled NoSuchBucket list error is converted to NotFound; every other error that reaches the scan ends it with an error.",
+   "scope": "correctness",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. Observed: Daft drained a listing of a bucket that does not exist with no rows and a 'File not found' log line, on the local emulator and on the replay server; errors of other kinds ended the scan with an exception.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-local-execution/src/sources/glob_scan.rs",
+     "lines": "105-108"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "361-366"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/adapter-modes/observation.md"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/observation.md"
+    }
+   ]
+  },
+  {
+   "id": "missing-bucket-lists-empty",
+   "statement": "Daft lists a bucket that does not exist as an empty result without raising: the scan finishes with no rows and only the warnings 'File not found: s3://<bucket>/' and 'No matching file found by glob paths'.",
+   "scope": "correctness",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Observed twice against LocalStack 4.8.1 (once with an inherited DAFT_LOG=error), whose retained artifacts record no HTTP status, and once against the Go replay server, whose meters record one request answered 4xx with no listing shape; what AWS S3 answers was not observed. The study's launcher counts the not-found warning and exits 4, so through the adapter such a run fails rather than passing as empty.",
+   "evidence": [
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/adapter-modes/summary.json"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/summary.json"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "361-366"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-local-execution/src/sources/glob_scan.rs",
+     "lines": "105-107"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-local-execution/src/sources/glob_scan.rs",
+     "lines": "178-186"
+    }
+   ]
+  },
+  {
+   "id": "empty-prefix-reported-not-found",
+   "statement": "For a non-empty prefix whose first delimiter page is empty, Daft HEADs the exact key without the trailing slash, and it still follows the listing's continuation token. When no page returns an entry and that HEAD finds nothing, the listing ends in NotFound and is reported exactly as a missing bucket is ('File not found'); when no page returns an entry and the HEAD finds an object, that object is returned, the glob does not match it, and the scope drains to zero rows with no 'File not found' warning (Daft still logs 'No matching file found by glob paths'). Entries on a later page are listed as usual. The root listing of an existing empty bucket is never reported as not found.",
+   "scope": "correctness",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. That a later page's entries are listed as usual is derived from source and was not observed. Observed on LocalStack: an empty prefix with no object at the exact key drained with no rows and a 'File not found' warning (the launcher exits 4); an empty prefix p/ beside an object p drained with no rows, no 'File not found' warning and the 'No matching file found by glob paths' warning (exit 0). On the replay server the request after the empty page is refused instead (empty-prefix-fails-on-replay).",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "1461-1490"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_io.rs",
+     "lines": "355-389"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-local-execution/src/sources/glob_scan.rs",
+     "lines": "180-186"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/adapter-modes/summary.json"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/prefix-argv/summary.json"
+    }
+   ]
+  },
+  {
+   "id": "repeated-prefix-cycle",
+   "statement": "When the delimiter walk reaches a directory a/ whose only common prefix is a// (a key such as a//b) without an earlier flat fallback, each visit of a// trims it back to the request prefix a/, which returns a// again, and nothing in the cited code ends the loop.",
+   "scope": "correctness",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. Observed on a one-key bucket holding a//b: the run wrote no row before the observer's 60 s timeout on the local emulator and on the replay server, where the server had counted 1,576 delimiter requests by then; that the walk never ends is derived from source, not observed. With siblings beside a//, the source reading predicts repeated work and then a fallback; that variant was not run.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "1011-1017"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "464-476"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "59-66"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "1437-1441"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "276-291"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/adapter-modes/summary.json"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/summary.json"
+    }
+   ]
+  },
+  {
+   "id": "leading-slash-cycle",
+   "statement": "A bucket whose only top-level common prefix is '/' (every key begins with a slash) loops the same way at the root: the prefix is emitted as s3://bucket//, which parses back to the empty key and the root listing again.",
+   "scope": "correctness",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. Observed on a one-key bucket holding /lead: no row before the observer's 60 s timeout on the local emulator and on the replay server, where the server had counted 1,574 delimiter requests by then; that the walk never ends is derived from source, not observed.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/utils.rs",
+     "lines": "43-46"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/object_store_glob.rs",
+     "lines": "464-476"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/adapter-modes/summary.json"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/summary.json"
+    }
+   ]
+  },
+  {
+   "id": "xml-invalid-key-endpoint-dependent",
+   "statement": "Daft sends no EncodingType, so a key holding a character XML 1.0 cannot carry reaches the SDK as the endpoint wrote it: on LocalStack 4.8.1 a bucket holding a U+0001 key failed to list with an XML parse error (exit 1, no rows), while the replay server's rendering of the same key listed it intact.",
+   "scope": "compatibility",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "One local run on each endpoint. What AWS S3 returns for such a key without EncodingType=url, and so what Daft does there, was not observed.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "963-1005"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/adapter-modes/summary.json"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/summary.json"
+    }
+   ]
+  },
+  {
+   "id": "region-and-301",
+   "statement": "Each page request starts from the client's default region; a 301 carrying x-amz-bucket-region is retried in that region, and a 301 without it is an error.",
+   "scope": "operability",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. The adapter always passes the case's region; the replay server never redirects.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "1035-1077"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "1449-1459"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "1503-1513"
+    }
+   ]
+  },
+  {
+   "id": "credentials-explicit-or-probed",
+   "statement": "anonymous=True builds the client with no credentials provider; an explicit key and secret are used as given; otherwise the SDK's default chain is probed, a 'not loaded' result is logged and the client proceeds anonymously, and a provider timeout is retried for at most four attempts with a 45-second check after each.",
+   "scope": "operability",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. The launcher always takes one of the first two paths. The signed path listed the awkward bucket on a local emulator that accepts any key; it has not run against AWS S3.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "503-550"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "438-473"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/retry.rs",
+     "lines": "20-71"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/adapter-modes/summary.json"
+    }
+   ]
+  },
+  {
+   "id": "endpoint-forces-path-style",
+   "statement": "A custom endpoint_url gets https:// when it has no scheme and forces path-style addressing unless force_virtual_addressing is set.",
+   "scope": "compatibility",
+   "status": "supported",
+   "disposition": "retained",
+   "qualification": "Source reading at the v0.7.26 tag. The observed runs listed through http:// endpoints on the emulator and the replay server, which serves path-style only.",
+   "evidence": [
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "478-500"
+    },
+    {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-io/src/s3_like.rs",
+     "lines": "677-678"
+    },
+    {
+     "kind": "observation",
+     "artifact": "../receipts/observations-v0.7.26/replay/summary.json"
+    }
+   ]
+  },
+  {
+   "id": "throughput-unmeasured",
+   "statement": "Listing throughput of the glob-jsonl mode on any bucket or fixture.",
+   "scope": "performance",
+   "status": "unverified",
+   "disposition": "retained",
+   "qualification": "The local observations are functional and recorded no timing claim.",
+   "evidence": [
+    {
+     "kind": "none",
+     "reason": "Nobody has run this subject in a measured attempt."
+    }
+   ]
+  },
+  {
+   "id": "peak-memory-unmeasured",
+   "statement": "Peak resident memory of the glob-jsonl mode as the listing grows.",
+   "scope": "performance",
+   "status": "unverified",
+   "disposition": "retained",
+   "qualification": "The source reading says it grows with the listing (seen-paths-retained); nothing measured it.",
+   "evidence": [
+    {
+     "kind": "none",
+     "reason": "No run recorded the subject's memory."
+    }
+   ]
+  },
+  {
+   "id": "achieved-concurrency-unmeasured",
+   "statement": "The number of requests in flight a run achieves against its permit ceiling.",
+   "scope": "performance",
+   "status": "unverified",
+   "disposition": "retained",
+   "qualification": "Bounded by permits and live page chains (max-connections-per-io-thread); scheduling and backpressure can keep it lower.",
+   "evidence": [
+    {
+     "kind": "none",
+     "reason": "No run recorded concurrent requests."
+    }
+   ]
+  },
+  {
+   "id": "aws-s3-unexercised",
+   "statement": "Behaviour against AWS S3, signed or unsigned, including the answers the missing-bucket, repeated-slash and XML-invalid-key outcomes depend on.",
+   "scope": "compatibility",
+   "status": "unverified",
+   "disposition": "retained",
+   "qualification": "Every observation used a local emulator or the replay server.",
+   "evidence": [
+    {
+     "kind": "none",
+     "reason": "Nothing has run against AWS S3."
+    }
+   ]
+  }
+ ]
+}

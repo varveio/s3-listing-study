@@ -25,12 +25,41 @@ RUN /usr/bin/python3 -m zipfile -e /tmp/aws.zip /tmp/aws \
     && chmod 0755 /tmp/aws/aws/install /tmp/aws/aws/dist/aws /tmp/aws/aws/dist/aws_completer \
     && /tmp/aws/aws/install --install-dir /opt/aws-cli --bin-dir /usr/local/bin
 
+FROM runtime_base AS daft_install
+ADD --checksum=sha256:c4e47f5c2bd4d24183c79bee2d8ce340bed0478c6095cd493325d476c02cb01c \
+    https://files.pythonhosted.org/packages/51/b3/b569a3806e64b23d1377adabb7520f0ee91f74cced28f3f244a29eac2cf9/daft-0.7.26-cp310-abi3-manylinux_2_24_x86_64.whl \
+    /tmp/daft/daft-0.7.26-cp310-abi3-manylinux_2_24_x86_64.whl
+COPY tools/daft/build/requirements.txt /tmp/daft-requirements.txt
+COPY tools/daft/build/daft_list.py /opt/daft/daft_list.py
+RUN /usr/bin/python3 -m venv /opt/daft-venv \
+    && /opt/daft-venv/bin/python -m pip install --no-cache-dir \
+      --require-hashes --no-deps -r /tmp/daft-requirements.txt \
+    && /opt/daft-venv/bin/python -I -c \
+      'import importlib.metadata as m; assert m.version("daft") == "0.7.26", m.version("daft")'
+
 # dl.min.io answers 410 Gone for this release (2026-12-16); the GitHub release
 # asset is the same file, verified by the same checksum. See tools/minio-mc.
 FROM runtime_base AS minio_mc_install
 ADD --checksum=sha256:01f866e9c5f9b87c2b09116fa5d7c06695b106242d829a8bb32990c00312e891 \
     https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.linux-amd64.RELEASE.2025-08-13T08-35-41Z /usr/bin/mc
 RUN chmod 0755 /usr/bin/mc
+
+# A library subject: two checksum-pinned wheels, installed offline with their
+# hashes required again, into a venv of its own; the study's launcher is the
+# entry point. See tools/obstore/build.
+FROM runtime_base AS obstore_install
+ADD --checksum=sha256:d31b255aec88d37636d374a651f5efc684c89716ab64dea6ac89d75801933af2 \
+    https://files.pythonhosted.org/packages/9f/de/dc6eb84ef8d1f96af626c83b3da436b1a4d6b89aa52b560d4451f9ca8ef8/obstore-0.12.1-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl \
+    /tmp/obstore-wheels/obstore-0.12.1-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
+ADD --checksum=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
+    https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl \
+    /tmp/obstore-wheels/typing_extensions-4.16.0-py3-none-any.whl
+COPY tools/obstore/build/requirements.txt /tmp/obstore-requirements.txt
+COPY tools/obstore/build/obstore_list.py /opt/obstore/obstore_list.py
+RUN /usr/bin/python3 -m venv /opt/obstore-venv \
+    && /opt/obstore-venv/bin/python -m pip install --no-index --find-links /tmp/obstore-wheels \
+      --require-hashes --no-deps -r /tmp/obstore-requirements.txt \
+    && /opt/obstore-venv/bin/python -I -c 'import obstore, obstore._obstore as o; assert (obstore.__version__, o._object_store_version) == ("0.12.1", "0.14.2")'
 
 FROM runtime_base AS ps3_install
 ADD --checksum=sha256:3bc7bbbb0d45d6f96b0130f98859ea7cfe693b13a8438461240423511322a9c2 \
@@ -105,6 +134,23 @@ RUN mkdir -p /tmp/swath \
     && tar xzf /tmp/swath.tar.gz -C /tmp/swath swath \
     && install -D -m 0755 /tmp/swath/swath /opt/swath/swath
 
+# DataChain is a Python library: its wheel, its hash-locked dependency closure
+# and the study's launcher, in one venv on the shared Python 3.11. See
+# tools/datachain/build/Dockerfile.
+FROM runtime_base AS datachain_install
+ADD --checksum=sha256:301956c608e3f96a6aed2740aefc6335e5ea06a3e5f8440ceb97557047912995 \
+    https://files.pythonhosted.org/packages/60/ed/05a8b1ac0257d9d2c2b285d321026318ed8734c1262c54ccf9bf4ead8eec/datachain-0.63.4-py3-none-any.whl \
+    /tmp/datachain/datachain-0.63.4-py3-none-any.whl
+COPY tools/datachain/build/requirements.txt /tmp/datachain/requirements.txt
+COPY tools/datachain/build/datachain-list.py /tmp/datachain/datachain-list.py
+RUN /usr/bin/python3 -m venv /opt/datachain-venv \
+    && /opt/datachain-venv/bin/python -m pip install --no-cache-dir \
+      --require-hashes --no-deps -r /tmp/datachain/requirements.txt \
+    && /opt/datachain-venv/bin/python -m pip install --no-cache-dir --no-deps \
+      /tmp/datachain/datachain-0.63.4-py3-none-any.whl \
+    && /opt/datachain-venv/bin/python -m pip check \
+    && /opt/datachain-venv/bin/python -I -c 'import datachain; assert datachain.__version__ == "0.63.4", datachain.__version__' \
+    && install -D -m 0755 /tmp/datachain/datachain-list.py /opt/datachain/bin/datachain-list
 # disky has no release: the pinned commit's source archive, its own uv.lock
 # installed --frozen on a checksum-pinned CPython 3.12 (the lock requires
 # >=3.12), and the project's wheel built against hash-pinned build constraints.
@@ -138,7 +184,11 @@ RUN tar xzf /tmp/uv.tar.gz -C /tmp \
 # Only subject runtime binaries and closures cross into the final toolbox.
 FROM runtime_base AS toolbox
 COPY --from=aws_cli_install /opt/aws-cli/ /opt/aws-cli/
+COPY --from=daft_install /opt/daft-venv/ /opt/daft-venv/
+COPY --from=daft_install /opt/daft/ /opt/daft/
 COPY --from=minio_mc_install /usr/bin/mc /usr/bin/mc
+COPY --from=obstore_install /opt/obstore-venv/ /opt/obstore-venv/
+COPY --from=obstore_install /opt/obstore/ /opt/obstore/
 COPY --from=ps3_install /usr/local/bin/pS3 /usr/local/bin/pS3
 COPY --from=rclone_install /usr/local/bin/rclone /usr/local/bin/rclone
 COPY --from=s3_fast_list_build /usr/src/app/target/release/s3-fast-list /usr/bin/s3-fast-list
@@ -151,6 +201,8 @@ COPY --from=s3p_install /build/node_modules/ /opt/s3p/node_modules/
 COPY --from=s5cmd_install /s5cmd /s5cmd
 COPY --from=s7cmd_install /usr/local/bin/s7cmd /usr/local/bin/s7cmd
 COPY --from=swath_install /opt/swath/swath /opt/swath/swath
+COPY --from=datachain_install /opt/datachain-venv/ /opt/datachain-venv/
+COPY --from=datachain_install /opt/datachain/ /opt/datachain/
 COPY --from=disky_install /opt/disky-python/ /opt/disky-python/
 COPY --from=disky_install /opt/disky-venv/ /opt/disky-venv/
 # Per-tool work stays in its own instruction so a `# slice:` marker can attribute

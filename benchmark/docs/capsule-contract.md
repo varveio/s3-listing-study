@@ -118,7 +118,7 @@ path.
 
 | Field | What it is for |
 | --- | --- |
-| `product` | The output artifact — `text`, `parquet`, `parquet-sorted`. **Shared vocabulary**: "text" means the same for aws-cli and swath, so a report can group a text stratum and keep a Parquet number out of it. |
+| `product` | The output artifact — `text`, `parquet`, `parquet-sorted`, `sqlite` (a tool's own SQLite catalog holding the listing: DataChain's `read-storage-snapshot`). **Shared vocabulary**: "text" means the same for aws-cli and swath, so a report can group a text stratum and keep a Parquet number out of it. |
 | `fields` | Which contract columns this mode populates. A mode emitting key-only must not be ranked against one emitting four columns — otherwise a tool wins by emitting less. |
 | `axes` | Per reserved name: `Fixed(v)`, `Default(v, provenance)`, `Ceiling(v, provenance)`, `Stated()`, `Inert`, or absent. |
 | `purpose_ceiling` | The most a plan may claim this mode is. A plan may demote a run to `canary`; it may never promote `summarize` to `measurement`. A mode capped at `preparation` is also never row-counted: what it publishes is not a listing, and the worker records a null count rather than asking a normalizer a question about a mode it does not have. |
@@ -201,9 +201,10 @@ ran unsigned, because four capsules pinned `--no-sign-request` in argv and never
 read the stratum at all.
 
 The harness passes a derived `signed` boolean — `auth_role is not None` —
-because signing is also an argv decision inside six registered capsules:
+because signing is also an argv decision inside several registered capsules:
 `--no-sign-request` in aws-cli, s5cmd and s3-fast-list, `--target-no-sign-request`
-in s7cmd, `--anonymous` in swath, and a branch in rclone. *Which* identity signs stays the harness's business and
+in s7cmd, `--anonymous` in swath, `--signed` in daft's launcher, and a branch in
+rclone. *Which* identity signs stays the harness's business and
 never reaches the subject.
 
 ## A custom endpoint is a request, not a global redirect
@@ -336,12 +337,12 @@ tangled there, with different owners:
 | The translation — `NODE_OPTIONS=--max-old-space-size={MiB}` for s3p's V8 (the retired Java Swath capsule rendered `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage={percent}`) | How *this* runtime is told: which variable, which syntax, proportion or absolute MiB | capsule |
 
 The share is a methodology decision under the comparable-setup-effort rule:
-pushing it into eleven capsules would let each drift to its own number, which is
+pushing it into every capsule would let each drift to its own number, which is
 exactly the tuning asymmetry that rule prevents. The translation is tool
 knowledge the harness has no business holding — that s3p is V8 (and the
 retired Java Swath was a JVM) is a fact about those tools and nothing else.
 
-Neither is a plan's business. Every registered tool but s3p has no heap to size, so a
+Neither is a plan's business. Only s3p among the registered tools has a heap to size, so a
 per-bucket heap knob would be one most cases ignored and every plan restated;
 the Go, Rust and Python tools take what they take.
 
@@ -361,7 +362,7 @@ exists: a managed-runtime capsule declares `heap_percent` as a `Fixed` axis
 carrying the constant, and the loader merges it into that capsule's `config`
 before hashing, exactly as it merges a declared default. The loader refuses a
 capsule declaring any other number than the harness's — which is what keeps the
-share a single methodology decision rather than eleven drifting ones. The
+share a single methodology decision rather than one per capsule, each drifting. The
 rendered heap flags are then derived from values already hashed, so like
 `signed` they are recorded and never a hash input of their own.
 
@@ -496,14 +497,15 @@ log. `output_target` has been a hashed field of every measurement identity,
 fixed at `"file"`, the whole time.
 
 Only some registered subjects can write a listing to a path
-(s3-fast-list, swath outside its `list-tsv` mode, and disky), so
+(s3-fast-list, daft through its launcher, swath outside its `list-tsv` mode,
+DataChain's catalog in `read-storage-snapshot`, and disky), so
 `product_channel` says which mechanism this mode uses:
 
 | Channel | Who writes it | Subjects |
 | --- | --- | --- |
-| `stdout` | the worker redirects fd 1 into the declared path | the nine that only print — `aws-cli`, `s5cmd`, `rclone`, `minio-mc`, `s7cmd`, `s3kor`, `s3p`, `ps3`, `s4cmd` — plus swath's `list-tsv` (and the retired Java Swath's streaming modes: `recursive-tsv`, `recursive-jsonl`, `recursive-table`, `seed-none`) |
-| `file` | the capsule points the tool's own flag there | `s3-fast-list` (`--output-parquet-file`); swath's `list-tsv-zst` (`-o`) |
-| `dataset` | the same, except what it writes is a directory of parts | swath's `list-dataset` (`-o`); both disky modes (`-o`); earlier, the retired Java Swath's directory modes (`-o`): `recursive-tsv-dataset`, `recursive-tsv-zstd`, `recursive-parquet`, `recursive-parquet-sorted` |
+| `stdout` | the worker redirects fd 1 into the declared path | those that only print — `aws-cli`, `s5cmd`, `rclone`, `minio-mc`, `s7cmd`, `s3kor`, `s3p`, `ps3`, `s4cmd`, `obstore` — plus swath's `list-tsv` and DataChain's `list-storage-tsv` (and the retired Java Swath's streaming modes: `recursive-tsv`, `recursive-jsonl`, `recursive-table`, `seed-none`) |
+| `file` | the capsule points the tool's own flag there | `s3-fast-list` (`--output-parquet-file`); daft's `glob-jsonl` (its launcher's `--output`); swath's `list-tsv-zst` (`-o`) |
+| `dataset` | the same, except what it writes is a directory of parts | swath's `list-dataset` (`-o`); DataChain's `read-storage-snapshot` (`DATACHAIN_DIR`, its SQLite catalog); both disky modes (`-o`); earlier, the retired Java Swath's directory modes (`-o`): `recursive-tsv-dataset`, `recursive-tsv-zstd`, `recursive-parquet`, `recursive-parquet-sorted` |
 
 `aws-cli`'s `--output` is the *format* selector (`text`/`json`/`yaml-stream`),
 not a destination, which is why it sits in the first row.

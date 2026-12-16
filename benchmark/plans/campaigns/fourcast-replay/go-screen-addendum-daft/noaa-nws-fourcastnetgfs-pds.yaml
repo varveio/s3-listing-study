@@ -1,0 +1,124 @@
+# Daft addendum to the first rung of the 2026-12 functional screen: the
+# 4,081,170-row FourCast fixture on the Go replay server, exactly as the rung's
+# own plan (../go-screen/noaa-nws-fourcastnetgfs-pds.yaml) serves it. NOT YET RUN.
+#
+# Daft (tools/daft/, v0.7.26 through the study's launcher) was registered after
+# that plan was written; this file adds its cells without changing that plan's
+# population. Every row is an uncalibrated functional screen under the
+# methodology's 2026-12-16 screening change (docs/methodology.md, Stage 1): it
+# decides capability, completion, count, memory and budget, never selection or
+# comparison by wall time. One attempt per cell (reps: 1), on Spot. Same
+# fixture, deadlines, timeout and replay settings as the rung's plan.
+#
+# Cohort: n4-highcpu-8 (subject 2 vCPU / 8 GiB, replay 4 vCPU / 4 GiB, 2 vCPU
+# and 4 GiB left to the host), the rung's box for prefix-discovery, range and
+# assisted clients. glob-jsonl fans out across directories (claim
+# delimiter-walk-per-directory), so it is not a serial chain and does not take
+# the 4-vCPU serial box. Whether the split fits the workload is unverified.
+#
+# What the screening rules leave to the plan, declared before any result:
+#
+# Staged count (rule 1): 4,081,170, the row total of the fixture's
+# manifest.json. No per-mode exclusion: Daft's glob drops zero-byte keys ending
+# in "/" and Spark/Databricks marker names (claim glob-filters-markers), and an
+# audit of every key of this fixture found none of either, no repeated or
+# leading "/" and no character XML 1.0 cannot carry
+# (tools/daft/receipts/observations-v0.7.26/fourcast-filter-audit/). Every cell
+# must count 4,081,170.
+#
+# Accumulating modes (rule 2): glob-jsonl. For one whole-bucket pattern the
+# scan keeps every distinct emitted path until the listing ends (claim
+# seen-paths-retained; its memory figure, peak-memory-unmeasured, is
+# unverified).
+#
+# Single continuation chains (rule 3): none. glob-jsonl is not projected.
+#
+# Selection category: automatic prefix discovery. The walk lists each directory
+# with delimiter=/ and visits every common prefix it finds as a new task, with
+# no input from the harness; a directory whose prefix count exceeds 1,024 over
+# its fan-out falls back to one flat chain for its subtree (claims
+# delimiter-walk-per-directory, flat-fallback-is-serial). On this fixture each
+# of the root's 669 prefixes becomes a chain of its own: a model of the walk
+# read from source, which reproduced the server's counts on the entry's replay
+# fixtures (claim walk-model-matches-replay), expects 673 delimiter requests
+# (structure_probe) and 4,536 plain pages (worker_page) in 667 flat chains with
+# no retry. That is an expectation, not a check. The server prices every
+# delimiter request at the 37 ms structure deadline, so this subject's cost
+# model on the instrument differs from a flat chain's.
+#
+# Documented default width: concurrency 8, Daft's S3Config(max_connections)
+# default (claim max-connections-per-io-thread). It is per IO thread: with 2
+# visible CPUs the pool has 2 threads, so 8 gives 16 request permits. The other
+# width, 32, gives 64 permits, the count the default gives on eight or more
+# visible CPUs. Neither is tuned; the retry mode stays at Daft's default
+# (adaptive, claim adaptive-retry-default).
+#
+# Five-field products: no. glob-jsonl emits key and size only (claim
+# two-of-five-fields); under the selection rule a configuration without the
+# five contract fields ranks behind those with them. That is a fact about the
+# tool's output; the missing fields are never synthesised.
+#
+# Signing: Daft can list unsigned, so both cells run unsigned.
+spec_version: 3
+
+bucket: noaa-nws-fourcastnetgfs-pds
+region: us-east-1
+auth_role: public-read
+
+replay:
+  capacity_status: uncalibrated
+  server_implementation: go
+  # ghcr.io/varveio/swath-replay:0.6.0 (multi-platform index), swath v0.6.0.
+  server_image_uri: ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d
+  fixture_uri: gs://s3-listing-study-results-29c02004/fixtures/noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2/manifest.json
+  fixture_sha256: eb0e7f5af5a2dca9bf1b733572dcb3deef8b6573478021280c0627b6401f6684
+  serving_mode: sorted
+  # The release's FourCast deadlines (docs/instrument.md).
+  latency_model:
+    deadlines_ms:
+      worker_page: 85
+      pivot_probe: 35
+      structure_probe: 37
+    scale: 1.0
+    jitter: none
+
+defaults:
+  reps: 1
+  timeout_s: 1800
+  # The n4-highcpu-8 cohort.
+  vcpus: 8
+  memory_gb: 16
+  subject_vcpus: 2
+  container_memory_gb: 8
+  replay_vcpus: 4
+  replay_memory_gb: 4
+  replay_parquet_connections: 64
+  replay_max_concurrent_requests: 4096
+  replay_prefetch: true
+  replay_prefetch_max_windows: 192  # the Go server's own default, stated
+  replay_heap_percent: 75
+  replay_list_index: true
+
+tools:
+  daft:
+    cases:
+      - {mode: glob-jsonl, concurrency: 8, purpose: diagnostic}
+      - {mode: glob-jsonl, concurrency: 32, purpose: diagnostic}
+
+# Every other registered tool is excluded here. Ten are screened in the rung's
+# own plan; obstore is screened by its own addendum; s4cmd is excluded there
+# too, for the reason below (it is also in the shared exclusion in
+# benchmark/plans/tools.yaml).
+exclude:
+  - {tool: aws-cli, reason: "in the go-screen rung's own plan"}
+  - {tool: minio-mc, reason: "in the go-screen rung's own plan"}
+  - {tool: obstore, reason: "screened by its own addendum, go-screen-addendum-obstore"}
+  - {tool: ps3, reason: "in the go-screen rung's own plan"}
+  - {tool: rclone, reason: "in the go-screen rung's own plan"}
+  - {tool: s3-fast-list, reason: "in the go-screen rung's own plan"}
+  - {tool: s3kor, reason: "in the go-screen rung's own plan"}
+  - {tool: s3p, reason: "in the go-screen rung's own plan"}
+  - {tool: s5cmd, reason: "in the go-screen rung's own plan"}
+  - {tool: s7cmd, reason: "in the go-screen rung's own plan"}
+  - {tool: swath, reason: "in the go-screen rung's own plan"}
+  - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}

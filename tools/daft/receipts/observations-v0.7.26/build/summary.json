@@ -1,0 +1,53 @@
+{
+  "image_id": "sha256:3cddc9692d209d9228e2ecaf86a55ff1f788d8acbd85bb2efaa8928386d87205",
+  "version_probe_output": [
+    "daft 0.7.26 build_type release",
+    "python 3.11.2",
+    "runner native NativeRunner",
+    "daft 0.7.26",
+    "pyarrow 25.0.1",
+    "tqdm 4.67.3",
+    "packaging 26.4",
+    "typing_extensions 4.16.0"
+  ],
+  "pip_freeze_all": [
+    "daft @ file:///tmp/daft/daft-0.7.26-cp310-abi3-manylinux_2_24_x86_64.whl#sha256=c4e47f5c2bd4d24183c79bee2d8ce340bed0478c6095cd493325d476c02cb01c",
+    "packaging @ https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl#sha256=81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2",
+    "pip==23.0.1",
+    "pyarrow @ https://files.pythonhosted.org/packages/c8/6e/d3fafc41f378b2c65be43b827798c0fae42049a641c8526633ed3eb573e2/pyarrow-25.0.1-cp311-cp311-manylinux_2_28_x86_64.whl#sha256=25f8720bf6387d5dc2ebd2622112de630760419e4b66134405dd24110d15f37e",
+    "setuptools==66.1.1",
+    "tqdm @ https://files.pythonhosted.org/packages/16/e1/3079a9ff9b8e11b846c6ac5c8b5bfb7ff225eee721825310c91b3b50304f/tqdm-4.67.3-py3-none-any.whl#sha256=ee1e4c0e59148062281c49d80b25b67771a127c85fc9676d3be5f243206826bf",
+    "typing_extensions @ https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl#sha256=481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+  ],
+  "launcher_help": [
+    "usage: daft_list --bucket=BUCKET --region=REGION --prefix=PREFIX --output=OUTPUT",
+    "       --max-connections=N [--endpoint-url=URL] [--signed]",
+    "",
+    "options:",
+    "  -h, --help            show this help message and exit",
+    "  --bucket=BUCKET",
+    "  --region=REGION",
+    "  --prefix=PREFIX",
+    "  --output=OUTPUT",
+    "  --max-connections=MAX_CONNECTIONS",
+    "  --endpoint-url=ENDPOINT_URL",
+    "  --signed",
+    "",
+    "Every string option must be spelled --name=VALUE, exactly once; a bare --name",
+    "VALUE is refused."
+  ],
+  "sbom_listing_crates_and_direct_url": [
+    "aws-config 1.8.14",
+    "aws-sdk-s3 1.124.0",
+    "aws-smithy-http-client 1.1.11",
+    "aws-smithy-runtime 1.10.2",
+    "aws-smithy-runtime-api 1.11.5",
+    "aws-smithy-types 1.4.5",
+    "daft.cyclonedx.json",
+    "globset 0.4.18",
+    "hyper 1.8.1",
+    "rustls 0.23.37",
+    "tokio 1.53.1",
+    "{\"archive_info\": {\"hash\": \"sha256=c4e47f5c2bd4d24183c79bee2d8ce340bed0478c6095cd493325d476c02cb01c\", \"hashes\": {\"sha256\": \"c4e47f5c2bd4d24183c79bee2d8ce340bed0478c6095cd493325d476c02cb01c\"}}, \"url\": \"file:///tmp/daft/daft-0.7.26-cp310-abi3-manylinux_2_24_x86_64.whl\"}"
+  ]
+}

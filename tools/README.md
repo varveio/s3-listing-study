@@ -43,6 +43,7 @@ a million sequential pages.
 | [`MinIO mc`](minio-mc/) | A serial client-side iterator | Completed 4.08M, count matched, in 419.7 s. Not carried further. |
 | [`s3kor`](s3kor/) | Serial listing; its parallelism is in transfers | Completed 4.08M, count matched, in 411.0 s; three other rows returned one row more. Not carried further. |
 | [`s5cmd`](s5cmd/) `ls` | One serial chain; see also "supplied partitions" below | Its serial arm ran on 4.08M only. |
+| [`obstore`](obstore/) (0.12.1) | A Python library over Rust `object_store`: one demand-driven `ListObjectsV2` chain, run through a small study-written launcher | No rows: registered after the release. Groundwork only: source research at the pinned tag and local observations against an S3 emulator and the Go replay server. |
 
 ### Prefix discovery
 
@@ -55,6 +56,7 @@ dominant directory, because pagination inside a directory is still serial.
 | [`rclone`](rclone/) | A per-directory walk that fans directories across `--checkers` workers, or a flat single-sweep chain | Completed 143M in 667.0 s at c64, nine rows short of the fixture count. The walk was killed at the 8 GiB limit on the flat 13.9M fixture and completed at 16 GiB with 7.7 GiB resident; its flat single-sweep mode did the same cell in 72 MiB. |
 | [`s7cmd`](s7cmd/) | Parallel prefix discovery, then sequential pagination per leaf (the s3ls-rs engine) | Count matched at 13.5M in 601.0 s. Returned no count at 66.4M and reached the 7,200 s cap on the skewed 143M fixture; on the flat fixture it drained the whole bucket serially in 1,289.5 s. |
 | [`s4cmd`](s4cmd/) | Client-side `delimiter=/` recursion over the legacy v1 API | No attempt: the replay server serves `ListObjectsV2` only, and s4cmd needs credentials on live S3. |
+| [`Daft`](daft/) (v0.7.26) | `daft.from_glob_path`: a per-directory `delimiter=/` walk, each directory in its own task, that falls back to one flat serial chain for a subtree with too many sub-directories; key and size only, marker objects filtered | No rows: not in the study when the release ran. Groundwork only: a source reading of the v0.7.26 tag and local observations of the released wheel against an emulator and the Go replay server. |
 
 ### Speculative range splitting
 
@@ -67,6 +69,7 @@ directories; the cost is probe requests and guesses that can land badly.
 | [`PS3`](ps3/) | Brute-force character expansion of the keyspace | Completed 4.08M, count matched, in 369.3 s. It issues about 115 replay requests per page; the wider arm reached the 1,800 s cap without a count. |
 | Swath ([Java, retired](swath-java/)) | Range splitting with work stealing: a cheap initial division, then idle workers steal and re-split busy ranges while the run proceeds. The tool we build; same rules as every other subject. | Every Swath row in this release ran the Java implementation (final version 0.3.2), whose capsule is kept at [`swath-java/`](swath-java/) as their record. Completed 143M, count matched, in 173.7 s at c256 on a larger replay server than the other tools had. Every replay row on the small-directory fixtures failed the timing gate because of the instrument's structure-probe defect. On live S3, once each: 1.07 billion rows in 5 m 41 s, 960 million in 9 m 45 s. Upstream has since rewritten Swath in Go; that implementation is the row below. |
 | [`Swath`](swath/) (Go, v0.6.0) | Range splitting without work stealing: by default a delimiter seed cuts the keyspace into tiles unless the scope's first page holds the whole listing, each tile is listed by its own continuation chain, and the worker listing a range may split it at a page boundary when scheduling demand permits. The tool we build; same rules as every other subject. | No rows: this implementation has not run in a release. Groundwork only: a source derivation of the v0.6.0 tag and local observations of the released binary, every adapter mode over a 318-object emulator bucket, empty and populated prefixes, edge keys and prefixes, and chosen timestamps from a stub endpoint (UTC years 0000, 0001, 0987 and 2026 accepted in all three modes; times the binary wrote as years -0001 and 10000 refused, since the contract's four-digit year represents 0000 to 9999), plus one three-part dataset made by adding an option the adapter does not set. |
+| [`DataChain`](datachain/) (0.63.4) | A Python library run through the study's launcher, as a streamed listing (`list_storage`) or as a snapshot saved in its own SQLite catalog (`read_storage`). Key ranges read in parallel: one `Delimiter=/` request after the first page starts ranges at the folders past it, and a range that keeps paging may be split at computed keys; past 10,000 rows page fetches can go to up to `min(8, usable CPUs)` child processes. One documented switch turns splitting off. | No rows: added after this release. Groundwork only: a source derivation of the 0.63.4 tag and local observations of the built wheel, both modes over a 321-object emulator bucket (keys ending or starting in `/` are dropped by design) and against the pinned Go replay server on generated fixtures of 25,000 to 1,000,000 keys, where every request the server counted was a listing request answered 2xx. Screen cells for the FourCast rung are planned, not run. |
 | [`disky`](disky/) (`cloud` @ `1e0b516`, no release) | Adaptive range splitting in `disk-tree bulk-list -a`: one seed range; a thread two pages into its range can queue the upper part of what remains, cut at a synthesized key, when another thread is idle and such a key fits, and the thread that takes it sends a `HeadObject` on that key before listing from it; Parquet shards. | No rows: disky was not in the release. Groundwork only: a source derivation and local observations of a build from the pinned commit. On a 6,031-object emulator bucket both modes listed every key. On the replay server the adaptive mode failed once it split, because the server does not serve `HeadObject` (405), a limit of the instrument; it is planned on live S3 only. |
 
 ### Supplied partitions
@@ -82,13 +85,7 @@ bucket.
 
 ### Research candidates
 
-Source-only research entries, not runnable capsules, with no study run records or published results.
-
-| candidate | pinned source | what it is | entry |
-| --- | --- | --- | --- |
-| obstore | `py-v0.12.1` @ `117240d`, Rust `object_store` 0.14.2 | Python bindings over Rust `object_store`; one serial `ListObjectsV2` chain streamed as Python dicts or Arrow batches | [`obstore/`](obstore/) |
-| Daft | v0.7.26 (`aad22b9`), latest stable on 2026-12-16 | `daft.from_glob_path` metadata DataFrame: a per-directory delimiter walk that falls back to one flat serial chain on wide directories; key and size only, marker objects filtered | [daft/](daft/) |
-| DataChain | 0.63.4 @ `8b7e923`; s3fs 2026.9.0, aiobotocore 3.10.0 | Python data library; `list_storage` streams a listing and `read_storage` writes or reuses a catalog snapshot; key-range splitting is enabled by default where supported, and occurs only when a listing is long enough and split points qualify | [`datachain/`](datachain/) |
+Source-only research entries, not runnable capsules, with no study run records or published results. None is open at present.
 
 ### Not run, kept for context
 
