@@ -1,0 +1,322 @@
+{
+ "list": {
+  "argv": [
+   "/usr/local/bin/s3kor",
+   "ls",
+   "--region",
+   "us-east-1",
+   "--custom-endpoint-url",
+   "http://127.0.0.1:5055",
+   "s3://s3kor-obs/p/"
+  ],
+  "env": {
+   "AWS_ACCESS_KEY_ID": "<dummy>",
+   "AWS_SECRET_ACCESS_KEY": "<dummy>"
+  },
+  "exit": 0,
+  "wall_s": 0.51,
+  "stdout_bytes": 30250,
+  "stdout_sha256": "f87d8513014a743f589f86397e8a2a1ef01fd1dfb9f40bb8c9350ed171a63618",
+  "stdout_lines": 2500,
+  "stderr": "Using custom endpoint [http://127.0.0.1:5055] on region [us-east-1]\n",
+  "normalize_exit": 0,
+  "normalized_rows": 2500,
+  "distinct_keys": 2500,
+  "keyset_sha256": "f87d8513014a743f589f86397e8a2a1ef01fd1dfb9f40bb8c9350ed171a63618",
+  "normalized_sha256": "c55b184d4bea6a567b166d0c71747a6974e0a924ffa279b7d4bb4e191a6816e2",
+  "printed_order_is_sorted": true
+ },
+ "list-versions": {
+  "argv": [
+   "/usr/local/bin/s3kor",
+   "ls",
+   "--all-versions",
+   "--region",
+   "us-east-1",
+   "--custom-endpoint-url",
+   "http://127.0.0.1:5055",
+   "s3://s3kor-obs/p/"
+  ],
+  "env": {
+   "AWS_ACCESS_KEY_ID": "<dummy>",
+   "AWS_SECRET_ACCESS_KEY": "<dummy>"
+  },
+  "exit": 0,
+  "wall_s": 0.75,
+  "stdout_bytes": 42750,
+  "stdout_sha256": "a64ab9a94432b8e50f9bd57a6b96db20b5989773a832b7efd172999da28bcbf9",
+  "stdout_lines": 2500,
+  "stderr": "Using custom endpoint [http://127.0.0.1:5055] on region [us-east-1]\n",
+  "normalize_exit": 0,
+  "normalized_rows": 2500,
+  "distinct_keys": 2500,
+  "keyset_sha256": "f87d8513014a743f589f86397e8a2a1ef01fd1dfb9f40bb8c9350ed171a63618",
+  "normalized_sha256": "c55b184d4bea6a567b166d0c71747a6974e0a924ffa279b7d4bb4e191a6816e2",
+  "printed_order_is_sorted": true
+ },
+ "list-c1": {
+  "argv": [
+   "/usr/local/bin/s3kor",
+   "ls",
+   "-c",
+   "1",
+   "--region",
+   "us-east-1",
+   "--custom-endpoint-url",
+   "http://127.0.0.1:5055",
+   "s3://s3kor-obs/p/"
+  ],
+  "env": {
+   "AWS_ACCESS_KEY_ID": "<dummy>",
+   "AWS_SECRET_ACCESS_KEY": "<dummy>"
+  },
+  "exit": 0,
+  "wall_s": 0.36,
+  "stdout_bytes": 30250,
+  "stdout_sha256": "f87d8513014a743f589f86397e8a2a1ef01fd1dfb9f40bb8c9350ed171a63618",
+  "stdout_lines": 2500,
+  "stderr": "Using custom endpoint [http://127.0.0.1:5055] on region [us-east-1]\n",
+  "normalize_exit": 0,
+  "normalized_rows": 2500,
+  "distinct_keys": 2500,
+  "keyset_sha256": "f87d8513014a743f589f86397e8a2a1ef01fd1dfb9f40bb8c9350ed171a63618",
+  "normalized_sha256": "c55b184d4bea6a567b166d0c71747a6974e0a924ffa279b7d4bb4e191a6816e2",
+  "printed_order_is_sorted": true
+ },
+ "list-c1000": {
+  "argv": [
+   "/usr/local/bin/s3kor",
+   "ls",
+   "-c",
+   "1000",
+   "--region",
+   "us-east-1",
+   "--custom-endpoint-url",
+   "http://127.0.0.1:5055",
+   "s3://s3kor-obs/p/"
+  ],
+  "env": {
+   "AWS_ACCESS_KEY_ID": "<dummy>",
+   "AWS_SECRET_ACCESS_KEY": "<dummy>"
+  },
+  "exit": 0,
+  "wall_s": 0.41,
+  "stdout_bytes": 30250,
+  "stdout_sha256": "f87d8513014a743f589f86397e8a2a1ef01fd1dfb9f40bb8c9350ed171a63618",
+  "stdout_lines": 2500,
+  "stderr": "Using custom endpoint [http://127.0.0.1:5055] on region [us-east-1]\n",
+  "normalize_exit": 0,
+  "normalized_rows": 2500,
+  "distinct_keys": 2500,
+  "keyset_sha256": "f87d8513014a743f589f86397e8a2a1ef01fd1dfb9f40bb8c9350ed171a63618",
+  "normalized_sha256": "c55b184d4bea6a567b166d0c71747a6974e0a924ffa279b7d4bb4e191a6816e2",
+  "printed_order_is_sorted": true
+ },
+ "list-no-credentials": {
+  "argv": [
+   "/usr/local/bin/s3kor",
+   "ls",
+   "--region",
+   "us-east-1",
+   "--custom-endpoint-url",
+   "http://127.0.0.1:5055",
+   "s3://s3kor-obs/p/"
+  ],
+  "env": {},
+  "exit": 1,
+  "wall_s": 0.23,
+  "stdout_bytes": 0,
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_lines": 0,
+  "stderr": "Using custom endpoint [http://127.0.0.1:5055] on region [us-east-1]\ns3kor: error: listing s3://s3kor-obs: operation error S3: ListObjectsV2, get identity: get credentials: failed to refresh cached credentials, no EC2 IMDS role found, operation error ec2imds: GetMetadata, access disabled to EC2 IMDS via client option, or \"AWS_EC2_METADATA_DISABLED\" environment variable\n"
+ },
+ "list-starved-env-endpoint": {
+  "argv": [
+   "/usr/local/bin/s3kor",
+   "ls",
+   "--region",
+   "us-east-1",
+   "--custom-endpoint-url",
+   "http://127.0.0.1:5055",
+   "s3://s3kor-obs/p/"
+  ],
+  "env": {
+   "AWS_ACCESS_KEY_ID": "",
+   "AWS_SECRET_ACCESS_KEY": "",
+   "AWS_SESSION_TOKEN": "",
+   "AWS_SECURITY_TOKEN": "",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "",
+   "AWS_CONTAINER_CREDENTIALS_FULL_URI": "",
+   "AWS_CONTAINER_AUTHORIZATION_TOKEN": "",
+   "AWS_ROLE_ARN": "",
+   "AWS_SHARED_CREDENTIALS_FILE": "/nonexistent-by-harness",
+   "AWS_CONFIG_FILE": "/nonexistent-by-harness",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "/nonexistent-by-harness"
+  },
+  "exit": 2,
+  "wall_s": 0.25,
+  "stdout_bytes": 0,
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_lines": 0,
+  "stderr": "Using custom endpoint [http://127.0.0.1:5055] on region [us-east-1]\ns3kor: error: role ARN is not set\n"
+ },
+ "list-starved-env-aws": {
+  "argv": [
+   "/usr/local/bin/s3kor",
+   "ls",
+   "--region",
+   "us-east-1",
+   "s3://noaa-normals-pds/normals-hourly/"
+  ],
+  "env": {
+   "AWS_ACCESS_KEY_ID": "",
+   "AWS_SECRET_ACCESS_KEY": "",
+   "AWS_SESSION_TOKEN": "",
+   "AWS_SECURITY_TOKEN": "",
+   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "",
+   "AWS_CONTAINER_CREDENTIALS_FULL_URI": "",
+   "AWS_CONTAINER_AUTHORIZATION_TOKEN": "",
+   "AWS_ROLE_ARN": "",
+   "AWS_SHARED_CREDENTIALS_FILE": "/nonexistent-by-harness",
+   "AWS_CONFIG_FILE": "/nonexistent-by-harness",
+   "AWS_WEB_IDENTITY_TOKEN_FILE": "/nonexistent-by-harness"
+  },
+  "exit": 2,
+  "wall_s": 0.38,
+  "stdout_bytes": 0,
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_lines": 0,
+  "stderr": "s3kor: error: role ARN is not set\n"
+ },
+ "list-c0": {
+  "argv": [
+   "/usr/local/bin/s3kor",
+   "ls",
+   "-c",
+   "0",
+   "--region",
+   "us-east-1",
+   "--custom-endpoint-url",
+   "http://127.0.0.1:5055",
+   "s3://s3kor-obs/p/"
+  ],
+  "env": {
+   "AWS_ACCESS_KEY_ID": "<dummy>",
+   "AWS_SECRET_ACCESS_KEY": "<dummy>"
+  },
+  "exit": 2,
+  "wall_s": 0.43,
+  "stdout_bytes": 0,
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_lines": 0,
+  "stderr": "s3kor: error: --concurrent must be at least 1, got 0, try --help\n"
+ },
+ "list-repeat-2": {
+  "argv": [
+   "/usr/local/bin/s3kor",
+   "ls",
+   "--region",
+   "us-east-1",
+   "--custom-endpoint-url",
+   "http://127.0.0.1:5055",
+   "s3://s3kor-obs/p/"
+  ],
+  "env": {
+   "AWS_ACCESS_KEY_ID": "<dummy>",
+   "AWS_SECRET_ACCESS_KEY": "<dummy>"
+  },
+  "exit": 0,
+  "wall_s": 0.45,
+  "stdout_bytes": 30250,
+  "stdout_sha256": "f87d8513014a743f589f86397e8a2a1ef01fd1dfb9f40bb8c9350ed171a63618",
+  "stdout_lines": 2500,
+  "stderr": "Using custom endpoint [http://127.0.0.1:5055] on region [us-east-1]\n",
+  "normalize_exit": 0,
+  "normalized_rows": 2500,
+  "distinct_keys": 2500,
+  "keyset_sha256": "f87d8513014a743f589f86397e8a2a1ef01fd1dfb9f40bb8c9350ed171a63618",
+  "normalized_sha256": "c55b184d4bea6a567b166d0c71747a6974e0a924ffa279b7d4bb4e191a6816e2",
+  "printed_order_is_sorted": true
+ },
+ "list-repeat-3": {
+  "argv": [
+   "/usr/local/bin/s3kor",
+   "ls",
+   "--region",
+   "us-east-1",
+   "--custom-endpoint-url",
+   "http://127.0.0.1:5055",
+   "s3://s3kor-obs/p/"
+  ],
+  "env": {
+   "AWS_ACCESS_KEY_ID": "<dummy>",
+   "AWS_SECRET_ACCESS_KEY": "<dummy>"
+  },
+  "exit": 0,
+  "wall_s": 0.29,
+  "stdout_bytes": 30250,
+  "stdout_sha256": "f87d8513014a743f589f86397e8a2a1ef01fd1dfb9f40bb8c9350ed171a63618",
+  "stdout_lines": 2500,
+  "stderr": "Using custom endpoint [http://127.0.0.1:5055] on region [us-east-1]\n",
+  "normalize_exit": 0,
+  "normalized_rows": 2500,
+  "distinct_keys": 2500,
+  "keyset_sha256": "f87d8513014a743f589f86397e8a2a1ef01fd1dfb9f40bb8c9350ed171a63618",
+  "normalized_sha256": "c55b184d4bea6a567b166d0c71747a6974e0a924ffa279b7d4bb4e191a6816e2",
+  "printed_order_is_sorted": true
+ },
+ "list-repeat-4": {
+  "argv": [
+   "/usr/local/bin/s3kor",
+   "ls",
+   "--region",
+   "us-east-1",
+   "--custom-endpoint-url",
+   "http://127.0.0.1:5055",
+   "s3://s3kor-obs/p/"
+  ],
+  "env": {
+   "AWS_ACCESS_KEY_ID": "<dummy>",
+   "AWS_SECRET_ACCESS_KEY": "<dummy>"
+  },
+  "exit": 0,
+  "wall_s": 0.3,
+  "stdout_bytes": 30250,
+  "stdout_sha256": "f87d8513014a743f589f86397e8a2a1ef01fd1dfb9f40bb8c9350ed171a63618",
+  "stdout_lines": 2500,
+  "stderr": "Using custom endpoint [http://127.0.0.1:5055] on region [us-east-1]\n",
+  "normalize_exit": 0,
+  "normalized_rows": 2500,
+  "distinct_keys": 2500,
+  "keyset_sha256": "f87d8513014a743f589f86397e8a2a1ef01fd1dfb9f40bb8c9350ed171a63618",
+  "normalized_sha256": "c55b184d4bea6a567b166d0c71747a6974e0a924ffa279b7d4bb4e191a6816e2",
+  "printed_order_is_sorted": true
+ },
+ "list-repeat-5": {
+  "argv": [
+   "/usr/local/bin/s3kor",
+   "ls",
+   "--region",
+   "us-east-1",
+   "--custom-endpoint-url",
+   "http://127.0.0.1:5055",
+   "s3://s3kor-obs/p/"
+  ],
+  "env": {
+   "AWS_ACCESS_KEY_ID": "<dummy>",
+   "AWS_SECRET_ACCESS_KEY": "<dummy>"
+  },
+  "exit": 0,
+  "wall_s": 0.35,
+  "stdout_bytes": 30250,
+  "stdout_sha256": "f87d8513014a743f589f86397e8a2a1ef01fd1dfb9f40bb8c9350ed171a63618",
+  "stdout_lines": 2500,
+  "stderr": "Using custom endpoint [http://127.0.0.1:5055] on region [us-east-1]\n",
+  "normalize_exit": 0,
+  "normalized_rows": 2500,
+  "distinct_keys": 2500,
+  "keyset_sha256": "f87d8513014a743f589f86397e8a2a1ef01fd1dfb9f40bb8c9350ed171a63618",
+  "normalized_sha256": "c55b184d4bea6a567b166d0c71747a6974e0a924ffa279b7d4bb4e191a6816e2",
+  "printed_order_is_sorted": true
+ }
+}

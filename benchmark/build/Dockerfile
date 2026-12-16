@@ -67,8 +67,8 @@ RUN /usr/bin/python3 -m venv /opt/s4cmd-venv \
     && test -f /opt/s4cmd/s4cmd.py
 
 FROM runtime_base AS s3kor_install
-ADD --checksum=sha256:47047e8a40a84992914f02bb5c8dfc525abff0a42c3ed76a4ed042a8ef976103 \
-    https://github.com/sethkor/s3kor/releases/download/v0.0.37/s3kor_0.0.37_Linux_amd64.tar.gz /tmp/s3kor.tar.gz
+ADD --checksum=sha256:d0ac96d21d0922d8551274b33285a754b19d2c08f946ba8e7b1446e228e01b92 \
+    https://github.com/sethkor/s3kor/releases/download/v0.2.2/s3kor_0.2.2_Linux_amd64.tar.gz /tmp/s3kor.tar.gz
 RUN tar xzf /tmp/s3kor.tar.gz -C /tmp s3kor \
     && install -m 0755 /tmp/s3kor /usr/local/bin/s3kor
 
