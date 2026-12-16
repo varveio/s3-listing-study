@@ -7,9 +7,11 @@ import os
 import shutil
 import signal
 import sys
+import threading
+import time
 import tomllib
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import pytest
 
@@ -17,6 +19,8 @@ import benchmark.adapters as adapters
 import benchmark.gcs as gcs
 import benchmark.measure as measure
 import benchmark.procs as procs
+import benchmark.replay as replay
+import benchmark.replay_host as replay_host
 import benchmark.replay_runtime as replay_runtime
 import benchmark.verify as verify
 from benchmark.contract import CREDENTIAL_ENV_VAR, TOOLBOX_TOOLS, sha256_of
@@ -739,20 +743,31 @@ def test_replay_flags_are_paired_canonical_and_reach_the_capsule() -> None:
         measure.parse_replay_config(measure.REPLAY_ENDPOINT_URL, json.dumps(document))
 
 
-def test_replay_readiness_precedes_timer_and_metrics_persist(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def _fake_replay_worker(
+    monkeypatch: pytest.MonkeyPatch,
+    events: list[str],
+    compiled: list[dict[str, object]],
+    times: dict[str, float] | None = None,
+    subject_envs: list[dict[str, str]] | None = None,
+    subject_seconds: float = 0.03,
 ) -> None:
-    events: list[str] = []
-    compiled: list[dict[str, object]] = []
+    """A replay worker whose server, CPU counters and upload are stand-ins.
+
+    ``times`` gets the monotonic time each phase (``before``, ``timer``, ...)
+    first happened, for launch-boundary checks.
+    """
+    times = {} if times is None else times
 
     def compile_subject(*_args: object, **kwargs: object) -> tuple[tuple[str, ...], dict[str, str]]:
         compiled.append(kwargs)
-        return (sys.executable, "-c", "import time; time.sleep(.03); print('one')"), {}
+        sleep = f"import time; time.sleep({subject_seconds}); print('one')"
+        return (sys.executable, "-c", sleep), {}
 
     monkeypatch.setattr(adapters, "compile_command", compile_subject)
 
     def replay_ready() -> dict[str, object]:
         events.append("ready")
+        times.setdefault("ready", time.monotonic())
         return {"state": "ready", "wait_ms": 1, "attempts": 1, "last_error": None}
 
     monkeypatch.setattr(replay_runtime, "wait_for_replay", replay_ready)
@@ -761,6 +776,7 @@ def test_replay_readiness_precedes_timer_and_metrics_persist(
         evidence: dict[str, object], phase: str, *, elapsed_s: float | None = None
     ) -> dict[str, object]:
         events.append(phase)
+        times.setdefault(phase, time.monotonic())
         requests = 3 if phase == "before" else 4
         result: dict[str, object] = {
             "observed_at": "2026-08-20T00:00:00+00:00",
@@ -811,6 +827,9 @@ def test_replay_readiness_precedes_timer_and_metrics_persist(
         stdout_path: Path | None = None,
     ) -> dict[str, object]:
         events.append("timer")
+        times.setdefault("timer", time.monotonic())
+        if subject_envs is not None:
+            subject_envs.append(dict(env))
         return real_run_tool(
             argv,
             attempt_dir,
@@ -826,6 +845,13 @@ def test_replay_readiness_precedes_timer_and_metrics_persist(
     monkeypatch.setattr(measure, "row_count_for", lambda *_args: (1, None))
     monkeypatch.setattr(gcs, "upload_file", lambda *_args, **_kwargs: None)
 
+
+def test_replay_readiness_precedes_timer_and_metrics_persist(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    events: list[str] = []
+    compiled: list[dict[str, object]] = []
+    _fake_replay_worker(monkeypatch, events, compiled)
     argv = basic_worker_argv(tmp_path, replay=True)
     argv[argv.index("--purpose") + 1] = "diagnostic"
     assert measure.main(argv) == 0
@@ -849,6 +875,141 @@ def test_replay_readiness_precedes_timer_and_metrics_persist(
     assert "native_inventory" in result["postprocessing_seconds"]
     assert "native_manifest" not in result["postprocessing_seconds"]
     assert verify.result_semantic_errors(result) == []
+
+
+GO_GOLDEN = Path(__file__).parent / "golden" / "go-replay-v0.6.0-metrics.json"
+
+
+@pytest.mark.parametrize("activation", ["off", "denied", "stalled"])
+def test_host_activation_never_holds_the_worker_or_reaches_the_tool(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, activation: str
+) -> None:
+    """With the signal set, the mount check runs on the collector's thread: a
+    denied or stalled mount table delays neither readiness, sampling, launch
+    nor publication, and the grade over the golden v0.6.0 scrape stays
+    TIMING_VALID. Without the signal nothing new happens at all. The signal
+    is the worker's only: the tool's environment never carries it."""
+    golden = json.loads(GO_GOLDEN.read_text())
+    times: dict[str, float] = {}
+    subject_envs: list[dict[str, str]] = []
+    _fake_replay_worker(monkeypatch, [], [], times, subject_envs, subject_seconds=0.15)
+
+    def scrape(
+        _evidence: dict[str, object], phase: str, *, elapsed_s: float | None = None
+    ) -> dict[str, object]:
+        times.setdefault(phase, time.monotonic())
+        observation = dict(golden["after" if phase == "sample" else phase])
+        if elapsed_s is not None:
+            observation["elapsed_s"] = elapsed_s
+        return observation
+
+    monkeypatch.setattr(replay_runtime, "scrape_metrics", scrape)
+    gate = threading.Event()
+
+    class Table:
+        def read_bytes(self) -> bytes:
+            if activation == "denied":
+                raise PermissionError("injected denial")
+            gate.wait(10)
+            return b""
+
+    monkeypatch.setattr(replay_host, "MOUNTINFO", Table())
+    if activation != "off":
+        monkeypatch.setenv(replay.HOST_EVIDENCE_ENV, "1")
+    argv = basic_worker_argv(tmp_path, replay=True)
+    argv[argv.index("--purpose") + 1] = "diagnostic"
+    try:
+        assert measure.main(argv) == 0
+    finally:
+        gate.set()
+
+    result = json.loads((tmp_path / "attempt/result.json").read_text())
+    evidence = result["replay_evidence"]
+    assert evidence["errors"] == [] and evidence["after"] is not None
+    assert len(evidence["resource_samples"]) >= 5
+    config = replay.parse_document(replay_document())
+    assert replay.replay_refusals(config, evidence, purpose="diagnostic") == ()
+    assert replay.replay_timing_assessment(config, evidence)["state"] == replay.TIMING_VALID
+    assert times["timer"] - times["before"] < 0.5
+    assert all(replay.HOST_EVIDENCE_ENV not in env for env in subject_envs) and subject_envs
+    if activation == "off":
+        assert "host" not in evidence
+    else:
+        host = evidence["host"]
+        assert host["start"] is None and host["incomplete"]
+        if activation == "denied":
+            assert host["activation"] == {"signal": True, "mount": "unreadable"}
+
+
+@pytest.mark.parametrize(
+    "fault", ["discovery-raises", "discovery-stalls", "observe-raises", "observe-stalls"]
+)
+def test_host_collection_faults_leave_the_graded_evidence_as_without_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    """Optional host evidence cannot reach the grading path or move the launch:
+    an exception or a stall in it leaves `errors`, the after scrape, the
+    refusals, the grade and the subject's launch after the before scrape
+    exactly as a worker with no host collection at all."""
+    monkeypatch.setattr(replay_host, "HOST_SAMPLE_INTERVAL_S", 0.005)
+    monkeypatch.setattr(replay_host, "HOST_FINISH_TIMEOUT_S", 0.2)
+
+    def run(directory: Path) -> tuple[dict[str, Any], float]:
+        times: dict[str, float] = {}
+        _fake_replay_worker(monkeypatch, [], [], times)
+        directory.mkdir()
+        argv = basic_worker_argv(directory, replay=True)
+        argv[argv.index("--purpose") + 1] = "diagnostic"
+        assert measure.main(argv) == 0
+        result = json.loads((directory / "attempt/result.json").read_text())
+        return dict(result["replay_evidence"]), times["timer"] - times["before"]
+
+    # The default: no host cgroup mount, so no collector thread at all and no
+    # host record -- exactly the worker before host evidence existed.
+    baseline, baseline_launch = run(tmp_path / "baseline")
+    assert "host" not in baseline
+    # The opt-in, as the mount in the subject container switches it on.
+    monkeypatch.setenv(replay.HOST_EVIDENCE_ENV, "1")
+    monkeypatch.setattr(replay_host, "mount_status", lambda: "cgroup2")
+
+    gate = threading.Event()
+
+    def raises(*_args: object, **_kwargs: object) -> NoReturn:
+        raise PermissionError("injected")
+
+    def stalls(*_args: object, **_kwargs: object) -> dict[str, object]:
+        gate.wait(10)
+        return {}
+
+    if fault == "discovery-raises":
+        monkeypatch.setattr(replay_host, "find_server_cgroup", raises)
+    elif fault == "discovery-stalls":
+        monkeypatch.setattr(replay_host, "find_server_cgroup", stalls)
+    elif fault == "observe-raises":
+        monkeypatch.setattr(replay_host.HostProbe, "observe", raises)
+    else:
+        monkeypatch.setattr(replay_host.HostProbe, "observe", stalls)
+    try:
+        faulty, faulty_launch = run(tmp_path / "faulty")
+    finally:
+        gate.set()
+
+    # Nothing waits for discovery: the launch follows the before scrape as
+    # promptly with a stalled or failed host collection as with none.
+    assert baseline_launch < 0.5 and faulty_launch < 0.5, (baseline_launch, faulty_launch)
+    config = replay.parse_document(replay_document())
+    assert faulty["errors"] == baseline["errors"] == []
+    assert faulty["after"] is not None and baseline["after"] is not None
+    assert faulty["resource_samples"] and baseline["resource_samples"]
+    assert set(faulty) - {"host"} == set(baseline) - {"host"}
+    for evidence in (faulty, baseline):
+        assert replay.replay_refusals(config, evidence, purpose="diagnostic") == ()
+    assert (
+        replay.replay_timing_assessment(config, faulty)["state"]
+        == replay.replay_timing_assessment(config, baseline)["state"]
+    )
+    host = faulty["host"]
+    assert host["errors"] or host["incomplete"]
 
 
 def test_missing_replay_metrics_publish_an_explicit_refusal(
@@ -1099,6 +1260,7 @@ INLINE_CAPSULE = '''\
 """A fixture capsule whose measurement runs a setup exec before the timed subject."""
 
 import sys
+import threading
 from pathlib import Path
 
 from benchmark.runtime.command_adapter import (
@@ -1219,6 +1381,7 @@ VALIDATE_ARTIFACT = {"split": _cut_points}
 ENV_NAMES = """\
 import os
 import sys
+import threading
 
 # Names only, never values: what an exec was handed is the claim under test, and
 # printing the credential itself would be the leak.
@@ -1228,6 +1391,7 @@ print(sorted(n for n in os.environ if n.startswith("AWS_")), file=sys.stderr)
 INLINE_SUBJECT = (
     """\
 import sys
+import threading
 from pathlib import Path
 
 # The subject lists under whatever the setup exec published, and publishes into
@@ -1241,6 +1405,7 @@ print(hints, end="")
 
 PRINTS_SUBJECT = """\
 import sys
+import threading
 from pathlib import Path
 
 # The nine subjects that only print: no output flag, diagnostics on stderr.
@@ -1250,6 +1415,7 @@ print("listed", file=sys.stderr)
 
 WRITES_SUBJECT = """\
 import sys
+import threading
 from pathlib import Path
 
 # The two subjects with an output flag: the capsule points it at the declared
@@ -1260,6 +1426,7 @@ print("wrote the listing")
 
 SYMLINKS_SUBJECT = """\
 import sys
+import threading
 from pathlib import Path
 
 # Writes its declared product like any other file-channel subject, then also
@@ -1274,6 +1441,7 @@ print("wrote the listing")
 INLINE_SPLIT = (
     """\
 import sys
+import threading
 import time
 from pathlib import Path
 

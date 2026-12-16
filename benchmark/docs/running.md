@@ -81,7 +81,21 @@ tool enforces for you; a missing item surfaces as a provider error mid-campaign.
    release binds it, already at load), naming the
    `release/2026-09-scale-diagnostics` tag to run it from. An older plan may
    fail earlier on roster or capsule checks without naming the tag. A Go case always stages its
-   fixture. A staged `fixture_uri` also requires that
+   fixture. With `submit --replay-host-cgroup-mount` (off by default; `VERIFIED:
+   no` until a Batch canary runs with it), each replay subject container
+   carries one extra mount: the host's cgroup tree, read-only, at
+   `/run/s3ls-host-cgroup`, so the worker can read the server container's
+   memory, which the subject's private cgroup namespace hides. The same flag
+   renders `S3LS_REPLAY_HOST_EVIDENCE=1` on the subject runnable, the worker's
+   signal to collect host evidence (the tool's environment never carries it);
+   without the flag no collector runs. The subject's
+   own `/sys/fs/cgroup`, limits, argv and environment are unchanged; the mount
+   lets the tool under test read the host's cgroup hierarchy and resource
+   configuration and change nothing
+   ([`../../docs/instrument.md`](../../docs/instrument.md#what-the-server-shares-with-the-subject)).
+   The choice is recorded in the frozen request, not in case identity, and a
+   retry renders the frozen choice whatever the flag says.
+   A staged `fixture_uri` also requires that
    digest; staging recomputes it before the server starts. No correctness
    manifest is generated or bound. The worker counts rows inside the container
    after timing, retains logs, computes its final completion code, and publishes
