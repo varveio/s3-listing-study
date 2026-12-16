@@ -1,0 +1,10 @@
+2026-12-16T11:56:42.377691Z DEBUG listing pipeline start.
+2026-12-16T11:56:42.380012Z DEBUG Starting listing pipeline target=s3://noaa-normals-pds/normals-hourly/ recursive=true
+2026-12-16T11:56:42.394477Z DEBUG no-sign-request: disabling credential loading and request signing
+2026-12-16T11:56:42.666470Z DEBUG list target objects has started.
+2026-12-16T11:56:42.666717Z DEBUG Using parallel listing bucket=noaa-normals-pds max_parallel=64 max_depth=2
+2026-12-16T11:56:43.239597Z DEBUG list target objects has been completed.
+2026-12-16T11:56:43.240505Z DEBUG sort_entries started entry_count=2549 parallel_sort_threshold=1000000
+2026-12-16T11:56:43.241016Z DEBUG sort_entries finished entry_count=2549 elapsed_ms=0
+2026-12-16T11:56:43.256897Z DEBUG Listing pipeline completed api_calls=17
+2026-12-16T11:56:43.260100Z DEBUG s7cmd ls has been completed. duration_sec="0.883"

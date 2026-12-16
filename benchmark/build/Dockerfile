@@ -93,8 +93,8 @@ ADD --checksum=sha256:de0fdbfa3aceae55e069ba81a0fc17b2026567637603734a387b2fca06
 RUN tar xzf /tmp/s5cmd.tar.gz -C / s5cmd && chmod 0755 /s5cmd
 
 FROM runtime_base AS s7cmd_install
-ADD --checksum=sha256:34ecf3a725e835e88ad115a73d6e7b3a324c95677439c43f5baec536d8a6b3ad \
-    https://github.com/nidor1998/s7cmd/releases/download/v1.5.0/s7cmd-1.5.0-linux-glibc2.28-x86_64.tar.gz /tmp/s7cmd.tar.gz
+ADD --checksum=sha256:52800cd67a511d1b80873b8d736e122c17f6ba40b907875e5d0cf8195a0477e9 \
+    https://github.com/nidor1998/s7cmd/releases/download/v1.11.0/s7cmd-1.11.0-linux-glibc2.28-x86_64.tar.gz /tmp/s7cmd.tar.gz
 RUN tar xzf /tmp/s7cmd.tar.gz -C /tmp \
     && install -m 0755 /tmp/s7cmd /usr/local/bin/s7cmd
 

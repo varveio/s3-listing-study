@@ -69,7 +69,7 @@
       "scope": "structure",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The inherited row was not independently confirmed; groundwork cloned the repository and matched the crates.io publication.",
+      "qualification": "The inherited row was not independently confirmed; groundwork cloned the repository and matched the crates.io publication. The v1.11.0 release archive the capsule installs is a release asset of that repository, and its binary self-reports s7cmd 1.11.0 (an observation, not a receipt).",
       "legacy_origins": [
         "META-1",
         "A1"
@@ -83,16 +83,20 @@
           "kind": "run",
           "receipt": "../receipts/smoke/_build",
           "artifact": "../receipts/smoke/_build/help-and-version.txt"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v1.11.0/image/observation.md"
         }
       ]
     },
     {
       "id": "language-is-rust",
-      "statement": "s7cmd is written in Rust, edition 2024, rust-version 1.91.1.",
+      "statement": "s7cmd is written in Rust, edition 2024; its manifest declares rust-version 1.100.0 at v1.11.0, where v1.5.0 declared 1.91.1.",
       "scope": "structure",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The inherited row presumed Rust; the pinned manifest confirms the edition and minimum toolchain.",
+      "qualification": "The inherited row presumed Rust; the pinned manifests confirm the edition and minimum toolchain. The minimum toolchain binds only source builds; the study installs the published release binary, which self-reports rustc 1.100.1.",
       "legacy_origins": [
         "META-2",
         "A2"
@@ -102,8 +106,17 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/nidor1998/s7cmd",
-          "commit": "d589df7",
-          "path": "Cargo.toml"
+          "commit": "1cb6a67",
+          "path": "Cargo.toml",
+          "lines": "3-5"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v1.11.0/image/observation.md"
+        },
+        {
+          "kind": "documentation",
+          "path": "../research/report.md"
         }
       ]
     },
@@ -113,7 +126,7 @@
       "scope": "structure",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The inherited license row was unconfirmed; the pinned LICENSE resolves it.",
+      "qualification": "The inherited license row was unconfirmed; the pinned LICENSE resolves it. The v1.11.0 manifest still declares Apache-2.0.",
       "legacy_origins": [
         "META-3",
         "A3"
@@ -122,42 +135,67 @@
         {
           "kind": "documentation",
           "url": "https://github.com/nidor1998/s7cmd"
+        },
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/nidor1998/s7cmd",
+          "commit": "1cb6a67",
+          "path": "Cargo.toml",
+          "lines": "6"
         }
       ]
     },
     {
       "id": "version-is-1-5-0",
-      "statement": "The tested s7cmd version is v1.5.0 (commit d589df7), the latest release.",
+      "statement": "The tested s7cmd version is v1.11.0 (commit 1cb6a67), the latest release on 2026-12-16; the groundwork smoke receipts and every s7cmd row of the 2026-09-scale-diagnostics release ran v1.5.0 (commit d589df7), the latest release when groundwork ran.",
       "scope": "structure",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "The inherited version was unknown. The build receipt records the in-image string s7cmd 1.5.0; the commit and latest-release facet are source- and documentation-established, not receipt-recorded (the --version git-hash field was blank).",
+      "qualification": "The inherited version was unknown. The claim ID names the version it was first written for and is kept because it conserves legacy origins META-4 and A4. For v1.11.0 the binary the capsule recipe installs self-reports s7cmd 1.11.0 with commit prefix 1cb6a67a (an observation, not a receipt); the full commit and the latest-release facet are source- and documentation-established. For v1.5.0 the build receipt records the in-image string s7cmd 1.5.0; its commit is source-established because that build's --version git-hash field was blank.",
       "legacy_origins": [
         "META-4",
         "A4"
       ],
       "evidence": [
         {
-          "kind": "source",
-          "subject": "tested-variant",
-          "repository": "https://github.com/nidor1998/s7cmd",
-          "commit": "d589df7",
-          "path": "Cargo.toml"
-        },
-        {
           "kind": "run",
           "receipt": "../receipts/smoke/_build",
           "artifact": "../receipts/smoke/_build/help-and-version.txt"
+        },
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/nidor1998/s7cmd",
+          "commit": "1cb6a67",
+          "path": "Cargo.toml",
+          "lines": "3"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v1.11.0/image/observation.md"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/nidor1998/s7cmd/releases/tag/v1.11.0"
+        },
+        {
+          "kind": "documentation",
+          "path": "../research/report.md"
+        },
+        {
+          "kind": "documentation",
+          "path": "../research/v1.11.0/report.md"
         }
       ]
     },
     {
       "id": "ls-is-s3ls-rs-crate",
-      "statement": "s7cmd's ls subcommand builds s3ls_rs::ListingPipeline directly from the s3ls-rs crate pinned at exactly =1.0.3; it is a crate dependency, not a separate reimplementation.",
+      "statement": "s7cmd's ls subcommand builds s3ls_rs::ListingPipeline directly from the s3ls-rs crate, pinned at exactly =1.4.3 in v1.11.0 and =1.0.3 in v1.5.0; it is a crate dependency, not a separate reimplementation.",
       "scope": "structure",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "The inherited notes speculated a possibly redundant or separately reimplemented listing engine; the pinned manifest and wrapper source establish a direct crate dependency.",
+      "qualification": "The inherited notes speculated a possibly redundant or separately reimplemented listing engine; the pinned manifest and wrapper source establish a direct crate dependency. Re-read at v1.11.0: the subcommand parses into s3ls_rs::CLIArgs, dispatch builds the engine Config from it, and ls_bin runs the engine's ListingPipeline.",
       "legacy_origins": [
         "META-5",
         "A6",
@@ -168,49 +206,95 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/nidor1998/s7cmd",
-          "commit": "d589df7",
-          "path": "Cargo.toml"
+          "commit": "1cb6a67",
+          "path": "Cargo.toml",
+          "lines": "22"
         },
         {
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/nidor1998/s7cmd",
-          "commit": "d589df7",
-          "path": "src/ls_bin/mod.rs",
-          "lines": "15-88"
+          "commit": "1cb6a67",
+          "path": "Cargo.lock",
+          "lines": "2685-2688"
         },
         {
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/nidor1998/s7cmd",
-          "commit": "d589df7",
+          "commit": "1cb6a67",
+          "path": "src/cli.rs",
+          "lines": "273"
+        },
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/nidor1998/s7cmd",
+          "commit": "1cb6a67",
           "path": "src/dispatch.rs",
-          "lines": "61-72"
+          "lines": "58-72"
+        },
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/nidor1998/s7cmd",
+          "commit": "1cb6a67",
+          "path": "src/ls_bin/mod.rs",
+          "lines": "22-26,62-71"
+        },
+        {
+          "kind": "documentation",
+          "path": "../research/report.md"
         }
       ]
     },
     {
       "id": "engine-version-is-1-0-3",
-      "statement": "The pinned s3ls-rs listing-engine crate is v1.0.3 (commit bf42067).",
+      "statement": "The pinned s3ls-rs listing-engine crate is v1.4.3 (commit b745ccf) in s7cmd v1.11.0; it was v1.0.3 (commit bf42067) in s7cmd v1.5.0, the subject of the groundwork receipts and the 2026-09-scale-diagnostics rows.",
       "scope": "structure",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "The inherited s3ls-rs review was at v1.0.1; s7cmd depends on =1.0.3, and anchors were re-checked at that tag.",
+      "qualification": "The inherited s3ls-rs review was at v1.0.1. The claim ID names the engine version it was first written for and is kept because it conserves legacy origins META-5 and B25. s7cmd v1.11.0 depends on =1.4.3, resolved in its lock file to the crates.io release 1.4.3; that crate was not compared byte for byte with the v1.4.3 git tag, whose manifest declares version 1.4.3.",
       "legacy_origins": [
         "META-5",
         "B25"
       ],
       "evidence": [
         {
+          "kind": "documentation",
+          "url": "https://github.com/nidor1998/s3ls-rs"
+        },
+        {
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/nidor1998/s7cmd",
-          "commit": "d589df7",
-          "path": "Cargo.toml"
+          "commit": "1cb6a67",
+          "path": "Cargo.toml",
+          "lines": "22"
+        },
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/nidor1998/s7cmd",
+          "commit": "1cb6a67",
+          "path": "Cargo.lock",
+          "lines": "2685-2688"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "Cargo.toml",
+          "lines": "3"
         },
         {
           "kind": "documentation",
-          "url": "https://github.com/nidor1998/s3ls-rs"
+          "path": "../research/report.md"
+        },
+        {
+          "kind": "documentation",
+          "path": "../research/v1.11.0/report.md"
         }
       ]
     },
@@ -220,7 +304,7 @@
       "scope": "structure",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "s3sync is the project's one human-written reference implementation; the other capabilities are out of this study's listing scope.",
+      "qualification": "s3sync is the project's one human-written reference implementation; the other capabilities are out of this study's listing scope. At v1.11.0 the four pins are s3sync =1.65.0, s3util-rs =1.12.2, s3rm-rs =1.8.0 and s3ls-rs =1.4.3.",
       "legacy_origins": [
         "A9"
       ],
@@ -233,8 +317,13 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/nidor1998/s7cmd",
-          "commit": "d589df7",
-          "path": "Cargo.toml"
+          "commit": "1cb6a67",
+          "path": "Cargo.toml",
+          "lines": "18-22"
+        },
+        {
+          "kind": "documentation",
+          "path": "../research/report.md"
         }
       ]
     },
@@ -274,11 +363,11 @@
     },
     {
       "id": "s3ls-rs-still-released-standalone",
-      "statement": "Standalone s3ls-rs remains maintained and released, with v1.0.3 tagged and not frozen.",
+      "statement": "Standalone s3ls-rs remains maintained and released: v1.4.3 was released on 2026-12-06, and v1.0.3 was the tag when groundwork ran.",
       "scope": "structure",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The standalone crate belongs to the archived s3ls-rs dossier; its continued release is documentation-supported.",
+      "qualification": "The standalone crate belongs to the archived s3ls-rs dossier; its continued release is documentation-supported. Release dates are from the GitHub releases list read on 2026-12-16.",
       "legacy_origins": [
         "A12"
       ],
@@ -286,6 +375,10 @@
         {
           "kind": "documentation",
           "url": "https://github.com/nidor1998/s3ls-rs"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/nidor1998/s3ls-rs/releases/tag/v1.4.3"
         }
       ]
     },
@@ -295,7 +388,7 @@
       "scope": "compatibility",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "This is the source-established engine-transfer part of the inherited open question; it does not extend to the CLI surface or to unmeasured full runtime equivalence.",
+      "qualification": "This is the source-established engine-transfer part of the inherited open question; it does not extend to the CLI surface or to unmeasured full runtime equivalence. Holds at s7cmd v1.11.0 with s3ls-rs 1.4.3 as it did at v1.5.0 with 1.0.3.",
       "legacy_origins": [
         "A13"
       ],
@@ -304,39 +397,36 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/nidor1998/s7cmd",
-          "commit": "d589df7",
-          "path": "Cargo.toml"
+          "commit": "1cb6a67",
+          "path": "Cargo.toml",
+          "lines": "22"
         },
         {
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/nidor1998/s7cmd",
-          "commit": "d589df7",
+          "commit": "1cb6a67",
           "path": "src/ls_bin/mod.rs",
-          "lines": "15-88"
+          "lines": "22-26,62-71"
+        },
+        {
+          "kind": "documentation",
+          "path": "../research/report.md"
         }
       ]
     },
     {
       "id": "cli-surface-omits-auto-complete-shell",
-      "statement": "s7cmd's ls CLI surface matches the s3ls flag set except that s7cmd deliberately hides each subcommand's inherited --auto-complete-shell in favor of one top-level flag; the committed ls --help receipt lacks it while standalone s3ls exposes it.",
+      "statement": "s7cmd's ls CLI surface matches the s3ls flag set except that s7cmd hides each subcommand's inherited --auto-complete-shell in favor of one top-level flag and, since s7cmd 1.10.0, removes each subcommand's inherited --version; the committed v1.5.0 ls --help receipt lacks --auto-complete-shell, and the v1.11.0 ls --help capture lacks both.",
       "scope": "compatibility",
       "status": "supported",
       "disposition": "contradicted",
-      "qualification": "This contradicts the inherited byte-identical / no-divergence wording flagged as an overclaim in review; the divergence is a CLI-surface difference, not an engine difference.",
+      "qualification": "This contradicts the inherited byte-identical / no-divergence wording flagged as an overclaim in review; the divergence is a CLI-surface difference, not an engine difference. At v1.11.0, s7cmd ls --version is an argument error (exit 2); the version is reported by s7cmd --version only.",
       "legacy_origins": [
         "META-7",
         "A13"
       ],
       "evidence": [
-        {
-          "kind": "source",
-          "subject": "tested-variant",
-          "repository": "https://github.com/nidor1998/s7cmd",
-          "commit": "d589df7",
-          "path": "src/cli.rs",
-          "lines": "400-449"
-        },
         {
           "kind": "run",
           "receipt": "../receipts/smoke/_build",
@@ -345,12 +435,32 @@
         {
           "kind": "documentation",
           "url": "https://github.com/nidor1998/s3ls-rs"
+        },
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/nidor1998/s7cmd",
+          "commit": "1cb6a67",
+          "path": "src/cli.rs",
+          "lines": "462-495"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v1.11.0/image/ls-help.txt"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v1.11.0/image/observation.md"
+        },
+        {
+          "kind": "documentation",
+          "path": "../research/report.md"
         }
       ]
     },
     {
       "id": "runtime-equivalence-is-inferred",
-      "statement": "Full runtime equivalence between s7cmd ls and standalone s3ls beyond the shared crate and the two known divergences is inferred from the dependency pin, not established by a side-by-side comparative run.",
+      "statement": "Full runtime equivalence between s7cmd ls and standalone s3ls beyond the shared crate and the known CLI and process divergences is inferred from the dependency pin, not established by a side-by-side comparative run.",
       "scope": "compatibility",
       "status": "unverified",
       "disposition": "retained",
@@ -367,11 +477,11 @@
     },
     {
       "id": "process-wrapper-drops-exit-helper",
-      "statement": "s7cmd's ls_bin wrapper drops upstream s3ls-rs's load_config_exit_if_err helper (which called std::process::exit), so a bad Ls config inside a batch-run script does not kill the whole batch.",
+      "statement": "s7cmd's ls_bin wrapper drops upstream s3ls-rs's load_config_exit_if_err helper (which called std::process::exit), so a bad Ls config inside a batch-run script does not kill the whole batch; since s7cmd 1.8.0 it likewise returns the SIGINT exit code 130 to its caller where standalone s3ls calls std::process::exit.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "This is the second of the two known CLI/process divergences from a stock s3ls-rs consumer.",
+      "qualification": "This is the second of the two known CLI/process divergences from a stock s3ls-rs consumer. Both divergences are stated in the wrapper's own header and visible in the standalone binary's main.rs.",
       "legacy_origins": [
         "A13"
       ],
@@ -380,9 +490,21 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/nidor1998/s7cmd",
-          "commit": "d589df7",
+          "commit": "1cb6a67",
           "path": "src/ls_bin/mod.rs",
-          "lines": "1-12"
+          "lines": "1-17,74-81"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/bin/s3ls/main.rs",
+          "lines": "29,61,119"
+        },
+        {
+          "kind": "documentation",
+          "path": "../research/report.md"
         }
       ]
     },
@@ -392,7 +514,7 @@
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "The inherited testability row was unknown. The receipt records only the resulting binary's self-report and help output; that this binary was built from s7cmd's own Dockerfile at the pinned SHA (arm64, native) is recorded in research/report.md section 7, not in a committed build log. No upstream image channel was confirmed (Docker Hub 404; GHCR unenumerable) per claim no-container-image-found-check-incomplete.",
+      "qualification": "The inherited testability row was unknown. The receipt records only the resulting binary's self-report and help output; that this binary was built from s7cmd's own Dockerfile at the pinned SHA (arm64, native) is recorded in research/report.md section 7, not in a committed build log. No upstream image channel was confirmed (Docker Hub 404; GHCR unenumerable) per claim no-container-image-found-check-incomplete. This is the v1.5.0 subject. The v1.11.0 subject is not built from source: the capsule installs the official release archive, pinned by digest, recorded in receipts/observations-v1.11.0/image/observation.md (an observation, not a receipt).",
       "legacy_origins": [
         "META-7",
         "A5"
@@ -411,11 +533,11 @@
     },
     {
       "id": "smoke-modes-all-pass",
-      "statement": "All twelve exercised s7cmd ls smoke mode/scope runs against noaa-normals-pds exited zero and the verifier returned PASS.",
+      "statement": "All twelve exercised s7cmd v1.5.0 ls smoke mode/scope runs against noaa-normals-pds exited zero and the verifier returned PASS.",
       "scope": "correctness",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "PASS means normalized output matched the manifest for each exercised scope and is recorded in each run's verify.md; the exit-zero facet is recorded in each run's receipt.md. These are anonymous single-run groundwork facts, not benchmark results; the full mode-and-tunable inventory is claim modes-and-tunables-inventoried.",
+      "qualification": "PASS means normalized output matched the manifest for each exercised scope and is recorded in each run's verify.md; the exit-zero facet is recorded in each run's receipt.md. These are anonymous single-run groundwork facts, not benchmark results; the full mode-and-tunable inventory is claim modes-and-tunables-inventoried. The receipts are of s7cmd v1.5.0 (s3ls-rs 1.0.3) and were not re-run at v1.11.0; at v1.11.0 only a one-prefix adapter round-trip observation exists, with no verifier verdict (claim modes-and-tunables-inventoried).",
       "legacy_origins": [
         "META-7",
         "A5",
@@ -546,11 +668,11 @@
     },
     {
       "id": "modes-and-tunables-inventoried",
-      "statement": "The full s7cmd ls surface was inventoried, resolving the inherited empty modes/tunables table: four output formatters (aligned, TSV, one-line, NDJSON); the recursive, shallow-delimiter, all-versions, max-depth, and bucket-listing modes; and the concurrency, fan-out-depth, queue-size, sort-threshold, max-keys, rate-limit, retry, and timeout tunables. The twelve smoke runs exercised the mode surface, while the tunable sweeps are deferred to the benchmark phase.",
+      "statement": "The full s7cmd ls surface was inventoried, resolving the inherited empty modes/tunables table: four output formatters (aligned, TSV, one-line, NDJSON); the recursive, shallow-delimiter, all-versions, max-depth, and bucket-listing modes; and the concurrency, fan-out-depth, queue-size, sort-threshold, max-keys, rate-limit, retry, and timeout tunables. The twelve v1.5.0 smoke runs exercised the mode surface; at v1.11.0 the captured ls --help carries the same surface and defaults, and every adapter listing mode was run against a 2,549-key public prefix in an initial pass and again after the normalizer gained its framing checks, with the same outcome both times: the seven recursive listing modes normalized to one 2,549-key set, and max-depth and shallow-tsv to the same six common prefixes; the bucket-list capability probe, which takes no target, exited 1 on anonymous ListBuckets with no rows in both passes. The tunable sweeps are deferred to the benchmark phase.",
       "scope": "operability",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "The inherited modes/tunables table was empty; this inventories the surface from the committed --help capture and the pinned engine config without sweeping the tunables, which is benchmark-phase work.",
+      "qualification": "The inherited modes/tunables table was empty; this inventories the surface from the committed --help capture and the pinned engine config without sweeping the tunables, which is benchmark-phase work. The v1.11.0 round-trip is a direct docker observation on one prefix: no attempt record, no verifier verdict, and count plus cross-mode agreement cannot detect a substituted key.",
       "legacy_origins": [
         "A10"
       ],
@@ -565,8 +687,32 @@
           "subject": "upstream",
           "repository": "https://github.com/nidor1998/s3ls-rs",
           "commit": "bf42067",
-          "path": "config/args/mod.rs",
+          "path": "src/config/args/mod.rs",
           "lines": "23-29,501-560"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v1.11.0/image/ls-help.txt"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v1.11.0/adapter-modes/payload.hashes"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/config/args/mod.rs",
+          "lines": "23-29,518-577"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v1.11.0/adapter-modes/observation.md"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v1.11.0/adapter-modes/payload.framing-check.hashes"
         }
       ]
     },
@@ -576,7 +722,7 @@
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "This is the study owner's 2026-07-17 scope decision, recorded in research/tool-page.md; the generalization it rests on is the =1.0.3 dependency pin established by claim ls-is-s3ls-rs-crate. The reconciliation record marks the inherited row unaddressed and routed to the orchestrator; the settled owner decision is recorded on the frozen tool page.",
+      "qualification": "This is the study owner's 2026-07-17 scope decision, recorded in research/tool-page.md; the generalization it rests on is the exact dependency pin (=1.4.3 at v1.11.0, =1.0.3 at v1.5.0) established by claim ls-is-s3ls-rs-crate. The reconciliation record marks the inherited row unaddressed and routed to the orchestrator; the settled owner decision is recorded on the frozen tool page.",
       "legacy_origins": [
         "META-6",
         "A14"
@@ -594,7 +740,7 @@
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "These are third-party GitHub API and README figures captured 2026-07-17.",
+      "qualification": "These are third-party GitHub API and README figures captured 2026-07-17. Not refreshed at the v1.11.0 retarget beyond the release list: v1.11.0 was released 2026-12-07.",
       "legacy_origins": [
         "PROSE-6"
       ],
@@ -624,11 +770,11 @@
     },
     {
       "id": "no-container-image-found-check-incomplete",
-      "statement": "No upstream container-image channel was found (Docker Hub returned 404), but the check is incomplete: GitHub Packages and GHCR could not be enumerated, so this is not a confirmed universal negative; the smoke image was built from s7cmd's own Dockerfile instead.",
+      "statement": "No upstream container-image channel was found (Docker Hub returned 404), but the check is incomplete: GitHub Packages and GHCR could not be enumerated, so this is not a confirmed universal negative; the v1.5.0 smoke image was built from s7cmd's own Dockerfile instead, and the v1.11.0 recipe installs the official release archive.",
       "scope": "operability",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "This softens the inherited categorical no-image-published-anywhere wording: GHCR returned 403 for a missing read:packages scope and an anonymous GHCR token was denied, so that channel remains unverified. research/report.md records the Docker Hub 404 and the GHCR 403/denied-token probes.",
+      "qualification": "This softens the inherited categorical no-image-published-anywhere wording: GHCR returned 403 for a missing read:packages scope and an anonymous GHCR token was denied, so that channel remains unverified. research/report.md records the Docker Hub 404 and the GHCR 403/denied-token probes. Not re-checked at v1.11.0; the capsule installs the official release archive, so no image channel is involved in the build.",
       "legacy_origins": [
         "PROSE-3"
       ],
@@ -641,11 +787,11 @@
     },
     {
       "id": "api-calls-is-page-fetch-count",
-      "statement": "The engine's api_calls counter is an AtomicU64 incremented once immediately before each fetch_page call in both the sequential and parallel paths, so it counts logical page-fetch operations, not wire-level S3 HTTP requests; because the client uses the AWS SDK standard retry mode (up to ten attempts by default), one counted page fetch can correspond to more than one chargeable HTTP request.",
+      "statement": "The engine's api_calls counter is an AtomicU64 incremented once at the start of each page fetch in both the sequential and parallel paths (at s3ls-rs 1.4.3 inside fetch_page_unless_cancelled, at 1.0.3 immediately before fetch_page), so it counts logical page-fetch operations, not wire-level S3 HTTP requests; because the client uses the AWS SDK standard retry mode (up to ten attempts by default), one counted page fetch can correspond to more than one chargeable HTTP request.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "This corrects an inherited framing of api_calls as a request count; establishing an exact wire-level request count needs SDK tracing or an external counter and is handed to the study's Phase 2 replay instrument.",
+      "qualification": "This corrects an inherited framing of api_calls as a request count; establishing an exact wire-level request count needs SDK tracing or an external counter and is handed to the study's Phase 2 replay instrument. At 1.4.3 a fetch abandoned on cancellation is still counted. The count is logged only at debug level when the pipeline completes.",
       "legacy_origins": [
         "PROSE-1"
       ],
@@ -673,16 +819,32 @@
           "commit": "bf42067",
           "path": "src/pipeline.rs",
           "lines": "109-112"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "331-355,504-514,652-662"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/pipeline.rs",
+          "lines": "70-73"
         }
       ]
     },
     {
       "id": "full-bucket-took-204-page-fetches",
-      "statement": "The full-bucket recursive smoke run recorded 204 counted page fetches against an approximately 149-page sequential floor (148,917 keys divided by 1000 max_keys).",
+      "statement": "The s7cmd v1.5.0 full-bucket recursive smoke run recorded 204 counted page fetches against an approximately 149-page sequential floor (148,917 keys divided by 1000 max_keys).",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "This is a page-fetch count from one anonymous smoke run, not a wire-level request count or a benchmark result. The excess over the sequential floor reflects the engine's delimiter-discovery pages mixing objects and prefixes on top of the leaf drain, the source-established shape (claim flat-bucket-collapses-to-sequential; anchor cited below), not a receipt-recorded cause.",
+      "qualification": "This is a page-fetch count from one anonymous smoke run, not a wire-level request count or a benchmark result. The excess over the sequential floor reflects the engine's delimiter-discovery pages mixing objects and prefixes on top of the leaf drain, the source-established shape (claim flat-bucket-collapses-to-sequential; anchor cited below), not a receipt-recorded cause. The run is of s7cmd v1.5.0 (s3ls-rs 1.0.3).",
       "legacy_origins": [
         "PROSE-1"
       ],
@@ -704,11 +866,11 @@
     },
     {
       "id": "page-fetch-counts-track-prefix-shape",
-      "statement": "Counted page fetches vary with prefix scope across individual smoke runs: a depth-3 leaf prefix of 9,839 keys recorded 10 page fetches, a shallower prefix of 15,625 keys recorded 19, and the shallow and --max-depth 1 root listings each recorded exactly one API call.",
+      "statement": "Counted page fetches vary with prefix scope across individual s7cmd v1.5.0 smoke runs: a depth-3 leaf prefix of 9,839 keys recorded 10 page fetches, a shallower prefix of 15,625 keys recorded 19, and the shallow and --max-depth 1 root listings each recorded exactly one API call.",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "These are page-fetch counts from individual anonymous smoke runs, not benchmark measurements. That the counts track leaf-versus-branch prefix shape is the source-established drain behavior (claim flat-bucket-collapses-to-sequential), not a measured cross-run result.",
+      "qualification": "These are page-fetch counts from individual anonymous smoke runs, not benchmark measurements. That the counts track leaf-versus-branch prefix shape is the source-established drain behavior (claim flat-bucket-collapses-to-sequential), not a measured cross-run result. The run is of s7cmd v1.5.0 (s3ls-rs 1.0.3).",
       "legacy_origins": [
         "PROSE-1"
       ],
@@ -747,11 +909,11 @@
     },
     {
       "id": "all-versions-omits-is-latest-by-default",
-      "statement": "The -r --all-versions mode switches the API to ListObjectVersions and adds VersionId and possible delete-marker rows, but the IsLatest column is not part of the default output: it requires the separate --show-is-latest flag, and the committed all-versions smoke run invoked --all-versions --tsv without --show-is-latest.",
+      "statement": "The -r --all-versions mode switches the API to ListObjectVersions and adds VersionId and possible delete-marker rows, but the IsLatest column is not part of the default text output: it requires the separate --show-is-latest flag, and the committed all-versions smoke run invoked --all-versions --tsv without --show-is-latest.",
       "scope": "output",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "This corrects an inherited overclaim about the all-versions output contract; --show-is-latest itself requires all_versions and the aligned formatter emits IS_LATEST only when that flag and a version id are present. The source anchors back the output contract; the run receipt records the invocation. The run's full TSV stdout (VersionId column, no IsLatest) is an external release-asset payload, not a committed artifact.",
+      "qualification": "The JSON formatter emits IsLatest for every version and delete marker without the flag. This corrects an inherited overclaim about the all-versions output contract; --show-is-latest itself requires all_versions and the aligned formatter emits IS_LATEST only when that flag and a version id are present. The source anchors back the output contract; the run receipt records the invocation. The run's full TSV stdout (VersionId column, no IsLatest) is an external release-asset payload, not a committed artifact. Unchanged at s3ls-rs 1.4.3; the v1.11.0 round-trip observation's all-versions rows carry a VersionId column and no IsLatest column.",
       "legacy_origins": [
         "PROSE-4"
       ],
@@ -769,7 +931,7 @@
           "subject": "upstream",
           "repository": "https://github.com/nidor1998/s3ls-rs",
           "commit": "bf42067",
-          "path": "config/args/mod.rs",
+          "path": "src/config/args/mod.rs",
           "lines": "303-312"
         },
         {
@@ -777,13 +939,49 @@
           "subject": "upstream",
           "repository": "https://github.com/nidor1998/s3ls-rs",
           "commit": "bf42067",
-          "path": "display/columns.rs",
+          "path": "src/display/columns.rs",
           "lines": "163-172"
         },
         {
           "kind": "run",
           "receipt": "../receipts/smoke/all-versions/normals-hourly",
           "artifact": "../receipts/smoke/all-versions/normals-hourly/receipt.md"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "156-246"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/config/args/mod.rs",
+          "lines": "320-329"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/display/columns.rs",
+          "lines": "163-173"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v1.11.0/adapter-modes/all-versions.sample.txt"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/display/json.rs",
+          "lines": "67-73,120-127"
         }
       ]
     },
@@ -793,7 +991,7 @@
       "scope": "correctness",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "EDGE_BUCKET=none for this pass; a version-aware manifest and a versioned reference bucket are prerequisites, handed to the benchmark phase.",
+      "qualification": "EDGE_BUCKET=none for this pass; a version-aware manifest and a versioned reference bucket are prerequisites, handed to the benchmark phase. Still the case at v1.11.0: the round-trip prefix holds single null-version objects.",
       "legacy_origins": [
         "PROSE-5"
       ],
@@ -810,7 +1008,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The split is made in the s7cmd wrapper before dispatching to the s3ls-rs pipeline.",
+      "qualification": "The split is made in the s7cmd wrapper before dispatching to the s3ls-rs pipeline. Unchanged at s7cmd v1.11.0.",
       "legacy_origins": [
         "B1"
       ],
@@ -819,9 +1017,13 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/nidor1998/s7cmd",
-          "commit": "d589df7",
+          "commit": "1cb6a67",
           "path": "src/ls_bin/mod.rs",
-          "lines": "34-49"
+          "lines": "45-58"
+        },
+        {
+          "kind": "documentation",
+          "path": "../research/report.md"
         }
       ]
     },
@@ -831,7 +1033,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The bound provides backpressure between the lister, aggregator, and display stages.",
+      "qualification": "The bound provides backpressure between the lister, aggregator, and display stages. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records. There are three such channels: the lister's inner channel, lister to aggregator, and aggregator to display, each sized to the queue size.",
       "legacy_origins": [
         "B2"
       ],
@@ -849,8 +1051,32 @@
           "subject": "upstream",
           "repository": "https://github.com/nidor1998/s3ls-rs",
           "commit": "bf42067",
-          "path": "config/args/mod.rs",
+          "path": "src/config/args/mod.rs",
           "lines": "23-29,509-511"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/pipeline.rs",
+          "lines": "57-65"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/lister.rs",
+          "lines": "26"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/config/args/mod.rs",
+          "lines": "25,526-528"
         }
       ]
     },
@@ -860,7 +1086,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Cancellation is driven by the awaiting code and the lister rather than by the error-precedence ordering itself.",
+      "qualification": "Cancellation is driven by the awaiting code and the lister rather than by the error-precedence ordering itself. At s3ls-rs 1.4.3 the same order and precedence live in a join_stages helper.",
       "legacy_origins": [
         "B3"
       ],
@@ -872,6 +1098,14 @@
           "commit": "bf42067",
           "path": "src/pipeline.rs",
           "lines": "68-107"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/pipeline.rs",
+          "lines": "80-127"
         }
       ]
     },
@@ -881,7 +1115,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Non-recursive listings always set a slash delimiter and run sequentially regardless of the concurrency flag.",
+      "qualification": "Non-recursive listings always set a slash delimiter and run sequentially regardless of the concurrency flag. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
       "legacy_origins": [
         "B4"
       ],
@@ -893,16 +1127,24 @@
           "commit": "bf42067",
           "path": "src/storage/s3/mod.rs",
           "lines": "409-413"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "441-478,832-836"
         }
       ]
     },
     {
       "id": "sequential-path-loop",
-      "statement": "The sequential listing path checks cancellation, applies the rate limit, bumps the page counter, fetches a page, sends results, and loops while the response is truncated.",
+      "statement": "The sequential listing path checks cancellation, applies the rate limit, counts and fetches a page, sends results, and loops while the response is truncated; at s3ls-rs 1.4.3 the page fetch is raced against cancellation, so a request still pending when cancellation wins that race is abandoned.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "This is the single-level paginated path used for non-recursive and forced-sequential listings.",
+      "qualification": "This is the single-level paginated path used for non-recursive and forced-sequential listings. A result that is already ready wins the biased race, but the token is checked again before each entry is sent, so such a page may contribute some, all or none of its entries. At 1.0.3 the fetch was awaited to completion, including SDK retries, before cancellation was checked again.",
       "legacy_origins": [
         "B5"
       ],
@@ -914,16 +1156,32 @@
           "commit": "bf42067",
           "path": "src/storage/s3/mod.rs",
           "lines": "443-555"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "331-355,481-595"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "361-370,520-526,667-670"
         }
       ]
     },
     {
       "id": "parallel-path-algorithm",
-      "statement": "The parallel path uses a tokio JoinSet bounded by a semaphore sized to max_parallel_listings, paginates each prefix with a slash delimiter, drops the parent permit before spawning child tasks, and switches to sequential drain once recursion passes the fan-out depth.",
+      "statement": "The parallel path spawns one tokio task per discovered prefix into a JoinSet, gates every task on one semaphore sized to max_parallel_listings, paginates each prefix with a slash delimiter while holding its permit, releases that permit before spawning and awaiting its children, and beyond the fan-out depth switches to a sequential no-delimiter scan of the leaf prefix. In s3ls-rs 1.4.3 (s7cmd 1.11.0) the leaf scan holds its permit until the scan returns, so the semaphore is an upper bound on concurrent logical page fetches; in s3ls-rs 1.0.3 (s7cmd 1.5.0) the leaf branch released its permit before awaiting the scan, so deep leaf scans were not bounded by the configured width and the requests in flight could exceed it by the number of leaf scans running alongside the permit-holding discovery tasks.",
       "scope": "mechanism",
       "status": "supported",
-      "disposition": "retained",
-      "qualification": "Dropping the parent permit before spawning children is the deadlock-avoidance rule; the parent must not hold a worker permit while blocked on children that also need permits. The semaphore is sized to max_parallel_listings at :789 and constructed at :825.",
+      "disposition": "corrected",
+      "qualification": "Source correction, not a runtime observation; achieved width is not established by either engine's source and needs request instrumentation. Pagination is per parent: each discovery task finishes its own prefix before spawning its children, and branches overlap with no global level barrier. Releasing a parent's permit before awaiting children is the deadlock-avoidance rule; at 1.4.3 no task acquires a second permit, so holding the leaf permit cannot deadlock. The inherited wording implied the semaphore bounded the whole walk, which holds at 1.4.3 but not at 1.0.3, the engine behind the groundwork receipts and every s7cmd row of the 2026-09-scale-diagnostics release: configured concurrency in those records is not proof of the achieved deep-leaf request width, and this correction makes no inference about their counts, timings or memory (docs/open-questions.md, s7cmd historical deep-leaf concurrency). Upstream's s3ls-rs 1.1.0 release note describes the same fix.",
       "legacy_origins": [
         "B6"
       ],
@@ -935,6 +1193,30 @@
           "commit": "bf42067",
           "path": "src/storage/s3/mod.rs",
           "lines": "558-746,789,825"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "bf42067",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "580-586"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "598-795,620-634,725-776,838,870"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/nidor1998/s3ls-rs/blob/v1.4.3/CHANGELOG.md"
+        },
+        {
+          "kind": "documentation",
+          "path": "../research/v1.11.0/report.md"
         }
       ]
     },
@@ -944,7 +1226,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The two are easy to conflate but govern fan-out versus output depth respectively.",
+      "qualification": "Where the boundary falls decides how it is produced. On parallel dispatch with fan-out depth D, a discovery task at recursion depth d up to D emits its common prefixes as boundary entries when d + 1 >= max_depth, so discovery handles every content limit up to D + 1; a larger limit reaches sequential leaf scans at depth D + 1, which synthesize the boundary prefixes from the deeper objects as they are paged. At D = 2, --max-depth 3 still ends in discovery and --max-depth 4 reaches a leaf scan. On sequential dispatch (concurrency 1, or an Express One Zone bucket without the opt-in) every boundary is synthesized that way. The two are easy to conflate but govern fan-out versus output depth respectively. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
       "legacy_origins": [
         "B7"
       ],
@@ -956,16 +1238,48 @@
           "commit": "bf42067",
           "path": "src/storage/s3/mod.rs",
           "lines": "333-350,682-699"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "361-394,612-618,728-748"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "447-478"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "520-526,612-634"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "728-748"
         }
       ]
     },
     {
       "id": "max-depth-one-emits-pre-one-call",
-      "statement": "At the bucket root, --max-depth 1 makes exactly one API call and emits PRE rows at the boundary without recursing.",
+      "statement": "In the recorded s7cmd v1.5.0 run at the noaa-normals-pds bucket root, --max-depth 1 logged api_calls=1 and emitted PRE rows at the boundary without recursing.",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "This settles the boundary-synthesis path against the registered smoke bucket in a single anonymous run; the receipt records api_calls=1 and the stdout records the boundary PRE rows.",
+      "qualification": "One anonymous run; the receipt records api_calls=1 and the stdout records the boundary PRE rows. The mechanism depends on dispatch, which is parallel only when concurrency is above 1 and the bucket is not an Express One Zone --x-s3 bucket (the adapter passes no opt-in); the recorded run used concurrency 16 on a general-purpose bucket. On parallel dispatch the root task paginates the target prefix once with delimiter / and emits its common prefixes as boundary entries without spawning children, one call per page of that level. On sequential dispatch (concurrency 1, or an Express One Zone bucket) there is no delimiter: every object beneath the prefix is paged, and each deeper object is replaced by a synthesized boundary prefix emitted once. The v1.11.0 adapter round-trip observation's max-depth mode on normals-hourly/ also logged api_calls=1 (receipts/observations-v1.11.0/adapter-modes/observation.md).",
       "legacy_origins": [
         "B7"
       ],
@@ -979,6 +1293,22 @@
           "kind": "run",
           "receipt": "../receipts/smoke/max-depth/root",
           "artifact": "../receipts/smoke/max-depth/root/stdout.txt"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "361-394,447-475,728-748"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "302-304"
         }
       ]
     },
@@ -988,7 +1318,7 @@
       "scope": "compatibility",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "This is source-confirmed but not runtime-tested; no Express One Zone bucket was available.",
+      "qualification": "This is source-confirmed but not runtime-tested; no Express One Zone bucket was available. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
       "legacy_origins": [
         "B8",
         "B23"
@@ -1001,6 +1331,14 @@
           "commit": "bf42067",
           "path": "src/storage/s3/mod.rs",
           "lines": "302-303,409-413"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "26,302-304,447-450"
         }
       ]
     },
@@ -1010,7 +1348,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The named test is lister_does_not_deadlock_when_cancelled_with_full_queue.",
+      "qualification": "The named test is lister_does_not_deadlock_when_cancelled_with_full_queue. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
       "legacy_origins": [
         "B9"
       ],
@@ -1022,6 +1360,14 @@
           "commit": "bf42067",
           "path": "src/lister.rs",
           "lines": "70-74,161"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/lister.rs",
+          "lines": "70-74,160"
         }
       ]
     },
@@ -1031,7 +1377,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The pipeline only wires the aggregator config through; the aggregator itself implements streaming versus buffering.",
+      "qualification": "The pipeline only wires the aggregator config through; the aggregator itself implements streaming versus buffering. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
       "legacy_origins": [
         "B10"
       ],
@@ -1043,16 +1389,24 @@
           "commit": "bf42067",
           "path": "src/aggregate.rs",
           "lines": "33-83"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/aggregate.rs",
+          "lines": "33-132"
         }
       ]
     },
     {
       "id": "sort-uses-rayon-past-threshold",
-      "statement": "Default-mode sorting uses rayon par_sort_by only past --parallel-sort-threshold (default 1,000,000); below the threshold, the stdlib stable sort_by runs instead.",
+      "statement": "Default-mode sorting uses rayon par_sort_by when the entry count is at or above --parallel-sort-threshold (default 1,000,000); below the threshold, the stdlib stable sort_by runs instead.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The threshold governs the stdlib-versus-rayon switch inside the aggregator.",
+      "qualification": "The threshold governs the stdlib-versus-rayon switch inside the aggregator. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
       "legacy_origins": [
         "B10",
         "B24"
@@ -1071,18 +1425,34 @@
           "subject": "upstream",
           "repository": "https://github.com/nidor1998/s3ls-rs",
           "commit": "bf42067",
-          "path": "config/args/mod.rs",
+          "path": "src/config/args/mod.rs",
           "lines": "26,523"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/aggregate.rs",
+          "lines": "144-169"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/config/args/mod.rs",
+          "lines": "26,538-540"
         }
       ]
     },
     {
       "id": "smoke-never-crossed-sort-threshold",
-      "statement": "The smoke run logged parallel_sort_threshold=1000000 with entry counts far below it, so the parallel-sort switch was never exercised.",
+      "statement": "The s7cmd v1.5.0 smoke run logged parallel_sort_threshold=1000000 with entry counts far below it, so the parallel-sort switch was never exercised.",
       "scope": "runtime",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The 2,549-key run's stderr records the threshold and entry count directly; that staying below the threshold means the stdlib sort ran rather than rayon is the source-established branch (claim sort-uses-rayon-past-threshold), not a receipt-recorded fact, so this is supported rather than confirmed.",
+      "qualification": "The 2,549-key run's stderr records the threshold and entry count directly; that staying below the threshold means the stdlib sort ran rather than rayon is the source-established branch (claim sort-uses-rayon-past-threshold), not a receipt-recorded fact, so this is supported rather than confirmed. The run is of s7cmd v1.5.0 (s3ls-rs 1.0.3).",
       "legacy_origins": [
         "B10"
       ],
@@ -1108,7 +1478,7 @@
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Formatter selection happens once at pipeline construction.",
+      "qualification": "Formatter selection happens once at pipeline construction. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
       "legacy_origins": [
         "B11"
       ],
@@ -1120,6 +1490,14 @@
           "commit": "bf42067",
           "path": "src/pipeline.rs",
           "lines": "170-186"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/pipeline.rs",
+          "lines": "171-199"
         }
       ]
     },
@@ -1129,7 +1507,7 @@
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The smoke bucket's keys are plain ASCII, so the escaping path was not stressed at runtime. The JSON-exemption facet is anchored in display/json.rs, which formats via serde rather than the text escaper.",
+      "qualification": "The smoke bucket's keys are plain ASCII, so the escaping path was not stressed at runtime. The JSON-exemption facet is anchored in display/json.rs, which formats via serde rather than the text escaper. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records. Because the escape is the four characters \\xNN, a key that contains a control character and a key that contains that literal text print identically in text output; only --json carries such a key losslessly. --raw-output prints the raw bytes instead, which a line-framed sink still cannot carry for a newline. The study's normalizer refuses a text-mode key that holds the escape sequence.",
       "legacy_origins": [
         "B12"
       ],
@@ -1139,7 +1517,7 @@
           "subject": "upstream",
           "repository": "https://github.com/nidor1998/s3ls-rs",
           "commit": "bf42067",
-          "path": "display/mod.rs",
+          "path": "src/display/mod.rs",
           "lines": "78-108"
         },
         {
@@ -1147,18 +1525,42 @@
           "subject": "upstream",
           "repository": "https://github.com/nidor1998/s3ls-rs",
           "commit": "bf42067",
-          "path": "display/json.rs",
+          "path": "src/display/json.rs",
           "lines": "15-66"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/display/mod.rs",
+          "lines": "68-108"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/display/json.rs",
+          "lines": "14-106"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/display/columns.rs",
+          "lines": "111"
         }
       ]
     },
     {
       "id": "bucket-listing-blocked-anonymously",
-      "statement": "s7cmd ls with no target calls ListBuckets; anonymously S3 returns a 307 redirect and the tool exits 1, so bucket listing is blocked rather than silently skipped.",
+      "statement": "s7cmd v1.5.0 ls with no target calls ListBuckets; anonymously S3 returns a 307 redirect and the tool exits 1, so bucket listing is blocked rather than silently skipped.",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "This is a capability probe under CREDS=none: the receipt records exit 1, the stderr records the 307 redirect and that no-sign-request disabled credential loading and signing, and the wrapper's bucket-versus-object split selects ListBuckets when no target is given.",
+      "qualification": "This is a capability probe under CREDS=none: the receipt records exit 1, the stderr records the 307 redirect and that no-sign-request disabled credential loading and signing, and the wrapper's bucket-versus-object split selects ListBuckets when no target is given. The receipt is of v1.5.0; the v1.11.0 round-trip observation's bucket-list mode also received 307 and exited 1 (receipts/observations-v1.11.0/adapter-modes/stderr.bucket-list.txt).",
       "legacy_origins": [
         "B13"
       ],
@@ -1174,39 +1576,43 @@
           "artifact": "../receipts/smoke/_capability/bucket-list/stderr.txt"
         },
         {
+          "kind": "documentation",
+          "path": "../research/report.md"
+        },
+        {
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/nidor1998/s7cmd",
-          "commit": "d589df7",
+          "commit": "1cb6a67",
           "path": "src/ls_bin/mod.rs",
-          "lines": "34-49"
+          "lines": "45-58"
         }
       ]
     },
     {
       "id": "bucket-listing-internals-unread",
-      "statement": "The bucket-listing mode's max_buckets and use_max_buckets internals were not source-read.",
+      "statement": "When groundwork ran, the bucket-listing mode's max_buckets and use_max_buckets internals had not been source-read; they were read at the v1.11.0 retarget (claim bucket-listing-mode-parameters).",
       "scope": "mechanism",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "The anonymous probe established only that listing buckets is blocked; the internal parameters were not audited.",
+      "qualification": "The anonymous probe established only that listing buckets is blocked. What remains unread is the directory-bucket path's request details beyond its pagination; no bucket listing has been run with credentials.",
       "legacy_origins": [
         "B13"
       ],
       "evidence": [
         {
           "kind": "none",
-          "reason": "The bucket-listing max_buckets and use_max_buckets internals were not source-read."
+          "reason": "No credentialed bucket listing has been run, and the directory-bucket request details beyond pagination were not read."
         }
       ]
     },
     {
       "id": "bucket-listing-mode-parameters",
-      "statement": "The bucket-listing mode issues a single async list_buckets call and exposes a max_buckets default of 1000, a --bucket-name-prefix filter, and a use_max_buckets flag for custom endpoints.",
+      "statement": "The bucket-listing mode paginates ListBuckets with continuation tokens until none is returned, sending MaxBuckets=1000 on each request unless a custom endpoint is configured; the only public control over the request is the --bucket-name-prefix filter, and the 1000 and its endpoint condition are internal.",
       "scope": "mechanism",
       "status": "supported",
-      "disposition": "retained",
-      "qualification": "This conserves the inherited dossier's bucket-listing-mode description at its base documentation strength; s7cmd groundwork did not independently source-read the max_buckets and use_max_buckets internals, which stays a separate observation (claim bucket-listing-internals-unread).",
+      "disposition": "corrected",
+      "qualification": "The inherited dossier described a single call and exposed max_buckets/use_max_buckets controls; source at both engines shows a pagination loop with a repeated-token bail and an internal MaxBuckets setting. --list-express-one-zone-buckets switches to a ListDirectoryBuckets loop filtered client-side by prefix. At 1.4.3 a CreationDate outside years -9999 to 9999 is shown as absent with a warning; at 1.0.3 a value outside chrono's much wider range was dropped silently. Supersedes claim bucket-listing-internals-unread for the request parameters.",
       "legacy_origins": [
         "B13"
       ],
@@ -1214,6 +1620,22 @@
         {
           "kind": "documentation",
           "path": "../research/tool-page.md"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/bucket_lister.rs",
+          "lines": "12-26,192-193,327-390"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "bf42067",
+          "path": "src/bucket_lister.rs",
+          "lines": "182-186,286-338"
         }
       ]
     },
@@ -1223,7 +1645,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "These guards are source-confirmed but were not runtime-triggered against well-behaved real S3.",
+      "qualification": "These guards are source-confirmed but were not runtime-triggered against well-behaved real S3. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
       "legacy_origins": [
         "B14",
         "B21"
@@ -1236,6 +1658,14 @@
           "commit": "bf42067",
           "path": "src/storage/s3/mod.rs",
           "lines": "506-522,637-666"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "542-588,675-719"
         }
       ]
     },
@@ -1262,7 +1692,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Stalled-stream protection is on by default and no operation, connect, or read timeout is set unless the user passes one.",
+      "qualification": "Stalled-stream protection is on by default. s3ls-rs sets no operation, connect, or read timeout unless the user passes one, and then sets only the given fields; the SDK applies a 3.1 s connect timeout by default at both subjects. The SDK beneath this configuration moved (aws-sdk-s3 1.137.0 to 1.163.0, BehaviorVersion::latest() from v2026_01_12 to v2026_11_17), which plausibly brings the Retry Behavior 2.1 spec under s3ls-rs's explicit attempts and backoff, and with a spec present the SDK backs off non-throttling errors from the spec's own base, leaving --initial-backoff-milliseconds to govern throttling retries only; that layering was not traced (research/v1.11.0/report.md, Dependencies on the request path). Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
       "legacy_origins": [
         "B15"
       ],
@@ -1274,16 +1704,36 @@
           "commit": "bf42067",
           "path": "src/storage/s3/client_builder.rs",
           "lines": "154-160"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/client_builder.rs",
+          "lines": "23-25,32-59,154-160,164-191"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/config/args/mod.rs",
+          "lines": "27-28,545-551"
+        },
+        {
+          "kind": "documentation",
+          "path": "../research/v1.11.0/report.md"
         }
       ]
     },
     {
       "id": "tunable-defaults",
-      "statement": "The engine's tunable defaults (max_parallel_listings 64, fan-out depth 2, queue size 200000, sort threshold 1,000,000, max_keys 1000, retry attempts 10, backoff 100 ms, and a rate-limit floor and refill of one-tenth) are declared and consumed as described and remain current at v1.0.3.",
+      "statement": "The engine's tunable defaults (max_parallel_listings 64, fan-out depth 2, queue size 200000, sort threshold 1,000,000, max_keys 1000, retry attempts 10, backoff 100 ms, and a rate-limit floor of 10 requests per second) are declared and consumed as described and are the same at s3ls-rs 1.4.3 as at 1.0.3; only the rate limiter's refill changed (claim rate-limit-floor-and-refill).",
       "scope": "operability",
       "status": "supported",
-      "disposition": "retained",
-      "qualification": "The constants are declared in the argument config and consumed in semaphore sizing and limiter construction.",
+      "disposition": "corrected",
+      "qualification": "The constants are declared in the argument config and consumed in semaphore sizing and limiter construction; the v1.11.0 ls --help capture prints the same defaults. The inherited one-tenth refill facet is no longer current.",
       "legacy_origins": [
         "B16"
       ],
@@ -1293,7 +1743,7 @@
           "subject": "upstream",
           "repository": "https://github.com/nidor1998/s3ls-rs",
           "commit": "bf42067",
-          "path": "config/args/mod.rs",
+          "path": "src/config/args/mod.rs",
           "lines": "23-29,501-560"
         },
         {
@@ -1303,16 +1753,36 @@
           "commit": "bf42067",
           "path": "src/storage/s3/mod.rs",
           "lines": "789,791-806"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/config/args/mod.rs",
+          "lines": "23-29,518-577"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "838-851"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v1.11.0/image/ls-help.txt"
         }
       ]
     },
     {
       "id": "default-mode-buffers-all",
-      "statement": "The default sorted mode buffers every entry into a vector before sorting or emitting anything, while --no-sort streams at near-constant memory.",
+      "statement": "The default sorted mode buffers every entry into a vector before sorting or emitting anything, while --no-sort forwards each entry as it arrives and holds no listing-sized output buffer; the queued entries between stages are bounded by three channels of --object-listing-queue-size messages, but that does not bound streaming memory as a whole.",
       "scope": "mechanism",
       "status": "supported",
-      "disposition": "retained",
-      "qualification": "This is the source-established memory behavior, distinct from any scale measurement.",
+      "disposition": "corrected",
+      "qualification": "Source-established and the same at s3ls-rs 1.0.3 and 1.4.3. Beyond the queues, both engines also hold each discovery level's full list of common prefixes, one pending tokio task per discovered prefix whether or not it has a permit, every fetched page while its sends are blocked on a full channel, and, under --max-depth, the set of boundary prefixes already emitted. The inherited near-constant wording follows upstream's own ~84 MB measurement; total streaming memory is unverified here, and no runtime consequence is asserted.",
       "legacy_origins": [
         "B17"
       ],
@@ -1324,6 +1794,46 @@
           "commit": "bf42067",
           "path": "src/aggregate.rs",
           "lines": "33-83"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/aggregate.rs",
+          "lines": "41-132"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/pipeline.rs",
+          "lines": "57-59"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/lister.rs",
+          "lines": "26"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/config/args/mod.rs",
+          "lines": "526-528"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "492,520-539,642-673,750-776"
         }
       ]
     },
@@ -1346,11 +1856,11 @@
     },
     {
       "id": "full-bucket-smoke-peak-rss",
-      "statement": "The full-bucket recursive smoke run sampled a 120.8 MB peak RSS at 148,917 keys.",
+      "statement": "The s7cmd v1.5.0 full-bucket recursive smoke run sampled a 120.8 MB peak RSS at 148,917 keys.",
       "scope": "performance",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "This is a main-process high-water mark from one anonymous smoke run, consistent with the linear model but not itself a measurement of it at scale, and not a benchmark result.",
+      "qualification": "This is a main-process high-water mark from one anonymous smoke run, consistent with the linear model but not itself a measurement of it at scale, and not a benchmark result. The run is of s7cmd v1.5.0 (s3ls-rs 1.0.3).",
       "legacy_origins": [
         "B17"
       ],
@@ -1381,26 +1891,74 @@
     },
     {
       "id": "no-crash-resume",
-      "statement": "s7cmd ls is a one-shot CLI with no persisted state; SIGINT cancels the pipeline via a cancellation token and exits 0, and no resume or checkpoint of any kind exists.",
+      "statement": "s7cmd ls is a one-shot CLI with no persisted state and no resume or checkpoint of any kind. At v1.11.0 a SIGINT during an object listing cancels the pipeline, a page request that is still pending when cancellation wins its select is abandoned, and the process exits 130 whatever the pipeline returned; v1.5.0 had no such override and mapped an interrupted run through its ordinary exit codes.",
       "scope": "mechanism",
       "status": "supported",
-      "disposition": "retained",
-      "qualification": "This confirms the inherited no-crash-resume hypothesis from the wrapper source and the upstream Non-Goals.",
+      "disposition": "corrected",
+      "qualification": "The no-resume part confirms the inherited hypothesis from the wrapper source and the upstream Non-Goals and holds at both subjects. At 1.4.3 each page fetch races the request against the token with a biased select, so a fetch is abandoned only when cancellation wins while the request is pending; a result already ready wins the select, but the token is checked before each entry is sent, so that page may still contribute none of its entries. A sorted run interrupted while collecting prints nothing; one interrupted while emitting keeps the entries already written, because emission checks the token between entries. v1.5.0 exited 0 when the interrupted pipeline returned success, an error rooted in BrokenPipe, or the engine's Cancelled error, and an error's own code otherwise. The bucket-listing path (no target) returns before the SIGINT handler is installed, so it gets the signal's default action at both subjects, as does any harness SIGTERM or SIGKILL. Source only; interruption was never run.",
       "legacy_origins": [
         "B19"
       ],
       "evidence": [
         {
+          "kind": "documentation",
+          "url": "https://github.com/nidor1998/s3ls-rs"
+        },
+        {
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/nidor1998/s7cmd",
-          "commit": "d589df7",
+          "commit": "1cb6a67",
           "path": "src/ls_bin/mod.rs",
-          "lines": "52-88"
+          "lines": "45-104"
+        },
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/nidor1998/s7cmd",
+          "commit": "1cb6a67",
+          "path": "src/ls_bin/ctrl_c_handler.rs",
+          "lines": "24-52"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "319-355"
         },
         {
           "kind": "documentation",
-          "url": "https://github.com/nidor1998/s3ls-rs"
+          "path": "../research/report.md"
+        },
+        {
+          "kind": "documentation",
+          "path": "../research/v1.11.0/report.md"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/aggregate.rs",
+          "lines": "76-131"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/display_writer.rs",
+          "lines": "49-53"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "361-370,520-526,667-670"
         }
       ]
     },
@@ -1410,7 +1968,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The keyspace is divided by delimiter-based common-prefix recursion to a fixed depth, then a flat sequential drain of each leaf, not by bisection or cut-points.",
+      "qualification": "The keyspace is divided by delimiter-based common-prefix recursion to a fixed depth, then a flat sequential drain of each leaf, not by bisection or cut-points. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
       "legacy_origins": [
         "B20"
       ],
@@ -1428,8 +1986,24 @@
           "subject": "upstream",
           "repository": "https://github.com/nidor1998/s3ls-rs",
           "commit": "bf42067",
-          "path": "config/args/mod.rs",
+          "path": "src/config/args/mod.rs",
           "lines": "24,506-507"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "636-723,750-751"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/config/args/mod.rs",
+          "lines": "24,522-524"
         }
       ]
     },
@@ -1452,11 +2026,11 @@
     },
     {
       "id": "rate-limit-floor-and-refill",
-      "statement": "The --rate-limit-api control has a floor of 10 requests per second enforced by a CLI validator and refills at one-tenth of the configured value.",
+      "statement": "The --rate-limit-api control has a floor of 10 requests per second enforced by a CLI validator and, since s3ls-rs 1.1.0, schedules token refills so the limiter admits exactly the configured rate; at s3ls-rs 1.0.3 it refilled floor(rate / 10) tokens per interval (one token when the rate was 10).",
       "scope": "operability",
       "status": "supported",
-      "disposition": "retained",
-      "qualification": "The floor is a CLI validator and the refill fraction is set at limiter construction.",
+      "disposition": "contradicted",
+      "qualification": "The floor is a CLI validator; at 1.4.3 the refill schedule picks the smallest divisor of 1000 ms that yields a whole-number refill. The limiter gates page fetches; SDK retries within a fetch and the actual request throughput are separate. Upstream's 1.1.0 release note says the old schedule floored the effective rate to a multiple of 10. The study has never run with --rate-limit-api.",
       "legacy_origins": [
         "B22"
       ],
@@ -1466,7 +2040,7 @@
           "subject": "upstream",
           "repository": "https://github.com/nidor1998/s3ls-rs",
           "commit": "bf42067",
-          "path": "config/args/mod.rs",
+          "path": "src/config/args/mod.rs",
           "lines": "517-519"
         },
         {
@@ -1476,6 +2050,22 @@
           "commit": "bf42067",
           "path": "src/storage/s3/mod.rs",
           "lines": "791-806"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/config/args/mod.rs",
+          "lines": "534-536"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "840-851,918-934"
         }
       ]
     },
@@ -1502,7 +2092,7 @@
       "scope": "structure",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "This is an anchor-location correction carried into mechanism.md and research/report.md, not a behavior change.",
+      "qualification": "This is an anchor-location correction carried into mechanism.md and research/report.md, not a behavior change. On 2026-12-16, 10 anchors in this ledger that cited config/ or display/ paths without their src/ prefix were corrected to src/ at the same commit, bf42067, with their line numbers unchanged; the v1.11.0 retarget then added s3ls-rs b745ccf anchors beside them.",
       "legacy_origins": [
         "B26"
       ],
@@ -1519,11 +2109,11 @@
     },
     {
       "id": "dependency-inventory",
-      "statement": "The engine's declared dependencies include tokio, aws-sdk-s3, rayon, leaky-bucket, fancy-regex, and zeroize among others.",
+      "statement": "The engine's declared dependencies include tokio, aws-sdk-s3, rayon, leaky-bucket, fancy-regex, and zeroize among others; s3ls-rs 1.4.0 replaced chrono with time.",
       "scope": "structure",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The dependency set is read from the s3ls-rs manifest at v1.0.3.",
+      "qualification": "The dependency set is read from the s3ls-rs manifests at v1.0.3 and v1.4.3; aws-sdk-s3 moved from 1.137.0 to 1.163.0 between them.",
       "legacy_origins": [
         "B27"
       ],
@@ -1534,6 +2124,14 @@
           "repository": "https://github.com/nidor1998/s3ls-rs",
           "commit": "bf42067",
           "path": "Cargo.toml"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "Cargo.toml",
+          "lines": "11-54"
         }
       ]
     },
