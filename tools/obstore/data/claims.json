@@ -1,0 +1,615 @@
+{
+  "$schema": "../../../schemas/claims.schema.json",
+  "schema_version": 1,
+  "tool": "obstore",
+  "claims": [
+    {
+      "id": "subject-is-0-12-1-over-object-store-0-14-2",
+      "statement": "The subject is the official obstore 0.12.1 cp311-abi3 manylinux x86_64 wheel (sha256 d31b255a...933af2), built from tag py-v0.12.1; its extension module reports object_store 0.14.2 from the crates.io registry.",
+      "scope": "structure",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "The version constants are what the wheel's build recorded from obstore's lockfile (obstore/build.rs), read inside the built toolbox stage. They identify the lock entry the build saw, not a byte-level proof of the compiled code; wheels are built without --locked.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/developmentseed/obstore",
+          "commit": "117240db630f181da49bc5297bb23ef3dece2b2b",
+          "path": "obstore/build.rs",
+          "lines": "7-16"
+        },
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/developmentseed/obstore",
+          "commit": "117240db630f181da49bc5297bb23ef3dece2b2b",
+          "path": "obstore/src/lib.rs",
+          "lines": "20-22,50-52"
+        },
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/developmentseed/obstore",
+          "commit": "117240db630f181da49bc5297bb23ef3dece2b2b",
+          "path": "Cargo.lock",
+          "lines": "1424-1427"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/build/version.txt"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/build/observation.md"
+        }
+      ]
+    },
+    {
+      "id": "list-is-one-serial-chain",
+      "statement": "obstore.list drives one continuation-token chain of ListObjectsV2 requests: the request for the next page is issued only when the consumer polls past the current page, so at most one list request is in flight, and the path has no range splitting, no prefix discovery and no concurrency setting.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the pinned commits: one stream_paginated unfold per list call, and every sync or async iteration of the Python stream locks the same stream. The local replay observation is consistent with it (requests equal to ceil(N/1000) pages on two small fixtures) but aggregate counts cannot prove the requests were serial or the chain unbroken.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/developmentseed/obstore",
+          "commit": "117240db630f181da49bc5297bb23ef3dece2b2b",
+          "path": "obstore/src/list.rs",
+          "lines": "372-381"
+        },
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/developmentseed/obstore",
+          "commit": "117240db630f181da49bc5297bb23ef3dece2b2b",
+          "path": "obstore/src/list.rs",
+          "lines": "76-95,146-152"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/aws/mod.rs",
+          "lines": "379-381"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/client/list.rs",
+          "lines": "63-99"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/client/pagination.rs",
+          "lines": "38-80"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/replay/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "replay-pages-only",
+      "statement": "Against the pinned Go replay server (swath-replay 0.6.0) the stream-jsonl mode issued exactly ceil(N/1000) worker-page requests for N listed objects, no pivot or structure probe, and every answer was 2xx: 3 requests for 2,048 objects, 3 for exactly 3,000 (no fourth request after a full last page), 1 for a 128-object prefix.",
+      "scope": "compatibility",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "A local observation on two small generated fixtures with latency injected at the FourCast deadlines; the counts are the server's own counter changes around each run. It does not show page sizes, chain continuity, or behaviour at FourCast scale.",
+      "evidence": [
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/replay/summary.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/replay/observation.md"
+        }
+      ]
+    },
+    {
+      "id": "request-shape",
+      "statement": "Each list request is a path-style GET on the bucket with list-type=2, plus continuation-token after the first page and prefix when one is given; no max-keys, encoding-type, delimiter, start-after or fetch-owner parameter is sent, so the page size is the server's default.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading of list_request, and the target and query of every request in a local capture against a stub endpoint (unsigned, signed and prefixed runs of the adapter's argv). Delimiter and start-after are sent only by list_with_delimiter and offset listing, which no mode uses.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/aws/client.rs",
+          "lines": "978-1044"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/client/list.rs",
+          "lines": "80-85"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/replay/requests.json"
+        }
+      ]
+    },
+    {
+      "id": "no-probe-requests",
+      "statement": "Listing sends no HeadBucket, GetBucketLocation, GetObject, ListObjects v1 or ListObjectVersions request: the only requests observed were ListObjectsV2 pages.",
+      "scope": "compatibility",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Observed on a stub endpoint and on the Go replay server for the stream-jsonl argv; the replay server's own counters show only worker-page requests. A signed run against AWS was not observed.",
+      "evidence": [
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/replay/requests.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/replay/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "skip-signature-is-unsigned",
+      "statement": "With skip_signature=True the store fetches no credential and sends no Authorization header; with it False the requests carry SigV4 headers (Authorization, x-amz-date, x-amz-content-sha256) from the AWS_* credential variables.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading, and header names captured from the adapter's unsigned and signed argv against a stub endpoint with a dummy credential. No signed run against AWS has been made.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/developmentseed/obstore",
+          "commit": "117240db630f181da49bc5297bb23ef3dece2b2b",
+          "path": "obstore/python/obstore/_store/_aws.pyi",
+          "lines": "348-354"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/aws/client.rs",
+          "lines": "223-243"
+        },
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/developmentseed/obstore",
+          "commit": "117240db630f181da49bc5297bb23ef3dece2b2b",
+          "path": "pyo3-object_store/src/aws/store.rs",
+          "lines": "98-127"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/replay/requests.json"
+        }
+      ]
+    },
+    {
+      "id": "custom-endpoint-path-style",
+      "statement": "A custom http:// endpoint is reached path-style when the store is built with endpoint, virtual_hosted_style_request=False and client option allow_http=True.",
+      "scope": "compatibility",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Observed against LocalStack 4.8.1, a stub endpoint and the Go replay server, all on 127.0.0.1. An https endpoint other than AWS was not tried.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/developmentseed/obstore",
+          "commit": "117240db630f181da49bc5297bb23ef3dece2b2b",
+          "path": "obstore/python/obstore/_store/_aws.pyi",
+          "lines": "406-418"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/emulator/summary.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/replay/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "fields-are-key-size-etag-mtime",
+      "statement": "Each listed object carries path, size, ETag (nullable) and last-modified time; object_store does not parse storage class from a ListObjectsV2 page, and version is always null on this path.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading of the response type and its conversion; in every local run all rows carried size, ETag and mtime and none a storage class, including a GLACIER object.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/client/s3.rs",
+          "lines": "67-89"
+        },
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/developmentseed/obstore",
+          "commit": "117240db630f181da49bc5297bb23ef3dece2b2b",
+          "path": "obstore/src/list.rs",
+          "lines": "42-58"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/emulator/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "path-parse-strips-slashes",
+      "statement": "Every returned key passes through object_store's Path::parse, which strips one leading and one trailing slash without error: a key marker/ is emitted as marker, /leading-slash as leading-slash, and a pair a and a/ as two rows both named a.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading, and the emulator run, which listed 319 objects to 319 rows whose keys equal the populated keys with those slashes removed, including one duplicated key. A key that is exactly / (emitted as the empty string) could not be stored on the emulator and was not observed.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/client/s3.rs",
+          "lines": "77-89"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/path/mod.rs",
+          "lines": "178-202"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/emulator/summary.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/emulator/normalized.txt"
+        }
+      ]
+    },
+    {
+      "id": "bad-key-ends-listing",
+      "statement": "A returned key with an empty interior segment, a . or .. segment, or an ASCII control character (including 0x7f) fails its whole page and ends the listing with InvalidPathError: rows of earlier pages are delivered, no row of the failing page is.",
+      "scope": "runtime",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading, and the emulator run: each of the five key classes under a prefix with five good keys sorting before it produced no rows and exit 1; with the bad key on the second 1,000-key page, exactly the first 1,000 rows were written. Upstream issue developmentseed/obstore#429 reports the empty-segment case; object_store 0.14.3 does not change Path::parse or the page conversion.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/client/s3.rs",
+          "lines": "37-58"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/path/parts.rs",
+          "lines": "54-75"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/client/pagination.rs",
+          "lines": "67-70"
+        },
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/developmentseed/obstore",
+          "commit": "117240db630f181da49bc5297bb23ef3dece2b2b",
+          "path": "obstore/src/list.rs",
+          "lines": "146-196"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/emulator/summary.json"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/developmentseed/obstore/issues/429"
+        }
+      ]
+    },
+    {
+      "id": "stream-ends-cleanly-after-error",
+      "statement": "After the list stream raises, iterating it again ends with StopIteration, so a consumer that catches the error and continues sees what looks like a complete listing.",
+      "scope": "runtime",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading (the stream is fused and pagination is Done after an error) and a direct probe in the built image that iterated once more after InvalidPathError. The launcher never iterates after an error.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/developmentseed/obstore",
+          "commit": "117240db630f181da49bc5297bb23ef3dece2b2b",
+          "path": "obstore/src/list.rs",
+          "lines": "76-95"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/client/pagination.rs",
+          "lines": "67-70"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/emulator/summary.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/emulator/probe_fused.py"
+        }
+      ]
+    },
+    {
+      "id": "list-errors-are-generic",
+      "statement": "At object_store 0.14.2 every list-request error is converted to a generic error, which Python raises as GenericError: a 404 NoSuchBucket answer was raised as GenericError, not FileNotFoundError, after a single request.",
+      "scope": "runtime",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading and one replay-server run against a bucket the server does not serve. object_store 0.14.3 maps list-request HTTP status to typed errors; that version is not in the subject.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/aws/client.rs",
+          "lines": "129-139"
+        },
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/developmentseed/obstore",
+          "commit": "117240db630f181da49bc5297bb23ef3dece2b2b",
+          "path": "pyo3-object_store/src/error.rs",
+          "lines": "104-116"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/replay/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "retry-defaults",
+      "statement": "At its defaults a list request is retried on any 5xx, 429 and 408 answer and on connect, request and (for GET) timeout errors, with decorrelated-jitter backoff from 100 ms to 15 s, until 10 retries or 3 minutes have passed; other 4xx answers are not retried, and requests time out after 30 s with a 5 s connect timeout.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading. The 3 minutes are a retry-exhaustion threshold checked after a failure, not a deadline. Only the no-retry path for a 404 was observed (one request); no retry was exercised.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/client/retry.rs",
+          "lines": "96-100,252-260"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/client/retry.rs",
+          "lines": "405-447"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/client/backoff.rs",
+          "lines": "40-48"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/client/mod.rs",
+          "lines": "372-410"
+        }
+      ]
+    },
+    {
+      "id": "termination-reads-token-only",
+      "statement": "Pagination ends when a page carries no continuation token or an empty one; the response type has no IsTruncated field, so a truncated page that omitted its token would end the listing as if complete.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading; the failure case is a risk, not an observation.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/client/s3.rs",
+          "lines": "26-35"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/client/pagination.rs",
+          "lines": "38-80"
+        }
+      ]
+    },
+    {
+      "id": "error-body-in-2xx-unchecked",
+      "statement": "A 2xx answer whose body is an S3 Error document would be parsed as an empty final page rather than raised as an error.",
+      "scope": "runtime",
+      "status": "unverified",
+      "disposition": "retained",
+      "qualification": "Inferred from list requests not opting into the error-in-2xx-body check; whether the XML deserializer accepts such a body was not tried.",
+      "evidence": [
+        {
+          "kind": "none",
+          "reason": "Inferred from source; nobody served a 2xx Error body to the subject."
+        }
+      ]
+    },
+    {
+      "id": "chunk-size-is-conversion-only",
+      "statement": "chunk_size sets how many rows obstore hands Python per iteration step; it changes no request, and chunk sizes 1 and 50 produced byte-identical normalized listings.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading of the stream conversion; the emulator run compared output only, not request counts, for the two values.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/developmentseed/obstore",
+          "commit": "117240db630f181da49bc5297bb23ef3dece2b2b",
+          "path": "obstore/src/list.rs",
+          "lines": "146-196"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/emulator/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "prefix-is-segment-wise",
+      "statement": "A prefix argument is parsed as a path and sent with one slash appended, so it selects whole path segments: dir/sub selects dir/sub/x, not dir/subway, and a request for dir/sub went out as prefix=dir/sub/.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading and a captured request. The adapter accepts only a slash-terminated prefix that this parse leaves unchanged, so what is sent equals what was asked for.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/developmentseed/obstore",
+          "commit": "117240db630f181da49bc5297bb23ef3dece2b2b",
+          "path": "pyo3-object_store/src/path.rs",
+          "lines": "11-19"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/client/list.rs",
+          "lines": "63-72"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/replay/requests.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.12.1/emulator/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "streaming-holds-about-one-page",
+      "statement": "In streaming iteration the listing state held is about one response page (read whole, then deserialized) plus up to chunk_size converted rows; nothing accumulates across pages unless the consumer keeps it.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading; no memory figure was measured. The launcher writes each chunk as it arrives and keeps none.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/developmentseed/obstore",
+          "commit": "117240db630f181da49bc5297bb23ef3dece2b2b",
+          "path": "obstore/src/list.rs",
+          "lines": "146-196"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/aws/client.rs",
+          "lines": "1025-1033"
+        }
+      ]
+    },
+    {
+      "id": "no-version-listing",
+      "statement": "The list API has no all-versions switch; it lists current objects only.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading of the Python signature and the request; ListObjectVersions is never sent.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/developmentseed/obstore",
+          "commit": "117240db630f181da49bc5297bb23ef3dece2b2b",
+          "path": "obstore/python/obstore/_list.pyi",
+          "lines": "171-270"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/apache/arrow-rs-object-store",
+          "commit": "279572ea60f3a7a6e5237e066a6f4a35eee611e0",
+          "path": "src/aws/client.rs",
+          "lines": "978-1044"
+        }
+      ]
+    },
+    {
+      "id": "behaviour-at-scale",
+      "statement": "A listing of millions of keys completes with the staged count, and its wall time and peak memory follow the single-chain, one-page model at that scale.",
+      "scope": "performance",
+      "status": "unverified",
+      "disposition": "retained",
+      "qualification": "Testable; only fixtures of up to 3,000 objects (replay) and 1,531 (emulator) were listed, locally.",
+      "evidence": [
+        {
+          "kind": "none",
+          "reason": "Nobody ran it at scale."
+        }
+      ]
+    }
+  ]
+}
