@@ -56,6 +56,13 @@ DuckDB had to spill there. The subject writes nothing else outside its sink.
 Both write a `parquet` product on the `dataset` channel, the directory
 `SINK/listing`, and declare four fields: key, size, etag, mtime.
 
+`adaptive` is the subject: disky as its users run it. `serial` is the same
+command held to one process and one thread, a configuration nobody would choose
+for a large bucket. It exists because it is the only configuration the study's
+replay instrument can serve at this pin (next section): it is a functional
+check of the build and the normaliser on that instrument, capped at
+`diagnostic`, in no plan, and not a way of screening or ranking disky.
+
 - **Width.** `concurrency` is `-P`, the knob upstream says to scale with
   cores. Its default is `os.cpu_count()`, the host's processors, which is not
   a number a capsule can declare, so a plan must state it (claim
@@ -84,9 +91,15 @@ Both write a `parquet` product on the `dataset` channel, the directory
   unchanged. It **refuses** `adaptive` on a custom endpoint, and `serial` with
   a prefix: both send `HeadObject`, which the study's replay server answers
   405 (next section). The harness sets an endpoint only for replay, so
-  `adaptive` can run only on live S3 until that changes.
+  `adaptive` runs on live S3 only.
 
 ## The replay instrument and the HEAD
+
+disky's adaptive mode cannot run on the study's replay instrument. The replay
+server serves `ListObjectsV2` only and answers `HeadObject` with 405, and the
+adaptive mode sends a `HeadObject` on the start key of every range it splits
+off. This is a limit of the study's instrument, not a defect of the tool: S3
+serves `HeadObject`, and disky uses it as S3 documents it.
 
 Observed against the pinned Go replay server
 ([`../receipts/observations-1e0b516/replay/observation.md`](../receipts/observations-1e0b516/replay/observation.md)):
@@ -103,13 +116,14 @@ Observed against the pinned Go replay server
   `Last-Modified` from the fixture for a fixture key, 404 otherwise. A proxy
   answering exactly that made the run exit 0 with every key.
 
-Whether to make HEAD answerable (a change to the Varve-maintained server,
-qualified on its own first), to run `adaptive` on live S3 only (a credential
-with `s3:GetObject` as well as `s3:ListBucket`
-[DOC HeadObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html)),
-or to patch the subject is the owner's decision, set out in
-[`../research/onboarding.md`](../research/onboarding.md). This capsule takes
-none of them.
+The study's decision: `adaptive` runs on live S3 only, under the
+methodology's rule for subjects the instrument cannot serve
+([`docs/methodology.md`](../../../docs/methodology.md), "Live-only subjects —
+2026-12-16"). The server is unchanged and disky is not patched. On live S3 the
+HEAD needs `s3:GetObject` as well as `s3:ListBucket`
+[DOC HeadObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html);
+whether the study's signing credential holds it on a public bucket is
+unverified until the first live run.
 
 ## What the normaliser accepts and refuses
 
@@ -119,12 +133,16 @@ normalisation run the same pipeline over it.
 
 **Its boundary.** It accepts a listing when disky marked it finished and every
 check it can make passes; it refuses what those checks catch and what the
-contract cannot carry. It does not establish that a listing is complete: the
-marker is disky's own account (claim `no-omission-check`), and a run that lost
-keys to a false 404 normalises cleanly. It is right for everything the pinned
-tool writes and every way the harness invokes it, with counting and
-normalising agreeing; it is no defence against a product crafted to be
-consistent.
+contract cannot carry. **It cannot detect a missing key.** Every check it makes
+binds the shards to disky's own marker, and the marker is disky's account of
+its run, not an independent observation of the bucket (claim
+`no-omission-check`): a run that lost keys to a false 404 normalised cleanly,
+with a count that matched its marker
+([replay observation](../receipts/observations-1e0b516/replay/observation.md)).
+Completeness is a question for a reference listing or the verifier, never for
+this normaliser. It is right for everything the pinned tool writes and every
+way the harness invokes it, with counting and normalising agreeing; it is no
+defence against a product crafted to be consistent.
 
 It refuses:
 
@@ -136,7 +154,9 @@ It refuses:
   [SRC src/disk_tree/find/bulk_adaptive.py:385-394 @ 1e0b516](https://github.com/Open-Athena/disky/blob/1e0b516a57c1eeac994ab158c1634f990333170f/src/disk_tree/find/bulk_adaptive.py#L385-L394),
   and the parent then terminates the other processes
   [SRC src/disk_tree/find/bulk_adaptive.py:466-476 @ 1e0b516](https://github.com/Open-Athena/disky/blob/1e0b516a57c1eeac994ab158c1634f990333170f/src/disk_tree/find/bulk_adaptive.py#L466-L476),
-  which may then leave a shard partly written (not observed);
+  which may then leave a shard partly written (inferred, not observed). The
+  retained product of the replay `adaptive` run, a 6,016-row shard and no
+  marker, is refused by both counting and normalising;
 - any entry other than `_SUCCESS.json` and `shard-NN-NNNN.parquet` files, and
   any entry that is not a regular file;
 - a marker with members other than disky's seven, a mode other than
@@ -175,16 +195,24 @@ observations, not receipts, and make no timing claim.
 - [`replay/`](../receipts/observations-1e0b516/replay/observation.md): the
   same objects as a SeekParquet fixture on the replay server, as above.
 
-## Registration and the screen
+## Registration and the live cells
 
 The roster names `adaptive` as disky's default mode. Every plan that existed
 before disky was registered excludes it with a reason, and the case ids of
 their cells are unchanged when evaluated at the same harness revision (the
-platform slice hashes the revision, so any commit moves every id). The FourCast screen addendum,
-[`go-screen-disky/`](../../../benchmark/plans/campaigns/fourcast-replay/go-screen-disky/noaa-nws-fourcastnetgfs-pds.yaml),
-holds one cell, `serial` on the serial cohort, because no `adaptive` cell can
-render on the replay endpoint; its header states the adaptive cells the owner's
-decision would add.
+platform slice hashes the revision, so any commit moves every id). The replay
+screen excludes disky, with the 405 as the reason; there is no `serial` screen
+cell.
+
+[`fourcast-live-only/`](../../../benchmark/plans/campaigns/fourcast-live-only/noaa-nws-fourcastnetgfs-pds.yaml)
+runs `adaptive` on the live FourCast bucket, `noaa-nws-fourcastnetgfs-pds`,
+signed, on an 8-vCPU Spot box with an 8 GiB container ceiling: once at `-P 8`,
+which is `os.cpu_count()` on that box and so disky's documented default
+there, and once at `-P 2`, both at `-w 3`. Each is a diagnostic, serialized
+with every other live subject. Its correctness check is cardinality agreement
+with an aws-cli `s3api-v2-text` reference listing run in the same plan just
+before and just after it, never concurrently; the plan's header gives the
+order. The rows are never compared by wall with replay rows.
 
 ## Not run
 

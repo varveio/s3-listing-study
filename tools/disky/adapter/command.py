@@ -80,8 +80,9 @@ MODES = {
         product_channel="dataset",
     ),
     # The same command at -P 1 -w 1: one thread holds the one range and is
-    # never idle, so it never splits and never sends HeadObject. disky's serial
-    # path, not its splitting mechanism.
+    # never idle, so it never splits and never sends HeadObject. Not how disky
+    # is meant to run: kept as a functional mode because it is the only
+    # configuration the replay instrument can serve at this pin. In no plan.
     "serial": Mode(
         product="parquet",
         fields=FIELDS,

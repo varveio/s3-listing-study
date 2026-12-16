@@ -41,8 +41,8 @@ and a `_SUCCESS.json` marker. Full account: [`docs/mechanism.md`](docs/mechanism
 
 | Mode | Upstream purpose | What this study exercised |
 | --- | --- | --- |
-| `adaptive` | `bulk-list -a` at `-P` processes × `-w` threads: the adaptive range splitter. | Groundwork: the emulator bucket, whole and with the prefixes `folder/`, `data/` and `-a/`; on the replay server, where the adapter refuses it, by hand: the run failed once it split. Default mode for plans; a plan must state `-P`. Release: none. |
-| `serial` | The same command at `-P 1 -w 1`, which never splits: one continuation chain. | Groundwork: the emulator bucket, whole and with the prefix `--help/`, and the replay server, all listed completely. In the FourCast screen addendum. Release: none. |
+| `adaptive` | `bulk-list -a` at `-P` processes × `-w` threads: the adaptive range splitter. | Groundwork: the emulator bucket, whole and with the prefixes `folder/`, `data/` and `-a/`; on the replay server, where the adapter refuses it, by hand: the run failed once it split. Default mode for plans; a plan must state `-P`. Planned on live S3 only (`-P 8` and `-P 2`), not yet run. Release: none. |
+| `serial` | The same command at `-P 1 -w 1`, which never splits: one continuation chain. Not how disky is meant to be run; kept because it is the only configuration the replay instrument can serve at this pin. | Groundwork: the emulator bucket, whole and with the prefix `--help/`, and the replay server, all listed completely. In no plan. Release: none. |
 | Planned mode (no `-a`), `--warm-from`, GCS, R2 and Hugging Face sources | Prefix discovery; seeding from an earlier run; other stores. | Not exercised in either layer. |
 
 Build, argv, the normaliser and the observations are detailed in
@@ -89,10 +89,16 @@ it, that was one run on one small bucket.
 
 ### Harness and instrument
 
-- The replay server serves `ListObjectsV2` only, so the adaptive mode is
-  refused there and the FourCast screen addendum holds only `serial`. Whether
-  to make HEAD answerable, run `adaptive` on live S3 only, or patch the
-  subject is an owner decision ([`research/onboarding.md`](research/onboarding.md)).
+- disky's adaptive mode cannot run on the study's replay instrument: the
+  server does not serve `HeadObject` and answers it with 405. That is a limit
+  of the instrument, not a defect of the tool. To serve it, the server would
+  have to answer `HEAD /<bucket>/<key>` with 200 and the object's size, ETag
+  and time for a fixture key, and 404 for any other; a proxy doing exactly
+  that let the run complete ([running](docs/running.md#the-replay-instrument-and-the-head)).
+  The study runs `adaptive` on live S3 only, serialized and as a diagnostic,
+  under the methodology's rule for subjects the instrument cannot serve.
+- A live row has no staged count; it is checked against a same-window aws-cli
+  reference listing, by count only.
 - The subject is a commit, not a release.
 
 ### Unverified

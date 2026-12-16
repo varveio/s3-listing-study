@@ -249,7 +249,7 @@
       "scope": "compatibility",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Observed locally against the pinned server image: every HEAD disky sent (three on split keys, one on a prefix seed) was answered 405 and each run exited 1. The study's replay endpoint is a measuring instrument and was not changed. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "qualification": "Observed locally against the pinned server image: every HEAD disky sent (three on split keys, one on a prefix seed) was answered 405 and each run exited 1. This is a limit of the study's instrument, which serves ListObjectsV2 only, not a defect of the tool; the instrument was not changed. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
       "evidence": [
         {
           "kind": "observation",

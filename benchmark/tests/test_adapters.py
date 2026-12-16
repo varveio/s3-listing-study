@@ -2756,3 +2756,16 @@ def test_disky_option_shaped_prefixes_count_and_normalise_alike(
     stdout = tmp_path / "stdout.log"
     stdout.touch()
     assert adapters.count_rows(adapter_dir, "disky", mode, prefix, stdout, native) == len(keys)
+
+
+@pytest.mark.parametrize("run", ["replay/adaptive", "replay/adaptive-head-400"])
+def test_disky_a_failed_run_neither_counts_nor_normalises(tmp_path: Path, run: str) -> None:
+    """The retained product of a run whose HEADs were refused: a shard, no marker."""
+    native = _disky_sink(tmp_path, run)
+    assert not (native / "listing/_SUCCESS.json").exists()
+    assert list((native / "listing").glob("shard-*.parquet"))
+    done = _disky(native)
+    assert done.returncode == 1
+    assert b"no _SUCCESS.json" in done.stderr
+    with pytest.raises(ValueError, match=re.escape("no _SUCCESS.json")):
+        load_adapter(REPO, "disky").count_rows(b"", "adaptive", native_root=str(native))
