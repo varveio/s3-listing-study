@@ -29,6 +29,25 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
+      - name: Pull Docker Hub images through a public mirror first
+        # Every external base image this job pulls is pinned by digest, so a mirror changes where
+        # those bytes come from and not which bytes they are. The Dockerfiles' BuildKit
+        # frontend is named by tag, here as on Docker Hub. The daemon falls back to
+        # Docker Hub for an image the mirror does not hold.
+        run: |
+          set -euo pipefail
+          config=/etc/docker/daemon.json
+          if sudo test -e "$config"; then current=$(sudo cat "$config"); else current='{}'; fi
+          # Transform first and write only a validated result: the existing file must be
+          # exactly one JSON object, and a failure leaves it untouched.
+          updated=$(printf '%s' "$current" | jq -se '
+            if length == 1 and (.[0] | type) == "object" then
+              .[0] | ."registry-mirrors" =
+                (["https://mirror.gcr.io"] + ((."registry-mirrors" // []) - ["https://mirror.gcr.io"]))
+            else error("daemon.json is not exactly one JSON object") end')
+          printf '%s\n' "$updated" | sudo tee "$config" >/dev/null
+          sudo systemctl restart docker
+          docker info --format '{{json .RegistryConfig.Mirrors}}' | grep -F mirror.gcr.io
       - name: Vet and test the replay probe with its image's pinned Go toolchain
         run: |
           set -euo pipefail
