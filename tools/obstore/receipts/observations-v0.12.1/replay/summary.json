@@ -1,6 +1,6 @@
 {
   "subject_image": "s3study-obstore-0.12.1-install:local",
-  "subject_image_id": "sha256:7ca66dc5a231935ee796cf163439640023575dbdfc53a2cf38497450281c034a",
+  "subject_image_id": "sha256:4c5517a3cc2c9330bb88c3d2a5b7c4b46ca06cc9d3f99caf470aa58079554482",
   "server_image": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
   "server_version": "swath-replay 0.6.0 (4428c7ce12e173acc46a7c6965e776a58f4f7c70)",
   "deadlines": "worker_page=85ms,pivot_probe=35ms,structure_probe=37ms",
@@ -10,7 +10,7 @@
     "capture_staging_digest": "6e1c2d47a92bbd1062469fb323f95b1d0f127b4e601b93f0d94576ab16d7c8b4",
     "sort_fixture_stdout": "sort_fixture rows=2048 objects=2048 skipped=0 parts=1 bytes=5416 schema=swath-replay/objects/v1 wall_ms=13 output=/out\n",
     "sort_fixture_stderr": "",
-    "seekparquet_manifest_sha256": "6e58f3bb8b88f5b304d1c67cc08810955646bf408f19e5b3810fceef4f41df5c",
+    "seekparquet_manifest_sha256": "71c2db7b4519b553ebc04b1217f4d24cb16ce52a721cc12154d9ccb3a536ef06",
     "rows": 2048,
     "path": "fixtures/canary/seekparquet",
     "unsupported_requests": {
@@ -56,9 +56,9 @@
         "--host",
         "127.0.0.1",
         "--port",
-        "47390",
+        "51870",
         "--metrics-port",
-        "47392",
+        "51872",
         "--serving-mode",
         "sorted",
         "--parquet-connections",
@@ -97,7 +97,7 @@
           "us-east-1",
           "--whole-bucket",
           "--endpoint",
-          "http://127.0.0.1:47390",
+          "http://127.0.0.1:51870",
           "--unsigned",
           "--chunk-size",
           "50"
@@ -158,7 +158,7 @@
           "us-east-1",
           "--prefix=group-03/",
           "--endpoint",
-          "http://127.0.0.1:47390",
+          "http://127.0.0.1:51870",
           "--unsigned",
           "--chunk-size",
           "50"
@@ -214,13 +214,13 @@
           "us-east-1",
           "--whole-bucket",
           "--endpoint",
-          "http://127.0.0.1:47390",
+          "http://127.0.0.1:51870",
           "--unsigned",
           "--chunk-size",
           "50"
         ],
         "exit_code": 1,
-        "stderr": "obstore_list: listing failed after 0 rows written: obstore.exceptions.GenericError: Generic S3 error: Error performing list request: Error performing GET http://127.0.0.1:47390/no-such-bucket?list-type=2 in 473.308µs - Server returned non-2xx status code: 404 Not Found: <?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>NoSuchBucket</Code><Message>The specified bucket does not exist</Message><BucketName>no-such-bucket</BucketName><RequestId>S3LISTINGREPLAY</RequestId><HostId>S3LISTINGREPLAY</HostId></Error>\n\nDebug source:\nGeneric {\n    store: \"S3\",\n    source: ListRequest {\n        source: RetryError(\n            RetryErrorImpl {\n                method: GET,\n                uri: Some(\n                    http://127.0.0.1:47390/no-such-bucket?list-type=2,\n                ),\n                retries: 0,\n                max_retries: 10,\n                elapsed: 473.308µs,\n                retry_timeout: 180s,\n                inner: Status {\n                    status: 404,\n                    body: Some(\n                        \"<?xml version=\\\"1.0\\\" encoding=\\\"UTF-8\\\"?>\\n<Error><Code>NoSuchBucket</Code><Message>The specified bucket does not exist</Message><BucketName>no-such-bucket</BucketName><RequestId>S3LISTINGREPLAY</RequestId><HostId>S3LISTINGREPLAY</HostId></Error>\",\n                    ),\n                },\n            },\n        ),\n    },\n}\n",
+        "stderr": "obstore_list: listing failed after 0 rows written: obstore.exceptions.GenericError: Generic S3 error: Error performing list request: Error performing GET http://127.0.0.1:51870/no-such-bucket?list-type=2 in 424.947µs - Server returned non-2xx status code: 404 Not Found: <?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>NoSuchBucket</Code><Message>The specified bucket does not exist</Message><BucketName>no-such-bucket</BucketName><RequestId>S3LISTINGREPLAY</RequestId><HostId>S3LISTINGREPLAY</HostId></Error>\n\nDebug source:\nGeneric {\n    store: \"S3\",\n    source: ListRequest {\n        source: RetryError(\n            RetryErrorImpl {\n                method: GET,\n                uri: Some(\n                    http://127.0.0.1:51870/no-such-bucket?list-type=2,\n                ),\n                retries: 0,\n                max_retries: 10,\n                elapsed: 424.947µs,\n                retry_timeout: 180s,\n                inner: Status {\n                    status: 404,\n                    body: Some(\n                        \"<?xml version=\\\"1.0\\\" encoding=\\\"UTF-8\\\"?>\\n<Error><Code>NoSuchBucket</Code><Message>The specified bucket does not exist</Message><BucketName>no-such-bucket</BucketName><RequestId>S3LISTINGREPLAY</RequestId><HostId>S3LISTINGREPLAY</HostId></Error>\",\n                    ),\n                },\n            },\n        ),\n    },\n}\n",
         "server_counter_deltas": {
           "swath.replay.http.request.latency": 1.0,
           "swath.replay.http.requests": 1.0,
@@ -228,15 +228,15 @@
         }
       }
     },
-    "server_log": "swath_replay endpoint=http://127.0.0.1:47390 bucket=obstore-replay-fixture fixture=/fixture serving_mode=SORTED parquet_connections=64 inject_latency=worker_page=85ms,pivot_probe=35ms,structure_probe=37ms latency_scale=1.0 metrics_endpoint=http://127.0.0.1:47392/metrics max_concurrent_requests=4096 protocols=s3 response_buffer_budget=268435456 max_response_bytes=67108864 max_responses=8192 output_chunk_bytes=262144 fixture_identity=c4b8c58aafd75fc51cc0ae267f2e12fe4a88f1af73bbedfb2f5e46de4a3bc24d ordering_profile=unsigned-utf8-byte-order metadata_policy=fixture-plus-synthetic profiles={s3=list-objects-v2} native_endpoints=s3:http://127.0.0.1:47390/obstore-replay-fixture?list-type=2\nswath_replay list_index state=built max_bytes=67108864 workers=1 groups_indexed=1 groups_skipped=0 groups_failed=0 parts_failed=0 pages=2 entries=16 bytes=2080 budget_exhausted=false has_index=true seconds=0.000\n"
+    "server_log": "swath_replay endpoint=http://127.0.0.1:51870 bucket=obstore-replay-fixture fixture=/fixture serving_mode=SORTED parquet_connections=64 inject_latency=worker_page=85ms,pivot_probe=35ms,structure_probe=37ms latency_scale=1.0 metrics_endpoint=http://127.0.0.1:51872/metrics max_concurrent_requests=4096 protocols=s3 response_buffer_budget=268435456 max_response_bytes=67108864 max_responses=8192 output_chunk_bytes=262144 fixture_identity=5da3286a6bcafbbd414306b4a02e64bd38ede16b80cd8ab79db227b22e00e24d ordering_profile=unsigned-utf8-byte-order metadata_policy=fixture-plus-synthetic profiles={s3=list-objects-v2} native_endpoints=s3:http://127.0.0.1:51870/obstore-replay-fixture?list-type=2\nswath_replay list_index state=built max_bytes=67108864 workers=1 groups_indexed=1 groups_skipped=0 groups_failed=0 parts_failed=0 pages=2 entries=16 bytes=2080 budget_exhausted=false has_index=true seconds=0.000\n"
   },
   "f3000": {
     "query": "tools/obstore/receipts/observations-v0.12.1/replay/fixture-3000.sql",
     "query_sha256": "f61d31629e7250e1ec135487619e5e48ceb243d8e0549c61a74779a784c09f08",
     "capture_staging_digest": "41db819ba2b3e05637a77c44d44a80fc780b252e62cce87cd464d946b61df257",
-    "sort_fixture_stdout": "sort_fixture rows=3000 objects=3000 skipped=0 parts=1 bytes=6387 schema=swath-replay/objects/v1 wall_ms=16 output=/out\n",
+    "sort_fixture_stdout": "sort_fixture rows=3000 objects=3000 skipped=0 parts=1 bytes=6387 schema=swath-replay/objects/v1 wall_ms=15 output=/out\n",
     "sort_fixture_stderr": "",
-    "seekparquet_manifest_sha256": "6d61f8104dfdf49010022692062f68f9e463c0f2fa9f910d20e0c41ef4945de4",
+    "seekparquet_manifest_sha256": "fb8eea40e5f254bc311aa0010f50193dc11804c0b0d45819112afe0c951154a2",
     "rows": 3000,
     "path": "fixtures/f3000/seekparquet",
     "server": {
@@ -249,9 +249,9 @@
         "--host",
         "127.0.0.1",
         "--port",
-        "47390",
+        "51870",
         "--metrics-port",
-        "47392",
+        "51872",
         "--serving-mode",
         "sorted",
         "--parquet-connections",
@@ -290,7 +290,7 @@
           "us-east-1",
           "--whole-bucket",
           "--endpoint",
-          "http://127.0.0.1:47390",
+          "http://127.0.0.1:51870",
           "--unsigned",
           "--chunk-size",
           "50"
@@ -335,6 +335,6 @@
         }
       }
     },
-    "server_log": "swath_replay endpoint=http://127.0.0.1:47390 bucket=obstore-replay-fixture fixture=/fixture serving_mode=SORTED parquet_connections=64 inject_latency=worker_page=85ms,pivot_probe=35ms,structure_probe=37ms latency_scale=1.0 metrics_endpoint=http://127.0.0.1:47392/metrics max_concurrent_requests=4096 protocols=s3 response_buffer_budget=268435456 max_response_bytes=67108864 max_responses=8192 output_chunk_bytes=262144 fixture_identity=1ba3da3c239f8c123d2946b389bee21b23020341dc239ff0c32649ef5c7b107b ordering_profile=unsigned-utf8-byte-order metadata_policy=fixture-plus-synthetic profiles={s3=list-objects-v2} native_endpoints=s3:http://127.0.0.1:47390/obstore-replay-fixture?list-type=2\nswath_replay list_index state=built max_bytes=67108864 workers=1 groups_indexed=1 groups_skipped=0 groups_failed=0 parts_failed=0 pages=3 entries=5 bytes=848 budget_exhausted=false has_index=true seconds=0.000\n"
+    "server_log": "swath_replay endpoint=http://127.0.0.1:51870 bucket=obstore-replay-fixture fixture=/fixture serving_mode=SORTED parquet_connections=64 inject_latency=worker_page=85ms,pivot_probe=35ms,structure_probe=37ms latency_scale=1.0 metrics_endpoint=http://127.0.0.1:51872/metrics max_concurrent_requests=4096 protocols=s3 response_buffer_budget=268435456 max_response_bytes=67108864 max_responses=8192 output_chunk_bytes=262144 fixture_identity=ceebdec510891368136c20a524831cae66efe3a2ba03b4bda4289512f8d80324 ordering_profile=unsigned-utf8-byte-order metadata_policy=fixture-plus-synthetic profiles={s3=list-objects-v2} native_endpoints=s3:http://127.0.0.1:51870/obstore-replay-fixture?list-type=2\nswath_replay list_index state=built max_bytes=67108864 workers=1 groups_indexed=1 groups_skipped=0 groups_failed=0 parts_failed=0 pages=3 entries=5 bytes=848 budget_exhausted=false has_index=true seconds=0.000\n"
   }
 }

@@ -14,7 +14,7 @@ Date (UTC): 2026-12-16.
 
 | | |
 | --- | --- |
-| Subject image | `s3study-obstore-0.12.1-install:local`, image ID `sha256:7ca66dc5a231935ee796cf163439640023575dbdfc53a2cf38497450281c034a` — see [`../build/observation.md`](../build/observation.md) |
+| Subject image | `s3study-obstore-0.12.1-install:local`, image ID `sha256:4c5517a3cc2c9330bb88c3d2a5b7c4b46ca06cc9d3f99caf470aa58079554482` — see [`../build/observation.md`](../build/observation.md) |
 | Endpoint | LocalStack 4.8.1, image `localstack/localstack:4.8.1` (image ID `sha256:8c9756bddc44625cd6e890f5e4bcc29b045eebe108b268482b848f4f832ec153`), S3 service only, `http://127.0.0.1:4588`, started fresh with `docker run -d --rm --name obstore-obs-localstack -p 127.0.0.1:4588:4566 -e SERVICES=s3 localstack/localstack:4.8.1` |
 | Buckets | populated by [`populate.py`](populate.py) (boto3 1.40.76); the keys each one stored, read back sorted, are [`keys-adapter-fixture.jsonl`](keys-adapter-fixture.jsonl) (321) and [`keys-bad-keys.jsonl`](keys-bad-keys.jsonl) (1,531) |
 | Subject allocation | `docker run --cpus 2 --memory 2g`, uid 10001, the worker's base subject environment (`benchmark.measure.SUBJECT_ENV` plus `AWS_REGION`/`AWS_DEFAULT_REGION`), host networking |
@@ -96,7 +96,7 @@ final `/`.
 
 - The four fixture runs over the whole bucket produced byte-identical
   normalized output (SHA-256
-  `90add7c50d38148d61993a354f3e7055bb53e0d78eb2c12bb975cdf2c43f29fe`): signing
+  `6f2c6a7ae842dfdb0de85b846394e9518e2367532163e2cda0832208900599db`): signing
   and `chunk_size` changed nothing in it. LocalStack accepts any signature, so
   the signed run shows only that the signed argv lists.
 - Its 321 keys equal the 321 stored keys with one leading and one trailing

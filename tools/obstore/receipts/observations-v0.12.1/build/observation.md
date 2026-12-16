@@ -42,7 +42,7 @@ docker build --platform=linux/amd64 --target obstore_install \
   -f benchmark/build/Dockerfile -t s3study-obstore-0.12.1-install:local .
 ```
 
-Image ID `sha256:7ca66dc5a231935ee796cf163439640023575dbdfc53a2cf38497450281c034a`
+Image ID `sha256:4c5517a3cc2c9330bb88c3d2a5b7c4b46ca06cc9d3f99caf470aa58079554482`
 (a local build; not pushed; every observation under this directory ran on it).
 Rebuilding the stage from unchanged inputs gives a different local image ID,
 since the local exporter also writes an attestation manifest, with
@@ -59,6 +59,6 @@ virtual environment's package list (obstore 0.12.1 and typing_extensions
 4.16.0 beside the venv's own pip and setuptools), the SHA-256 of the launcher
 and of both fetched wheels inside the image, and the launcher's `--help`. The
 launcher in the image hashes
-`920fcf1fb6d0d820c2e1994d0050842442eab4ccd7c2a87853abbaa127e9fe2f`, the
+`16c5667db2e3701527a45aeb8459e78930e1a02d8542a77ccf5d9a2a7f982e83`, the
 committed `tools/obstore/build/obstore_list.py` at the time of these
 observations.

@@ -770,7 +770,7 @@
         "--prefix=--"
       ],
       "exit_code": 2,
-      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' after at least one character; got '--'\n",
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got '--'\n",
       "requests": []
     },
     "empty-prefix": {
@@ -792,7 +792,7 @@
         "--prefix="
       ],
       "exit_code": 2,
-      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' after at least one character; got ''\n",
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got ''\n",
       "requests": []
     },
     "prefix-of-only-a-slash": {
@@ -814,7 +814,7 @@
         "--prefix=/"
       ],
       "exit_code": 2,
-      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' after at least one character; got '/'\n",
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got '/'\n",
       "requests": []
     },
     "two-scope-tokens": {
@@ -838,6 +838,204 @@
       ],
       "exit_code": 2,
       "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: exactly one of --whole-bucket or --prefix=PREFIX/ is required; got 2\n",
+      "requests": []
+    },
+    "double-slash-only": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=//"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got '//'\n",
+      "requests": []
+    },
+    "further-trailing-slash": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=a//"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got 'a//'\n",
+      "requests": []
+    },
+    "leading-slash": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=/a/"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got '/a/'\n",
+      "requests": []
+    },
+    "leading-and-further-trailing-slash": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=/a//"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got '/a//'\n",
+      "requests": []
+    },
+    "empty-interior-segment": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=a//b/"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got 'a//b/'\n",
+      "requests": []
+    },
+    "dot-segment": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=a/./"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got 'a/./'\n",
+      "requests": []
+    },
+    "dotdot-segment": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=a/../"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got 'a/../'\n",
+      "requests": []
+    },
+    "control-0x01": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=a\u0001/"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got 'a\\x01/'\n",
+      "requests": []
+    },
+    "control-0x7f": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=a\u007f/"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got 'a\\x7f/'\n",
       "requests": []
     }
   }

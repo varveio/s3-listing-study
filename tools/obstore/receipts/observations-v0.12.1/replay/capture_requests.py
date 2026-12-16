@@ -105,6 +105,16 @@ REFUSED_SCOPES = {
     "empty-prefix": ("--prefix=",),
     "prefix-of-only-a-slash": ("--prefix=/",),
     "two-scope-tokens": ("--whole-bucket", "--prefix=a/"),
+    # Remainders object_store's path parser would change, listing something else.
+    "double-slash-only": ("--prefix=//",),
+    "further-trailing-slash": ("--prefix=a//",),
+    "leading-slash": ("--prefix=/a/",),
+    "leading-and-further-trailing-slash": ("--prefix=/a//",),
+    "empty-interior-segment": ("--prefix=a//b/",),
+    "dot-segment": ("--prefix=a/./",),
+    "dotdot-segment": ("--prefix=a/../",),
+    "control-0x01": ("--prefix=a\x01/",),
+    "control-0x7f": ("--prefix=a\x7f/",),
 }
 
 
