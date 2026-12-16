@@ -435,10 +435,25 @@ def test_a_rate_for_another_region_is_refused() -> None:
 def test_the_committed_rules_files_bind_their_screen_plans() -> None:
     """A drift guard: every rules file loads against the plan bytes it transcribes."""
     paths = sorted((ROOT / "benchmark/plans/campaigns").rglob("*.rules.yaml"))
-    assert len(paths) == 5
+    assert len(paths) >= 5
     for path in paths:
         plan = path.with_name(path.name.removesuffix(".rules.yaml") + ".yaml")
         rules.load_plan_rules(plan)
+
+
+def test_every_screen_plan_has_its_rules_file() -> None:
+    """A rung or addendum of the screen cannot be classified without one, so none lands without."""
+    plans = [
+        path
+        for stage in sorted((ROOT / "benchmark/plans/campaigns").glob("*/go-screen*"))
+        for path in sorted(stage.glob("*.yaml"))
+        if not path.name.endswith(".rules.yaml")
+    ]
+    assert len(plans) >= 6
+    missing = [
+        p.relative_to(ROOT).as_posix() for p in plans if not rules.rules_path_for(p).is_file()
+    ]
+    assert missing == []
 
 
 def test_a_plan_outside_the_screen_is_refused() -> None:
