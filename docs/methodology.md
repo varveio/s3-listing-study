@@ -720,7 +720,7 @@ rules changes.
 **Screening rules, clarified for mechanical application — 2026-12-16.**
 Applying the rules above in code (`campaign.py rules`,
 [`running.md`](../benchmark/docs/running.md#screening-rule-calculators))
-showed seven places where their wording leaves a reading open. These
+showed eight places where their wording leaves a reading open. These
 sentences settle them; no threshold, ceiling or rule changes.
 
 - A provider-confirmed Spot preemption is unresolved infrastructure even if no
@@ -742,6 +742,9 @@ sentences settle them; no threshold, ceiling or rule changes.
   Where those records are unavailable, journal-to-observed-settlement cost is
   reported as an estimate with its limitations disclosed, and no exact spend
   claim is made.
+- In selection, each preference (five contract fields, then the documented
+  default width) narrows the eligible configurations only when at least one of
+  them satisfies it; a category's place is empty only when none is eligible.
 
 ### Stage 2 — focused real-S3 validation
 
