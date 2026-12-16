@@ -144,7 +144,7 @@ accepted `[SRC src/datachain/client/ranges.py:167-177 @ 8b7e923]`.
 1. **One range to start.** The listing begins with the single range `("", open)`
    `[SRC src/datachain/client/ranges.py:179-206 @ 8b7e923]`.
 2. **Folder cut after the first page.** If the first page is truncated, one
-   `ListObjectsV2` with `Delimiter="/"` starting after that page's last key names
+   listing request with `Delimiter="/"` starting after that page's last key names
    the top-level folders. If that answer fits in one page, ranges start at those
    folders (thinned to at most the range cap) and the first range ends at the first
    folder. The cut is skipped if the folder page is truncated, and splitting is
@@ -270,7 +270,7 @@ DataChain timeout in the path is the 300-second child reply timeout.
 Two separate mechanisms resolve `anon=None` (the default):
 
 1. **At the entry point.** If no backend has explicit credentials or an explicit
-   `anon`, every bucket is probed: an anonymous `HeadBucket`, then a signed one.
+   `anon`, every bucket is probed: an anonymous `HeadBucket`, then a signed one unless that answered 200 or 404.
    Only when every bucket answers the anonymous probe with 200 does the call set
    `anon=True`
    `[SRC src/datachain/lib/storage_config.py:7-84; src/datachain/client/s3.py:884-923 @ 8b7e923]`.
