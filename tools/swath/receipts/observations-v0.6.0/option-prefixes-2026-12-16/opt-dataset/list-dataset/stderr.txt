@@ -1,0 +1,2 @@
+  complete: 1 object, 11 B in 0.0s → /sink/listing (1 part, 2.39 KiB)
+  next: swath show /sink/listing · swath du --from-dataset /sink/listing

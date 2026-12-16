@@ -1,0 +1,1 @@
+  complete: 2 objects, 21 B in 0.0s → /sink/listing.tsv.zst (227 B)

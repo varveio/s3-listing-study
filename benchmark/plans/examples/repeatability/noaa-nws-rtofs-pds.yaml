@@ -36,3 +36,5 @@ tools:
     cases: [{purpose: canary}]
   s7cmd:
     cases: [{purpose: canary}]
+  swath:
+    cases: [{purpose: canary}]

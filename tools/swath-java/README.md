@@ -13,8 +13,8 @@
 > carry. It is registered with no harness roster and will not be run again.
 > Reproduce or re-export those rows at the release tag
 > `release/2026-09-scale-diagnostics`, where this capsule is still
-> `tools/swath/`. The current Swath capsule, for the Go implementation, is in
-> preparation at v0.6.0 and takes `tools/swath/`; the
+> `tools/swath/`. The current Swath capsule, for the Go implementation at
+> v0.6.0, is [`tools/swath/`](../swath/README.md); the
 > [tool catalog](../README.md) says where it stands.
 
 [Swath](https://github.com/varveio/swath) lists an S3 bucket and emits the

@@ -19,7 +19,7 @@ bucket: noaa-ghcn-pds
 region: us-east-1
 
 # The role a case signs with, used only by the subjects that cannot list without
-# one. Four of the ten have no unsigned request path; the rest list
+# one. Four of the eleven have no unsigned request path; the rest list
 # anonymously, because signing adds a signature to every one of ~1,000 requests
 # and that is a different measurement. Each capsule declares which it can issue,
 # so the split is a fact about the tools rather than a choice restated here.
@@ -68,3 +68,4 @@ tools:
   s3kor:
   s3p:
   ps3:
+  swath:

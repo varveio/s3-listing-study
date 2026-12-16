@@ -130,6 +130,7 @@ def record(
     state: str = "SUCCEEDED",
     produced_by: str | None = None,
     replay: str | None = None,
+    tool_slice: str = "a" * 64,
 ) -> ledger.Attempt:
     case_id = f"{tool}.{digest}"
     config = json.dumps({"mode": mode}, sort_keys=True, separators=(",", ":"))
@@ -158,7 +159,7 @@ def record(
                 config=config,
                 input_artifact_sha256=None,
                 produced_by=produced_by,
-                tool_slice_sha256="a" * 64,
+                tool_slice_sha256=tool_slice,
                 platform_sha256="b" * 64,
                 image_uri="registry/toolbox@sha256:" + "c" * 64,
                 image_set_sha256="d" * 64,

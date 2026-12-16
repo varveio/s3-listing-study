@@ -123,7 +123,7 @@ Our tool set is an unusually good natural experiment:
 | Language | Tools |
 | --- | --- |
 | Python | aws-cli, s4cmd |
-| Go | s5cmd, rclone, mc, s3kor |
+| Go | s5cmd, rclone, mc, s3kor, Swath (from v0.6.0) |
 | Rust | s3ls-rs, s3-fast-list |
 | Node | S3P |
 | Java | Swath (through 0.3.2; since rewritten in Go) |

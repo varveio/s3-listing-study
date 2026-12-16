@@ -49,6 +49,7 @@ TOOLS = (
     "s4cmd",
     "s5cmd",
     "s7cmd",
+    "swath",
 )
 BUCKET = "bucket-x"
 REGION = "region-y"
@@ -373,6 +374,31 @@ def _s7cmd(mode: str, prefix: str) -> tuple[str, ...]:
     }[mode]
 
 
+def _swath(mode: str, prefix: str) -> tuple[str, ...]:
+    uri = f"s3://{BUCKET}" + (f"/{prefix}" if prefix else "")
+    output = {
+        "list-tsv": ("--format", "tsv", "-o", "-"),
+        "list-tsv-zst": ("-o", f"{SINK}/listing.tsv.zst"),
+        "list-dataset": ("-o", f"{SINK}/listing"),
+    }[mode]
+    return (
+        "list",
+        uri,
+        *output,
+        "--s3-region",
+        REGION,
+        "--anonymous",
+        # No row states one here, so the capsule renders Swath's own declared 64.
+        "--workers",
+        "64",
+        "--report",
+        f"{SINK}/swath-report.json",
+        "--no-progress",
+        "--color",
+        "never",
+    )
+
+
 EXPECTED: dict[str, Callable[[str, str], tuple[str, ...]]] = {
     "aws-cli": _aws,
     "minio-mc": _minio,
@@ -384,6 +410,7 @@ EXPECTED: dict[str, Callable[[str, str], tuple[str, ...]]] = {
     "s4cmd": _s4cmd,
     "s5cmd": _s5cmd,
     "s7cmd": _s7cmd,
+    "swath": _swath,
 }
 FIXED_PREFIXES = {
     "aws-cli": ("/usr/local/bin/aws",),
@@ -396,6 +423,7 @@ FIXED_PREFIXES = {
     "s4cmd": ("/usr/local/bin/s4cmd",),
     "s5cmd": ("/s5cmd",),
     "s7cmd": ("/usr/local/bin/s7cmd",),
+    "swath": ("/opt/swath/swath",),
 }
 EXPECTED_MODES = {
     "aws-cli": {
@@ -458,6 +486,7 @@ EXPECTED_MODES = {
         "shallow-tsv",
         "bucket-list",
     },
+    "swath": {"list-tsv", "list-tsv-zst", "list-dataset"},
 }
 
 
@@ -574,6 +603,7 @@ def test_an_empty_endpoint_is_byte_identical_for_every_capsule_mode(tool: str) -
             ("--target-endpoint-url", ENDPOINT, "--target-force-path-style"),
             {},
         ),
+        ("swath", "list-tsv", "p/", ("--endpoint-url", ENDPOINT), {"TMPDIR": SINK}),
     ],
 )
 def test_compatible_capsules_render_the_receipted_endpoint_mechanism(
@@ -1265,3 +1295,35 @@ def test_capsule_metadata_has_exact_current_contract_and_no_legacy_parent_identi
 def test_registered_selection_rejects_invalid_slugs(slug: str) -> None:
     with pytest.raises(BuildSelectionError, match="invalid tool slug"):
         load_registered_selection(ROOT, slug)
+
+
+def test_swath_asks_every_mode_for_its_run_report_and_spills_in_the_sink() -> None:
+    """A text stream proves nothing about its own completeness: every mode must
+    leave the run report the normalizer checks, at the sink root and never
+    inside the dataset, and every mode spills on the sink's filesystem."""
+    adapter = load_command_adapter(adapter_path("swath"))
+    for mode in sorted(EXPECTED_MODES["swath"]):
+        request = CommandRequest(mode, BUCKET, REGION, tool="swath", sink_dir=SINK + "/")
+        argv = adapter.compile(request)
+        assert argv.count("--report") == 1
+        assert argv[argv.index("--report") + 1] == f"{SINK}/swath-report.json"
+        assert adapter.build_env(request) == {"TMPDIR": SINK}
+        with pytest.raises(CommandAdapterError, match="sink directory"):
+            adapter.compile(CommandRequest(mode, BUCKET, REGION, tool="swath"))
+
+
+def test_swath_declares_one_engine_with_three_sinks() -> None:
+    adapter = load_command_adapter(adapter_path("swath"))
+    channels = {mode: manifest.product_channel for mode, manifest in adapter.modes.items()}
+    assert channels == {"list-tsv": "stdout", "list-tsv-zst": "file", "list-dataset": "dataset"}
+    assert adapter.modes["list-dataset"].product == "parquet-sorted"
+    assert not adapter.modes["list-tsv-zst"].compresses_product
+    assert adapter.modes["list-tsv"].compresses_product
+    for manifest in adapter.modes.values():
+        assert manifest.fields == ("key", "size", "etag", "mtime", "storage_class")
+        assert manifest.axes["concurrency"] == Ceiling(64, "source@4428c7ce")
+        assert "heap_percent" not in manifest.axes
+    signed = adapter.compile(
+        CommandRequest("list-tsv", BUCKET, REGION, tool="swath", signed=True, sink_dir=SINK)
+    )
+    assert "--anonymous" not in signed

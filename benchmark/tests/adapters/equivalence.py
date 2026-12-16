@@ -84,6 +84,8 @@ EXPECTED_PAYLOADS = {
     "s4cmd": 1,
     "s5cmd": 14,
     "s7cmd": 13,
+    # Observations only (receipts/observations-v0.6.0), no replayable run.meta.
+    "swath": 0,
 }
 
 

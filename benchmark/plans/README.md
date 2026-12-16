@@ -79,7 +79,7 @@ A **row** — one entry in a tool's `cases` — states what one case *is*: `mode
 
 A **layer** — `defaults`, or a tool's own body — states what every case under it
 *inherits*: `signed` and the allocation again, plus the schedule (`reps`,
-`timeout_s`). Never `mode`: ten active tools have ten mode vocabularies, so
+`timeout_s`). Never `mode`: eleven registered tools have eleven mode vocabularies, so
 nothing above a row has a mode to state. A tool body is therefore `defaults`
 plus `cases`.
 
@@ -157,10 +157,16 @@ and whether the phase was truncated in `replay_evidence.warmup`.
 The latency treatment is a **measurement, not a preference**. A fixed model
 adds the fixture's measured per-request latency profile; `none` measures the
 subject and replay server without that delay. They impose different demand on
-the server and therefore have different case identities. A swath run report
-carries a `probe_latency` block whose call classes are exactly the replay
-server's shape classifier, so when fixed injection is intended, read the honest
-profile from the fixture rather than picking one. Note the direction the dial
+the server and therefore have different case identities. The fixture's
+profile comes from the report of the Swath run that captured it:
+`fixture_bundle` reads that report's `probe_latency` block, whose call classes
+are exactly the replay server's shape classifier. That block is a field of the
+Java implementation's report (`_swath_summary.json`, which the 2026-09
+captures wrote); the Go implementation's run report at v0.6.0 does not carry it
+([upstream's CLI inventory](https://github.com/varveio/swath/blob/v0.6.0/docs/internals/cli-inventory.md)),
+so a fixture captured with the Go build has no profile for `fixture_bundle` to
+read. When fixed injection is intended, read the honest profile from the
+fixture rather than picking one. Note the direction the dial
 moves: demand on the server scales inversely with the profile, so a profile
 chosen because the server can meet it is a profile that hides an undersized
 server. No other scalar or incomplete fixed mapping is accepted.
@@ -349,7 +355,7 @@ refused duplicate.
 ### Signing is the capsule's fact, not the plan's preference
 
 Whether a request is signed says nothing about whether the bucket is private —
-every target here is public. It is a fact about the subject: four of the ten
+every target here is public. It is a fact about the subject: four of the eleven
 registered tools have no unsigned request path, and one (minio-mc) resolves credentials
 from a static alias and cannot carry a per-request one. So each capsule declares
 what it can issue, and the plan does not get to overrule it:
@@ -375,9 +381,11 @@ is refused.
 
 The `swath` examples below use the retired Java capsule's mode names and
 illustrate plan syntax only. That capsule is the record at
-[`tools/swath-java/`](../../tools/swath-java/README.md), not a registered
-subject, so they will not resolve as written; the plans that ran it are bound
-to the `2026-09-scale-diagnostics` release and are reproduced at its tag.
+[`tools/swath-java/`](../../tools/swath-java/README.md); the registered `swath`
+is the Go implementation at [`tools/swath/`](../../tools/swath/README.md),
+whose modes are `list-tsv`, `list-tsv-zst` and `list-dataset`, so the examples
+will not resolve as written. The plans that ran the Java capsule are bound to
+the `2026-09-scale-diagnostics` release and are reproduced at its tag.
 
 Each entry in `cases` is either one literal row or an explicit `product`
 generator. Entries form an ordered union and each generator expands in place.
@@ -485,7 +493,7 @@ How much of that a managed runtime may use as heap is set once, in
 [`tools.yaml`](tools.yaml) beside the policies it configures — **not** in a
 plan. Only s3p's V8 is told today (the retired Java Swath's JVM was the other);
 the Go, Rust and Python tools have no such ceiling, so a per-bucket setting
-would be a knob nine cases in ten ignore and every plan restates. It matters at all because both runtimes default
+would be a knob ten cases in eleven ignore and every plan restates. It matters at all because both runtimes default
 to a *fraction* of the memory they can see, so leaving them alone would make the
 runtime own heuristic the independent variable rather than the memory the case
 asked for.
@@ -532,11 +540,11 @@ gs://<results-bucket>/<suite>/<target-bucket>/<tool>.<hash>.s<attempt>/
 ```
 
 **The product is a file the mode declares, and stdout is a log.** Nine of the
-ten registered subjects only print, so the worker lands fd 1 in the declared
+eleven registered subjects only print, so the worker lands fd 1 in the declared
 file and there is no separate stdout capture at all — those bytes *are* the
-product. The one with an output flag of its own (`s3-fast-list`; the retired
-Java Swath was the other) is pointed at the same path by its capsule, and its
-stdout uploads beside it as the log it is. `result.json` records which channel applied, so no reader infers it
+product. The two with an output flag of their own (`s3-fast-list`, and `swath`
+in its file and dataset modes; its `list-tsv` mode prints) are pointed at the
+same path by their capsule, and their stdout uploads beside it as the log it is. `result.json` records which channel applied, so no reader infers it
 from which files happen to be there —
 [`../docs/model.md`](../docs/model.md) § *What an attempt publishes* has the
 block, and [`../docs/capsule-contract.md`](../docs/capsule-contract.md)

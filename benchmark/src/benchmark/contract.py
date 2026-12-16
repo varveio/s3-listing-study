@@ -64,6 +64,7 @@ TOOLBOX_TOOLS = frozenset(
         "s3p",
         "s5cmd",
         "s7cmd",
+        "swath",
     }
 )
 

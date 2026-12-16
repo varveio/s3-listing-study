@@ -98,6 +98,13 @@ ADD --checksum=sha256:52800cd67a511d1b80873b8d736e122c17f6ba40b907875e5d0cf8195a
 RUN tar xzf /tmp/s7cmd.tar.gz -C /tmp \
     && install -m 0755 /tmp/s7cmd /usr/local/bin/s7cmd
 
+FROM runtime_base AS swath_install
+ADD --checksum=sha256:6d824dc1a9d590191d50138a5f1b0accc90fca0311a70a4410dc3a68b30649f1 \
+    https://github.com/varveio/swath/releases/download/v0.6.0/swath_linux_amd64.tar.gz /tmp/swath.tar.gz
+RUN mkdir -p /tmp/swath \
+    && tar xzf /tmp/swath.tar.gz -C /tmp/swath swath \
+    && install -D -m 0755 /tmp/swath/swath /opt/swath/swath
+
 # Only subject runtime binaries and closures cross into the final toolbox.
 FROM runtime_base AS toolbox
 COPY --from=aws_cli_install /opt/aws-cli/ /opt/aws-cli/
@@ -113,6 +120,7 @@ COPY --from=s3p_install /usr/local/bin/node /usr/local/bin/node
 COPY --from=s3p_install /build/node_modules/ /opt/s3p/node_modules/
 COPY --from=s5cmd_install /s5cmd /s5cmd
 COPY --from=s7cmd_install /usr/local/bin/s7cmd /usr/local/bin/s7cmd
+COPY --from=swath_install /opt/swath/swath /opt/swath/swath
 # Per-tool work stays in its own instruction so a `# slice:` marker can attribute
 # it; an unmarked line is platform, which over-invalidates rather than hides.
 # slice: aws-cli

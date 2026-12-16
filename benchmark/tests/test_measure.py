@@ -4,6 +4,7 @@ import gzip
 import hashlib
 import json
 import os
+import shutil
 import signal
 import sys
 import tomllib
@@ -195,42 +196,28 @@ def test_normalize_to_path_always_forwards_the_config_blob() -> None:
 def test_native_parquet_count_and_normalize_are_file_backed(tmp_path: Path) -> None:
     """The worker's dataset-sink path, driven through a real Parquet dataset adapter.
 
-    No registered capsule declares a dataset-sink mode while Swath is between
-    implementations, so this drives the retired Java capsule's byte-identical
-    adapter: it exercises the harness's file-backed count and normalize path,
-    not that subject. Repoint it at a registered dataset-sink capsule when one
-    lands.
+    Swath's ``list-dataset`` mode, on the sink its v0.6.0 binary actually wrote
+    (the capsule's preserved observation): the count and the normalization run
+    one pipeline over the manifest, the parts and the run report beside the
+    dataset.
     """
-    import duckdb
-
-    native = tmp_path / "native/listing"
-    (native / "data").mkdir(parents=True)
-    (native / "_SUCCESS").write_text("")
-    con = duckdb.connect()
-    con.execute(
-        'COPY (SELECT \'key\'::BLOB AS "key", 3::BIGINT AS "size", \'etag\' AS "etag", '
-        "TIMESTAMPTZ '2026-01-01T00:00:00Z' last_modified, "
-        "'STANDARD' AS storage_class, 'OBJECT' AS row_type) TO ? (FORMAT PARQUET)",
-        [str(native / "data/part.parquet")],
-    )
-    con.close()
-    adapter = ROOT / "tools/swath-java/adapter"
+    observed = ROOT / "tools/swath/receipts/observations-v0.6.0/adapter-modes/list-dataset/native"
+    native = tmp_path / "native"
+    shutil.copytree(observed, native)
+    adapter = ROOT / "tools/swath/adapter"
     stdout = tmp_path / "stdout.log"
     stdout.write_bytes(b"")
-    assert (
-        adapters.count_rows(adapter, "swath", "recursive-parquet", "", stdout, tmp_path / "native")
-        == 1
-    )
+    assert adapters.count_rows(adapter, "swath", "list-dataset", "", stdout, native) == 318
     normalized = tmp_path / "normalized.tsv"
     adapters.normalize_to_path(
         adapter,
         "swath",
-        "recursive-parquet",
+        "list-dataset",
         "",
         normalized,
-        dataset=tmp_path / "native",
+        dataset=native / "listing",
     )
-    assert normalized.read_bytes().startswith(b"key\t3\tetag\t")
+    assert normalized.read_bytes() == (observed.parent.parent / "normalized.txt").read_bytes()
 
 
 def test_timeout_kills_process_group_and_records_cgroup_oom(tmp_path: Path) -> None:

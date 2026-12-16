@@ -1,0 +1,2 @@
+swath: warning: no key starts with "nothing-here/"
+  complete: 0 objects, 0 B in 0.0s → /sink/listing.tsv.zst (93 B)
