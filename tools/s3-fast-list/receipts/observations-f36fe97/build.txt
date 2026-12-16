@@ -1,0 +1,32 @@
+OBSERVATION, NOT A RUN RECEIPT.
+Local build of the s3-fast-list builder stage at upstream f36fe97, 2026-12-16,
+on the study maintainer's amd64 Linux development VM (4 vCPU, docker 29.7.2,
+buildx v0.36.1). Only the toolbox's s3_fast_list_build stage was built; the
+final toolbox stage was not built and nothing was pushed.
+
+command (repository root, with this branch's recipe):
+  DOCKER_BUILDKIT=1 docker build --progress=plain --target s3_fast_list_build \
+    -f benchmark/build/Dockerfile -t s3-fast-list-build:f36fe97 .
+exit: 0
+image: s3-fast-list-build:f36fe97
+  manifest list sha256:b0de44c9a67f0aa38158f108e459aaf871191e3b5671099fce2e6f605cdf7db5 (amd64/linux)
+
+Stage steps, verbatim from the build log:
+#5 [s3_fast_list_build 1/6] FROM docker.io/library/rust@sha256:cf9dd0ec73e75f827fe59123fff9dc65af1a1c8363c3c31ee8d7f8ad0b6a5fb2
+#6 [s3_fast_list_build 2/6] WORKDIR /usr/src/app
+#8 [s3_fast_list_build 3/6] ADD --checksum=sha256:b7f02c41fdc579b9d2ea7f312a7a8a72491f364acb950606833712a6fa799cc2     https://github.com/aws-samples/s3-fast-list/archive/f36fe97194cfb3cdf9a108ec237679ef257fcaa3.tar.gz /tmp/source.tar.gz
+#10 [s3_fast_list_build 4/6] RUN tar xzf /tmp/source.tar.gz --strip-components=1
+#11 [s3_fast_list_build 5/6] COPY tools/s3-fast-list/build/Cargo.lock ./Cargo.lock
+#12 [s3_fast_list_build 6/6] RUN --mount=type=cache,target=/usr/local/cargo/registry     --mount=type=cache,target=/usr/local/cargo/git     cargo build --release --locked
+
+Build log tail, verbatim:
+#12 513.4    Compiling ks-tool v1.2.0 (/usr/src/app/ks-tool)
+#12 537.6    Compiling s3-fast-list v1.1.0 (/usr/src/app/s3-fast-list)
+#12 551.1     Finished `release` profile [optimized] target(s) in 9m 10s
+#12 DONE 558.4s
+#13 exporting manifest list sha256:b0de44c9a67f0aa38158f108e459aaf871191e3b5671099fce2e6f605cdf7db5 0.0s done
+#13 naming to docker.io/library/s3-fast-list-build:f36fe97 done
+
+The committed tools/s3-fast-list/build/Cargo.lock resolved the f36fe97 tree
+under --locked without change: upstream still commits no lockfile, so the
+recipe's lockfile remains the only thing that fixes the dependency set.
