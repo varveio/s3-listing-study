@@ -1,9 +1,8 @@
 # obstore listing: source research and onboarding proposal
 
-First read 2026-10-15 at obstore 0.12.0; re-derived against **0.12.1** on
-2026-12-16 with every anchor re-checked at the new commits. This is **not a run
-record**. No subject execution, Docker build, harness integration or cloud run
-was performed. All behavioral descriptions below are source contracts or
+Source research at obstore **0.12.1**, with every anchor checked at the cited
+commits on 2026-12-16. This is **not a run record**. No subject execution,
+Docker build, harness integration or cloud run was performed. All behavioral descriptions below are source contracts or
 upstream reports; study observations of runtime behavior remain unverified.
 The one local action beyond reading was installing the published 0.12.1 wheel
 into a scratch virtual environment to read its signatures and embedded
@@ -91,12 +90,6 @@ has adopted it neither in 0.12.1 nor on main; its upstream-tracking issue
 [#823](https://github.com/developmentseed/obstore/issues/823) still records
 0.14.2 as the latest release. [What a bump would change](#what-object_store-0143-would-change)
 is listed separately below.
-
-**History of this entry.** The October entry pinned `py-v0.12.0`
-(`bbf158a79dca6ee61f78b8f0d218dbda591bfe40`), a tag that had moved once on
-release day from `abe772d` by a workflow-only commit
-([#800](https://github.com/developmentseed/obstore/pull/800)). This refresh
-supersedes that pin; nothing below depends on either 0.12.0 commit.
 
 Obstore is in scope as a potential current-object S3 metadata lister. It also
 supports other backends; this proposal does not expand the study to them.
