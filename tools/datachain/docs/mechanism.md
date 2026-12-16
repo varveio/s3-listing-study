@@ -29,9 +29,10 @@ without persistence, `read_storage` with persistence, and the latter in its
 table that names other listing tools (claim `upstream-runs-both-paths`).
 
 A URI that names one existing object, without a trailing `/`, is not listed
-at all (claim `single-object-bypass`). Braces, `*`, `?` and `[` make a URI a
-pattern, and a leading `/` is stripped from listing prefixes (claim
-`uri-patterns`).
+at all (claim `single-object-bypass`). A brace group that holds a comma or a
+letter or number range is expanded, and `*`, `?` or `[` in a segment make it a
+pattern; other braces and a lone `]` stay literal. A leading `/` is stripped
+from listing prefixes (claim `uri-patterns`).
 
 The CLI is not the subject: `datachain ls` and `datachain find` print names,
 sizes and types but no ETags, and list with `versions=True` (claim
@@ -41,12 +42,15 @@ snapshot as `read_storage`, also with `versions=True` (claim
 
 ## Which list API
 
-With `versions=False` the filesystem is not version-aware and every listing
-request is `ListObjectsV2`, with no versioning probe (claim
-`versions-false-listobjectsv2`). With the default `versions=True`, a fresh
-listing first sends `GetBucketVersioning` and continues only if that succeeds
-or fails as `AccessDenied` or `NotImplemented`; any other error ends the
-listing (claim `default-versions-probe`). The Go replay server answers that
+With `versions=False` the filesystem is not version-aware: every listing
+request is `ListObjectsV2`, with no versioning probe and no version
+enumeration, rows carry no version id, and the same key-range engine lists
+(claim `versions-false-listobjectsv2`). With the default `versions=True`, a
+fresh listing of an ordinary S3 bucket first sends `GetBucketVersioning` and
+continues only if that succeeds or fails as `AccessDenied` or
+`NotImplemented`; any other error ends the listing. A bucket whose name ends
+`--x-s3` and an R2 endpoint skip the probe (claim `default-versions-probe`).
+The Go replay server, the one endpoint where this was tried, answers that
 request 400 `InvalidArgument`, and in a local observation the listing raised
 after that one request.
 
@@ -108,8 +112,9 @@ Three limits apply (claims `max-ranges`, `child-process-maximum`,
   when none is available, one fails, or one does not answer within
   `DATACHAIN_LISTING_REPLY_TIMEOUT` (300 s) plus one second (claim
   `child-reply-timeout`).
-- **HTTP connections.** `max_pool_connections` defaults to 64 per client
-  (claim `max-pool-connections`).
+- **HTTP connections.** Each client's `max_pool_connections` is 64 unless the
+  client configuration names another value. It is connection-pool capacity,
+  separate from the range-worker ceiling above (claim `max-pool-connections`).
 
 None of these is a user-facing width: upstream documents no number to set, only
 the on/off switch. What a run achieves within them is data-dependent and was
@@ -120,17 +125,24 @@ smaller none.
 
 ## Checks on what the server returns
 
-The engine keeps only rows inside each range; checks each range boundary from
-both sides and probes the server when the two sides disagree; turns splitting
-off, or raises once it has split, when keys come back out of order; and raises
-on a page that returns the continuation token it was given (claim
-`guards-detect-symptoms`). Each detects a symptom; none certifies that a
-listing is complete.
+The engine keeps a row only for a valid key inside its range. A range
+boundary is checked once both neighbouring ranges have reported on it: it is
+accepted when the upper range's first key is non-empty and sorts at or before
+the lower range's first key past the boundary; otherwise the engine probes the
+server and raises only if a key the lower range saw is still there and the
+upper range missed it. A boundary one side never reports is never checked. A
+page whose first key sorts before its range's start turns splitting off and
+skips the rest of the order test for that page; any other page out of order
+turns splitting off, or raises once the listing has split. A page that returns
+the continuation token it was given raises (claim `guards-detect-symptoms`).
+Each detects a symptom under these conditions; none certifies that a listing
+is complete.
 
 S3 cannot stop a request at a range's upper key, so a bounded range's last
 page can run into the next range; those keys make no rows there (claim
-`over-read`). Locally every range-on run drew more objects from the server than
-it emitted rows; every range-off run drew exactly one per row.
+`over-read`). On the generated replay fixtures every range-on run drew more
+objects from the server than it emitted rows, and every range-off run drew
+exactly one per row; what other key layouts do was not observed.
 
 ## Retries and timeouts
 
@@ -145,8 +157,8 @@ and each child's, has its own rate limiter (claim
 
 ## Output
 
-A row carries the key, size, ETag with its quotes stripped and the
-last-modified time; with `versions=False` its version is empty and it is
+A row carries the key, size, ETag with its quotes stripped (an empty string
+when the listing entry carries none) and the last-modified time; with `versions=False` its version is empty and it is
 current (claim `row-fields`). The storage class is not kept, so DataChain can
 supply four of the study's five fields (claim `storage-class-not-kept`).
 
@@ -154,13 +166,16 @@ supply four of the study's five fields (claim `storage-class-not-kept`).
 an interior `//` is kept (claim `drops-slash-keys`). Upstream's code comment
 calls the first kind folder markers; an object whose key ends in `/` and holds
 bytes is dropped the same way. Locally both modes dropped exactly five such
-keys, two of them non-empty, and printed nothing about them.
+keys, four of them holding bytes (two of those four end in `/`), and printed
+nothing about them.
 
 `list_storage` hands pages to the caller through a queue of at most 32 pages
 (claim `delivery-queue`). `read_storage` writes the listing into a SQLite
 catalog under `DATACHAIN_DIR`: a dataset named `lst__current__` plus the
-listing URI, whose table holds one row per object with times as naive UTC text
-(claim `snapshot-layout`). `DATACHAIN_DIR` is the catalog's root; unset,
+listing URI in DataChain's table-safe encoding (each character outside letters,
+digits, `_`, `/`, `:` and `-` as a hex escape, so `s3://my.bucket/a.b/` becomes
+`s3://my_x2ebucket/a_x2eb/`), whose table holds one row per object with times
+as naive UTC text (claim `snapshot-layout`). `DATACHAIN_DIR` is the catalog's root; unset,
 DataChain uses or reuses a `.datachain` directory found from the working
 directory (claim `datachain-dir`). Telemetry is off when
 `DATACHAIN_NO_ANALYTICS` is non-empty (claim `telemetry-switch`).

@@ -74,16 +74,18 @@ Every argv is `/opt/datachain/bin/datachain-list <mode> s3://<bucket>/<prefix>
 
 - **Dropped keys.** Every whole-bucket run's keys equal the 321 populated keys
   less exactly five: `marker/` (0 bytes), `nonempty-marker/` (27 bytes),
-  `nested/dir/` (7 bytes), `/leading-slash` and `//two-leading-slashes`
-  (`summary.json` `dropped_by_rule`). `double//slash//key` and
+  `nested/dir/` (7 bytes), `/leading-slash` (4 bytes) and `//two-leading-slashes` (5 bytes)
+  (`summary.json` `dropped_by_rule`; sizes in `keys.jsonl`): four of the five
+  hold bytes, two of those four being objects whose keys end in `/`.
+  `double//slash//key` and
   `nested/dir/child.txt` are kept. Every other awkward key came back with the
   bytes it was written with. Nothing on stderr mentions the dropped keys; stderr
   holds DataChain's progress bar only.
-- **Agreement.** The five whole-bucket runs, both modes, both settings, signed
-  and unsigned, produced byte-identical normalised output (SHA-256
-  `605ea5b90896fac97577c592101cf06bad694303f8798834be05b88a60e66206`) in
+- **Agreement.** The five whole-bucket runs (both modes unsigned with
+  `range_listing` on and off, and the range-on stream signed) produced byte-identical normalised output (SHA-256
+  `e9e213d35191f58a8f19904b4ebe540f65feee06afd7e5e5f52ae11cd17cf4dd`) in
   ascending key-byte order; the two prefix runs agree with each other
-  (`28f541b6…`) and hold the 30 keys under `data/d01/`. Agreement is not
+  (`272cadd4…`) and hold the 30 keys under `data/d01/`. Agreement is not
   completeness: both modes read one engine.
 - **Fields.** Every row carries size, ETag (the multipart one with its `-2`)
   and mtime; storage class is never present, as the mode manifests declare.
@@ -107,6 +109,7 @@ Every argv is `/opt/datachain/bin/datachain-list <mode> s3://<bucket>/<prefix>
 LocalStack is not AWS S3. 321 keys are below every point at which DataChain's
 range engine splits or starts child processes (the replay observation,
 [`../replay/observation.md`](../replay/observation.md), covers those). Signing
-was exercised against an emulator that accepts any credential. Nothing here
+was exercised only for the range-on stream mode, against an emulator that
+accepts any credential; the snapshot mode ran unsigned only. Nothing here
 exercises throttling, faults, a memory-limited container, scale, or real-S3
 behaviour.

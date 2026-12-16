@@ -3,8 +3,8 @@
 [OBS local replay run] A preserved observation, not a run receipt and not a
 benchmark. It shows which requests DataChain 0.63.4 sends, through this
 entry's adapter, to the instrument its screen cells will meet: the pinned Go
-`swath-replay` 0.6.0 image, started with the argv the harness renders for those
-cells. The fixtures are small generated ones, not FourCast. Wall times in
+`swath-replay` 0.6.0 image, started with the argv the harness renders for the
+first of those cells. The fixtures are small generated ones, not FourCast. Wall times in
 `summary.json` are container times on a shared 4-CPU host and are not
 measurements.
 
@@ -16,9 +16,9 @@ Date (UTC): 2026-12-16.
 | --- | --- |
 | Subject image | `s3study-datachain-0.63.4-install:local`, image ID `sha256:f9af204c95684652e7cbec2fef190ac960d9a45e8331695584767abbdc178580` ([`../build/observation.md`](../build/observation.md)) |
 | Server image | `ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d`, the allow-listed digest in `benchmark/src/benchmark/replay.py` |
-| Server argv and environment | as `gcp_batch.render_batch_job` renders them for the first cell of `benchmark/plans/campaigns/fourcast-replay/go-screen-datachain/` (with the test suite's placeholder image set): `serve --fixture /fixtures/source --bucket noaa-nws-fourcastnetgfs-pds --host 127.0.0.1 --port 19090 --metrics-port 19192 --serving-mode sorted --parquet-connections 64 --max-concurrent-requests 4096 --prefetch-window-rows 12500 --prefetch-max-windows 192 --list-index=true --inject-latency worker_page=85ms,pivot_probe=35ms,structure_probe=37ms --latency-scale 1.0`, `GOMAXPROCS=4`, `GOMEMLIMIT=3221225472` (`summary.json`) |
-| Server container, local | `--network host --cpuset-cpus 2-3 --memory 4g`, the fixture mounted read-only at `/fixtures/source`. The rendered options pin the 8-vCPU box's CPUs, which this 4-CPU host does not have; nothing else differs |
-| Subject container | `--network host --cpuset-cpus 0-1` (DataChain sees 2 usable CPUs, as the screen's 2-vCPU subject would), `--user 10001:10001`, the worker's subject environment and the capsule's; one run with `--cpuset-cpus 0` |
+| Server argv and environment | as `gcp_batch.render_batch_job` renders them for the first cell of `benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-datachain/` (with the test suite's placeholder image set): `serve --fixture /fixtures/source --bucket noaa-nws-fourcastnetgfs-pds --host 127.0.0.1 --port 19090 --metrics-port 19192 --serving-mode sorted --parquet-connections 64 --max-concurrent-requests 4096 --prefetch-window-rows 12500 --prefetch-max-windows 192 --list-index=true --inject-latency worker_page=85ms,pivot_probe=35ms,structure_probe=37ms --latency-scale 1.0`, `GOMAXPROCS=4`, `GOMEMLIMIT=3221225472` (`summary.json`) |
+| Server container, local | `--network host --cpuset-cpus 2-3 --memory 4g`, the fixture mounted read-only at `/fixtures/source`. The rendered options (`summary.json` `server_rendered_options`) pin the 8-vCPU box's CPUs `0-1,4-5`, which this 4-CPU host does not have, and set `--memory-swap=4g`, which the local run did not; the argv and environment are the rendered ones. The serial cohort's cells render different server allocation values (one vCPU), which were not run |
+| Subject container | `--network host --cpuset-cpus 0-1` (DataChain sees 2 usable CPUs, as the screen's 2-vCPU subject would) and no memory limit, `--user 10001:10001`, the worker's subject environment and the capsule's; the exception is `folders/list-storage-tsv-one-cpu`, run with `--cpuset-cpus 0` |
 | Fixtures | SeekParquet datasets made by `swath-replay sort-fixture` (same image) from the captures [`make_fixtures.py`](make_fixtures.py) writes: `folders` (25,000 keys, 500 in each of 50 top-level folders), `flat` (25,000 keys under one folder), `flat-large` (1,000,000 keys under one folder). Manifest digests and parts are in `summary.json` |
 
 ## What ran
@@ -74,17 +74,24 @@ recorded.)
   does not serve is answered 4xx, as the versioning probe below was, so none
   was sent under the adapter's invocation (`versions=False`, explicit `anon`,
   the endpoint with path-style addressing). The meters are totals: they do not
-  show individual requests, and nothing here was retried or failed to retry.
+  show individual requests, and cannot tell a retried request, or a page the
+  parent refetched after a child failed to return it, from a first request.
+  Retries were not individually observed.
 - **`range_listing` off is one chain.** Worker pages only, one per 1,000 keys
   (25 and 1,000), no structure or pivot request, one Python process.
 - **`range_listing` on: the folder cut.** Exactly one structure probe per run,
   the one `Delimiter=/` request after the first page. On `folders` the first
   page ends inside `f01/`, so the folders past it are `f02/` to `f49/`; by the
-  engine's rule (with a pool, up to 64 ranges) each starts a range, and 50
-  pages, one each plus two for the initial range, is what the server counted.
-  No child process started: no range read past one page, so no page reached
-  the split step. With one usable CPU there is no pool and at most 16 ranges,
-  so the rule keeps every third folder, and that run drew 35 pages.
+  engine's rule (with a pool, up to 64 ranges) each starts a range. The 50
+  worker pages the server counted equal two for the initial range (its first
+  page and the one after the cut) and one for each of the 48 seeded ranges;
+  the meters do not show which request belonged to which range, so that
+  breakdown is inferred. No child process was seen in the samples; one that
+  lived less than 0.2 s could go unseen. By the source, a child starts only
+  when a page reaches the split step after 10,000 rows, and a seeded range
+  that ends in its first page never reaches it (inferred). With one usable CPU
+  there is no pool and at most 16 ranges, so the rule keeps every third
+  folder, and that run drew 35 pages.
 - **`range_listing` on: midpoint splitting.** On `flat` and `flat-large` the cut
   found no folder past the first page, and the runs split by midpoint keys:
   more worker pages than keys / 1,000, and two child Python processes appeared.
@@ -98,21 +105,24 @@ recorded.)
   where and how often ranges split depends on the order in which pages arrive
   (inferred from the engine's split step), so these counts are not fixed
   properties of a fixture.
-- **Over-read.** Every range-on run drew more objects than it emitted rows
+- **Over-read.** On these generated fixtures every range-on run drew more
+  objects than it emitted rows
   (49,500 for 25,000 on `folders`; 1,553,002 and 1,522,002 for 1,000,000 on `flat-large`):
-  a bounded range's last page runs past its upper key, and those keys belong to
-  the next range. Range-off runs drew exactly one object per row.
+  a bounded range's last page can run past its upper key, and those keys
+  belong to the next range. Range-off runs drew exactly one object per row.
+  Other key layouts were not tried.
 - **Splitting engaged locally.** Key-range splitting, by the folder cut and by
-  midpoint splits, engaged on every 25,000-key fixture; child processes started
-  on single-folder fixtures of 25,000 and 1,000,000 keys, and pivot-probe
+  midpoint splits, engaged on every 25,000-key fixture; child processes were
+  seen on single-folder fixtures of 25,000 and 1,000,000 keys, and pivot-probe
   requests were counted only on the latter. How FourCast, 4,081,170 keys in 670 top-level prefixes of very
   different sizes, divides is not predicted here; its first screen run is the
   first record of that.
-- **Products.** `list-storage-tsv`'s stream: 2,166,024 bytes for 25,000 rows,
-  88,893,072 bytes for 1,000,000. `read-storage-snapshot`'s catalog: one SQLite
-  `db` of 3,801,088 bytes for 25,000 rows and 137,084,928 bytes for 1,000,000;
-  its normalised view is written by the normaliser afterwards, outside the
-  subject.
+- **Products,** as the sink held them. `list-storage-tsv`'s stream:
+  2,166,024 bytes on `folders`, 2,191,024 on `flat` (25,000 rows each) and
+  88,893,072 on `flat-large`. `read-storage-snapshot`'s catalog, one SQLite
+  `db`: 3,801,088 bytes on `folders`, 3,850,240 on `flat` and 137,084,928 on
+  `flat-large`. The snapshot's normalised view is written by the normaliser
+  afterwards, outside the subject.
 
 ## A request the server does not serve
 
@@ -131,6 +141,7 @@ answer to its versioning probe ends the listing. This is why both modes pass
 ## Limits
 
 Small synthetic fixtures with uniform keys; one run per cell; a shared 4-CPU
-host with the server and subject on separate CPUs but no memory limits; no
+host with the server and subject on separate CPUs, the server under a 4 GiB
+memory limit and the subject under none, and peak memory not measured; no
 faults, throttling or latency beyond the fixed deadlines. Nothing here says how
 long FourCast takes, how much memory it needs, or how its keys divide.

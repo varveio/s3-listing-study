@@ -99,9 +99,12 @@ makes the chain resolve its listing; the launcher reads no rows from the
 snapshot and writes none. Reading the snapshot's rows back
 into the study's five-field form is done by `normalize.py` after the subject
 has exited, outside its time, as the verifier reads Swath's Parquet dataset.
-The worker records the size of each product: locally, 88,893,072 bytes of
-stream and 137,084,928 bytes of catalog for 1,000,000 keys
+Locally the products for 1,000,000 keys were 88,893,072 bytes of stream and
+137,084,928 bytes of catalog, as the sink held them
 ([`replay/observation.md`](../receipts/observations-0.63.4/replay/observation.md)).
+The worker's `result.json` records the product's size after its own
+handling: the stream is gzipped before it is sized, the catalog directory is
+summed as written.
 
 ### argv and environment
 
@@ -115,7 +118,7 @@ credentials to the AWS chain. The capsule's environment (`build_env`) is:
 
 | Variable | Value | Why |
 | --- | --- | --- |
-| `DATACHAIN_DIR` | `<sink>/datachain` | a fresh catalog per attempt, inside the sink so anything DataChain leaves there is bound by the attempt's native manifest (claim `datachain-dir`) |
+| `DATACHAIN_DIR` | `<sink>/datachain` | a fresh catalog per attempt, inside the sink (claim `datachain-dir`); see below for what the worker keeps of it |
 | `DATACHAIN_NO_ANALYTICS` | `1` | telemetry off (claim `telemetry-switch`) |
 | `DATACHAIN_RANGE_LISTING` | `1`, or `0` with `range_listing: "off"` | the one documented listing-width switch (below) |
 
@@ -125,14 +128,27 @@ keeps DataChain from turning on s3fs's region cache (claim
 `AWS_DEFAULTS_MODE` or config file, so DataChain's retry defaults apply as
 botocore resolves them (claims `retry-defaults`, `retry-precedence`).
 
+**What the worker keeps of the sink.** The sink is the attempt's `native/`
+directory. Only when an attempt retains its products is it uploaded: then the
+native manifest binds every file in it by digest, or, under the minimal
+evidence profile a replay diagnostic gets, the native inventory records their
+sizes. Without retention, which is the default, neither the product nor
+anything else DataChain left under `DATACHAIN_DIR` leaves the machine; the
+worker's row count and the product's size in `result.json` are what is kept
+(`benchmark/src/benchmark/measure.py:1705-1731`).
+
 **Prefixes.** An empty prefix lists the bucket root, `s3://BUCKET/`. A
-non-empty one is accepted only if it ends in `/`, does not start with `/`, and
-holds none of `*?[]{}`; anything else is refused at compile time, because
-DataChain would read it as another scope (claim `uri-patterns`). An accepted
-prefix travels inside the URI argument, never as an argument of its own, and
-the normaliser reads the harness's `MODE PREFIX` positionals literally, so a
-prefix shaped like an option (`-a/`, `--help/`) is listed and read as written
-(claim `option-shaped-prefixes`).
+non-empty one is accepted exactly when DataChain would list it literally: it
+ends in `/`, does not start with `/`, holds none of `*`, `?` and `[`, and holds
+no brace group DataChain expands (one with a comma at its own depth, or a
+letter or number range such as `{1..3}`). A lone `]`, `{}`, `{a}` and an
+unclosed `{` are literal and accepted. Anything else is refused at compile
+time, because DataChain would read it as another scope (claim
+`uri-patterns`). An accepted prefix travels inside the URI argument, never as
+an argument of its own, and the normaliser reads the harness's `MODE PREFIX`
+positionals literally, so a prefix shaped like an option (`-a/`, `--/`, `=/`)
+is listed and read as written; locally every request carried it (claim
+`option-shaped-prefixes`).
 
 ### The knob: `range_listing`
 
@@ -146,9 +162,10 @@ to 64 range workers when a child-process pool can exist and 16 otherwise, and
 `min(8, usable CPUs)` children (claims `max-ranges`, `child-process-maximum`).
 That CPU count is the allocation's subject vCPUs, which every plan states and
 every case hashes; it is held at the allocation and disclosed with each result,
-not tuned. `max_pool_connections` (64) can only narrow the HTTP pool and is
-left alone (claim `max-pool-connections`). No other DataChain setting is
-changed.
+not tuned. `max_pool_connections`, each client's HTTP connection-pool
+capacity, stays at its default of 64; it is not the range-worker ceiling, and a
+client configuration could set it higher or lower (claim
+`max-pool-connections`). No other DataChain setting is changed.
 
 ## What the normaliser accepts and refuses
 
@@ -158,24 +175,34 @@ what one refuses the other refuses.
 
 - **`list-storage-tsv`.** One LF-terminated line per row, exactly four TAB
   fields. The key is unescaped (`\\`, `\t`, `\n`, `\r`; any other escape or a
-  trailing backslash is refused); size and ETag must be ASCII and the ETag
-  non-empty; the time must parse as ISO 8601 with a zero UTC offset and is cut
-  to whole seconds. An unterminated last line is refused.
+  trailing backslash is refused); size and ETag must be ASCII, and an empty
+  ETag is written as the contract's unexposed `-`; the time must parse as ISO
+  8601 with a zero UTC offset and is cut to whole seconds, its fields
+  zero-padded (year `0001` stays four digits). An unterminated last line is
+  refused.
 - **`read-storage-snapshot`.** The catalog's `db`, opened read-only and
   immutable (and refused if a non-empty `db-wal` or `db-journal` lies beside
-  it, which an immutable reader would not see), must hold exactly one dataset, a `lst__current__s3://…` listing in
-  `system`/`listing`, with exactly one version, complete, whose table exists and
-  holds exactly that version's object count; every row must be current, not
-  deleted and without a version id, with a text path, an integer size, a
-  non-empty ETag and a stored time `YYYY-MM-DD HH:MM:SS[.ffffff]` (naive UTC
-  text, claim `snapshot-layout`), cut to whole seconds. Rows come out in their
-  insertion order.
-- **Both.** A key holding TAB, LF or CR, which the five-field contract cannot
-  carry, is refused rather than emitted (claim `unframeable-key-refused`); so is
-  an empty key or any field the contract rejects. Storage class is `-`.
+  it, which an immutable reader would not see; the path is percent-encoded
+  into the SQLite URI, so `%`, `?` and `#` in it name that directory), must
+  hold exactly one dataset, a `lst__current__` listing in `system`/`listing`
+  whose decoded name is `s3://BUCKET/PREFIX` for the requested prefix, with
+  exactly one version, complete, whose table exists and holds exactly that
+  version's object count; every row must name `s3://BUCKET` as its source and
+  be current, not deleted and without a version id, with a text path under the
+  prefix, an integer size, a text ETag (empty is written `-`) and a stored time
+  `YYYY-MM-DD HH:MM:SS[.ffffff]` (naive UTC text, claim `snapshot-layout`), cut
+  to whole seconds. Rows come out in their insertion order. The normaliser is
+  not given the bucket, so it checks that the catalog names one bucket
+  consistently, not which.
+- **Both.** A key outside the requested prefix is refused. A key holding
+  TAB, LF or CR, which the five-field contract cannot carry, is refused rather
+  than emitted (claim `unframeable-key-refused`); so is an empty key or any
+  field the contract rejects. Storage class is `-`.
 
-A refusal raises, so the worker records a row-count error and the verifier a
-normalisation gap; neither emits rows for a refused product.
+A refusal raises. Counting fails, so the worker records a row-count error and
+no count. Normalisation exits 1 and may already have written the rows that
+preceded the refused one; the harness rejects that output and records a
+normalisation gap, not rows.
 
 **Boundary.** The normaliser is right for everything the pinned launcher and
 DataChain 0.63.4 write under the invocation above, with counting and
@@ -198,10 +225,14 @@ image built above; neither is a run record.
 
 **Emulator** ([`adapter-modes/observation.md`](../receipts/observations-0.63.4/adapter-modes/observation.md)).
 LocalStack 4.8.1 with 321 objects including the awkward keys this tool's
-report flags. Both modes, `range_listing` on and off, signed and unsigned, and
-a 30-key prefix: exit 0, 316 normalised rows (30 for the prefix), the five
-missing keys being exactly the slash-keys of claim `drops-slash-keys`, two of
-them non-empty; byte-identical normalised output across all whole-bucket runs.
+report flags. Both modes unsigned with `range_listing` on and off, the
+range-on stream mode once signed (the only signed run), and both modes on a
+30-key prefix: exit 0, 316 normalised rows (30 for the prefix), the five
+missing keys being exactly the slash-keys of claim `drops-slash-keys`, four of
+them holding bytes; byte-identical normalised output across all whole-bucket
+runs. Nine more prefixes, shaped like options or holding brackets and braces
+DataChain lists literally, each reached the server in the one request of each
+run and were normalised and counted exactly (claim `option-shaped-prefixes`).
 `DATACHAIN_DIR` stayed absent after `list-storage-tsv`; after
 `read-storage-snapshot` it held the catalog `db` and two empty directories. A
 second bucket with a TAB key and a LF key: both subjects exited 0, both products
@@ -209,22 +240,29 @@ were refused by the normaliser and the count (claims `emulator-both-modes`,
 `unframeable-key-refused`).
 
 **Replay** ([`replay/observation.md`](../receipts/observations-0.63.4/replay/observation.md)).
-The pinned Go `swath-replay` 0.6.0 image, started with the argv and environment
-the harness renders for the `go-screen-datachain` cells (FourCast's deadlines,
-the screen's allocation flags), serving generated SeekParquet fixtures of
-25,000 keys in 50 folders, 25,000 keys in one folder and 1,000,000 keys in one
-folder; the subject saw two CPUs. By the server's own counts:
+The pinned Go `swath-replay` 0.6.0 image, started with the argv and
+environment the harness renders for the addendum's first cell (the
+n4-highcpu-8 cohort: FourCast's deadlines, that cell's server flags,
+`GOMAXPROCS=4`, `GOMEMLIMIT=3221225472`), serving generated SeekParquet fixtures
+of 25,000 keys in 50 folders, 25,000 keys in one folder and 1,000,000 keys in
+one folder. The serial cohort's cells render other server allocation values,
+which were not run. Locally the server ran on CPUs 2-3 with a 4 GiB memory
+limit, not on the rendered CPU set, and the subject on CPUs 0-1 (two usable
+CPUs) with no memory limit, except one run on CPU 0 alone. By the server's own
+counts:
 
 - in every adapter run the server's request total equalled the sum of its
   three listing shapes and every answer was 2xx; no 4xx, 5xx or HTTP error was
   counted, so no request the server does not serve was sent (claims
   `replay-requests-by-shape`, `versions-false-listobjectsv2`); the meters are
-  totals and show no individual request;
+  totals, show no individual request, and cannot tell a retried or refetched
+  page from a first request;
 - `range_listing` off: worker pages only, one per 1,000 keys;
 - `range_listing` on: one structure probe (the folder cut) per run; key-range
   splitting engaged on every fixture, by the cut on the 50-folder fixture and
   by midpoint splits on the single-folder ones; more worker pages than
-  keys / 1,000, because bounded ranges over-read (claim `over-read`); two child
+  keys / 1,000, consistent with bounded ranges over-reading (claim
+  `over-read`); two child
   processes appeared on the single-folder fixtures, and two pivot-probe
   requests, as many as the children, were counted on the 1,000,000-key one
   (claim `child-start-condition`);
@@ -239,7 +277,7 @@ memory it needs are not predicted by these runs.
 
 ## The screen addendum
 
-[`benchmark/plans/campaigns/fourcast-replay/go-screen-datachain/`](../../../benchmark/plans/campaigns/fourcast-replay/go-screen-datachain/noaa-nws-fourcastnetgfs-pds.yaml)
+[`benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-datachain/`](../../../benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-datachain/noaa-nws-fourcastnetgfs-pds.yaml)
 adds DataChain to the first rung of the 2026-12 functional screen, on the
 same fixture, server, deadlines, timeout, Spot and single attempt as
 `go-screen`. Four cells, each `purpose: diagnostic`, unsigned, staged count
@@ -258,6 +296,13 @@ uses folder names only as range bounds (claim `folder-cut`). The range-off
 cells are single continuation chains (claim `range-listing-off-single-chain`),
 expected to show 4,082 worker pages and nothing else. No mode is declared
 accumulating. Neither mode is a five-field product.
+
+**Allocation disclosure.** DataChain's child-process ceiling follows the CPUs
+it may use, `min(8, usable CPUs)`, so on both cohorts' 2-vCPU subject it is at
+most two; on a larger subject allocation it could be up to eight. Other tools'
+widths need not depend on CPU count (Swath's default of 64 workers does not).
+Every tool in a cohort gets the same subject allocation; none is sized for
+DataChain (claim `child-process-maximum`).
 
 ## Not run
 

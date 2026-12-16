@@ -1383,7 +1383,23 @@ def test_datachain_renders_signing_state_directory_and_range_switch(
         adapter.compile(CommandRequest(mode, BUCKET, REGION, tool="datachain"))
 
 
-@pytest.mark.parametrize("prefix", ["p", "/p/", "p*/", "p?/", "p[0]/", "p{a,b}/", "a/b"])
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        "p",
+        "--",
+        "/p/",
+        "p*/",
+        "p?/",
+        "p[0]/",
+        "p[/",
+        "p{a,b}/",
+        "p{1..3}/",
+        "p{a..c}/",
+        "{{a,b}}/",
+        "a/b",
+    ],
+)
 def test_datachain_refuses_a_prefix_it_would_read_as_another_scope(prefix: str) -> None:
     adapter = load_command_adapter(adapter_path("datachain"))
     for mode in sorted(adapter.modes):
@@ -1433,7 +1449,26 @@ def test_datachain_declares_two_products_and_no_width_axis() -> None:
     assert adapter.supports_signed and adapter.supports_unsigned
 
 
-@pytest.mark.parametrize("prefix", ["-a/", "--help/", "-1/", "--config=x/"])
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        "-a/",
+        "--help/",
+        "-1/",
+        "--config=x/",
+        "--/",
+        "-/",
+        "=/",
+        # Literal to DataChain: a lone `]` is not glob magic, and a brace group
+        # with no comma and no range body, or one never closed, is not expanded.
+        "x{a}]/",
+        "x]/",
+        "x{}/",
+        "x{/",
+        "x}/",
+        "a{a..9}/",
+    ],
+)
 def test_datachain_carries_an_option_shaped_prefix_inside_its_uri(prefix: str) -> None:
     adapter = load_command_adapter(adapter_path("datachain"))
     argv = adapter.compile(

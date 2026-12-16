@@ -1,6 +1,7 @@
 {
   "image": "s3study-datachain-0.63.4-install:local",
   "endpoint": "http://127.0.0.1:4566",
+  "proxy": "http://127.0.0.1:4567",
   "bucket": "datachain-option-prefixes",
   "keys": [
     "-a/one",
@@ -8,12 +9,18 @@
     "--help/one",
     "-1/one",
     "--config=x/one",
+    "--/one",
+    "-/one",
+    "=/one",
+    "x{a}]/one",
+    "x{}/one",
     "plain/one"
   ],
   "runs": [
     {
       "mode": "list-storage-tsv",
       "prefix": "-a/",
+      "run_directory": "list-storage-tsv-8cdbdc23",
       "argv": [
         "/opt/datachain/bin/datachain-list",
         "list-storage-tsv",
@@ -22,9 +29,15 @@
         "us-east-1",
         "--anonymous",
         "--endpoint-url",
-        "http://127.0.0.1:4566"
+        "http://127.0.0.1:4567"
       ],
       "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=-a%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "-a/"
+      ],
       "normalized_keys": [
         "-a/one",
         "-a/two"
@@ -34,13 +47,15 @@
         "-a/one",
         "-a/two"
       ],
-      "normalized_sha256": "2ca9bb22e1f0ace0cc808a609fa260f4c7fc139c98134db8d1347b7dcbe4804f",
+      "normalized_sha256": "3fb3b8311aa57df2da4daee82d1283b322f74dc7b0c676270e2069fdf4f4c896",
       "keys_equal_expected": true,
-      "count_equals_normalized": true
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
     },
     {
       "mode": "read-storage-snapshot",
       "prefix": "-a/",
+      "run_directory": "read-storage-snapshot-8cdbdc23",
       "argv": [
         "/opt/datachain/bin/datachain-list",
         "read-storage-snapshot",
@@ -49,9 +64,15 @@
         "us-east-1",
         "--anonymous",
         "--endpoint-url",
-        "http://127.0.0.1:4566"
+        "http://127.0.0.1:4567"
       ],
       "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=-a%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "-a/"
+      ],
       "normalized_keys": [
         "-a/one",
         "-a/two"
@@ -61,13 +82,15 @@
         "-a/one",
         "-a/two"
       ],
-      "normalized_sha256": "2ca9bb22e1f0ace0cc808a609fa260f4c7fc139c98134db8d1347b7dcbe4804f",
+      "normalized_sha256": "3fb3b8311aa57df2da4daee82d1283b322f74dc7b0c676270e2069fdf4f4c896",
       "keys_equal_expected": true,
-      "count_equals_normalized": true
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
     },
     {
       "mode": "list-storage-tsv",
       "prefix": "--help/",
+      "run_directory": "list-storage-tsv-36180c52",
       "argv": [
         "/opt/datachain/bin/datachain-list",
         "list-storage-tsv",
@@ -76,9 +99,15 @@
         "us-east-1",
         "--anonymous",
         "--endpoint-url",
-        "http://127.0.0.1:4566"
+        "http://127.0.0.1:4567"
       ],
       "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=--help%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "--help/"
+      ],
       "normalized_keys": [
         "--help/one"
       ],
@@ -86,13 +115,15 @@
       "expected_keys": [
         "--help/one"
       ],
-      "normalized_sha256": "98d5cff94ee276c50999a470ab2e42f75d64564ba2383d71d823391df3bd1d74",
+      "normalized_sha256": "906e049f2a0e19edeb1f8007622976ba4c17db48133ef6869985983928d894e2",
       "keys_equal_expected": true,
-      "count_equals_normalized": true
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
     },
     {
       "mode": "read-storage-snapshot",
       "prefix": "--help/",
+      "run_directory": "read-storage-snapshot-36180c52",
       "argv": [
         "/opt/datachain/bin/datachain-list",
         "read-storage-snapshot",
@@ -101,9 +132,15 @@
         "us-east-1",
         "--anonymous",
         "--endpoint-url",
-        "http://127.0.0.1:4566"
+        "http://127.0.0.1:4567"
       ],
       "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=--help%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "--help/"
+      ],
       "normalized_keys": [
         "--help/one"
       ],
@@ -111,13 +148,15 @@
       "expected_keys": [
         "--help/one"
       ],
-      "normalized_sha256": "98d5cff94ee276c50999a470ab2e42f75d64564ba2383d71d823391df3bd1d74",
+      "normalized_sha256": "906e049f2a0e19edeb1f8007622976ba4c17db48133ef6869985983928d894e2",
       "keys_equal_expected": true,
-      "count_equals_normalized": true
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
     },
     {
       "mode": "list-storage-tsv",
       "prefix": "-1/",
+      "run_directory": "list-storage-tsv-e706879d",
       "argv": [
         "/opt/datachain/bin/datachain-list",
         "list-storage-tsv",
@@ -126,9 +165,15 @@
         "us-east-1",
         "--anonymous",
         "--endpoint-url",
-        "http://127.0.0.1:4566"
+        "http://127.0.0.1:4567"
       ],
       "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=-1%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "-1/"
+      ],
       "normalized_keys": [
         "-1/one"
       ],
@@ -136,13 +181,15 @@
       "expected_keys": [
         "-1/one"
       ],
-      "normalized_sha256": "e827d934c18570617ed9b6469f32f08d7e45d2008791bb48f1ea9ecc24bfb80f",
+      "normalized_sha256": "3899104c4ae527637c34d0ff79f3dc7417e408c520ad27b5e11ad408ac1d36a2",
       "keys_equal_expected": true,
-      "count_equals_normalized": true
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
     },
     {
       "mode": "read-storage-snapshot",
       "prefix": "-1/",
+      "run_directory": "read-storage-snapshot-e706879d",
       "argv": [
         "/opt/datachain/bin/datachain-list",
         "read-storage-snapshot",
@@ -151,9 +198,15 @@
         "us-east-1",
         "--anonymous",
         "--endpoint-url",
-        "http://127.0.0.1:4566"
+        "http://127.0.0.1:4567"
       ],
       "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=-1%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "-1/"
+      ],
       "normalized_keys": [
         "-1/one"
       ],
@@ -161,13 +214,15 @@
       "expected_keys": [
         "-1/one"
       ],
-      "normalized_sha256": "e827d934c18570617ed9b6469f32f08d7e45d2008791bb48f1ea9ecc24bfb80f",
+      "normalized_sha256": "3899104c4ae527637c34d0ff79f3dc7417e408c520ad27b5e11ad408ac1d36a2",
       "keys_equal_expected": true,
-      "count_equals_normalized": true
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
     },
     {
       "mode": "list-storage-tsv",
       "prefix": "--config=x/",
+      "run_directory": "list-storage-tsv-ddcff4ba",
       "argv": [
         "/opt/datachain/bin/datachain-list",
         "list-storage-tsv",
@@ -176,9 +231,15 @@
         "us-east-1",
         "--anonymous",
         "--endpoint-url",
-        "http://127.0.0.1:4566"
+        "http://127.0.0.1:4567"
       ],
       "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=--config%3Dx%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "--config=x/"
+      ],
       "normalized_keys": [
         "--config=x/one"
       ],
@@ -186,13 +247,15 @@
       "expected_keys": [
         "--config=x/one"
       ],
-      "normalized_sha256": "1f71e94fa7f5cbe33fb82cb5ca3c3e59a5a62652073a710c275eec7925cf1978",
+      "normalized_sha256": "ead12afe15ddd7e8450bb89ea3bafdea12997e7d8abb622ac8b88cacc8fd4f0b",
       "keys_equal_expected": true,
-      "count_equals_normalized": true
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
     },
     {
       "mode": "read-storage-snapshot",
       "prefix": "--config=x/",
+      "run_directory": "read-storage-snapshot-ddcff4ba",
       "argv": [
         "/opt/datachain/bin/datachain-list",
         "read-storage-snapshot",
@@ -201,9 +264,15 @@
         "us-east-1",
         "--anonymous",
         "--endpoint-url",
-        "http://127.0.0.1:4566"
+        "http://127.0.0.1:4567"
       ],
       "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=--config%3Dx%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "--config=x/"
+      ],
       "normalized_keys": [
         "--config=x/one"
       ],
@@ -211,9 +280,345 @@
       "expected_keys": [
         "--config=x/one"
       ],
-      "normalized_sha256": "1f71e94fa7f5cbe33fb82cb5ca3c3e59a5a62652073a710c275eec7925cf1978",
+      "normalized_sha256": "ead12afe15ddd7e8450bb89ea3bafdea12997e7d8abb622ac8b88cacc8fd4f0b",
       "keys_equal_expected": true,
-      "count_equals_normalized": true
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
+    },
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "--/",
+      "run_directory": "list-storage-tsv-d6aeda93",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/--/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=--%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "--/"
+      ],
+      "normalized_keys": [
+        "--/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "--/one"
+      ],
+      "normalized_sha256": "9a89e3d96bcb2c37c457482cfd468cfb2b95865391146bd9818dfaea527e8c7a",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "--/",
+      "run_directory": "read-storage-snapshot-d6aeda93",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/--/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=--%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "--/"
+      ],
+      "normalized_keys": [
+        "--/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "--/one"
+      ],
+      "normalized_sha256": "9a89e3d96bcb2c37c457482cfd468cfb2b95865391146bd9818dfaea527e8c7a",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
+    },
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "-/",
+      "run_directory": "list-storage-tsv-7cf4b02f",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/-/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=-%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "-/"
+      ],
+      "normalized_keys": [
+        "-/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "-/one"
+      ],
+      "normalized_sha256": "3651e9e5d8b5ee6992feebe95d5b8463599dd1cb19d2d612b53f9aa61c213c69",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "-/",
+      "run_directory": "read-storage-snapshot-7cf4b02f",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/-/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=-%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "-/"
+      ],
+      "normalized_keys": [
+        "-/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "-/one"
+      ],
+      "normalized_sha256": "3651e9e5d8b5ee6992feebe95d5b8463599dd1cb19d2d612b53f9aa61c213c69",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
+    },
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "=/",
+      "run_directory": "list-storage-tsv-70ec249f",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/=/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=%3D%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "=/"
+      ],
+      "normalized_keys": [
+        "=/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "=/one"
+      ],
+      "normalized_sha256": "d523b98db9f7bf77f8aab8b4f9fa64dc18cb60e4ff83424a58d4df05d295cd78",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "=/",
+      "run_directory": "read-storage-snapshot-70ec249f",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/=/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=%3D%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "=/"
+      ],
+      "normalized_keys": [
+        "=/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "=/one"
+      ],
+      "normalized_sha256": "d523b98db9f7bf77f8aab8b4f9fa64dc18cb60e4ff83424a58d4df05d295cd78",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
+    },
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "x{a}]/",
+      "run_directory": "list-storage-tsv-c732be4a",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/x{a}]/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=x%7Ba%7D%5D%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "x{a}]/"
+      ],
+      "normalized_keys": [
+        "x{a}]/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "x{a}]/one"
+      ],
+      "normalized_sha256": "592d7852ef94afd585f72ed535512c5f515da389829dd422cc8eb2683a080e44",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "x{a}]/",
+      "run_directory": "read-storage-snapshot-c732be4a",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/x{a}]/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=x%7Ba%7D%5D%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "x{a}]/"
+      ],
+      "normalized_keys": [
+        "x{a}]/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "x{a}]/one"
+      ],
+      "normalized_sha256": "592d7852ef94afd585f72ed535512c5f515da389829dd422cc8eb2683a080e44",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
+    },
+    {
+      "mode": "list-storage-tsv",
+      "prefix": "x{}/",
+      "run_directory": "list-storage-tsv-6bfcc7ac",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "list-storage-tsv",
+        "s3://datachain-option-prefixes/x{}/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=x%7B%7D%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "x{}/"
+      ],
+      "normalized_keys": [
+        "x{}/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "x{}/one"
+      ],
+      "normalized_sha256": "80efaf594a2c64c5f00f078ff1483796b2c4e10ad48306aa3a428d7c28ddf8cf",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
+    },
+    {
+      "mode": "read-storage-snapshot",
+      "prefix": "x{}/",
+      "run_directory": "read-storage-snapshot-6bfcc7ac",
+      "argv": [
+        "/opt/datachain/bin/datachain-list",
+        "read-storage-snapshot",
+        "s3://datachain-option-prefixes/x{}/",
+        "--region",
+        "us-east-1",
+        "--anonymous",
+        "--endpoint-url",
+        "http://127.0.0.1:4567"
+      ],
+      "exit_code": 0,
+      "requests": [
+        "GET /datachain-option-prefixes?list-type=2&prefix=x%7B%7D%2F&max-keys=1000&encoding-type=url"
+      ],
+      "request_prefixes": [
+        "x{}/"
+      ],
+      "normalized_keys": [
+        "x{}/one"
+      ],
+      "count_rows": 1,
+      "expected_keys": [
+        "x{}/one"
+      ],
+      "normalized_sha256": "80efaf594a2c64c5f00f078ff1483796b2c4e10ad48306aa3a428d7c28ddf8cf",
+      "keys_equal_expected": true,
+      "count_equals_normalized": true,
+      "every_request_carries_the_prefix": true
     }
-  ]
+  ],
+  "compile_refusals": {
+    "--": "refused: datachain: could not compile command: datachain lists a prefix only when it ends in '/', does not start with '/', holds none of '*', '?' and '[' and holds no brace group DataChain expands: DataChain would read '--' as another scope",
+    "x{a,b}/": "refused: datachain: could not compile command: datachain lists a prefix only when it ends in '/', does not start with '/', holds none of '*', '?' and '[' and holds no brace group DataChain expands: DataChain would read 'x{a,b}/' as another scope",
+    "x[a]/": "refused: datachain: could not compile command: datachain lists a prefix only when it ends in '/', does not start with '/', holds none of '*', '?' and '[' and holds no brace group DataChain expands: DataChain would read 'x[a]/' as another scope"
+  }
 }

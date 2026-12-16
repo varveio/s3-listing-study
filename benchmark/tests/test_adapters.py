@@ -2636,7 +2636,11 @@ _TABLE = '"src_system_listing_lst__current__s3://datachain-adapter-fixture/_1_0_
             "WHERE sys__id = 3",
             b"is not UTC text",
         ),
-        (f"UPDATE {_TABLE} SET file__etag = '' WHERE sys__id = 3", b"has no etag"),
+        (f"UPDATE {_TABLE} SET file__etag = NULL WHERE sys__id = 3", b"has no text etag"),
+        (
+            f"UPDATE {_TABLE} SET file__source = 's3://another-bucket' WHERE sys__id = 3",
+            b"names source",
+        ),
         (f"UPDATE {_TABLE} SET file__path = 'a\tb' WHERE sys__id = 3", b"cannot carry"),
         ("UPDATE datasets SET name = 'lst__s3://datachain-adapter-fixture/'", b"current-object"),
         (f"DROP TABLE {_TABLE}", b"is absent"),
@@ -2702,7 +2706,6 @@ def test_datachain_stream_unescapes_keys_and_cuts_times_to_seconds() -> None:
         (b"k\t1\te\t2026-12-16T18:46:38\n", b"is not UTC"),
         (b"k\t1\te\t2026-12-16T18:46:38+01:00\n", b"is not UTC"),
         (b"k\t1\te\tyesterday\n", b"not ISO 8601"),
-        (b"k\t1\t\t2026-12-16T18:46:38+00:00\n", b"has no etag"),
         (b"k\t-1\te\t2026-12-16T18:46:38+00:00\n", b"size must be decimal digits"),
         (b'k\t1\t"e"\t2026-12-16T18:46:38+00:00\n', b"UNQUOTED"),
         (b"tab\\there\t1\te\t2026-12-16T18:46:38+00:00\n", b"cannot carry"),
@@ -2738,18 +2741,24 @@ def test_datachain_an_unframeable_key_is_a_count_error_not_rows(
 
 
 DATACHAIN_OPTION_PREFIXES = REPO / "tools/datachain/receipts/observations-0.63.4/option-prefixes"
+DATACHAIN_OPTION_RUNS = {
+    (run["mode"], run["prefix"]): run
+    for run in json.loads((DATACHAIN_OPTION_PREFIXES / "summary.json").read_text())["runs"]
+}
 
 
-@pytest.mark.parametrize("prefix", ["-a/", "--help/", "-1/", "--config=x/"])
-def test_datachain_option_shaped_prefixes_through_the_harness_invocation(
+@pytest.mark.parametrize(
+    "prefix", ["-a/", "--help/", "-1/", "--config=x/", "--/", "-/", "=/", "x{a}]/", "x{}/"]
+)
+def test_datachain_literal_prefixes_through_the_harness_invocation(
     tmp_path: Path, prefix: str
 ) -> None:
-    """The observed products for prefixes shaped like options: the harness's
-    normalise path and count path read them literally and agree."""
-    run_dir = DATACHAIN_OPTION_PREFIXES / (
-        "list-storage-tsv" + prefix.replace("/", "").replace("=", "_")
-    )
-    product = run_dir / "listing.tsv"
+    """The observed products for prefixes shaped like options or holding brackets
+    and braces DataChain lists literally: the harness's normalise and count paths
+    read them with that prefix and agree, and every request carried it."""
+    stream = DATACHAIN_OPTION_RUNS[("list-storage-tsv", prefix)]
+    assert stream["request_prefixes"] == [prefix]
+    product = DATACHAIN_OPTION_PREFIXES / stream["run_directory"] / "native/listing.tsv"
     normalized = tmp_path / "normalized.txt"
     adapters.normalize_to_path(
         REPO / "tools/datachain/adapter",
@@ -2761,22 +2770,157 @@ def test_datachain_option_shaped_prefixes_through_the_harness_invocation(
     )
     keys = [parse_line(line).key for line in normalized.read_bytes().splitlines()]
     assert keys and all(key.startswith(prefix.encode()) for key in keys)
-    assert normalized.read_bytes() == (run_dir / "normalized.txt").read_bytes()
+    assert hashlib.sha256(normalized.read_bytes()).hexdigest() == stream["normalized_sha256"]
     count = adapters.count_rows(
         REPO / "tools/datachain/adapter", "datachain", "list-storage-tsv", prefix, product, tmp_path
     )
     assert count == len(keys)
-    snapshot = tmp_path / "datachain"
-    shutil.copytree(DATACHAIN_OBSERVED / "read-storage-snapshot" / "native/datachain", snapshot)
+
+
+@pytest.mark.parametrize("prefix", ["-a/", "--help/", "x{a}]/"])
+def test_datachain_a_scoped_catalog_answers_only_for_its_own_prefix(
+    tmp_path: Path, prefix: str
+) -> None:
+    run = DATACHAIN_OPTION_RUNS[("read-storage-snapshot", prefix)]
+    native = DATACHAIN_OPTION_PREFIXES / run["run_directory"] / "native"
+    stdout = tmp_path / "stdout.txt"
+    stdout.touch()
+    adapter_dir = REPO / "tools/datachain/adapter"
+    count = adapters.count_rows(
+        adapter_dir, "datachain", "read-storage-snapshot", prefix, stdout, native
+    )
+    assert count == len(run["expected_keys"])
+    normalized = tmp_path / "normalized.txt"
+    adapters.normalize_to_path(
+        adapter_dir,
+        "datachain",
+        "read-storage-snapshot",
+        prefix,
+        normalized,
+        dataset=native / "datachain",
+    )
+    assert hashlib.sha256(normalized.read_bytes()).hexdigest() == run["normalized_sha256"]
+    for other in ("", "-a", "plain/", "-a/x/"):
+        with pytest.raises(AdapterError, match="not the requested prefix"):
+            adapters.count_rows(
+                adapter_dir, "datachain", "read-storage-snapshot", other, stdout, native
+            )
+
+
+def test_datachain_a_whole_bucket_catalog_is_refused_for_a_prefix(tmp_path: Path) -> None:
+    catalog = _datachain_catalog(tmp_path)
     done = subprocess.run(
         [
             str(adapter_path("datachain")),
             "read-storage-snapshot",
-            prefix,
+            "data/d01/",
             "--dataset",
-            str(snapshot),
+            str(catalog),
+        ],
+        capture_output=True,
+        check=False,
+    )
+    assert done.returncode != 0
+    assert b"not the requested prefix 'data/d01/'" in done.stderr
+    scoped = _datachain_catalog(tmp_path / "scoped", "read-storage-snapshot-prefix")
+    done = subprocess.run(
+        [
+            str(adapter_path("datachain")),
+            "read-storage-snapshot",
+            "data/d01/",
+            "--dataset",
+            str(scoped),
         ],
         capture_output=True,
         check=False,
     )
     assert done.returncode == 0, done.stderr
+    assert len(done.stdout.splitlines()) == 30
+
+
+def test_datachain_a_stream_row_outside_the_prefix_is_refused() -> None:
+    payload = b"a/k\t1\te\t2026-12-16T18:46:38+00:00\nb/k\t1\te\t2026-12-16T18:46:38+00:00\n"
+    done = run("datachain", "list-storage-tsv", "a/", payload)
+    assert done.returncode != 0
+    assert b"outside the requested prefix" in done.stderr
+    with pytest.raises(Exception):  # noqa: B017 - the worker records any refusal
+        load_adapter(REPO, "datachain").count_rows(payload, "list-storage-tsv", "a/")
+
+
+@pytest.mark.parametrize("directory", ["A%20B", "a?b", "c#d", "e%3Fdb"])
+def test_datachain_reads_a_catalog_wherever_its_directory_is_named(
+    tmp_path: Path, directory: str
+) -> None:
+    """The catalog path is percent-encoded into its SQLite URI: a `%`, `?` or `#`
+    in a directory name names that directory, never a sibling."""
+    target = tmp_path / directory / "datachain"
+    shutil.copytree(DATACHAIN_OBSERVED / "read-storage-snapshot/native/datachain", target)
+    # A decoy where a mis-decoded `A%20B` would look.
+    decoy = tmp_path / "A B" / "datachain"
+    shutil.copytree(DATACHAIN_OBSERVED / "read-storage-snapshot-prefix/native/datachain", decoy)
+    done = _datachain_snapshot(target)
+    assert done.returncode == 0, done.stderr
+    assert len(done.stdout.splitlines()) == len(DATACHAIN_KEYS)
+
+
+def test_datachain_an_empty_etag_is_unexposed_in_both_products(tmp_path: Path) -> None:
+    payload = b"k\t1\t\t2026-12-16T18:46:38+00:00\n"
+    done = run("datachain", "list-storage-tsv", "", payload)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout == b"k\t1\t-\t2026-12-16T18:46:38Z\t-\n"
+    catalog = _datachain_catalog(tmp_path)
+    _sql(catalog, f"UPDATE {_TABLE} SET file__etag = '' WHERE sys__id = 3")
+    done = _datachain_snapshot(catalog)
+    assert done.returncode == 0, done.stderr
+    third = done.stdout.splitlines()[2].split(b"\t")
+    assert third[2] == b"-"
+
+
+@pytest.mark.parametrize(
+    ("stream", "stored", "expected"),
+    [
+        ("0001-01-01T00:00:00+00:00", "0001-01-01 00:00:00", b"0001-01-01T00:00:00Z"),
+        ("0987-06-05T04:03:02.5+00:00", "0987-06-05 04:03:02.500000", b"0987-06-05T04:03:02Z"),
+    ],
+)
+def test_datachain_years_before_1000_keep_four_digits_in_both_products(
+    tmp_path: Path, stream: str, stored: str, expected: bytes
+) -> None:
+    done = run("datachain", "list-storage-tsv", "", f"k\t1\te\t{stream}\n".encode())
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split(b"\t")[3] == expected
+    catalog = _datachain_catalog(tmp_path)
+    _sql(catalog, f"UPDATE {_TABLE} SET file__last_modified = '{stored}' WHERE sys__id = 3")
+    done = _datachain_snapshot(catalog)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.splitlines()[2].split(b"\t")[3] == expected
+
+
+def test_datachain_a_snapshot_row_outside_its_prefix_is_refused(tmp_path: Path) -> None:
+    scoped = _datachain_catalog(tmp_path, "read-storage-snapshot-prefix")
+    table = '"src_system_listing_lst__current__s3://datachain-adapter-fixture/data/d01/_1_0_0"'
+    _sql(scoped, f"UPDATE {table} SET file__path = 'data/d02/x' WHERE sys__id = 3")
+    done = subprocess.run(
+        [
+            str(adapter_path("datachain")),
+            "read-storage-snapshot",
+            "data/d01/",
+            "--dataset",
+            str(scoped),
+        ],
+        capture_output=True,
+        check=False,
+    )
+    assert done.returncode != 0
+    assert b"outside the requested prefix" in done.stderr
+
+
+def test_datachain_normalizer_takes_options_when_the_prefix_is_left_out(tmp_path: Path) -> None:
+    catalog = _datachain_catalog(tmp_path)
+    done = subprocess.run(
+        [str(adapter_path("datachain")), "read-storage-snapshot", "--dataset", str(catalog)],
+        capture_output=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert len(done.stdout.splitlines()) == len(DATACHAIN_KEYS)

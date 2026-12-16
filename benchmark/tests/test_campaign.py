@@ -2534,7 +2534,7 @@ def test_the_committed_go_screen_renders_every_cell_on_spot(tmp_path: Path) -> N
             assert (digest in staging) is (digest in dict(case.config).values())
 
 
-GO_SCREEN_DATACHAIN = GO_SCREEN.parent.parent / "go-screen-datachain" / GO_SCREEN.name
+GO_SCREEN_DATACHAIN = GO_SCREEN.parent.parent / "go-screen-addendum-datachain" / GO_SCREEN.name
 GO_SCREEN_DATACHAIN_MATRIX = {
     ("datachain", "list-storage-tsv", None, (("range_listing", "on"),), False, WIDE_BOX),
     ("datachain", "read-storage-snapshot", None, (("range_listing", "on"),), False, WIDE_BOX),

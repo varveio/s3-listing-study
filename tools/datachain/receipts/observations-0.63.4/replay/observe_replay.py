@@ -10,7 +10,7 @@ holds the SeekParquet datasets `fixture-folders/`, `fixture-flat/` and
 make_fixtures.py's captures.
 
 The server is started with the argv and environment the harness renders for
-this tool's first go-screen-datachain cell (`gcp_batch.render_batch_job`, with
+this tool's first go-screen-addendum-datachain cell (`gcp_batch.render_batch_job`, with
 the test suite's placeholder image set): the screen's allocation flags and its
 FourCast deadlines, 85 / 35 / 37 ms. Two things differ, because this host is
 not the screen's box: the fixture directory is a local SeekParquet dataset
@@ -53,7 +53,7 @@ from benchmark.runtime.contract import parse_line
 ADAPTER = Path("tools/datachain/adapter")
 TOOL = "datachain"
 PLAN = Path(
-    "benchmark/plans/campaigns/fourcast-replay/go-screen-datachain/noaa-nws-fourcastnetgfs-pds.yaml"
+    "benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-datachain/noaa-nws-fourcastnetgfs-pds.yaml"
 )
 SERVER = "dc-obs-replay"
 WORKDIR = "/opt/datachain"

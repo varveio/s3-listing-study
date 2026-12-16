@@ -1,7 +1,8 @@
 # DataChain
 
-[DataChain](https://github.com/datachain-ai/datachain) is a Python data library that can list an S3 bucket, either as rows handed to Python (`dc.list_storage()`) or as a snapshot saved in its own SQLite catalog (`dc.read_storage()`); its listing engine reads key ranges in parallel, starting them at folder names and splitting them at computed keys once a listing is long enough, and can hand page fetches to child processes.
-The study runs upstream's published 0.63.4 wheel unmodified, through a small launcher of its own, because DataChain's CLI has no command that streams a listing with sizes, ETags and times.
+[DataChain](https://github.com/datachain-ai/datachain) is a Python data library that lists an S3 bucket as rows handed to Python or as a snapshot in its own SQLite catalog.
+Its listing engine reads key ranges in parallel, starting them at folder names, splitting them at computed keys once a listing is long enough, and handing page fetches to child processes.
+The study runs upstream's published 0.63.4 wheel unmodified through a small launcher, since the CLI streams no listing with sizes, ETags and times.
 
 > **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
 > Not in this release: DataChain was added to the study after it was published.
@@ -25,7 +26,7 @@ the 0.63.4 tag and local observations of the built subject.
 | Question | Current answer |
 | --- | --- |
 | Tested subject | Upstream DataChain `0.63.4`, unmodified: the PyPI wheel pinned by its SHA-256, whose `datachain/` package was compared byte for byte with the source at tag commit `8b7e923` and found identical (no build attestation was checked, so the wheel is not shown to have been built from that commit), installed with a 144-package dependency closure the study locked by hash (upstream ships none), run unsigned through the study's launcher and adapter. Canonical record: [`data/tool.json`](data/tool.json). |
-| Exercised coverage | Groundwork: both adapter modes ran against a local S3 emulator (321 objects with awkward keys, a 30-key prefix, four prefixes shaped like options, a bucket with TAB and LF keys, signed and unsigned, `range_listing` on and off) and against the pinned Go replay server serving three generated fixtures of 25,000 to 1,000,000 keys. Nothing ran on AWS S3, at the FourCast rung or on GCP Batch. Release: none (section above). |
+| Exercised coverage | Groundwork: both adapter modes ran against a local S3 emulator (321 objects with awkward keys, a 30-key prefix, nine prefixes shaped like options or holding brackets and braces DataChain lists literally, a bucket with TAB and LF keys, `range_listing` on and off; every run unsigned except one signed run of the range-on stream mode) and against the pinned Go replay server serving three generated fixtures of 25,000 to 1,000,000 keys. Nothing ran on AWS S3, at the FourCast rung or on GCP Batch. Release: none (section above). |
 | Correctness and verifier | No verifier verdict exists. The local runs' normalised keys equal their populated or fixture keys, less the keys DataChain drops by design; that is agreement on small inputs, not completeness. |
 | Smoke observation | Groundwork, one run per cell: on the replay server, under the adapter's invocation, every request the server counted fell in its listing shapes and was answered 2xx. This is a local observation, not study smoke, not a receipt and not a benchmark result. |
 | Results | No benchmark or comparative result exists. |
@@ -63,11 +64,14 @@ local runs, not run records.
 - **Keys ending in `/` and keys starting with `/` produce no row, whatever
   their size.** Upstream's code treats the first as folder markers; an object
   with that name and a body is dropped the same way. Observed: both modes
-  dropped exactly five such keys, two of them non-empty, and printed nothing
-  about them.
+  dropped exactly five such keys, four of them holding bytes (two of those
+  four end in `/`), and printed nothing about them.
   [`Output`](docs/mechanism.md#output) · `drops-slash-keys`
 - **With `versions=False` the listing sends only `ListObjectsV2`; the default
-  sends a versioning probe first.** Observed on the Go replay server: every
+  sends a versioning probe first on an ordinary S3 bucket** (not on a
+  `--x-s3` directory bucket or an R2 endpoint). `versions=False` also skips
+  version enumeration and leaves version ids out, with the same range engine.
+  Observed on the Go replay server: every
   request the server counted under the adapter's invocation was a listing
   request answered 2xx, and the default's
   `GetBucketVersioning` was answered 400 and ended the listing.
@@ -82,13 +86,15 @@ local runs, not run records.
   started on single-folder fixtures.
   [`Concurrency`](docs/mechanism.md#concurrency) · `max-ranges`,
   `child-process-maximum`, `split-conditions`, `child-start-condition`
-- **A split range's last page reads into the next range.** Those keys make no
-  rows, so requests and returned objects exceed one page per 1,000 keys.
-  Observed on the replay server for every range-on run; how much on FourCast is
-  unknown.
+- **A bounded range's last page can read into the next range.** Those keys
+  make no rows, so requests and returned objects can exceed one page per 1,000
+  keys. Observed on the replay server's generated fixtures for every range-on
+  run; how much, if at all, on FourCast is unknown.
   [`Checks on what the server returns`](docs/mechanism.md#checks-on-what-the-server-returns)
   · `over-read`
-- **The engine's guards detect symptoms; none certifies a complete listing.**
+- **The engine's guards detect symptoms under conditions; none certifies a
+  complete listing.** A range boundary is checked only once both neighbouring
+  ranges have reported on it.
   [`Checks on what the server returns`](docs/mechanism.md#checks-on-what-the-server-returns)
   · `guards-detect-symptoms`
 

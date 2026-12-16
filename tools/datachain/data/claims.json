@@ -225,11 +225,11 @@
     },
     {
       "id": "versions-false-listobjectsv2",
-      "statement": "With versions=False the S3 filesystem is not version-aware and a listing uses ListObjectsV2 with no versioning probe.",
+      "statement": "With versions=False the S3 filesystem is not version-aware: a listing uses ListObjectsV2 with no versioning probe and no version enumeration, its rows carry no version id, and it goes through the same key-range engine.",
       "scope": "compatibility",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. Observed on the Go replay server: in every versions=False run the server counted only its listing shapes, all answered 2xx (claim replay-requests-by-shape).",
+      "qualification": "The mechanism is source reading at the 0.63.4 tag (commit 8b7e923); no run observes it directly. A local observation shows only an outcome consistent with it: in every versions=False run on the Go replay server the server counted only its listing shapes, all answered 2xx (claim replay-requests-by-shape).",
       "evidence": [
         {
           "kind": "source",
@@ -331,11 +331,11 @@
     },
     {
       "id": "uri-patterns",
-      "statement": "Braces in a URI are expanded, the first path segment holding *, ? or [ starts a pattern, and a leading / is stripped from listing prefixes, so a prefix with those characters can select a population other than the literal prefix.",
+      "statement": "A brace group in a URI is expanded when it holds a comma at its own depth or its body is a letter or number range (such as 1..3); any other group, an unclosed brace and a lone ] stay literal. The first path segment holding *, ? or [ starts a pattern, and a leading / is stripped from listing prefixes. A prefix that expands, holds a pattern or starts with / can therefore select a population other than the literal prefix.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. The adapter refuses such prefixes.",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. The adapter refuses exactly those prefixes and accepts the literal spellings; a local observation listed x{a}]/ and x{}/ literally in both modes (claim option-shaped-prefixes).",
       "evidence": [
         {
           "kind": "source",
@@ -343,7 +343,7 @@
           "repository": "https://github.com/datachain-ai/datachain",
           "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
           "path": "src/datachain/lib/dc/storage_pattern.py",
-          "lines": "39-99,121-141"
+          "lines": "39-118,121-141"
         },
         {
           "kind": "source",
@@ -527,7 +527,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. On the replay server a 25,000-key single-folder fixture split (it drew more worker pages than keys / 1,000); the split-key arithmetic is not derived here.",
+      "qualification": "The mechanism is source reading at the 0.63.4 tag (commit 8b7e923); no run observes it directly. A local observation shows only an outcome consistent with it: on the replay server a 25,000-key single-folder fixture drew more worker pages than keys / 1,000. The split-key arithmetic is not derived here.",
       "evidence": [
         {
           "kind": "source",
@@ -567,7 +567,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. In the local observations a container limited to CPUs 0-1 resolved 2 usable CPUs.",
+      "qualification": "The mechanism is source reading at the 0.63.4 tag (commit 8b7e923); no run observes it directly. A local observation shows only an outcome consistent with it: a container limited to CPUs 0-1 resolved 2 usable CPUs, by DataChain's own usable_cpu_count().",
       "evidence": [
         {
           "kind": "source",
@@ -593,11 +593,11 @@
     },
     {
       "id": "child-start-condition",
-      "statement": "Child processes are spawned only when a page reaches the split step after at least 10,000 rows were handed over; each rebuilds the parent's client and makes one MaxKeys=1 warm-up request before taking pages. On the replay server, with two usable CPUs, two child processes appeared on single-folder fixtures of 25,000 and 1,000,000 keys; the server counted two pivot-probe requests, as many as the children, on the larger one and none on the smaller; on the 50-folder 25,000-key fixture, whose ranges each ended within one page, no child started.",
+      "statement": "Child processes are spawned only when a page reaches the split step after at least 10,000 rows were handed over; each rebuilds the parent's client and makes one MaxKeys=1 warm-up request before taking pages. On the replay server, with two usable CPUs, two child processes appeared on single-folder fixtures of 25,000 and 1,000,000 keys; the server counted two pivot-probe requests, as many as the children, on the larger one and none on the smaller; on the 50-folder 25,000-key fixture no child process was seen.",
       "scope": "runtime",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the 0.63.4 tag plus local observations (process samples every 0.2 s and the server's counts); how many pages children fetched was not measured.",
+      "qualification": "Source reading at the 0.63.4 tag plus local observations (process samples every 0.2 s and the server's counts). A child that lived less than 0.2 s could go unseen, and which requests were the warm-ups, and how many pages children fetched, was not recorded.",
       "evidence": [
         {
           "kind": "source",
@@ -679,7 +679,7 @@
     },
     {
       "id": "over-read",
-      "statement": "S3 cannot stop a request at a range's upper bound, so a bounded range's last page can hold keys past it; they make no rows there, and the range stops after a page whose last key is past its bound. On the replay server range-on runs drew more objects than they emitted rows: 49,500 objects for 25,000 rows on the 50-folder fixture.",
+      "statement": "S3 cannot stop a request at a range's upper bound, so a bounded range's last page can hold keys past it; they make no rows there, and the range stops after a page whose last key is past its bound. On the replay server's generated fixtures every range-on run drew more objects than it emitted rows, 49,500 objects for 25,000 rows on the 50-folder fixture.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -709,7 +709,7 @@
     },
     {
       "id": "guards-detect-symptoms",
-      "statement": "The engine keeps only rows inside each range, checks each range boundary from both sides (probing the server when they disagree), turns splitting off or raises on out-of-order keys, and raises on a page that returns the token it was given; each guard detects a symptom and none certifies a complete listing.",
+      "statement": "The engine keeps a row only for a valid key inside its range. Once both neighbours have reported for a boundary (the lower range its first key past it, the upper range its first key past its start, or empty if it ended without one), it accepts the boundary when the upper key is non-empty and sorts at or before the lower one; otherwise one probe asks for the first key after the boundary, and only if that is empty or sorts after the lower key does a second probe check whether the lower key still exists, raising if it does. A boundary one side never reports is never checked. A page whose first key sorts before its range's start turns splitting off and skips the rest of the order test for that page; otherwise a page out of order internally, or starting before what its range already read, turns splitting off, or raises once the listing has split. A page returning the token it was given raises. Each guard detects a symptom; none certifies a complete listing.",
       "scope": "correctness",
       "status": "supported",
       "disposition": "retained",
@@ -753,7 +753,7 @@
     },
     {
       "id": "drops-slash-keys",
-      "statement": "Keys ending in / (of any size) and keys starting with / produce no row; a key with an interior // is kept. On the emulator both modes dropped exactly marker/ (empty), nonempty-marker/ (27 bytes), nested/dir/ (7 bytes), /leading-slash and //two-leading-slashes, and kept double//slash//key.",
+      "statement": "Keys ending in / (of any size) and keys starting with / produce no row; a key with an interior // is kept. On the emulator both modes dropped exactly marker/ (0 bytes), nonempty-marker/ (27 bytes), nested/dir/ (7 bytes), /leading-slash (4 bytes) and //two-leading-slashes (5 bytes), four of them holding bytes, and kept double//slash//key.",
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
@@ -787,11 +787,11 @@
     },
     {
       "id": "row-fields",
-      "statement": "A listed S3 object becomes a row with its key, size, ETag with quotes stripped, and last-modified time; with versions=False the version is empty and every row is current and not deleted.",
+      "statement": "A listed S3 object becomes a row with its key, size, ETag with quotes stripped (an empty string when the listing entry carries none), and last-modified time; with versions=False the version is empty and every row is current and not deleted.",
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. Observed on the emulator: every normalised row carried size, ETag and mtime.",
+      "qualification": "The mechanism is source reading at the 0.63.4 tag (commit 8b7e923); no run observes it directly. A local observation shows only an outcome consistent with it: on the emulator every normalised row carried size, ETag and mtime. A missing ETag was not observed; the normaliser writes an empty one as unexposed.",
       "evidence": [
         {
           "kind": "source",
@@ -835,7 +835,7 @@
     },
     {
       "id": "snapshot-layout",
-      "statement": "With versions=False a read_storage snapshot of an S3 URI is a dataset named lst__current__ plus the listing URI in the system namespace's listing project, stored in the SQLite catalog under DATACHAIN_DIR in a table src_<namespace>_<project>_<name>_<version with . as _>, with its times stored as naive UTC text.",
+      "statement": "With versions=False a read_storage snapshot of an S3 URI is a dataset in the system namespace's listing project named lst__current__ plus the listing URI as _sanitize_ds_name encodes it (every character outside a-z, A-Z, 0-9, _, /, : and - as a hex escape, so a dot is _x2e), stored in the SQLite catalog under DATACHAIN_DIR in a table src_<namespace>_<project>_<name>_<version with . as _>, with its times stored as naive UTC text.",
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
@@ -847,7 +847,7 @@
           "repository": "https://github.com/datachain-ai/datachain",
           "commit": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
           "path": "src/datachain/lib/listing.py",
-          "lines": "47,54,453-476"
+          "lines": "47,54,388-475"
         },
         {
           "kind": "source",
@@ -1033,11 +1033,11 @@
     },
     {
       "id": "max-pool-connections",
-      "statement": "DataChain defaults the S3 client's max_pool_connections to 64; a client configuration can only change it.",
+      "statement": "DataChain sets the S3 client's max_pool_connections to 64 unless the client configuration names another value. It is each client's HTTP connection-pool capacity, separate from the engine's range-worker ceiling (claim max-ranges).",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. The adapter leaves it at 64.",
+      "qualification": "Source reading at the 0.63.4 tag (commit 8b7e923); mechanism only, no run observed it. The adapter leaves the default, 64.",
       "evidence": [
         {
           "kind": "source",
@@ -1051,7 +1051,7 @@
     },
     {
       "id": "emulator-both-modes",
-      "statement": "Run through the harness's own command loader and normaliser against LocalStack 4.8.1 holding 321 objects, both modes, unsigned and with range_listing on and off, exited 0 and gave 316 rows whose keys equal the populated keys less the five the drop rule names, and list-storage-tsv signed did the same; both modes and both settings agreed on the key set, and a 30-key prefix scope gave its 30 keys in both modes.",
+      "statement": "Run through the harness's own command loader and normaliser against LocalStack 4.8.1 holding 321 objects, both modes, unsigned and with range_listing on and off, exited 0 and gave 316 rows whose keys equal the populated keys less the five the drop rule names, and list-storage-tsv with range_listing on, signed, did the same (the only signed run); both modes and both settings agreed on the key set, and a 30-key prefix scope gave its 30 keys in both modes.",
       "scope": "runtime",
       "status": "supported",
       "disposition": "retained",
@@ -1087,11 +1087,11 @@
     },
     {
       "id": "option-shaped-prefixes",
-      "statement": "Prefixes shaped like options (-a/, --help/, -1/, --config=x/) travel inside the URI argument, and both modes, run through the adapter against LocalStack 4.8.1, exited 0 and normalised and counted exactly the keys under each prefix, the two modes byte-identical per prefix.",
+      "statement": "Prefixes shaped like options (-a/, --help/, -1/, --config=x/, --/, -/, =/) or holding a bracket or braces DataChain does not expand (x{a}]/, x{}/) travel inside the URI argument; run through the adapter against LocalStack 4.8.1, both modes sent one request carrying exactly that prefix, exited 0, and normalised and counted exactly the keys under it, the two modes byte-identical per prefix.",
       "scope": "compatibility",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "One local run per mode and prefix on 2026-12-16, through the harness's own normalise and count calls.",
+      "qualification": "One local run per mode and prefix on 2026-12-16, with a recording proxy between subject and emulator and the harness's own normalise and count calls. The adapter refused --, x{a,b}/ and x[a]/ at compile time.",
       "evidence": [
         {
           "kind": "observation",
