@@ -84,6 +84,24 @@ digits for U+0000-U+001F or U+007F) is refused as ambiguous; `recursive-json` ca
 losslessly. These checks were added on 2026-12-16; earlier attempts ran without them (see
 [the derivation](../research/v1.11.0/report.md#the-adapter-against-the-real-binary)).
 
+Two known `recursive-json` normalizer behaviours, both older than the v1.11.0 retarget and left
+unchanged by it, are disclosed here rather than silent:
+
+- **A fractional `Size` is rounded.** The query reads `Size` as `BIGINT`, so `{"Key":"a","Size":1.5}`
+  normalizes to size `2` and `2.5` to `2` (DuckDB rounds half to even). s7cmd's JSON formatter
+  writes `Size` from the entry's `u64` size [SRC src/display/json.rs:60 @ b745ccf]
+  [SRC src/types/mod.rs:207 @ b745ccf], so it always emits a non-negative integer; s7cmd cannot
+  produce the input this would alter.
+- **Every double quote in `ETag` is removed, not just the surrounding pair.**
+  `{"Key":"a","ETag":"\"ab\"cd\""}` normalizes to ETag `abcd`. The formatter writes the ETag string
+  exactly as the endpoint returned it [SRC src/display/json.rs:39-42 @ b745ccf]
+  [SRC src/storage/s3/mod.rs:1016 @ b745ccf]. Amazon S3 ETags are a quoted hex digest (with a
+  `-N` part count for multipart objects) and carry no interior quote, so on S3 the result is the
+  unquoted ETag. An S3-compatible endpoint that returned an ETag with an interior quote would get
+  an altered ETag in this mode, while the TSV modes, which trim only the outer quotes
+  [SRC src/display/columns.rs:137 @ b745ccf], would refuse the row at the contract's quote check.
+  No endpoint this study uses is known to do that.
+
 The Batch renderer gives every s7cmd subject a `nofile=1048576:1048576` container limit: harness
 headroom for the parallel walk's sockets, not a plan axis.
 

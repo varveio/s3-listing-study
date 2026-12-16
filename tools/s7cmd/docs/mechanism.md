@@ -98,11 +98,13 @@ the target prefix with delimiter `/` and emits that level's common prefixes as b
 instead of spawning children, one call per page of the level
 [SRC src/storage/s3/mod.rs:728-748 @ b745ccf]. On sequential dispatch there is no delimiter: every
 object beneath the prefix is paged, and each one deeper than the limit is replaced by a synthesized
-boundary prefix, emitted once [SRC src/storage/s3/mod.rs:361-394,467-476 @ b745ccf]. A deeper limit
-on parallel dispatch can meet either branch: a boundary within the discovery levels is emitted
-from a level's common prefixes, while one below `--max-parallel-listing-max-depth` is reached
-inside a sequential leaf scan and synthesized there (fan-out depth 2 with `--max-depth 5`, for
-instance, switches to the leaf scan at depth 3) [SRC src/storage/s3/mod.rs:612-634 @ b745ccf]. In the one recorded v1.5.0 run (concurrency
+boundary prefix, emitted once [SRC src/storage/s3/mod.rs:361-394,467-476 @ b745ccf]. On parallel
+dispatch with fan-out depth D, a discovery task at recursion depth d ≤ D emits its common prefixes
+as boundary entries when `d + 1 >= max_depth`, so discovery handles every content limit up to
+D + 1; a larger limit sends the walk into sequential leaf scans at depth D + 1, which synthesize
+the boundary prefixes from the deeper objects as they are paged. At D = 2, `--max-depth 3` still
+ends in discovery (at depth 2) and `--max-depth 4` reaches a leaf scan
+[SRC src/storage/s3/mod.rs:612-634,728-748 @ b745ccf]. In the one recorded v1.5.0 run (concurrency
 16) at the `noaa-normals-pds` root it logged
 `api_calls=1` and printed `PRE` rows (claim `max-depth-one-emits-pre-one-call`)
 [RUN ../receipts/smoke/max-depth/root].

@@ -1226,7 +1226,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Where the boundary falls decides how it is produced. On parallel dispatch, a boundary within the discovery levels is emitted from the common prefixes of the last level paginated, while a boundary below the fan-out depth is reached inside a sequential leaf scan and synthesized from the deeper objects as they are paged (fan-out depth 2 with --max-depth 5 switches to the leaf scan at depth 3). On sequential dispatch (concurrency 1, or an Express One Zone bucket without the opt-in) every boundary is synthesized that way. The two are easy to conflate but govern fan-out versus output depth respectively. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
+      "qualification": "Where the boundary falls decides how it is produced. On parallel dispatch with fan-out depth D, a discovery task at recursion depth d up to D emits its common prefixes as boundary entries when d + 1 >= max_depth, so discovery handles every content limit up to D + 1; a larger limit reaches sequential leaf scans at depth D + 1, which synthesize the boundary prefixes from the deeper objects as they are paged. At D = 2, --max-depth 3 still ends in discovery and --max-depth 4 reaches a leaf scan. On sequential dispatch (concurrency 1, or an Express One Zone bucket without the opt-in) every boundary is synthesized that way. The two are easy to conflate but govern fan-out versus output depth respectively. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
       "legacy_origins": [
         "B7"
       ],
@@ -1262,6 +1262,14 @@
           "commit": "b745ccf",
           "path": "src/storage/s3/mod.rs",
           "lines": "520-526,612-634"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "728-748"
         }
       ]
     },

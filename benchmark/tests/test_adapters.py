@@ -1301,6 +1301,28 @@ def test_s7cmd_count_and_normalize_accept_and_refuse_identically(mode: str) -> N
     assert accepted and refused
 
 
+@pytest.mark.parametrize("fixture", ["tsv6-bad-version", "tsv6-delete-bad-version"])
+def test_s7cmd_all_versions_refuses_an_invalid_version_id_in_both_paths(fixture: str) -> None:
+    # Agreement alone would pass if both paths wrongly accepted; pin the refusal.
+    adapter = load_adapter(REPO, "s7cmd")
+    payload = S7CMD_PROPERTY_LINES[fixture] + b"\n"
+    with pytest.raises(ContractViolation, match="UTF-8"):
+        adapter.count_rows(payload, "all-versions")
+    out = io.BytesIO()
+    with pytest.raises(ContractViolation, match="UTF-8"):
+        adapter.normalize(out, payload, "all-versions")
+    assert out.getvalue() == b""
+
+
+def test_s7cmd_json_dash_sentinel_is_accepted_as_unexposed_in_both_paths() -> None:
+    adapter = load_adapter(REPO, "s7cmd")
+    payload = S7CMD_PROPERTY_LINES["json-dash-mtime"] + b"\n"
+    assert adapter.count_rows(payload, "recursive-json") == 1
+    out = io.BytesIO()
+    assert adapter.normalize(out, payload, "recursive-json") == 0
+    assert out.getvalue() == b"a\t-\t-\t-\t-\n"
+
+
 def test_s7cmd_json_count_matches_normalization_and_refuses_what_it_refuses() -> None:
     adapter = load_adapter(REPO, "s7cmd")
     good = (
