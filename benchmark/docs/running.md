@@ -146,8 +146,18 @@ It refuses while any named subject container is still running and never stops
 one automatically. It also refuses to mark a `RUNNING` row failed when that
 row's `result.json` is already present: the worker wrote its marker last, so
 the evidence is complete even though the session died before recording it.
-Rerun with `--settle-complete` to record exactly those rows `SUCCEEDED` from
-their evidence; the row detail states that the Docker exit code is unknown.
+Rerun with `--settle-complete` to settle exactly those rows from their
+evidence. The marker is then the only witness to the lost container exit, and
+the worker writes its final exit into it before publishing, so the row is
+settled the way the live session would have settled it: `SUCCEEDED` only where
+`result.json` records a clean worker (the record `verify` requires; see
+[Verify](#verify)), and `FAILED` with the reason otherwise. Either way the row
+detail states that the Docker exit code is unknown. A marker too malformed to
+read settles `FAILED` the same way. Each group's frozen schedule declares this
+rule in its `interruption_policy` (`version` 2). A schedule frozen before then
+carries no `version` and declares `SUCCEEDED` for complete evidence
+unconditionally; nothing reads the schedule back, so it stays as written, and
+`local-close` settles that group under the clean-worker rule too.
 Until then the group cannot be receipted, because it still holds a
 non-terminal row.
 Replacement is a new group with a new seed, as predeclared in that group's
@@ -453,11 +463,24 @@ Exit code is worst-wins across the whole group:
 
 A refusal — a missing result marker, an identity mismatch between recorded
 intent and the object it was found under, a failed or timed-out subject, a
-`normalize.py` error, or a `NULL` field in a normalized row — becomes a gap in
-the printed report and drives the group to `INCOMPLETE` rather than being
-guessed past; each gap's own reason and finer-grained code are in the printed
-detail, not in the process's exit status. Pass `--no-write` to compare without
-writing `verify.json` back under each compared attempt's own result prefix.
+worker that did not accept its own record, a `normalize.py` error, or a `NULL`
+field in a normalized row — becomes a gap in the printed report and drives the
+group to `INCOMPLETE` rather than being guessed past. Each gap line prints its
+reason and its own finer-grained code (`gap <attempt> [<reason>, code <n>]`);
+neither reaches the process's exit status, which stays `9`. Pass `--no-write`
+to compare without writing `verify.json` back under each compared attempt's own
+result prefix.
+
+A subject that exits 0 is not enough. Before a product reaches its capsule's
+normalizer, `verify` reads the worker's own record in `result.json` and refuses
+it as a `failed-worker` gap (code `10`) unless `worker_exit_code` is the integer
+`0`, `row_count_error` and `product_error` are null, the subject's `exit_code`
+is an integer and `timed_out` a boolean, and — where the worker had to count,
+which is every non-preparation attempt whose subject exited 0 inside its
+deadline — `row_count` is a non-negative integer. A rate success is held to the
+same record (`verify.check_worker_record`) and must also carry a row count, so
+a capsule normalizer is never the only check between a product the worker could
+not count and a comparison.
 
 ## Report
 
