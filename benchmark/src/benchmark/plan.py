@@ -797,6 +797,9 @@ def late_registration_inventory(
     """
     base = (bench_dir().parents[1] if root is None else root).resolve()
     shared = {"tools.yaml", "instances.yaml", LATE_REGISTRATIONS}
+    # A plan's rules file, a campaign's terms file and the Spot rates sit beside plans and
+    # are not plans. A file with such a name that does load as a plan is still listed.
+    companions = (".rules.yaml", ".terms.yaml", "spot-rates.yaml")
     listed: list[tuple[str, str]] = []
     skipped: list[tuple[str, str]] = []
     for path in sorted((base / "benchmark/plans").rglob("*.yaml")):
@@ -806,7 +809,7 @@ def late_registration_inventory(
         try:
             loaded = Plan.load(path, default_exclusions=())
         except PlanError as exc:
-            if frozen_binding(path) is None:
+            if frozen_binding(path) is None and not path.name.endswith(companions):
                 skipped.append((relative, str(exc)))
             continue
         if tool not in loaded.declared():

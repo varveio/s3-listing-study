@@ -62,6 +62,33 @@ fresh Batch VM with one task. The plan schema retains `reps` as an explicit
 schedule field, but published campaigns do not raise it without a dated
 methodology change. There are no cold/warm arms.
 
+## A screen's declarations sit beside its plan
+
+The screening rules ([`docs/methodology.md`](../../docs/methodology.md), the
+2026-12-16 screening and addenda changes) leave a rung's plan to name, before
+it runs, its staged count and any per-mode exclusion, which modes accumulate
+their listing, and which are single continuation chains. A plan states them in
+its header for a reader, and in `<bucket>.rules.yaml` beside it for the
+[rule calculators](../docs/running.md#screening-rule-calculators): the staged
+count (the manifest's total for a SeekParquet fixture, which the calculators
+re-read; the audited count otherwise) with its exclusions, the accumulating
+modes, and the serial modes with the claims they cite. Nothing else is in it.
+
+A rules file is not a plan and nothing loads it as one; no plan carries a key
+for it, so writing it moves no case identity. Its `plan_sha256` binds it to the
+plan bytes it was written against, and the calculators refuse it once the plan
+changes, until the two are reviewed together again. The FourCast rung's file
+was written after that rung ran, as a transcription of the header committed
+before it; every later one is written and reviewed with its plan, before its
+data.
+
+The campaign's own terms (the draw seed, the two ceilings and the provisioning
+allowance) are in
+[`campaigns/screen-2026-12.terms.yaml`](campaigns/screen-2026-12.terms.yaml),
+which a test checks against the methodology's dated ceiling change.
+[`spot-rates.yaml`](spot-rates.yaml) holds the hourly Spot rates the reserve
+calculator prices with: dated estimates, overridden per run with `--spot-rate`.
+
 ## Most tools just run
 
 A tool that runs once, at its usual mode, on the plan's own allocation says
