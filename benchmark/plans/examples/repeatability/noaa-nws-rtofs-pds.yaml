@@ -38,6 +38,3 @@ tools:
     cases: [{purpose: canary}]
   swath:
     cases: [{purpose: canary}]
-
-exclude:
-  - {tool: obstore, reason: "registered after this plan was written; adding it would change what the plan runs"}

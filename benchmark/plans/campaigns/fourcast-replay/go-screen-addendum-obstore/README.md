@@ -2,13 +2,14 @@
 
 The [plan](noaa-nws-fourcastnetgfs-pds.yaml) beside this page adds one cell
 to the first rung of the 2026-12 functional screen, for obstore, which was
-registered after the [go-screen plan](../go-screen/noaa-nws-fourcastnetgfs-pds.yaml)
-was written. It serves the same fixture with the same deadlines, timeout, Spot
+registered after the rung ran. Under the methodology's addenda change it
+enters through this plan of its own, and the
+[rung's plan](../go-screen/noaa-nws-fourcastnetgfs-pds.yaml) keeps the bytes it
+ran with. It serves the same fixture with the same deadlines, timeout, Spot
 capacity, single attempt and `purpose: diagnostic`; the fixture's provenance
-and checks are in [go-screen's README](../go-screen/README.md). The other ten
-registered tools that go-screen runs are excluded here by name; s4cmd, the
-twelfth, is in the shared exclusion in `benchmark/plans/tools.yaml` (and
-excluded in go-screen too). Not yet run.
+and checks are in [go-screen's README](../go-screen/README.md). Every other
+registered tool is excluded here: the ten that ran in the rung's plan, and
+s4cmd, which did not run there either. Not yet run.
 
 | | |
 | --- | --- |

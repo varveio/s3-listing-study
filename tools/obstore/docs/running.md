@@ -195,15 +195,18 @@ it is in the serial class: it fills neither selection category, runs only on
 the first rung, on the 4-vCPU box with the subject at 2 vCPU / 2 GiB and the
 server at 1 vCPU / 4 GiB, and a later rung is projected by arithmetic, not run.
 The screen addendum is
-[`go-screen-obstore/`](../../../benchmark/plans/campaigns/fourcast-replay/go-screen-obstore/README.md).
+[`go-screen-addendum-obstore/`](../../../benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-obstore/README.md),
+a plan of its own beside the rung's, which has run and keeps its bytes.
 On FourCast the mode must show 4,082 worker-page requests and no other shape.
 
-Every other plan that loads at HEAD excludes obstore by name, so registering
-it added no cell to any of them; the 24 plans the 2026-09 release binds are
-frozen at its tag and were not touched. The obstore stage and its toolbox
-lines are attributed to obstore's own tool slice, so, evaluated at the same
-harness revision, the platform slice, every other tool's slice and those
-plans' case ids are unchanged. The harness revision is itself a platform
+No existing plan file was edited: a plan that has run keeps its bytes, and
+the 24 plans the 2026-09 release binds are frozen at its tag. Registering
+obstore therefore leaves the plans written before it silent about it, which
+the roster check refuses until a harness exemption for plans that predate a
+tool's registration lands outside the plan files. The obstore stage and its
+toolbox lines are attributed to obstore's own tool slice, so, evaluated at the
+same harness revision, the platform slice, every other tool's slice and the
+existing plans' case ids are unchanged. The harness revision is itself a platform
 input, so any new commit moves every case id, with or without this entry.
 
 ## Reproduction

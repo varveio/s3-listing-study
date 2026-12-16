@@ -1,16 +1,15 @@
-# obstore addendum to the first rung of the 2026-12 functional screen: the
-# 4,081,170-row FourCast fixture on the Go replay server (Swath v0.6.0's
-# swath-replay). NOT YET RUN.
-#
-# Same fixture, deadlines, timeout, Spot capacity, single attempt and purpose
-# as go-screen/ beside this directory, whose README audits the fixture. Every
+# Addendum to the FourCast rung of the 2026-12 functional screen: obstore,
+# registered after the rung ran. NOT YET RUN. The rung's own plan
+# (../go-screen/) has run and is not edited; this cell enters the rung the way
+# the methodology's 2026-12-16 addenda change sets out: the 4,081,170-row
+# FourCast fixture on the Go replay server (Swath v0.6.0's swath-replay), with
+# the same deadlines, timeout, Spot capacity, single attempt and purpose as
+# ../go-screen/, whose README audits the fixture. Every
 # row is an uncalibrated functional screen under the methodology's 2026-12-16
 # screening change (docs/methodology.md, Stage 1): it decides capability,
 # completion, count, memory and budget, never selection or comparison by wall
-# time. It adds one cell for obstore, registered after go-screen was written.
-# The ten other tools go-screen runs are excluded here by name; s4cmd, also
-# registered, is in the shared exclusion in tools.yaml (and excluded in
-# go-screen).
+# time. Every other registered tool is excluded here: the ten that ran in the
+# rung's own plan, and s4cmd, which did not run there either.
 #
 # Cohort: serial. n4-highcpu-4, subject 2 vCPU / 2 GiB, replay 1 vCPU / 4 GiB,
 # 1 vCPU and 2 GiB left to the host, as go-screen's serial rows. Whether the
@@ -91,13 +90,14 @@ tools:
       - {mode: stream-jsonl, purpose: diagnostic}
 
 exclude:
-  - {tool: aws-cli, reason: "screened in go-screen/; this addendum adds obstore only"}
-  - {tool: minio-mc, reason: "screened in go-screen/; this addendum adds obstore only"}
-  - {tool: ps3, reason: "screened in go-screen/; this addendum adds obstore only"}
-  - {tool: rclone, reason: "screened in go-screen/; this addendum adds obstore only"}
-  - {tool: s3-fast-list, reason: "screened in go-screen/; this addendum adds obstore only"}
-  - {tool: s3kor, reason: "screened in go-screen/; this addendum adds obstore only"}
-  - {tool: s3p, reason: "screened in go-screen/; this addendum adds obstore only"}
-  - {tool: s5cmd, reason: "screened in go-screen/; this addendum adds obstore only"}
-  - {tool: s7cmd, reason: "screened in go-screen/; this addendum adds obstore only"}
-  - {tool: swath, reason: "screened in go-screen/; this addendum adds obstore only"}
+  - {tool: aws-cli, reason: "ran in the rung's own plan"}
+  - {tool: minio-mc, reason: "ran in the rung's own plan"}
+  - {tool: ps3, reason: "ran in the rung's own plan"}
+  - {tool: rclone, reason: "ran in the rung's own plan"}
+  - {tool: s3-fast-list, reason: "ran in the rung's own plan"}
+  - {tool: s3kor, reason: "ran in the rung's own plan"}
+  - {tool: s3p, reason: "ran in the rung's own plan"}
+  - {tool: s5cmd, reason: "ran in the rung's own plan"}
+  - {tool: s7cmd, reason: "ran in the rung's own plan"}
+  - {tool: swath, reason: "ran in the rung's own plan"}
+  - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}

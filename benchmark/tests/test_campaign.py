@@ -2644,7 +2644,7 @@ def test_a_later_go_screen_rung_declares_its_cells_and_renders_each(
         assert (policy["provisioningModel"], policy["machineType"]) == ("SPOT", "n4-highcpu-8")
 
 
-GO_SCREEN_OBSTORE = GO_SCREEN.parents[1] / "go-screen-obstore" / GO_SCREEN.name
+GO_SCREEN_OBSTORE = GO_SCREEN.parents[1] / "go-screen-addendum-obstore" / GO_SCREEN.name
 
 
 def test_the_obstore_screen_addendum_is_one_serial_cell_on_the_same_backend(
