@@ -482,7 +482,9 @@ def classify(f: Mapping[str, Any], expected: int | None) -> tuple[str, str, str]
     if f["evidence"] == NOT_READ:
         return UNDETERMINED, "evidence-not-read", str(f.get("evidence_source"))
     if f["evidence"] != "RESULT_BOUND":
-        confirmed = "no provider record" if provider is None else "the provider confirms none"
+        confirmed = (
+            "no provider record" if provider is None else "the supplied record does not confirm one"
+        )
         return INCONCLUSIVE, f["evidence"], f"evidence {f['evidence']}; preemption: {confirmed}"
     if f["subject_started"] is False:
         if f["instrument_failure"]:
