@@ -31,10 +31,15 @@ SUPPORT_INPUTS = {
     "s3-fast-list": ("tools/s3-fast-list/build/Cargo.lock",),
     "s4cmd": ("tools/s4cmd/build/requirements.txt",),
     "s3p": ("tools/s3p/build/package.json", "tools/s3p/build/package-lock.json"),
+    "datachain": (
+        "tools/datachain/build/requirements.txt",
+        "tools/datachain/build/datachain-list.py",
+    ),
 }
 TOOL_STAGES = {
     "aws-cli": "aws_cli_install",
     "daft": "daft_install",
+    "datachain": "datachain_install",
     "minio-mc": "minio_mc_install",
     "obstore": "obstore_install",
     "ps3": "ps3_install",

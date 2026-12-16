@@ -56,6 +56,7 @@ TOOLBOX_TOOLS = frozenset(
     {
         "aws-cli",
         "daft",
+        "datachain",
         "minio-mc",
         "obstore",
         "ps3",

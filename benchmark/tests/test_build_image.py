@@ -76,10 +76,12 @@ def test_dockerfile_is_self_contained_and_checksum_pinned() -> None:
     assert "_PARENT" not in source
     assert "SHARED_BASE" not in source
     # obstore's stage fetches two wheels: the subject's and its one dependency's.
-    assert source.count("ADD --checksum=sha256:") == 14
+    # DataChain's fetches one, its own; pip installs its locked closure by hash.
+    assert source.count("ADD --checksum=sha256:") == 15
     for stage in (
         "aws_cli_install",
         "daft_install",
+        "datachain_install",
         "minio_mc_install",
         "obstore_install",
         "ps3_install",
@@ -125,6 +127,9 @@ def test_toolbox_context_contains_only_runtime_adapters_and_exact_build_inputs()
         "!tools/s3p/build/",
         "!tools/s3p/build/package.json",
         "!tools/s3p/build/package-lock.json",
+        "!tools/datachain/build/",
+        "!tools/datachain/build/requirements.txt",
+        "!tools/datachain/build/datachain-list.py",
         "**/__pycache__",
         "**/*.pyc",
     ]
@@ -136,6 +141,8 @@ def test_toolbox_context_contains_only_runtime_adapters_and_exact_build_inputs()
         "tools/s3-fast-list/build/Cargo.lock",
         "tools/s3p/build/package.json",
         "tools/s3p/build/package-lock.json",
+        "tools/datachain/build/requirements.txt",
+        "tools/datachain/build/datachain-list.py",
     }
     assert all((ROOT / path).is_file() for path in required_inputs)
     assert all((ROOT / "tools" / tool / "adapter").is_dir() for tool in TOOLBOX_TOOLS)
