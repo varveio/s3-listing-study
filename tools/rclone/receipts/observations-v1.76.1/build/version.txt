@@ -1,0 +1,8 @@
+rclone v1.76.1
+- os/version: debian 12.15 (64 bit)
+- os/kernel: 7.0.0-1017-gcp (x86_64)
+- os/type: linux
+- os/arch: amd64
+- go/version: go1.27.5
+- go/linking: static
+- go/tags: none

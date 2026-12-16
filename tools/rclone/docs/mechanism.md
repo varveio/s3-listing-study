@@ -8,12 +8,25 @@ and its cross-check rounds ([`../research/codex-review.md`](../research/codex-re
 it adds no new findings, and any correction it states is current truth whose
 history lives in `../research/` and in each claim's `disposition`.
 
-Evidence labels: `[SRC file:line @ 5bc93a2a7]` is the pinned checkout (tag
-`v1.74.4`), `[RUN receipt]` a committed smoke run, `[OBS]` an observation not
-recorded by the wrapper, `[DOC]` upstream docs, `[INFERRED]` a reasoned
-inference. References of the form claim `some-id` resolve in the canonical
-ledger, [`../data/claims.json`](../data/claims.json); statuses use the canonical
-vocabulary (`confirmed`, `supported`, `unverified`, `unverifiable`).
+Evidence labels: `[SRC file:line @ sha]` is the upstream checkout at that commit
+— `5bc93a2a7` is tag `v1.74.4`, the version the groundwork derived and smoked;
+`90b51bb9b` is tag `v1.76.1`, the version the capsule now pins — `[RUN receipt]` a
+committed smoke run (all on v1.74.4), `[OBS]` an observation not recorded by the
+wrapper, `[DOC]` upstream docs, `[INFERRED]` a reasoned inference. References of
+the form claim `some-id` resolve in the canonical ledger,
+[`../data/claims.json`](../data/claims.json), whose source anchors cite
+`90b51bb9b`; statuses use the canonical vocabulary (`confirmed`, `supported`,
+`unverified`, `unverifiable`).
+
+**Version.** The sections below were derived at v1.74.4 and keep their
+`5bc93a2a7` anchors. The move to v1.76.1 was bounded by diffing the listing path
+([`../research/v1.76.1/report.md`](../research/v1.76.1/report.md)): request
+issuance, pagination, the `ListR`/walk selection, `--checkers`, the pacer and the
+`lsjson`/`lsf` output paths are unchanged in substance in rclone's own code, so
+what follows holds at v1.76.1 with its line numbers shifted — subject to the
+dependency moves listed there, which were not read. Every `[RUN]` is a v1.74.4
+receipt: a mechanism it traced is `supported`, not `confirmed`, for v1.76.1. What v1.76.1 adds is in
+[What changed at v1.76.1](#what-changed-at-v1761).
 
 ## Two request patterns — and what selects them
 
@@ -86,7 +99,7 @@ page, process `Contents` and `CommonPrefixes`, stop when `IsTruncated` is false 
 requested with the previous response's `NextContinuationToken` (v2) or
 `NextMarker`/last-key (v1) [SRC `:2204-2214,2147-2162` @ 5bc93a2a7] — so **paging
 within a prefix is strictly sequential** (page N+1 needs page N's cursor; the v2
-continuation chain is receipt-confirmed as claim `pagination-is-serial-within-prefix`,
+continuation chain is receipt-backed on v1.74.4 and `supported` for v1.76.1 as claim `pagination-is-serial-within-prefix`,
 the v1 marker chain is source-supported as claim `pagination-v1-serial-marker`). There is no bisection, cut-point, or
 key-range sharding; the only parallelism is the walk splitting *distinct
 directories* across `--checkers` [SRC `:2472`, `fs/walk/walk.go:380` @ 5bc93a2a7,
@@ -149,13 +162,15 @@ backoff pacer; `--low-level-retries` bounds retry attempts (claim
 
 ## `--list-cutoff`: on-disk external sort (v1.70+)
 
-v1.74.4 carries the v1.70 `--list-cutoff` fix: directory listings above the
+v1.74.4 and v1.76.1 carry the v1.70 `--list-cutoff` fix: directory listings above the
 threshold are sorted **on disk** (external sort) rather than in RAM. Default
 **1,000,000** entries [SRC `fs/config.go:281` (`list_cutoff`) @ 5bc93a2a7]; the
 sorter uses `github.com/lanrat/extsort` [SRC `fs/list/sorter.go:26` @ 5bc93a2a7; DOC
 `docs/content/faq.md`] (claim `list-cutoff-external-sort`). This matters to the
 exit-0/OOM allegations: they are about the **`sync`** path on **v1.67-era** code,
-before this fix, so the pinned version postdates the alleged failure. The full
+before this fix, so both versions postdate the alleged failure. From v1.76.0
+an external-sort error that arrives after the output channel closes is returned
+rather than lost [SRC `fs/list/sorter.go:308-312` @ 90b51bb9b]. The full
 caveat is owned by [`running.md`](running.md#the-exit-0-on-oom-report-and-its-caveats)
 (claim `oom-exit-zero-report`).
 
@@ -252,6 +267,10 @@ phase.
 
 ## Container and architecture
 
+The capsule now builds from upstream's v1.76.1 `linux-amd64` release archive
+(see [`running.md`](running.md#retargeted-to-v1761-on-2026-12-16)). The groundwork
+paragraph below describes the v1.74.4 image the receipts ran.
+
 Image: upstream `rclone/rclone@sha256:c619…dc4a1` (tag `1.74.4`), a multi-arch
 manifest-list digest resolving to `linux/arm64` on this runner [DOC
 hub.docker.com/r/rclone/rclone]. The typed command adapter includes `rclone` as
@@ -261,7 +280,62 @@ every channel (upstream image, prebuilt binaries, source build — pure-Go
 rclone.org/downloads; SRC Dockerfile @ 5bc93a2a7]. Smoke ran native arm64, no
 emulation [RUN `../receipts/smoke/*`]. See [`running.md`](running.md).
 
+## What changed at v1.76.1
+
+Source reading of the v1.74.4 → v1.76.1 delta; nothing here is a runtime
+observation unless marked. The full record is
+[`../research/v1.76.1/report.md`](../research/v1.76.1/report.md).
+
+- **Entries whose name escapes the listing root are dropped.** From v1.76.0 every
+  listing path the study uses — the flat `listR` [SRC `fs/walk/walk.go:308` @
+  90b51bb9b], the fast-list tree builder [SRC `fs/walk/walk.go:477` @ 90b51bb9b]
+  and `filterDir` under the walk [SRC `fs/list/list.go:136` @ 90b51bb9b] — removes
+  an entry whose name climbs above the root when joined onto it, logs it at
+  `ERROR`, and does not count an error [SRC `fs/list/list.go:27-48` @ 90b51bb9b].
+  For S3 at default settings this should not be reachable from a key's `.` or `..`
+  segments: listed keys pass through `ToStandardPath`, whose `Standard` encoding
+  rewrites a whole `.`/`..` segment to its full-width form [SRC
+  `lib/encoder/standard.go:9-13`, `lib/encoder/encoder.go:229-240,1258-1283` @
+  90b51bb9b] [INFERRED]. The same rewrite means such a key is printed as
+  `．．`, not `..`, by `lsjson` and `lsf` — unchanged from v1.74.4, and a fidelity
+  gap the adapter does not undo; no bucket with such keys has been listed
+  (`EDGE_BUCKET=none`).
+- **HTTPS→HTTP redirects are refused, and for S3 the refusal has no
+  override.** The shared transport refuses a downgrade hop unless
+  `--allow-https-downgrade` is set [SRC `fs/fshttp/http.go:638`,
+  `fs/config.go:151` @ 90b51bb9b]. The S3 client also installs its own redirect
+  policy [SRC `backend/s3/s3.go:1354,1380` @ 90b51bb9b], which calls
+  `RefuseHTTPSDowngradeRedirectFn` with no flag check [SRC
+  `lib/rest/rest.go:297-305,323-327` @ 90b51bb9b] and strips a wider set of
+  secret headers on a cross-host redirect, so the transport flag cannot
+  re-enable a downgrade for S3. A listing whose `https://` endpoint redirects
+  to plaintext now fails; v1.74.4 followed it.
+- **The `--checkers` walk stops on cancellation**: each worker also selects on
+  the context and exits with its error [SRC `fs/walk/walk.go:398-404` @
+  90b51bb9b]. It changes nothing in a run that is not cancelled.
+- **Not on any study path**: the v1.76.0 fast-list duplicate-directory fix is in
+  `walkRDirTree` [SRC `fs/walk/walk.go:505-512` @ 90b51bb9b], reached from
+  `walk.Walk` (sync and similar), not from the `walk.ListR` that `lsjson`/`lsf`
+  call; the `--s3-versions` fixes [SRC `backend/s3/s3.go:2304,2415` @ 90b51bb9b]
+  touch only the versions lister; the new `index` command writes per-directory
+  index files and is not a listing product [SRC `fs/operations/index.go:329` @
+  90b51bb9b].
+- **Not read**: the AWS SDK for Go v2 moved from `v1.41.5` to `v1.47.3`
+  (`service/s3` `v1.99.0` to `v1.114.3`, `smithy-go` `v1.24.3` to `v1.28.5`), `golang.org/x/net` from
+  `v0.55.0` to `v0.62.0`, `lanrat/extsort` from `v1.4.2` to `v1.5.0` [SRC
+  `go.mod:27,31,33,60,101` @ 90b51bb9b], and the toolchain from Go 1.26.5 to 1.27.5.
+  Request serialisation and signing, XML decoding, the SDK retryer and HTTP/2
+  live there, so "unchanged" on this page means rclone's own request
+  construction and pagination only. `extsort` is reached through `march`
+  (sync, copy, check), not through the `lsjson`/`lsf` paths. A paired observation on one 2,549-key prefix produced
+  byte-identical output and the same request lines on both versions [OBS
+  `../receipts/observations-v1.76.1/adapter-modes/observation.md`], which is not a
+  reading of that code.
+
 ## Source anchors
+
+At `5bc93a2a7` (v1.74.4), as cited above; the claims ledger carries the
+`90b51bb9b` equivalents.
 
 - `fs/operations/lsjson.go:248` — `ls*` recursion calls `walk.ListR` directly
   (bypassing the `--fast-list` gate); `:181-185` HEAD-triggering ModTime/MimeType;

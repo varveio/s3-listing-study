@@ -38,10 +38,10 @@ ADD --checksum=sha256:3bc7bbbb0d45d6f96b0130f98859ea7cfe693b13a84384612404235113
 RUN chmod 0755 /usr/local/bin/pS3
 
 FROM runtime_base AS rclone_install
-ADD --checksum=sha256:fe435e0c36228e7c2f116a8701f01127bb1f694005fc11d1f27186c8bca4115d \
-    https://downloads.rclone.org/v1.74.4/rclone-v1.74.4-linux-amd64.zip /tmp/rclone.zip
+ADD --checksum=sha256:76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31 \
+    https://downloads.rclone.org/v1.76.1/rclone-v1.76.1-linux-amd64.zip /tmp/rclone.zip
 RUN /usr/bin/python3 -m zipfile -e /tmp/rclone.zip /tmp/rclone \
-    && install -m 0755 /tmp/rclone/rclone-v1.74.4-linux-amd64/rclone /usr/local/bin/rclone
+    && install -m 0755 /tmp/rclone/rclone-v1.76.1-linux-amd64/rclone /usr/local/bin/rclone
 
 FROM rust@sha256:cf9dd0ec73e75f827fe59123fff9dc65af1a1c8363c3c31ee8d7f8ad0b6a5fb2 AS s3_fast_list_build
 WORKDIR /usr/src/app
