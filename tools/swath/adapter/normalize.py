@@ -58,8 +58,10 @@ after it); a scope other than the requested prefix; coverage that is not
 complete, unfiltered and unexcluded; parts not named ``data/part-NNNNN.parquet``
 densely from 0; a part whose size, SHA-256, footer stamps, top-level
 registered schema or row count disagree; and any row whose key is null, over
-1,024 bytes, out of ascending order or outside its part's bounds. Each part is
-opened by its exact path, which the canonical name keeps free of glob syntax.
+1,024 bytes, out of ascending order or outside its part's bounds. DuckDB
+never sees a dataset path: each part is copied, while it is hashed, into a
+private temporary directory and read from that copy with Hive partitioning
+and the other discovery options off (:meth:`Dataset.records`).
 
 The run report. Swath's ``--report`` (``swath-report.json`` at the sink root,
 ``docs/reference/run-report.md`` @4428c7ce) is the only record that a listing
@@ -90,7 +92,6 @@ from __future__ import annotations
 
 import base64
 import binascii
-import datetime
 import functools
 import hashlib
 import io
@@ -153,8 +154,8 @@ ZSTD_MAX_FRAME_HEADER = 18
 
 # The fresh local writer's part names (``docs/format/manifest.md`` @4428c7ce,
 # "Read the selected entries": ``data/part-00000.parquet`` upward, at most
-# 100,000 parts). Literal names with no glob syntax, so the file hashed is the
-# file read.
+# 100,000 parts). What keeps the file read the file hashed is the private
+# staging in :meth:`Dataset.records`, not these names.
 PART_PATH = "data/part-{:05d}.parquet"
 MAX_PARTS = 100_000
 
@@ -262,15 +263,65 @@ def _canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
 
 
-def _instant(value: Any, what: str) -> datetime.datetime:
-    """A Swath UTC time with six fraction digits, as a valid calendar instant."""
+# Calendar arithmetic in the proleptic Gregorian calendar Go's ``time`` uses,
+# without ``datetime``, whose years start at 1: Swath converts an S3
+# ``LastModified`` with any offset to UTC (``internal/source/s3/client/xml.go:989-1003``)
+# and writes it with a four-digit year (``internal/textout/textout.go:349-353``),
+# so a valid product can carry year 0000. The writer's four-digit form spans
+# 0000-01-01T00:00:00Z to 9999-12-31T23:59:59.999999Z; a time outside it has no
+# four-digit spelling the contract accepts, and is refused.
+MICROS_PER_DAY = 86_400_000_000
+
+
+def _leap(year: int) -> bool:
+    return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+
+
+def _days_from_civil(year: int, month: int, day: int) -> int:
+    """Days since 1970-01-01 (H. Hinnant's ``days_from_civil``)."""
+    year -= month <= 2
+    era = year // 400
+    yoe = year - era * 400
+    doy = (153 * (month + (-3 if month > 2 else 9)) + 2) // 5 + day - 1
+    doe = yoe * 365 + yoe // 4 - yoe // 100 + doy
+    return era * 146097 + doe - 719468
+
+
+def _civil_from_days(days: int) -> tuple[int, int, int]:
+    """The inverse of :func:`_days_from_civil`."""
+    days += 719468
+    era = days // 146097
+    doe = days - era * 146097
+    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
+    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)
+    mp = (5 * doy + 2) // 153
+    day = doy - (153 * mp + 2) // 5 + 1
+    month = mp + (3 if mp < 10 else -9)
+    return yoe + era * 400 + (month <= 2), month, day
+
+
+MIN_MICROS = _days_from_civil(0, 1, 1) * MICROS_PER_DAY
+MAX_MICROS = _days_from_civil(10000, 1, 1) * MICROS_PER_DAY - 1
+
+
+def _instant(value: Any, what: str) -> int:
+    """A Swath UTC time with six fraction digits, as epoch microseconds of a
+    valid calendar instant."""
     match = TIMESTAMP_RE.fullmatch(value) if isinstance(value, str) else None
     _require(match is not None, f"{what} is not a Swath UTC time: {value!r}")
     assert match is not None
-    try:
-        return datetime.datetime(*(int(part) for part in match.groups()), tzinfo=datetime.UTC)
-    except ValueError:
-        raise SwathOutputError(f"{what} is not a valid instant: {value!r}") from None
+    year, month, day, hour, minute, second, micros = (int(part) for part in match.groups())
+    month_days = (31, 29 if _leap(year) else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+    _require(
+        1 <= month <= 12
+        and 1 <= day <= month_days[month - 1]
+        and hour <= 23
+        and minute <= 59
+        and second <= 59,
+        f"{what} is not a valid instant: {value!r}",
+    )
+    seconds = hour * 3600 + minute * 60 + second
+    return _days_from_civil(year, month, day) * MICROS_PER_DAY + seconds * 1_000_000 + micros
 
 
 def _check_key(key: bytes, prefix: bytes) -> None:
@@ -331,20 +382,21 @@ def _mtime(value: bytes | None) -> str | None:
     return text[:19] + "Z"
 
 
-EPOCH = datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC)
-
-
 def _epoch_us(value: Any) -> str | None:
     """A dataset timestamp (epoch microseconds) in the contract's form, with the
-    same four-digit year the text modes carry."""
+    same four-digit year the text modes carry; the fraction is dropped."""
     if value is None:
         return None
     _require(_int(value), f"last_modified is not epoch microseconds: {value!r}")
-    try:
-        instant = EPOCH + datetime.timedelta(microseconds=value)
-    except OverflowError:
-        raise SwathOutputError(f"last_modified is out of range: {value!r}") from None
-    return instant.isoformat(timespec="seconds").removesuffix("+00:00") + "Z"
+    _require(
+        MIN_MICROS <= value <= MAX_MICROS,
+        f"last_modified {value} is outside the years 0000 to 9999",
+    )
+    days, rest = divmod(value, MICROS_PER_DAY)
+    year, month, day = _civil_from_days(days)
+    seconds = rest // 1_000_000
+    hour, minute, second = seconds // 3600, seconds // 60 % 60, seconds % 60
+    return f"{year:04d}-{month:02d}-{day:02d}T{hour:02d}:{minute:02d}:{second:02d}Z"
 
 
 def _ascii(value: bytes | None, column: str) -> str | None:
@@ -670,7 +722,8 @@ def check_report(
         f"{where} outcome is not a complete {status} listing: status "
         f"{outcome.get('status')!r}, class {outcome.get('class')!r}, complete "
         f"{outcome.get('complete')!r}, stop_reason {outcome.get('stop_reason')!r}, "
-        f"unreadable {outcome.get('unreadable')!r}, exit_code {outcome.get('exit_code')!r}",
+        f"unreadable {outcome.get('unreadable')!r}, exit_code {outcome.get('exit_code')!r}, "
+        f"resumable {outcome.get('resumable')!r}",
     )
     # A fresh, unfiltered current-object listing of exactly the requested prefix.
     _require(
@@ -752,7 +805,7 @@ def check_report(
             started <= dataset.listing_started <= dataset.listing_finished
             and dataset.listing_finished <= dataset.published <= finished,
             f"{where}: the manifest's listing and publication times do not fall inside "
-            f"this attempt ({started.isoformat()} .. {finished.isoformat()})",
+            f"this attempt (attempt.started_at .. timings.finished_at)",
         )
         expected = {
             "rows_emitted": rows,
@@ -1151,6 +1204,7 @@ class Dataset:
                 "filters": list,
                 "unread_recorded": bool,
                 "unread_truncated": bool,
+                "own_output_exclusions": list,
                 "unread": list,
                 "vanished_dirs": int,
             },
@@ -1225,16 +1279,14 @@ class Dataset:
 
         Each part is copied and hashed into a private directory and read from
         there, so DuckDB opens exactly the bytes that matched the manifest's
-        digest, under a path with nothing in it to interpret.
+        digest, under a path with nothing in it to interpret. A dataset with no
+        parts stages nothing.
         """
-        with tempfile.TemporaryDirectory(prefix="swath-part-") as staging:
-            staged = Path(staging) / "part.parquet"
-            _require(
-                SAFE_STAGING_RE.fullmatch(str(staged)) is not None,
-                f"the temporary directory {staging!r} has characters DuckDB would "
-                "interpret; point TMPDIR at a plain path",
-            )
-            yield from self._records(staged)
+        if not self.parts:
+            yield from self._records(Path())
+            return
+        with tempfile.TemporaryDirectory(prefix="swath-part-", dir=_staging_root()) as staging:
+            yield from self._records(Path(staging) / "part.parquet")
 
     def _records(self, staged: Path) -> Iterator[Record]:
         connection = connect()
@@ -1302,8 +1354,29 @@ PART_QUERY = """
         file_row_number = false
     )
 """
-SAFE_STAGING_RE = re.compile(r"\A[A-Za-z0-9/_.-]+\Z")
-"""A staged path DuckDB reads literally: no glob syntax, no ``=``."""
+GLOB_SYNTAX = frozenset("*?[]{}\\")
+"""Characters DuckDB's file globbing would interpret in a path. With Hive
+partitioning off, nothing else in a path (spaces, ``=``, Unicode) changes
+what is read."""
+
+
+def _staging_root() -> str:
+    """A writable temporary root whose spelling DuckDB reads literally.
+
+    ``TMPDIR`` first; if its path holds glob syntax, the system's own
+    temporary directories. The private directory made under it is named by
+    ``tempfile`` from letters, digits and underscores, and the part inside it
+    has a fixed name.
+    """
+    for root in (tempfile.gettempdir(), "/tmp", "/var/tmp"):
+        if (
+            not GLOB_SYNTAX & set(root)
+            and not root.startswith("~")
+            and os.path.isdir(root)
+            and os.access(root, os.W_OK | os.X_OK)
+        ):
+            return root
+    raise SwathOutputError("no writable temporary directory has a path DuckDB reads literally")
 
 
 # --- entry points ------------------------------------------------------------
@@ -1418,7 +1491,9 @@ def main(argv: list[str] | None = None) -> int:
     parsed, _ = build_parser("swath normalize", MODES, UNKNOWN_MODE_EXIT).parse_known_args(
         arguments
     )
-    report_dir = Path(parsed.input).resolve().parent if parsed.input else None
+    # The lexical parent: the report beside the path the harness named, never a
+    # symlink target's neighbour.
+    report_dir = Path(os.path.abspath(parsed.input)).parent if parsed.input else None
     return normalizer_main(
         functools.partial(normalize, report_dir=report_dir),
         modes=MODES,

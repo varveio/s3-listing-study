@@ -177,7 +177,10 @@ selects other files; a `column=value` directory adds or overrides a column),
 so a part is never read from the dataset's own path: each is copied into a
 private temporary directory while it is hashed, and its footer and rows are
 read from that copy, under a fixed plain name, with Hive partitioning, name
-unions and file-name columns turned off.
+unions and file-name columns turned off. The directory is made under `TMPDIR`,
+whatever its spelling (spaces, `=` and Unicode are read literally), unless
+that path holds glob syntax, in which case under the system's own temporary
+directory; a dataset with no parts stages nothing.
 
 **Text** (`list-tsv` from stdin or a file, `list-tsv-zst` from the file Swath
 wrote). Columns are located by name from the header line. A field that is
@@ -187,7 +190,11 @@ for (claim `tsv-escaping-lossless`). Times lose their six-digit fraction by
 truncation, since the contract has no sub-second field (claim
 `mtime-microseconds-truncated`); the validated text's own date and clock are
 kept, four-digit year included, and a dataset's times are rendered the same
-way. Keys are full bucket keys. It refuses: a
+way. Calendars are checked by proleptic Gregorian arithmetic rather than
+Python's `datetime`, whose years start at 1: Swath converts a LastModified
+with an offset to UTC and can write year 0000 (an observation keeps such
+products), and every instant from 0000-01-01 to 9999-12-31 UTC, the span its
+four-digit form can spell, is accepted. Keys are full bucket keys. It refuses: a
 header missing a contract column or carrying a versions column; an escape
 Swath does not write, in any field of the row, projected or not; a null key; a
 row whose field count differs from the header's; a blank line inside the
@@ -210,9 +217,13 @@ refreshed dataset); an `error.json`; a manifest with members outside
 SeekParquet's defined sets (top level, `key`, each part), or that is not
 exactly format 0 draft revision 1 as integers, with the key declaration
 `{"column": "key", "unique": true}` and schema `swath/s3-objects/v1`; a Swath
-extension whose typed members (source, scope, coverage and its counters,
-lists and flags, collected, written-by and its strings, committed object
-bytes, publication time) have the wrong types, whose version is not the
+extension whose typed members have the wrong types (exactly these: `source`,
+`scope`, `coverage`, `collected` and `written_by` as objects; coverage's
+`complete`, `unread_recorded` and `unread_truncated` as booleans, `stop_reason`
+as a string, `unreadable` and `vanished_dirs` as counts, `exclusions`,
+`filters`, `unread` and `own_output_exclusions` as lists; `written_by`'s
+`tool`, `version` and `revision` as strings; `committed_object_bytes` as a
+count; `published_at` as a string; other members are not type-checked), whose version is not the
 integer 1, that was not written by Swath 0.6.0, carries refresh lineage, or
 collected optional columns; a scope other than the requested prefix, or one
 that contradicts the recorded source address; coverage not complete with
@@ -293,7 +304,9 @@ different `evidence1`, each read as its own bytes; a real multi-part dataset;
 and a real product holding a TAB key, refused by both. Derived from those products: each text content defect (escapes, null
 key, timestamps, field counts, blank lines, ASCII, key length, truncation,
 missing LF, header, an object size changed at the same length) and a valid
-year-0001 variant, each Zstandard defect (truncation, missing or wrong
+year-0001 variant, the release binary's own products for years 0000, 0001 and
+0987 in all three modes, datasets read under `TMPDIR`s holding a space,
+Unicode, `=` or glob syntax, each Zstandard defect (truncation, missing or wrong
 checksum, a cut second frame) and two valid variants (two frames, with and
 without declared content sizes); each report mutation (completeness, exit
 code, resumption, filters, schema, source, positional address, release,
@@ -333,14 +346,17 @@ harness's own loader, compiler and counters, against the binary installed by
 the toolbox stage. It is preserved under
 [`../receipts/observations-v0.6.0/adapter-modes/`](../receipts/observations-v0.6.0/adapter-modes/observation.md)
 with its scripts, the native products, the run reports and a summary of
-argv, environment, exit codes and file hashes. Three later observations keep
+argv, environment, exit codes and file hashes. Four later observations keep
 real products the normaliser's tests use: every mode over an empty and a
 30-key prefix
 ([`prefix-scopes-2026-12-16`](../receipts/observations-v0.6.0/prefix-scopes-2026-12-16/observation.md));
 a `-a/` prefix, a key holding a TAB byte and a three-part dataset
 ([`edge-products-2026-12-16`](../receipts/observations-v0.6.0/edge-products-2026-12-16/observation.md));
-and prefixes spelled like the normaliser's options
-([`option-prefixes-2026-12-16`](../receipts/observations-v0.6.0/option-prefixes-2026-12-16/observation.md)).
+prefixes spelled like the normaliser's options
+([`option-prefixes-2026-12-16`](../receipts/observations-v0.6.0/option-prefixes-2026-12-16/observation.md));
+and objects in years 0000, 0001 and 0987, served by a loopback endpoint that
+chooses their LastModified values
+([`early-times-2026-12-16`](../receipts/observations-v0.6.0/early-times-2026-12-16/observation.md)).
 The adapter-modes and prefix-scopes observations were re-run once from the
 repository root with their stated commands, with the same outcomes
 ([`reproduced-2026-12-16.json`](../receipts/observations-v0.6.0/reproduced-2026-12-16.json)).

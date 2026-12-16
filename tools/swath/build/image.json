@@ -9,5 +9,5 @@
   ],
   "command": "adapter/command.py",
   "normalizer": "adapter/normalize.py",
-  "adapter_bundle_sha256": "b1baf53d63bc4f89269130bc6d9c192100dcfe76a727cf6d1ccd2d36bbf84c11"
+  "adapter_bundle_sha256": "6ef007d011cc90b119bed22fa8acd868404aef96744baaa913c7a6f005222e47"
 }
