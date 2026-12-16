@@ -76,20 +76,34 @@ filesystem at `/run/s3ls-host-cgroup` (an ordinary directory there does not
 count); if the mount is absent, another filesystem or unreadable, the record
 says which and collects nothing.
 
-*When it reads.* Collection starts on its own thread when the worker begins
-the replay phase, before the readiness wait. There is no discovery barrier: at
-the subject's launch the worker only latches whether the first reading had
-finished (`host.launch`, with the discovery time in `host.discovery.seconds`).
+*When it reads.* Collection starts on its own thread as soon as the worker
+has parsed its inputs, before the capsule is loaded, setup runs or the replay
+phase begins, and its first act is the cheap host-wide reading that is the
+interval's start; only then does it walk the cgroup tree for the server,
+which takes longer and may finish after launch. The server's runnable is
+started before the subject's, so its cgroup normally exists by then; if the
+first look finds no match, the thread looks again every quarter second for
+up to five seconds. There is no discovery barrier: at the subject's launch the
+worker only latches whether the first reading had finished (`host.launch`).
+`host.discovery.seconds` is the time from the collector's start to the end of
+the lookup, so it includes the mount check and the first reading.
 If it had not, the reading is kept as `late_start` when it lands: its values
 still count towards maxima and the peak, but it is no interval endpoint and
 every interval total is withheld. Readings follow every ten seconds; the last
 one is taken after the `after` scrape, with the only bounded wait, two
 seconds, whose time falls in `postprocessing_seconds.replay_evidence_finalize`.
 Interval totals therefore cover the span from the first valid reading taken
-before launch to the final reading. The first reading only has to complete
-before the launch latch, which follows the `before` scrape, so readiness, the
-warm-up and the `before` scrape itself may lie partly or wholly outside that
-span; the subject run and the `after` scrape lie inside it.
+before launch through the final reading; that is all an asynchronous collector
+can establish. Collection starts at worker start from host evidence version 2
+(at the start of the replay phase in version 1), but the first reading
+completes whenever its thread gets to it, so untimed setup before the subject
+launches (capsule loading, any inline setup, readiness, any warm-up, the
+`before` scrape) may be in the totals partly, wholly or not at all. Both
+summaries state this in `interval_coverage`, and `first_reading` gives that
+reading's time after the collector started and before launch, which is what
+tells a reader how much setup a record's totals can hold. A record whose
+version is absent is read as version 1; an unknown or malformed version is
+reported as unsupported, with no coverage stated.
 Totals are `null` where a counter fell or a disk changed identity in between.
 
 *What it costs and what a failure costs.* A concurrent thread is not free: it
@@ -98,7 +112,7 @@ median and a few milliseconds in the tail around launch on a local host, and
 unmeasured on Batch. Its failures stay in its own record: nothing from it
 reaches the attempt's evidence, grade or refusals. A reading that fails is a
 local error in the record's own `errors` (or in that observation's). A
-discovery that had not finished at launch, a final reading that missed its
+first reading that had not finished at launch, a final reading that missed its
 bound, or a missing end marks the record `incomplete` with the reason, and
 later readings are discarded. A record that cannot be serialised is replaced
 by one marked `discarded`. An attempt without the opt-in, or recorded before
@@ -126,7 +140,12 @@ one. The raw record keeps paths and
 reasons; the summary in `result.json` and the receipt publishes only a reason
 code, or for a match a shortened Docker id (a digest for any other scope name)
 and the checks it passed. From a match it records `memory.current`
-every ten seconds, `memory.peak` and the `memory.events` OOM counts. The peak
+every ten seconds, `memory.peak` and the `memory.events` OOM counts. Because
+the lookup now ends after the first reading, the server's counters have no
+interval start: `oom_kills` keeps its meaning, the change over the interval,
+and is usually `null` from version 2, which adds `oom_kills_lifetime` (the
+cgroup's lifetime count) with `oom_kills_lifetime_coverage` decided by the
+final reading, as for the peak. The peak
 is the server cgroup's lifetime high-water charge, from fixture load and
 warm-up on, and includes page cache and kernel memory charged to it, so it is
 not a minimum safe memory limit; if the last read failed, the summary marks

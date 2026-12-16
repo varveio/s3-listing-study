@@ -105,6 +105,9 @@ def test_the_server_cgroup_is_matched_corroborated_and_still_called_unverified(
         cgroup_roots=(mount, own),
         own_cgroup=own,
     )
+    # Starting is cheap and looks for nothing; discovery is the tree walk.
+    assert probe.server_cgroup == {"state": "pending"}
+    probe = probe.discover()
     lookup = probe.server_cgroup
     assert lookup["state"] == "unverified"
     assert lookup["path"] == str(server)
@@ -307,9 +310,13 @@ class _Probe:
 
     def __init__(self, behaviour: str, gate: threading.Event) -> None:
         self.behaviour, self.gate, self.calls = behaviour, gate, 0
+        self.server_cgroup: dict[str, object] = {"state": "not_visible"}
 
     def describe(self) -> dict[str, object]:
-        return {"version": 1, "server_cgroup": {"state": "not_visible"}, "disk_devices": []}
+        return {"version": 1, "server_cgroup": self.server_cgroup, "disk_devices": []}
+
+    def discover(self) -> _Probe:
+        return self
 
     def observe(self) -> dict[str, object]:
         self.calls += 1
@@ -409,10 +416,15 @@ def test_a_late_first_reading_feeds_maxima_and_the_peak_but_no_interval_total() 
     assert record["end"] is not None
     discovery = record["discovery"]
     assert isinstance(discovery, dict)
-    assert discovery["state"] == "timeout_at_launch" and discovery["finished_after_launch"]
+    assert discovery["state"] == "complete" and discovery["finished_after_launch"]
+    assert record["launch"] == {
+        "elapsed_s": record["launch"]["elapsed_s"],  # type: ignore[index]
+        "baseline_complete": False,
+        "discovery_complete": False,
+    }
     incomplete = record["incomplete"]
     assert isinstance(incomplete, list)
-    assert any("discovery had not finished at launch" in str(item) for item in incomplete)
+    assert any("first reading had not finished at launch" in str(item) for item in incomplete)
     summary = record["summary"]
     assert isinstance(summary, dict)
     memory = summary["server_memory"]
@@ -504,3 +516,47 @@ def test_a_signal_without_the_mount_records_that_and_collects_nothing() -> None:
     incomplete = record["incomplete"]
     assert isinstance(incomplete, list)
     assert any("host cgroup mount is absent" in str(item) for item in incomplete)
+
+
+def test_a_version_one_record_reads_as_it_always_did() -> None:
+    """Records written before the lifetime figures (version 1, or no version)
+    keep their interval oom_kills; version 2 adds the lifetime count under its
+    own name, and each says what span its interval totals cover."""
+    old = _host_evidence()
+    old["host"]["start"]["server_memory"]["oom_kill"] = 7  # type: ignore[index]
+    old["host"]["end"]["server_memory"]["oom_kill"] = 9  # type: ignore[index]
+    for sample in old["host"]["samples"]:  # type: ignore[index]
+        sample["server_memory"]["oom_kill"] = 8
+    for version in (None, 1):
+        if version is not None:
+            old["host"]["version"] = version  # type: ignore[index]
+        summary = replay.host_resource_summary(old)
+        assert summary is not None
+        memory = summary["server_memory"]
+        assert isinstance(memory, dict)
+        assert memory["oom_kills"] == 2 and "oom_kills_lifetime" not in memory
+        assert summary["interval_coverage"] == replay.HOST_INTERVAL_COVERAGE[1]
+
+    new = _host_evidence()
+    new["host"]["version"] = 2  # type: ignore[index]
+    new["host"]["end"]["server_memory"]["oom_kill"] = None  # type: ignore[index]
+    summary = replay.host_resource_summary(new)
+    assert summary is not None
+    memory = summary["server_memory"]
+    assert isinstance(memory, dict)
+    assert memory["oom_kills_lifetime"] == 1
+    assert str(memory["oom_kills_lifetime_coverage"]).startswith("incomplete")
+    assert "worker start" in str(summary["interval_coverage"])
+
+
+@pytest.mark.parametrize("version", [3, "2", [2], {"v": 2}, True])
+def test_an_unknown_or_malformed_version_is_said_to_be_unsupported(version: object) -> None:
+    record = _host_evidence()
+    record["host"]["version"] = version  # type: ignore[index]
+    summary = replay.host_resource_summary(record)
+    assert summary is not None
+    assert summary["interval_coverage"] == (
+        "unsupported host evidence version; coverage not stated"
+    )
+    memory = summary["server_memory"]
+    assert isinstance(memory, dict) and "oom_kills_lifetime" not in memory

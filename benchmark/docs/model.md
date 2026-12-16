@@ -304,7 +304,10 @@ a refusal, not a timing with an assumed healthy backend.
 With the opt-in host cgroup mount, `replay_evidence.host` beside them holds
 optional host observations (memory, IO and memory pressure, disk counters, and
 the server container's cgroup memory when matched), taken on their own
-thread from the start of the replay phase to after the `after` scrape, with a
+thread from worker start (version 1 records: from the start of the replay
+phase) to after the `after` scrape; interval totals run from the first valid
+pre-launch reading, so they may include untimed setup partly, wholly or not at
+all (the summary's `first_reading` says when that reading was taken), with a
 derived summary ([`docs/instrument.md`](../../docs/instrument.md#what-the-server-shares-with-the-subject)).
 They are evidence, not acceptance: their failures go in the record's own
 `errors`, never `replay_evidence.errors`; nothing waits for them before the
