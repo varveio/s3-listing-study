@@ -1,1 +1,0 @@
-{"bucket": "disky-fixture", "prefix": "folder/", "objects": 2, "mode": "adaptive", "ranges": [["folder/", "folder/r", 2], ["folder/r", "folder0", 0]], "started": "2026-12-16T19:20:01.757626+00:00", "finished": "2026-12-16T19:20:04.069972+00:00"}

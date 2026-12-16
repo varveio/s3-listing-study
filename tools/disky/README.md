@@ -124,7 +124,7 @@ scale are unknown (`throughput-unverified`, `memory-scaling-unverified`,
 - `research/` — the source report the claims derive from (`report.md`) and
   the onboarding checklist (`onboarding.md`).
 - `receipts/` — the local observations: the build, the emulator runs and the
-  replay-server runs, with their products and scripts.
+  replay-server runs, with their records and scripts.
 
 ## Provenance
 

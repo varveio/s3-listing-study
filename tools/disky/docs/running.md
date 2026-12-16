@@ -179,8 +179,9 @@ It refuses:
   and the parent then terminates the other processes
   [SRC src/disk_tree/find/bulk_adaptive.py:466-476 @ 1e0b516](https://github.com/Open-Athena/disky/blob/1e0b516a57c1eeac994ab158c1634f990333170f/src/disk_tree/find/bulk_adaptive.py#L466-L476),
   which may then leave a shard partly written (inferred, not observed). The
-  retained product of the replay `adaptive` run, a 6,016-row shard and no
-  marker, is refused by both counting and normalising;
+  replay `adaptive` run left a 6,016-row shard and no marker, and normalising
+  it was refused (its record in the replay `summary.json`); the adapter tests
+  refuse a listing of that shape by counting and by normalising;
 - any entry other than `_SUCCESS.json` and `shard-NN-NNNN.parquet` files, and
   any entry that is not a regular file;
 - a marker with members other than disky's seven, a mode other than
@@ -273,20 +274,27 @@ uv run python $R/observe.py localstack s3study-disky-install:local \
   http://127.0.0.1:4577 disky-obs-localstack disky-fixture KEYS.jsonl OUT-LS
 ```
 
-The replay half, after capturing and sorting the fixture as
-[`replay/observation.md`](../receipts/observations-1e0b516/replay/observation.md)
-shows, or serving the committed one:
+The replay half, capturing and sorting the fixture first:
 
 ```sh
+mkdir -p FX && chmod 777 FX
+uv run --with boto3==1.40.76 python $R/replay/fixture.py capture \
+  http://127.0.0.1:4577 disky-fixture FX/capture.parquet
+docker run --rm --user 10001:10001 -v "$PWD/FX:/w" \
+  ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d \
+  sort-fixture --capture /w/capture.parquet --output /w/fixture
+uv run python $R/replay/fixture.py objects FX/fixture FX/objects.jsonl
 docker run --rm -d --name disky-obs-replay --network host \
-  -v "$PWD/$R/replay/fixture:/fixture:ro" \
+  -v "$PWD/FX/fixture:/fixture:ro" \
   ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d \
   serve --fixture /fixture --bucket disky-fixture --host 127.0.0.1 \
   --port 19290 --metrics-port 19291 --serving-mode sorted
 uv run python $R/observe.py replay s3study-disky-install:local 19290 19291 \
-  disky-fixture $R/localstack/keys.jsonl $R/replay/objects.jsonl OUT-REPLAY
+  disky-fixture KEYS.jsonl FX/objects.jsonl OUT-REPLAY
 ```
 
-The adapter contract is checked by `uv run pytest -q
-benchmark/tests/test_command_adapters.py benchmark/tests/test_adapters.py`,
-which reads the committed products.
+The raw outputs of the committed observations are not in the repository;
+their digests and sizes are in each set's `summary.json`. The adapter contract
+is checked by `uv run pytest -q benchmark/tests/test_command_adapters.py
+benchmark/tests/test_adapters.py`, which builds its listings in disky's shard
+schema.

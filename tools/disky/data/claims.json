@@ -87,7 +87,7 @@
       "evidence": [
         {
           "kind": "observation",
-          "artifact": "../receipts/observations-1e0b516/build/build-output.txt"
+          "artifact": "../receipts/observations-1e0b516/build/summary.json"
         },
         {
           "kind": "observation",
@@ -593,7 +593,7 @@
       "scope": "correctness",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading. Observed once locally: -P 1 -w 0 over a 6,031-object LocalStack bucket exited 0 with objects 0, no ranges and one empty shard, and LocalStack's request log recorded no request for the run. The study's adapter refuses widths below 1. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "qualification": "Source reading. Observed once locally: -P 1 -w 0 over a 6,031-object LocalStack bucket exited 0 with objects 0, no ranges and one empty shard, and LocalStack's request log recorded no request for the run (the run's marker, shard list, stderr lines and empty request tally are in the record). The study's adapter refuses widths below 1. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
       "evidence": [
         {
           "kind": "source",
@@ -622,14 +622,6 @@
         {
           "kind": "observation",
           "artifact": "../receipts/observations-1e0b516/localstack/summary.json"
-        },
-        {
-          "kind": "observation",
-          "artifact": "../receipts/observations-1e0b516/localstack/threads-0/stderr.txt"
-        },
-        {
-          "kind": "observation",
-          "artifact": "../receipts/observations-1e0b516/localstack/threads-0/native/listing/_SUCCESS.json"
         }
       ]
     },
@@ -981,11 +973,7 @@
         },
         {
           "kind": "observation",
-          "artifact": "../receipts/observations-1e0b516/localstack/adaptive/native/listing/shard-01-0000.parquet"
-        },
-        {
-          "kind": "observation",
-          "artifact": "../receipts/observations-1e0b516/localstack/serial/native/listing/shard-00-0000.parquet"
+          "artifact": "../receipts/observations-1e0b516/localstack/summary.json"
         }
       ]
     },

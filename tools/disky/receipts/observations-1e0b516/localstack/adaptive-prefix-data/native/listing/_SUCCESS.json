@@ -1,1 +1,0 @@
-{"bucket": "disky-fixture", "prefix": "data/", "objects": 6005, "mode": "adaptive", "ranges": [["data/", "data/f", 6005], ["data/f", "data/i", 0], ["data/i", "data/o", 0], ["data/o", "data0", 0]], "started": "2026-12-16T19:20:07.557455+00:00", "finished": "2026-12-16T19:20:10.536103+00:00"}

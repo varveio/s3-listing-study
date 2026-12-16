@@ -13,7 +13,7 @@ Date (UTC): 2026-12-16.
 | --- | --- |
 | Subject image | `s3study-disky-install:local`, image ID `sha256:4516566d260be6cfa3eee618d988a63b5ddea5070a1d9c8d4274da5ec538f835` ([`../build/observation.md`](../build/observation.md)) |
 | Endpoint | LocalStack 4.8.1 (`localstack/localstack:4.8.1`, image ID `sha256:8c9756bddc44625cd6e890f5e4bcc29b045eebe108b268482b848f4f832ec153`), S3 only, started fresh as `docker run -d --rm --name disky-obs-localstack -p 127.0.0.1:4577:4566 -e SERVICES=s3 localstack/localstack:4.8.1` |
-| Bucket | `disky-fixture`, 6,031 objects, populated by [`populate.py`](populate.py) (boto3 1.40.76); its key list in byte order is [`keys.jsonl`](keys.jsonl) |
+| Bucket | `disky-fixture`, 6,031 objects, populated by [`populate.py`](populate.py) (boto3 1.40.76), which writes the key list in byte order; its line count and digest are `keys_file` in [`summary.json`](summary.json) |
 | Allocation seen by the subject | `memory.max` `max` (no container memory limit set) and `nproc` 4, per run in `summary.json`; memory use was not measured |
 | Credentials | static placeholder values; disky signs, LocalStack does not check |
 
@@ -57,9 +57,11 @@ for the replay server; for those runs `observe.py` records the refusal and
 runs the argv the adapter compiles for live S3 plus `-E
 http://127.0.0.1:4577` and `DT_S3_ADDRESSING_STYLE=path` (`direct: true`).
 `threads-0` is the `adaptive` argv at `-P 1` with `-w 1` replaced by `-w 0`,
-a width the adapter refuses. [`summary.json`](summary.json) holds every argv,
-environment, refusal, exit code, request count, marker summary, normalised
-digest and sink file digest.
+a width the adapter refuses. Raw outputs (stderr, normalised listings,
+shards and markers) are not committed; they are identified by the SHA-256 and
+byte size of each in [`summary.json`](summary.json), which also holds every
+argv, environment, refusal, exit code, request count, row count, marker with
+its per-range counts, per-shard row count, and the stderr lines quoted below.
 
 | Run | Mode, widths, prefix | Exit | Rows (normalised, `count_rows`) | Requests in LocalStack's log | Ranges in `_SUCCESS.json` |
 | --- | --- | --- | --- | --- | --- |
@@ -73,30 +75,27 @@ digest and sink file digest.
 
 - In every complete run the normalised keys equal the expected keys of its
   scope exactly, in byte order. The two whole-bucket runs normalised to
-  identical bytes ([`adaptive/normalized.txt`](adaptive/normalized.txt),
-  SHA-256 `83622ac3…`; the identical copy and the 6,005-row `data/` copy were
-  not kept, their digests are in `summary.json`). Cross-mode agreement is not
-  completeness: both modes run one engine.
+  identical bytes (SHA-256 `83622ac3…`, `normalize` in `summary.json`).
+  Cross-mode agreement is not completeness: both modes run one engine.
 - The prefixes were passed as one argument each, `--prefix=-a/` and
   `--prefix=--help/`; disky's marker records them as given, and each listed
   its one key. The normaliser, given each prefix as the harness gives it, and
   `count_rows` agreed.
 - The HEADs answered 200 were on `f`, `i`, `o` and `folder/`, and those
   objects appear once in the listing. The other HEADs were answered 404.
-- In `adaptive`, `f`, `i` and `o` have `storage_class_id` 0 (in
-  `adaptive/native/listing/shard-01-0000.parquet`); in `serial` they have 1.
+- In `adaptive`, `f`, `i` and `o` have `storage_class_id` 0; in `serial`
+  they have 1 (`storage_class_id_of_f_i_o` under each run's `shards`).
   Every row of every complete run has size, ETag and time; the study emits no
   storage class (`fields_populated` in `summary.json`).
 - In `adaptive-prefix-folder` the seed's HEAD found the marker `folder/`, and
-  the range donated `folder/r` after one list page.
-- In `adaptive`, the first range held 6,016 of the 6,031 rows (marker in
-  `adaptive/native/listing/_SUCCESS.json`; per-process totals in
-  `adaptive/stderr.txt`).
+  the range donated `folder/r` after one list page. One of its two processes
+  emitted no rows and wrote no shard: its stderr line `[w0] done: 0 objects, 0
+  shards, 1 ranges` is in `stderr_lines`, and `shards` lists one file.
+- In `adaptive`, the first range held 6,016 of the 6,031 rows (`marker`
+  ranges; per-process totals in `stderr_lines`).
 - `threads-0` exited 0 and wrote one empty shard and a marker with
-  `objects: 0` and no ranges
-  ([`threads-0/native/listing/_SUCCESS.json`](threads-0/native/listing/_SUCCESS.json),
-  [`threads-0/stderr.txt`](threads-0/stderr.txt)); LocalStack's log holds no
-  request for it.
+  `objects: 0` and no ranges (`marker`, `shards` and `stderr_lines` of that
+  run); LocalStack's log holds no request for it (`requests` is empty).
 
 ## Limits
 

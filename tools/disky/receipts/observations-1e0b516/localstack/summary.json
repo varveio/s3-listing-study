@@ -38,27 +38,35 @@
     ],
     "exit_code": 0,
     "container_wall_s": 3.521,
-    "sink_files": {
-      "listing/_SUCCESS.json": "aeecab9df276e7145c6b2f65d6d05e73c95912b0e2117d742edc26d671ab31e2",
-      "listing/shard-00-0000.parquet": "7fec50302b634031f485444a791bcdb1140989356e6ea78ac3b9b3ca930947f4",
-      "listing/shard-01-0000.parquet": "9258116989b6bfbdca73cbf82c3a6b1ee4c1a61f88f5670b6029cb3ce8ff2332"
-    },
     "marker": {
       "objects": 6031,
       "prefix": null,
-      "range_starts": [
-        "",
-        "f",
-        "i",
-        "o",
-        "x"
-      ],
-      "range_rows": [
-        6016,
-        5,
-        4,
-        6,
-        0
+      "ranges": [
+        [
+          "",
+          "f",
+          6016
+        ],
+        [
+          "f",
+          "i",
+          5
+        ],
+        [
+          "i",
+          "o",
+          4
+        ],
+        [
+          "o",
+          "x",
+          6
+        ],
+        [
+          "x",
+          null,
+          0
+        ]
       ]
     },
     "normalize": {
@@ -73,13 +81,62 @@
         "mtime": 6031,
         "storage_class": 0
       },
-      "normalized_sha256": "83622ac37026ddb77dffebbfbdd617b8d6c4f06d42ad24eecb5549b13551ec61"
+      "normalized_sha256": "83622ac37026ddb77dffebbfbdd617b8d6c4f06d42ad24eecb5549b13551ec61",
+      "normalized_identical_to_serial": true
     },
     "requests": {
       "s3.ListObjectsV2 => 200": 11,
       "s3.HeadObject => 200": 3,
       "s3.HeadObject => 404 (NoSuchKey)": 1
-    }
+    },
+    "outputs": {
+      "native/listing/_SUCCESS.json": {
+        "sha256": "aeecab9df276e7145c6b2f65d6d05e73c95912b0e2117d742edc26d671ab31e2",
+        "bytes": 265
+      },
+      "native/listing/shard-00-0000.parquet": {
+        "sha256": "7fec50302b634031f485444a791bcdb1140989356e6ea78ac3b9b3ca930947f4",
+        "bytes": 41875
+      },
+      "native/listing/shard-01-0000.parquet": {
+        "sha256": "9258116989b6bfbdca73cbf82c3a6b1ee4c1a61f88f5670b6029cb3ce8ff2332",
+        "bytes": 5387
+      },
+      "normalized.txt": {
+        "sha256": "83622ac37026ddb77dffebbfbdd617b8d6c4f06d42ad24eecb5549b13551ec61",
+        "bytes": 464207
+      },
+      "stderr.txt": {
+        "sha256": "c67696224d22be84c20b4e625d5b14a60a91fb6bc1ef44dff34b9a2da6b60022",
+        "bytes": 282
+      }
+    },
+    "shards": [
+      {
+        "file": "shard-00-0000.parquet",
+        "rows": 6016,
+        "sha256": "7fec50302b634031f485444a791bcdb1140989356e6ea78ac3b9b3ca930947f4",
+        "bytes": 41875,
+        "storage_class_id_of_f_i_o": null
+      },
+      {
+        "file": "shard-01-0000.parquet",
+        "rows": 15,
+        "sha256": "9258116989b6bfbdca73cbf82c3a6b1ee4c1a61f88f5670b6029cb3ce8ff2332",
+        "bytes": 5387,
+        "storage_class_id_of_f_i_o": {
+          "f": 0,
+          "i": 0,
+          "o": 0
+        }
+      }
+    ],
+    "stderr_lines": [
+      "disky-fixture: adaptive listing, 2 procs × 3 threads, 1 seed range(s)",
+      "[w1] done: 15 objects, 1 shards, 3 ranges",
+      "[w0] done: 6,016 objects, 1 shards, 2 ranges",
+      "disky-fixture: 6,031 objects listed adaptively (5 final ranges) → /sink/listing"
+    ]
   },
   "serial": {
     "mode": "serial",
@@ -115,18 +172,15 @@
     ],
     "exit_code": 0,
     "container_wall_s": 3.088,
-    "sink_files": {
-      "listing/_SUCCESS.json": "620459dac87e0a6e3495ded3128e78432d23315f063dd19ed5dcf6dbc30a3104",
-      "listing/shard-00-0000.parquet": "bdb192abbee86789c39df82703be725a4a88ec7f4b3409ad4f82ead5f8795450"
-    },
     "marker": {
       "objects": 6031,
       "prefix": null,
-      "range_starts": [
-        ""
-      ],
-      "range_rows": [
-        6031
+      "ranges": [
+        [
+          "",
+          null,
+          6031
+        ]
       ]
     },
     "normalize": {
@@ -141,11 +195,44 @@
         "mtime": 6031,
         "storage_class": 0
       },
-      "normalized_sha256": "83622ac37026ddb77dffebbfbdd617b8d6c4f06d42ad24eecb5549b13551ec61"
+      "normalized_sha256": "83622ac37026ddb77dffebbfbdd617b8d6c4f06d42ad24eecb5549b13551ec61",
+      "normalized_identical_to_serial": true
     },
     "requests": {
       "s3.ListObjectsV2 => 200": 7
-    }
+    },
+    "outputs": {
+      "native/listing/_SUCCESS.json": {
+        "sha256": "620459dac87e0a6e3495ded3128e78432d23315f063dd19ed5dcf6dbc30a3104",
+        "bytes": 205
+      },
+      "native/listing/shard-00-0000.parquet": {
+        "sha256": "bdb192abbee86789c39df82703be725a4a88ec7f4b3409ad4f82ead5f8795450",
+        "bytes": 42588
+      },
+      "stderr.txt": {
+        "sha256": "f05cf1f57acb3911dac9945b17077e876e5f0f75001053ba8fbd05240c82072b",
+        "bytes": 238
+      }
+    },
+    "shards": [
+      {
+        "file": "shard-00-0000.parquet",
+        "rows": 6031,
+        "sha256": "bdb192abbee86789c39df82703be725a4a88ec7f4b3409ad4f82ead5f8795450",
+        "bytes": 42588,
+        "storage_class_id_of_f_i_o": {
+          "f": 1,
+          "i": 1,
+          "o": 1
+        }
+      }
+    ],
+    "stderr_lines": [
+      "disky-fixture: adaptive listing, 1 procs × 1 threads, 1 seed range(s)",
+      "[w0] done: 6,031 objects, 1 shards, 1 ranges",
+      "disky-fixture: 6,031 objects listed adaptively (1 final ranges) → /sink/listing"
+    ]
   },
   "adaptive-prefix-folder": {
     "mode": "adaptive",
@@ -184,20 +271,20 @@
     ],
     "exit_code": 0,
     "container_wall_s": 3.174,
-    "sink_files": {
-      "listing/_SUCCESS.json": "c0bbb24d7835372f08a76f73362ff00375c77804cb306d72e20def9bbc333edd",
-      "listing/shard-01-0000.parquet": "0eca227e689e1744562b5dc1918405059e860bb8bd82ab97e11f3a681b7af590"
-    },
     "marker": {
       "objects": 2,
       "prefix": "folder/",
-      "range_starts": [
-        "folder/",
-        "folder/r"
-      ],
-      "range_rows": [
-        2,
-        0
+      "ranges": [
+        [
+          "folder/",
+          "folder/r",
+          2
+        ],
+        [
+          "folder/r",
+          "folder0",
+          0
+        ]
       ]
     },
     "normalize": {
@@ -212,13 +299,47 @@
         "mtime": 2,
         "storage_class": 0
       },
-      "normalized_sha256": "dba60d9982e4c0f700d392c7dbda2356b24bb9c73d17e696acc5543802c3461f"
+      "normalized_sha256": "dba60d9982e4c0f700d392c7dbda2356b24bb9c73d17e696acc5543802c3461f",
+      "normalized_identical_to_serial": false
     },
     "requests": {
       "s3.HeadObject => 200": 1,
       "s3.ListObjectsV2 => 200": 2,
       "s3.HeadObject => 404 (NoSuchKey)": 1
-    }
+    },
+    "outputs": {
+      "native/listing/_SUCCESS.json": {
+        "sha256": "c0bbb24d7835372f08a76f73362ff00375c77804cb306d72e20def9bbc333edd",
+        "bytes": 245
+      },
+      "native/listing/shard-01-0000.parquet": {
+        "sha256": "0eca227e689e1744562b5dc1918405059e860bb8bd82ab97e11f3a681b7af590",
+        "bytes": 4761
+      },
+      "normalized.txt": {
+        "sha256": "dba60d9982e4c0f700d392c7dbda2356b24bb9c73d17e696acc5543802c3461f",
+        "bytes": 142
+      },
+      "stderr.txt": {
+        "sha256": "72d977b826ab229c74e1c45e957f9733c91fe0c386c9c51baa4f7d41046f56a1",
+        "bytes": 277
+      }
+    },
+    "shards": [
+      {
+        "file": "shard-01-0000.parquet",
+        "rows": 2,
+        "sha256": "0eca227e689e1744562b5dc1918405059e860bb8bd82ab97e11f3a681b7af590",
+        "bytes": 4761,
+        "storage_class_id_of_f_i_o": null
+      }
+    ],
+    "stderr_lines": [
+      "disky-fixture/folder/: adaptive listing, 2 procs × 3 threads, 1 seed range(s)",
+      "[w0] done: 0 objects, 0 shards, 1 ranges",
+      "[w1] done: 2 objects, 1 shards, 1 ranges",
+      "disky-fixture: 2 objects listed adaptively (2 final ranges) → /sink/listing"
+    ]
   },
   "adaptive-prefix-data": {
     "mode": "adaptive",
@@ -257,24 +378,30 @@
     ],
     "exit_code": 0,
     "container_wall_s": 4.139,
-    "sink_files": {
-      "listing/_SUCCESS.json": "96430e47e0a1ec0d45226323fb568e01050694dc1a03606b6c8ed172beefdca3",
-      "listing/shard-00-0000.parquet": "d558010a325dab97dbe91d79d68914b016404e881b57840e4b2c7ef0b22fe465"
-    },
     "marker": {
       "objects": 6005,
       "prefix": "data/",
-      "range_starts": [
-        "data/",
-        "data/f",
-        "data/i",
-        "data/o"
-      ],
-      "range_rows": [
-        6005,
-        0,
-        0,
-        0
+      "ranges": [
+        [
+          "data/",
+          "data/f",
+          6005
+        ],
+        [
+          "data/f",
+          "data/i",
+          0
+        ],
+        [
+          "data/i",
+          "data/o",
+          0
+        ],
+        [
+          "data/o",
+          "data0",
+          0
+        ]
       ]
     },
     "normalize": {
@@ -289,12 +416,42 @@
         "mtime": 6005,
         "storage_class": 0
       },
-      "normalized_sha256": "ead074b6ca4d267448f7c1f3d90ad008287bd136c77d8b01bc577ee8ff47556c"
+      "normalized_sha256": "ead074b6ca4d267448f7c1f3d90ad008287bd136c77d8b01bc577ee8ff47556c",
+      "normalized_identical_to_serial": false
     },
     "requests": {
       "s3.HeadObject => 404 (NoSuchKey)": 4,
       "s3.ListObjectsV2 => 200": 10
-    }
+    },
+    "outputs": {
+      "native/listing/_SUCCESS.json": {
+        "sha256": "96430e47e0a1ec0d45226323fb568e01050694dc1a03606b6c8ed172beefdca3",
+        "bytes": 291
+      },
+      "native/listing/shard-00-0000.parquet": {
+        "sha256": "d558010a325dab97dbe91d79d68914b016404e881b57840e4b2c7ef0b22fe465",
+        "bytes": 41204
+      },
+      "stderr.txt": {
+        "sha256": "1b11f28b2ff2e006cc8ce9886b90edd3329be89651fc5f6dac78132bbecf8f53",
+        "bytes": 287
+      }
+    },
+    "shards": [
+      {
+        "file": "shard-00-0000.parquet",
+        "rows": 6005,
+        "sha256": "d558010a325dab97dbe91d79d68914b016404e881b57840e4b2c7ef0b22fe465",
+        "bytes": 41204,
+        "storage_class_id_of_f_i_o": null
+      }
+    ],
+    "stderr_lines": [
+      "disky-fixture/data/: adaptive listing, 2 procs × 3 threads, 1 seed range(s)",
+      "[w1] done: 0 objects, 0 shards, 1 ranges",
+      "[w0] done: 6,005 objects, 1 shards, 3 ranges",
+      "disky-fixture: 6,005 objects listed adaptively (4 final ranges) → /sink/listing"
+    ]
   },
   "adaptive-prefix-option": {
     "mode": "adaptive",
@@ -333,18 +490,15 @@
     ],
     "exit_code": 0,
     "container_wall_s": 2.685,
-    "sink_files": {
-      "listing/_SUCCESS.json": "46d0c4605202a8304618f427d2cd5f4c6659f55770993b9a05ea79eae13e8564",
-      "listing/shard-01-0000.parquet": "c84be2c825b5a6642ec570fb43db74ca5a211210206773eb138a859ec634e224"
-    },
     "marker": {
       "objects": 1,
       "prefix": "-a/",
-      "range_starts": [
-        "-a/"
-      ],
-      "range_rows": [
-        1
+      "ranges": [
+        [
+          "-a/",
+          "-a0",
+          1
+        ]
       ]
     },
     "normalize": {
@@ -359,12 +513,46 @@
         "mtime": 1,
         "storage_class": 0
       },
-      "normalized_sha256": "08fcaa2677142f4e9d6b5d3e30681b4cf1fc3cc43ae45328fbd24456376d2758"
+      "normalized_sha256": "08fcaa2677142f4e9d6b5d3e30681b4cf1fc3cc43ae45328fbd24456376d2758",
+      "normalized_identical_to_serial": false
     },
     "requests": {
       "s3.HeadObject => 404 (NoSuchKey)": 1,
       "s3.ListObjectsV2 => 200": 1
-    }
+    },
+    "outputs": {
+      "native/listing/_SUCCESS.json": {
+        "sha256": "46d0c4605202a8304618f427d2cd5f4c6659f55770993b9a05ea79eae13e8564",
+        "bytes": 204
+      },
+      "native/listing/shard-01-0000.parquet": {
+        "sha256": "c84be2c825b5a6642ec570fb43db74ca5a211210206773eb138a859ec634e224",
+        "bytes": 4674
+      },
+      "normalized.txt": {
+        "sha256": "08fcaa2677142f4e9d6b5d3e30681b4cf1fc3cc43ae45328fbd24456376d2758",
+        "bytes": 68
+      },
+      "stderr.txt": {
+        "sha256": "9075431bfa84536df3693ff7132f53550ec2c3e77909e5e074f7b354011d48b6",
+        "bytes": 273
+      }
+    },
+    "shards": [
+      {
+        "file": "shard-01-0000.parquet",
+        "rows": 1,
+        "sha256": "c84be2c825b5a6642ec570fb43db74ca5a211210206773eb138a859ec634e224",
+        "bytes": 4674,
+        "storage_class_id_of_f_i_o": null
+      }
+    ],
+    "stderr_lines": [
+      "disky-fixture/-a/: adaptive listing, 2 procs × 3 threads, 1 seed range(s)",
+      "[w0] done: 0 objects, 0 shards, 0 ranges",
+      "[w1] done: 1 objects, 1 shards, 1 ranges",
+      "disky-fixture: 1 objects listed adaptively (1 final ranges) → /sink/listing"
+    ]
   },
   "serial-prefix-option": {
     "mode": "serial",
@@ -401,18 +589,15 @@
     ],
     "exit_code": 0,
     "container_wall_s": 2.064,
-    "sink_files": {
-      "listing/_SUCCESS.json": "1309d09a963c55029ac5ef14a701de40328bc3aa08481a7d32cd13a1403ef01d",
-      "listing/shard-00-0000.parquet": "f16fa5c88e936761b7a52d43ba92a1b0dea24d544cd28c6e7d755e2d3d24d9da"
-    },
     "marker": {
       "objects": 1,
       "prefix": "--help/",
-      "range_starts": [
-        "--help/"
-      ],
-      "range_rows": [
-        1
+      "ranges": [
+        [
+          "--help/",
+          "--help0",
+          1
+        ]
       ]
     },
     "normalize": {
@@ -427,12 +612,45 @@
         "mtime": 1,
         "storage_class": 0
       },
-      "normalized_sha256": "9eb39e0e2af53a6ca5f9e2298dc2afc1501a28357e8d80d14d36529ee322c99b"
+      "normalized_sha256": "9eb39e0e2af53a6ca5f9e2298dc2afc1501a28357e8d80d14d36529ee322c99b",
+      "normalized_identical_to_serial": false
     },
     "requests": {
       "s3.HeadObject => 404 (NoSuchKey)": 1,
       "s3.ListObjectsV2 => 200": 1
-    }
+    },
+    "outputs": {
+      "native/listing/_SUCCESS.json": {
+        "sha256": "1309d09a963c55029ac5ef14a701de40328bc3aa08481a7d32cd13a1403ef01d",
+        "bytes": 216
+      },
+      "native/listing/shard-00-0000.parquet": {
+        "sha256": "f16fa5c88e936761b7a52d43ba92a1b0dea24d544cd28c6e7d755e2d3d24d9da",
+        "bytes": 4694
+      },
+      "normalized.txt": {
+        "sha256": "9eb39e0e2af53a6ca5f9e2298dc2afc1501a28357e8d80d14d36529ee322c99b",
+        "bytes": 72
+      },
+      "stderr.txt": {
+        "sha256": "4397832b5cd79f45fb2f3c036e227bf67ab48bdab2a25d74c157bceee3cb9cb1",
+        "bytes": 234
+      }
+    },
+    "shards": [
+      {
+        "file": "shard-00-0000.parquet",
+        "rows": 1,
+        "sha256": "f16fa5c88e936761b7a52d43ba92a1b0dea24d544cd28c6e7d755e2d3d24d9da",
+        "bytes": 4694,
+        "storage_class_id_of_f_i_o": null
+      }
+    ],
+    "stderr_lines": [
+      "disky-fixture/--help/: adaptive listing, 1 procs × 1 threads, 1 seed range(s)",
+      "[w0] done: 1 objects, 1 shards, 1 ranges",
+      "disky-fixture: 1 objects listed adaptively (1 final ranges) → /sink/listing"
+    ]
   },
   "threads-0": {
     "mode": "adaptive",
@@ -470,19 +688,50 @@
     ],
     "exit_code": 0,
     "container_wall_s": 1.026,
-    "sink_files": {
-      "listing/_SUCCESS.json": "3672f61f4551746926b8f3dfe9fc47ee83bfc53516432100b0435cb6254fd4a6",
-      "listing/shard-00-0000.parquet": "0f0b4bbb768335ff65abaa4bf950175850089e2f7d0d76ab7abbf3bcfdc823ad"
-    },
     "marker": {
       "objects": 0,
       "prefix": null,
-      "range_starts": [],
-      "range_rows": []
+      "ranges": []
     },
     "normalize": {
       "refused": "disky normalize.py (adaptive) exited 1: normalize.py: adaptive: DiskyOutputError: _SUCCESS.json records no range\n"
     },
-    "requests": {}
+    "requests": {},
+    "outputs": {
+      "native/listing/_SUCCESS.json": {
+        "sha256": "3672f61f4551746926b8f3dfe9fc47ee83bfc53516432100b0435cb6254fd4a6",
+        "bytes": 186
+      },
+      "native/listing/shard-00-0000.parquet": {
+        "sha256": "0f0b4bbb768335ff65abaa4bf950175850089e2f7d0d76ab7abbf3bcfdc823ad",
+        "bytes": 1295
+      },
+      "stderr.txt": {
+        "sha256": "ed8170c8b6f769af3c9cfd77ccafa4866186ad324b7004f8b4417108c1fa872e",
+        "bytes": 226
+      }
+    },
+    "shards": [
+      {
+        "file": "shard-00-0000.parquet",
+        "rows": 0,
+        "sha256": "0f0b4bbb768335ff65abaa4bf950175850089e2f7d0d76ab7abbf3bcfdc823ad",
+        "bytes": 1295,
+        "storage_class_id_of_f_i_o": null
+      }
+    ],
+    "stderr_lines": [
+      "disky-fixture: adaptive listing, 1 procs × 0 threads, 1 seed range(s)",
+      "[w0] done: 0 objects, 0 shards, 0 ranges",
+      "disky-fixture: 0 objects listed adaptively (0 final ranges) → /sink/listing"
+    ]
+  },
+  "image_id": "sha256:4516566d260be6cfa3eee618d988a63b5ddea5070a1d9c8d4274da5ec538f835",
+  "docker_run": "docker run --rm --network host --user 10001:10001 --workdir /tmp -e AWS_ACCESS_KEY_ID=observation -e AWS_EC2_METADATA_DISABLED=true -e AWS_SECRET_ACCESS_KEY=observation [-e KEY=VALUE for each env] -e HOME=/home/s3study -e TZ=UTC -v <run>/native:/sink --entrypoint /opt/disky-venv/bin/disk-tree s3study-disky-install:local <argv[1:]>",
+  "keys_file": {
+    "what": "the populated key list, one JSON string per line in key-byte order",
+    "lines": 6031,
+    "sha256": "78011f6ab48978323339cafdf91ebf2d0e65554f1d161b26692d6ff1d27510c5",
+    "bytes": 126495
   }
 }

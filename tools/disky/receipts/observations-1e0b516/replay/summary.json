@@ -36,18 +36,15 @@
     ],
     "exit_code": 0,
     "container_wall_s": 2.677,
-    "sink_files": {
-      "listing/_SUCCESS.json": "56e2bdf6991098c7669280a7a364f7178c7bda12489514542b4ab68fd3548d24",
-      "listing/shard-00-0000.parquet": "bdb192abbee86789c39df82703be725a4a88ec7f4b3409ad4f82ead5f8795450"
-    },
     "marker": {
       "objects": 6031,
       "prefix": null,
-      "range_starts": [
-        ""
-      ],
-      "range_rows": [
-        6031
+      "ranges": [
+        [
+          "",
+          null,
+          6031
+        ]
       ]
     },
     "normalize": {
@@ -62,7 +59,8 @@
         "mtime": 6031,
         "storage_class": 0
       },
-      "normalized_sha256": "83622ac37026ddb77dffebbfbdd617b8d6c4f06d42ad24eecb5549b13551ec61"
+      "normalized_sha256": "83622ac37026ddb77dffebbfbdd617b8d6c4f06d42ad24eecb5549b13551ec61",
+      "normalized_identical_to_serial": true
     },
     "head_answered_by": "replay server",
     "requests": {
@@ -73,7 +71,52 @@
       "swath.replay.http.requests{}": 7.0,
       "swath.replay.protocol.http.requests{protocol=s3,status_class=2xx}": 7.0,
       "swath.replay.request.latency{shape=worker_page}": 7.0
-    }
+    },
+    "outputs": {
+      "native/listing/_SUCCESS.json": {
+        "sha256": "56e2bdf6991098c7669280a7a364f7178c7bda12489514542b4ab68fd3548d24",
+        "bytes": 205
+      },
+      "native/listing/shard-00-0000.parquet": {
+        "sha256": "bdb192abbee86789c39df82703be725a4a88ec7f4b3409ad4f82ead5f8795450",
+        "bytes": 42588
+      },
+      "proxy.jsonl": {
+        "sha256": "e3fef9478a096887da325e6c8ef243f48f0614b73309262b298ee8c6c62f648b",
+        "bytes": 1132
+      },
+      "stderr.txt": {
+        "sha256": "f05cf1f57acb3911dac9945b17077e876e5f0f75001053ba8fbd05240c82072b",
+        "bytes": 238
+      }
+    },
+    "shards": [
+      {
+        "file": "shard-00-0000.parquet",
+        "rows": 6031,
+        "sha256": "bdb192abbee86789c39df82703be725a4a88ec7f4b3409ad4f82ead5f8795450",
+        "bytes": 42588,
+        "storage_class_id_of_f_i_o": {
+          "f": 1,
+          "i": 1,
+          "o": 1
+        }
+      }
+    ],
+    "stderr_lines": [
+      "disky-fixture: adaptive listing, 1 procs × 1 threads, 1 seed range(s)",
+      "[w0] done: 6,031 objects, 1 shards, 1 ranges",
+      "disky-fixture: 6,031 objects listed adaptively (1 final ranges) → /sink/listing"
+    ],
+    "request_sequence": [
+      "GET 200",
+      "GET 200",
+      "GET 200",
+      "GET 200",
+      "GET 200",
+      "GET 200",
+      "GET 200"
+    ]
   },
   "adaptive": {
     "mode": "adaptive",
@@ -111,9 +154,6 @@
     ],
     "exit_code": 1,
     "container_wall_s": 6.603,
-    "sink_files": {
-      "listing/shard-00-0000.parquet": "7fec50302b634031f485444a791bcdb1140989356e6ea78ac3b9b3ca930947f4"
-    },
     "normalize": {
       "refused": "disky normalize.py (adaptive) exited 1: normalize.py: adaptive: DiskyOutputError: no _SUCCESS.json: disky did not mark this listing finished (a failed range, an interrupted run, or a duplicate-key check that fired leaves shards without it)\n"
     },
@@ -132,7 +172,49 @@
       "swath.replay.protocol.http.requests{protocol=s3,status_class=2xx}": 7.0,
       "swath.replay.protocol.http.requests{protocol=s3,status_class=4xx}": 3.0,
       "swath.replay.request.latency{shape=worker_page}": 7.0
-    }
+    },
+    "outputs": {
+      "native/listing/shard-00-0000.parquet": {
+        "sha256": "7fec50302b634031f485444a791bcdb1140989356e6ea78ac3b9b3ca930947f4",
+        "bytes": 41875
+      },
+      "proxy.jsonl": {
+        "sha256": "06593d85a04a5de69f13cbb060d95f13526701342ecc8c10de67101e1711f45b",
+        "bytes": 1405
+      },
+      "stderr.txt": {
+        "sha256": "9aafd56547c3f3e9bad3e4733a517831391b66eadb4d50ab245cf8632efb2bb5",
+        "bytes": 5479
+      }
+    },
+    "shards": [
+      {
+        "file": "shard-00-0000.parquet",
+        "rows": 6016,
+        "sha256": "7fec50302b634031f485444a791bcdb1140989356e6ea78ac3b9b3ca930947f4",
+        "bytes": 41875,
+        "storage_class_id_of_f_i_o": null
+      }
+    ],
+    "stderr_lines": [
+      "disky-fixture: adaptive listing, 2 procs × 3 threads, 1 seed range(s)",
+      "botocore.exceptions.ClientError: An error occurred (405) when calling the HeadObject operation: Method Not Allowed",
+      "botocore.exceptions.ClientError: An error occurred (405) when calling the HeadObject operation: Method Not Allowed",
+      "raise RuntimeError(f\"adaptive worker process(es) failed (exit codes {dead})\")",
+      "RuntimeError: adaptive worker process(es) failed (exit codes [1, 1])"
+    ],
+    "request_sequence": [
+      "GET 200",
+      "GET 200",
+      "GET 200",
+      "HEAD 405 /disky-fixture/o",
+      "GET 200",
+      "GET 200",
+      "HEAD 405 /disky-fixture/i",
+      "GET 200",
+      "GET 200",
+      "HEAD 405 /disky-fixture/f"
+    ]
   },
   "serial-prefix-folder": {
     "mode": "serial",
@@ -169,7 +251,6 @@
     ],
     "exit_code": 1,
     "container_wall_s": 3.073,
-    "sink_files": {},
     "normalize": {
       "refused": "disky normalize.py (serial) exited 1: normalize.py: serial: DiskyOutputError: no _SUCCESS.json: disky did not mark this listing finished (a failed range, an interrupted run, or a duplicate-key check that fired leaves shards without it)\n"
     },
@@ -183,7 +264,25 @@
     "server_meters_delta": {
       "swath.replay.http.requests{}": 1.0,
       "swath.replay.protocol.http.requests{protocol=s3,status_class=4xx}": 1.0
-    }
+    },
+    "outputs": {
+      "proxy.jsonl": {
+        "sha256": "d8ad2f05a8d20bd06b150378c5d9641e9627e2033ca5d881c5abea34364f6bda",
+        "bytes": 97
+      },
+      "stderr.txt": {
+        "sha256": "ba6bd17e2ab6449b93f07c96496cee68db95891df1b105662580aae4b6d21be7",
+        "bytes": 2994
+      }
+    },
+    "shards": [],
+    "stderr_lines": [
+      "disky-fixture/folder/: adaptive listing, 1 procs × 1 threads, 1 seed range(s)",
+      "botocore.exceptions.ClientError: An error occurred (405) when calling the HeadObject operation: Method Not Allowed"
+    ],
+    "request_sequence": [
+      "HEAD 405 /disky-fixture/folder/"
+    ]
   },
   "adaptive-head-400": {
     "mode": "adaptive",
@@ -221,9 +320,6 @@
     ],
     "exit_code": 1,
     "container_wall_s": 6.729,
-    "sink_files": {
-      "listing/shard-00-0000.parquet": "7fec50302b634031f485444a791bcdb1140989356e6ea78ac3b9b3ca930947f4"
-    },
     "normalize": {
       "refused": "disky normalize.py (adaptive) exited 1: normalize.py: adaptive: DiskyOutputError: no _SUCCESS.json: disky did not mark this listing finished (a failed range, an interrupted run, or a duplicate-key check that fired leaves shards without it)\n"
     },
@@ -244,7 +340,52 @@
       "swath.replay.http.requests{}": 7.0,
       "swath.replay.protocol.http.requests{protocol=s3,status_class=2xx}": 7.0,
       "swath.replay.request.latency{shape=worker_page}": 7.0
-    }
+    },
+    "outputs": {
+      "native/listing/shard-00-0000.parquet": {
+        "sha256": "7fec50302b634031f485444a791bcdb1140989356e6ea78ac3b9b3ca930947f4",
+        "bytes": 41875
+      },
+      "proxy.jsonl": {
+        "sha256": "73872f122aa4991a10e6ef2fda64529f5f5f4b968b0200301fd8b941ed80b1b0",
+        "bytes": 1654
+      },
+      "stderr.txt": {
+        "sha256": "5e462d65f085f96097245d384d83fe4b40b22ad37d3b8b9e9e2324f11b0fea8b",
+        "bytes": 5462
+      }
+    },
+    "shards": [
+      {
+        "file": "shard-00-0000.parquet",
+        "rows": 6016,
+        "sha256": "7fec50302b634031f485444a791bcdb1140989356e6ea78ac3b9b3ca930947f4",
+        "bytes": 41875,
+        "storage_class_id_of_f_i_o": null
+      }
+    ],
+    "stderr_lines": [
+      "disky-fixture: adaptive listing, 2 procs × 3 threads, 1 seed range(s)",
+      "botocore.exceptions.ClientError: An error occurred (400) when calling the HeadObject operation: Bad Request",
+      "botocore.exceptions.ClientError: An error occurred (400) when calling the HeadObject operation: Bad Request",
+      "raise RuntimeError(f\"adaptive worker process(es) failed (exit codes {dead})\")",
+      "RuntimeError: adaptive worker process(es) failed (exit codes [1])"
+    ],
+    "request_sequence": [
+      "GET 200",
+      "GET 200",
+      "GET 200",
+      "HEAD 400 /disky-fixture/o",
+      "HEAD 400 /disky-fixture",
+      "GET 200",
+      "GET 200",
+      "GET 200",
+      "GET 200",
+      "HEAD 400 /disky-fixture/f",
+      "HEAD 400 /disky-fixture",
+      "HEAD 400 /disky-fixture/i",
+      "HEAD 400 /disky-fixture"
+    ]
   },
   "adaptive-head-404": {
     "mode": "adaptive",
@@ -282,24 +423,30 @@
     ],
     "exit_code": 0,
     "container_wall_s": 5.37,
-    "sink_files": {
-      "listing/_SUCCESS.json": "3daa4f7c2eae88d0eea55e1143e9d732b4b86744ab83c735d79f61c9544ed2ad",
-      "listing/shard-01-0000.parquet": "90cf824661239282cbe010afc8f5343088670329eac03cb672cf6b09d87fb2cd"
-    },
     "marker": {
       "objects": 6028,
       "prefix": null,
-      "range_starts": [
-        "",
-        "f",
-        "i",
-        "o"
-      ],
-      "range_rows": [
-        6016,
-        4,
-        3,
-        5
+      "ranges": [
+        [
+          "",
+          "f",
+          6016
+        ],
+        [
+          "f",
+          "i",
+          4
+        ],
+        [
+          "i",
+          "o",
+          3
+        ],
+        [
+          "o",
+          null,
+          5
+        ]
       ]
     },
     "normalize": {
@@ -318,7 +465,8 @@
         "mtime": 6028,
         "storage_class": 0
       },
-      "normalized_sha256": "707271a3846512ca5b10995c412b148de460513eef872c5959667aa38c0a421b"
+      "normalized_sha256": "707271a3846512ca5b10995c412b148de460513eef872c5959667aa38c0a421b",
+      "normalized_identical_to_serial": false
     },
     "head_answered_by": "proxy (404)",
     "requests": {
@@ -334,7 +482,59 @@
       "swath.replay.http.requests{}": 10.0,
       "swath.replay.protocol.http.requests{protocol=s3,status_class=2xx}": 10.0,
       "swath.replay.request.latency{shape=worker_page}": 10.0
-    }
+    },
+    "outputs": {
+      "native/listing/_SUCCESS.json": {
+        "sha256": "3daa4f7c2eae88d0eea55e1143e9d732b4b86744ab83c735d79f61c9544ed2ad",
+        "bytes": 250
+      },
+      "native/listing/shard-01-0000.parquet": {
+        "sha256": "90cf824661239282cbe010afc8f5343088670329eac03cb672cf6b09d87fb2cd",
+        "bytes": 42565
+      },
+      "normalized.txt": {
+        "sha256": "707271a3846512ca5b10995c412b148de460513eef872c5959667aa38c0a421b",
+        "bytes": 464027
+      },
+      "proxy.jsonl": {
+        "sha256": "9f383fe769f615d4c721ae17d077a835f7ab0057804682bb3c4880d876cc304d",
+        "bytes": 1792
+      },
+      "stderr.txt": {
+        "sha256": "734972d5ab8e5acc2f63a684f08e143bb53ac3af6ad11daabc98dcbcf211ecd5",
+        "bytes": 281
+      }
+    },
+    "shards": [
+      {
+        "file": "shard-01-0000.parquet",
+        "rows": 6028,
+        "sha256": "90cf824661239282cbe010afc8f5343088670329eac03cb672cf6b09d87fb2cd",
+        "bytes": 42565,
+        "storage_class_id_of_f_i_o": null
+      }
+    ],
+    "stderr_lines": [
+      "disky-fixture: adaptive listing, 2 procs × 3 threads, 1 seed range(s)",
+      "[w0] done: 0 objects, 0 shards, 0 ranges",
+      "[w1] done: 6,028 objects, 1 shards, 4 ranges",
+      "disky-fixture: 6,028 objects listed adaptively (4 final ranges) → /sink/listing"
+    ],
+    "request_sequence": [
+      "GET 200",
+      "GET 200",
+      "GET 200",
+      "HEAD 404 /disky-fixture/o",
+      "GET 200",
+      "GET 200",
+      "GET 200",
+      "HEAD 404 /disky-fixture/i",
+      "GET 200",
+      "GET 200",
+      "HEAD 404 /disky-fixture/f",
+      "GET 200",
+      "GET 200"
+    ]
   },
   "adaptive-head-fixture": {
     "mode": "adaptive",
@@ -372,27 +572,35 @@
     ],
     "exit_code": 0,
     "container_wall_s": 5.917,
-    "sink_files": {
-      "listing/_SUCCESS.json": "895eababddc81a451ae37afedaf4309fa37d76f5eace8c24a23966b4950499f2",
-      "listing/shard-00-0000.parquet": "935d98300ed888fece705990b1cbda928747a187ba8f3322c464cd7d06ccad5b",
-      "listing/shard-01-0000.parquet": "79ac43a0348b19aa54eedbf427fb30bbed64ad0c7a33144e5376265614ae3a5a"
-    },
     "marker": {
       "objects": 6031,
       "prefix": null,
-      "range_starts": [
-        "",
-        "f",
-        "i",
-        "o",
-        "x"
-      ],
-      "range_rows": [
-        6016,
-        5,
-        4,
-        6,
-        0
+      "ranges": [
+        [
+          "",
+          "f",
+          6016
+        ],
+        [
+          "f",
+          "i",
+          5
+        ],
+        [
+          "i",
+          "o",
+          4
+        ],
+        [
+          "o",
+          "x",
+          6
+        ],
+        [
+          "x",
+          null,
+          0
+        ]
       ]
     },
     "normalize": {
@@ -407,7 +615,8 @@
         "mtime": 6031,
         "storage_class": 0
       },
-      "normalized_sha256": "83622ac37026ddb77dffebbfbdd617b8d6c4f06d42ad24eecb5549b13551ec61"
+      "normalized_sha256": "83622ac37026ddb77dffebbfbdd617b8d6c4f06d42ad24eecb5549b13551ec61",
+      "normalized_identical_to_serial": true
     },
     "head_answered_by": "proxy (fixture)",
     "requests": {
@@ -425,6 +634,98 @@
       "swath.replay.http.requests{}": 11.0,
       "swath.replay.protocol.http.requests{protocol=s3,status_class=2xx}": 11.0,
       "swath.replay.request.latency{shape=worker_page}": 11.0
-    }
+    },
+    "outputs": {
+      "native/listing/_SUCCESS.json": {
+        "sha256": "895eababddc81a451ae37afedaf4309fa37d76f5eace8c24a23966b4950499f2",
+        "bytes": 265
+      },
+      "native/listing/shard-00-0000.parquet": {
+        "sha256": "935d98300ed888fece705990b1cbda928747a187ba8f3322c464cd7d06ccad5b",
+        "bytes": 5036
+      },
+      "native/listing/shard-01-0000.parquet": {
+        "sha256": "79ac43a0348b19aa54eedbf427fb30bbed64ad0c7a33144e5376265614ae3a5a",
+        "bytes": 42296
+      },
+      "proxy.jsonl": {
+        "sha256": "2223aeef4779df090beeeb366c0b98fe9ef163fafb776f8dbfc9fb4d54c262d0",
+        "bytes": 2012
+      },
+      "stderr.txt": {
+        "sha256": "37ee00254aa69aca4f551648df7ec25766802567323a2cd15e6ab62407950b21",
+        "bytes": 281
+      }
+    },
+    "shards": [
+      {
+        "file": "shard-00-0000.parquet",
+        "rows": 9,
+        "sha256": "935d98300ed888fece705990b1cbda928747a187ba8f3322c464cd7d06ccad5b",
+        "bytes": 5036,
+        "storage_class_id_of_f_i_o": {
+          "f": 0,
+          "i": 0
+        }
+      },
+      {
+        "file": "shard-01-0000.parquet",
+        "rows": 6022,
+        "sha256": "79ac43a0348b19aa54eedbf427fb30bbed64ad0c7a33144e5376265614ae3a5a",
+        "bytes": 42296,
+        "storage_class_id_of_f_i_o": {
+          "o": 0
+        }
+      }
+    ],
+    "stderr_lines": [
+      "disky-fixture: adaptive listing, 2 procs × 3 threads, 1 seed range(s)",
+      "[w1] done: 6,022 objects, 1 shards, 3 ranges",
+      "[w0] done: 9 objects, 1 shards, 2 ranges",
+      "disky-fixture: 6,031 objects listed adaptively (5 final ranges) → /sink/listing"
+    ],
+    "request_sequence": [
+      "GET 200",
+      "GET 200",
+      "GET 200",
+      "HEAD 200 /disky-fixture/o",
+      "GET 200",
+      "HEAD 404 /disky-fixture/x",
+      "GET 200",
+      "GET 200",
+      "GET 200",
+      "GET 200",
+      "GET 200",
+      "HEAD 200 /disky-fixture/f",
+      "HEAD 200 /disky-fixture/i",
+      "GET 200",
+      "GET 200"
+    ]
+  },
+  "image_id": "sha256:4516566d260be6cfa3eee618d988a63b5ddea5070a1d9c8d4274da5ec538f835",
+  "docker_run": "docker run --rm --network host --user 10001:10001 --workdir /tmp -e AWS_ACCESS_KEY_ID=observation -e AWS_EC2_METADATA_DISABLED=true -e AWS_SECRET_ACCESS_KEY=observation [-e KEY=VALUE for each env] -e HOME=/home/s3study -e TZ=UTC -v <run>/native:/sink --entrypoint /opt/disky-venv/bin/disk-tree s3study-disky-install:local <argv[1:]>",
+  "fixture": {
+    "manifest.json": {
+      "sha256": "c053ff54989b7b3655ba848e850f2ffeef58923a96f4ae1ff9712c2b437c6ed1",
+      "bytes": 1247
+    },
+    "data/part-00000.parquet": {
+      "sha256": "40495193cc9bd773eadc436ff2dc1d34436f67a8994eb476fd38ebe4f4df3711",
+      "bytes": 13853
+    },
+    "capture.parquet": {
+      "sha256": "9d4fe568af2bceeb8891ce2abbc9e4656482053a497233ebad8607f90f3ae540",
+      "bytes": 48619
+    },
+    "objects.jsonl": {
+      "lines": 6031,
+      "sha256": "76b388973da811b40156938eb4f30a894ec2fff204e2e53e14b93de3f4d2d9f2",
+      "bytes": 838137
+    },
+    "sort_fixture_output": "sort_fixture rows=6031 objects=6031 skipped=0 parts=1 bytes=13853 schema=swath-replay/objects/v1 wall_ms=28 output=/w/fixture",
+    "server_startup": [
+      "swath_replay endpoint=http://127.0.0.1:19290 bucket=disky-fixture fixture=/fixture serving_mode=SORTED parquet_connections=8 inject_latency=off latency_scale=1.0 metrics_endpoint=http://127.0.0.1:19291/metrics max_concurrent_requests=512 protocols=s3 response_buffer_budget=268435456 max_response_bytes=67108864 max_responses=1024 output_chunk_bytes=262144 fixture_identity=2504216b21b4c0f03d44b9d6dfa8ff2281eb74e35cce83a932b45818d6d09ec0 ordering_profile=unsigned-utf8-byte-order metadata_policy=fixture-plus-synthetic profiles={s3=list-objects-v2} native_endpoints=s3:http://127.0.0.1:19290/disky-fixture?list-type=2",
+      "swath_replay list_index state=built max_bytes=67108864 workers=4 groups_indexed=1 groups_skipped=0 groups_failed=0 parts_failed=0 pages=6 entries=25 bytes=2080 budget_exhausted=false has_index=true seconds=0.001"
+    ]
   }
 }

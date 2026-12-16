@@ -12,7 +12,7 @@
     "repository": "https://github.com/Open-Athena/disky",
     "revision": {
       "value": "1e0b516a57c1eeac994ab158c1634f990333170f",
-      "provenance": { "kind": "observation", "reference": "../receipts/observations-1e0b516/build/build-output.txt" }
+      "provenance": { "kind": "observation", "reference": "../receipts/observations-1e0b516/build/summary.json" }
     }
   },
   "study": {

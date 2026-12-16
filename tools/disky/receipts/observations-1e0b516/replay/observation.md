@@ -13,23 +13,24 @@ Date (UTC): 2026-12-16.
 | | |
 | --- | --- |
 | Subject image | `s3study-disky-install:local`, image ID `sha256:4516566d260be6cfa3eee618d988a63b5ddea5070a1d9c8d4274da5ec538f835` |
-| Server | `ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d`, the v0.6.0 image the harness allows (`benchmark/src/benchmark/replay.py`); startup lines in [`server-startup.txt`](server-startup.txt) |
+| Server | `ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d`, the v0.6.0 image the harness allows (`benchmark/src/benchmark/replay.py`); startup lines in `fixture.server_startup` in [`summary.json`](summary.json) |
 | Server argv | `serve --fixture /fixture --bucket disky-fixture --host 127.0.0.1 --port 19290 --metrics-port 19291 --serving-mode sorted` (no latency injection) |
-| Fixture | [`fixture/`](fixture/), a SeekParquet dataset of the 6,031 LocalStack objects of [`../localstack/`](../localstack/observation.md); `manifest.json` SHA-256 `c053ff54…6ed1`, which `benchmark.replay_fixture.seekparquet_identity` accepts |
+| Fixture | a SeekParquet dataset of the 6,031 LocalStack objects of [`../localstack/`](../localstack/observation.md); `manifest.json` SHA-256 `c053ff54…6ed1`, which `benchmark.replay_fixture.seekparquet_identity` accepts |
 | Proxy | [`proxy.py`](proxy.py) between subject and server, on port 19300, started fresh per run |
 
-**The fixture.** [`capture.py`](capture.py) listed the LocalStack bucket with
-one boto3 continuation chain (no `StartAfter`) into
-[`capture.parquet`](capture.parquet), the server's capture schema in random row
-order; the server's own `sort-fixture` sorted and stamped it
-([`sort-fixture.txt`](sort-fixture.txt)).
-[`objects.py`](objects.py) wrote [`objects.jsonl`](objects.jsonl), the
-fixture's keys with size, quoted ETag and HTTP date, for the proxy's
-`fixture` mode.
+**The fixture.** `python fixture.py capture` ([`fixture.py`](fixture.py))
+listed the LocalStack bucket with one boto3 continuation chain (no
+`StartAfter`) into a capture in the server's capture schema, in random row
+order; the server's own `sort-fixture` sorted and stamped it into a dataset
+directory, and `python fixture.py objects` wrote the fixture's keys with size,
+quoted ETag and HTTP date, for the proxy's `fixture` mode. `fixture` in
+[`summary.json`](summary.json) holds the SHA-256 and size of the capture, the
+manifest, the part and the objects file, and the `sort-fixture` output line.
 
 **The proxy.** The server's meters count answers by status class, not by
 method, so every run went through a pass-through proxy that logs each
-request's method, target and status (`proxy.jsonl` per run). In three runs the
+request's method, target and status; each run's log is identified by its
+digest under `outputs` and its order is `request_sequence`. In three runs the
 proxy answered HEAD itself, to see what disky does with answers the server
 does not give: `400` and `404` (every HEAD gets that status), and `fixture`
 (200 with `Content-Length`, `ETag` and `Last-Modified` for a fixture key, 404
@@ -41,14 +42,13 @@ instrument was not changed.
 
 ```sh
 docker run --rm -d --name disky-obs-replay --network host \
-  -v "$PWD/tools/disky/receipts/observations-1e0b516/replay/fixture:/fixture:ro" \
+  -v "$FIXTURE_DIR:/fixture:ro" \
   ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d \
   serve --fixture /fixture --bucket disky-fixture --host 127.0.0.1 \
   --port 19290 --metrics-port 19291 --serving-mode sorted
 uv run python tools/disky/receipts/observations-1e0b516/observe.py replay \
   s3study-disky-install:local 19290 19291 disky-fixture \
-  tools/disky/receipts/observations-1e0b516/localstack/keys.jsonl \
-  tools/disky/receipts/observations-1e0b516/replay/objects.jsonl OUT
+  KEYS.jsonl OBJECTS.jsonl OUT
 ```
 
 Argv and environment come from the adapter. `serial` without a prefix is the
@@ -56,9 +56,13 @@ one run the adapter compiles for this endpoint. It refuses the others, which
 send HeadObject; [`../observe.py`](../observe.py) recorded each refusal and ran
 the live-S3 argv plus `-E http://127.0.0.1:19300` and
 `DT_S3_ADDRESSING_STYLE=path` (`direct: true`).
-[`summary.json`](summary.json) holds every argv, refusal, exit code, request
-count by method and status, HEAD target, server meter delta, marker summary,
-normalised digest and sink file digest.
+Raw outputs (stderr, proxy logs, normalised listings, shards and markers) are
+not committed; they are identified by the SHA-256 and byte size of each in
+[`summary.json`](summary.json), which also holds every argv, refusal, exit
+code, request tally and sequence by method and status, HEAD target, server
+meter delta, row count, marker with per-range counts, per-shard row count,
+whether each normalised listing is byte-identical to `serial`'s
+(`normalized_identical_to_serial`), and the stderr lines quoted below.
 
 | Run | HEAD answered by | Exit | Requests (proxy) | Server meters | Marker | Normalised rows |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -78,7 +82,8 @@ What this shows:
 - **`adaptive` cannot finish on the instrument.** The server answers HEAD
   with 405 (`Method Not Allowed`). botocore reports a HEAD error under its
   status code, `405` is neither `404` nor `NoSuchKey`, so each recipient
-  range raised; the donating range listed its part (a 6,016-row shard) and the run
+  range raised (the `ClientError ... (405)` lines in `stderr_lines`); the
+  donating range listed its part (a 6,016-row shard, under `shards`) and the run
   exited 1 with shards and no `_SUCCESS.json`. The splits were already queued
   when the HEADs were refused, so the split behaviour itself was unchanged.
   `400` ends the same way, after botocore also sent HEAD on the bucket.
@@ -112,11 +117,11 @@ of its sentences.
 
 - "The splits were already queued when the HEADs were refused, so the split
   behaviour itself was unchanged." The source guarantees only that each
-  donated range is queued before its own HEAD is sent. The proxy logs
-  ([`adaptive/proxy.jsonl`](adaptive/proxy.jsonl)) show the first 405 before
-  later listing pages, and they do not show what splitting the run would
-  have done had the HEADs been answered.
+  donated range is queued before its own HEAD is sent. The `adaptive` run's
+  `request_sequence` shows the first 405 before later listing pages, and it
+  does not show what splitting the run would have done had the HEADs been
+  answered.
 - "the split keys were made objects on purpose": three of them were. `o`,
   `i` and `f` were planted as objects ([`../localstack/populate.py`](../localstack/populate.py));
   `x`, the fourth split key in the `fixture` run, was not, and its HEAD was
-  answered 404 ([`adaptive-head-fixture/proxy.jsonl`](adaptive-head-fixture/proxy.jsonl)).
+  answered 404 (`head_targets` of `adaptive-head-fixture`).
