@@ -147,6 +147,13 @@
       "scrape_errors": [],
       "sink_sha256": {
         "listing.tsv": "0dff86805f3467b91a7532528a54e6f8513b34aac6ee55658cabfcecd5ac7a08"
+      },
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "outputs": {
+        "stderr": {
+          "sha256": "f00feefe4e4e04721e952e696e80a3204e4d102404aacff35c21b6d157feb8d4",
+          "bytes": 494
+        }
       }
     },
     "folders/list-storage-tsv-range-off": {
@@ -196,6 +203,13 @@
       "scrape_errors": [],
       "sink_sha256": {
         "listing.tsv": "f73824d92296de2f8c677a3a14b52b3646c0fdddfcb3c6bc5c409404266c822a"
+      },
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "outputs": {
+        "stderr": {
+          "sha256": "7a27e3ab48eee6b88ecf176e9b566ad8e964ca4c2e0e482158e7de85e1701a0c",
+          "bytes": 1246
+        }
       }
     },
     "folders/read-storage-snapshot": {
@@ -245,6 +259,17 @@
       "scrape_errors": [],
       "sink_sha256": {
         "datachain/db": "95b7b0579c2e268e560f8b5b08e7d3606a2d9ed2456b39a76a403f33476c1dea"
+      },
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "outputs": {
+        "stderr": {
+          "sha256": "81987d8441ab0517976e8d68ea4a525e7523cb223b376f25015ba2048f633cc0",
+          "bytes": 494
+        },
+        "stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
       }
     },
     "folders/read-storage-snapshot-range-off": {
@@ -294,6 +319,17 @@
       "scrape_errors": [],
       "sink_sha256": {
         "datachain/db": "ad65831bf736efa0182f5a02f66bb0ff1447863b2bf110909cdee9f1340d7e45"
+      },
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "outputs": {
+        "stderr": {
+          "sha256": "f804d2b213aca2f4e3d87904d96f61840d1cddef5cd1485c1c92092002544552",
+          "bytes": 1246
+        },
+        "stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
       }
     },
     "folders/list-storage-tsv-one-cpu": {
@@ -343,6 +379,13 @@
       "scrape_errors": [],
       "sink_sha256": {
         "listing.tsv": "67956f5488b3db1dc6710bfd290d8718ca17aa5e42ba319b9185fd42a672a920"
+      },
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "outputs": {
+        "stderr": {
+          "sha256": "584509a46dee6404c30321578b6569b76311069a4070e2ce2410a15a8f34e553",
+          "bytes": 494
+        }
       }
     },
     "folders/default-versions-probe": {
@@ -373,6 +416,13 @@
         "request.worker_page": 0.0,
         "status.2xx": 0.0,
         "status.4xx": 1.0
+      },
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "outputs": {
+        "stderr": {
+          "sha256": "7020fd8e62b87e9b1a36a4bd2729495323636a0a900b73f6c19997e204cf6f69",
+          "bytes": 2333
+        }
       }
     },
     "flat/list-storage-tsv": {
@@ -423,6 +473,13 @@
       "scrape_errors": [],
       "sink_sha256": {
         "listing.tsv": "18155a979f20904e797678879375326594f6925e33148ac8d06f31102cbe6aa0"
+      },
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "outputs": {
+        "stderr": {
+          "sha256": "eaa2b34c5504055f6ad69d8fab019c6e111f040691674c2aea923b6be577b545",
+          "bytes": 828
+        }
       }
     },
     "flat/list-storage-tsv-range-off": {
@@ -472,6 +529,13 @@
       "scrape_errors": [],
       "sink_sha256": {
         "listing.tsv": "ef413522efd744207978bb28675b15f11479c2965c75703a378107611f58cd1b"
+      },
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "outputs": {
+        "stderr": {
+          "sha256": "685d1d295361f965308da2e5d6c517c3b4370eeffd8b4f2f268652a3fdc8ecca",
+          "bytes": 1246
+        }
       }
     },
     "flat/read-storage-snapshot": {
@@ -522,6 +586,17 @@
       "scrape_errors": [],
       "sink_sha256": {
         "datachain/db": "81c8723b2e1ed013c37171f977f1e83ba531c6a5b7643c8450dbed1c8b81c436"
+      },
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "outputs": {
+        "stderr": {
+          "sha256": "625c557c6b29df33befa60bb9e3654ecfb1d8a108394235a02b442f827a021fa",
+          "bytes": 744
+        },
+        "stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
       }
     },
     "flat-large/list-storage-tsv": {
@@ -573,6 +648,13 @@
       "scrape_errors": [],
       "sink_sha256": {
         "listing.tsv": "de11b6ac0459eb556da7978b1620f0f4459951ee4c6ffedc393d1a6230282e34"
+      },
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "outputs": {
+        "stderr": {
+          "sha256": "127a36dc3501c083fc806b7ef490c21f7ee221f3f224895531f4caa335e34480",
+          "bytes": 7002
+        }
       }
     },
     "flat-large/list-storage-tsv-range-off": {
@@ -623,6 +705,13 @@
       "scrape_errors": [],
       "sink_sha256": {
         "listing.tsv": "c96e9eb1f2ab935309f107abebdf84c81298466bca38234bac54d9910cf9ebaa"
+      },
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "outputs": {
+        "stderr": {
+          "sha256": "bfa8cd3d46ff0075687a03e5915a3f5282fb108c1067f62645c33179a19a210d",
+          "bytes": 42604
+        }
       }
     },
     "flat-large/read-storage-snapshot": {
@@ -674,7 +763,33 @@
       "scrape_errors": [],
       "sink_sha256": {
         "datachain/db": "ac006ec0e8dc47f4a0c38b23df2175f641ebf9e97bbba33d696ca83de1ab6fbd"
+      },
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "outputs": {
+        "stderr": {
+          "sha256": "2b32fd4393f8fcfc267a61d152aec0c39a33b884ffe37e507a6ea8359bc92688",
+          "bytes": 9318
+        },
+        "stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
       }
     }
+  },
+  "subject_command": "docker run --rm --name <name> --network host --cpuset-cpus <subject_cpus> --user 10001:10001 --workdir /opt/datachain [-e NAME=VALUE for each subject environment variable, sorted by name] -v <run directory>/native:/sink <image_id> <argv...>",
+  "server_start_lines": {
+    "folders": [
+      "swath_replay endpoint=http://127.0.0.1:19090 bucket=noaa-nws-fourcastnetgfs-pds fixture=/fixtures/source serving_mode=SORTED parquet_connections=64 inject_latency=worker_page=85ms,pivot_probe=35ms,structure_probe=37ms latency_scale=1.0 metrics_endpoint=http://127.0.0.1:19192/metrics max_concurrent_requests=4096 protocols=s3 response_buffer_budget=268435456 max_response_bytes=67108864 max_responses=8192 output_chunk_bytes=262144 fixture_identity=93ecb486f0637693200267532e6adecdaad0f68368c09898be4e09154097f365 ordering_profile=unsigned-utf8-byte-order metadata_policy=fixture-plus-synthetic profiles={s3=list-objects-v2} native_endpoints=s3:http://127.0.0.1:19090/noaa-nws-fourcastnetgfs-pds?list-type=2",
+      "swath_replay list_index state=built max_bytes=67108864 workers=4 groups_indexed=1 groups_skipped=0 groups_failed=0 parts_failed=0 pages=25 entries=50 bytes=3616 budget_exhausted=false has_index=true seconds=0.003"
+    ],
+    "flat": [
+      "swath_replay endpoint=http://127.0.0.1:19090 bucket=noaa-nws-fourcastnetgfs-pds fixture=/fixtures/source serving_mode=SORTED parquet_connections=64 inject_latency=worker_page=85ms,pivot_probe=35ms,structure_probe=37ms latency_scale=1.0 metrics_endpoint=http://127.0.0.1:19192/metrics max_concurrent_requests=4096 protocols=s3 response_buffer_budget=268435456 max_response_bytes=67108864 max_responses=8192 output_chunk_bytes=262144 fixture_identity=42cdee68de8e268e4e4cf00d95bf2196a394d61e410937f8ddc1c30df6b4d843 ordering_profile=unsigned-utf8-byte-order metadata_policy=fixture-plus-synthetic profiles={s3=list-objects-v2} native_endpoints=s3:http://127.0.0.1:19090/noaa-nws-fourcastnetgfs-pds?list-type=2",
+      "swath_replay list_index state=built max_bytes=67108864 workers=4 groups_indexed=1 groups_skipped=0 groups_failed=0 parts_failed=0 pages=25 entries=1 bytes=608 budget_exhausted=false has_index=true seconds=0.002"
+    ],
+    "flat-large": [
+      "swath_replay endpoint=http://127.0.0.1:19090 bucket=noaa-nws-fourcastnetgfs-pds fixture=/fixtures/source serving_mode=SORTED parquet_connections=64 inject_latency=worker_page=85ms,pivot_probe=35ms,structure_probe=37ms latency_scale=1.0 metrics_endpoint=http://127.0.0.1:19192/metrics max_concurrent_requests=4096 protocols=s3 response_buffer_budget=268435456 max_response_bytes=67108864 max_responses=8192 output_chunk_bytes=262144 fixture_identity=b584f41a585024b1c8330b232a4b35045b85848fc1059c9d8c0bd2490c949bc0 ordering_profile=unsigned-utf8-byte-order metadata_policy=fixture-plus-synthetic profiles={s3=list-objects-v2} native_endpoints=s3:http://127.0.0.1:19090/noaa-nws-fourcastnetgfs-pds?list-type=2",
+      "swath_replay list_index state=built max_bytes=67108864 workers=4 groups_indexed=1 groups_skipped=0 groups_failed=0 parts_failed=0 pages=977 entries=1 bytes=608 budget_exhausted=false has_index=true seconds=0.100"
+    ]
   }
 }

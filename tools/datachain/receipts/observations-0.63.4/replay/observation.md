@@ -36,11 +36,13 @@ uv run python tools/datachain/receipts/observations-0.63.4/replay/observe_replay
 and for each run scrapes the server's `/metrics` before and after
 (`replay_runtime.scrape_metrics`, the worker's call), samples `docker top` every
 0.2 s for the subject's Python processes, then normalises and counts the
-product with the harness's own calls. This directory keeps `summary.json`
-(argv, capsule environment, server count deltas, process samples, product sizes
-and digests, normalised-output digests), each run's `stderr.txt` (and, for the snapshot runs, the empty `stdout.txt` the count was handed), and the
-server's start-up lines (`server-*.txt`). The products themselves, up to
-137 MB, are kept as sizes and digests only.
+product with the harness's own calls. [`summary.json`](summary.json) is the
+record: per run the argv, image ID, capsule environment, exit code, row counts,
+server count deltas, process samples, and the byte size and SHA-256 of the
+product, the normalised output, stderr and (for the snapshot runs, the empty
+file the count was handed) stdout; per fixture the server's start-up lines
+(`server_start_lines`). Raw outputs are not committed; they are identified by
+the digests in the record.
 
 ## Requests, by the server's own counts
 
@@ -135,7 +137,8 @@ mode; the program is in `summary.json`). DataChain sent one request, which the
 server counted as one 4xx answer and nothing else; the call raised
 `botocore.exceptions.ClientError: An error occurred (InvalidArgument) when
 calling the GetBucketVersioning operation: only ListObjectsV2 is supported`,
-and the interpreter exited 1 ([`folders/default-versions-probe/stderr.txt`](folders/default-versions-probe/stderr.txt)).
+and the interpreter exited 1 (`summary.json`, the run's `stderr_tail` and
+`server_count_deltas`).
 DataChain falls back only on `AccessDenied` or `NotImplemented`, so any other
 answer to its versioning probe ends the listing. This is why both modes pass
 `versions=False`.

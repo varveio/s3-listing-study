@@ -17,11 +17,7 @@
         },
         {
           "kind": "observation",
-          "artifact": "../receipts/observations-0.63.4/build/pip-freeze.txt"
-        },
-        {
-          "kind": "observation",
-          "artifact": "../receipts/observations-0.63.4/build/version.txt"
+          "artifact": "../receipts/observations-0.63.4/build/summary.json"
         },
         {
           "kind": "source",

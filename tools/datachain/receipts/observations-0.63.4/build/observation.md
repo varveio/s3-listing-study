@@ -48,23 +48,26 @@ Every observation in this directory was re-run on this build. The stage runs `pi
 full toolbox image was not built: only this stage was needed to run the
 subject.
 
-Captured from that image as uid 10001, each exiting 0:
+Captured from that image as uid 10001, each exiting 0, and recorded in
+[`summary.json`](summary.json) (`captures`: the command, exit code, output
+lines, byte size and SHA-256 of each):
 
-| File | Command |
+| Capture | Command |
 | --- | --- |
-| [`version.txt`](version.txt) | the venv's Python (`-I`) printing `datachain.__version__`, `sys.version` and the installed versions of s3fs, aiobotocore, botocore, fsspec and aiohttp |
-| [`pip-freeze.txt`](pip-freeze.txt) | `/opt/datachain-venv/bin/python -m pip freeze --all` |
-| [`pip-check.txt`](pip-check.txt) | `/opt/datachain-venv/bin/python -m pip check` |
-| [`launcher-help.txt`](launcher-help.txt) | `/opt/datachain/bin/datachain-list --help` |
+| `version` | the venv's Python (`-I`) printing `datachain.__version__`, `sys.version` and the installed versions of s3fs, aiobotocore, botocore, fsspec and aiohttp |
+| `pip-freeze` | `/opt/datachain-venv/bin/python -m pip freeze --all` |
+| `pip-check` | `/opt/datachain-venv/bin/python -m pip check` |
+| `launcher-help` | `/opt/datachain/bin/datachain-list --help` |
 
 pip printed one warning to stderr before each of the two pip commands' output
 (its cache directory under `/` is not writable for uid 10001); that line was
-removed from the two files and nothing else.
+removed from the two captures and nothing else. Raw outputs are not committed;
+they are identified by the digests in the record.
 
-- `version.txt`: DataChain 0.63.4 on Python 3.11.2 (Debian's `python3`
+- `version`: DataChain 0.63.4 on Python 3.11.2 (Debian's `python3`
   3.11.2-1+b1 in the shared base), s3fs 2026.9.0, aiobotocore 3.10.0, botocore
   1.43.117, fsspec 2026.9.0, aiohttp 3.14.5.
-- `pip-freeze.txt` holds the 144 locked packages at their locked versions
+- `pip-freeze` holds the 144 locked packages at their locked versions
   (`jaraco-functools` appears as `jaraco.functools`), DataChain from the wheel
   file, and the venv's own `pip` 23.0.1 and `setuptools` 66.1.1, which come with
   Debian's `python3-venv` and are not in the lock.

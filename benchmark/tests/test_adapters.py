@@ -526,20 +526,41 @@ FIXTURES[("obstore", "stream-jsonl")] = (
     ],
 )
 
-# DataChain 0.63.4 through the study's launcher: the real stream of the emulator
-# observation, whose keys are the populated keys less the five slash-keys
-# DataChain drops (see its observation.md).
-DATACHAIN_OBSERVED = REPO / "tools/datachain/receipts/observations-0.63.4/adapter-modes"
-DATACHAIN_KEYS = sorted(
-    key
-    for key in (
-        json.loads(line)["key"].encode("utf-8")
-        for line in (DATACHAIN_OBSERVED / "keys.jsonl").read_text().splitlines()
-    )
-    if not key.endswith(b"/") and not key.startswith(b"/")
-)
+# DataChain 0.63.4 through the study's launcher. The emulator observation's
+# record holds the populated keys and sizes and the five slash-keys DataChain
+# dropped; the stream is written here in the launcher's format from the keys it
+# listed, with a stand-in ETag and time (the record keeps the observed stream
+# by digest only).
+DATACHAIN_RECORDS = REPO / "tools/datachain/receipts/observations-0.63.4"
+DATACHAIN_RECORD = json.loads((DATACHAIN_RECORDS / "adapter-modes/summary.json").read_text())
+DATACHAIN_DROPPED = {dropped["key"] for dropped in DATACHAIN_RECORD["dropped_by_rule"]}
+DATACHAIN_OBJECTS = [
+    (populated["key"], populated["size"])
+    for populated in DATACHAIN_RECORD["populated"]
+    if populated["key"] not in DATACHAIN_DROPPED
+]
+DATACHAIN_KEYS = sorted(key.encode("utf-8") for key, _ in DATACHAIN_OBJECTS)
+DATACHAIN_STREAM_TIME = "2026-12-16T19:56:11+00:00"
+DATACHAIN_STORED_TIME = "2026-12-16 19:56:11"
+
+
+def datachain_etag(key: str) -> str:
+    return hashlib.md5(key.encode("utf-8"), usedforsecurity=False).hexdigest()
+
+
+def datachain_stream(objects: list[tuple[str, int]]) -> bytes:
+    """What the launcher prints for these objects (build/datachain-list.py)."""
+    lines = []
+    for key, size in objects:
+        escaped = (
+            key.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r")
+        )
+        lines.append(f"{escaped}\t{size}\t{datachain_etag(key)}\t{DATACHAIN_STREAM_TIME}\n")
+    return "".join(lines).encode("utf-8")
+
+
 FIXTURES[("datachain", "list-storage-tsv")] = (
-    (DATACHAIN_OBSERVED / "list-storage-tsv/native/listing.tsv").read_bytes(),
+    datachain_stream(DATACHAIN_OBJECTS),
     "",
     DATACHAIN_KEYS,
 )
@@ -2671,14 +2692,74 @@ def test_obstore_an_option_shaped_prefix_counts_and_normalizes_alike_through_the
     assert counted == len(out.read_bytes().splitlines()) == 2
 
 
-# ── datachain: the 0.63.4 launcher and catalog, against real observed output ──
+# ── datachain: the 0.63.4 launcher and catalog, rebuilt from the observations' records ──
+
+
+def _datachain_build_catalog(
+    directory: Path,
+    catalog: dict[str, Any],
+    objects: list[tuple[str, int]],
+    source: str,
+) -> Path:
+    """A catalog in the shape DataChain 0.63.4 wrote: the recorded DDL, the
+    recorded dataset, version, project and namespace rows, and one listing row
+    per object, as the observed catalogs store them."""
+    import sqlite3
+
+    directory.mkdir(parents=True)
+    ddl = DATACHAIN_RECORD["runs"]["read-storage-snapshot"]["catalog"]["catalog_ddl"]
+    connection = sqlite3.connect(directory / "db")
+    try:
+        for statement in [*ddl, catalog["table_ddl"]]:
+            connection.execute(statement)
+        for table in ("namespaces", "projects", "datasets", "datasets_versions"):
+            for row in catalog[table]:
+                columns = ", ".join(row)
+                marks = ", ".join("?" for _ in row)
+                connection.execute(
+                    f"INSERT INTO {table} ({columns}) VALUES ({marks})", list(row.values())
+                )
+        connection.executemany(
+            f'INSERT INTO "{catalog["table"]}" (sys__id, file__source, file__path, file__size, '
+            "file__version, file__etag, file__is_latest, file__last_modified, file__location, "
+            "file__md5, file__is_deleted) VALUES (?, ?, ?, ?, '', ?, 1, ?, NULL, '', 0)",
+            [
+                (number, source, key, size, datachain_etag(key), DATACHAIN_STORED_TIME)
+                for number, (key, size) in enumerate(objects, start=1)
+            ],
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    return directory
+
+
+def _datachain_run_objects(run_name: str) -> tuple[list[tuple[str, int]], str]:
+    run = DATACHAIN_RECORD["runs"][run_name]
+    if run["bucket"] == DATACHAIN_RECORD["buckets"]["unframeable"]:
+        # The three keys the launcher printed (the record keeps that stream).
+        keys = [
+            datachain_unescape(line.split("\t")[0])
+            for line in DATACHAIN_RECORD["runs"]["list-storage-tsv-unframeable"][
+                "stdout_product_text"
+            ].splitlines()
+        ]
+        return [(key, 1) for key in keys], f"s3://{run['bucket']}"
+    objects = [(key, size) for key, size in DATACHAIN_OBJECTS if key.startswith(run["prefix"])]
+    return objects, f"s3://{run['bucket']}"
+
+
+def datachain_unescape(escaped: str) -> str:
+    table = {"\\": "\\", "t": "\t", "n": "\n", "r": "\r"}
+    return re.sub(r"\\(.)", lambda match: table[match.group(1)], escaped)
 
 
 def _datachain_catalog(tmp_path: Path, run_name: str = "read-storage-snapshot") -> Path:
-    """A writable copy of one observed snapshot run's catalog directory."""
-    catalog = tmp_path / "datachain"
-    shutil.copytree(DATACHAIN_OBSERVED / run_name / "native/datachain", catalog)
-    return catalog
+    """A writable catalog directory rebuilt from one snapshot run's record."""
+    objects, source = _datachain_run_objects(run_name)
+    catalog = DATACHAIN_RECORD["runs"][run_name]["catalog"]
+    assert catalog["table_rows"] == len(objects)
+    return _datachain_build_catalog(tmp_path / "datachain", catalog, objects, source)
 
 
 def _datachain_snapshot(catalog: Path) -> subprocess.CompletedProcess[bytes]:
@@ -2700,6 +2781,7 @@ def test_datachain_snapshot_round_trips_to_the_stream(tmp_path: Path) -> None:
     )
     assert done.stdout == stream.stdout
     assert [r.key for r in read_records(io.BytesIO(done.stdout))] == DATACHAIN_KEYS
+    assert len(DATACHAIN_KEYS) == DATACHAIN_RECORD["runs"]["read-storage-snapshot"]["count_rows"]
     adapter = load_adapter(REPO, "datachain")
     assert adapter.count_rows(b"", "read-storage-snapshot", "", str(tmp_path)) == len(
         DATACHAIN_KEYS
@@ -2830,18 +2912,24 @@ def test_datachain_an_unframeable_key_is_a_count_error_not_rows(
     and the worker's count must fail (recorded as ``row_count_error``, settling as
     a postprocessing failure) rather than count or emit anything."""
     native = tmp_path / "native"
-    shutil.copytree(DATACHAIN_OBSERVED / run_name / "native", native)
     mode = run_name.removesuffix("-unframeable")
-    stdout = native / "listing.tsv" if mode == "list-storage-tsv" else tmp_path / "stdout.log"
-    stdout.touch()
+    if mode == "list-storage-tsv":
+        native.mkdir()
+        stdout = native / "listing.tsv"
+        stdout.write_text(DATACHAIN_RECORD["runs"][run_name]["stdout_product_text"])
+    else:
+        _datachain_catalog(native, run_name)
+        stdout = tmp_path / "stdout.log"
+        stdout.touch()
     with pytest.raises(AdapterError, match="cannot carry"):
         adapters.count_rows(REPO / "tools/datachain/adapter", "datachain", mode, "", stdout, native)
 
 
-DATACHAIN_OPTION_PREFIXES = REPO / "tools/datachain/receipts/observations-0.63.4/option-prefixes"
+DATACHAIN_OPTION_RECORD = json.loads(
+    (DATACHAIN_RECORDS / "option-prefixes/summary.json").read_text()
+)
 DATACHAIN_OPTION_RUNS = {
-    (run["mode"], run["prefix"]): run
-    for run in json.loads((DATACHAIN_OPTION_PREFIXES / "summary.json").read_text())["runs"]
+    (run["mode"], run["prefix"]): run for run in DATACHAIN_OPTION_RECORD["runs"]
 }
 
 
@@ -2851,12 +2939,13 @@ DATACHAIN_OPTION_RUNS = {
 def test_datachain_literal_prefixes_through_the_harness_invocation(
     tmp_path: Path, prefix: str
 ) -> None:
-    """The observed products for prefixes shaped like options or holding brackets
-    and braces DataChain lists literally: the harness's normalise and count paths
-    read them with that prefix and agree, and every request carried it."""
+    """Prefixes shaped like options or holding brackets and braces DataChain lists
+    literally: every observed request carried the prefix, and the harness's
+    normalise and count paths read the keys it listed with that prefix and agree."""
     stream = DATACHAIN_OPTION_RUNS[("list-storage-tsv", prefix)]
     assert stream["request_prefixes"] == [prefix]
-    product = DATACHAIN_OPTION_PREFIXES / stream["run_directory"] / "native/listing.tsv"
+    product = tmp_path / "listing.tsv"
+    product.write_bytes(datachain_stream([(key, 1) for key in stream["normalized_keys"]]))
     normalized = tmp_path / "normalized.txt"
     adapters.normalize_to_path(
         REPO / "tools/datachain/adapter",
@@ -2868,7 +2957,7 @@ def test_datachain_literal_prefixes_through_the_harness_invocation(
     )
     keys = [parse_line(line).key for line in normalized.read_bytes().splitlines()]
     assert keys and all(key.startswith(prefix.encode()) for key in keys)
-    assert hashlib.sha256(normalized.read_bytes()).hexdigest() == stream["normalized_sha256"]
+    assert keys == [key.encode() for key in stream["expected_keys"]]
     count = adapters.count_rows(
         REPO / "tools/datachain/adapter", "datachain", "list-storage-tsv", prefix, product, tmp_path
     )
@@ -2880,7 +2969,13 @@ def test_datachain_a_scoped_catalog_answers_only_for_its_own_prefix(
     tmp_path: Path, prefix: str
 ) -> None:
     run = DATACHAIN_OPTION_RUNS[("read-storage-snapshot", prefix)]
-    native = DATACHAIN_OPTION_PREFIXES / run["run_directory"] / "native"
+    native = tmp_path / "native"
+    _datachain_build_catalog(
+        native / "datachain",
+        run["catalog"],
+        [(key, 1) for key in run["expected_keys"]],
+        f"s3://{DATACHAIN_OPTION_RECORD['bucket']}",
+    )
     stdout = tmp_path / "stdout.txt"
     stdout.touch()
     adapter_dir = REPO / "tools/datachain/adapter"
@@ -2897,7 +2992,9 @@ def test_datachain_a_scoped_catalog_answers_only_for_its_own_prefix(
         normalized,
         dataset=native / "datachain",
     )
-    assert hashlib.sha256(normalized.read_bytes()).hexdigest() == run["normalized_sha256"]
+    assert [parse_line(line).key for line in normalized.read_bytes().splitlines()] == [
+        key.encode() for key in run["normalized_keys"]
+    ]
     for other in ("", "-a", "plain/", "-a/x/"):
         with pytest.raises(AdapterError, match="not the requested prefix"):
             adapters.count_rows(
@@ -2951,11 +3048,9 @@ def test_datachain_reads_a_catalog_wherever_its_directory_is_named(
 ) -> None:
     """The catalog path is percent-encoded into its SQLite URI: a `%`, `?` or `#`
     in a directory name names that directory, never a sibling."""
-    target = tmp_path / directory / "datachain"
-    shutil.copytree(DATACHAIN_OBSERVED / "read-storage-snapshot/native/datachain", target)
+    target = _datachain_catalog(tmp_path / directory)
     # A decoy where a mis-decoded `A%20B` would look.
-    decoy = tmp_path / "A B" / "datachain"
-    shutil.copytree(DATACHAIN_OBSERVED / "read-storage-snapshot-prefix/native/datachain", decoy)
+    _datachain_catalog(tmp_path / "A B", "read-storage-snapshot-prefix")
     done = _datachain_snapshot(target)
     assert done.returncode == 0, done.stderr
     assert len(done.stdout.splitlines()) == len(DATACHAIN_KEYS)

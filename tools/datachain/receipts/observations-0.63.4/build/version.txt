@@ -1,7 +1,0 @@
-datachain 0.63.4
-python 3.11.2
-s3fs 2026.9.0
-aiobotocore 3.10.0
-botocore 1.43.117
-fsspec 2026.9.0
-aiohttp 3.14.5

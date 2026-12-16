@@ -12,7 +12,7 @@
     "repository": "https://github.com/datachain-ai/datachain",
     "version": {
       "value": "0.63.4",
-      "provenance": { "kind": "observation", "reference": "../receipts/observations-0.63.4/build/version.txt" }
+      "provenance": { "kind": "observation", "reference": "../receipts/observations-0.63.4/build/summary.json" }
     },
     "revision": {
       "value": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",

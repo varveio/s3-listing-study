@@ -8,11 +8,26 @@
   },
   "populated_keys": 321,
   "dropped_by_rule": [
-    "//two-leading-slashes",
-    "/leading-slash",
-    "marker/",
-    "nested/dir/",
-    "nonempty-marker/"
+    {
+      "key": "//two-leading-slashes",
+      "bytes": 5
+    },
+    {
+      "key": "/leading-slash",
+      "bytes": 4
+    },
+    {
+      "key": "marker/",
+      "bytes": 0
+    },
+    {
+      "key": "nested/dir/",
+      "bytes": 7
+    },
+    {
+      "key": "nonempty-marker/",
+      "bytes": 27
+    }
   ],
   "runs": {
     "list-storage-tsv": {
@@ -54,7 +69,6 @@
       ],
       "exit_code": 0,
       "container_wall_s": 2.149,
-      "stdout_bytes": 25177,
       "normalized_rows": 316,
       "normalized_sha256": "d55b1a64d3cd69695ae5b79af08c8b714beada963f3d0daba4d238b8fca21228",
       "fields_populated": {
@@ -64,15 +78,25 @@
         "storage_class": 0
       },
       "count_rows": 316,
-      "sink_files": {
-        "listing.tsv": {
-          "bytes": 25177,
-          "sha256": "3d9f894b761f1dd8e4f491bdad46a2b5ff8331953c1338c211ff5123d8443a94"
-        }
-      },
       "sink_dirs": [],
       "key_set_equals_expected": true,
-      "keys_in_byte_order": true
+      "keys_in_byte_order": true,
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "stderr_text": "\nListing s3://datachain-adapter-fixture: 0 objects [00:00, ? objects/s]\nListing s3://datachain-adapter-fixture: 316 objects [00:00, 1729.01 objects/s]\n                                                                              \n\n\u001b[K",
+      "outputs": {
+        "stderr": {
+          "sha256": "d03ab21358505c9766867a272eaecae616b7a836819cf19dde184bdb2fa21503",
+          "bytes": 234
+        },
+        "normalized": {
+          "sha256": "d55b1a64d3cd69695ae5b79af08c8b714beada963f3d0daba4d238b8fca21228",
+          "bytes": 24227
+        },
+        "stdout_product": {
+          "sha256": "3d9f894b761f1dd8e4f491bdad46a2b5ff8331953c1338c211ff5123d8443a94",
+          "bytes": 25177
+        }
+      }
     },
     "read-storage-snapshot": {
       "mode": "read-storage-snapshot",
@@ -113,7 +137,6 @@
       ],
       "exit_code": 0,
       "container_wall_s": 2.275,
-      "stdout_bytes": 0,
       "normalized_rows": 316,
       "normalized_sha256": "d55b1a64d3cd69695ae5b79af08c8b714beada963f3d0daba4d238b8fca21228",
       "fields_populated": {
@@ -123,19 +146,120 @@
         "storage_class": 0
       },
       "count_rows": 316,
-      "sink_files": {
-        "datachain/db": {
-          "bytes": 524288,
-          "sha256": "2d1ef3596f2c6f2ffac87674caf5c55a5da2e757649d768e389556a87e2397e3"
-        }
-      },
       "sink_dirs": [
         "datachain",
         "datachain/cache",
         "datachain/tmp"
       ],
       "key_set_equals_expected": true,
-      "keys_in_byte_order": true
+      "keys_in_byte_order": true,
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "stderr_text": "\nListing s3://datachain-adapter-fixture: 0 objects [00:00, ? objects/s]\nListing s3://datachain-adapter-fixture: 316 objects [00:00, 1942.37 objects/s]\n                                                                              \n\n\u001b[K",
+      "catalog": {
+        "db": {
+          "sha256": "2d1ef3596f2c6f2ffac87674caf5c55a5da2e757649d768e389556a87e2397e3",
+          "bytes": 524288
+        },
+        "namespaces": [
+          {
+            "id": 1,
+            "uuid": "af5f2cde-ee2b-4939-b325-8501be775d66",
+            "name": "system",
+            "description": "System namespace",
+            "created_at": "2026-12-16 19:56:17.777342"
+          }
+        ],
+        "projects": [
+          {
+            "id": 1,
+            "uuid": "029a83ab-c8e7-4397-adb2-cc67357f64d7",
+            "name": "listing",
+            "description": "Listing project",
+            "created_at": "2026-12-16 19:56:17.778984",
+            "namespace_id": 1
+          }
+        ],
+        "datasets": [
+          {
+            "id": 1,
+            "uuid": "81fd9c70-3cd3-4763-8cd6-50bb548e33c8",
+            "project_id": 1,
+            "name": "lst__current__s3://datachain-adapter-fixture/",
+            "description": null,
+            "attrs": "[]",
+            "status": 4,
+            "feature_schema": "{\"file\":\"File@v1\",\"_custom_types\":{\"File@v1\":{\"schema_version\":2,\"name\":\"File@v1\",\"fields\":{\"source\":\"str\",\"path\":\"str\",\"size\":\"int\",\"version\":\"str\",\"etag\":\"str\",\"is_latest\":\"bool\",\"last_modified\":\"datetime\",\"location\":\"Union[dict, list[dict], NoneType]\",\"md5\":\"str\",\"is_deleted\":\"bool\"},\"bases\":[[\"File\",\"datachain.lib.file\",\"File@v1\"],[\"DataModel\",\"datachain.lib.data_model\",\"DataModel@v1\"],[\"BaseModel\",\"pydantic.main\",null],[\"object\",\"builtins\",null]],\"hidden_fields\":[\"source\",\"version\",\"etag\",\"is_latest\",\"last_modified\",\"location\",\"md5\",\"is_deleted\"]}}}",
+            "created_at": "2026-12-16 19:56:18.334091",
+            "finished_at": "2026-12-16 19:56:18.527728",
+            "error_message": "",
+            "error_stack": "",
+            "script_output": "",
+            "sources": "",
+            "query_script": "",
+            "schema": "{\"file__source\":{\"type\":\"String\"},\"file__path\":{\"type\":\"String\"},\"file__size\":{\"type\":\"Int64\"},\"file__version\":{\"type\":\"String\"},\"file__etag\":{\"type\":\"String\"},\"file__is_latest\":{\"type\":\"Boolean\"},\"file__last_modified\":{\"type\":\"DateTime\"},\"file__location\":{\"type\":\"JSON\"},\"file__md5\":{\"type\":\"String\"},\"file__is_deleted\":{\"type\":\"Boolean\"}}"
+          }
+        ],
+        "datasets_versions": [
+          {
+            "id": 1,
+            "uuid": "97a48ab0-8c0e-4154-a1fd-3eb7e3741b3a",
+            "dataset_id": 1,
+            "version": "1.0.0",
+            "status": 4,
+            "feature_schema": "{\"file\":\"File@v1\",\"_custom_types\":{\"File@v1\":{\"schema_version\":2,\"name\":\"File@v1\",\"fields\":{\"source\":\"str\",\"path\":\"str\",\"size\":\"int\",\"version\":\"str\",\"etag\":\"str\",\"is_latest\":\"bool\",\"last_modified\":\"datetime\",\"location\":\"Union[dict, list[dict], NoneType]\",\"md5\":\"str\",\"is_deleted\":\"bool\"},\"bases\":[[\"File\",\"datachain.lib.file\",\"File@v1\"],[\"DataModel\",\"datachain.lib.data_model\",\"DataModel@v1\"],[\"BaseModel\",\"pydantic.main\",null],[\"object\",\"builtins\",null]],\"hidden_fields\":[\"source\",\"version\",\"etag\",\"is_latest\",\"last_modified\",\"location\",\"md5\",\"is_deleted\"]}}}",
+            "created_at": "2026-12-16 19:56:18.336393",
+            "finished_at": "2026-12-16 19:56:18.527728",
+            "error_message": "",
+            "error_stack": "",
+            "script_output": "",
+            "num_objects": 316,
+            "size": 5247615,
+            "sources": "",
+            "query_script": "",
+            "schema": "{\"file__source\":{\"type\":\"String\"},\"file__path\":{\"type\":\"String\"},\"file__size\":{\"type\":\"Int64\"},\"file__version\":{\"type\":\"String\"},\"file__etag\":{\"type\":\"String\"},\"file__is_latest\":{\"type\":\"Boolean\"},\"file__last_modified\":{\"type\":\"DateTime\"},\"file__location\":{\"type\":\"JSON\"},\"file__md5\":{\"type\":\"String\"},\"file__is_deleted\":{\"type\":\"Boolean\"}}",
+            "job_id": null,
+            "content_hash": "listing-v1:316:00838dca3885b61740c2ab8bb9127aa3",
+            "removed_at": null,
+            "pending_metadata_drop": 0
+          }
+        ],
+        "table": "src_system_listing_lst__current__s3://datachain-adapter-fixture/_1_0_0",
+        "table_rows": 316,
+        "table_ddl": "CREATE TABLE \"src_system_listing_lst__current__s3://datachain-adapter-fixture/_1_0_0\" (\n\tsys__id INTEGER NOT NULL, \n\tsys__rand INTEGER DEFAULT (abs(random())) NOT NULL, \n\tfile__source VARCHAR, \n\tfile__path VARCHAR, \n\tfile__size INTEGER, \n\tfile__version VARCHAR, \n\tfile__etag VARCHAR, \n\tfile__is_latest BOOLEAN, \n\tfile__last_modified DATETIME, \n\tfile__location JSON, \n\tfile__md5 VARCHAR, \n\tfile__is_deleted BOOLEAN, \n\tPRIMARY KEY (sys__id)\n)",
+        "catalog_ddl": [
+          "CREATE TABLE meta (\n\tid INTEGER NOT NULL, \n\tschema_version INTEGER, \n\tPRIMARY KEY (id)\n)",
+          "CREATE TABLE namespaces (\n\tid INTEGER NOT NULL, \n\tuuid TEXT NOT NULL, \n\tname TEXT NOT NULL, \n\tdescription TEXT, \n\tcreated_at DATETIME, \n\tPRIMARY KEY (id), \n\tUNIQUE (name)\n)",
+          "CREATE TABLE projects (\n\tid INTEGER NOT NULL, \n\tuuid TEXT NOT NULL, \n\tname TEXT NOT NULL, \n\tdescription TEXT, \n\tcreated_at DATETIME, \n\tnamespace_id INTEGER NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (namespace_id, name), \n\tFOREIGN KEY(namespace_id) REFERENCES namespaces (id) ON DELETE CASCADE\n)",
+          "CREATE TABLE datasets (\n\tid INTEGER NOT NULL, \n\tuuid TEXT NOT NULL, \n\tproject_id INTEGER NOT NULL, \n\tname TEXT NOT NULL, \n\tdescription TEXT, \n\tattrs JSON, \n\tstatus INTEGER NOT NULL, \n\tfeature_schema JSON, \n\tcreated_at DATETIME, \n\tfinished_at DATETIME, \n\terror_message TEXT NOT NULL, \n\terror_stack TEXT NOT NULL, \n\tscript_output TEXT NOT NULL, \n\tsources TEXT NOT NULL, \n\tquery_script TEXT NOT NULL, \n\tschema JSON, \n\tPRIMARY KEY (id), \n\tUNIQUE (project_id, name), \n\tFOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE CASCADE\n)",
+          "CREATE TABLE datasets_versions (\n\tid INTEGER NOT NULL, \n\tuuid TEXT NOT NULL, \n\tdataset_id INTEGER NOT NULL, \n\tversion TEXT NOT NULL, \n\tstatus INTEGER NOT NULL, \n\tfeature_schema JSON, \n\tcreated_at DATETIME, \n\tfinished_at DATETIME, \n\terror_message TEXT NOT NULL, \n\terror_stack TEXT NOT NULL, \n\tscript_output TEXT NOT NULL, \n\tnum_objects BIGINT, \n\tsize BIGINT, \n\tpreview JSON, \n\tsources TEXT NOT NULL, \n\tquery_script TEXT NOT NULL, \n\tschema JSON, \n\tjob_id TEXT, \n\tcontent_hash TEXT, \n\tremoved_at DATETIME, \n\tpending_metadata_drop BOOLEAN NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (dataset_id, version), \n\tFOREIGN KEY(dataset_id) REFERENCES datasets (id) ON DELETE CASCADE\n)",
+          "CREATE TABLE datasets_dependencies (\n\tid INTEGER NOT NULL, \n\tsource_dataset_id INTEGER NOT NULL, \n\tsource_dataset_version_id INTEGER, \n\tdataset_id INTEGER, \n\tdataset_version_id INTEGER, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(source_dataset_id) REFERENCES datasets (id), \n\tFOREIGN KEY(source_dataset_version_id) REFERENCES datasets_versions (id), \n\tFOREIGN KEY(dataset_id) REFERENCES datasets (id), \n\tFOREIGN KEY(dataset_version_id) REFERENCES datasets_versions (id)\n)",
+          "CREATE TABLE jobs (\n\tid TEXT NOT NULL, \n\tname TEXT NOT NULL, \n\tstatus INTEGER NOT NULL, \n\tcreated_at DATETIME NOT NULL, \n\tfinished_at DATETIME, \n\t\"query\" TEXT NOT NULL, \n\tquery_type INTEGER NOT NULL, \n\tworkers INTEGER NOT NULL, \n\tpython_version TEXT, \n\terror_message TEXT NOT NULL, \n\terror_stack TEXT NOT NULL, \n\tparams JSON NOT NULL, \n\tmetrics JSON NOT NULL, \n\tparent_job_id TEXT, \n\trerun_from_job_id TEXT, \n\trun_group_id TEXT, \n\tis_remote_execution BOOLEAN NOT NULL, \n\tPRIMARY KEY (id)\n)",
+          "CREATE TABLE checkpoints (\n\tid TEXT NOT NULL, \n\tjob_id TEXT, \n\thash TEXT NOT NULL, \n\tpartial BOOLEAN, \n\tcreated_at DATETIME NOT NULL, \n\tstatus INTEGER NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (job_id, hash)\n)",
+          "CREATE TABLE checkpoint_events (\n\tid TEXT NOT NULL, \n\tjob_id TEXT NOT NULL, \n\trun_group_id TEXT, \n\ttimestamp DATETIME NOT NULL, \n\tevent_type TEXT NOT NULL, \n\tstep_type TEXT NOT NULL, \n\tudf_name TEXT, \n\tdataset_name TEXT, \n\tcheckpoint_hash TEXT, \n\thash_partial TEXT, \n\thash_input TEXT, \n\thash_output TEXT, \n\trows_input BIGINT, \n\trows_processed BIGINT, \n\trows_output BIGINT, \n\trows_input_reused BIGINT, \n\trows_output_reused BIGINT, \n\trerun_from_job_id TEXT, \n\tdetails JSON, \n\tPRIMARY KEY (id)\n)",
+          "CREATE TABLE dataset_version_jobs (\n\tid INTEGER NOT NULL, \n\tdataset_version_id INTEGER NOT NULL, \n\tjob_id TEXT NOT NULL, \n\tis_creator BOOLEAN NOT NULL, \n\tcreated_at DATETIME, \n\tPRIMARY KEY (id), \n\tUNIQUE (dataset_version_id, job_id), \n\tFOREIGN KEY(dataset_version_id) REFERENCES datasets_versions (id) ON DELETE CASCADE\n)",
+          "CREATE UNIQUE INDEX uq_datasets_uuid ON datasets (uuid)",
+          "CREATE INDEX idx_jobs_rerun_from_job_id ON jobs (rerun_from_job_id)",
+          "CREATE INDEX idx_jobs_parent_job_id ON jobs (parent_job_id)",
+          "CREATE INDEX idx_jobs_run_group_id ON jobs (run_group_id)",
+          "CREATE INDEX dc_idx_ce_job_id ON checkpoint_events (job_id)",
+          "CREATE INDEX dc_idx_ce_run_group_id ON checkpoint_events (run_group_id)",
+          "CREATE INDEX dc_idx_dvj_query ON dataset_version_jobs (job_id, is_creator, created_at)"
+        ]
+      },
+      "outputs": {
+        "stderr": {
+          "sha256": "0103a87e13519fc46e4aa1760f8498632beb152a1c205b638dafd1167bb455e5",
+          "bytes": 234
+        },
+        "normalized": {
+          "sha256": "d55b1a64d3cd69695ae5b79af08c8b714beada963f3d0daba4d238b8fca21228",
+          "bytes": 24227
+        },
+        "stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
+      }
     },
     "list-storage-tsv-range-off": {
       "mode": "list-storage-tsv",
@@ -178,7 +302,6 @@
       ],
       "exit_code": 0,
       "container_wall_s": 1.397,
-      "stdout_bytes": 25177,
       "normalized_rows": 316,
       "normalized_sha256": "d55b1a64d3cd69695ae5b79af08c8b714beada963f3d0daba4d238b8fca21228",
       "fields_populated": {
@@ -188,15 +311,25 @@
         "storage_class": 0
       },
       "count_rows": 316,
-      "sink_files": {
-        "listing.tsv": {
-          "bytes": 25177,
-          "sha256": "3d9f894b761f1dd8e4f491bdad46a2b5ff8331953c1338c211ff5123d8443a94"
-        }
-      },
       "sink_dirs": [],
       "key_set_equals_expected": true,
-      "keys_in_byte_order": true
+      "keys_in_byte_order": true,
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "stderr_text": "\nListing s3://datachain-adapter-fixture: 0 objects [00:00, ? objects/s]\nListing s3://datachain-adapter-fixture: 316 objects [00:00, 1796.02 objects/s]\n                                                                              \n\n\u001b[K",
+      "outputs": {
+        "stderr": {
+          "sha256": "9b7c061f021927d2595fee352962fff0fac69841d8593e74a81dd552c9f18364",
+          "bytes": 234
+        },
+        "normalized": {
+          "sha256": "d55b1a64d3cd69695ae5b79af08c8b714beada963f3d0daba4d238b8fca21228",
+          "bytes": 24227
+        },
+        "stdout_product": {
+          "sha256": "3d9f894b761f1dd8e4f491bdad46a2b5ff8331953c1338c211ff5123d8443a94",
+          "bytes": 25177
+        }
+      }
     },
     "read-storage-snapshot-range-off": {
       "mode": "read-storage-snapshot",
@@ -239,7 +372,6 @@
       ],
       "exit_code": 0,
       "container_wall_s": 1.651,
-      "stdout_bytes": 0,
       "normalized_rows": 316,
       "normalized_sha256": "d55b1a64d3cd69695ae5b79af08c8b714beada963f3d0daba4d238b8fca21228",
       "fields_populated": {
@@ -249,19 +381,101 @@
         "storage_class": 0
       },
       "count_rows": 316,
-      "sink_files": {
-        "datachain/db": {
-          "bytes": 524288,
-          "sha256": "8a3152e90de9d1331c893260b7834a5a767bfceae496f62217ab5562bc416591"
-        }
-      },
       "sink_dirs": [
         "datachain",
         "datachain/cache",
         "datachain/tmp"
       ],
       "key_set_equals_expected": true,
-      "keys_in_byte_order": true
+      "keys_in_byte_order": true,
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "stderr_text": "\nListing s3://datachain-adapter-fixture: 0 objects [00:00, ? objects/s]\nListing s3://datachain-adapter-fixture: 316 objects [00:00, 2115.46 objects/s]\n                                                                              \n\n\u001b[K",
+      "catalog": {
+        "db": {
+          "sha256": "8a3152e90de9d1331c893260b7834a5a767bfceae496f62217ab5562bc416591",
+          "bytes": 524288
+        },
+        "namespaces": [
+          {
+            "id": 1,
+            "uuid": "67294eb1-bd96-4194-bb86-62e7a2daedb2",
+            "name": "system",
+            "description": "System namespace",
+            "created_at": "2026-12-16 19:56:22.174624"
+          }
+        ],
+        "projects": [
+          {
+            "id": 1,
+            "uuid": "5b5eda21-a3f0-4043-a5da-c839f71a9d8d",
+            "name": "listing",
+            "description": "Listing project",
+            "created_at": "2026-12-16 19:56:22.176079",
+            "namespace_id": 1
+          }
+        ],
+        "datasets": [
+          {
+            "id": 1,
+            "uuid": "76b9f2bf-90fd-4bac-ab80-b19c465a1e03",
+            "project_id": 1,
+            "name": "lst__current__s3://datachain-adapter-fixture/",
+            "description": null,
+            "attrs": "[]",
+            "status": 4,
+            "feature_schema": "{\"file\":\"File@v1\",\"_custom_types\":{\"File@v1\":{\"schema_version\":2,\"name\":\"File@v1\",\"fields\":{\"source\":\"str\",\"path\":\"str\",\"size\":\"int\",\"version\":\"str\",\"etag\":\"str\",\"is_latest\":\"bool\",\"last_modified\":\"datetime\",\"location\":\"Union[dict, list[dict], NoneType]\",\"md5\":\"str\",\"is_deleted\":\"bool\"},\"bases\":[[\"File\",\"datachain.lib.file\",\"File@v1\"],[\"DataModel\",\"datachain.lib.data_model\",\"DataModel@v1\"],[\"BaseModel\",\"pydantic.main\",null],[\"object\",\"builtins\",null]],\"hidden_fields\":[\"source\",\"version\",\"etag\",\"is_latest\",\"last_modified\",\"location\",\"md5\",\"is_deleted\"]}}}",
+            "created_at": "2026-12-16 19:56:22.505610",
+            "finished_at": "2026-12-16 19:56:22.680115",
+            "error_message": "",
+            "error_stack": "",
+            "script_output": "",
+            "sources": "",
+            "query_script": "",
+            "schema": "{\"file__source\":{\"type\":\"String\"},\"file__path\":{\"type\":\"String\"},\"file__size\":{\"type\":\"Int64\"},\"file__version\":{\"type\":\"String\"},\"file__etag\":{\"type\":\"String\"},\"file__is_latest\":{\"type\":\"Boolean\"},\"file__last_modified\":{\"type\":\"DateTime\"},\"file__location\":{\"type\":\"JSON\"},\"file__md5\":{\"type\":\"String\"},\"file__is_deleted\":{\"type\":\"Boolean\"}}"
+          }
+        ],
+        "datasets_versions": [
+          {
+            "id": 1,
+            "uuid": "318504ba-bfd4-4dfa-a248-c00ba064757b",
+            "dataset_id": 1,
+            "version": "1.0.0",
+            "status": 4,
+            "feature_schema": "{\"file\":\"File@v1\",\"_custom_types\":{\"File@v1\":{\"schema_version\":2,\"name\":\"File@v1\",\"fields\":{\"source\":\"str\",\"path\":\"str\",\"size\":\"int\",\"version\":\"str\",\"etag\":\"str\",\"is_latest\":\"bool\",\"last_modified\":\"datetime\",\"location\":\"Union[dict, list[dict], NoneType]\",\"md5\":\"str\",\"is_deleted\":\"bool\"},\"bases\":[[\"File\",\"datachain.lib.file\",\"File@v1\"],[\"DataModel\",\"datachain.lib.data_model\",\"DataModel@v1\"],[\"BaseModel\",\"pydantic.main\",null],[\"object\",\"builtins\",null]],\"hidden_fields\":[\"source\",\"version\",\"etag\",\"is_latest\",\"last_modified\",\"location\",\"md5\",\"is_deleted\"]}}}",
+            "created_at": "2026-12-16 19:56:22.507861",
+            "finished_at": "2026-12-16 19:56:22.680115",
+            "error_message": "",
+            "error_stack": "",
+            "script_output": "",
+            "num_objects": 316,
+            "size": 5247615,
+            "sources": "",
+            "query_script": "",
+            "schema": "{\"file__source\":{\"type\":\"String\"},\"file__path\":{\"type\":\"String\"},\"file__size\":{\"type\":\"Int64\"},\"file__version\":{\"type\":\"String\"},\"file__etag\":{\"type\":\"String\"},\"file__is_latest\":{\"type\":\"Boolean\"},\"file__last_modified\":{\"type\":\"DateTime\"},\"file__location\":{\"type\":\"JSON\"},\"file__md5\":{\"type\":\"String\"},\"file__is_deleted\":{\"type\":\"Boolean\"}}",
+            "job_id": null,
+            "content_hash": "listing-v1:316:00838dca3885b61740c2ab8bb9127aa3",
+            "removed_at": null,
+            "pending_metadata_drop": 0
+          }
+        ],
+        "table": "src_system_listing_lst__current__s3://datachain-adapter-fixture/_1_0_0",
+        "table_rows": 316,
+        "table_ddl": "CREATE TABLE \"src_system_listing_lst__current__s3://datachain-adapter-fixture/_1_0_0\" (\n\tsys__id INTEGER NOT NULL, \n\tsys__rand INTEGER DEFAULT (abs(random())) NOT NULL, \n\tfile__source VARCHAR, \n\tfile__path VARCHAR, \n\tfile__size INTEGER, \n\tfile__version VARCHAR, \n\tfile__etag VARCHAR, \n\tfile__is_latest BOOLEAN, \n\tfile__last_modified DATETIME, \n\tfile__location JSON, \n\tfile__md5 VARCHAR, \n\tfile__is_deleted BOOLEAN, \n\tPRIMARY KEY (sys__id)\n)"
+      },
+      "outputs": {
+        "stderr": {
+          "sha256": "82d789200aef7fe05140b5a85206f99f4c2c8c46bb9312e9b4cb7d91f4d315c1",
+          "bytes": 234
+        },
+        "normalized": {
+          "sha256": "d55b1a64d3cd69695ae5b79af08c8b714beada963f3d0daba4d238b8fca21228",
+          "bytes": 24227
+        },
+        "stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
+      }
     },
     "list-storage-tsv-signed": {
       "mode": "list-storage-tsv",
@@ -304,7 +518,6 @@
       ],
       "exit_code": 0,
       "container_wall_s": 1.446,
-      "stdout_bytes": 25177,
       "normalized_rows": 316,
       "normalized_sha256": "d55b1a64d3cd69695ae5b79af08c8b714beada963f3d0daba4d238b8fca21228",
       "fields_populated": {
@@ -314,15 +527,25 @@
         "storage_class": 0
       },
       "count_rows": 316,
-      "sink_files": {
-        "listing.tsv": {
-          "bytes": 25177,
-          "sha256": "3d9f894b761f1dd8e4f491bdad46a2b5ff8331953c1338c211ff5123d8443a94"
-        }
-      },
       "sink_dirs": [],
       "key_set_equals_expected": true,
-      "keys_in_byte_order": true
+      "keys_in_byte_order": true,
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "stderr_text": "\nListing s3://datachain-adapter-fixture: 0 objects [00:00, ? objects/s]\nListing s3://datachain-adapter-fixture: 316 objects [00:00, 1769.15 objects/s]\n                                                                              \n\n\u001b[K",
+      "outputs": {
+        "stderr": {
+          "sha256": "c6e8f96d5efbfc62afa37e00aee6dea2290c9d0a5748396294b027377666da10",
+          "bytes": 234
+        },
+        "normalized": {
+          "sha256": "d55b1a64d3cd69695ae5b79af08c8b714beada963f3d0daba4d238b8fca21228",
+          "bytes": 24227
+        },
+        "stdout_product": {
+          "sha256": "3d9f894b761f1dd8e4f491bdad46a2b5ff8331953c1338c211ff5123d8443a94",
+          "bytes": 25177
+        }
+      }
     },
     "list-storage-tsv-prefix": {
       "mode": "list-storage-tsv",
@@ -363,7 +586,6 @@
       ],
       "exit_code": 0,
       "container_wall_s": 1.168,
-      "stdout_bytes": 2391,
       "normalized_rows": 30,
       "normalized_sha256": "d71f89618b6e630f4c11665bd19992f68b582434c0ff4e5ca88be4859ac12987",
       "fields_populated": {
@@ -373,15 +595,25 @@
         "storage_class": 0
       },
       "count_rows": 30,
-      "sink_files": {
-        "listing.tsv": {
-          "bytes": 2391,
-          "sha256": "7804759c6b0dccd8487ab0d66471e9d0e426527616957eeb8838f8fea7db815c"
-        }
-      },
       "sink_dirs": [],
       "key_set_equals_expected": true,
-      "keys_in_byte_order": true
+      "keys_in_byte_order": true,
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "stderr_text": "\nListing s3://datachain-adapter-fixture: 0 objects [00:00, ? objects/s]\nListing s3://datachain-adapter-fixture: 30 objects [00:00, 209.04 objects/s]\n                                                                            \n\n\u001b[K",
+      "outputs": {
+        "stderr": {
+          "sha256": "7e43dfe01a57d33e2e7ca7d1278a152692bd4f17946a0818e36f71b518d666e9",
+          "bytes": 230
+        },
+        "normalized": {
+          "sha256": "d71f89618b6e630f4c11665bd19992f68b582434c0ff4e5ca88be4859ac12987",
+          "bytes": 2301
+        },
+        "stdout_product": {
+          "sha256": "7804759c6b0dccd8487ab0d66471e9d0e426527616957eeb8838f8fea7db815c",
+          "bytes": 2391
+        }
+      }
     },
     "read-storage-snapshot-prefix": {
       "mode": "read-storage-snapshot",
@@ -422,7 +654,6 @@
       ],
       "exit_code": 0,
       "container_wall_s": 1.672,
-      "stdout_bytes": 0,
       "normalized_rows": 30,
       "normalized_sha256": "d71f89618b6e630f4c11665bd19992f68b582434c0ff4e5ca88be4859ac12987",
       "fields_populated": {
@@ -432,19 +663,101 @@
         "storage_class": 0
       },
       "count_rows": 30,
-      "sink_files": {
-        "datachain/db": {
-          "bytes": 475136,
-          "sha256": "987320a872c20a51e430983fe6168276376777e5f1536c0b68ae63b409c86c01"
-        }
-      },
       "sink_dirs": [
         "datachain",
         "datachain/cache",
         "datachain/tmp"
       ],
       "key_set_equals_expected": true,
-      "keys_in_byte_order": true
+      "keys_in_byte_order": true,
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "stderr_text": "\nListing s3://datachain-adapter-fixture: 0 objects [00:00, ? objects/s]\nListing s3://datachain-adapter-fixture: 30 objects [00:00, 178.31 objects/s]\n                                                                            \n\n\u001b[K",
+      "catalog": {
+        "db": {
+          "sha256": "987320a872c20a51e430983fe6168276376777e5f1536c0b68ae63b409c86c01",
+          "bytes": 475136
+        },
+        "namespaces": [
+          {
+            "id": 1,
+            "uuid": "b627fc68-fb6f-45f3-9ef0-8115b990d138",
+            "name": "system",
+            "description": "System namespace",
+            "created_at": "2026-12-16 19:56:27.823907"
+          }
+        ],
+        "projects": [
+          {
+            "id": 1,
+            "uuid": "83b8f10a-45db-49f8-b08e-3e1626fb4dbd",
+            "name": "listing",
+            "description": "Listing project",
+            "created_at": "2026-12-16 19:56:27.825478",
+            "namespace_id": 1
+          }
+        ],
+        "datasets": [
+          {
+            "id": 1,
+            "uuid": "1b048f94-4ff0-45ce-be59-8b1f15857564",
+            "project_id": 1,
+            "name": "lst__current__s3://datachain-adapter-fixture/data/d01/",
+            "description": null,
+            "attrs": "[]",
+            "status": 4,
+            "feature_schema": "{\"file\":\"File@v1\",\"_custom_types\":{\"File@v1\":{\"schema_version\":2,\"name\":\"File@v1\",\"fields\":{\"source\":\"str\",\"path\":\"str\",\"size\":\"int\",\"version\":\"str\",\"etag\":\"str\",\"is_latest\":\"bool\",\"last_modified\":\"datetime\",\"location\":\"Union[dict, list[dict], NoneType]\",\"md5\":\"str\",\"is_deleted\":\"bool\"},\"bases\":[[\"File\",\"datachain.lib.file\",\"File@v1\"],[\"DataModel\",\"datachain.lib.data_model\",\"DataModel@v1\"],[\"BaseModel\",\"pydantic.main\",null],[\"object\",\"builtins\",null]],\"hidden_fields\":[\"source\",\"version\",\"etag\",\"is_latest\",\"last_modified\",\"location\",\"md5\",\"is_deleted\"]}}}",
+            "created_at": "2026-12-16 19:56:28.160702",
+            "finished_at": "2026-12-16 19:56:28.353875",
+            "error_message": "",
+            "error_stack": "",
+            "script_output": "",
+            "sources": "",
+            "query_script": "",
+            "schema": "{\"file__source\":{\"type\":\"String\"},\"file__path\":{\"type\":\"String\"},\"file__size\":{\"type\":\"Int64\"},\"file__version\":{\"type\":\"String\"},\"file__etag\":{\"type\":\"String\"},\"file__is_latest\":{\"type\":\"Boolean\"},\"file__last_modified\":{\"type\":\"DateTime\"},\"file__location\":{\"type\":\"JSON\"},\"file__md5\":{\"type\":\"String\"},\"file__is_deleted\":{\"type\":\"Boolean\"}}"
+          }
+        ],
+        "datasets_versions": [
+          {
+            "id": 1,
+            "uuid": "dee4f687-c27c-4680-a0cd-038097ceb871",
+            "dataset_id": 1,
+            "version": "1.0.0",
+            "status": 4,
+            "feature_schema": "{\"file\":\"File@v1\",\"_custom_types\":{\"File@v1\":{\"schema_version\":2,\"name\":\"File@v1\",\"fields\":{\"source\":\"str\",\"path\":\"str\",\"size\":\"int\",\"version\":\"str\",\"etag\":\"str\",\"is_latest\":\"bool\",\"last_modified\":\"datetime\",\"location\":\"Union[dict, list[dict], NoneType]\",\"md5\":\"str\",\"is_deleted\":\"bool\"},\"bases\":[[\"File\",\"datachain.lib.file\",\"File@v1\"],[\"DataModel\",\"datachain.lib.data_model\",\"DataModel@v1\"],[\"BaseModel\",\"pydantic.main\",null],[\"object\",\"builtins\",null]],\"hidden_fields\":[\"source\",\"version\",\"etag\",\"is_latest\",\"last_modified\",\"location\",\"md5\",\"is_deleted\"]}}}",
+            "created_at": "2026-12-16 19:56:28.163054",
+            "finished_at": "2026-12-16 19:56:28.353875",
+            "error_message": "",
+            "error_stack": "",
+            "script_output": "",
+            "num_objects": 30,
+            "size": 465,
+            "sources": "",
+            "query_script": "",
+            "schema": "{\"file__source\":{\"type\":\"String\"},\"file__path\":{\"type\":\"String\"},\"file__size\":{\"type\":\"Int64\"},\"file__version\":{\"type\":\"String\"},\"file__etag\":{\"type\":\"String\"},\"file__is_latest\":{\"type\":\"Boolean\"},\"file__last_modified\":{\"type\":\"DateTime\"},\"file__location\":{\"type\":\"JSON\"},\"file__md5\":{\"type\":\"String\"},\"file__is_deleted\":{\"type\":\"Boolean\"}}",
+            "job_id": null,
+            "content_hash": "listing-v1:30:4f2f37a6b7809f75da274a00cde984e1",
+            "removed_at": null,
+            "pending_metadata_drop": 0
+          }
+        ],
+        "table": "src_system_listing_lst__current__s3://datachain-adapter-fixture/data/d01/_1_0_0",
+        "table_rows": 30,
+        "table_ddl": "CREATE TABLE \"src_system_listing_lst__current__s3://datachain-adapter-fixture/data/d01/_1_0_0\" (\n\tsys__id INTEGER NOT NULL, \n\tsys__rand INTEGER DEFAULT (abs(random())) NOT NULL, \n\tfile__source VARCHAR, \n\tfile__path VARCHAR, \n\tfile__size INTEGER, \n\tfile__version VARCHAR, \n\tfile__etag VARCHAR, \n\tfile__is_latest BOOLEAN, \n\tfile__last_modified DATETIME, \n\tfile__location JSON, \n\tfile__md5 VARCHAR, \n\tfile__is_deleted BOOLEAN, \n\tPRIMARY KEY (sys__id)\n)"
+      },
+      "outputs": {
+        "stderr": {
+          "sha256": "0086f4e282ae44dfb3c40a9b60f41fb7ebfa7a5c16aab254c1abd2d09d0a9854",
+          "bytes": 230
+        },
+        "normalized": {
+          "sha256": "d71f89618b6e630f4c11665bd19992f68b582434c0ff4e5ca88be4859ac12987",
+          "bytes": 2301
+        },
+        "stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
+      }
     },
     "list-storage-tsv-unframeable": {
       "mode": "list-storage-tsv",
@@ -485,16 +798,22 @@
       ],
       "exit_code": 0,
       "container_wall_s": 1.501,
-      "stdout_bytes": 214,
       "normalize_error": "datachain normalize.py (list-storage-tsv) exited 1: normalize.py: list-storage-tsv: DataChainOutputError: line 1: key: key contains b'\\n', which the one-record-per-line, 5-column format cannot carry, and this contract escapes nothing: b'line\\nfeed'\n",
       "count_rows_error": "datachain: count_rows failed: line 1: key: key contains b'\\n', which the one-record-per-line, 5-column format cannot carry, and this contract escapes nothing: b'line\\nfeed'",
-      "sink_files": {
-        "listing.tsv": {
-          "bytes": 214,
-          "sha256": "05407e0db7637b93b156844e67a488c61c05a1ee5dd1546017db21e3c11e1a0c"
+      "sink_dirs": [],
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "stderr_text": "\nListing s3://datachain-unframeable: 0 objects [00:00, ? objects/s]\nListing s3://datachain-unframeable: 3 objects [00:00, 18.28 objects/s]\n                                                                      \n\n\u001b[K",
+      "stdout_product_text": "line\\nfeed\t1\t7b774effe4a349c6dd82ad4f4f21d34c\t2026-12-16T19:56:12+00:00\nplain-key\t1\t7b774effe4a349c6dd82ad4f4f21d34c\t2026-12-16T19:56:12+00:00\ntab\\there\t1\t7b774effe4a349c6dd82ad4f4f21d34c\t2026-12-16T19:56:12+00:00\n",
+      "outputs": {
+        "stderr": {
+          "sha256": "4a427fb8cee6e3ba481b8b66359dd643c010d4a892e1606b51633d217988805e",
+          "bytes": 214
+        },
+        "stdout_product": {
+          "sha256": "05407e0db7637b93b156844e67a488c61c05a1ee5dd1546017db21e3c11e1a0c",
+          "bytes": 214
         }
-      },
-      "sink_dirs": []
+      }
     },
     "read-storage-snapshot-unframeable": {
       "mode": "read-storage-snapshot",
@@ -535,21 +854,1386 @@
       ],
       "exit_code": 0,
       "container_wall_s": 1.23,
-      "stdout_bytes": 0,
       "normalize_error": "datachain normalize.py (read-storage-snapshot) exited 1: normalize.py: read-storage-snapshot: DataChainOutputError: row 1: key: key contains b'\\n', which the one-record-per-line, 5-column format cannot carry, and this contract escapes nothing: b'line\\nfeed'\n",
       "count_rows_error": "datachain: count_rows failed: row 1: key: key contains b'\\n', which the one-record-per-line, 5-column format cannot carry, and this contract escapes nothing: b'line\\nfeed'",
-      "sink_files": {
-        "datachain/db": {
-          "bytes": 475136,
-          "sha256": "028a56761d8f95d21b7feaaadb449e3cd557850658f3c35cf025cce7f090ddf5"
-        }
-      },
       "sink_dirs": [
         "datachain",
         "datachain/cache",
         "datachain/tmp"
-      ]
+      ],
+      "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+      "stderr_text": "\nListing s3://datachain-unframeable: 0 objects [00:00, ? objects/s]\n                                                                  \n\n\u001b[K",
+      "catalog": {
+        "db": {
+          "sha256": "028a56761d8f95d21b7feaaadb449e3cd557850658f3c35cf025cce7f090ddf5",
+          "bytes": 475136
+        },
+        "namespaces": [
+          {
+            "id": 1,
+            "uuid": "08e073aa-a0e1-4974-9a25-c10629d2f30f",
+            "name": "system",
+            "description": "System namespace",
+            "created_at": "2026-12-16 19:56:31.705010"
+          }
+        ],
+        "projects": [
+          {
+            "id": 1,
+            "uuid": "e12746da-caf4-420b-8057-515b4e535137",
+            "name": "listing",
+            "description": "Listing project",
+            "created_at": "2026-12-16 19:56:31.706408",
+            "namespace_id": 1
+          }
+        ],
+        "datasets": [
+          {
+            "id": 1,
+            "uuid": "0428c131-b493-41cd-a886-c243b2d91e27",
+            "project_id": 1,
+            "name": "lst__current__s3://datachain-unframeable/",
+            "description": null,
+            "attrs": "[]",
+            "status": 4,
+            "feature_schema": "{\"file\":\"File@v1\",\"_custom_types\":{\"File@v1\":{\"schema_version\":2,\"name\":\"File@v1\",\"fields\":{\"source\":\"str\",\"path\":\"str\",\"size\":\"int\",\"version\":\"str\",\"etag\":\"str\",\"is_latest\":\"bool\",\"last_modified\":\"datetime\",\"location\":\"Union[dict, list[dict], NoneType]\",\"md5\":\"str\",\"is_deleted\":\"bool\"},\"bases\":[[\"File\",\"datachain.lib.file\",\"File@v1\"],[\"DataModel\",\"datachain.lib.data_model\",\"DataModel@v1\"],[\"BaseModel\",\"pydantic.main\",null],[\"object\",\"builtins\",null]],\"hidden_fields\":[\"source\",\"version\",\"etag\",\"is_latest\",\"last_modified\",\"location\",\"md5\",\"is_deleted\"]}}}",
+            "created_at": "2026-12-16 19:56:31.941379",
+            "finished_at": "2026-12-16 19:56:32.056555",
+            "error_message": "",
+            "error_stack": "",
+            "script_output": "",
+            "sources": "",
+            "query_script": "",
+            "schema": "{\"file__source\":{\"type\":\"String\"},\"file__path\":{\"type\":\"String\"},\"file__size\":{\"type\":\"Int64\"},\"file__version\":{\"type\":\"String\"},\"file__etag\":{\"type\":\"String\"},\"file__is_latest\":{\"type\":\"Boolean\"},\"file__last_modified\":{\"type\":\"DateTime\"},\"file__location\":{\"type\":\"JSON\"},\"file__md5\":{\"type\":\"String\"},\"file__is_deleted\":{\"type\":\"Boolean\"}}"
+          }
+        ],
+        "datasets_versions": [
+          {
+            "id": 1,
+            "uuid": "14cacb1a-746a-41f5-a514-138e1872d10e",
+            "dataset_id": 1,
+            "version": "1.0.0",
+            "status": 4,
+            "feature_schema": "{\"file\":\"File@v1\",\"_custom_types\":{\"File@v1\":{\"schema_version\":2,\"name\":\"File@v1\",\"fields\":{\"source\":\"str\",\"path\":\"str\",\"size\":\"int\",\"version\":\"str\",\"etag\":\"str\",\"is_latest\":\"bool\",\"last_modified\":\"datetime\",\"location\":\"Union[dict, list[dict], NoneType]\",\"md5\":\"str\",\"is_deleted\":\"bool\"},\"bases\":[[\"File\",\"datachain.lib.file\",\"File@v1\"],[\"DataModel\",\"datachain.lib.data_model\",\"DataModel@v1\"],[\"BaseModel\",\"pydantic.main\",null],[\"object\",\"builtins\",null]],\"hidden_fields\":[\"source\",\"version\",\"etag\",\"is_latest\",\"last_modified\",\"location\",\"md5\",\"is_deleted\"]}}}",
+            "created_at": "2026-12-16 19:56:31.942923",
+            "finished_at": "2026-12-16 19:56:32.056555",
+            "error_message": "",
+            "error_stack": "",
+            "script_output": "",
+            "num_objects": 3,
+            "size": 3,
+            "sources": "",
+            "query_script": "",
+            "schema": "{\"file__source\":{\"type\":\"String\"},\"file__path\":{\"type\":\"String\"},\"file__size\":{\"type\":\"Int64\"},\"file__version\":{\"type\":\"String\"},\"file__etag\":{\"type\":\"String\"},\"file__is_latest\":{\"type\":\"Boolean\"},\"file__last_modified\":{\"type\":\"DateTime\"},\"file__location\":{\"type\":\"JSON\"},\"file__md5\":{\"type\":\"String\"},\"file__is_deleted\":{\"type\":\"Boolean\"}}",
+            "job_id": null,
+            "content_hash": "listing-v1:3:8b442861819d16a187385db6049278e6",
+            "removed_at": null,
+            "pending_metadata_drop": 0
+          }
+        ],
+        "table": "src_system_listing_lst__current__s3://datachain-unframeable/_1_0_0",
+        "table_rows": 3,
+        "table_ddl": "CREATE TABLE \"src_system_listing_lst__current__s3://datachain-unframeable/_1_0_0\" (\n\tsys__id INTEGER NOT NULL, \n\tsys__rand INTEGER DEFAULT (abs(random())) NOT NULL, \n\tfile__source VARCHAR, \n\tfile__path VARCHAR, \n\tfile__size INTEGER, \n\tfile__version VARCHAR, \n\tfile__etag VARCHAR, \n\tfile__is_latest BOOLEAN, \n\tfile__last_modified DATETIME, \n\tfile__location JSON, \n\tfile__md5 VARCHAR, \n\tfile__is_deleted BOOLEAN, \n\tPRIMARY KEY (sys__id)\n)"
+      },
+      "outputs": {
+        "stderr": {
+          "sha256": "c6ca28d353dfd519a46c7d6ddf0a5dbd32b7dd177cf2ea5e711aaea58fbf4b6d",
+          "bytes": 139
+        },
+        "stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        }
+      }
     }
   },
-  "whole_bucket_runs_agree_on_key_set": true
+  "whole_bucket_runs_agree_on_key_set": true,
+  "populated": [
+    {
+      "key": "  leading and trailing  ",
+      "size": 6
+    },
+    {
+      "key": "-",
+      "size": 4
+    },
+    {
+      "key": "//two-leading-slashes",
+      "size": 5
+    },
+    {
+      "key": "/leading-slash",
+      "size": 4
+    },
+    {
+      "key": "a/b/c/d/e/f/g/h/deep.txt",
+      "size": 4
+    },
+    {
+      "key": "back\\slash\\key",
+      "size": 9
+    },
+    {
+      "key": "ctrl\u0001byte",
+      "size": 4
+    },
+    {
+      "key": "data/d00/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d00/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d00/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d00/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d00/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d00/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d00/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d00/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d00/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d00/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d00/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d00/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d00/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d00/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d00/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d00/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d00/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d00/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d00/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d00/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d00/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d00/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d00/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d00/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d00/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d00/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d00/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d00/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d00/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d00/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d01/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d01/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d01/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d01/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d01/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d01/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d01/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d01/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d01/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d01/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d01/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d01/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d01/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d01/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d01/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d01/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d01/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d01/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d01/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d01/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d01/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d01/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d01/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d01/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d01/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d01/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d01/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d01/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d01/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d01/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d02/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d02/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d02/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d02/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d02/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d02/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d02/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d02/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d02/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d02/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d02/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d02/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d02/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d02/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d02/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d02/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d02/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d02/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d02/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d02/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d02/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d02/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d02/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d02/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d02/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d02/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d02/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d02/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d02/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d02/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d03/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d03/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d03/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d03/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d03/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d03/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d03/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d03/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d03/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d03/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d03/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d03/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d03/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d03/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d03/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d03/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d03/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d03/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d03/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d03/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d03/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d03/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d03/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d03/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d03/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d03/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d03/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d03/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d03/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d03/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d04/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d04/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d04/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d04/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d04/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d04/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d04/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d04/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d04/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d04/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d04/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d04/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d04/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d04/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d04/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d04/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d04/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d04/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d04/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d04/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d04/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d04/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d04/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d04/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d04/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d04/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d04/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d04/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d04/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d04/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d05/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d05/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d05/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d05/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d05/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d05/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d05/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d05/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d05/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d05/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d05/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d05/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d05/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d05/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d05/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d05/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d05/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d05/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d05/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d05/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d05/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d05/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d05/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d05/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d05/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d05/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d05/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d05/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d05/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d05/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d06/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d06/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d06/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d06/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d06/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d06/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d06/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d06/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d06/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d06/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d06/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d06/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d06/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d06/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d06/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d06/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d06/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d06/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d06/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d06/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d06/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d06/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d06/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d06/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d06/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d06/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d06/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d06/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d06/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d06/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d07/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d07/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d07/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d07/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d07/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d07/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d07/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d07/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d07/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d07/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d07/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d07/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d07/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d07/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d07/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d07/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d07/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d07/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d07/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d07/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d07/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d07/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d07/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d07/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d07/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d07/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d07/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d07/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d07/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d07/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d08/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d08/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d08/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d08/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d08/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d08/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d08/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d08/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d08/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d08/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d08/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d08/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d08/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d08/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d08/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d08/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d08/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d08/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d08/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d08/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d08/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d08/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d08/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d08/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d08/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d08/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d08/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d08/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d08/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d08/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "data/d09/f000.bin",
+      "size": 1
+    },
+    {
+      "key": "data/d09/f001.bin",
+      "size": 2
+    },
+    {
+      "key": "data/d09/f002.bin",
+      "size": 3
+    },
+    {
+      "key": "data/d09/f003.bin",
+      "size": 4
+    },
+    {
+      "key": "data/d09/f004.bin",
+      "size": 5
+    },
+    {
+      "key": "data/d09/f005.bin",
+      "size": 6
+    },
+    {
+      "key": "data/d09/f006.bin",
+      "size": 7
+    },
+    {
+      "key": "data/d09/f007.bin",
+      "size": 8
+    },
+    {
+      "key": "data/d09/f008.bin",
+      "size": 9
+    },
+    {
+      "key": "data/d09/f009.bin",
+      "size": 10
+    },
+    {
+      "key": "data/d09/f010.bin",
+      "size": 11
+    },
+    {
+      "key": "data/d09/f011.bin",
+      "size": 12
+    },
+    {
+      "key": "data/d09/f012.bin",
+      "size": 13
+    },
+    {
+      "key": "data/d09/f013.bin",
+      "size": 14
+    },
+    {
+      "key": "data/d09/f014.bin",
+      "size": 15
+    },
+    {
+      "key": "data/d09/f015.bin",
+      "size": 16
+    },
+    {
+      "key": "data/d09/f016.bin",
+      "size": 17
+    },
+    {
+      "key": "data/d09/f017.bin",
+      "size": 18
+    },
+    {
+      "key": "data/d09/f018.bin",
+      "size": 19
+    },
+    {
+      "key": "data/d09/f019.bin",
+      "size": 20
+    },
+    {
+      "key": "data/d09/f020.bin",
+      "size": 21
+    },
+    {
+      "key": "data/d09/f021.bin",
+      "size": 22
+    },
+    {
+      "key": "data/d09/f022.bin",
+      "size": 23
+    },
+    {
+      "key": "data/d09/f023.bin",
+      "size": 24
+    },
+    {
+      "key": "data/d09/f024.bin",
+      "size": 25
+    },
+    {
+      "key": "data/d09/f025.bin",
+      "size": 26
+    },
+    {
+      "key": "data/d09/f026.bin",
+      "size": 27
+    },
+    {
+      "key": "data/d09/f027.bin",
+      "size": 28
+    },
+    {
+      "key": "data/d09/f028.bin",
+      "size": 29
+    },
+    {
+      "key": "data/d09/f029.bin",
+      "size": 30
+    },
+    {
+      "key": "delbyte",
+      "size": 3
+    },
+    {
+      "key": "double//slash//key",
+      "size": 6
+    },
+    {
+      "key": "empty-object",
+      "size": 0
+    },
+    {
+      "key": "hash#in#key",
+      "size": 4
+    },
+    {
+      "key": "marker/",
+      "size": 0
+    },
+    {
+      "key": "multipart-object",
+      "size": 5242890
+    },
+    {
+      "key": "nested/dir/",
+      "size": 7
+    },
+    {
+      "key": "nested/dir/child.txt",
+      "size": 5
+    },
+    {
+      "key": "nonempty-marker/",
+      "size": 27
+    },
+    {
+      "key": "percent%20and+plus&amp",
+      "size": 3
+    },
+    {
+      "key": "question?mark=key",
+      "size": 8
+    },
+    {
+      "key": "quote\"and'apostrophe",
+      "size": 6
+    },
+    {
+      "key": "space in name.txt",
+      "size": 6
+    },
+    {
+      "key": "unicode/café/日本語/😀.txt",
+      "size": 7
+    }
+  ],
+  "populated_keys_sha256": "21a3e10e5e1a115ad6d45545279f645664d09f3c6852c4492eb088f83a782918",
+  "subject_command": "docker run --rm --network host --cpuset-cpus 0-1 --user 10001:10001 --workdir /opt/datachain [-e NAME=VALUE for each subject environment variable, sorted by name] -v <run directory>/native:/sink <image_id> <argv...>"
 }
