@@ -1,0 +1,2 @@
+Using custom endpoint [http://127.0.0.1:5055] on region [us-east-1]
+s3kor: error: role ARN is not set
