@@ -718,8 +718,8 @@ is USD 0.46 (the campaign ledger, not a receipt field). Nothing else in the
 rules changes.
 
 **Screening rules, clarified for mechanical application — 2026-12-16.**
-Applying the rules above in code (`campaign decide`,
-[`running.md`](../benchmark/docs/running.md#decide-what-the-rules-send-forward))
+Applying the rules above in code (`campaign.py rules`,
+[`running.md`](../benchmark/docs/running.md#screening-rule-calculators))
 showed seven places where their wording leaves a reading open. These
 sentences settle them; no threshold, ceiling or rule changes.
 
