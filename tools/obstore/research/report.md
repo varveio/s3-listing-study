@@ -129,7 +129,7 @@ dependency collects every page of that level before returning
 It is neither streaming nor recursive.
 
 The S3 constructor contract
-[SRC obstore/python/obstore/_store/_aws.pyi:539-556 @ 117240d](https://github.com/developmentseed/obstore/blob/117240db630f181da49bc5297bb23ef3dece2b2b/obstore/python/obstore/_store/_aws.pyi#L539-L556)
+[SRC obstore/python/obstore/_store/_aws.pyi:558-596 @ 117240d](https://github.com/developmentseed/obstore/blob/117240db630f181da49bc5297bb23ef3dece2b2b/obstore/python/obstore/_store/_aws.pyi#L558-L596)
 is:
 
 ```python
@@ -189,7 +189,7 @@ network waits while Python consumes a chunk. There is no range splitting,
 recursive prefix discovery or concurrency knob on this path. Async iteration
 does not create independent chains: every `__next__`, `__anext__` and `collect`
 locks the same stream mutex
-[SRC obstore/src/list.rs:76-95,146-152 @ 117240d](https://github.com/developmentseed/obstore/blob/117240db630f181da49bc5297bb23ef3dece2b2b/obstore/src/list.rs#L76-L152).
+[SRC obstore/src/list.rs:76-95,146-152,198-202 @ 117240d](https://github.com/developmentseed/obstore/blob/117240db630f181da49bc5297bb23ef3dece2b2b/obstore/src/list.rs#L76-L202).
 (The lack of overlap is source-derived structure; its timing cost is unmeasured.)
 
 **The request.** `list_request` issues `GET` on the bucket endpoint with
@@ -317,10 +317,15 @@ from the last emitted path is exact only for keys that parse unchanged
 
 Defaults, all in the dependency:
 
-- **Retry:** at most 10 retries or 3 minutes since the request began, whichever
-  ends first
-  [SRC src/client/retry.rs:96-100,252-260 @ 279572e](https://github.com/apache/arrow-rs-object-store/blob/279572ea60f3a7a6e5237e066a6f4a35eee611e0/src/client/retry.rs#L96-L260),
-  with decorrelated-jitter backoff from 100 ms, capped at 15 s, base 2
+- **Retry:** defaults of `max_retries` 10 and `retry_timeout` 3 minutes
+  [SRC src/client/retry.rs:96-100,252-260 @ 279572e](https://github.com/apache/arrow-rs-object-store/blob/279572ea60f3a7a6e5237e066a6f4a35eee611e0/src/client/retry.rs#L96-L260).
+  These are a retry-exhaustion threshold, not a deadline. The loop checks
+  `exhausted()` only after a failure, then sleeps and sends again
+  [SRC src/client/retry.rs:346-457 @ 279572e](https://github.com/apache/arrow-rs-object-store/blob/279572ea60f3a7a6e5237e066a6f4a35eee611e0/src/client/retry.rs#L346-L457).
+  So a backoff plus one more attempt (up to the 30 s request timeout) can run
+  past 3 minutes. Backoff uses decorrelated jitter
+  [SRC src/client/backoff.rs:21-28,97-106 @ 279572e](https://github.com/apache/arrow-rs-object-store/blob/279572ea60f3a7a6e5237e066a6f4a35eee611e0/src/client/backoff.rs#L21-L106),
+  starting at 100 ms, capped at 15 s, base 2
   [SRC src/client/backoff.rs:40-48 @ 279572e](https://github.com/apache/arrow-rs-object-store/blob/279572ea60f3a7a6e5237e066a6f4a35eee611e0/src/client/backoff.rs#L40-L48).
 - **What retries:** any 5xx (501 included), 429 and 408; connect and request
   transport errors; timeouts, because `GET` is idempotent
@@ -349,7 +354,7 @@ environment variables apply; explicit `config` and keyword fields override them
 [SRC pyo3-object_store/src/aws/store.rs:98-127 @ 117240d](https://github.com/developmentseed/obstore/blob/117240db630f181da49bc5297bb23ef3dece2b2b/pyo3-object_store/src/aws/store.rs#L98-L127).
 A custom sync/async credential provider is supported. `skip_signature=True`
 (or `AWS_SKIP_SIGNATURE`) disables credential lookup and signing
-[SRC obstore/python/obstore/_store/_aws.pyi:348 @ 117240d](https://github.com/developmentseed/obstore/blob/117240db630f181da49bc5297bb23ef3dece2b2b/obstore/python/obstore/_store/_aws.pyi#L348);
+[SRC obstore/python/obstore/_store/_aws.pyi:348-354 @ 117240d](https://github.com/developmentseed/obstore/blob/117240db630f181da49bc5297bb23ef3dece2b2b/obstore/python/obstore/_store/_aws.pyi#L348-L354);
 [SRC src/aws/client.rs:223-243 @ 279572e](https://github.com/apache/arrow-rs-object-store/blob/279572ea60f3a7a6e5237e066a6f4a35eee611e0/src/aws/client.rs#L223-L243).
 Two settings are accepted but ineffective or harmful on list requests at the
 pinned version:
@@ -384,7 +389,7 @@ not proven.
 | `offset` | none | `start-after`; client-side filter on S3 Express | Effective |
 | `chunk_size` | 50 | Rows per Python chunk | Conversion only; no request effect |
 | `return_arrow` | `False` | Arrow batch instead of dicts; requires `arro3-core`, checked at call time [SRC obstore/src/list.rs:360-370 @ 117240d](https://github.com/developmentseed/obstore/blob/117240db630f181da49bc5297bb23ef3dece2b2b/obstore/src/list.rs#L360-L370) | Conversion only |
-| `retry_config` (`max_retries`, `retry_timeout`, `backoff`) | 10, 3 min, 100 ms/15 s/2 | Per-request retry | Effective |
+| `retry_config` (`max_retries`, `retry_timeout`, `backoff`) | 10, 3 min exhaustion threshold (not a deadline), 100 ms/15 s/2 | Per-request retry | Effective |
 | `client_options` `timeout`, `connect_timeout`, pool, proxy, `http1_only`/`http2_only` | 30 s, 5 s, HTTP/1 | Transport | Effective; some keys parse but are missing from 0.12.1 type hints ([#827](https://github.com/developmentseed/obstore/pull/827), unreleased) |
 | `client_options.default_headers` | none | Sent unsigned on list | Harmful with signing at 0.14.2 |
 | `request_payer` | `False` | Header added only when signing | Ineffective with `skip_signature` |
