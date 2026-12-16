@@ -7,27 +7,44 @@ architecture matrix. Canonical identity and tested-revision data lives in
 Evidence labels and claim references are as in
 [`mechanism.md`](mechanism.md).
 
-## Comparative image prepared 2026-08-10 (not run evidence)
+## Comparative image (not run evidence)
 
-[image.json](../build/image.json) selects fork commit 6c72f596e2ffe7311dec8cb7de29b114c0251207, the sole native source-build exception because no matching release binary exists. Shared assembly is defined once in [tool-structure.md](../../../docs/operating/tool-structure.md). Historical receipts below continue to describe the images and artifacts they name.
+[image.json](../build/image.json) selects upstream commit f36fe97194cfb3cdf9a108ec237679ef257fcaa3 (source archive sha256 `b7f02c41…99cc2`), the sole native source-build exception because upstream publishes no release, tag, binary or image. Until 2026-12-16 it selected the study's fork commit 6c72f596e2ffe7311dec8cb7de29b114c0251207 (source archive sha256 `43bebce8…bb6a0`), prepared 2026-08-10. Every toolbox recipe this repository held before 2026-12-16, including the one behind the `2026-09-scale-diagnostics` rows, built the fork selection — a fact from this repository's history; the release rows themselves record version `1.1.0` and image digests, not a source commit. The two commits have the same source tree [OBS `../receipts/observations-f36fe97/subject.txt`], but the source archive, its digest and the recipe's locator differ, so the tool build identity (`tool_build_sha256`) changes with the move. Shared assembly is defined once in [tool-structure.md](../../../docs/operating/tool-structure.md). Historical receipts below continue to describe the images and artifacts they name.
 
 ## Build
 
 **No upstream container image is published** — upstream ships only a
-`Dockerfile` [SRC Dockerfile @ 6c72f59]. **Two things distinguish the built
-artifact from stock upstream:**
+`Dockerfile` [SRC Dockerfile @ f36fe97], and no release or tag: the crate
+version `1.1.0` is a self-reported label, and the commit is the identity.
 
-1. **The source is the fork, not upstream.** The pinned checkout `6c72f59` is the
-   fork branch `feat/no-sign-request` = upstream `b11e385` **+ the 51-line
-   `--no-sign-request` behavioral patch** [SRC main.rs:56-58 @ 6c72f59] — the
-   patch that makes anonymous smoke possible and that is not merged upstream (see
-   [`data/tool.json`](../data/tool.json)). The binary in this image carries that patch;
-   the benchmark phase measures only what upstream ships.
-2. **A toolchain deviation in the Dockerfile itself** (below).
+**The subject is unmodified upstream `f36fe97`, since 2026-12-16.** Groundwork
+and the `2026-09-scale-diagnostics` release built the study's fork instead:
+checkout `6c72f59` on the fork branch `feat/no-sign-request`, upstream
+`b11e385` plus a two-commit, 51-line `--no-sign-request` patch, because
+upstream then had no way to list a public bucket without credentials. The
+patch was written for this study by its maintainer and offered upstream;
+upstream merged it unchanged on 2026-09-21 as pull request #7, rebased onto the
+same parent, so upstream `f36fe97` and fork `6c72f59` carry the same git tree
+[OBS `../receipts/observations-f36fe97/subject.txt`]. The move therefore changes
+which repository and commit the recipe fetches and no source byte; the retarget
+record is [`research/f36fe97/report.md`](../research/f36fe97/report.md).
 
-Subject to both, the image was built from **upstream's own `Dockerfile` (as
-carried on the fork branch) at the pinned SHA**, staged as
-`tools/s3-fast-list/build/Dockerfile`.
+**Two eras of evidence.** Every receipt under `../receipts/smoke/` was taken on
+the build from fork checkout `6c72f59` and names it; they stay bound to that
+build, and the ledger claims citing them are scoped to it. That build has the
+same source tree as `f36fe97`, but not the same tool build identity: the source
+archive, its digest and the recipe's locator differ. Whether the two builds
+count as one subject is the owner's decision, not settled by this page. The
+study states in [`data/tool.json`](../data/tool.json) describe the `f36fe97`
+identity: one observed unsigned prefix listing (smoke `ran`) and no verifier
+attempt (`not-attempted`). The fork era's history is separate — its smoke runs
+are receipted and its verifier was **blocked** by the harness capture
+([below](#the-harness-capture-incompatibility-and-the-direct-capture-procedure)).
+The `f36fe97` build is covered only by the local observation
+[below](#upstream-f36fe97-build-and-adapter-check-2026-12-16).
+
+The image is built from **upstream's own `Dockerfile`** with one **toolchain
+deviation** (below), staged as `tools/s3-fast-list/build/Dockerfile`.
 
 **The deviation (a reproducibility defect in upstream).** Upstream pins `FROM
 rust:1.86-slim`, and **it did not build at the pinned SHA in the captured
@@ -55,13 +72,39 @@ version set upstream never recorded:
 - Runtime `gcr.io/distroless/cc-debian12`; binaries `s3-fast-list` + `ks-tool`
   copied to `/usr/bin/`. **Entrypoint is null**, so the wrapper argv starts with
   `/usr/bin/s3-fast-list`. Nothing else changed.
-- Build command (in the pinned checkout): `DOCKER_BUILDKIT=1 docker build -f
+- Groundwork build command (in the fork checkout): `DOCKER_BUILDKIT=1 docker build -f
   tools/s3-fast-list/build/Dockerfile -t s3-fast-list:groundwork-6c72f59 .`
   [RUN `../receipts/smoke/_build/image.txt`].
-- Built image (local, never pushed):
+- Groundwork image (local, never pushed):
   `s3-fast-list@sha256:6246ee511116608864fab260aec1198c2761e42203316178a89ac1031664f2cc`,
   arch **arm64**. The built image's digest is the run's identity; the Dockerfile
   is the best-effort recipe. Build logs: `../receipts/smoke/_build/`.
+
+## Upstream f36fe97 build and adapter check (2026-12-16)
+
+Observations, not receipts: direct `docker` calls on the study maintainer's
+amd64 Linux development VM, recorded under
+`../receipts/observations-f36fe97/`. No attempt record and no verifier verdict.
+
+- **Build.** The toolbox's `s3_fast_list_build` stage, with this recipe's
+  checksum-pinned `f36fe97` archive, the unchanged builder digest and the
+  committed `Cargo.lock` under `--locked`, built both crates and exited 0
+  (`build.txt`). Upstream still commits no lockfile (`subject.txt`), so the
+  committed lockfile is still what fixes the dependency set. The final toolbox
+  stage was not built.
+- **CLI.** `--version` reports `s3-fast-list 1.1.0` and `ks-tool 1.2.0`, and
+  the help output lists every flag the adapter emits, with the same spellings
+  (`help.txt`). No adapter flag
+  changed, so `../adapter/command.py` needed no argv change; only its
+  source-revision provenance strings moved to `f36fe97`.
+- **One listing.** The adapter's unsigned `list` argv over
+  `noaa-normals-pds/normals-hourly/` exited 0, and its Parquet normalized
+  through `../adapter/normalize.py` to 2,549 rows and 2,549 distinct keys
+  (`adapter-list/`). That is a count-and-agreement check against earlier runs,
+  not completeness.
+
+`list-hinted`, `list-hinted-fixture`, `ks-split`, `diff` and `ks-tool
+inventory` were not run on the `f36fe97` build.
 
 ## Smoked and blocked modes
 
@@ -225,9 +268,10 @@ retired shared harness. The current `../adapter/command.py` is a typed command
 compiler with no shell or NUL transport; the benchmark worker owns execution,
 capture, timeout, and measurement. The `_build/` receipts (the `docker
 build` above) and the `_capability/` direct captures were produced **out of band**
-— outside the smoke harness — and are labelled as such. Rebuilding the image
-first requires the pinned checkout at
-`6c72f59` and the `docker build` above. `../receipts/` and `../research/` are
+— outside the smoke harness — and are labelled as such. Rebuilding the
+groundwork image requires the fork checkout at `6c72f59` and the `docker build`
+above; the current recipe fetches the checksum-pinned `f36fe97` source archive
+itself. `../receipts/` and `../research/` are
 immutable evidence — never edited to "fix" a rerun; a new receipt is added
 instead.
 
@@ -237,12 +281,11 @@ instead.
 | --- | --- | --- | --- |
 | Upstream published image | — | — | none exists |
 | Prebuilt binaries | — | — | none released |
-| Source build (this Dockerfile) | not built | **built + ran [OBS]** | arm64 build/run receipted; amd64 [INFERRED] buildable (pure-Rust deps, multi-arch base) but **not run** |
+| Source build, fork `6c72f59` (groundwork) | not built in groundwork | **built + ran [OBS]** | arm64 build/run receipted |
+| Source build, upstream `f36fe97` | **built + ran [OBS]**, local observation only | not built | builder stage only, no receipt; [below](#upstream-f36fe97-build-and-adapter-check-2026-12-16) |
 
-Only **arm64** has build+run evidence (the runner box). amd64 is **inferred**
-buildable — the base images are multi-arch and the deps are pure-Rust — but a
-multi-arch base does not show that the whole project builds and runs on amd64; no
-amd64 build or run was performed. The benchmark's single common
-arch is expected to be **amd64**, which must be confirmed by an actual amd64
-build before it is relied on. Smoke produces no comparative numbers, so the arch
-choice here is immaterial to anything in this tool page.
+The receipted groundwork build and runs are **arm64** (the runner box). The
+only amd64 build this directory records is the 2026-12-16 local observation of
+the `f36fe97` builder stage below, which is not a receipt. Smoke produces no
+comparative numbers, so the arch choice here is immaterial to anything in this
+tool page.

@@ -15,27 +15,28 @@
 # needs, the subject's packaging stops deciding the harness runtime.
 #
 # Why the release archive rather than upstream's image. They are not the same
-# artifact: the binary inside `rclone/rclone@sha256:c61954aa…` hashes
-# d67c485534687d1f2d5fbe467104a8c9f82cc491796f9cd13acc33100852527f, while this
+# artifact: at v1.76.1 the binary inside `rclone/rclone@sha256:62dae32d…`
+# (linux/amd64) hashes
+# d69718ba75f5b02f1779362f2222a5ca265202bf95ac58f8c6df31f2743619fa, while this
 # release binary hashes
-# 9f56ca5edfac24a3ed37226c2ba1de69f1ec9e05fa2526cddee5cd97e202be6b. Both report
-# `rclone v1.74.4`. The release archive is preferred because it is a
-# content-addressed artifact a reader can fetch and verify without pulling and
-# unpacking someone's container image.
+# 61cf690cecc327eb3d9cfa0fcb2555f1a068c580ab59ae2bbd87f15ddd9c2192. The same
+# was true at v1.74.4, the version the 2026-09 release ran. The release archive
+# is preferred because it is a content-addressed artifact a reader can fetch and
+# verify without pulling and unpacking someone's container image.
 #
 # Safe on a glibc base because the binary is static: Go with CGO disabled needs
-# nothing from the base but a kernel. Verified by running it — `rclone v1.74.4`,
-# reporting `os/version: debian 12.15`.
+# nothing from the base but a kernel. Verified by running it at v1.74.4 and again
+# at v1.76.1 (`receipts/observations-v1.76.1/build/observation.md`).
 
 ARG SHARED_BASE_IMAGE
 FROM ${SHARED_BASE_IMAGE}
 USER root
 # --checksum makes the digest a precondition of the fetch: a substituted or
 # corrupted archive fails the build rather than being unpacked.
-ADD --checksum=sha256:fe435e0c36228e7c2f116a8701f01127bb1f694005fc11d1f27186c8bca4115d \
-    https://downloads.rclone.org/v1.74.4/rclone-v1.74.4-linux-amd64.zip /tmp/rclone.zip
+ADD --checksum=sha256:76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31 \
+    https://downloads.rclone.org/v1.76.1/rclone-v1.76.1-linux-amd64.zip /tmp/rclone.zip
 RUN /usr/bin/python3 -m zipfile -e /tmp/rclone.zip /tmp/rclone \
-    && install -m 0755 /tmp/rclone/rclone-v1.74.4-linux-amd64/rclone \
+    && install -m 0755 /tmp/rclone/rclone-v1.76.1-linux-amd64/rclone \
         /usr/local/bin/rclone \
     && install -d -o 10001 -g 10001 /data
 ARG TOOL_BUILD_SHA256
