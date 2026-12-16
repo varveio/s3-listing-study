@@ -516,3 +516,34 @@ def test_a_signal_without_the_mount_records_that_and_collects_nothing() -> None:
     incomplete = record["incomplete"]
     assert isinstance(incomplete, list)
     assert any("host cgroup mount is absent" in str(item) for item in incomplete)
+
+
+def test_a_version_one_record_reads_as_it_always_did() -> None:
+    """Records written before the lifetime figures (version 1, or no version)
+    keep their interval oom_kills; version 2 adds the lifetime count under its
+    own name, and each says what span its interval totals cover."""
+    old = _host_evidence()
+    old["host"]["start"]["server_memory"]["oom_kill"] = 7  # type: ignore[index]
+    old["host"]["end"]["server_memory"]["oom_kill"] = 9  # type: ignore[index]
+    for sample in old["host"]["samples"]:  # type: ignore[index]
+        sample["server_memory"]["oom_kill"] = 8
+    for version in (None, 1):
+        if version is not None:
+            old["host"]["version"] = version  # type: ignore[index]
+        summary = replay.host_resource_summary(old)
+        assert summary is not None
+        memory = summary["server_memory"]
+        assert isinstance(memory, dict)
+        assert memory["oom_kills"] == 2 and "oom_kills_lifetime" not in memory
+        assert summary["interval_coverage"] == replay.HOST_INTERVAL_COVERAGE[1]
+
+    new = _host_evidence()
+    new["host"]["version"] = 2  # type: ignore[index]
+    new["host"]["end"]["server_memory"]["oom_kill"] = None  # type: ignore[index]
+    summary = replay.host_resource_summary(new)
+    assert summary is not None
+    memory = summary["server_memory"]
+    assert isinstance(memory, dict)
+    assert memory["oom_kills_lifetime"] == 1
+    assert str(memory["oom_kills_lifetime_coverage"]).startswith("incomplete")
+    assert "worker start" in str(summary["interval_coverage"])

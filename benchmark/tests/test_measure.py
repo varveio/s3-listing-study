@@ -1022,8 +1022,10 @@ def test_host_collection_started_at_worker_start_has_its_baseline_before_launch(
     milliseconds (2-3 ms on the Batch canary: one readiness poll, one scrape).
     Started at worker start, the collector reads its host-wide baseline first
     (a few proc files), so the interval has its start endpoint before launch
-    even though the server's cgroup lookup, as slow as the canary's (about
-    12 ms), finishes after it."""
+    even though the server's cgroup lookup is slower than the way to launch
+    and the server's counters only exist once it has finished. Either the old
+    order (lookup before the first reading) or the old start (with the replay
+    phase) would leave this record without a baseline."""
     times: dict[str, float] = {}
     _fake_replay_worker(monkeypatch, [], [], times)
     ready = replay_runtime.wait_for_replay
@@ -1044,22 +1046,23 @@ def test_host_collection_started_at_worker_start_has_its_baseline_before_launch(
     monkeypatch.setattr(replay_host, "HOST_SAMPLE_INTERVAL_S", 0.01)
 
     def discover(*_args: object, **_kwargs: object) -> dict[str, object]:
-        time.sleep(0.012)
+        time.sleep(0.03)  # slower than the way to launch below
         return {"state": "unverified", "path": "/run/s3ls-host-cgroup/x.scope"}
 
     readings = iter(range(1, 10_000))
 
-    def observe(_probe: object) -> dict[str, object]:
+    def observe(probe: replay_host.HostProbe) -> dict[str, object]:
         time.sleep(0.0002)  # eight small proc and cgroup files
         n = next(readings)
         line = {"avg10": 1.0, "avg60": 1.0, "avg300": 0.0, "total_us": 100 * n}
+        # The server's counters exist only once the lookup has found its cgroup.
+        found = probe.server_cgroup.get("state") == "unverified"
         return {
-            "server_memory": {
-                "current_bytes": n,
-                "peak_bytes": 10 * n,
-                "oom": 0,
-                "oom_kill": 0,
-            },
+            "server_memory": (
+                {"current_bytes": n, "peak_bytes": 10 * n, "oom": 0, "oom_kill": 0}
+                if found
+                else None
+            ),
             "pressure": {"io": {"some": line, "full": line}, "memory": None},
             "disks": {"nvme0n1": {"device": "259:0", "sectors_read": n, "sectors_written": n}},
             "errors": [],
@@ -1072,14 +1075,23 @@ def test_host_collection_started_at_worker_start_has_its_baseline_before_launch(
     assert measure.main(argv) == 0
 
     host = json.loads((tmp_path / "attempt/result.json").read_text())["replay_evidence"]["host"]
-    assert host["launch"]["baseline_complete"] is True, host["launch"]
-    assert host["start"] is not None and host["incomplete"] == []
-    assert host["discovery"]["state"] == "complete"
+    # The reported case: launch came before the lookup finished.
+    assert host["launch"]["discovery_complete"] is False, host["launch"]
+    assert host["discovery"]["finished_after_launch"] is True
+    # Yet the baseline was in place, without server counters.
+    assert host["launch"]["baseline_complete"] is True
+    assert host["start"] is not None and host["start"]["server_memory"] is None
+    assert host["incomplete"] == [] and host["version"] == replay.HOST_EVIDENCE_VERSION
     summary = host["summary"]
     assert summary["disks"]["nvme0n1"]["read_bytes"] is not None
     assert summary["pressure"]["io"]["some_stall_us"] is not None
-    assert summary["server_memory"]["oom_kills"] == 0
-    assert summary["server_memory"]["peak_coverage"] == "complete"
+    assert summary["interval_coverage"] == replay.HOST_INTERVAL_COVERAGE[2]
+    memory = summary["server_memory"]
+    # No interval start for the server's counters; their lifetime figures stand.
+    assert memory["oom_kills"] is None
+    assert memory["oom_kills_lifetime"] == 0
+    assert memory["oom_kills_lifetime_coverage"] == "complete"
+    assert memory["peak_coverage"] == "complete"
 
 
 @pytest.mark.parametrize(

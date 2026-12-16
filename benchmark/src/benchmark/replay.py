@@ -15,7 +15,22 @@ from benchmark.contract import canonical_json
 REPLAY_SPEC_VERSION = 3
 # The shape of the worker's host observations in ``replay_evidence.host``.
 # Evidence, not identity: it is no case input and changes no case id.
-HOST_EVIDENCE_VERSION = 1
+# 1: collection began with the replay phase and looked for the server's
+# cgroup before its first reading. 2: collection begins at worker start,
+# the first reading is host-wide, the server's cgroup is found after it.
+HOST_EVIDENCE_VERSION = 2
+# What each version's interval totals cover, as the summary states it.
+HOST_INTERVAL_COVERAGE = {
+    1: (
+        "from the replay phase's start (before readiness, warm-up and the before "
+        "scrape) to after the after scrape"
+    ),
+    2: (
+        "from worker start, including untimed setup (capsule loading, any inline "
+        "setup, readiness, warm-up and the before scrape) before the subject "
+        "launches, to after the after scrape"
+    ),
+}
 # The host's cgroup tree, bind-mounted read-only into a replay attempt's subject
 # container at a path no tool uses, when the operator asks for it
 # (``--replay-host-cgroup-mount``; off by default). The subject's own
@@ -1088,9 +1103,14 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
     load and warm-up on, including page cache and kernel memory charged to it --
     not a minimum safe limit. ``peak_coverage`` says whether the last read
     reached the end of the attempt. ``max_current_bytes`` is the largest
-    ten-second ``memory.current``; ``oom_kills`` the cgroup's lifetime
-    ``oom_kill`` count at its last reading (the server's cgroup is found after
-    the baseline, so its counters have no interval start).
+    ten-second ``memory.current``; ``oom_kills`` the change in ``oom_kill``
+    over the interval, as every version has defined it (from version 2 the
+    server's cgroup is found after the first reading, so it is usually
+    ``None`` there). Version 2 adds ``oom_kills_lifetime``, the cgroup's
+    lifetime ``oom_kill`` count, with ``oom_kills_lifetime_coverage`` decided by
+    the final reading as for the peak. ``interval_coverage`` says what span the
+    interval totals cover for the record's version: from version 2 it begins
+    at worker start and includes untimed setup before the subject launches.
 
     ``host_residual_estimate_max_bytes`` is a sampled host residual estimate,
     not a bound on anything: host memory in use (``MemTotal - MemAvailable``)
@@ -1174,6 +1194,8 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
             disks[name] = moved
     state = lookup.get("state") if isinstance(lookup, Mapping) else None
     source = _lookup_source(lookup)
+    version = host.get("version")
+    version = version if version in HOST_INTERVAL_COVERAGE else 1
     peaks = [_host_int(item, "server_memory", "peak_bytes") for item in observations]
     if not any(value is not None for value in peaks):
         coverage = None
@@ -1182,6 +1204,19 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
     else:
         # memory.peak only rises, so an earlier read is a valid floor of it.
         coverage = "incomplete: the final read failed or is missing; peak_bytes ends earlier"
+    server_memory: dict[str, object] = {}
+    if version >= 2:
+        # A lifetime count, like the peak: the largest the cgroup reported,
+        # and whether the final reading had it.
+        kills = [_host_int(item, "server_memory", "oom_kill") for item in observations]
+        server_memory["oom_kills_lifetime"] = _maximum(kills)
+        server_memory["oom_kills_lifetime_coverage"] = (
+            None
+            if not any(value is not None for value in kills)
+            else "complete"
+            if _host_int(end, "server_memory", "oom_kill") is not None
+            else "incomplete: the final read failed or is missing; the count ends earlier"
+        )
     return {
         "observations": len(observations),
         "incomplete": host.get("incomplete"),
@@ -1194,11 +1229,13 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
                 _host_int(observation, "server_memory", "current_bytes")
                 for observation in observations
             ),
-            # A lifetime count, like the peak: the largest the cgroup reported.
-            "oom_kills": _maximum(
-                _host_int(observation, "server_memory", "oom_kill") for observation in observations
+            # The interval's change, as every version defines it.
+            "oom_kills": _series_growth(
+                [_host_int(item, "server_memory", "oom_kill") for item in series]
             ),
+            **server_memory,
         },
+        "interval_coverage": HOST_INTERVAL_COVERAGE[version],
         "host_residual_estimate_max_bytes": max(residuals) if residuals else None,
         "pressure": pressure,
         "disks": disks,
