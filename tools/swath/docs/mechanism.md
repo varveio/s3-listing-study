@@ -131,9 +131,9 @@ Current-object rows follow `swath/s3-objects/v1` (claim `s3-columns`); TSV
 is lossless with `\N` for null (claim `tsv-escaping-lossless`); TSV and
 JSONL print times in UTC with six fraction digits, truncated from the wire
 value (claim `mtime-microseconds-truncated`). Parquet fails on a key over
-1,024 bytes that reaches its writer; text has no such check; and neither Swath nor the
-pinned SeekParquet page writer checks that a key is UTF-8 before it is written into
-the STRING key column (claim `parquet-key-cap-1024`).
+1,024 bytes that reaches its writer; text has no such check; and in dataset output an
+otherwise accepted key that reaches the pinned SeekParquet page writer can enter the
+STRING key column without UTF-8 validation (claim `parquet-key-cap-1024`).
 
 A text file is renamed into place after an error-free run, and later steps
 can still fail with it in place (claim `text-file-temp-rename`). Stdout has

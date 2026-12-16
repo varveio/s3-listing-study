@@ -147,9 +147,9 @@ triggers the risky cases is unverified.
   `empty-safe-start-unchecked-end`, `absent-key-empty-string`).
 - **Output forms differ on long keys.** A key over 1,024 bytes that reaches
   the Parquet writer fails the dataset run, while the text writers append keys
-  without a length check; a key that is not UTF-8 is checked by neither Swath
-  nor the Parquet page writer, so it reaches the STRING key column
-  (`parquet-key-cap-1024`). Neither case was observed: the emulator could not
+  without a length check; in dataset output, an otherwise accepted key that
+  reaches the Parquet page writer can enter the STRING key column without
+  UTF-8 validation (`parquet-key-cap-1024`). Neither case was observed: the emulator could not
   store such keys.
 - **A resumed dataset can combine rows listed at different times**
   (`resume-not-point-in-time`).
