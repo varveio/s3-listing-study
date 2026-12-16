@@ -28,6 +28,8 @@ from xml.sax.saxutils import escape
 
 import yaml
 
+from benchmark.contract import retired_lineage
+
 SPEC_VERSION = 1
 
 PALETTE = ("#2f6f9f", "#b4643c", "#4f8a5b", "#7a5ea8", "#9a8232", "#8a5060")
@@ -72,6 +74,28 @@ def matches(row: Mapping[str, Any], where: Mapping[str, Any], fixtures: Mapping[
     return True
 
 
+def refuse_lineage_mix(chart: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> None:
+    """One tool name, one implementation per figure.
+
+    A tool id can outlive an implementation (:data:`RETIRED_CAPSULES`), and a
+    figure that drew or picked across that boundary would set two different
+    programs side by side under one label. The export refuses such rows
+    already; this holds for any committed release the renderer is pointed at.
+    """
+    lineages: dict[str, set[bool]] = {}
+    for row in rows:
+        name = str(row["tool"]["name"])
+        recorded_at = (row.get("state") or {}).get("recorded_at")
+        retired = retired_lineage(name, recorded_at) is not None
+        lineages.setdefault(name, set()).add(retired)
+    mixed = sorted(name for name, seen in lineages.items() if len(seen) > 1)
+    if mixed:
+        raise RenderError(
+            f"chart {chart['id']}: selects {', '.join(mixed)} rows from both sides of a "
+            "retired implementation's cutover; split the figure or narrow its selection"
+        )
+
+
 def select(
     chart: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], fixtures: Mapping[str, Any]
 ) -> list[Mapping[str, Any]]:
@@ -83,8 +107,10 @@ def select(
         missing = [attempt for attempt in explicit if attempt not in by_id]
         if missing:
             raise RenderError(f"chart {chart['id']}: no such attempt(s): {', '.join(missing)}")
+        refuse_lineage_mix(chart, [by_id[attempt] for attempt in explicit])
         return [by_id[attempt] for attempt in explicit]
     chosen = [row for row in rows if matches(row, selection.get("where") or {}, fixtures)]
+    refuse_lineage_mix(chart, chosen)
     rule = selection.get("pick", "all")
     if rule == "best-successful-wall-per-tool":
         best: dict[str, Mapping[str, Any]] = {}

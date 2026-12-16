@@ -102,16 +102,18 @@ RETIRED_CAPSULES: Mapping[str, RetiredCapsule] = MappingProxyType(
 def retired_lineage(tool: str, recorded_at: str | None) -> tuple[str, RetiredCapsule] | None:
     """The retired capsule a row of ``tool`` recorded at ``recorded_at`` may belong to.
 
-    ``None`` means the row is the current lineage's. A row with no timestamp is
-    treated as retired, since nothing then places it after the cutover.
+    ``None`` means the row is the current lineage's. A row with no readable,
+    zone-qualified timestamp is treated as retired, since nothing then places it
+    after the cutover.
     """
     for directory, retired in RETIRED_CAPSULES.items():
         if retired.tool != tool:
             continue
-        if recorded_at is None:
-            return directory, retired
-        when = datetime.fromisoformat(recorded_at)
-        if when.tzinfo is None or when < datetime.fromisoformat(retired.retired_at):
+        try:
+            when = datetime.fromisoformat(recorded_at) if recorded_at else None
+        except ValueError:
+            when = None
+        if when is None or when.tzinfo is None or when < datetime.fromisoformat(retired.retired_at):
             return directory, retired
     return None
 

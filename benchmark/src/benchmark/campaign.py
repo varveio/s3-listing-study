@@ -32,7 +32,7 @@ from google.auth.exceptions import DefaultCredentialsError
 from benchmark import gcs, identity
 from benchmark import plan as bench
 from benchmark import replay as replay_contract
-from benchmark.contract import TOOL_IMAGE_FIELDS, TOOLBOX_TOOLS, canonical_json
+from benchmark.contract import RETIRED_CAPSULES, TOOL_IMAGE_FIELDS, TOOLBOX_TOOLS, canonical_json
 from benchmark.ledger import (
     STATE_FILENAME,
     UNSUCCESSFUL_STATES,
@@ -52,6 +52,7 @@ from benchmark.ledger import (
     validate_suite,
 )
 from benchmark.plan import Case, Plan
+from benchmark.runtime.build_selection import BuildSelectionError, load_registered_selection
 from benchmark.runtime.command_adapter import CommandAdapterError, LoadedCommandAdapter
 
 if TYPE_CHECKING:
@@ -98,6 +99,35 @@ class ImageSet:
             "harness_revision": self.harness_revision,
             **self.tools[tool],
         }
+
+
+def require_registered_build(
+    tools: Mapping[str, Mapping[str, str]], required_tools: set[str]
+) -> None:
+    """A tool id that outlived an implementation runs only its registered build.
+
+    The roster check cannot tell an image set built before a reimplementation
+    from one built after: both name the tool. The worker runs the adapter its
+    image carries, so an old image would run the retired implementation and
+    record it under the current id. For such ids (``RETIRED_CAPSULES``) the
+    image's ``tool_build_sha256`` must be the one ``tools/<id>/build/image.json``
+    registers now.
+    """
+    reused = {retired.tool for retired in RETIRED_CAPSULES.values()}
+    for tool in sorted(required_tools & reused & set(tools)):
+        try:
+            registered = load_registered_selection(bench.capsules_dir().parent, tool)
+        except BuildSelectionError as exc:
+            raise CampaignError(
+                f"{tool}: no registered build to check the image against: {exc}"
+            ) from None
+        if tools[tool]["tool_build_sha256"] != registered.tool_build_sha256:
+            raise CampaignError(
+                f"{tool}: the image set's build ({tools[tool]['tool_build_sha256'][:12]}) is "
+                f"not the registered one ({registered.tool_build_sha256[:12]}); {tool} names "
+                "a reimplemented tool, and an older image would run the retired "
+                "implementation under the current id — rebuild the toolbox"
+            )
 
 
 def load_image_set(path: str | Path, required_tools: set[str]) -> ImageSet:
@@ -175,6 +205,7 @@ def load_image_set(path: str | Path, required_tools: set[str]) -> ImageSet:
     missing = sorted(required_tools - set(tools))
     if missing:
         raise CampaignError(f"image set is missing plan tool(s): {', '.join(missing)}")
+    require_registered_build(tools, required_tools)
     canonical = canonical_json(document).encode()
     return ImageSet(
         image_uri,

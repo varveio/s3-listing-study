@@ -12,6 +12,8 @@ import pytest
 
 import benchmark.ledger as ledger
 import benchmark.public_export as public_export
+import benchmark.public_render as public_render
+import benchmark.public_reseal as public_reseal
 import benchmark.public_validate as public_validate
 import benchmark.report as report
 from tests.test_report import (
@@ -366,3 +368,100 @@ def test_spec_disclosures_reach_the_manifest(tmp_path: Path) -> None:
     release = export(tmp_path, tmp_path / "out", body=body)
     ids = [entry["id"] for entry in release.manifest["disclosures"]]
     assert "shared-host-disk" in ids
+
+
+# ── guards against publishing a row under the wrong subject ──────────────────
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def build(con: sqlite3.Connection, root: str, body: str = SPEC) -> public_export.Release:
+    return public_export.build_release(
+        ledger.attempt_rows(con),
+        spec=public_export.load_release_spec(spec_at(Path(root).parent, body)),
+        commit=COMMIT,
+        repo_root=REPO_ROOT,
+        adapter_root=root,
+    )
+
+
+def test_a_frozen_release_is_not_exported_or_resealed_here(tmp_path: Path) -> None:
+    with pytest.raises(public_export.ExportError, match="frozen at tag release/x"):
+        export(tmp_path, tmp_path / "out", body=SPEC + "frozen_at_tag: release/x\n")
+    # The committed release itself: its spec names the tag, so a reseal at this
+    # commit is refused before it writes anything.
+    release = REPO_ROOT / "results" / "2026-09-scale-diagnostics"
+    before = {path.name: path.read_bytes() for path in release.iterdir() if path.is_file()}
+    with pytest.raises(public_export.ExportError, match="release/2026-09-scale-diagnostics"):
+        public_reseal.reseal(
+            release,
+            spec_path=REPO_ROOT / "benchmark/publication/2026-09-scale-diagnostics.yaml",
+            charts_path=REPO_ROOT / "benchmark/publication/charts.yaml",
+        )
+    assert before == {path.name: path.read_bytes() for path in release.iterdir() if path.is_file()}
+
+
+def test_a_mode_the_current_capsule_does_not_declare_is_refused_not_nulled(
+    tmp_path: Path,
+) -> None:
+    con = fixture_ledger(tmp_path)
+    write_evidence(record(con, tmp_path, tool="alpha", digest="aaaa", purpose="diagnostic"))
+    write_evidence(
+        record(con, tmp_path, tool="alpha", digest="dddd", purpose="diagnostic", mode="gone")
+    )
+    root = adapter_root(tmp_path, "alpha")
+    with pytest.raises(public_export.ExportError, match=r"alpha\.dddd\.s1"):
+        build(con, root)
+
+
+def _swath_row(con: sqlite3.Connection, tmp_path: Path, digest: str, recorded_at: str) -> None:
+    attempt = record(con, tmp_path, tool="swath", digest=digest, purpose="diagnostic")
+    write_evidence(attempt)
+    con.execute(
+        "UPDATE attempts SET recorded_at = ? WHERE case_id = ?", (recorded_at, attempt.case_id)
+    )
+    con.commit()
+
+
+def test_a_row_of_a_retired_implementation_is_refused_whatever_its_version(
+    tmp_path: Path,
+) -> None:
+    """Java and Go Swath share the id; nothing on a pre-cutover row separates them.
+
+    Seven of the 2026-09 Swath rows carry no reported version, so the rule is
+    the cutover instant, not the version.
+    """
+    con = fixture_ledger(tmp_path)
+    root = adapter_root(tmp_path, "swath")
+    _swath_row(con, tmp_path, "after", "2027-01-05T10:00:00+00:00")
+    release = build(con, root)
+    assert [row["tool"]["name"] for row in release.rows] == ["swath"]
+    assert release.subjects["swath"]["capsule_path"] == "tools/swath/"
+
+    _swath_row(con, tmp_path, "before", "2026-09-03T09:57:28.929852+00:00")
+    with pytest.raises(public_export.ExportError) as refused:
+        build(con, root)
+    message = str(refused.value)
+    assert "swath.before.s1" in message
+    assert "tools/swath-java/" in message
+    assert "at tag release/2026-09-scale-diagnostics" in message
+
+
+def test_chart_selection_does_not_cross_a_retired_implementation() -> None:
+    def row(attempt: str, recorded_at: str, wall: float) -> dict[str, Any]:
+        return {
+            "attempt_id": attempt,
+            "tool": {"name": "swath"},
+            "state": {"provider": "SUCCEEDED", "recorded_at": recorded_at},
+            "outcome": {"wall_seconds": wall},
+        }
+
+    java = row("swath.java.s1", "2026-09-03T09:57:28+00:00", 10.0)
+    current = row("swath.go.s1", "2027-01-05T10:00:00+00:00", 20.0)
+    chart = {"id": "c", "select": {"pick": "best-successful-wall-per-tool"}}
+    with pytest.raises(public_render.RenderError, match="both sides"):
+        public_render.select(chart, [java, current], {})
+    assert public_render.select(chart, [current], {}) == [current]
+    explicit = {"id": "c", "select": {"attempt_ids": ["swath.java.s1", "swath.go.s1"]}}
+    with pytest.raises(public_render.RenderError, match="both sides"):
+        public_render.select(explicit, [java, current], {})

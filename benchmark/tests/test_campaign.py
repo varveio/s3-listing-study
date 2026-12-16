@@ -21,7 +21,17 @@ import pytest
 from google.api_core.exceptions import AlreadyExists, BadRequest, GoogleAPIError, NotFound
 from google.cloud import batch_v1
 
-from benchmark import adapters, batch_client, campaign, gcs, identity, ledger, measure, report
+from benchmark import (
+    adapters,
+    batch_client,
+    campaign,
+    contract,
+    gcs,
+    identity,
+    ledger,
+    measure,
+    report,
+)
 from benchmark import plan as bench
 from benchmark.contract import CREDENTIAL_ENV_VAR, TOOLBOX_TOOLS
 from benchmark.drivers import gcp_batch
@@ -71,6 +81,31 @@ def image_set(tmp_path: Path, document: dict[str, object] | None = None) -> camp
     path = tmp_path / "images.json"
     path.write_text(json.dumps(document if document is not None else image_set_document()))
     return campaign.load_image_set(path, set())
+
+
+def test_a_reimplemented_tool_runs_only_its_registered_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An image set built before a tool was reimplemented still names the tool.
+
+    Swath is not on the roster in this tree, so aws-cli stands in for a tool id
+    that outlived an implementation.
+    """
+    retired = contract.RetiredCapsule(
+        tool="aws-cli", release="r", retired_at="2026-12-16T00:00:00+00:00"
+    )
+    monkeypatch.setattr(campaign, "RETIRED_CAPSULES", {"aws-cli-old": retired})
+    registered = SimpleNamespace(tool_build_sha256="b" * 64)
+    monkeypatch.setattr(campaign, "load_registered_selection", lambda _root, _tool: registered)
+    path = tmp_path / "images.json"
+    path.write_text(json.dumps(image_set_document()))
+    assert campaign.load_image_set(path, {"aws-cli"}).tools["aws-cli"]["tool_build_sha256"]
+
+    registered.tool_build_sha256 = "e" * 64
+    with pytest.raises(ledger.CampaignError, match="aws-cli: the image set's build"):
+        campaign.load_image_set(path, {"aws-cli"})
+    # A plan that does not run the tool is not held to it.
+    campaign.load_image_set(path, {"rclone"})
 
 
 def options(**overrides: object) -> gcp_batch.BatchOptions:
