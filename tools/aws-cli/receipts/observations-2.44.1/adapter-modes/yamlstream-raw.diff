@@ -1,0 +1,27 @@
+# Unified comparison (context 1) of the raw s3api-v2-yamlstream stdout of the two
+# versions over noaa-normals-pds/normals-hourly/, every changed line included.
+# 2.36.1: 659574 bytes, 20417 lines, sha256 2917d682325a3d018a70774d586912539ed8d40afb642bceeed9bd4b16dfcd90
+# 2.44.1: 659574 bytes, 20417 lines, sha256 ecf822c5fc501262001a5db4a5445c730442ee544c3cc8ef7bcb4bec4098b50e
+# changed lines: 8; every one is a ContinuationToken or NextContinuationToken line: True
+--- aws-cli-2.36.1/stdout.s3api-v2-yamlstream
++++ aws-cli-2.44.1/stdout.s3api-v2-yamlstream
+@@ -8006,3 +8006,3 @@
+   Name: noaa-normals-pds
+-  NextContinuationToken: 1Dd9PmLrnN3vV2Y1vIcKMUeCKngzqRbDUNy5TbG5Yo8KCrlfZ9jDLu1ZvlqYtE7mjLf6dwwbrkLxG+Ixw4qwUNNqjYXitm4EIM8ZK6QqSBdI=
++  NextContinuationToken: 1R41Bn1Jkl1h8gl/GUCti+oI+4lXwtTJpl79+rYJTUhN12KMi76cnJ1iiiEGMRxYk3h/v6V4XVEdpelbOtsUeERpaQ3Uvqg7KCEVAl/uRgUM=
+   Prefix: normals-hourly/
+@@ -16009,3 +16009,3 @@
+     StorageClass: STANDARD
+-  ContinuationToken: 1Dd9PmLrnN3vV2Y1vIcKMUeCKngzqRbDUNy5TbG5Yo8KCrlfZ9jDLu1ZvlqYtE7mjLf6dwwbrkLxG+Ixw4qwUNNqjYXitm4EIM8ZK6QqSBdI=
++  ContinuationToken: 1R41Bn1Jkl1h8gl/GUCti+oI+4lXwtTJpl79+rYJTUhN12KMi76cnJ1iiiEGMRxYk3h/v6V4XVEdpelbOtsUeERpaQ3Uvqg7KCEVAl/uRgUM=
+   EncodingType: url
+@@ -16015,3 +16015,3 @@
+   Name: noaa-normals-pds
+-  NextContinuationToken: 1lIwOoY1sraqT2Evks5hkeO3z88Vtup7ZPqMr7l4R/5XlbEBQ2DfJGiZUckPcMkodfDG2V0UilU8sJUwEPQWt3KL5btAJmPYn81Or+esw908=
++  NextContinuationToken: 1vVvRZNR3bef/iNKzzLki5r8GAcPNw1tRGZ+OMuR8EBRzfFR2RJKK0FsNpKr8Uho3ikUkUT4FAjUrcIXG2IOr4lcU06avNs1Fizlbmi1W1P8=
+   Prefix: normals-hourly/
+@@ -20410,3 +20410,3 @@
+     StorageClass: STANDARD
+-  ContinuationToken: 1lIwOoY1sraqT2Evks5hkeO3z88Vtup7ZPqMr7l4R/5XlbEBQ2DfJGiZUckPcMkodfDG2V0UilU8sJUwEPQWt3KL5btAJmPYn81Or+esw908=
++  ContinuationToken: 1vVvRZNR3bef/iNKzzLki5r8GAcPNw1tRGZ+OMuR8EBRzfFR2RJKK0FsNpKr8Uho3ikUkUT4FAjUrcIXG2IOr4lcU06avNs1Fizlbmi1W1P8=
+   EncodingType: url

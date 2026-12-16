@@ -120,7 +120,7 @@ BINARY_MODES = {
 REPO = repo_root()
 
 # s3kor's `list` capability probe, whose selected stream is the panic it exited
-# with — the payload the emit boundary refuses.
+# with — a payload the adapter refuses at its blank second line, before emit.
 S3KOR_LIST_PROBE = "tools/s3kor/receipts/smoke/_capability/list/stderr.txt"
 
 # One synthetic input per ported mode, in the tool's own raw output shape, plus
@@ -892,7 +892,12 @@ def test_swath_treats_a_closed_downstream_as_success(
     assert adapter.main([mode]) == 0
 
 
-# Every (mode, empty payload) pair, minus the one combination that is not an
+# Modes where every physical line is a record, so a lone newline is one record
+# with an empty key -- a malformed listing the adapter refuses, not an empty one
+# (see test_s3kor_refuses_lines_that_are_not_records).
+LINE_IS_RECORD_MODES = {("s3kor", "list"), ("s3kor", "list-versions")}
+
+# Every (mode, empty payload) pair, minus the combinations that are not an
 # empty listing at all — excluded from the parametrization rather than skipped
 # inside it, because a skipped case reads as "not run" in exactly the place this
 # file refuses to let anything read that way.
@@ -900,7 +905,7 @@ EMPTY_LISTING_CASES = [
     pytest.param(tool, mode, payload, id=f"{tool}-{mode}-{name}")
     for tool, mode in sorted(FIXTURES)
     for payload, name in ((b"", "empty"), (b"\n", "newline-only"))
-    if not (payload and (tool, mode) in BINARY_MODES)
+    if not (payload and (tool, mode) in BINARY_MODES | LINE_IS_RECORD_MODES)
 ]
 
 
@@ -1441,47 +1446,98 @@ def test_the_committed_payload_corpus_is_the_pinned_one(tool: str) -> None:
     assert corpus_shortfall(REPO, tool) == ""
 
 
-def test_s3kor_list_refuses_a_panic_whose_frames_are_tab_indented() -> None:
-    """The one payload the adapter refuses rather than normalises.
+@pytest.mark.parametrize(
+    ("mode", "probe"),
+    [
+        ("list", S3KOR_LIST_PROBE),
+        ("list-versions", "tools/s3kor/receipts/smoke/_capability/list-versions/stderr.txt"),
+    ],
+)
+def test_s3kor_refuses_the_committed_panic_probes(mode: str, probe: str) -> None:
+    """The payloads the adapter refuses rather than normalises.
 
-    s3kor's only `list` receipt is a capability probe that panicked, so the stream
-    the corpus selects is a Go stack trace whose frames are TAB-indented. `list`
-    reads a whole line as a key, so emitting those frames would produce records
-    whose KEY contains a TAB — 6 fields where the framing declares 5, and a field
-    split downstream reads the surplus as an extra column. The adapter refuses at
-    the emit boundary instead, which the verifier reports as ERROR: no verdict was
-    formed, which is the truth about a stack trace. In-repo bytes, so this holds
-    with no data directory.
+    s3kor's only committed receipts are v0.0.37 capability probes that panicked, so
+    the stream the corpus selects is a Go stack trace. Every line is read as a
+    record, and both modes refuse the trace at its blank second line, an empty
+    record, before reaching its TAB-indented frames (which the five-column framing
+    could not carry either). Both counting and normalization refuse it; `verify`
+    records a normalize error as a gap and reports the group INCOMPLETE rather than
+    comparing a stack trace as a listing. In-repo bytes, so this holds with no data
+    directory.
     """
-    payload = (REPO / S3KOR_LIST_PROBE).read_bytes()
-    done = run("s3kor", "list", "", payload)
+    payload = (REPO / probe).read_bytes()
+    done = run("s3kor", mode, "", payload)
     assert done.returncode == 1
     assert done.stdout == b""
     assert b"ContractViolation" in done.stderr
-    assert rb"key contains b'\t'" in done.stderr
+    assert b"line 2" in done.stderr
+    with pytest.raises(ContractViolation, match="line 2"):
+        load_adapter(REPO, "s3kor").count_rows(payload, mode)
 
 
 @pytest.mark.parametrize(
-    ("mode", "rows"),
+    ("mode", "payload", "keys"),
     [
-        ("list", b"first-key\nUsing custom endpoint [literal-key] on region [still-a-key]\n"),
+        (
+            "list",
+            b"Using custom endpoint [literal-key] on region [still-a-key]\nz\n",
+            [b"Using custom endpoint [literal-key] on region [still-a-key]", b"z"],
+        ),
         (
             "list-versions",
-            b"null first-key\nnull Using custom endpoint [literal-key] on region [still-a-key]\n",
+            b"null Using custom endpoint [literal-key] on region [still-a-key]\nnull z\n",
+            [b"Using custom endpoint [literal-key] on region [still-a-key]", b"z"],
+        ),
+        ("list", b"unterminated", [b"unterminated"]),
+        ("list", b" \n   \n", [b" ", b"   "]),
+        ("list-versions", b"null  \nv2    \n", [b" ", b"   "]),
+        (
+            "list-versions",
+            b"v1 a key with spaces\nv2 a key with spaces\n",
+            [b"a key with spaces"] * 2,
         ),
     ],
 )
-def test_s3kor_discards_only_the_leading_custom_endpoint_notice(mode: str, rows: bytes) -> None:
-    notice = b"Using custom endpoint [http://127.0.0.1:19090] on region [us-east-1]\n"
-    adapter = load_adapter(REPO, "s3kor")
-    payload = notice + rows
+def test_s3kor_keeps_every_line_as_a_key(mode: str, payload: bytes, keys: list[bytes]) -> None:
+    """v0.2.2 prints nothing but records on stdout, so no line is filtered.
+
+    v0.0.37 printed a custom-endpoint notice on stdout ahead of the keys and its
+    adapter dropped a first line of that shape; at v0.2.2 the notice is on stderr,
+    so a first key spelled like it is a key and must survive.
+    """
     done = run("s3kor", mode, "", payload)
     assert done.returncode == 0, done.stderr
-    assert [record.key for record in read_records(io.BytesIO(done.stdout))] == [
-        b"first-key",
-        b"Using custom endpoint [literal-key] on region [still-a-key]",
-    ]
-    assert adapter.count_rows(payload, mode) == 2
+    assert [record.key for record in read_records(io.BytesIO(done.stdout))] == keys
+    assert load_adapter(REPO, "s3kor").count_rows(payload, mode) == len(keys)
+
+
+@pytest.mark.parametrize(
+    ("mode", "payload"),
+    [
+        ("list", b"\n"),
+        ("list", b"a\n\nb\n"),
+        ("list", b"a\tb\n"),
+        ("list-versions", b"\n"),
+        ("list-versions", b"null a\nnospace\n"),
+        ("list-versions", b" a\n"),
+        ("list-versions", b"null \n"),
+        ("list-versions", b"null a\tb\n"),
+    ],
+)
+def test_s3kor_refuses_lines_that_are_not_records(mode: str, payload: bytes) -> None:
+    """Counting and normalization refuse the same malformed lines.
+
+    v0.2.2 prints keys and version ids through ``aws.ToString``, so a field the SDK
+    left unset prints as an empty string where v0.0.37 would have panicked: an
+    empty line, or a version line with an empty id or key. None of those is an
+    object, and skipping them would hide a malformed response.
+    """
+    done = run("s3kor", mode, "", payload)
+    assert done.returncode == 1
+    assert done.stdout == b""
+    assert b"ContractViolation" in done.stderr
+    with pytest.raises(ContractViolation):
+        load_adapter(REPO, "s3kor").count_rows(payload, mode)
 
 
 @pytest.mark.parametrize("tool", PORTED)

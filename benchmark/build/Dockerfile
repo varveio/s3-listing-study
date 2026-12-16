@@ -19,8 +19,8 @@ RUN test -f /etc/apt/sources.list.d/debian.sources \
     && rm -rf /var/lib/apt/lists/*
 
 FROM runtime_base AS aws_cli_install
-ADD --checksum=sha256:6b36b85980ab783db7ba0ff24ebb85924682fa6da1db7ca3c2fa6f27083c0f52 \
-    https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.36.1.zip /tmp/aws.zip
+ADD --checksum=sha256:d0117b7eb21882a67ff52e43dcf0a3c8f15153a1142a8b9756219501ec9be702 \
+    https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.44.1.zip /tmp/aws.zip
 RUN /usr/bin/python3 -m zipfile -e /tmp/aws.zip /tmp/aws \
     && chmod 0755 /tmp/aws/aws/install /tmp/aws/aws/dist/aws /tmp/aws/aws/dist/aws_completer \
     && /tmp/aws/aws/install --install-dir /opt/aws-cli --bin-dir /usr/local/bin
@@ -38,15 +38,15 @@ ADD --checksum=sha256:3bc7bbbb0d45d6f96b0130f98859ea7cfe693b13a84384612404235113
 RUN chmod 0755 /usr/local/bin/pS3
 
 FROM runtime_base AS rclone_install
-ADD --checksum=sha256:fe435e0c36228e7c2f116a8701f01127bb1f694005fc11d1f27186c8bca4115d \
-    https://downloads.rclone.org/v1.74.4/rclone-v1.74.4-linux-amd64.zip /tmp/rclone.zip
+ADD --checksum=sha256:76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31 \
+    https://downloads.rclone.org/v1.76.1/rclone-v1.76.1-linux-amd64.zip /tmp/rclone.zip
 RUN /usr/bin/python3 -m zipfile -e /tmp/rclone.zip /tmp/rclone \
-    && install -m 0755 /tmp/rclone/rclone-v1.74.4-linux-amd64/rclone /usr/local/bin/rclone
+    && install -m 0755 /tmp/rclone/rclone-v1.76.1-linux-amd64/rclone /usr/local/bin/rclone
 
 FROM rust@sha256:cf9dd0ec73e75f827fe59123fff9dc65af1a1c8363c3c31ee8d7f8ad0b6a5fb2 AS s3_fast_list_build
 WORKDIR /usr/src/app
-ADD --checksum=sha256:43bebce8cc64c85c25ff4d7b5fe497b46849825b4ff37fb0c7c230dcdf4bb6a0 \
-    https://github.com/sagiba/s3-fast-list/archive/6c72f596e2ffe7311dec8cb7de29b114c0251207.tar.gz /tmp/source.tar.gz
+ADD --checksum=sha256:b7f02c41fdc579b9d2ea7f312a7a8a72491f364acb950606833712a6fa799cc2 \
+    https://github.com/aws-samples/s3-fast-list/archive/f36fe97194cfb3cdf9a108ec237679ef257fcaa3.tar.gz /tmp/source.tar.gz
 RUN tar xzf /tmp/source.tar.gz --strip-components=1
 COPY tools/s3-fast-list/build/Cargo.lock ./Cargo.lock
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
@@ -67,8 +67,8 @@ RUN /usr/bin/python3 -m venv /opt/s4cmd-venv \
     && test -f /opt/s4cmd/s4cmd.py
 
 FROM runtime_base AS s3kor_install
-ADD --checksum=sha256:47047e8a40a84992914f02bb5c8dfc525abff0a42c3ed76a4ed042a8ef976103 \
-    https://github.com/sethkor/s3kor/releases/download/v0.0.37/s3kor_0.0.37_Linux_amd64.tar.gz /tmp/s3kor.tar.gz
+ADD --checksum=sha256:d0ac96d21d0922d8551274b33285a754b19d2c08f946ba8e7b1446e228e01b92 \
+    https://github.com/sethkor/s3kor/releases/download/v0.2.2/s3kor_0.2.2_Linux_amd64.tar.gz /tmp/s3kor.tar.gz
 RUN tar xzf /tmp/s3kor.tar.gz -C /tmp s3kor \
     && install -m 0755 /tmp/s3kor /usr/local/bin/s3kor
 

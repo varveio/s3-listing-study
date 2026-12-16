@@ -1,8 +1,8 @@
 {
   "tool": "aws-cli",
-  "tool_version": "2.36.1",
-  "tool_build_sha256": "ad24983324e6c8172c12d8267488fb2ceed78b3bf3f82675cea3f0d0b0999d30",
-  "tool_artifact": {"kind":"release-archive","locator":"https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.36.1.zip","sha256":"6b36b85980ab783db7ba0ff24ebb85924682fa6da1db7ca3c2fa6f27083c0f52"},
+  "tool_version": "2.44.1",
+  "tool_build_sha256": "07637c2d5b1e3ea8981fafcfc7595b10bd1d090e02f82df74f5af3dab5151cbb",
+  "tool_artifact": {"kind":"release-archive","locator":"https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.44.1.zip","sha256":"d0117b7eb21882a67ff52e43dcf0a3c8f15153a1142a8b9756219501ec9be702"},
   "subject_workdir": "/aws",
   "executable": [
     "/usr/local/bin/aws"

@@ -21,11 +21,12 @@ env_auth=true is what makes it read the credential the engine populated."""
 CHECKERS = Default(8, "help")
 """`--checkers`: the concurrent-directory fan-out of a genuine hierarchical walk.
 
-`in := make(chan listJob, ci.Checkers)` (`fs/walk/walk.go:380` @ 5bc93a2a7), so
+`in := make(chan listJob, ci.Checkers)` (`fs/walk/walk.go:381` @ 90b51bb9b), so
 the width is across directories and not within one. The 8 is upstream's own
-default, receipted from the pinned binary's help output
-(`receipts/smoke/_build/version.md`), which is why the provenance is `help`
-rather than the `fs/config.go:60-61` reading that agrees with it.
+default, read from the pinned v1.76.1 binary's help output
+(`receipts/observations-v1.76.1/build/observation.md`; receipted at v1.74.4 in
+`receipts/smoke/_build/version.md`), which is why the provenance is `help`
+rather than the `fs/config.go:76-77` reading that agrees with it.
 """
 
 LSJSON_FIELDS = ("key", "size", "mtime", "storage_class")
@@ -44,8 +45,9 @@ FLAT_AXES = {"concurrency": Inert()}
 
 `lsjson`/`lsf` call `walk.ListR` directly, which takes the flat backend `ListR`
 -- one serial continuation chain -- whenever recursion is unbounded, never
-consulting `--fast-list` (`fs/walk/walk.go:149-163` @ 5bc93a2a7); traced at zero
-`delimiter=` requests in `receipts/smoke/_capability/debug`. `delimiter-shallow`
+consulting `--fast-list` (`fs/walk/walk.go:149-163` @ 90b51bb9b); traced at zero
+`delimiter=` requests in `receipts/smoke/_capability/debug` (v1.74.4) and in
+`receipts/observations-v1.76.1/adapter-modes/` (v1.76.1). `delimiter-shallow`
 is inert for the other reason: bounded recursion does reach the walk, but a
 single delimiter level descends into no directory, so the pool has one job.
 """
@@ -150,7 +152,7 @@ def _build_tail(request: CommandRequest) -> tuple[str, ...]:
         backend += ",list_version=1"
     if request.signed:
         # rclone's s3 backend falls back to anonymous credentials when none
-        # are configured (backend/s3/s3.go:1508-1511); env_auth=true is what
+        # are configured (backend/s3/s3.go:1513-1516 @ 90b51bb9b); env_auth=true is what
         # tells it to actually read AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY
         # from the process environment the engine already populated.
         backend += ",env_auth=true"

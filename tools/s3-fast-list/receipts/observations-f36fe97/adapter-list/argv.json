@@ -1,0 +1,1 @@
+["/usr/bin/s3-fast-list", "--no-sign-request", "--output-parquet-file", "/out/listing.parquet", "--output-ks-file", "/out/keyspace.ks", "--prefix", "normals-hourly/", "list", "--region", "us-east-1", "--bucket", "noaa-normals-pds"]
