@@ -72,14 +72,14 @@ claim `parallel-path-algorithm`). The capsule has since moved to s7cmd 1.11.0
 
 Current subject: s7cmd v1.11.0, re-derived from source on 2026-12-16 and
 observed on one small prefix. Groundwork subject: s7cmd v1.5.0, the pinned
-build, smoke runs and source study from August 2026, and the version behind
+build, smoke runs and source study from July 2026 (receipts dated 2026-07-17), and the version behind
 every release row in the section above.
 
 | Question | Current answer |
 | --- | --- |
 | Tested subject | s7cmd v1.11.0 (commit `1cb6a67`), installed unmodified from its official Linux x86-64 glibc release archive (pinned by sha256) and run anonymously; the `ls` engine is the s3ls-rs crate v1.4.3 (commit `b745ccf`). The groundwork receipts and the release rows are s7cmd v1.5.0 (commit `d589df7`) with s3ls-rs v1.0.3 (commit `bf42067`); the groundwork image was built from s7cmd's own Dockerfile (arm64, native). Full canonical identity is in [`data/tool.json`](data/tool.json). |
-| Exercised coverage | At v1.11.0: version and help captured, and every adapter mode run once against a 2,549-key public prefix (an observation, not a receipt). At v1.5.0, during groundwork: twelve `ls` mode/scope runs (recursive TSV/aligned/JSON/one-line, `--no-sort`, `--all-versions`, `--max-depth`, and shallow), plus a `_build` capture and a bucket-list capability probe; the release ran `recursive-one-nosort`, `recursive-tsv` and `recursive-tsv-nosort` on fixtures to 143M objects (section above). |
-| Correctness | At v1.11.0 no verifier has run; the one-prefix observation matched the registered count and one key set across modes, which is not a completeness check. At v1.5.0, the verifier returned PASS on all twelve groundwork runs against `noaa-normals-pds`; canonical claim `smoke-modes-all-pass`. The release rows check the row count against a staged fixture count where one exists, and against the capture report's count in the study's working notes where none was staged; never key by key (section above). Anonymous `ListBuckets` is blocked (307, exit 1) at both versions, so that path is untested-for-that-reason, not skipped. See [`Running details`](docs/running.md#smoked-modes). |
+| Exercised coverage | At v1.11.0: version and help captured, and every adapter mode run once against a 2,549-key public prefix (an observation, not a receipt): seven recursive listing modes gave one 2,549-key set, `max-depth` and `shallow-tsv` the same six common prefixes, and `bucket-list` exited 1. At v1.5.0, during groundwork: twelve `ls` mode/scope runs (recursive TSV/aligned/JSON/one-line, `--no-sort`, `--all-versions`, `--max-depth`, and shallow), plus a `_build` capture and a bucket-list capability probe; the release ran `recursive-one-nosort`, `recursive-tsv` and `recursive-tsv-nosort` on fixtures to 143M objects (section above). |
+| Correctness | At v1.11.0 no verifier has run; in the one-prefix observation the seven recursive listing modes matched the registered count and agreed on one key set, which is not a completeness check. At v1.5.0, the verifier returned PASS on all twelve groundwork runs against `noaa-normals-pds`; canonical claim `smoke-modes-all-pass`. The release rows check the row count against a staged fixture count where one exists, and against the capture report's count in the study's working notes where none was staged; never key by key (section above). Anonymous `ListBuckets` is blocked (307, exit 1) at both versions, so that path is untested-for-that-reason, not skipped. See [`Running details`](docs/running.md#smoked-modes). |
 | Smoke observation | A single v1.5.0 recursive full-bucket run recorded 204 counted page fetches and a 120.8 MB peak RSS at 148,917 keys. These are facts of one groundwork run each, not benchmark results; the page-fetch figure is a page-fetch count, not a wire-level request count. |
 | Results | No calibrated benchmark or comparative result exists in this study. The current release's rows for this tool (section above) are diagnostic; smoke timing and memory values in this table describe single groundwork runs. |
 
@@ -103,7 +103,7 @@ actual coverage are shown in separate columns. Only `ls` is in study scope.
 
 | Mode | Upstream purpose | What this study exercised |
 | --- | --- | --- |
-| `ls` object listing | List a bucket or prefix, recursively or at one delimiter level, in aligned / TSV / one-line / JSON form. | v1.5.0 groundwork: twelve anonymous runs against one public bucket across a full scope and several prefixes; all PASSED the verifier. **Release (v1.5.0):** ran in `2026-09-scale-diagnostics` as adapter modes `recursive-one-nosort`, `recursive-tsv` and `recursive-tsv-nosort`, all `ls -r` (fixtures to 143M objects; section above). v1.11.0: every adapter mode run once on a 2,549-key prefix, an observation with no verifier. |
+| `ls` object listing | List a bucket or prefix, recursively or at one delimiter level, in aligned / TSV / one-line / JSON form. | v1.5.0 groundwork: twelve anonymous runs against one public bucket across a full scope and several prefixes; all PASSED the verifier. **Release (v1.5.0):** ran in `2026-09-scale-diagnostics` as adapter modes `recursive-one-nosort`, `recursive-tsv` and `recursive-tsv-nosort`, all `ls -r` (fixtures to 143M objects; section above). v1.11.0: every adapter mode run once on a 2,549-key prefix (seven listing modes agreeing on 2,549 keys, two one-level modes on six prefixes, `bucket-list` exit 1), an observation with no verifier. |
 | `ls --all-versions` | Switch the API to `ListObjectVersions`, adding `VersionId` and delete-marker rows. | Groundwork: run once; passed only because the smoke bucket has single null-version objects, so genuine multi-version collapse was never exercised; the v1.11.0 observation is the same case. Not run in the release: the adapter refuses this mode against the replay endpoint because it does not issue `ListObjectsV2` (from the adapter source). |
 | `ls` with no target | Call `ListBuckets` to enumerate buckets. | Groundwork: probed as a capability only; anonymous `ListBuckets` is blocked (307, exit 1), and was again at v1.11.0. Not run in the release, for the same adapter reason as `--all-versions`. |
 | `cp` / `mv` / `rm` / `sync` / `clean` and bucket admin | The umbrella's other subcommands, composing three sibling crates. | Out of scope; not exercised. |
@@ -179,9 +179,12 @@ resolve in [`data/claims.json`](data/claims.json).
 
 - Run s7cmd v1.11.0 through the harness at all: no verifier, scale, replay,
   signed or interruption run exists at the current subject. A re-run of the
-  release fixtures would change the version and, through the leaf-permit fix,
-  the effective request width at once, so it cannot attribute a difference to
-  either by itself.
+  release fixtures would change the version and the enforcement of the
+  concurrency ceiling together, which may or may not change the width a run
+  actually reaches (on a flat fixture it plausibly does not), so it cannot by
+  itself attribute a difference to either. What a fixture needs to qualify the
+  leaf-permit fix is in
+  [`docs/running.md`](docs/running.md#coverage-needed-to-qualify-the-leaf-permit-fix).
 - Exercise `all-versions` against a genuinely versioned/edge bucket with a
   version-aware manifest; the current pass had `EDGE_BUCKET=none`.
 - Exercise a flat (non-hierarchical) keyspace, an Express One Zone bucket, and
@@ -234,9 +237,10 @@ resolve in [`data/claims.json`](data/claims.json).
 - Confirm `all-versions` fidelity (collapse, delete markers, `IsLatest`) on a
   versioned bucket.
 - Determine whether `zeroize` clears access keys on drop.
-- `--no-sort` memory is bounded by three 200,000-entry queues, not constant
-  (claim `default-mode-buffers-all`); whether those queues fill when the
-  output path is slow has not been measured.
+- `--no-sort` memory is not constant: three 200,000-entry queues bound only
+  the entries queued between stages, and prefix lists, pending tasks and
+  blocked pages sit outside them (claim `default-mode-buffers-all`); total
+  streaming memory has not been measured.
 - An object returned without `LastModified` is dropped from the listing
   without a message, by source; harmless on Amazon S3, a risk on an endpoint
   that omits the field ([mechanism](docs/mechanism.md#pagination-and-anti-stuck-token-bails)).
@@ -261,9 +265,8 @@ resolve in [`data/claims.json`](data/claims.json).
 — a pinned source read of s7cmd v1.5.0 (`d589df7`) and its s3ls-rs v1.0.3 engine
 (`bf42067`), twelve committed anonymous smoke receipts, and two rounds of
 critical cross-check — with inherited secondhand notes compiled from public
-sources. The seed was not a run record. The inherited s3ls-rs dossier is
-inherited background held in internal notes and is not included in this
-public repository. See [`research/tool-page.md`](research/tool-page.md) and
+sources. The seed was not a run record; the inherited s3ls-rs background it
+drew on is not part of this repository. See [`research/tool-page.md`](research/tool-page.md) and
 [`research/reconciliation.md`](research/reconciliation.md).
 
 On 2026-12-16 the capsule moved to s7cmd v1.11.0 (`1cb6a67`) and s3ls-rs v1.4.3

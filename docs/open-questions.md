@@ -374,17 +374,23 @@ record this study holds — the groundwork smoke receipts and every s7cmd row of
 1.0.3. In that engine the
 [leaf branch](https://github.com/nidor1998/s3ls-rs/blob/bf42067537da476b157b5d289a3e72d049b60db2/src/storage/s3/mod.rs#L580-L586)
 drops its semaphore permit before awaiting the sequential scan of each prefix
-below the fan-out depth (default 2). The configured `--max-parallel-listings`
-in those records is therefore not proof that the number of concurrent
-deep-leaf `ListObjectsV2` requests stayed at or below it, on any fixture with
-more leaf prefixes than that width.
+below the fan-out depth (default 2): a leaf task needs a permit to start, but
+then scans without one. The configured `--max-parallel-listings` in those
+records is therefore not proof that the `ListObjectsV2` requests in flight
+stayed at or below it — permit-holding discovery requests plus every leaf
+scan running beside them — on any fixture with more depth-3 leaves than that
+width.
 
 s3ls-rs fixed this in 1.1.0: from then on, including the
 [1.4.3 engine](https://github.com/nidor1998/s3ls-rs/blob/b745ccff06bd66b5562c3cd77cb51a999389baca/src/storage/s3/mod.rs#L620-L634)
 of s7cmd v1.11.0, the capsule's current subject, a leaf scan holds its permit
-until it finishes. A re-run at v1.11.0 therefore changes two things at once,
-the version and the effective request width, and cannot by itself attribute a
-difference to either.
+until it finishes, so the ceiling is enforced for leaf scans too. A re-run at
+v1.11.0 therefore changes the version and the enforcement of the concurrency
+ceiling together. That may change the width a run actually reaches, or may
+not — on a flat fixture, or one with fewer depth-3 leaves than the width, the
+two engines plausibly reach the same width — so a re-run cannot by itself
+attribute a difference to either. What a fixture needs to qualify the change
+is in [`../tools/s7cmd/docs/running.md`](../tools/s7cmd/docs/running.md#coverage-needed-to-qualify-the-leaf-permit-fix).
 
 The historical rows and receipts are unchanged and keep their meaning as
 records of what ran. No count, timing, memory or correctness conclusion

@@ -130,8 +130,11 @@ only logged at debug level at the end [SRC src/storage/s3/mod.rs:341 @ b745ccf]
 Each returned `Contents` element becomes an entry only if it has a key **and** a `LastModified`
 that converts into the years −9999..9999. An element with no `LastModified` is dropped silently;
 one outside the range is dropped with a `warn` [SRC src/storage/s3/mod.rs:955-978,1012-1015 @ b745ccf].
-Amazon S3 always returns `LastModified`; the silent drop is a source-level completeness risk only
-against an endpoint that omits it.
+A `RestoreExpiryDate` outside that range is omitted from the entry with a `warn`
+[SRC src/storage/s3/mod.rs:984-1009 @ b745ccf], and a bucket's `CreationDate` outside it is shown as
+absent with a `warn` [SRC src/bucket_lister.rs:12-26 @ b745ccf]. Amazon S3 always returns
+`LastModified`; the silent drop is a source-level completeness risk only against an endpoint that
+omits it.
 
 ### Sequential pagination
 
@@ -175,16 +178,22 @@ Consequences that follow from the code, none observed here:
   "discovers prefixes up to 2 levels deep", describes the same code
   [SRC README.md:876-884 @ b745ccf]; the delimiter phase spans "depth 0 to
   `--max-parallel-listing-max-depth`" [SRC README.md:690-701 @ b745ccf].
-- The number of `ListObjectsV2` requests in flight is bounded by the permit count: every page
-  request is issued by a task that holds a permit (delimiter levels and leaf scans alike), and no
-  task acquires a second permit, so there is no hold-and-wait between permits. A task waiting on a
-  full channel keeps its permit.
+- The permit count is an upper bound on concurrent logical page fetches: every page fetch is
+  made by a task that holds a permit (delimiter levels and leaf scans alike), and no task acquires
+  a second permit, so there is no hold-and-wait between permits. It is not the achieved width.
+  Tasks are spawned per prefix before they acquire a permit, so pending tasks can far outnumber
+  permits; and a permit holder may be blocked on a full channel, waiting for a rate-limit token or
+  handling a response with no request outstanding. Achieved width needs request instrumentation.
 - The split is purely by the `/` hierarchy present in the data. A flat namespace yields no
   sub-prefixes and the whole listing is one sequential scan; a prefix tree whose objects are
   concentrated under one deep prefix is bounded by that one leaf's serial page chain. Upstream
   says the same of flat buckets [SRC README.md:145 @ b745ccf].
-- Children of a level are spawned only after the whole level has been paginated, so a level with
-  very many common prefixes is fully enumerated, and held in memory, before any of them starts.
+- Pagination is per parent. Each discovery task paginates its own prefix to the end, holding
+  every common prefix it found in one `Vec`, before it spawns that prefix's children; a prefix with
+  very many common prefixes is fully enumerated, and held in memory, before any of its children
+  starts. There is no global level barrier: while one task is still paging its prefix, the
+  descendants of a sibling that finished earlier can already be discovering or scanning, so
+  branches at different depths overlap.
 
 ### The control flow, quoted
 
@@ -491,12 +500,19 @@ SDK; the engine itself does not retry a failed page, and one failed page fails t
 
 ### Interruption
 
-Since s3ls-rs 1.4.3 (s7cmd 1.11.0) a SIGINT cancels the token and every in-flight page request is
-dropped at once rather than being awaited to completion
-[SRC src/storage/s3/mod.rs:319-355 @ b745ccf]. The sort stage, on seeing the token, returns without
-writing anything [SRC src/aggregate.rs:76-87 @ b745ccf]; the streaming path stops forwarding; the
-display writer flushes what it already holds and returns [SRC src/display_writer.rs:49-53 @ b745ccf].
-The run then exits 130 (above). There is no checkpoint or resume of any kind.
+Since s3ls-rs 1.4.3 (s7cmd 1.11.0) a SIGINT during an object listing cancels the token, and each
+page fetch races its request against the token in a `biased` select that polls the request first
+[SRC src/storage/s3/mod.rs:319-355 @ b745ccf]. A request still pending when the token fires is
+dropped, which ends its SDK retries; a response that is already available when the select is polled
+is used, its entries are sent, and the loop stops at its next token check. Downstream, the stages
+differ by phase [SRC src/aggregate.rs:76-131 @ b745ccf]: a sorted run cancelled while collecting
+returns without emitting; one cancelled after sorting stops between entries, so the entries it had
+already forwarded can reach stdout; the streaming path stops forwarding; the display writer, on its
+next message after cancellation, flushes what it already formatted and returns
+[SRC src/display_writer.rs:49-53 @ b745ccf]. s7cmd then exits 130 whatever the pipeline returned
+(above). Bucket listing (no target) returns before the SIGINT handler is installed
+[SRC src/ls_bin/mod.rs:45-64 @ 1cb6a67], so there a SIGINT takes the signal's default action. There
+is no checkpoint or resume of any kind.
 
 ### Output
 
@@ -525,11 +541,16 @@ Formatter selection is `--json`, else `-1`/`--one`, else `--tsv`, else aligned t
 
 - Sorted (default) mode holds every listed entry in one `Vec` until the end
   [SRC src/aggregate.rs:76-83 @ b745ccf]; memory grows with object count.
-- `--no-sort` does not buffer the listing, but it is not constant either: up to three bounded
-  channels of `--object-listing-queue-size` entries each can be occupied when stdout is slower
-  than the listing [SRC src/pipeline.rs:57-59 @ b745ccf] [SRC src/lister.rs:26 @ b745ccf]. Upstream
-  states streaming memory "stays at ~84 MB regardless of object count" from its own measurement
-  [SRC README.md:217-230 @ b745ccf]; that is upstream's run, not this study's.
+- `--no-sort` keeps no listing-sized output buffer. Its queued entries between stages are bounded
+  by three channels of `--object-listing-queue-size` messages each, which fill when stdout is slower
+  than the listing [SRC src/pipeline.rs:57-59 @ b745ccf] [SRC src/lister.rs:26 @ b745ccf]. That bounds
+  the queues, not streaming memory: each discovery level's `all_sub_prefixes` vector, one pending
+  task per discovered prefix (spawned before it has a permit), every fetched page held while its
+  sends are blocked, and, under `--max-depth`, the `emitted_prefixes` set are all outside it
+  [SRC src/storage/s3/mod.rs:492,520-539,642-673,750-776 @ b745ccf]. Total streaming memory is not
+  established by source. Upstream states streaming memory "stays at ~84 MB regardless of object
+  count" from its own measurement [SRC README.md:217-230 @ b745ccf]; that is upstream's run, not
+  this study's.
 
 ### Environment variables
 
@@ -547,20 +568,30 @@ Comparison of the non-test code on the listing path, `v1.0.3..v1.4.3` (s3ls-rs) 
 1. **Leaf scans hold their permit** (s3ls-rs 1.1.0, s7cmd 1.6.0). At v1.0.3 the depth check dropped
    the permit and then awaited the sequential scan [SRC src/storage/s3/mod.rs:580-586 @ bf42067];
    at v1.4.3 the permit is dropped after the scan returns
-   [SRC src/storage/s3/mod.rs:620-634 @ b745ccf]. At v1.0.3, therefore, every leaf task that had
-   acquired a permit could release it immediately and scan unbounded, so the number of concurrent
-   leaf scans — and of concurrent `ListObjectsV2` requests — was bounded by the number of leaf
-   prefixes discovered, not by `--max-parallel-listings`. The release note for 1.1.0 says the same.
+   [SRC src/storage/s3/mod.rs:620-634 @ b745ccf]. At v1.0.3, therefore, a leaf task still had to
+   acquire a permit to start, but released it at once and then scanned without one, so permits
+   gated only the start of leaf scans. Concurrent leaf scans were bounded by the leaf prefixes
+   discovered so far, not by `--max-parallel-listings`, and the requests in flight could reach the
+   permit-holding discovery requests (up to the configured width) plus every leaf scan running
+   beside them. The release note for 1.1.0 describes the fix.
 2. **In-flight cancellation** (s3ls-rs 1.4.3, s7cmd 1.11.0): `fetch_page_unless_cancelled` is new;
    at v1.0.3 a page request was awaited to completion, including all SDK retries, before the token
    was checked again.
-3. **SIGINT exit 130** (s3ls-rs 1.3.0, ported into s7cmd 1.8.0 `ls_bin`). At s7cmd v1.5.0 an
-   interrupted `ls` fell through to the success/cancelled mapping and exited 0.
-4. **`--rate-limit-api` exact rate** (s3ls-rs 1.1.0): previously floored to a multiple of 10.
+3. **SIGINT exit 130** (s3ls-rs 1.3.0, ported into s7cmd 1.8.0 `ls_bin`). At s7cmd v1.5.0 there
+   was no SIGINT override: an interrupted `ls` exited through the ordinary mapping — 0 when the
+   pipeline returned success or the engine's `Cancelled` error, otherwise the error's own code.
+4. **`--rate-limit-api` exact rate** (s3ls-rs 1.1.0): the refill was `floor(rate / 10)` tokens per
+   interval (one at rate 10); it is now scheduled to admit exactly the configured rate. This gates
+   page fetches; SDK retries within a fetch are separate.
 5. **`chrono` → `time`** (s3ls-rs 1.4.0): output format unchanged by construction
    [SRC src/types/datetime.rs:1-5 @ b745ccf]; `--filter-mtime-*` now accept only strict RFC 3339
-   [SRC src/types/datetime.rs:19-29 @ b745ccf]; an out-of-range `LastModified` is now dropped with a
-   warning where v1.0.3 dropped it silently.
+   [SRC src/types/datetime.rs:19-29 @ b745ccf]. Timestamps now have three cases. A missing
+   `LastModified` drops the entry silently at both versions. A value outside chrono's own range,
+   roughly ±262,000 years, was dropped silently at v1.0.3 [SRC src/storage/s3/mod.rs:878,990-995 @ bf42067]
+   and is dropped with a warning at v1.4.3. A value inside chrono's range but outside years −9999 to
+   9999 was kept at v1.0.3 and is now dropped with a warning. `RestoreExpiryDate` and a bucket's
+   `CreationDate` follow the same ranges, now omitted with a warning rather than dropped or omitted
+   silently.
 6. **Target validation** (s3ls-rs 1.2.0 and 1.4.1): `TARGET` is no longer read from the
    environment, and `s3://bucket?x` / `s3://bucket#x` are argument errors
    [SRC src/config/args/mod.rs:36-56 @ b745ccf].
@@ -601,7 +632,8 @@ The one change read on the list path is the SDK **behavior version**, because s3
 - `aws-smithy-runtime-api` 1.12.3, `src/client/behavior_version.rs:39-41`: `latest()` returns
   `v2026_01_12` — "enables retries by default for AWS SDK clients … sets a 3.1 second connect
   timeout for all clients".
-- `aws-smithy-runtime-api` 1.22.1, `src/client/behavior_version.rs:41-43`: `latest()` returns
+- `aws-smithy-runtime-api` 1.22.1, `src/client/behavior_version.rs:41-77` (the function and the
+  doc comments of the two versions it adds): `latest()` returns
   `v2026_11_17`, which adds a default read timeout bounding dispatch to response headers — "5
   minutes generally … and no timeout at all for services where any bound would break normal
   usage … so S3 applies none" — on top of `v2026_11_10`, which "updates retry behavior per the
@@ -614,16 +646,23 @@ The one change read on the list path is the SDK **behavior version**, because s3
   `v2026_11_10` or later.
 - `aws-smithy-types` 1.9.5, `src/retry.rs:584-592`: a `RetryConfig` whose `retry_spec` (or `reconnect_mode`) is unset
   takes it from a lower configuration layer. s3ls-rs's own `RetryConfig::standard()` leaves it
-  unset, so the v1.11.0 client plausibly runs the Retry Behavior 2.1 spec under s3ls-rs's explicit
-  10 attempts and 100 ms initial backoff. The layer order that would make that certain was not
-  traced.
+  unset (`RetryConfig::standard()`, `src/retry.rs:432-442`), so the v1.11.0 client plausibly runs the
+  Retry Behavior 2.1 spec under s3ls-rs's explicit 10 attempts and 100 ms initial backoff. The layer
+  order that would make that certain was not traced.
+- `aws-smithy-runtime` 1.16.4, `src/client/retries/strategy/standard.rs:137-145`: when a retry spec
+  is present, the backoff base for a **non-throttling** retryable error is the spec's own
+  non-throttling initial backoff, and the configured `initial_backoff` applies only to throttling
+  errors. So if the spec is inherited as above, s3ls-rs's `--initial-backoff-milliseconds 100`
+  governs throttling retries only at v1.11.0, and other retryable errors back off from the spec's
+  base (50 ms per the behavior-version note) — a difference from v1.5.0 that no flag in argv shows.
 
 Consequences, all from source and none observed: the connect-timeout default the adapter's
-`--connect-timeout-milliseconds 15000` works around is the same 3.1 s at both subjects; S3 list
+`--connect-timeout-milliseconds 15000` replaces is the same 3.1 s at both subjects; S3 list
 requests get no new read timeout; the retry behaviour under errors and throttling probably differs
-(backoff base, token-bucket costs, reconnect on 5xx), which bears on any comparison of error-path
-behaviour between the v1.5.0 rows and a v1.11.0 re-run. Not read: the rest of the SDK and HTTP
-stack changes in the table — connection pooling, HTTP/2 use, TLS, signing, response parsing.
+(non-throttling backoff base, token-bucket costs, no connection poisoning on 5xx), which bears on any comparison of error-path
+behaviour between the v1.5.0 rows and a v1.11.0 re-run. Not traced: the effective layer composition of the retry
+configuration, the retry classification of specific errors, and the rest of the SDK and HTTP stack
+changes in the table — connection pooling and reuse, HTTP/2 use, TLS, signing, response parsing.
 
 ## Image identity, observed directly
 
@@ -653,16 +692,42 @@ order date, size, storage class, ETag, [version id], key; the aligned layout's f
 14-character columns; NDJSON `Key`/`Prefix`/`Size`/`ETag`/`LastModified`/`StorageClass`; and `-1`
 lines. None of those formatters changed between the subjects (the comparison above), and
 `W_DATE = 25`, `W_SIZE = 14` are unchanged [SRC src/display/aligned.rs:12,15 @ b745ccf]. No
-adapter flag or query had rotted; only two docstrings were corrected (what the concurrency ceiling
-bounds, and the `chrono` reference for the timestamp spelling).
+adapter flag or query had rotted with the version move. Independent review then found defects the
+adapter had carried since before the retarget, fixed here:
+
+- The command adapter compiled `concurrency` and `parallel_depth` above 65,535 and
+  `aws_max_attempts` above 4,294,967,295 into argv, although s3ls-rs parses them as `u16`, `u16`
+  and `u32` [SRC src/config/args/mod.rs:518-524,545-547 @ b745ccf]; they are now refused before argv
+  is built.
+- The normalizer split TSV rows on tabs and took the last field as the key with no field-count
+  check, so a row one field short emitted its ETag as the key and a surplus TAB cut a key short;
+  the aligned parser skipped a short row silently. Counting and normalizing now share one framing
+  check (exact field count per mode, `PRE` and `DELETE` layouts, date and decimal size on object
+  rows, the aligned separators) and refuse a malformed row.
+- s7cmd writes a control character in a key as `\xNN` with lowercase hex
+  [SRC src/display/mod.rs:78-99 @ b745ccf], so a text-mode key holding that sequence is ambiguous
+  with the literal characters. The text modes now refuse such a key, as the swath adapter refuses
+  its own escapes; `recursive-json` carries it losslessly.
+
+The docstrings were also corrected: what the concurrency ceiling bounds, `--max-depth 1` as one
+pagination rather than one call, the `chrono` reference for the timestamp spelling, and the
+connect-timeout comment, which had reported failures no committed record holds.
 
 Every declared mode was then run once on the capsule image against
 `s3://noaa-normals-pds/normals-hourly/` and read back through the normalizer:
 [`../../receipts/observations-v1.11.0/adapter-modes/observation.md`](../../receipts/observations-v1.11.0/adapter-modes/observation.md).
-All eight recursive modes normalized to 2,549 rows and one key-set digest (`e71289eb3c4e0dc0…`,
-the same digest the Swath capsule's own observation records for this prefix), `max-depth` and
-`shallow-tsv` to the same six common prefixes, and `bucket-list` got the anonymous `307` and
-exit 1 it got at v1.5.0. An observation on one prefix, not a receipt and not a completeness check.
+The outcomes fall into three groups: the seven recursive listing modes (`recursive-tsv`,
+`recursive-tsv-nosort`, `recursive-aligned`, `recursive-json`, `recursive-one`,
+`recursive-one-nosort`, `all-versions`) normalized to 2,549 rows and one key-set digest
+(`e71289eb3c4e0dc0…`, the same digest the Swath capsule's own observation records for this
+prefix); `max-depth` and `shallow-tsv` normalized to the same six common prefixes; and
+`bucket-list` got the anonymous `307` and exit 1 it got at v1.5.0, with no rows. An observation on
+one prefix, not a receipt and not a completeness check, and no peak memory was recorded. After the
+normalizer gained its framing checks, the same modes were re-run on the same image and gave the
+same counts and key-set digests (see the observation's clarification). The prefix's keys are at
+most two `/` levels below the start prefix, so with the default fan-out depth of 2 the walk never
+reaches the leaf branch at depth 3: this observation exercises neither engine's leaf-permit
+handling and cannot qualify the fix (see [`../../docs/running.md`](../../docs/running.md#coverage-needed-to-qualify-the-leaf-permit-fix)).
 
 Not run: the full eleven-subject toolbox build, the benchmark worker, the replay endpoint path
 (`--target-endpoint-url`/`--target-force-path-style`), any signed listing, any scale or timing
@@ -712,8 +777,12 @@ Per-claim outcome (status and disposition after the retarget; "moved" = statemen
 | `sequential-path-loop` | supported | retained | moved: page fetch raced against cancellation at 1.4.3 |
 | `parallel-path-algorithm` | supported | retained → **corrected** | moved: leaf permit held at 1.4.3; released early at 1.0.3 (PR #33's correction, carried) |
 | `tunable-defaults` | supported | retained → **corrected** | moved: same numbers; refill facet no longer current |
-| `default-mode-buffers-all` | supported | retained → **corrected** | moved: `--no-sort` bounded by queue occupancy, not constant (both engines) |
-| `no-crash-resume` | supported | retained → **corrected** | moved: SIGINT exits 130 and abandons in-flight requests (0 at v1.5.0) |
+| `default-mode-buffers-all` | supported | retained → **corrected** | moved: three queues bound queued messages only; other buffers listed; total streaming memory unverified (both engines) |
+| `no-crash-resume` | supported | retained → **corrected** | moved: object-listing SIGINT exits 130 and abandons a pending request; phase-dependent output; v1.5.0 used its ordinary exit mapping; bucket listing has no handler |
+| `bucket-listing-mode-parameters` | supported | retained → **corrected** | moved: paginated `ListBuckets`, internal `MaxBuckets=1000` omitted for custom endpoints, prefix filter the only public control (both engines) |
+| `bucket-listing-internals-unread` | unverified | retained | moved: the request parameters are now read; credentialed listing and directory-bucket details remain open |
+| `sort-uses-rayon-past-threshold` | supported | retained | moved: rayon at or above the threshold (`>=`), not past it |
+| `max-depth-one-emits-pre-one-call` | confirmed | retained | moved: bound to the one recorded v1.5.0 root run; the mechanism is one pagination, not one call |
 | `rate-limit-floor-and-refill` | supported | retained → **contradicted** | moved: refill sustains the exact rate since 1.1.0 |
 | `dependency-inventory` | supported | retained | moved: `chrono` → `time`; SDK 1.137.0 → 1.163.0 |
 | the remaining mechanism and output claims | unchanged | unchanged | re-read at `b745ccf`, `b745ccf` anchors added beside `bf42067` |
@@ -761,6 +830,13 @@ registered ledger. Agreement and differences:
   code path also abandons the in-flight request (new in 1.4.3, after PR #33).
 - **Not carried:** the 1.8.5 research file, its separate research ledger, and its 1.8.5-specific
   README, mechanism and running text. They describe a subject this capsule never registered.
+- **Carried after review:** PR #33's version-independent fixture-coverage analysis — why the
+  one-slash replay canary, the prefix-scoped smoke and the `--max-depth 1` smoke cannot reach the
+  depth-3 leaf branch, why the full-root smoke can but records no width — and its requirements for
+  a fixture that could qualify the fix. Both are restored, re-anchored at both engines, in
+  [`../../docs/running.md`](../../docs/running.md#coverage-needed-to-qualify-the-leaf-permit-fix),
+  with the v1.11.0 `normals-hourly/` observation added to the list of records that cannot qualify
+  it. They were wrongly dropped in the first version of this record.
 - **Differences in emphasis, not in fact:** PR #33's "current" defaults and output-compatibility
   findings were source-only; here the defaults and flag surface are additionally observed in the
   v1.11.0 help capture, and the output path in the round-trip observation.
@@ -772,6 +848,9 @@ registered ledger. Agreement and differences:
   Whether holding the leaf permit makes s7cmd faster or slower on any fixture is open; so is
   whether the v1.5.0 rows actually ran wider than their configured width.
 - Nothing about correctness beyond one 2,549-key prefix's count and key-set agreement.
-- The AWS SDK's default timeouts and retry classification were not read; nor were the SDK changes
-  between 1.137.0 and 1.163.0.
+- Of the SDK and HTTP stack changes between the two lock files, only the behavior-version
+  defaults were read (above): the connect-timeout default, the read-timeout exemption for S3 and the
+  Retry Behavior 2.1 defaults. Not traced: how the configuration layers compose into the effective
+  retry policy under s3ls-rs's explicit settings, the retry classification of specific errors,
+  connection pooling and reuse, HTTP/2 use, TLS, signing, and response parsing.
 - Upstream's own performance and memory figures are upstream's runs, quoted as such.

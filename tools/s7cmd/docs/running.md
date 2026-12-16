@@ -48,21 +48,34 @@ stderr, which is where the `api_calls` count appears), `--target-region <region>
 <parallel_depth>` (default 2); `aws_max_attempts` renders `--aws-max-attempts` only when a plan
 sets it.
 
-The fixed connect timeout is harness headroom, not a tuning axis: two 2-vCPU, 64-wide runs lost
-their whole listing to a connect timeout of about 3.1 s, which no retry covered (recorded in the
-adapter's comment). 3.1 s is the AWS SDK's default connect timeout at both subjects' behavior
-versions, read from the SDK crate source
-([derivation](../research/v1.11.0/report.md#dependencies-on-the-request-path)).
+The 15,000 ms connect timeout is inherited study setup, carried unchanged into the v1.11.0
+retarget; it is not a demonstrated requirement of either version. No committed run record shows
+why it was added, so this page claims no cause. It replaces the AWS SDK's default of 3.1 s, which
+is the same at both subjects' behavior versions (read from the SDK crate source,
+[derivation](../research/v1.11.0/report.md#dependencies-on-the-request-path)). It is a
+non-default setting this subject gets and most others do not, so under the comparable-setup rule
+it must be disclosed wherever an s7cmd result appears and the same knob explored for the other
+tools, and a comparison that drops or keeps it must say so.
 
 What the concurrency number means depends on the engine (claim `parallel-path-algorithm`): at
-s3ls-rs 1.4.3 it bounds every list request in flight; at 1.0.3, the engine behind every v1.5.0
-record, it bounded discovery but not the leaf scans. A plan row's `concurrency` is what was asked
-for, not what was achieved.
+s3ls-rs 1.4.3 it is an upper bound on concurrent logical page fetches, leaf scans included; at
+1.0.3, the engine behind every v1.5.0 record, it gated discovery and the start of each leaf scan
+but not the leaf scans themselves. In neither case is it the achieved width. A plan row's
+`concurrency` is what was asked for, not what was achieved.
+
+The adapter refuses `concurrency` and `parallel_depth` above 65,535 and `aws_max_attempts` above
+4,294,967,295, the `u16` and `u32` ranges s3ls-rs parses.
 
 `all-versions` and `bucket-list` are refused against the replay endpoint, which serves only
 `ListObjectsV2`. [`../adapter/normalize.py`](../adapter/normalize.py) turns each listing mode's
 stdout into the five-field contract; the TSV and JSON modes carry key, size, ETag, mtime and
-storage class, the aligned mode key, size and mtime, and the `-1` modes the key alone.
+storage class, the aligned mode key, size and mtime, and the `-1` modes the key alone. Counting and
+normalizing share one framing check: each TSV row must have the mode's exact field count (five, six
+under `--all-versions`) and a valid `PRE`, `DELETE` or object layout; aligned rows must keep their
+fixed separators. A text-mode key that holds s7cmd's own control escape (`\x` and two lowercase hex
+digits for U+0000-U+001F or U+007F) is refused as ambiguous; `recursive-json` carries such a key
+losslessly. These checks were added on 2026-12-16; earlier attempts ran without them (see
+[the derivation](../research/v1.11.0/report.md#the-adapter-against-the-real-binary)).
 
 The Batch renderer gives every s7cmd subject a `nofile=1048576:1048576` container limit: harness
 headroom for the parallel walk's sockets, not a plan axis.
@@ -80,11 +93,56 @@ normalizer [OBS ../receipts/observations-v1.11.0/adapter-modes/observation.md]:
 | `shallow-tsv` | 0 | 6 | the same six; sequential listing |
 | `bucket-list` | 1 | — | anonymous `ListBuckets` answered 307, as at v1.5.0 |
 
-This is an observation: no attempt record, no verifier verdict, one prefix, and count plus
-cross-mode agreement cannot detect a substituted key, and it is not harness smoke: `tool.json`
-records smoke as not run and verification as not attempted for v1.11.0, and the v1.5.0 smoke
-history is in [Smoked modes](#smoked-modes). Nothing at scale, no signed run, no replay-endpoint run and no interruption
-has been made at v1.11.0.
+This is an observation: no attempt record, no verifier verdict, no peak memory, one prefix, and
+count plus cross-mode agreement cannot detect a substituted key. It is not harness smoke either:
+`tool.json` records smoke as not run and verification as not attempted for v1.11.0, and the v1.5.0
+smoke history is in [Smoked modes](#smoked-modes). The same modes re-run with the stricter
+normalizer gave the same counts and key sets. The prefix is too shallow to reach the leaf-scan
+branch, so it says nothing about the leaf-permit fix (next section). Nothing at scale, no signed
+run, no replay-endpoint run and no interruption has been made at v1.11.0.
+
+## Coverage needed to qualify the leaf-permit fix
+
+No record this study holds exercises the s3ls-rs 1.1.0 leaf-permit change in a way that could
+qualify it. Recursion depth starts at 0 at whatever prefix the run selects
+[SRC src/storage/s3/mod.rs:421-428 @ bf42067] [SRC src/storage/s3/mod.rs:459-466 @ b745ccf], and
+with the default fan-out depth of 2 the affected branch, `depth > 2`, first runs at depth 3
+[SRC src/storage/s3/mod.rs:580-586 @ bf42067] [SRC src/storage/s3/mod.rs:628-634 @ b745ccf]. So
+only keys with at least three more `/` levels below the selected prefix reach it.
+
+- **The replay canary** ([receipt](../../../receipts/replay-canary-current-20260826/README.md)) is
+  integration evidence, not coverage of this branch. Its
+  [generator](../../../benchmark/fixtures/replay-canary/generate.sql) defines 2,048 keys
+  `group-%02d/object-%06d.dat`: one slash per key, so the walk reaches depth 1 and the leaf branch
+  is unreachable at any allowed fan-out depth. Its s7cmd row ran at configured concurrency 64;
+  neither its exit nor its count tests the permit change.
+- **The v1.5.0 full-root smoke**
+  ([receipt](../receipts/smoke/recursive-tsv/full/receipt.md)) lists keys with up to three
+  slashes, so a root walk can reach depth-3 leaves; it records 204 logical page fetches and
+  count/uniqueness checks, not simultaneous request width, so it cannot qualify the change either.
+- **The prefix-scoped v1.5.0 smoke runs** start below the root and leave at most two relative
+  levels; the shallow runs do not recurse; and `--max-depth 1` stops at the content-depth gate
+  [SRC src/storage/s3/mod.rs:572-578 @ bf42067] [SRC src/storage/s3/mod.rs:612-618 @ b745ccf]
+  before depth 3. None reaches the branch.
+- **The v1.11.0 `normals-hourly/` observation** is the same case: its keys sit at most two levels
+  below the prefix.
+
+A fixture that could qualify the change must, decided and recorded before any run:
+
+- select a start prefix with **more than two further directory levels** beneath it, so the walk
+  reaches depth 3, and use recursive object listing, concurrency above 1, fan-out depth explicitly
+  2, and no `--max-depth`;
+- hold **more independent depth-3 leaves than the configured concurrency** (more than 64 when
+  testing 64), each spanning **several pages**, so leaf scans overlap long enough to matter;
+- run the old and new subjects under **matched setup** (machine, endpoint, latency treatment,
+  flags);
+- **instrument the requests actually in flight**, distinguishing retries, rather than reading
+  configured concurrency as achieved width; and
+- verify keys and metadata as a **separate outcome**, so a width difference is not mistaken for a
+  completeness one.
+
+This list comes from earlier source research on this subject (PR #33) and is a set of future
+requirements: no such fixture has been generated, built or run.
 
 ## Groundwork build (v1.5.0)
 
@@ -100,7 +158,7 @@ The image behind every groundwork receipt was built from **upstream's own `Docke
 
 - Multi-stage build: `rust:1-trixie` builder runs `cargo build --release` (fat LTO,
   `codegen-units=1`, `strip=symbols`) -> `debian:trixie-slim` runtime with `ca-certificates`;
-  non-root `s7cmd` user; `ENTRYPOINT ["/usr/local/bin/s7cmd"]` [SRC s7cmd Dockerfile @ d589df7].
+  non-root `s7cmd` user; `ENTRYPOINT ["/usr/local/bin/s7cmd"]` [SRC Dockerfile:1-18 @ d589df7].
 - Build command (in the pinned checkout): `docker build -t s7cmd:groundwork-v1.5.0 .`
 - Built image digest (local, never pushed):
   `sha256:07091182512e74cde4bb897a97b1fc9a586757560c5008ae8c701d7fdb6974da`, arch **arm64**.
