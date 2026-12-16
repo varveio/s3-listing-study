@@ -104,8 +104,10 @@ Each shape has a **deadline** in milliseconds, declared in the plan. The
 server answers the request from Parquet, then holds the response until the
 deadline has elapsed. So:
 
-- the client sees every request of that shape take the same time, the
-  deadline, unless the server itself was slower;
+- the server aims for every request of that shape to take the deadline,
+  measured from when it starts the request's work; what the client sees also
+  includes queueing before that point and the write and transport after it,
+  which no meter here covers (see the grading section below);
 - a request the server could not serve within its deadline is an **overrun**,
   and overruns are counted per shape;
 - the deadline is a target total time, not a timeout and not a surcharge.
@@ -242,14 +244,25 @@ other.
   build too, and only the server's stderr line says which.
 
 On the Go server, each `/metrics` scrape also states what the server is
-serving; the harness refuses evidence whose scrapes contradict the case
-(serving mode, bucket, latency injection, request ceiling, response budget, one
-fixture and one process across the run, or index meters contradicting the
-index request), and such a run is never graded `TIMING_VALID`.
+serving. The harness checks every retained scrape (before, each interval
+sample, after) against the case: the schema, serving mode, bucket, latency
+injection, request ceiling, response budget and response cap, one fixture
+identity, and one process (each scrape's sample time minus its uptime must
+agree within a second, so a restart closer than that to the original start is
+not seen). It also requires the index meters to be present and unchanged in
+every scrape and to agree with the index request. Evidence that fails a check
+is refused and graded `INSUFFICIENT_EVIDENCE`. Of the meters the gate reads,
+only the per-shape overrun counter may be absent, because the server publishes
+it at its first event; every other one is published from startup, so a
+missing or duplicated one refuses the evidence. These checks cover what the
+scrapes state; they cannot see anything a scrape does not report.
 
-A claim that the treatment was delivered to the client needs two things that
-do not exist yet: evidence of admission headroom (the queue before the shape
-clock), and an independent client-side latency check. Until then
+A claim that the treatment was delivered to the client needs three things,
+none of which exists yet for the Go server: evidence of admission headroom
+(the queue before the shape clock), an independent client-side latency check,
+and the paired materially overprovisioned replay control that
+[`methodology.md`](methodology.md) requires before `capacity_status:
+calibrated`. Until then
 `TIMING_VALID` means the server kept its own work inside the deadline, not that
 the treatment was delivered; it never means the treatment matches S3. The
 thresholds are in [`methodology.md`](methodology.md).

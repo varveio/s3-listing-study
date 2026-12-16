@@ -235,14 +235,17 @@ of two layouts:
   spelling, so one dataset has one identity). The digest is the SHA-256 of the
   manifest's bytes; the manifest names every part's path, size and SHA-256.
   Staging fetches and checks the manifest first, then fetches only the parts it
-  names into `data/`, and checks each one against it. Only a listing's whole
-  first snapshot is accepted: a refreshed manifest
-  (`extensions.swath.initial_manifest_sha256` or `refreshed_ranges`) or a
-  sliced part (`first_row`/`file_rows`) serves rows other than its files'
-  whole contents and is refused, as are part paths outside
-  `data/<name>.parquet` and symlinks. Local identity and staging run one check
-  (`benchmark.seekparquet_check`). Companions (the s3-fast-list hints, the
-  s5cmd shards) sit beside `manifest.json`.
+  names into `data/`, and checks each one against it. As a restriction of this
+  harness, only a listing's whole first snapshot is accepted: a refreshed
+  manifest (`extensions.swath.initial_manifest_sha256` or `refreshed_ranges`,
+  in any letter case) or a sliced part (`first_row`/`file_rows`) is refused,
+  because such a layout can select rows other than every row of its files (a
+  sliced entry may also select them all). The Go replay store would open these
+  through SeekParquet's `OpenDataset`; it does not apply Swath's own
+  first-snapshot check. Part paths outside `data/<name>.parquet` and symlinks
+  (the root included) are refused too. Local identity and staging run one
+  check (`benchmark.seekparquet_check`). Companions (the s3-fast-list hints,
+  the s5cmd shards) sit beside `manifest.json`.
 
 An exact object needs `storage.objects.get`; expanding the bounded part set
 also needs `storage.objects.list` plus `storage.objects.get` for its matches.
