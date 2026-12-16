@@ -92,6 +92,13 @@ config default is unset and the handler resolves 3 per service
 `[SRC awscli/botocore/configprovider.py:144-145; awscli/botocore/args.py:482-496; awscli/botocore/retries/standard.py:39-43,47-55]`;
 at 2.36.1 the 3 was the config default itself.
 
+**Client setup.** At 2.44.1 an empty or whitespace-only CA-bundle value
+(`--ca-bundle`, `ca_bundle`, `AWS_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`) is refused
+with `InvalidConfigError` when the client is built
+`[SRC awscli/botocore/endpoint.py:436-461]`; at 2.36.1 it was passed through.
+The study's adapter sets none of these and the worker's subject environment
+carries none of them, so the study cannot hit it.
+
 **What changed inside those attempts between 2.36.1 and 2.44.1.** Upstream made
 its revised standard retry behaviour the default in 2.40.0; at 2.36.1 it sat
 behind an opt-in environment variable this study never set. Read from source at
@@ -166,11 +173,14 @@ of flags" is an extrapolation from source, not an exhaustive smoke result
   in-flight token was never captured, so nothing is available to resume from
   — this half of the claim rests on source, not a probe, because killing a
   process cannot demonstrate the absence of something to save.
-- **What was actually run**, and it round-trips clean: `--max-items 1000` on
+- **What was actually run**, on 2.36.1: `--max-items 1000` on
   `normals-hourly/` (2,549 keys) returned 1,000 keys plus an opaque
   `NextToken`; feeding it to `--starting-token` resumed and returned the
-  remaining 1,549 — union 2,549 distinct, 0 cross-leg duplicates, no gap
-  `[RUN receipts/smoke/_capability/resume-README.md]`. This is deliberate
+  remaining 1,549 — union 2,549 distinct, 0 cross-leg duplicates, equal to
+  the manifest's count for the prefix
+  `[RUN receipts/smoke/_capability/resume-README.md]`. That is count and
+  uniqueness, not a key-by-key comparison, so it cannot rule out a
+  substituted key. This is deliberate
   **chunked continuation** — leg 1 stopped itself with `--max-items`, nothing
   was killed. It is **not** the inherited tool page's "kill a run mid-flight
   and resume" crash test; that scenario was never exercised (claims
@@ -247,8 +257,8 @@ benchmark phase `[SRC formatter.py:65,76,141,197]`.
   both 2.36.1 and 2.44.1; releases 2.38.1 through 2.43.2 accepted a truncated
   page as complete, a regression upstream fixed in 2.43.3
   ([derivation](../research/2.44.1/report.md#delta-2--content-length-enforcement-changed-twice-net-unchanged)).
-  The local probe saw both pinned versions retry a truncated body three times
-  and exit 255 with no rows `[OBS receipts/observations-2.44.1/observation.md § 3]`.
+  The local probe saw both pinned versions make three attempts on a truncated
+  body (two retries) and exit 255 with no rows `[OBS receipts/observations-2.44.1/observation.md § 3]`.
 - **~12M-object mid-run failure (aws/aws-cli#1118).** A third-party report of
   a 1–2h run failing mid-way. Not reproduced here — scale/fault-injection
   scope; the claim stays `unverified`. Per this repo's evidence rule, a negative claim

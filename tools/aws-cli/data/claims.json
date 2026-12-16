@@ -361,11 +361,11 @@
     },
     {
       "id": "resume-primitive-round-trips",
-      "statement": "On aws-cli 2.36.1, the --max-items to NextToken to --starting-token resume primitive round-tripped cleanly, returning 1,000 plus 1,549 = 2,549 distinct keys with zero duplicates and no gap.",
+      "statement": "On aws-cli 2.36.1, the --max-items to NextToken to --starting-token resume primitive returned 1,000 keys and then 1,549 keys, 2,549 distinct with zero cross-leg duplicates, equal to the registered count for the prefix.",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "This is deliberate chunked continuation; no process was killed, so it is not a crash-resume test. The receipt is a 2.36.1 run and confirms nothing about 2.44.1, where the resume code (awscli/customizations/paginate.py) is byte-identical but was not re-run.",
+      "qualification": "This is deliberate chunked continuation; no process was killed, so it is not a crash-resume test. Count and uniqueness only: the record compares the union's size with the manifest's count, not key by key, so a substituted key would go undetected. The receipt is a 2.36.1 run and confirms nothing about 2.44.1, where the resume code (awscli/customizations/paginate.py) is byte-identical but was not re-run.",
       "legacy_origins": [
         "M6",
         "T4",
@@ -653,7 +653,7 @@
           "repository": "https://github.com/aws/aws-cli",
           "commit": "11e51128",
           "path": "awscli/customizations/globalargs.py",
-          "lines": "117"
+          "lines": "19,117-127"
         },
         {
           "kind": "source",
@@ -661,7 +661,15 @@
           "repository": "https://github.com/aws/aws-cli",
           "commit": "11e51128",
           "path": "awscli/data/cli.json",
-          "lines": "61"
+          "lines": "61-70"
+        },
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/aws/aws-cli",
+          "commit": "11e51128",
+          "path": "awscli/botocore/endpoint.py",
+          "lines": "38"
         },
         {
           "kind": "source",

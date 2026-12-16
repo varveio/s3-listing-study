@@ -79,7 +79,17 @@ they changed.
 - `awscli/customizations/s3/{s3handler,results,subscribers,transferconfig,utils}.py`
   and `awscli/s3transfer/crt.py`: transfer handlers, CRT transfer client and
   upload/download subscribers. Neither the `s3 ls` nor the `s3api list-*` path
-  reaches them; `awscrt` is therefore not on the listing path.
+  reaches them.
+- `awscrt` (0.35.0 → 0.38.1) is still reachable from a listing in one case:
+  SigV4a signing. `s3v4a` maps to `CrtS3SigV4AsymAuth`
+  [SRC awscli/botocore/auth.py:953,956 @ 11e5112]
+  [SRC awscli/botocore/auth.py:946,949 @ 12d962d], which signs through
+  `awscrt`; the S3 rule set selects it for multi-region access point ARNs.
+  Unsigned requests and ordinary SigV4 (`s3v4` → the pure-Python
+  `S3SigV4Auth`) do not touch `awscrt`, and the adapter lists plain bucket
+  names, anonymously by default. So the exclusion holds for the path this
+  study runs; the CRT signing delta between 0.35.0 and 0.38.1 was not audited
+  and is out of bounds for an MRAP listing.
 - The S3 service model: the `ListObjectsV2`, `ListObjects` and
   `ListObjectVersions` operations and every shape reachable from their inputs
   and outputs are identical except the `ObjectStorageClass` enum, which gains
@@ -115,6 +125,44 @@ in this record means unchanged in aws-cli's own code and its vendored botocore;
 the HTTP stack beneath them is unchanged by declaration (urllib3) or unaudited
 (CPython), and the paired adapter and fault-probe observations are the only
 check on it.
+
+**Client setup: CA-bundle validation (changed, not reachable by the study).**
+At `11e5112` the endpoint creator validates the TLS verification value: an
+empty or whitespace-only string from `--ca-bundle`, config `ca_bundle`,
+`AWS_CA_BUNDLE` or `REQUESTS_CA_BUNDLE` now raises `InvalidConfigError` when
+any client, the listing clients included, is built
+[SRC awscli/botocore/endpoint.py:436-461 @ 11e5112]; at `12d962d` the value
+was returned unchecked [SRC awscli/botocore/endpoint.py:436-447 @ 12d962d]
+(upstream PR #10497, first released in 2.36.6). The adapter emits no `--ca-bundle`, the
+capsule declares no functional environment, and the benchmark worker gives
+the subject a fixed environment (`PATH`, `HOME`, locale,
+`AWS_EC2_METADATA_DISABLED`, region and the credential pass-through; see
+`SUBJECT_ENV` and `subject_env` in `benchmark/src/benchmark/measure.py`) with
+none of these variables, so a study run cannot trigger it. It is a
+configuration-error path, not a listing behaviour.
+
+**File-by-file, vendored botocore request path** (`awscli/botocore/`,
+`12d962d` against `11e5112`):
+
+| File | State | Listing relevance |
+| --- | --- | --- |
+| `endpoint.py` | changed | CA-bundle validation (above); `DEFAULT_TIMEOUT`, `MAX_POOL_CONNECTIONS` and the send/retry loop unchanged |
+| `httpsession.py` | changed | Delta 2 |
+| `args.py` | identical | — |
+| `client.py` | changed | retry registration unchanged in effect; credential invalidation on `ExpiredToken` (signed runs only) |
+| `retries/standard.py` | changed | Delta 1 |
+| `retries/{adaptive,base,bucket,quota,special,throttling,__init__}.py` | identical | — |
+| `retryhandler.py`, `data/_retry.json` | absent at both | v2 has no legacy retry mode |
+| `auth.py` | changed | Bearer auth now requires HTTPS; the `s3v4`/`s3v4a` mapping is unchanged |
+| `crt/auth.py` | identical | — |
+| `signers.py` | changed | records the signing access key in the request context (signed runs only); CloudFront signer additions |
+| `awsrequest.py` | changed | `response_class` reset on every request; matters only for `Expect: 100-continue` uploads |
+| `regions.py` | identical | — |
+| `endpoint_provider.py` | changed | rule sets accept a `serviceId` field |
+| `data/s3/2006-03-01/endpoint-rule-set-1.json` | identical | — |
+| `data/endpoints.json`, `data/partitions.json` | changed | new regions and partitions |
+| `session.py`, `hooks.py`, `handlers.py`, `response.py`, `parsers.py`, `paginate.py` | identical | — |
+| `config.py`, `configprovider.py`, `serialize.py`, `utils.py`, `useragent.py`, `compat.py` | changed | read above; only the `configprovider.py` retry defaults touch listing behaviour |
 
 **Changed on the listing path** — two areas, below. They are small,
 self-contained, and reviewable as a diff, so a full blind re-derivation of the
@@ -206,7 +254,7 @@ through 2.43.2, is outside both pins, so this does not change any claim about
 2.36.1 or 2.44.1; it matters to anyone running a version inside that window.
 **Observed** `[OBS retry-probe]`: a local stand-in that sends a 200 with a
 `Content-Length` 200 bytes past the body and then closes made both versions
-retry three times and exit 255 with `ConnectionClosedError` from
+make three attempts (two retries) and exit 255 with `ConnectionClosedError` from
 `IncompleteRead`, printing no rows.
 
 ## Timeouts and connection pool: unchanged
@@ -227,8 +275,8 @@ text|json|yaml-stream`, `--no-sign-request`, `--endpoint-url`, `--recursive`)
 exists at 2.44.1, so the adapter needed no change. All nine adapter modes ran
 on both images over `s3://noaa-normals-pds/normals-hourly/` and normalised to
 identical digests; raw output was byte-identical in eight modes and differed in
-`s3api-v2-yamlstream` only in the server-issued continuation tokens
-(`[OBS adapter-modes]`).
+`s3api-v2-yamlstream` only in the server-issued continuation tokens, as the
+line-by-line comparison kept beside the hashes shows (`[OBS adapter-modes]`).
 
 ## What this bound does not do
 
