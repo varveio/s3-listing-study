@@ -78,6 +78,14 @@ bucket.
 | [`s3-fast-list`](s3-fast-list/) | Splits the keyspace at user-supplied cut-points (`-k` hints); serial without them; holds every key in memory until one Parquet write at the end | Completed 66.4M, count matched, in 333.8 s on cut-points the harness generated, with 11,347,320 KiB peak RSS. One other attempt was killed at 8 GiB; one failed at 16 GiB with exit 0. |
 | [`s5cmd`](s5cmd/) `run` | Fans per-prefix `ls` jobs through its worker pool from a shard list | Completed 66.4M, count matched, in 352.2 s, on shard lists the harness supplied. Not carried further. |
 
+### Research candidates
+
+These tools have source research and an onboarding checklist but no runnable capsule, no run records and no rows in any release.
+
+| candidate | pinned source | what it is | entry |
+| --- | --- | --- | --- |
+| disky | `Open-Athena/disky` branch `cloud` @ `1e0b516a5` (no release) | `disk-tree bulk-list -a`: adaptive range splitting with a `HeadObject` per range start; Parquet output | [`disky/`](disky/) |
+
 ### Not run, kept for context
 
 These are not single-bucket listers and do not enter the runs. They are here
