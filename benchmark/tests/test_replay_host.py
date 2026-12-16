@@ -1,15 +1,17 @@
-"""The worker's host observations: parsers on real kernel text, the server
-cgroup lookup on the two layouts a worker meets, and a summary that stays
-evidence -- absent on older attempts and never a refusal."""
+"""The worker's optional host evidence: parsers on real kernel text, the server
+cgroup lookup on the layouts a worker meets, a summary that claims no more than
+it read, and a collector that cannot reach the grading path."""
 
 from __future__ import annotations
 
-import copy
+import json
+import threading
+import time
 from pathlib import Path
 
 import pytest
 
-from benchmark import replay, replay_runtime
+from benchmark import replay, replay_host
 
 # Captured from a Linux 7.0 GCP VM (/proc/pressure/io, /proc/diskstats).
 PRESSURE_IO = (
@@ -23,10 +25,11 @@ DISKSTATS = (
     " 259       1 nvme0n1p1 1343215 301879 44613000 845000 1869000 4650497 128860000 20831000"
     " 0 5390000 28260000 661602 0 1369079132 6588018 0 0\n"
 )
+LIMITS = replay_host.ServerLimits(cpus=frozenset({0, 1, 4, 5}), memory_bytes=4 << 30)
 
 
-def test_kernel_text_parses_into_the_recorded_counters() -> None:
-    pressure = replay_runtime.parse_pressure(PRESSURE_IO)
+def test_kernel_text_parses_into_the_recorded_counters_and_nonsense_is_refused() -> None:
+    pressure = replay_host.parse_pressure(PRESSURE_IO)
     assert pressure["some"] == {
         "avg10": 2.31,
         "avg60": 9.99,
@@ -34,32 +37,45 @@ def test_kernel_text_parses_into_the_recorded_counters() -> None:
         "total_us": 2511713176,
     }
     assert pressure["full"]["total_us"] == 1929631572
-    with pytest.raises(ValueError):
-        replay_runtime.parse_pressure("full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
+    for bad in (
+        "full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n",  # no 'some'
+        "some avg10=nan avg60=0.00 avg300=0.00 total=0\n",
+        "some avg10=inf avg60=0.00 avg300=0.00 total=0\n",
+        "some avg10=100.5 avg60=0.00 avg300=0.00 total=0\n",
+        "some avg10=0.00 avg60=0.00 avg300=0.00 total=-1\n",
+    ):
+        with pytest.raises(ValueError):
+            replay_host.parse_pressure(bad)
 
-    disks = replay_runtime.parse_diskstats(DISKSTATS, ("nvme0n1",))
+    disks = replay_host.parse_diskstats(DISKSTATS, ("nvme0n1",))
     # The whole disk only: its partition would count the same bytes twice.
     assert set(disks) == {"nvme0n1"}
+    assert disks["nvme0n1"]["device"] == "259:0"
     assert disks["nvme0n1"]["sectors_read"] == 44694896
     assert disks["nvme0n1"]["sectors_written"] == 128860828
-    assert disks["nvme0n1"]["weighted_io_ms"] == 28265038
 
-    assert replay_runtime.parse_cpulist("0-1,4-5\n") == {0, 1, 4, 5}
-    assert replay_runtime.parse_cpulist("3") == {3}
+    assert replay_host.parse_cpulist("0-1,4-5\n") == {0, 1, 4, 5}
 
 
-def _cgroup(directory: Path, cpus: str, current: int, peak: int) -> None:
+def _cgroup(
+    directory: Path, cpus: str, *, memory_max: str = str(4 << 30), current: int = 300 << 20
+) -> Path:
     directory.mkdir(parents=True)
     (directory / "cpuset.cpus").write_text(cpus + "\n")
+    (directory / "cpuset.cpus.effective").write_text(cpus + "\n")
+    (directory / "memory.max").write_text(memory_max + "\n")
+    (directory / "memory.swap.max").write_text("0\n")
     (directory / "memory.current").write_text(f"{current}\n")
-    (directory / "memory.peak").write_text(f"{peak}\n")
+    (directory / "memory.peak").write_text(f"{3 * current}\n")
+    (directory / "memory.events").write_text("low 0\nhigh 0\nmax 3\noom 1\noom_kill 1\n")
     (directory / "memory.stat").write_text(f"anon {current // 2}\nfile {current // 2}\n")
+    return directory
 
 
-def _proc(root: Path, membership: str) -> Path:
+def _proc(root: Path) -> Path:
     proc = root / "proc"
     (proc / "self").mkdir(parents=True)
-    (proc / "self" / "cgroup").write_text(f"0::{membership}\n")
+    (proc / "self" / "cgroup").write_text("0::/\n")
     (proc / "pressure").mkdir()
     (proc / "pressure" / "io").write_text(PRESSURE_IO)
     (proc / "diskstats").write_text(DISKSTATS)
@@ -67,31 +83,38 @@ def _proc(root: Path, membership: str) -> Path:
     return proc
 
 
-def test_the_server_cgroup_is_found_by_its_cpuset_through_the_host_mount(
+def _layout(tmp_path: Path) -> tuple[Path, Path, Path]:
+    """The replay subject's layout: its own private namespace, the host tree mounted beside."""
+    mount = tmp_path / "host-cgroup"
+    server = _cgroup(mount / "system.slice" / ("docker-" + "a" * 64 + ".scope"), "0-1,4-5")
+    subject = _cgroup(mount / "system.slice" / ("docker-" + "b" * 64 + ".scope"), "2,6")
+    # The subject's own /sys/fs/cgroup is the same cgroup under another name.
+    own = tmp_path / "own-cgroup"
+    own.symlink_to(subject)
+    return mount, server, own
+
+
+def test_the_server_cgroup_is_matched_corroborated_and_still_called_unverified(
     tmp_path: Path,
 ) -> None:
-    """The replay subject's layout: its own cgroup namespace is private, and the
-    host tree is mounted beside it; the server is the one container there
-    holding exactly its cpuset."""
-    mount = tmp_path / "host-cgroup"
-    own = tmp_path / "cgroup"
-    server = mount / "system.slice" / "docker-aaaa.scope"
-    _cgroup(server, "0-1,4-5", current=300 << 20, peak=900 << 20)
-    (server / "memory.events").write_text("low 0\nhigh 0\nmax 3\noom 1\noom_kill 1\n")
-    _cgroup(mount / "system.slice" / "docker-bbbb.scope", "2,6", current=1, peak=1)
-    _cgroup(own, "2,6", current=100 << 20, peak=200 << 20)
-    probe = replay_runtime.HostProbe.start(
-        {0, 1, 4, 5},
-        proc_root=_proc(tmp_path, "/"),
+    mount, server, own = _layout(tmp_path)
+    probe = replay_host.HostProbe.start(
+        LIMITS,
+        proc_root=_proc(tmp_path),
         sys_block=tmp_path / "block",
         cgroup_roots=(mount, own),
         own_cgroup=own,
     )
-    assert probe.server_cgroup == {
-        "state": "found",
-        "cgroup_root": str(mount),
-        "path": str(server),
-    }
+    lookup = probe.server_cgroup
+    assert lookup["state"] == "unverified"
+    assert lookup["path"] == str(server)
+    assert lookup["corroborated"] == [
+        "leaf cgroup",
+        "cpuset.cpus",
+        "cpuset_cpus_effective",
+        "memory_max",
+        "memory_swap_max_zero",
+    ]
     observation = probe.observe()
     assert observation["server_memory"] == {
         "current_bytes": 300 << 20,
@@ -100,40 +123,61 @@ def test_the_server_cgroup_is_found_by_its_cpuset_through_the_host_mount(
         "oom_kill": 1,
     }
     # The subject's own figures still come from its own cgroup.
-    assert observation["subject_anon_bytes"] == 50 << 20
+    assert observation["subject_anon_bytes"] == 150 << 20
 
-    _cgroup(mount / "system.slice" / "docker-cccc.scope", "0-1,4-5", current=1, peak=1)
-    lookup = replay_runtime.find_server_cgroup({0, 1, 4, 5}, cgroup_roots=(mount, own))
-    assert lookup["state"] == "ambiguous"
-    assert lookup["paths"] == sorted(
-        str(mount / "system.slice" / name) for name in ("docker-aaaa.scope", "docker-cccc.scope")
+
+@pytest.mark.parametrize(
+    "variant", ["no-server", "parent", "subject-alias", "ambiguous", "unreadable", "limits"]
+)
+def test_a_cpuset_alone_never_names_the_server(tmp_path: Path, variant: str) -> None:
+    mount, server, own = _layout(tmp_path)
+    expected = "not_visible"
+    if variant == "no-server":
+        # An unrelated container on the cpuset but not the server's limits.
+        (server / "memory.max").write_text("max\n")
+    elif variant == "parent":
+        # A slice holding the cpuset is a parent, never a container.
+        for name in [p.name for p in server.iterdir()]:
+            (server / name).unlink()
+        server.rmdir()
+        _cgroup(mount / "machine.slice", "0-1,4-5")
+        _cgroup(mount / "machine.slice" / "child.scope", "0")
+    elif variant == "subject-alias":
+        # The subject's own cgroup, found under the mount by its alias, on the
+        # server's cpuset: excluded by inode, not by path.
+        for name in [p.name for p in server.iterdir()]:
+            (server / name).unlink()
+        server.rmdir()
+        own.resolve().joinpath("cpuset.cpus").write_text("0-1,4-5\n")
+    elif variant == "ambiguous":
+        _cgroup(mount / "system.slice" / "docker-c.scope", "0-1,4-5")
+        expected = "ambiguous"
+    elif variant == "unreadable":
+        _cgroup(mount / "system.slice" / "docker-d.scope", "7")
+        # A candidate that cannot be read could be the server: no match is proved.
+        (mount / "system.slice" / "docker-d.scope" / "cpuset.cpus").chmod(0)
+        expected = "incomplete"
+    elif variant == "limits":
+        (server / "memory.swap.max").write_text("max\n")
+    lookup = replay_host.find_server_cgroup(
+        LIMITS, cgroup_roots=(mount, own), own_cgroup=own, proc_root=_proc(tmp_path)
     )
+    assert lookup["state"] == expected, lookup
 
 
 def test_without_the_host_mount_the_server_is_not_visible(tmp_path: Path) -> None:
-    """An attempt rendered without the mount (every one before it): the worker
-    sees only its own container, `/sys/fs/cgroup` (as result.json records), and
-    says why it read no server figure."""
-    own = tmp_path / "cgroup"
-    _cgroup(own, "2,6", current=100 << 20, peak=200 << 20)
-    probe = replay_runtime.HostProbe.start(
-        {0, 1, 4, 5},
-        proc_root=_proc(tmp_path, "/"),
-        sys_block=tmp_path / "block",
+    """Every attempt rendered without the opt-in mount: the worker sees only its
+    own container, `/sys/fs/cgroup` (as result.json records), and says why."""
+    own = _cgroup(tmp_path / "own-cgroup", "2,6")
+    lookup = replay_host.find_server_cgroup(
+        LIMITS,
         cgroup_roots=(tmp_path / "host-cgroup", own),
         own_cgroup=own,
+        proc_root=_proc(tmp_path),
     )
-    assert probe.server_cgroup["state"] == "not_visible"
-    reason = str(probe.server_cgroup["reason"])
+    assert lookup["state"] == "not_visible"
+    reason = str(lookup["reason"])
     assert "no host cgroup tree is mounted" in reason and "private" in reason
-    observation = probe.observe()
-    assert observation["server_memory"] is None
-    # No memory pressure file and no block devices here: noted, not raised.
-    assert observation["pressure"]["memory"] is None  # type: ignore[index]
-    assert observation["errors"] == [
-        f"memory pressure: [Errno 2] No such file or directory: "
-        f"'{tmp_path / 'proc' / 'pressure' / 'memory'}'"
-    ]
 
 
 def _observation(
@@ -144,6 +188,7 @@ def _observation(
     io_total: int,
     io_avg10: float,
     sectors: tuple[int, int],
+    device: str = "259:0",
 ) -> dict[str, object]:
     def pressure(total: int, avg10: float) -> dict[str, object]:
         line = {"avg10": avg10, "avg60": avg10 / 2, "avg300": 0.0, "total_us": total}
@@ -157,7 +202,9 @@ def _observation(
         if peak is None
         else {"current_bytes": peak, "peak_bytes": peak, "oom": 0, "oom_kill": peak // 400},
         "pressure": {"io": pressure(io_total, io_avg10), "memory": None},
-        "disks": {"nvme0n1": {"sectors_read": sectors[0], "sectors_written": sectors[1]}},
+        "disks": {
+            "nvme0n1": {"device": device, "sectors_read": sectors[0], "sectors_written": sectors[1]}
+        },
         "errors": [],
     }
 
@@ -174,6 +221,14 @@ def _host_evidence() -> dict[str, object]:
         io_avg10=40.0,
         sectors=(10, 20),
     )
+    negative = _observation(
+        peak=750,
+        available_kb=15_900_000,
+        anon=8 << 30,
+        io_total=6_000,
+        io_avg10=1.0,
+        sectors=(20, 30),
+    )
     end = _observation(
         peak=800,
         available_kb=13_000_000,
@@ -183,100 +238,110 @@ def _host_evidence() -> dict[str, object]:
         sectors=(2_048, 4_096),
     )
     return {
-        "errors": [],
-        "resource_samples": [{"server_cpuset_utilization": 0.5, "host": middle}],
         "host": {
-            "server_cgroup": {"state": "found", "path": "/run/s3ls-host-cgroup/x.scope"},
+            "server_cgroup": {
+                "state": "unverified",
+                "cgroup_root": "/run/s3ls-host-cgroup",
+                "path": "/run/s3ls-host-cgroup/system.slice/docker-" + "a" * 64 + ".scope",
+            },
             "start": start,
+            "samples": [middle, negative],
             "end": end,
-        },
+        }
     }
 
 
-def test_the_summary_reads_peaks_pressure_and_traffic_from_the_observations() -> None:
+def test_the_summary_claims_only_what_the_observations_read() -> None:
     summary = replay.host_resource_summary(_host_evidence())
     assert summary is not None
     assert summary["server_memory"] == {
-        "cgroup": "found",
-        "source": "/run/s3ls-host-cgroup/x.scope",
-        "oom_kills": 2,
+        "cgroup": "unverified",
+        # Relative to the mount, container id cut to twelve characters.
+        "source": "system.slice/docker-" + "a" * 12 + ".scope",
         "peak_bytes": 800,
+        "peak_coverage": "complete",
         "max_current_bytes": 800,
+        "oom_kills": 2,
     }
-    # Host in use less the subject's anon, at its largest (the middle sample):
-    # (16.0M - 11.0M) kB - 1 GiB, larger than the start's 2.0M kB with no subject.
-    assert summary["memory_outside_subject_max_bytes"] == 5_000_000 * 1024 - (1 << 30)
+    # The residual's largest valid value; the observation where it would be
+    # negative is dropped, not clamped.
+    assert summary["host_residual_estimate_max_bytes"] == 5_000_000 * 1024 - (1 << 30)
     io = summary["pressure"]["io"]  # type: ignore[index]
-    assert io["some_avg10_max"] == 40.0 and io["some_avg60_max"] == 20.0
-    assert io["some_stall_us"] == 8_000
-    assert summary["pressure"]["memory"]["some_avg10_max"] is None  # type: ignore[index]
+    assert io["some_avg10_max"] == 40.0 and io["some_stall_us"] == 8_000
     assert summary["disks"] == {
-        "nvme0n1": {"read_bytes": 2_048 * 512, "written_bytes": 4_096 * 512}
+        "nvme0n1": {"device": "259:0", "read_bytes": 2_048 * 512, "written_bytes": 4_096 * 512}
     }
 
-    fell = _host_evidence()
-    fell["host"]["end"]["disks"]["nvme0n1"]["sectors_read"] = 0  # type: ignore[index]
-    fell["host"]["start"]["disks"]["nvme0n1"]["sectors_read"] = 5  # type: ignore[index]
-    summary = replay.host_resource_summary(fell)
+
+def test_a_reset_counter_a_replaced_disk_or_a_lost_final_read_is_said_not_smoothed() -> None:
+    evidence = _host_evidence()
+    host = evidence["host"]
+    assert isinstance(host, dict)
+    host["samples"][1]["disks"]["nvme0n1"]["sectors_read"] = 0  # a reset in between
+    host["samples"][1]["pressure"]["io"]["some"]["total_us"] = 0
+    host["end"]["server_memory"] = None  # the final read failed
+    summary = replay.host_resource_summary(evidence)
     assert summary is not None
     assert summary["disks"]["nvme0n1"]["read_bytes"] is None  # type: ignore[index]
+    assert summary["pressure"]["io"]["some_stall_us"] is None  # type: ignore[index]
+    assert str(summary["server_memory"]["peak_coverage"]).startswith("incomplete")  # type: ignore[index]
+
+    replaced = _host_evidence()
+    replaced["host"]["end"]["disks"]["nvme0n1"]["device"] = "259:3"  # type: ignore[index]
+    summary = replay.host_resource_summary(replaced)
+    assert summary is not None
+    assert summary["disks"]["nvme0n1"]["written_bytes"] is None  # type: ignore[index]
 
 
-def test_host_evidence_is_optional_to_read_and_never_a_refusal() -> None:
-    """An attempt from before the worker took host observations has none, and
-    reads as it always did; a failed host reading on a new attempt refuses nothing."""
-    config = replay.parse_document(
-        {
-            "backend": {
-                "server_image_uri": "registry/replay@sha256:" + "a" * 64,
-                "fixture_sha256": "b" * 64,
-                "serving_mode": "sorted",
-                "latency_model": "none",
-            },
-            "allocation": {
-                "subject_vcpus": 2,
-                "replay_vcpus": 2,
-                "replay_memory_gb": 4,
-                "replay_parquet_connections": 4,
-                "replay_max_concurrent_requests": 32,
-                "replay_heap_percent": 75,
-                "replay_prefetch_max_windows": 96,
-                "replay_prefetch": False,
-            },
-            "capacity_status": "uncalibrated",
-        }
-    )
+class _Probe:
+    """A HostProbe stand-in whose observe can fail, stall or return nonsense."""
 
-    def counters(requests: int) -> dict[str, object]:
-        return {
-            "metrics": {
-                "meters": [
-                    {
-                        "name": replay.REQUEST_COUNTER,
-                        "type": "counter",
-                        "tags": {},
-                        "count": requests,
-                    },
-                    {"name": replay.ERROR_COUNTER, "type": "counter", "tags": {}, "count": 0},
-                ]
-            }
-        }
+    def __init__(self, behaviour: str, gate: threading.Event) -> None:
+        self.behaviour, self.gate, self.calls = behaviour, gate, 0
 
-    old = {
-        "readiness": {"state": "ready"},
-        "before": counters(0),
-        "samples": [],
-        "resource_samples": [],
-        "after": counters(10),
-        "errors": [],
-    }
-    assert replay.host_resource_summary(old) is None
-    assert replay.evidence_errors(config, old, purpose="diagnostic") == ()
+    def describe(self) -> dict[str, object]:
+        return {"version": 1, "server_cgroup": {"state": "not_visible"}, "disk_devices": []}
 
-    new = copy.deepcopy(old)
-    host = _host_evidence()["host"]
-    host["end"] = {"errors": ["diskstats: unreadable"], "disks": None}  # type: ignore[index]
-    new["host"] = host
-    assert replay.evidence_errors(config, new, purpose="diagnostic") == ()
-    summary = replay.host_resource_summary(new)
-    assert summary is not None and summary["disks"] == {}
+    def observe(self) -> dict[str, object]:
+        self.calls += 1
+        if self.calls > 1 and self.behaviour == "raise":
+            raise PermissionError("injected")
+        if self.calls > 1 and self.behaviour == "stall":
+            self.gate.wait(5)
+        value = float("nan") if self.behaviour == "nan" else 1.0
+        return {"pressure": {"io": {"some": {"avg10": value}}}, "errors": []}
+
+
+@pytest.mark.parametrize("behaviour", ["raise", "stall", "nan", "discovery"])
+def test_a_failing_or_stalled_host_reading_costs_only_its_own_record(
+    monkeypatch: pytest.MonkeyPatch, behaviour: str
+) -> None:
+    monkeypatch.setattr(replay_host, "HOST_SAMPLE_INTERVAL_S", 0.01)
+    gate = threading.Event()
+    probe = _Probe(behaviour, gate)
+
+    def factory(_limits: replay_host.ServerLimits) -> _Probe:
+        if behaviour == "discovery":
+            raise PermissionError("injected discovery failure")
+        return probe
+
+    collector = replay_host.HostCollector(lambda: LIMITS, probe_factory=factory).start()  # type: ignore[arg-type]
+    assert collector.wait_ready(1.0)
+    time.sleep(0.05)
+    started = time.monotonic()
+    record = collector.finish(0.2)
+    assert time.monotonic() - started < 1.0
+    # Whatever happened, the record is JSON a result.json can hold.
+    json.dumps(record, allow_nan=False)
+    if behaviour == "stall":
+        assert record["incomplete"]
+        held = json.dumps(record, sort_keys=True)
+        gate.set()
+        time.sleep(0.05)
+        # The late observation lands nowhere the published record can see.
+        assert json.dumps(record, sort_keys=True) == held
+    elif behaviour == "nan":
+        assert record["state"] == "discarded"
+    else:
+        errors = record["errors"]
+        assert isinstance(errors, list) and any("injected" in str(e) for e in errors)

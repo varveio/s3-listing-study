@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
 import re
@@ -989,11 +990,28 @@ def _maximum(values: Iterable[int | float | None]) -> int | float | None:
     return max(present) if present else None
 
 
-def _growth(first: int | None, last: int | None) -> int | None:
-    """A cumulative counter's change; ``None`` if either end is missing or it fell."""
-    if first is None or last is None or last < first:
+def _series_growth(values: Sequence[int | None]) -> int | None:
+    """A cumulative counter's change over a series of readings, first to last.
+
+    ``None`` unless both ends were read and no reading falls below the one
+    before it: a counter that went backwards was reset or replaced, and its
+    endpoints no longer measure the interval.
+    """
+    present = [value for value in values if value is not None]
+    if not values or values[0] is None or values[-1] is None:
         return None
-    return last - first
+    if any(later < earlier for earlier, later in itertools.pairwise(present)):
+        return None
+    return present[-1] - present[0]
+
+
+def _sanitized_cgroup(path: object, root: object) -> str | None:
+    """A cgroup path for a receipt: relative to the tree searched, container ids cut to 12."""
+    if not isinstance(path, str):
+        return None
+    if isinstance(root, str) and path.startswith(root):
+        path = path.removeprefix(root).lstrip("/")
+    return re.sub(r"[0-9a-f]{64}", lambda match: match.group(0)[:12], path)
 
 
 def host_resource_summary(evidence: object) -> dict[str, object] | None:
@@ -1003,19 +1021,26 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
     ``None`` for evidence with no ``host`` record -- every attempt from before
     the worker took one -- so an older attempt reads exactly as it did.
 
-    ``server_memory`` is the server container's own cgroup, when the worker could
-    see it (``source`` names the cgroup read, or why none was); ``peak_bytes`` is
-    its ``memory.peak`` (a true high-water mark), ``max_current_bytes`` the
-    largest ``memory.current`` among the ten-second samples, and ``oom_kills``
-    the change in its ``memory.events`` ``oom_kill`` count. When it is not
-    visible, ``memory_outside_subject_max_bytes`` is the fallback, always
-    recorded: at each observation, host memory in use
-    (``MemTotal - MemAvailable``) less the subject container's anonymous
-    memory: an upper bound on the server's anonymous memory that also holds the
-    VM's own processes and kernel, sampled, so a peak between samples is missed.
+    ``server_memory`` comes from the server container's cgroup when one was
+    matched (``cgroup`` is the match state, ``source`` the matched cgroup with
+    its container id shortened, or why none was). ``peak_bytes`` is the largest
+    ``memory.peak`` read: the cgroup's lifetime high-water charge, from fixture
+    load and warm-up on, including page cache and kernel memory charged to it --
+    not a minimum safe limit. ``peak_coverage`` says whether the last read
+    reached the end of the attempt. ``max_current_bytes`` is the largest
+    ten-second ``memory.current``; ``oom_kills`` the change in ``oom_kill``.
+
+    ``host_residual_estimate_max_bytes`` is a sampled host residual estimate,
+    not a bound on anything: host memory in use (``MemTotal - MemAvailable``)
+    less the subject container's anonymous memory, at its largest over the
+    observations that read all three. ``MemAvailable`` is the kernel's estimate
+    and counts reclaimable cache (the server's fixture pages among it) as
+    available, so the figure must not be used to size the server.
+
     Pressure maxima are the kernel's ``avg10``/``avg60`` stall percentages over
-    every observation; stall and disk byte totals are the cumulative counters'
-    change from the first observation to the last.
+    every observation; stall and disk totals are cumulative counters' change
+    from the first observation to the last, ``None`` if a counter fell or a
+    disk's ``major:minor`` changed in between.
     """
     if not isinstance(evidence, Mapping):
         return None
@@ -1023,86 +1048,100 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
     if not isinstance(host, Mapping):
         return None
     start, end = host.get("start"), host.get("end")
-    resources = evidence.get("resource_samples")
-    sampled = [
-        sample.get("host")
-        for sample in (resources if isinstance(resources, list) else [])
-        if isinstance(sample, Mapping)
+    samples = host.get("samples")
+    observations: list[Mapping[str, object]] = [
+        observation
+        for observation in (start, *(samples if isinstance(samples, list) else ()), end)
+        if isinstance(observation, Mapping)
     ]
-    observations = [
-        observation for observation in (start, *sampled, end) if isinstance(observation, Mapping)
-    ]
+    # The cumulative series run from the first observation to the last; an
+    # absent end is an absent end, never the last sample standing in for it.
+    series = [start, *(samples if isinstance(samples, list) else ()), end]
     lookup = host.get("server_cgroup")
-    outside: list[int | None] = []
+    residuals: list[int] = []
     for observation in observations:
         total = _host_int(observation, "mem_total_kb")
         available = _host_int(observation, "mem_available_kb")
         anon = _host_int(observation, "subject_anon_bytes")
-        outside.append(
-            None
-            if total is None or available is None or anon is None
-            else (total - available) * 1024 - anon
-        )
+        if total is None or available is None or anon is None or available > total:
+            continue
+        residual = (total - available) * 1024 - anon
+        if residual >= 0:
+            residuals.append(residual)
     pressure: dict[str, object] = {}
     for resource in ("io", "memory"):
         summary: dict[str, object] = {}
         for kind in ("some", "full"):
             for window in ("avg10", "avg60"):
-                summary[f"{kind}_{window}_max"] = _maximum(
+                averages = [
                     _host_float(observation, "pressure", resource, kind, window)
                     for observation in observations
+                ]
+                # A percentage past 100 is not a reading; drop it, never cap it.
+                summary[f"{kind}_{window}_max"] = _maximum(
+                    value for value in averages if value is not None and value <= 100
                 )
-            summary[f"{kind}_stall_us"] = _growth(
-                _host_int(start, "pressure", resource, kind, "total_us"),
-                _host_int(end, "pressure", resource, kind, "total_us"),
+            summary[f"{kind}_stall_us"] = _series_growth(
+                [_host_int(item, "pressure", resource, kind, "total_us") for item in series]
             )
         pressure[resource] = summary
     disks: dict[str, object] = {}
-    start_disks = start.get("disks") if isinstance(start, Mapping) else None
-    end_disks = end.get("disks") if isinstance(end, Mapping) else None
-    if isinstance(start_disks, Mapping) and isinstance(end_disks, Mapping):
-        for name in sorted(set(start_disks) & set(end_disks)):
-            moved: dict[str, int | None] = {}
+    start_disks = _host_value(start, ("disks",))
+    if isinstance(start_disks, Mapping):
+        for name in sorted(map(str, start_disks)):
+            devices = {_host_value(item, ("disks", name, "device")) for item in series}
+            moved: dict[str, object] = {"device": _host_value(start, ("disks", name, "device"))}
             for field, counter in (
                 ("read_bytes", "sectors_read"),
                 ("written_bytes", "sectors_written"),
             ):
-                sectors = _growth(
-                    _host_int(start_disks, name, counter), _host_int(end_disks, name, counter)
+                sectors = (
+                    _series_growth([_host_int(item, "disks", name, counter) for item in series])
+                    if len(devices) == 1
+                    else None
                 )
                 # /proc/diskstats counts 512-byte sectors whatever the device's own.
                 moved[field] = None if sectors is None else sectors * 512
-            disks[str(name)] = moved
+            disks[name] = moved
+    state = lookup.get("state") if isinstance(lookup, Mapping) else None
+    root = lookup.get("cgroup_root") if isinstance(lookup, Mapping) else None
+    if state == "unverified" and isinstance(lookup, Mapping):
+        source: object = _sanitized_cgroup(lookup.get("path"), root)
+    elif state == "ambiguous" and isinstance(lookup, Mapping):
+        paths = lookup.get("paths")
+        source = f"{len(paths) if isinstance(paths, list) else 'several'} candidate cgroups"
+    else:
+        source = lookup.get("reason") if isinstance(lookup, Mapping) else None
+    peaks = [_host_int(item, "server_memory", "peak_bytes") for item in series]
+    if state != "unverified" or not any(value is not None for value in peaks):
+        coverage = None
+    elif peaks[-1] is not None:
+        coverage = "complete"
+    else:
+        coverage = "incomplete: the final read failed or is missing; peak_bytes ends earlier"
     return {
         "observations": len(observations),
+        "incomplete": host.get("incomplete"),
         "server_memory": {
-            "cgroup": lookup.get("state") if isinstance(lookup, Mapping) else None,
-            # The cgroup read, or why none was: a reader needs to know which.
-            "source": (
-                (lookup.get("path") or lookup.get("reason") or lookup.get("paths"))
-                if isinstance(lookup, Mapping)
-                else None
-            ),
-            "oom_kills": _growth(
-                _host_int(start, "server_memory", "oom_kill"),
-                _host_int(end, "server_memory", "oom_kill"),
-            ),
-            "peak_bytes": _maximum(
-                _host_int(observation, "server_memory", "peak_bytes")
-                for observation in observations
-            ),
+            "cgroup": state,
+            "source": source,
+            "peak_bytes": _maximum(peaks),
+            "peak_coverage": coverage,
             "max_current_bytes": _maximum(
                 _host_int(observation, "server_memory", "current_bytes")
                 for observation in observations
             ),
+            "oom_kills": _series_growth(
+                [_host_int(item, "server_memory", "oom_kill") for item in series]
+            ),
         },
-        "memory_outside_subject_max_bytes": _maximum(outside),
+        "host_residual_estimate_max_bytes": max(residuals) if residuals else None,
         "pressure": pressure,
         "disks": disks,
         "provenance": (
-            "worker host observations in replay_evidence.host and each resource sample: "
-            "/proc/meminfo, /proc/pressure/{io,memory}, /proc/diskstats, the subject "
-            "container's cgroup memory.stat, and the server container's cgroup when visible"
+            "worker host observations in replay_evidence.host: /proc/meminfo, "
+            "/proc/pressure/{io,memory}, /proc/diskstats, the subject container's cgroup "
+            "memory.stat, and the matched server cgroup under the host cgroup mount"
         ),
     }
 

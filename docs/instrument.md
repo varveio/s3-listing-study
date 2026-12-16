@@ -52,33 +52,48 @@ no disk metric. A subject that writes a large output competes with the server
 more than one that writes text; the release discloses this as
 `shared-host-disk`.
 
-**Host evidence (from 2026-12, Go attempts).** Beside each ten-second CPU
-sample the worker now records what it can read about the shared VM: IO and
-memory pressure from `/proc/pressure/{io,memory}` (the kernel's `avg10`/`avg60`
-stall percentages and cumulative stall time), the boot disk's cumulative read,
-write and busy counters from `/proc/diskstats`, host `MemTotal` and
-`MemAvailable`, and the subject container's anonymous memory. It reads the same
-set once before the subject starts and once after it ends, and `result.json`
+**Host evidence (from 2026-12, Go attempts).** The worker also records what
+it can read about the shared VM, every ten seconds and once before and after
+the subject: IO and memory pressure from `/proc/pressure/{io,memory}` (the
+kernel's `avg10`/`avg60` stall percentages and cumulative stall time), the
+cumulative counters of each device-backed disk in `/proc/diskstats` with its
+`major:minor` (on the Batch VM, the one boot disk), host `MemTotal` and
+`MemAvailable`, and the subject container's anonymous memory. `result.json`
 and the receipt carry a summary: pressure maxima, stall time and bytes read and
-written over the attempt, and server memory. This is evidence, not a gate:
-it feeds no grade and no refusal, and an attempt recorded before it has none.
+written over the attempt (`null` where a counter fell or a disk changed
+identity in between), and server memory. This is evidence, not a gate. It runs
+on its own thread with its own record and errors, after and apart from
+everything the grade reads; a reading that fails, stalls or returns nonsense
+costs that record (marked `incomplete` or `discarded`), never the attempt's
+evidence, grade or refusals. An attempt recorded before it has none.
 
-Server memory needs one change to the subject container. The worker runs
-inside it, and its private cgroup namespace shows only that container, so
-replay attempts mount the host's cgroup tree into the subject read-only at
-`/run/s3ls-host-cgroup`. The subject's own `/sys/fs/cgroup`, its limits, argv
-and environment are unchanged, and the mount gives the tool under test no new
-capability beyond reading host cgroup counters. The worker finds the server
-container there by its cpuset and records its `memory.peak` (a true
-high-water mark), `memory.current` per sample and `memory.events` OOM counts,
-with the cgroup it read. Where the mount is absent (every attempt rendered
-before it) or the match is missing or ambiguous, the server's memory is
-`not_visible` with the reason, and what stands in for it is an upper bound
-sampled every ten seconds: host memory in use less the subject's anonymous
-memory. That bound also holds the VM's own processes and kernel and misses a
-peak between samples. Pressure and disk counters are host-wide, so they cannot
-say whether the server or the subject stalled or wrote, and nothing here is
-exported in a release row.
+**Server memory** needs the host's cgroup tree, which the worker cannot see:
+it runs inside the subject container, whose private cgroup namespace shows only
+that container. `campaign.py submit --replay-host-cgroup-mount` (off by
+default, until a Batch canary shows the bind is accepted) mounts the host's
+`/sys/fs/cgroup` into each replay subject, read-only, at
+`/run/s3ls-host-cgroup`. The subject's own `/sys/fs/cgroup`, limits, argv and
+environment are unchanged. The mount shows the tool under test the host's whole
+cgroup hierarchy and resource configuration, read-only: other containers' names
+and limits as well as counters, and no way to change any of them. The worker
+looks there for one leaf cgroup holding exactly the server's cpuset, excludes
+its own cgroup by inode, and checks the candidate's effective cpuset,
+`memory.max` and `memory.swap.max` against the rendered server limits. The
+server publishes no container id, so even a corroborated match is recorded as
+`unverified`, with what was checked; several are `ambiguous`, an unreadable
+candidate makes the search `incomplete`, and no mount or no match is
+`not_visible`, each with its reason. From a match it records `memory.current`
+every ten seconds, `memory.peak` and the `memory.events` OOM counts. The peak
+is the server cgroup's lifetime high-water charge, from fixture load and
+warm-up on, and includes page cache and kernel memory charged to it, so it is
+not a minimum safe memory limit; if the last read failed, the summary marks
+the peak's coverage `incomplete`. The summary also carries a sampled host
+residual estimate, host memory in use less the subject's anonymous memory. It
+is not a bound on anything (`MemAvailable` counts the server's reclaimable
+fixture cache as available, and its inputs are read at different instants) and
+must not be used to size the server. Pressure and disk counters are host-wide,
+so they cannot say whether the server or the subject stalled or wrote, and
+nothing here is exported in a release row.
 
 The server itself is pinned per attempt by image digest
 (`replay.server_image_digest` in each row). The current release used several

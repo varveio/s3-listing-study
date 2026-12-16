@@ -299,14 +299,15 @@ utilization is deliberately not called process CPU: host work scheduled on
 those CPUs is inside the observation. Missing or malformed replay evidence is
 a refusal, not a timing with an assumed healthy backend.
 
-Each resource sample also carries a `host` observation (memory, IO and memory
-pressure, boot-disk counters, and the server container's cgroup memory read
-through the read-only host cgroup mount when it is present), taken again before and after the subject in
-`replay_evidence.host` with a derived summary
-([`docs/instrument.md`](../../docs/instrument.md#what-the-server-shares-with-the-subject)).
-It is evidence, not acceptance: a host reading that fails is noted in that
-observation's own `errors`, never in `replay_evidence.errors`, and an attempt
-without a `host` record reads exactly as before.
+Beside them, `replay_evidence.host` holds optional host observations
+(memory, IO and memory pressure, disk counters, and the server container's
+cgroup memory when the opt-in host cgroup mount shows it), taken on their own
+thread every ten seconds and before and after the subject, with a derived
+summary ([`docs/instrument.md`](../../docs/instrument.md#what-the-server-shares-with-the-subject)).
+They are evidence, not acceptance: their failures go in the record's own
+`errors`, never `replay_evidence.errors`; the worker waits for them only for
+bounded times outside the subject clock; and an attempt without a `host`
+record reads exactly as before.
 
 When a replay fixture is staged from `fixture_uri`, `fixture_sha256` binds the
 sorted manifest of downloaded Parquet names, sizes, and content digests. The

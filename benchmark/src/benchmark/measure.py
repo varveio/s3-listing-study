@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import functools
 import gzip
 import hashlib
 import json
@@ -34,7 +35,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from benchmark import adapters, gcs, procs, replay, replay_runtime
+from benchmark import adapters, gcs, procs, replay, replay_host, replay_runtime
 from benchmark.contract import (
     AWS_CREDENTIAL_ENV_KEYS,
     AWS_CREDENTIAL_REQUIRED_ENV_KEYS,
@@ -1327,6 +1328,14 @@ def _replay_phase(
             lambda: None,
         )
 
+    # Optional host evidence, on its own thread and its own record. Discovery
+    # gets a bounded wait so it is done before timing starts; past the bound
+    # the attempt goes on and the record says what it lacks.
+    host = replay_host.HostCollector(
+        functools.partial(replay_host.server_limits, replay_config.allocation, box_vcpus)
+    ).start()
+    host.wait_ready(replay_host.HOST_DISCOVERY_TIMEOUT_S)
+
     sampler_stop = threading.Event()
     sampler_thread = threading.Thread(
         target=replay_runtime.sample_metrics,
@@ -1345,6 +1354,8 @@ def _replay_phase(
             errors.append({"phase": "sample", "error": "metrics sampler did not stop"})
         else:
             replay_evidence["after"] = replay_runtime.scrape_metrics(replay_evidence, "after")
+        # Last, after everything the grade reads; bounded, and never raises.
+        replay_evidence["host"] = host.finish(replay_host.HOST_FINISH_TIMEOUT_S)
 
     return None, finalize
 

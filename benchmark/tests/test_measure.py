@@ -6,9 +6,10 @@ import json
 import os
 import signal
 import sys
+import threading
 import tomllib
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import pytest
 
@@ -16,6 +17,8 @@ import benchmark.adapters as adapters
 import benchmark.gcs as gcs
 import benchmark.measure as measure
 import benchmark.procs as procs
+import benchmark.replay as replay
+import benchmark.replay_host as replay_host
 import benchmark.replay_runtime as replay_runtime
 import benchmark.verify as verify
 from benchmark.contract import CREDENTIAL_ENV_VAR, TOOLBOX_TOOLS, sha256_of
@@ -752,11 +755,10 @@ def test_replay_flags_are_paired_canonical_and_reach_the_capsule() -> None:
         measure.parse_replay_config(measure.REPLAY_ENDPOINT_URL, json.dumps(document))
 
 
-def test_replay_readiness_precedes_timer_and_metrics_persist(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def _fake_replay_worker(
+    monkeypatch: pytest.MonkeyPatch, events: list[str], compiled: list[dict[str, object]]
 ) -> None:
-    events: list[str] = []
-    compiled: list[dict[str, object]] = []
+    """A replay worker whose server, CPU counters and upload are stand-ins."""
 
     def compile_subject(*_args: object, **kwargs: object) -> tuple[tuple[str, ...], dict[str, str]]:
         compiled.append(kwargs)
@@ -839,6 +841,13 @@ def test_replay_readiness_precedes_timer_and_metrics_persist(
     monkeypatch.setattr(measure, "row_count_for", lambda *_args: (1, None))
     monkeypatch.setattr(gcs, "upload_file", lambda *_args, **_kwargs: None)
 
+
+def test_replay_readiness_precedes_timer_and_metrics_persist(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    events: list[str] = []
+    compiled: list[dict[str, object]] = []
+    _fake_replay_worker(monkeypatch, events, compiled)
     argv = basic_worker_argv(tmp_path, replay=True)
     argv[argv.index("--purpose") + 1] = "diagnostic"
     assert measure.main(argv) == 0
@@ -862,6 +871,80 @@ def test_replay_readiness_precedes_timer_and_metrics_persist(
     assert "native_inventory" in result["postprocessing_seconds"]
     assert "native_manifest" not in result["postprocessing_seconds"]
     assert verify.result_semantic_errors(result) == []
+
+
+class _NoHost:
+    """The worker with host collection removed: the baseline every fault is held to."""
+
+    def __init__(self, *_args: object, **_kwargs: object) -> None:
+        pass
+
+    def start(self) -> _NoHost:
+        return self
+
+    def wait_ready(self, _timeout: float) -> bool:
+        return True
+
+    def finish(self, _timeout: float) -> None:
+        return None
+
+
+@pytest.mark.parametrize("fault", ["discovery-raises", "observe-raises", "observe-stalls"])
+def test_host_collection_faults_leave_the_graded_evidence_as_without_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    """Optional host evidence cannot reach the grading path: an exception or a
+    stall in it leaves `errors`, the after scrape, the refusals and the grade
+    exactly as a worker with no host collection at all."""
+    _fake_replay_worker(monkeypatch, [], [])
+    monkeypatch.setattr(replay_host, "HOST_SAMPLE_INTERVAL_S", 0.005)
+    monkeypatch.setattr(replay_host, "HOST_DISCOVERY_TIMEOUT_S", 0.2)
+    monkeypatch.setattr(replay_host, "HOST_FINISH_TIMEOUT_S", 0.2)
+
+    def run(directory: Path) -> dict[str, Any]:
+        directory.mkdir()
+        argv = basic_worker_argv(directory, replay=True)
+        argv[argv.index("--purpose") + 1] = "diagnostic"
+        assert measure.main(argv) == 0
+        return dict(json.loads((directory / "attempt/result.json").read_text()))
+
+    with monkeypatch.context() as patched:
+        patched.setattr(replay_host, "HostCollector", _NoHost)
+        baseline = run(tmp_path / "baseline")["replay_evidence"]
+
+    gate = threading.Event()
+
+    def raises(*_args: object, **_kwargs: object) -> NoReturn:
+        raise PermissionError("injected")
+
+    def stalls(*_args: object, **_kwargs: object) -> dict[str, object]:
+        gate.wait(10)
+        return {}
+
+    if fault == "discovery-raises":
+        monkeypatch.setattr(replay_host, "find_server_cgroup", raises)
+    elif fault == "observe-raises":
+        monkeypatch.setattr(replay_host.HostProbe, "observe", raises)
+    else:
+        monkeypatch.setattr(replay_host.HostProbe, "observe", stalls)
+    try:
+        faulty = run(tmp_path / "faulty")["replay_evidence"]
+    finally:
+        gate.set()
+
+    config = replay.parse_document(replay_document())
+    assert faulty["errors"] == baseline["errors"] == []
+    assert faulty["after"] is not None and baseline["after"] is not None
+    assert faulty["resource_samples"] and baseline["resource_samples"]
+    assert set(faulty) - {"host"} == set(baseline) - {"host"}
+    for evidence in (faulty, baseline):
+        assert replay.replay_refusals(config, evidence, purpose="diagnostic") == ()
+    assert (
+        replay.replay_timing_assessment(config, faulty)["state"]
+        == replay.replay_timing_assessment(config, baseline)["state"]
+    )
+    host = faulty["host"]
+    assert host["errors"] or host["incomplete"]
 
 
 def test_missing_replay_metrics_publish_an_explicit_refusal(
@@ -1112,6 +1195,7 @@ INLINE_CAPSULE = '''\
 """A fixture capsule whose measurement runs a setup exec before the timed subject."""
 
 import sys
+import threading
 from pathlib import Path
 
 from benchmark.runtime.command_adapter import (
@@ -1232,6 +1316,7 @@ VALIDATE_ARTIFACT = {"split": _cut_points}
 ENV_NAMES = """\
 import os
 import sys
+import threading
 
 # Names only, never values: what an exec was handed is the claim under test, and
 # printing the credential itself would be the leak.
@@ -1241,6 +1326,7 @@ print(sorted(n for n in os.environ if n.startswith("AWS_")), file=sys.stderr)
 INLINE_SUBJECT = (
     """\
 import sys
+import threading
 from pathlib import Path
 
 # The subject lists under whatever the setup exec published, and publishes into
@@ -1254,6 +1340,7 @@ print(hints, end="")
 
 PRINTS_SUBJECT = """\
 import sys
+import threading
 from pathlib import Path
 
 # The nine subjects that only print: no output flag, diagnostics on stderr.
@@ -1263,6 +1350,7 @@ print("listed", file=sys.stderr)
 
 WRITES_SUBJECT = """\
 import sys
+import threading
 from pathlib import Path
 
 # The two subjects with an output flag: the capsule points it at the declared
@@ -1273,6 +1361,7 @@ print("wrote the listing")
 
 SYMLINKS_SUBJECT = """\
 import sys
+import threading
 from pathlib import Path
 
 # Writes its declared product like any other file-channel subject, then also
@@ -1287,6 +1376,7 @@ print("wrote the listing")
 INLINE_SPLIT = (
     """\
 import sys
+import threading
 import time
 from pathlib import Path
 
