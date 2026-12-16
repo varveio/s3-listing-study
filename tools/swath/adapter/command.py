@@ -104,8 +104,13 @@ MODES = {
 # the allocation it ran on (CPUs, cgroup memory limit, free disk):
 #   `--sort-buffer` (reorder budget: 1/16 of the lowest of physical memory,
 #   cgroup limit and GOMEMLIMIT, between 128 KiB and 1 GiB, 128 MiB if none is
-#   detected; claim `sort-buffer-default`), `--encoders` (Parquet encoders, or
-#   a .zst file's compression jobs: CPUs, bounded by memory and descriptors),
+#   detected; claim `sort-buffer-default`), `--encoders` (Parquet encoders:
+#   the encoder memory allowance over each encoder's need, bounded by the
+#   descriptor limit and GOMAXPROCS; a .zst file's compression jobs: the
+#   allowance over a job's working set, capped at GOMAXPROCS, no descriptor
+#   bound; a text file's rows are formatted by that many goroutines, a stream's
+#   by one — `internal/inventory/inventory.go:542-557`, `:605-621`,
+#   `:1078-1083` @4428c7ce),
 #   `--spill-budget` (spill cap: half the spill filesystem's free space after
 #   a reserve, for a local output; claim `spill-cap-default`). The run
 #   report's `invocation` and `diagnostics` record what each resolved to.
@@ -159,8 +164,10 @@ def build_env(request: CommandRequest) -> dict[str, str]:
     than leaving the stream's spill on the container's root filesystem (or on a
     tmpfs, where spilled rows would sit in RAM outside the subject's measured
     RSS). Swath removes its scratch directory when the attempt ends; a killed
-    attempt leaves it in the sink, where the worker publishes it as evidence.
-    A disclosed part of the invocation, not a tuning knob.
+    attempt leaves it in the sink, which the worker uploads only when the
+    attempt retains its products (otherwise only the run report leaves the
+    sink). A disclosed part of the invocation, not a tuning knob; note that
+    `result.json` records the argv, not this environment.
     """
     return {"TMPDIR": _sink(request)}
 

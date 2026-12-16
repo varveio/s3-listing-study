@@ -197,9 +197,9 @@ def test_native_parquet_count_and_normalize_are_file_backed(tmp_path: Path) -> N
     """The worker's dataset-sink path, driven through a real Parquet dataset adapter.
 
     Swath's ``list-dataset`` mode, on the sink its v0.6.0 binary actually wrote
-    (the capsule's preserved observation): the count reads the manifest and
-    footers, the normalization reads the parts, and both check the run report
-    beside the dataset.
+    (the capsule's preserved observation): the count and the normalization run
+    one pipeline over the manifest, the parts and the run report beside the
+    dataset.
     """
     observed = ROOT / "tools/swath/receipts/observations-v0.6.0/adapter-modes/list-dataset/native"
     native = tmp_path / "native"
@@ -1218,7 +1218,6 @@ VALIDATE_ARTIFACT = {"split": _cut_points}
 
 ENV_NAMES = """\
 import os
-import shutil
 import sys
 
 # Names only, never values: what an exec was handed is the claim under test, and

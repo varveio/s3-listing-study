@@ -15,7 +15,9 @@ that is historical port evidence, not a current test path.
 
 from __future__ import annotations
 
+import base64
 import functools
+import hashlib
 import io
 import json
 import shutil
@@ -25,6 +27,7 @@ import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -1534,9 +1537,8 @@ def test_swath_refuses_a_dataset_that_is_not_one_fresh_complete_listing(
     assert done.stdout == b""
     assert message in done.stderr
     adapter = load_adapter(REPO, "swath")
-    if case not in {"part-digest"}:  # the worker's count does not hash parts
-        with pytest.raises(Exception, match=r"\w"):
-            adapter.count_rows(b"", "list-dataset", native_root=str(native))
+    with pytest.raises(Exception, match=r"\w"):
+        adapter.count_rows(b"", "list-dataset", native_root=str(native))
 
 
 @pytest.mark.parametrize(
@@ -1599,9 +1601,9 @@ def _row(
 def test_swath_tsv_unescapes_keys_truncates_fractions_and_keeps_nulls() -> None:
     payload = (
         HEADER
+        + _row(b"\\\\N")
         + _row(b"a\\\\b")
         + _row(b"c\\x01d")
-        + _row(b"\\\\N")
         + _row(b"no-class", sc=b"\\N")
         + _row(b"no-time", mtime=b"\\N")
     )
@@ -1609,14 +1611,14 @@ def test_swath_tsv_unescapes_keys_truncates_fractions_and_keeps_nulls() -> None:
     assert done.returncode == 0, done.stderr
     records = list(read_records(io.BytesIO(done.stdout)))
     assert [record.key for record in records] == [
+        b"\\N",
         b"a\\b",
         b"c\x01d",
-        b"\\N",
         b"no-class",
         b"no-time",
     ]
-    assert records[0].mtime == "2026-03-16T14:41:50Z"
-    assert records[0].etag == "abc-2"
+    assert records[1].mtime == "2026-03-16T14:41:50Z"
+    assert records[1].etag == "abc-2"
     assert records[3].storage_class is None
     assert records[4].mtime is None
 
@@ -1652,3 +1654,306 @@ def test_swath_zst_refuses_a_stream_that_is_not_zstandard() -> None:
     done = run("swath", "list-tsv-zst", "", HEADER)
     assert done.returncode == 1
     assert b"not a Zstandard frame" in done.stderr
+
+
+# ── swath: counting and normalizing agree on every payload ───────────────────
+#
+# One property, one table. Every payload below — the observed products, each
+# class of damage to their bytes, each mutation of the run report and the
+# manifest — goes through BOTH the worker's ``count_rows`` (handed the sink, as
+# ``measure.py`` hands it) and ``normalize.py`` (handed the product the way the
+# verifier hands a published sink), and the two must accept or refuse together,
+# with the same row count when they accept. Content damage is applied with the
+# report's byte count corrected, so it is the content check, not the report,
+# that has to catch it.
+
+SWATH_TEXT_PRODUCTS = {"list-tsv": "listing.tsv", "list-tsv-zst": "listing.tsv.zst"}
+
+
+def _swath_plain(native: Path, mode: str) -> bytes:
+    import zstandard
+
+    raw = (native / SWATH_TEXT_PRODUCTS[mode]).read_bytes()
+    if mode == "list-tsv-zst":
+        return zstandard.ZstdDecompressor().decompress(raw)
+    return raw
+
+
+def _swath_store(native: Path, mode: str, plain: bytes, *, checksum: bool = True) -> None:
+    """Write ``plain`` as the mode's product and correct the report's byte count."""
+    import zstandard
+
+    product = plain
+    if mode == "list-tsv-zst":
+        product = zstandard.ZstdCompressor(write_checksum=checksum).compress(plain)
+    _swath_set_product(native, mode, product)
+
+
+def _swath_set_product(native: Path, mode: str, product: bytes) -> None:
+    (native / SWATH_TEXT_PRODUCTS[mode]).write_bytes(product)
+    _report(native, lambda r: r["output"]["text"].__setitem__("bytes", len(product)))
+
+
+def _content(change: Any) -> Any:
+    def apply(native: Path, mode: str) -> None:
+        _swath_store(native, mode, change(_swath_plain(native, mode)))
+
+    return apply
+
+
+def _raw(change: Any, *, correct_bytes: bool) -> Any:
+    def apply(native: Path, mode: str) -> None:
+        product = change((native / SWATH_TEXT_PRODUCTS[mode]).read_bytes())
+        if correct_bytes:
+            _swath_set_product(native, mode, product)
+        else:
+            (native / SWATH_TEXT_PRODUCTS[mode]).write_bytes(product)
+
+    return apply
+
+
+def _text_report(change: Any) -> Any:
+    return lambda native, mode: _report(native, change)
+
+
+def _set(path: str, value: object) -> Any:
+    *parents, leaf = path.split(".")
+
+    def change(document: dict[str, Any]) -> None:
+        for name in parents:
+            document = document[name]
+        document[leaf] = value
+
+    return change
+
+
+def _argv_plus(token: str) -> Any:
+    return lambda r: r["invocation"]["argv"].insert(1, token)
+
+
+LONG_KEY = b"data/" + b"k" * 1100
+
+SWATH_TEXT_PAYLOADS: dict[str, Any] = {
+    "valid": lambda native, mode: None,
+    # Content: decoding, escapes, framing, timestamps, ASCII fields, key limits.
+    "escaped-tab-in-key": _content(lambda p: p.replace(b"ctrl\\x01byte", b"ctrl\\tbyte")),
+    "malformed-hex": _content(lambda p: p.replace(b"ctrl\\x01byte", b"ctrl\\xZZbyte")),
+    "uppercase-hex": _content(lambda p: p.replace(b"del\\x7fbyte", b"del\\x7Fbyte")),
+    "dangling-backslash": _content(lambda p: p.replace(b"del\\x7fbyte\t", b"del\\\t")),
+    "null-key": _content(lambda p: p.replace(b"  leading and trailing  \t", b"\\N\t", 1)),
+    "bad-timestamp": _content(lambda p: p.replace(b"T12:", b" 12:", 1)),
+    "non-ascii-storage-class": _content(
+        lambda p: p.replace(b"\tSTANDARD\t", b"\tSTAND\xc3\xa9RD\t", 1)
+    ),
+    "extra-field": _content(lambda p: p.replace(b"FULL_OBJECT\n", b"FULL_OBJECT\tX\n", 1)),
+    "blank-line": _content(lambda p: p.replace(b"checksum_type\n", b"checksum_type\n\n", 1)),
+    "key-over-1024-bytes": _content(
+        lambda p: p.replace(b"data/d00/f000.bin", LONG_KEY.replace(b"data/", b"data/d00/"), 1)
+    ),
+    "unterminated-last-record": _content(lambda p: p[:-1]),
+    "cut-mid-record": _content(lambda p: p[:-10]),
+    "no-header": _content(lambda p: p.split(b"\n", 1)[1]),
+    # The product's bytes, the report left as Swath wrote it.
+    "truncated-10-bytes": _raw(lambda b: b[:-10], correct_bytes=False),
+    "one-byte-appended": _raw(lambda b: b + b"\n", correct_bytes=False),
+    # The report: completeness, freshness, identity, counters.
+    "report-stopped": _text_report(_set("outcome.status", "stopped")),
+    "report-incomplete": _text_report(_set("outcome.complete", False)),
+    "report-exit-3": _text_report(_set("outcome.exit_code", 3)),
+    "report-unreadable": _text_report(_set("outcome.unreadable", 1)),
+    "report-resumed": _text_report(_set("invocation.resume", True)),
+    "report-filtered-rows": _text_report(_set("output.rows_filtered", 1)),
+    "report-retained-rows": _text_report(_set("output.rows_retained", 1)),
+    "report-versions-schema": _text_report(_set("invocation.schema_id", "swath/s3-versions/v1")),
+    "report-not-s3": _text_report(_set("invocation.source", "gs://other")),
+    "report-other-release": _text_report(_set("build.version", "0.5.0")),
+    "report-version-2": _text_report(_set("report_version", 2)),
+    "report-include-filter": _text_report(_argv_plus("--include=*.bin")),
+    "report-all-versions": _text_report(_argv_plus("--all-versions=true")),
+    "report-rows-off": _text_report(lambda r: r["output"]["text"].__setitem__("rows", 317)),
+    "report-bytes-off": _text_report(lambda r: r["output"]["text"].__setitem__("bytes", 1)),
+    "report-format-jsonl": _text_report(_set("output.text.format", "jsonl")),
+    "report-closed-early": lambda native, mode: shutil.copy(
+        SWATH_OBSERVED / "closed-early/native/swath-report.json", native / "swath-report.json"
+    ),
+}
+
+SWATH_ZST_PAYLOADS: dict[str, Any] = {
+    "zst-without-final-checksum-byte": _raw(lambda b: b[:-1], correct_bytes=True),
+    "zst-checksum-flipped": _raw(lambda b: b[:-1] + bytes([b[-1] ^ 0xFF]), correct_bytes=True),
+    "zst-frame-without-checksum": lambda native, mode: _swath_store(
+        native, mode, _swath_plain(native, mode), checksum=False
+    ),
+    "zst-second-frame-cut": _raw(lambda b: b + b[: len(b) // 2], correct_bytes=True),
+}
+
+SWATH_TEXT_CASES = [
+    (mode, name)
+    for mode in sorted(SWATH_TEXT_PRODUCTS)
+    for name in sorted(SWATH_TEXT_PAYLOADS)
+    + (sorted(SWATH_ZST_PAYLOADS) if mode == "list-tsv-zst" else [])
+]
+
+
+def _swath_count(mode: str, native: Path, prefix: str) -> tuple[str, object]:
+    adapter = load_adapter(REPO, "swath")
+    data = b"" if mode == "list-dataset" else (native / SWATH_TEXT_PRODUCTS[mode]).read_bytes()
+    try:
+        return "accept", adapter.count_rows(data, mode, prefix, str(native))
+    except Exception as exc:
+        return "refuse", str(exc)
+
+
+def _swath_normalize(mode: str, native: Path, prefix: str) -> tuple[str, object]:
+    where = (
+        ["--dataset", str(native / "listing")]
+        if mode == "list-dataset"
+        else ["--input", str(native / SWATH_TEXT_PRODUCTS[mode])]
+    )
+    done = subprocess.run(
+        [str(adapter_path("swath")), mode, prefix, *where],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=False,
+    )
+    if done.returncode == 0:
+        return "accept", len(done.stdout.splitlines())
+    return "refuse", done.stderr.decode(errors="replace")
+
+
+def _swath_agree(mode: str, native: Path, prefix: str = "") -> str:
+    counted = _swath_count(mode, native, prefix)
+    normalized = _swath_normalize(mode, native, prefix)
+    assert counted[0] == normalized[0], (counted, normalized)
+    if counted[0] == "accept":
+        assert counted[1] == normalized[1] == len(SWATH_KEYS)
+    return counted[0]
+
+
+@pytest.mark.parametrize(("mode", "name"), SWATH_TEXT_CASES)
+def test_swath_count_and_normalize_agree_on_every_text_payload(
+    tmp_path: Path, mode: str, name: str
+) -> None:
+    native = _swath_sink(tmp_path, mode)
+    damage = {**SWATH_TEXT_PAYLOADS, **SWATH_ZST_PAYLOADS}[name]
+    damage(native, mode)
+    assert _swath_agree(mode, native) == ("accept" if name == "valid" else "refuse")
+
+
+@pytest.mark.parametrize("mode", [*sorted(SWATH_TEXT_PRODUCTS), "list-dataset"])
+def test_swath_count_and_normalize_refuse_keys_outside_the_listed_prefix(
+    tmp_path: Path, mode: str
+) -> None:
+    native = _swath_sink(tmp_path, mode)
+    assert _swath_agree(mode, native, "data/") == "refuse"
+
+
+@pytest.mark.parametrize("mode", sorted(SWATH_TEXT_PRODUCTS))
+def test_swath_text_without_its_report_is_the_one_stated_asymmetry(
+    tmp_path: Path, mode: str
+) -> None:
+    """The worker always holds the sink and refuses a text product with no
+    report; ``normalize`` checks a report only where one sits beside its input,
+    because the verifier hands ``list-tsv`` a decompressed copy outside the sink.
+    This pins that single disagreement so it cannot widen unnoticed."""
+    native = _swath_sink(tmp_path, mode)
+    (native / "swath-report.json").unlink()
+    assert _swath_count(mode, native, "")[0] == "refuse"
+    assert _swath_normalize(mode, native, "") == ("accept", len(SWATH_KEYS))
+
+
+def _two_parts(native: Path, *, overlapping: bool) -> None:
+    """Name the observed part twice, as a second part with its own entry."""
+    listing = native / "listing"
+    shutil.copy(listing / "data/part-00000.parquet", listing / "data/part-00001.parquet")
+
+    def second(manifest: dict[str, Any]) -> None:
+        entry = dict(manifest["parts"][0], path="data/part-00001.parquet")
+        if not overlapping:
+            entry["min_key_base64"] = base64.b64encode(b"zz-after-1").decode()
+            entry["max_key_base64"] = base64.b64encode(b"zz-after-2").decode()
+        manifest["parts"].append(entry)
+
+    _manifest(native, second)
+    size = (listing / "data/part-00000.parquet").stat().st_size
+    _report(native, lambda r: r["output"].__setitem__("rows_committed", 2 * len(SWATH_KEYS)))
+    _report(native, lambda r: r["output"].__setitem__("output_bytes", 2 * size))
+
+
+def _foreign_part(native: Path, *, stamps: bool) -> None:
+    """Replace the part with a DuckDB-written file of the same rows: the bytes
+    and digest are corrected, the footer is not Swath's."""
+    import duckdb
+
+    part = native / "listing/data/part-00000.parquet"
+    staged = part.with_suffix(".src")
+    part.rename(staged)
+    metadata = (
+        ", KV_METADATA {"
+        + ", ".join(f"'{key}': '{value}'" for key, value in FOOTER_STAMPS.items())
+        + "}"
+        if stamps
+        else ""
+    )
+    duckdb.connect().execute(
+        f"COPY (SELECT * FROM read_parquet('{staged}')) TO '{part}' (FORMAT parquet{metadata})"
+    )
+    staged.unlink()
+    digest = hashlib.sha256(part.read_bytes()).hexdigest()
+    size = part.stat().st_size
+    _manifest(native, _part("sha256", digest))
+    _manifest(native, _part("bytes", size))
+    _report(native, lambda r: r["output"].__setitem__("output_bytes", size))
+
+
+FOOTER_STAMPS = {
+    "seekparquet.format_version": "0",
+    "seekparquet.draft_revision": "1",
+    "seekparquet.schema_id": "swath/s3-objects/v1",
+    "seekparquet.key_column": "key",
+    "seekparquet.key_unique": "true",
+}
+
+
+def _swath_extension(change: Any) -> Any:
+    return lambda n: _manifest(n, lambda m: change(m["extensions"]["swath"]))
+
+
+SWATH_DATASET_PAYLOADS: dict[str, Any] = {
+    "valid": lambda native: None,
+    **{name: damage for name, (damage, _message) in SWATH_DATASET_REFUSALS.items()},
+    "key-not-unique": lambda n: _manifest(n, lambda m: m["key"].__setitem__("unique", False)),
+    "draft-revision-true": lambda n: _manifest(n, lambda m: m.__setitem__("draft_revision", True)),
+    "missing-min-key": lambda n: _manifest(n, lambda m: m["parts"][0].pop("min_key_base64")),
+    "wrong-max-key": lambda n: _manifest(n, _part("max_key_base64", "enplbmQ=")),
+    "scope-contradicts-source": _swath_extension(
+        lambda x: x["scope"].update({"kind": "prefix", "prefix": "data/"})
+    ),
+    "written-by-other-release": _swath_extension(
+        lambda x: x["written_by"].__setitem__("version", "0.5.0")
+    ),
+    "overlapping-parts": lambda n: _two_parts(n, overlapping=True),
+    "rows-outside-part-bounds": lambda n: _two_parts(n, overlapping=False),
+    "footer-without-stamps": lambda n: _foreign_part(n, stamps=False),
+    "footer-key-not-required": lambda n: _foreign_part(n, stamps=True),
+    "report-other-source": lambda n: _report(n, _set("invocation.source", "s3://other")),
+    "report-other-attempt": lambda n: _report(n, _set("attempt.id", "0" * 32)),
+    "report-resumed": lambda n: _report(n, _set("invocation.resume", True)),
+    "report-filtered-rows": lambda n: _report(n, _set("output.rows_filtered", 1)),
+    "report-versions-schema": lambda n: _report(
+        n, _set("invocation.schema_id", "swath/s3-versions/v1")
+    ),
+    "report-output-bytes-off": lambda n: _report(n, _set("output.output_bytes", 1)),
+    "report-object-bytes-off": lambda n: _report(n, _set("output.committed_object_bytes", 1)),
+    "report-exit-3": lambda n: _report(n, _set("outcome.exit_code", 3)),
+    "run-json-missing": lambda n: (n / "listing/run.json").unlink(),
+}
+
+
+@pytest.mark.parametrize("name", sorted(SWATH_DATASET_PAYLOADS))
+def test_swath_count_and_normalize_agree_on_every_dataset_payload(
+    tmp_path: Path, name: str
+) -> None:
+    native = _swath_sink(tmp_path, "list-dataset")
+    SWATH_DATASET_PAYLOADS[name](native)
+    assert _swath_agree("list-dataset", native) == ("accept" if name == "valid" else "refuse")
