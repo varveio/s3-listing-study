@@ -1597,8 +1597,13 @@ def decide(args: argparse.Namespace) -> dict[str, Any]:
     targets: list[NextRung] = list(args.next or [])
     groups = set(args.group or [])
 
-    with ledger(args.state, readonly=True) as con, _scratch() as scratch:
-        everything = [row for row in attempt_rows(con) if _within(row, args.as_of)]
+    # Before a campaign's first launch there is no ledger: nothing spent, nothing run.
+    recorded: list[sqlite3.Row] = []
+    if Path(args.state).is_file():
+        with ledger(args.state, readonly=True) as con:
+            recorded = attempt_rows(con)
+    with _scratch() as scratch:
+        everything = [row for row in recorded if _within(row, args.as_of)]
         scoped = [row for row in everything if not groups or row["group_id"] in groups]
         evidence = Evidence(
             None if args.evidence_dir is None else Path(args.evidence_dir),
@@ -1670,6 +1675,7 @@ def decide(args: argparse.Namespace) -> dict[str, Any]:
                 }
                 for rung in rungs
             ],
+            "ledger": "read" if Path(args.state).is_file() else "absent (nothing recorded yet)",
             "groups": sorted(groups),
             "as_of": args.as_of,
             "evidence": "local mirror" if args.evidence_dir else "recorded prefixes",

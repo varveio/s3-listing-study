@@ -113,6 +113,7 @@
     "as_of": null,
     "evidence": "recorded prefixes",
     "groups": [],
+    "ledger": "read",
     "next": [
       {
         "objects": 7500,
