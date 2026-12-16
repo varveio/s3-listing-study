@@ -20,10 +20,11 @@ neither supplies a streaming four-field listing. `datachain ls` prints names (wi
 `datachain find` walks a hierarchy but prints only the columns `du`, `name`,
 `path`, `size` and `type`
 `[SRC src/datachain/cli/parser/__init__.py:405-461; src/datachain/cli/parser/utils.py:9; src/datachain/catalog/catalog.py:2558-2612 @ 8b7e923]`.
-Both read through a saved catalog snapshot created with `versions=True`, so
-they write a snapshot first and cannot request `ListObjectsV2` with
-`versions=False` `[SRC src/datachain/catalog/catalog.py:656-700 @ 8b7e923]`.
-Neither emits ETag. The capsule therefore needs a small
+On their ordinary folder path both create or reuse a catalog listing with
+`versions=True` and read rows from it; a single object bypasses the listing, and
+`ls` on a bucket-root URL lists buckets instead
+`[SRC src/datachain/catalog/catalog.py:656-719; src/datachain/catalog/catalog.py:724-760; src/datachain/lib/listing.py:594-609; src/datachain/cli/commands/ls.py:166-183 @ 8b7e923]`.
+Neither offers `versions=False` or emits ETag. The capsule therefore needs a small
 Python launcher that calls the library and writes rows.
 
 | Proposed mode | Call | Product | Fields | Why |
@@ -31,15 +32,16 @@ Python launcher that calls the library and writes rows.
 | `list-storage-tsv` (base) | `dc.list_storage(uri, versions=False, anon=not signed, client_config=cfg)`, iterated and written to stdout | `text` | key, size, etag, mtime | The database-free streaming listing of current objects, the product other text listers produce. `versions=False` keeps the listing to `ListObjectsV2` |
 | `read-storage-tsv` (optional, separate arm) | `dc.read_storage(uri, update=True, versions=False, anon=..., client_config=cfg)`, then the snapshot's `file` rows written to stdout | `text`, timed over listing, snapshot write and read-back | key, size, etag, mtime | Upstream's own timings use this path. A different product: never pooled with or ranked against the base mode |
 
-Not proposed: the default `versions=True`, which sends `GetBucketVersioning` and
-can select version listing ([report](report.md#which-s3-requests-it-sends)); the
-replay server serves neither. `versions="all"` is a different product.
+Not proposed: the default `versions=True`, under which a fresh listing can send
+version probes and select version listing, depending on the predicates in the
+[report](report.md#which-list-api); the replay server serves neither request.
+`versions="all"` is a different product.
 
 **Invocation rules for both modes.**
 
 - `anon` is always explicit: `True` unsigned, `False` signed. With `None`, requests
   can go unsigned when no credentials are found
-  ([report](report.md#credentials-and-anonymous-access)).
+  ([report](report.md#settings-constants-and-scope-options)).
 - `DATACHAIN_DIR` is a fresh per-attempt directory, so no catalog, snapshot or
   ancestor `.datachain` is shared, and `DATACHAIN_NO_ANALYTICS=1`.
 - **Prefix.** An empty request prefix lists the bucket root, `s3://bucket/`. A
@@ -54,11 +56,15 @@ replay server serves neither. `versions="all"` is a different product.
   `endpoint_url`, that endpoint with path-style addressing
   (`config_kwargs={"s3": {"addressing_style": "path"}}`). An empty endpoint leaves
   argv and environment unchanged.
-- No `AWS_RETRY_MODE` or `AWS_MAX_ATTEMPTS`, so DataChain's retry defaults apply.
+- Pass no `retries` configuration and leave `AWS_RETRY_MODE`, `AWS_MAX_ATTEMPTS`,
+  `AWS_DEFAULTS_MODE` and AWS config files out of the subject's environment.
+  DataChain's retry defaults apply only when nothing earlier in botocore's
+  resolution overrides them ([report](report.md#retries-and-timeouts)); record the
+  resolved retry mode and attempts in qualification.
 
 **Tuning surface.** No range-count or page-size setting exists; the slot cap and
 child maximum follow the visible CPU count, and `max_pool_connections` can only
-narrow the width ([report](report.md#parallel-key-range-listing)). Declare no
+narrow the width ([report](report.md#range-engine)). Declare no
 `concurrency` axis, leave the pool at its default, record the visible CPU count as
 a run fact, and expose `CONFIG_KEYS = frozenset({"range_listing"})` (default on),
 rendered as `DATACHAIN_RANGE_LISTING=0` for a single-chain control arm. The loader
@@ -69,16 +75,19 @@ rejects any other type (`benchmark/src/benchmark/runtime/command_adapter.py:1026
 `\\`, `\t`, `\n`, `\r`, so every row is framed and a completed listing exits 0;
 the key is the UTF-8 encoding of `FileRow.path`, mtime is `last_modified` in UTC
 to whole seconds with `Z`. `normalize.py` unescapes and emits through the shared
-contract, adding `-` for storage class. A key containing TAB, LF or CR then raises
-in the normalizer, which the worker records as `row_count_error`, an adapter
-error, not a subject failure (`benchmark/src/benchmark/adapters.py:196-217`,
-`benchmark/src/benchmark/measure.py:1024-1040`). A non-zero launcher exit would
+contract, adding `-` for storage class. The worker records an adapter error
+as `row_count_error` only when `count_rows` itself raises
+(`benchmark/src/benchmark/adapters.py:196-217`,
+`benchmark/src/benchmark/measure.py:1024-1040,1633-1656`), and then ends with the
+postprocessing-failure code (`measure.py:698-699`). So `count_rows` and
+`normalize` must share one bounded decoder that unescapes each key and refuses
+TAB, LF and CR; a refusal only in normalize-to-path would not reach that field. A non-zero launcher exit would
 instead mark the subject failed and skip normalization
 (`measure.py:1641-1656`, `verify.py:504-505`), so it is reserved for DataChain
 failures.
 
 **Expected population.** DataChain does not emit keys ending in `/` or starting
-with `/` ([report](report.md#what-it-drops)). Before qualification, decide
+with `/` ([report](report.md#output-and-what-is-dropped)). Before qualification, decide
 whether the verifier treats those keys as a declared exclusion or a failure, and
 record the decision in the capsule.
 
@@ -99,12 +108,12 @@ Follow the [onboarding sequence](../../../docs/operating/tool-onboarding.md),
 | `tools/datachain/build/image.json` | `tool_artifact`: `{"kind": "release-archive", "locator": "https://files.pythonhosted.org/packages/60/ed/05a8b1ac0257d9d2c2b285d321026318ed8734c1262c54ccf9bf4ead8eec/datachain-0.63.4-py3-none-any.whl", "sha256": "301956c6…2995"}` in full; `executable: ["/usr/local/bin/datachain-list"]` as an array (`benchmark/src/benchmark/runtime/build_selection.py:149-174`) |
 | `tools/datachain/build/Dockerfile` and the toolbox stage | `ADD --checksum=sha256:<wheel digest> <wheel URL>`; the toolbox stage must contain both the digest and the locator (`benchmark/src/benchmark/build_image.py:297-321`). Install the lock with `--require-hashes --no-deps`, then the downloaded wheel with `--no-deps`, into `/opt/datachain-venv` on the shared Python 3.11 base; install the launcher |
 | `tools/datachain/adapter/command.py` | `TOOL`, `EXECUTABLES`, `MODES` (each with `artifacts` and a `product_artifact`, as the s5cmd capsule does; `command_adapter.py:352-369`), `SUPPORTS_UNSIGNED = True`, `SUPPORTS_SIGNED = True`, the frozenset `CONFIG_KEYS`, and `build_env` returning `DATACHAIN_DIR`, the range switch and `DATACHAIN_NO_ANALYTICS=1` itself, since a custom `build_env` replaces the static `FUNCTIONAL_ENV` fallback (`command_adapter.py:905-913`); `build_command` applying the prefix rule |
-| `tools/datachain/adapter/normalize.py` | Unescape, emit through the contract, bounded `count_rows`; malformed rows raise |
+| `tools/datachain/adapter/normalize.py` | One shared bounded decoder used by both `count_rows` and normalization: unescape, refuse TAB/LF/CR keys and malformed rows by raising, emit through the contract |
 | `benchmark/build/Dockerfile`, `Dockerfile.dockerignore` | `datachain_install` stage; copy the venv and launcher into the toolbox; admit the build inputs |
 | `benchmark/src/benchmark/build_image.py` | `TOOL_STAGES["datachain"]`; `SUPPORT_INPUTS["datachain"]` naming the lock file and launcher |
 | `benchmark/src/benchmark/contract.py` | `datachain` in `TOOLBOX_TOOLS` only once stage, adapter and capsule exist |
 | `benchmark/plans/tools.yaml` and plans | `default_modes: datachain: list-storage-tsv`. Every plan must then run or exclude every registered tool (`benchmark/src/benchmark/plan.py:1590-1605`). Owner's choice: one shared `exclude` entry in `tools.yaml` until qualification, or an explicit inclusion or exclusion in each campaign and canary plan |
-| `benchmark/tests/test_command_adapters.py`, `test_adapters.py` | Both rosters (`TOOLS`, `PORTED`); argv per mode signed and unsigned, empty and replay endpoint, bucket root, refused prefixes, escaped keys, unframeable key as normalizer error, range switch |
+| `benchmark/tests/test_command_adapters.py`, `test_adapters.py` | Both rosters (`TOOLS`, `PORTED`); argv per mode signed and unsigned, empty and replay endpoint, bucket root, refused prefixes, escaped keys, range switch; an unframeable key with subject exit 0 must yield `row_count_error` and the postprocessing-failure exit, not a subject failure |
 | `benchmark/tests/test_build_image.py`, `test_plan.py` | Registration, default mode, and the roster check across existing plans |
 | `tools/README.md` | Move the row from Research candidates to the roster |
 
