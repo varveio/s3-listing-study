@@ -5,7 +5,7 @@
   "claims": [
     {
       "id": "list-calls-only",
-      "statement": "A swath list s3:// run issues only ListObjectsV2 requests, and ListObjectVersions with --all-versions; the client's HeadObject and HeadBucket calls are reached only from the library live store, which the CLI does not open.",
+      "statement": "The S3 API operations a swath list s3:// source sends are ListObjectsV2, or ListObjectVersions with --all-versions; the client's HeadObject and HeadBucket calls are reached only from the library live store, which the CLI does not open. Bucket output (-o s3://) adds its own write calls, and the AWS credential chain may call credential services such as STS or IMDS.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -47,7 +47,7 @@
     },
     {
       "id": "prefix-verbatim",
-      "statement": "The listing prefix is the URL text after the bucket, used verbatim: no trailing slash is added, so s3://b/logs also lists logs2/.",
+      "statement": "The listing prefix is the URL text after the bucket, used verbatim with no trailing slash added, so s3://b/logs also lists logs2/; the one change made to it is that --include patterns sharing a longer literal prefix narrow it (filters-client-side).",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -83,7 +83,7 @@
     },
     {
       "id": "page-size-1000",
-      "statement": "Data and seed pages ask for MaxKeys 1000; swath list has no flag to change it (the page-size knob exists only under swath diag list, 1 to 1000).",
+      "statement": "Range-engine data pages and seed pages ask for MaxKeys 1000, the engine default when no page size is set; structure probes ask for 32 and end-check ladder steps for 1; tree mode sends no MaxKeys unless a page size is set. swath list cannot change it: the page-size knob exists only under swath diag list (1 to 1000).",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -94,8 +94,24 @@
           "subject": "upstream",
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
-          "path": "internal/source/keyrange/engine.go",
-          "lines": "245,320-322"
+          "path": "internal/source/s3/tree.go",
+          "lines": "125-132"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/endcheck.go",
+          "lines": "729-746"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/structure.go",
+          "lines": "36"
         },
         {
           "kind": "source",
@@ -104,12 +120,20 @@
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/cli/groups.go",
           "lines": "98-100,116-124"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/engine.go",
+          "lines": "245,320-322,733-736"
         }
       ]
     },
     {
       "id": "start-after-first-request-only",
-      "statement": "A chain's first request carries StartAfter set to the range's lower bound (omitted when empty); later requests carry only the continuation token.",
+      "statement": "A chain's first request (no continuation token) carries StartAfter set to the range's lower bound, omitted when that bound is empty; later requests carry only the continuation token. The exception is a B2 long-key restart, which sends a shortened StartAfter instead of a token.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -121,7 +145,7 @@
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/source/s3/s3.go",
-          "lines": "349-358"
+          "lines": "349-363"
         }
       ]
     },
@@ -205,12 +229,20 @@
     },
     {
       "id": "seed-default-on",
-      "statement": "swath list starts with a delimiter seed, structure probes in auto mode and the adaptive limiter on; --no-seed and the other engine knobs exist only under swath diag list.",
+      "statement": "The engine policy swath list sets is seed on, structure probes in auto mode and the adaptive limiter on; the exceptions are a --seed-from prior, which replaces the seed, and the swath diag list switches (--no-seed, --sequential, --structure, --slow-split, --adaptive-limit-slow-start), which swath list does not accept.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
       "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
       "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/parallel.go",
+          "lines": "280-294"
+        },
         {
           "kind": "source",
           "subject": "upstream",
@@ -223,7 +255,7 @@
     },
     {
       "id": "seed-first-page-shortcut",
-      "statement": "The seed's first wave also requests the scope's first data page; if that page is not truncated it is emitted as the whole listing and nothing else is listed, otherwise it is discarded and requested again by the first tile.",
+      "statement": "On a fresh run with no reused spill certificates, the seed's first wave also requests the scope's first data page; if that page is not truncated it is emitted as the whole listing and nothing else is listed, otherwise it is discarded (one extra request) and the first tile requests it again. On a resume that page starts after the resume key and is end-checked before it is trusted; with reused certificates the shortcut is skipped.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -235,13 +267,13 @@
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/source/keyrange/seed.go",
-          "lines": "184-203,339-396"
+          "lines": "174-203,339-396"
         }
       ]
     },
     {
       "id": "seed-budgets",
-      "statement": "The seed lists folder levels with delimiter '/' in concurrent waves, capped at 64 requests, 6 round trips, 4 levels below the top and 4 pages per folder chain, and descends only while a level holds fewer folders than --workers.",
+      "statement": "The seed lists folder levels with delimiter '/' in concurrent waves, up to 4 pages per folder chain, and descends to the next level only while that level holds fewer folders than --workers, fewer than 4 levels have been descended, fewer than 6 round trips were spent and the next level fits in 64 requests in total; otherwise it stops and tiles with what it found.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -259,7 +291,7 @@
     },
     {
       "id": "seed-cuts-common-prefixes",
-      "statement": "Initial tile bounds are the common prefixes the seed found, sorted and deduplicated, then subsampled by index (not by key mass) to at most min(1000, 4 x workers) cuts, 256 at the default 64 workers; with no folders the whole scope starts as one open range.",
+      "statement": "Initial tile bounds are the common prefixes the seed found, excluding those at or below a resume key and those not acceptable as a start bound, sorted and deduplicated, then subsampled by index (not by key mass) to at most min(1000, 4 x workers) cuts (256 at 64 workers); with no folders the whole scope starts as one open range.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -311,7 +343,7 @@
     },
     {
       "id": "owner-side-split",
-      "statement": "Ranges split only at a page boundary, by the worker that owns them, into (cursor, pivot] and (pivot, hi]; there is no work stealing, and the children become claimable when the owner returns.",
+      "statement": "A range is split only at a page boundary, by the worker listing it, into (cursor, pivot] and (pivot, hi]; there is no work stealing, and the children become claimable only when that worker returns from the range.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -329,7 +361,7 @@
     },
     {
       "id": "split-on-idle-demand",
-      "statement": "A range is split only while workers - ranges being listed - queued ranges is positive, ranked so the open frontier and the largest estimated remainders split first.",
+      "statement": "A range is considered for a split after a non-final page only while workers - ranges being listed - queued ranges is positive (with a counted --seed-from window, further restricted), and it splits only if it ranks within that number, the open frontier and larger estimated remainders first; diag --slow-split adds splits without idle workers.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -373,7 +405,7 @@
     },
     {
       "id": "unsafe-keys-block-splits",
-      "statement": "A cursor or pivot that is not valid UTF-8 or holds C0, DEL, C1, a non-character or a surrogate is never sent as a start bound, so a range whose cursor sits on such a key cannot split at that page; synthesis never adds '%'.",
+      "statement": "A string that is not valid UTF-8 or holds C0, DEL, C1, a non-character or a surrogate is not accepted as a start bound; a range whose page ends on such a key declines that page's split and is evaluated again after its next page, and pivot synthesis never produces '%'.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -407,7 +439,7 @@
     },
     {
       "id": "bounded-split-admission",
-      "statement": "A bounded range splits only if its page-density estimate leaves at least two pages remaining and one page per child; after four consecutive refusals the split is admitted anyway.",
+      "statement": "When a page-density estimate exists, a bounded range splits only if the estimate leaves at least two pages remaining and at least one page per child; after four consecutive refusals the split is admitted anyway, and without an estimate these gates do not apply. Open-frontier ranges are not gated. The estimate is read from one page's keys and can be wrong.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -418,22 +450,22 @@
           "subject": "upstream",
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
-          "path": "internal/source/keyrange/admission.go",
-          "lines": "28-55"
+          "path": "internal/source/keyrange/parallel.go",
+          "lines": "1184-1212"
         },
         {
           "kind": "source",
           "subject": "upstream",
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
-          "path": "internal/source/keyrange/parallel.go",
-          "lines": "1186-1212"
+          "path": "internal/source/keyrange/admission.go",
+          "lines": "28-55"
         }
       ]
     },
     {
       "id": "structure-probes",
-      "statement": "Structure probes are delimiter listings of 32 keys after the cursor at up to two folder levels (three on the open frontier), sent concurrently beside the range's next page only when an idle worker exists, and suppressed after 8 folderless probes along a lineage; a failed probe is ignored.",
+      "statement": "A structure probe is a delimiter listing of up to 32 keys after the cursor, at up to two folder levels for a bounded range or three prefixes on the open frontier, sent concurrently beside the range's next page. It is sent only when probes are not off, the cursor holds a '/' below the scope and is an acceptable bound, the range is the open frontier or shows stall evidence, no boundary is already known and none is in flight, an idle worker exists, and fewer than 8 consecutive probes along the lineage found no folder; a failed probe is ignored.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -445,7 +477,7 @@
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/source/keyrange/structure.go",
-          "lines": "36-45,171-184,211-249"
+          "lines": "36-45,78-95,171-184,211-249"
         }
       ]
     },
@@ -495,7 +527,7 @@
     },
     {
       "id": "workers-are-listing-goroutines",
-      "statement": "--workers is the number of order-stage goroutines that take ranges from a LIFO stack and list them.",
+      "statement": "--workers sets how many order-stage worker goroutines take ranges from a LIFO stack and list them; the drainer may list one range more (drainer-expands-unclaimed-range).",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -573,7 +605,7 @@
     },
     {
       "id": "limiter-bounds-attempts",
-      "statement": "By default every HTTP attempt of the listing client (data pages, seed, probes, end-check ladders, token checks, retries, requeues) waits for a permit of one adaptive limiter whose ceiling and starting limit are --workers.",
+      "statement": "With the default adaptive limiter, every HTTP attempt of the listing client (data pages, seed, probes, end-check ladders, token checks, retries, requeues) first waits for a permit, so attempts in flight are bounded above by the current limit, which starts at and never exceeds --workers; it is a bound, not achieved concurrency.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -623,7 +655,7 @@
     },
     {
       "id": "limiter-cuts-only-on-throttle",
-      "statement": "Only throttle answers (429, 503, SlowDown and similar codes) lower the limit, by x0.7 at most once per round trip and only when at least 15 % of a window of min(max(4 x workers, 256), 4096) answers were throttles; timeouts and latency only freeze growth, which is +1 per second up to --workers.",
+      "statement": "Only throttle answers (429, 503 or a SlowDown-family code) lower the limit, by x0.7, only for attempts sent after the last cut and only when at least 15 % of a window of min(max(4 x workers, 256), 4096) answers were throttles; timeouts and slow latency only freeze growth, which is otherwise +1 per second up to --workers.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -753,7 +785,7 @@
     },
     {
       "id": "retry-nine-attempts-full-jitter",
-      "statement": "A request is attempted at most 9 times; the wait before attempt n+1 is uniform in (0, min(5 s, 100 ms x 2^(n-1))], at most 16.3 s of sleep across one exhausted call.",
+      "statement": "One client call makes at most 9 attempts, ending earlier on success, a non-transient failure, cancellation or the unreachable fail-fast; the wait before attempt n+1 is uniform in (0, min(5 s, 100 ms x 2^(n-1))], at most 16.3 s of sleep per exhausted call. The engine's requeue then starts new calls (requeue-forever).",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -793,7 +825,7 @@
     },
     {
       "id": "failure-classes",
-      "statement": "Retried: throttles, any status >= 500, RequestTimeout, InternalError, ServiceUnavailable, attempt timeouts, transport errors, unparseable 200 bodies and a renewable expired token. Not retried: 3xx, other 4xx, non-200 2xx, invalid pages, bodies over 16 MiB and TLS certificate failures.",
+      "statement": "Retried within a call: throttles, any status >= 500, RequestTimeout, InternalError, ServiceUnavailable, attempt timeouts, transport errors other than TLS certificate failures, unparseable 200 bodies, and an expired-token answer once after credentials were renewed. Not retried: 3xx, other 4xx, 2xx other than 200, invalid pages, bodies over 16 MiB, TLS certificate failures and refused credentials.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -827,19 +859,19 @@
     },
     {
       "id": "requeue-forever",
-      "statement": "After the client exhausts its 9 attempts on a transient failure, the range engine asks the same page again after a jittered 2 s to 60 s backoff for as long as the run lives; only --stall-timeout or --max-duration ends it.",
+      "statement": "When a range-engine request (data page, seed page, end-check step) or a tree-mode folder page exhausts its 9 attempts on a transient failure, the same request is asked again after a jittered 2 s to 60 s backoff for as long as the run's context lives; the CLI never sets the library switch that would fail instead. Only --stall-timeout, --max-duration or a signal then ends the run.",
       "scope": "runtime",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. That the run actually ends at the stall timeout depends on no other range making progress meanwhile; no run observed it.",
+      "qualification": "That the run then ends at the stall timeout depends on no other range making progress meanwhile; no run observed it.",
       "evidence": [
         {
           "kind": "source",
           "subject": "upstream",
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
-          "path": "internal/source/objhttp/objhttp.go",
-          "lines": "224-230"
+          "path": "internal/source/tree/delimited.go",
+          "lines": "324-331"
         },
         {
           "kind": "source",
@@ -848,6 +880,14 @@
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/source/keyrange/engine.go",
           "lines": "496-510,533-554"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/objhttp/objhttp.go",
+          "lines": "224-230"
         }
       ]
     },
@@ -939,7 +979,7 @@
     },
     {
       "id": "request-timeout-per-attempt",
-      "statement": "--request-timeout (default 30 s; 0 also means 30 s) is the only deadline on an attempt and covers credential fetch, send, headers and the whole body read.",
+      "statement": "Each attempt runs under a context deadline of --request-timeout (default 30 s; 0 also means 30 s) covering credential fetch, send, headers and the whole body read; no http.Client timeout is set, and Go's transport adds its own dial and TLS-handshake bounds inside it.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -965,7 +1005,7 @@
     },
     {
       "id": "no-region-discovery",
-      "statement": "swath list does not discover a bucket's region or follow redirects; a wrong region fails the run (class region_redirect, not resumable), naming the region from X-Amz-Bucket-Region when the server sends it. The default region is us-east-1.",
+      "statement": "swath list does not discover a bucket's region or follow redirects; an answer naming another region fails the run (class region_redirect, not resumable). The signing region is --s3-region, else the environment or profile's, else us-east-1.",
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
@@ -999,7 +1039,7 @@
     },
     {
       "id": "credentials-sdk-chain",
-      "statement": "Credentials come from the AWS SDK v2 default chain (optionally --s3-profile), looked up before the first request; --anonymous sends unsigned requests; --s3-bearer-token-command replaces SigV4 with a bearer token.",
+      "statement": "Unless --anonymous (unsigned requests) or --s3-bearer-token-command (a bearer token instead of SigV4) is given, credentials come from the AWS SDK v2 default chain, optionally pinned to --s3-profile, and are looked up before the first request.",
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
@@ -1035,7 +1075,7 @@
     },
     {
       "id": "unreachable-fail-fast",
-      "statement": "While nothing in the run has answered, deterministic connect failures (refused, unroutable, DNS not found) stop the run after min(30 s, half --stall-timeout) with exit 75, cause unreachable.",
+      "statement": "While nothing in the run has answered, deterministic connect failures (refused, unroutable, DNS not found) are retried until min(30 s, half --stall-timeout) after the first such failure, then stop the run with exit 75, cause unreachable; any answer disarms this for the rest of the run.",
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
@@ -1061,7 +1101,7 @@
     },
     {
       "id": "order-and-prefix-violations-fatal",
-      "statement": "Keys not strictly ascending within a chain, at or below the start bound, or not starting with the request prefix fail the listing as a protocol violation (exit 1, never resumable) rather than being dropped.",
+      "statement": "In a current-object range listing, a key at or below the chain's cursor, or a key or common prefix not starting with the request prefix, fails the run as a protocol violation (exit 1, never resumable) instead of being dropped; tree mode applies its own prefix and duplicate checks.",
       "scope": "correctness",
       "status": "supported",
       "disposition": "retained",
@@ -1072,8 +1112,16 @@
           "subject": "upstream",
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
-          "path": "internal/source/keyrange/parallel.go",
-          "lines": "731-735"
+          "path": "internal/source/tree/delimited.go",
+          "lines": "298-317"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/supervise.go",
+          "lines": "187-191"
         },
         {
           "kind": "source",
@@ -1088,14 +1136,14 @@
           "subject": "upstream",
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
-          "path": "internal/command/supervise.go",
-          "lines": "187-191"
+          "path": "internal/source/keyrange/parallel.go",
+          "lines": "731-735"
         }
       ]
     },
     {
       "id": "global-order-guard",
-      "statement": "Every row handed to any sink is checked to be strictly greater, by unsigned byte order, than the previous row (non-decreasing only for --all-versions); a repeat or descent fails the run instead of being emitted or dropped.",
+      "statement": "Every row handed to a sink in an ordered run is compared with the previous row: a key not strictly greater by unsigned byte order (non-decreasing allowed only with --all-versions), or not after the resume key, fails the run instead of being emitted or dropped. A dry run's count checks order only within each range.",
       "scope": "correctness",
       "status": "supported",
       "disposition": "retained",
@@ -1113,7 +1161,7 @@
     },
     {
       "id": "rows-reconciled",
-      "statement": "Before publication the run fails unless rows emitted by the provider minus rows filtered plus rows replayed equals rows received, rows handed on and rows routed.",
+      "statement": "Before publication the run fails unless rows the provider emitted, minus rows filtered, plus rows replayed from durable spill, equals rows the order stage received, rows it handed on and rows routed to the writer. It detects rows lost between those stages; it cannot detect a key the server never returned.",
       "scope": "correctness",
       "status": "supported",
       "disposition": "retained",
@@ -1131,7 +1179,7 @@
     },
     {
       "id": "end-check-trigger",
-      "statement": "A non-truncated page that does not reach its range's upper bound, in a chain that started after a key, is treated as a claim that no key follows its last key in the scope, and is checked before the range is declared finished.",
+      "statement": "The end check runs on a range-engine page that is not truncated, whose last key did not reach the range's upper bound, in a chain whose first request carried a StartAfter; it treats the page as a claim that no key follows the page's last key in the scope and checks it before the range is declared finished. Chains with an empty start bound are excluded (no-end-check-from-scope-start).",
       "scope": "correctness",
       "status": "supported",
       "disposition": "retained",
@@ -1142,26 +1190,26 @@
           "subject": "upstream",
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
-          "path": "internal/source/keyrange/endcheck.go",
-          "lines": "21-39"
+          "path": "internal/source/keyrange/parallel.go",
+          "lines": "598,626-631"
         },
         {
           "kind": "source",
           "subject": "upstream",
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
-          "path": "internal/source/keyrange/parallel.go",
-          "lines": "598,631"
+          "path": "internal/source/keyrange/endcheck.go",
+          "lines": "21-39,154-156"
         }
       ]
     },
     {
       "id": "end-check-healthy-cost",
-      "statement": "In a healthy run only ranges above the scope's last key end that way; an unwitnessed claim is confirmed by one concurrent ladder of 1 + 2d max-keys=1 requests (d = folder depth of the last key below the prefix), and a confirmed claim becomes a floor so later claims at or above it cost no request.",
+      "statement": "When a claim has no witness past it, it is confirmed by one concurrent ladder of max-keys=1 requests, 1 + 2d of them for a last key d folder levels below the prefix, unless a ladder in flight from at or below it answers for it or a previously confirmed claim at or below it (a floor) covers it, in which case it costs no request. Upstream's design comment expects only ranges above the scope's last key to end this way in a correct listing.",
       "scope": "performance",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. Upstream's comment cites a MinIO measurement for the ladder; that is a dated upstream claim, not study evidence. The request count in a real run is unmeasured (end-check-requests-unmeasured).",
+      "qualification": "Upstream's comment cites a MinIO measurement for the ladder; that is a dated upstream claim, not study evidence. Young keys can extend a ladder by up to 16 pages; witnessed claims cost re-asks. The count in a real run is unmeasured (end-check-requests-unmeasured).",
       "evidence": [
         {
           "kind": "source",
@@ -1201,7 +1249,7 @@
     },
     {
       "id": "end-check-young-keys",
-      "statement": "Keys whose server LastModified is later than the local run start minus 1 minute are never end-check witnesses; more than 16 pages of such keys past a claim, twice on one range, stops the run as end not confirmed.",
+      "statement": "A listed key whose server LastModified is at or after the local run start minus 1 minute is not an end-check witness (a key with no LastModified counts as old); a search past such keys stops after 16 pages unsettled, the chain lists on once, and a second time on the same range the run stops with the end not confirmed.",
       "scope": "correctness",
       "status": "supported",
       "disposition": "retained",
@@ -1213,13 +1261,13 @@
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/source/keyrange/endcheck.go",
-          "lines": "41-45,81-89,123-126"
+          "lines": "41-45,81-89,123-126,158-166"
         }
       ]
     },
     {
       "id": "no-end-check-from-scope-start",
-      "statement": "A chain that starts at the scope's beginning is not end-checked: the seed's one-page shortcut and the first tile until its first split trust the service's IsTruncated=false.",
+      "statement": "A chain whose first request carries no StartAfter, because its lower bound is the scope's start, is not end-checked: on a fresh run that is the seed's one-page shortcut and the first tile's chain until its first split, both of which take the service's IsTruncated=false as the end.",
       "scope": "correctness",
       "status": "supported",
       "disposition": "retained",
@@ -1279,7 +1327,7 @@
     },
     {
       "id": "token-check",
-      "statement": "When a truncated page ends on an entry XML cannot carry (a control character other than tab or newline, U+FFFE, U+FFFF or invalid UTF-8), up to 4 extra start-after requests find the next entry, and the page fetched with the token must begin there, else the listing stops as a protocol violation; B2 and tree mode skip it.",
+      "statement": "When a truncated range-engine page ends on an entry XML cannot carry (a control character other than tab or newline, U+FFFE, U+FFFF or invalid UTF-8), up to 4 extra start-after requests look for the next entry; if found, the page fetched with the token must begin there or the run stops as a protocol violation, and if not found within 4 pages the token is left unchecked and counted. B2 and tree mode skip the check.",
       "scope": "correctness",
       "status": "supported",
       "disposition": "retained",
@@ -1323,7 +1371,7 @@
     },
     {
       "id": "filters-client-side",
-      "statement": "--include, --exclude, the regex, size, modified-time and storage-class filters drop rows after listing and before the order stage, for every output form; only includes sharing a literal prefix narrow the requested prefix, and excludes never do.",
+      "statement": "--include, --exclude, the regex, size, modified-time and storage-class filters drop rows after the provider emits them and before the order stage, for every output form; requests are unchanged except that includes sharing a literal prefix longer than the scope's narrow the requested prefix, and excludes never do.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -1357,7 +1405,7 @@
     },
     {
       "id": "all-outputs-through-order-stage",
-      "statement": "TSV, JSONL and table output (file or stdout) pass through the same ordering stage as the Parquet dataset; only a dry run (swath du, diag count) bypasses it, so swath list has no unordered streaming mode.",
+      "statement": "Every swath list run that writes rows (TSV, JSONL, table, file or stdout, or a Parquet dataset) passes them through the same ordering stage; only a dry run (swath du, swath diag count) counts without it, so swath list has no unordered streaming mode.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -1417,7 +1465,7 @@
     },
     {
       "id": "sort-buffer-default",
-      "statement": "--sort-buffer defaults to 1/16 of the least of physical RAM, the cgroup memory limit and GOMEMLIMIT, clamped to 128 KiB to 1 GiB, or 128 MiB when none is detected; free memory is not read.",
+      "statement": "Without an explicit --sort-buffer, the reorder budget is 1/16 of the least of physical RAM, the cgroup memory limit and GOMEMLIMIT, clamped to 128 KiB to 1 GiB, or 128 MiB when none is detected; free memory is not read, and an explicit value below 128 KiB is refused.",
       "scope": "performance",
       "status": "supported",
       "disposition": "retained",
@@ -1469,7 +1517,7 @@
     },
     {
       "id": "budget-overshoot-terms",
-      "statement": "Held rows may exceed the budget by one range's content per tree level on the drain path, one publish batch per worker, a drainer-expanded range's lead of up to a quarter of the budget, and spill read-ahead of up to another quarter.",
+      "statement": "By the code's stated rules, rows held can exceed the budget by one range's content per tree level on the drain path, one publish batch per worker, a drainer-listed range's lead of up to a quarter of the budget and spill read-ahead of up to another quarter; a Parquet run's parallel tail can take about another budget.",
       "scope": "performance",
       "status": "supported",
       "disposition": "retained",
@@ -1480,8 +1528,8 @@
           "subject": "upstream",
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
-          "path": "internal/order/order.go",
-          "lines": "19-23,630"
+          "path": "internal/order/segments.go",
+          "lines": "257-266"
         },
         {
           "kind": "source",
@@ -1490,12 +1538,20 @@
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/order/readahead.go",
           "lines": "29-34"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/order/order.go",
+          "lines": "19-23,630"
         }
       ]
     },
     {
       "id": "spill-keeps-listing",
-      "statement": "When the budget is full, ranges not being drained spill to disk and workers keep claiming new ranges; workers wait only when the budget is full and spill is refused.",
+      "statement": "When spill is enabled (every writing swath list run; diag can turn it off) and the budget is full, rows of ranges not being drained are written to disk and workers keep claiming ranges; workers wait for the drain only when the budget is full and spill is off or refused.",
       "scope": "performance",
       "status": "supported",
       "disposition": "retained",
@@ -1513,7 +1569,7 @@
     },
     {
       "id": "spill-format",
-      "statement": "Spill frames carry a length, a CRC-32C and a payload of delta-coded rows compressed with zstd level 1, one frame per published batch of up to 1,024 rows, with a trailer row count checked after replay.",
+      "statement": "Spill frames carry a length, a CRC-32C and a payload of delta-coded rows compressed with zstd level 1 by default (diag switches select plain or uncompressed frames), one frame per published batch, with a trailer row count checked after replay.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -1531,7 +1587,7 @@
     },
     {
       "id": "spill-locations",
-      "statement": "A dataset spills under its output's .swath directory; a text file spills in a hidden scratch directory beside it; stdout text spills under $TMPDIR; a spill directory on tmpfs or ramfs only triggers a warning that rows are held in memory outside the peak RSS.",
+      "statement": "A dataset spills under its output's .swath directory, a text file in a hidden scratch directory beside it, stdout text under $TMPDIR; a spill directory on tmpfs or ramfs is not refused, only warned about (a warning -q hides).",
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
@@ -1629,7 +1685,7 @@
     },
     {
       "id": "tree-folder-whole-never-split",
-      "statement": "In tree mode each folder is listed whole by continuation token, one page after another, sorted in memory and only then handed on; a folder is never split across workers.",
+      "statement": "In tree mode each folder is listed whole by continuation token, one page after another, sorted in memory and only then handed on; a folder is read by one worker and never split, while different folders are read by different workers.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -1753,7 +1809,7 @@
     },
     {
       "id": "missing-size-is-zero",
-      "statement": "An entry without Size becomes size 0 and one without LastModified becomes 1970-01-01T00:00:00Z: in s3-objects/v1 size and last_modified are never null.",
+      "statement": "An entry without Size becomes size 0 and one without LastModified becomes 1970-01-01T00:00:00Z, because the CLI does not set the library's size-required check; in s3-objects/v1 size and last_modified are never null.",
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
@@ -1764,8 +1820,8 @@
           "subject": "upstream",
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
-          "path": "internal/source/s3/client/xml.go",
-          "lines": "474-479"
+          "path": "internal/source/s3/s3.go",
+          "lines": "390-392"
         },
         {
           "kind": "source",
@@ -1774,6 +1830,14 @@
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/source/s3/schema.go",
           "lines": "37-38"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/xml.go",
+          "lines": "474-479"
         }
       ]
     },
@@ -1823,7 +1887,7 @@
     },
     {
       "id": "stdout-format-auto",
-      "statement": "Without -o, --format auto writes a table when stdout is a terminal and TSV otherwise; -o NAME.tsv or NAME.jsonl, optionally .gz or .zst, writes one file whose compression is chosen by name; any other name is a Parquet dataset directory.",
+      "statement": "Without -o (or with -o -), --format auto writes a table when stdout is a terminal and TSV otherwise; -o NAME.tsv or NAME.jsonl, optionally .gz or .zst, writes one file compressed by name; a name ending in another data extension or .parquet is refused, and any other name is a Parquet dataset directory.",
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
@@ -1835,7 +1899,7 @@
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/command/output.go",
-          "lines": "21-37,236-245"
+          "lines": "21-37,91-105,236-245"
         }
       ]
     },
@@ -2197,7 +2261,7 @@
     },
     {
       "id": "signal-handling",
-      "statement": "The first SIGINT, SIGTERM or SIGHUP stops the run gracefully; a second signal has no effect; a run not finished 15 s after the stop is force-exited with a further 5 s backstop; SIGHUP is left ignored under nohup.",
+      "statement": "The first SIGINT, SIGTERM or SIGHUP cancels the run gracefully; later signals are not read; a run not finished 15 s after the stop (also after a stall, deadline or spill-wait stop) is force-exited with a further 5 s backstop; SIGHUP is not registered when it was ignored at start, as under nohup.",
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
@@ -2251,7 +2315,7 @@
     },
     {
       "id": "s3-dataset-journaled",
-      "statement": "An S3 run writing a local dataset directory is journaled by default and resumable with swath resume; text output (file or stdout) keeps no journal and its resume is refused.",
+      "statement": "An S3 run writing a local dataset directory keeps a journal unless diag --no-journal is given, and is refused when the output filesystem refuses directory syncs; text output (file or stdout) keeps no journal and a resume of it is refused.",
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
@@ -2311,7 +2375,7 @@
     },
     {
       "id": "resume-after-last-part",
-      "statement": "A resume keeps the journaled parts, re-reads each in full to match its recorded size and SHA-256, and has the provider restart after the last recorded part's maximum key; rows at or below it are never re-listed.",
+      "statement": "swath resume of a journaled dataset run whose identity matches and whose journal is not marked unresumable keeps the journaled parts, re-reads each in full to match its recorded size and SHA-256, and has the provider restart after the last recorded part's maximum key; rows at or below it are not re-listed. It refuses a mismatched identity, an altered or missing part, a protocol-violation journal and text runs.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -2322,8 +2386,8 @@
           "subject": "upstream",
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
-          "path": "internal/inventory/inventory.go",
-          "lines": "946-952"
+          "path": "internal/command/supervise.go",
+          "lines": "187-191"
         },
         {
           "kind": "source",
@@ -2332,6 +2396,14 @@
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/inventory/journal.go",
           "lines": "823-838,867-872"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/inventory.go",
+          "lines": "946-952"
         }
       ]
     },
@@ -2381,7 +2453,7 @@
     },
     {
       "id": "report-written-on-failure",
-      "statement": "--report FILE is written on success and on failure; --report - is refused when rows go to stdout.",
+      "statement": "--report FILE is written on success and on failure, including forced exits, but not when the command line does not parse or the process is killed with SIGKILL; --report - is refused when rows go to stdout.",
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
@@ -2646,6 +2718,48 @@
         {
           "kind": "none",
           "reason": "The released artifact was not run in this derivation; the executable half of the capsule owns that check."
+        }
+      ]
+    },
+    {
+      "id": "text-rows-counts-buffered",
+      "statement": "output.text.rows counts rows written into the text writer's buffer, not rows delivered: for stdout it can exceed what the reader received when a later flush fails, and for an aborted file it counts rows that were removed with the temporary.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/textout/sink.go",
+          "lines": "150-159"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/textout/parallel.go",
+          "lines": "130-137"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/textout/textout.go",
+          "lines": "245-246,273-286"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/inventory.go",
+          "lines": "1469-1470"
         }
       ]
     }

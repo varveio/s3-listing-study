@@ -52,9 +52,9 @@ guards, credentials, endpoint and knobs; (5) interruption, resume, outcome,
 the run loop and the report. Each area produced candidate claims with
 anchors, risks and questions for the other areas — 321 candidates in all.
 This record is the integration: every cross-area question was answered by
-reading the source again (§7), at least forty anchors were re-opened and
-compared with the claim they support (§8), and the candidates were merged
-into 115 ledger claims.
+reading the source again (§8), at least forty anchors were re-opened and
+compared with the claim they support (§9), and the candidates were merged
+into 116 ledger claims.
 
 ## 3. Mechanism, in the order a request and a row travel
 
@@ -85,15 +85,20 @@ the spill-shaping switches exist only under `swath diag list`
 
 ### 3.2 The request
 
-Every engine request is one `ListObjectsV2`, built in `fetch`: bucket,
+Every range-engine request — data page, seed page, probe, end-check step — is one `ListObjectsV2` built in `fetch` (with `--all-versions`, one
+`ListObjectVersions` built in `fetchVersions`): bucket,
 prefix, delimiter (`""` or `/`), continuation token, `MaxKeys`, and
 `FetchOwner` only with `--s3-fetch-owner` and never on a probe. `StartAfter`
-is sent only on a chain's first request; afterwards only the token
-[SRC internal/source/s3/s3.go:349-358]. The client adds `encoding-type=url`
+is sent only on a chain's first request (no token); afterwards only the
+token, except a B2 long-key restart, which sends a shortened `StartAfter`
+[SRC internal/source/s3/s3.go:349-363]. The client adds `encoding-type=url`
 on every request, `MaxKeys` only when positive, `FetchOwner=true` only when
 asked, and `x-amz-request-payer` with `--s3-requester-pays`
 [SRC internal/source/s3/client/client.go:229-242]. Data and seed pages ask
-for 1,000 keys [SRC internal/source/keyrange/engine.go:245,320-322].
+for 1,000 keys, the engine default when no page size is set; probes ask for
+32 and end-check ladder steps for 1; the page size is settable only under
+`swath diag list`
+[SRC internal/source/keyrange/engine.go:245,320-322,733-736; internal/source/keyrange/structure.go:36; internal/cli/groups.go:116-124].
 
 There is no end bound on the wire. A bounded range's last page normally
 reads past `hi`; keys above it are trimmed and counted as overfetch
@@ -101,8 +106,10 @@ reads past `hi`; keys above it are trimmed and counted as overfetch
 
 `HeadObject` and `HeadBucket` exist in the client but are reached only from
 the library live store, opened only by the public `source/s3` package
-[SRC internal/source/s3/live.go:54; source/s3/s3.go:113]; the CLI issues
-`ListObjectsV2` and, with `--all-versions`, `ListObjectVersions` only.
+[SRC internal/source/s3/live.go:54; source/s3/s3.go:113]; the CLI's listing
+source sends `ListObjectsV2` and, with `--all-versions`, `ListObjectVersions`.
+Bucket output (`-o s3://…`) adds its own write calls, and the AWS credential
+chain may call credential services.
 
 ### 3.3 Initial division: the delimiter seed
 
@@ -110,18 +117,24 @@ A range is `(lo, hi]`: exclusive below, inclusive above; `lo=""` is the
 scope start and an open range has no `hi`
 [SRC internal/source/keyrange/engine.go:12-14; internal/source/keyrange/parallel.go:25-29].
 
-The seed's first wave sends the top level's delimiter pages and, in the same
-round trip, the scope's first data page. If that data page is not truncated,
-it is emitted as the whole listing and nothing more is listed; otherwise it
-is discarded — one extra request — and the first tile requests it again
-[SRC internal/source/keyrange/seed.go:184-203,339-396].
+The seed runs unless a `--seed-from` prior replaces it or diag `--no-seed`
+or `--sequential` disables it [SRC internal/source/keyrange/parallel.go:280-294].
+On a fresh run with no reused spill certificates, its first wave sends the
+top level's delimiter pages and, in the same round trip, the scope's first
+data page. If that data page is not truncated, it is emitted as the whole
+listing and nothing more is listed; otherwise it is discarded — one extra
+request — and the first tile requests it again. On a resume that page starts
+after the resume key and is end-checked first; with reused certificates the
+shortcut is skipped [SRC internal/source/keyrange/seed.go:174-203,339-396].
 
 Below that, each folder's delimiter chain is listed in concurrent waves.
 The seed is capped at 64 requests, 6 round trips, 4 levels below the top and
 4 pages per folder chain, and descends a level only while that level holds
 fewer folders than `--workers`
 [SRC internal/source/keyrange/seed.go:19-41,242-261,486-494]. Every common
-prefix found becomes a candidate cut; cuts are sorted, deduplicated and
+prefix found, except those at or below a resume key and those unusable as a
+start bound, becomes a candidate cut
+[SRC internal/source/keyrange/seed.go:217-236]; cuts are sorted, deduplicated and
 subsampled **by index**, not by key mass, to at most `min(1000, 4 × workers)`
 — 256 at the default 64 workers
 [SRC internal/source/keyrange/seed.go:263-274; internal/source/keyrange/prior.go:43].
@@ -130,7 +143,8 @@ and one open tile at the top; with no folders, one open range covers the
 scope [SRC internal/source/keyrange/seed.go:277-308].
 
 With `--seed-from`, a local committed dataset or cut file supplies the first
-tiles instead. A prior never marks a range covered; a dataset prior is
+tiles instead. Per the code's comment, a prior sets only the first tiles and never marks a
+range covered; a dataset prior is
 checked for source kind, bucket and prefix but not endpoint or region
 [SRC internal/source/keyrange/prior.go:19-26; internal/inventory/prior.go:120-127].
 
@@ -152,8 +166,10 @@ Splitting is owner-side and demand-driven; there is no work stealing. After
 every non-final page the owner may split itself at the page boundary into
 `(cursor, pivot]` and `(pivot, hi]` and return; children become claimable
 when it returns [SRC internal/source/keyrange/parallel.go:25-29,896-919].
-It splits only while `workers − ranges being listed − queued` is positive,
-the open frontier and the largest estimated remainders first
+A split is considered only while `workers − ranges being listed − queued` is
+positive (narrower under a counted `--seed-from` window; diag `--slow-split`
+adds splits without idle workers), the open frontier and the largest
+estimated remainders first
 [SRC internal/source/keyrange/parallel.go:846-848,1237-1243]. Pivots are
 synthesized — a reflection of the distance already covered, a safe
 midpoint, or a density gallop over the page's keys — or taken from a folder
@@ -163,14 +179,18 @@ A cursor or pivot that is not valid UTF-8 or contains C0, DEL, C1, a
 non-character or a surrogate is never a start bound, so a range whose page
 ends on such a key declines that page's split
 [SRC internal/source/keyrange/pivot.go:34-43; internal/source/keyrange/parallel.go:1153-1170].
-A bounded range must also pass density gates (≥ 2 estimated pages
-remaining, ≥ 1 per child); four consecutive refusals admit the split anyway
+When a page-density estimate exists, a bounded range must also pass density
+gates (≥ 2 estimated pages remaining, ≥ 1 per child); four consecutive
+refusals admit the split anyway, no estimate means no gate, and the
+estimate comes from one page's keys
 [SRC internal/source/keyrange/admission.go:28-55; internal/source/keyrange/parallel.go:1184-1212].
 
 Structure probes are delimiter listings of 32 keys after the cursor at up to
-two folder levels (three on the open frontier), sent only when an idle
-worker exists and suppressed after 8 folderless probes along a lineage; a
-failed probe is ignored
+two folder levels (three prefixes on the open frontier), sent only on the
+open frontier or a range with stall evidence, when the cursor holds a `/`
+below the scope and is a usable bound, no boundary is known or in flight,
+an idle worker exists, and fewer than 8 consecutive probes on the lineage
+found no folder; a failed probe is ignored
 [SRC internal/source/keyrange/structure.go:36-45,171-184,211-249]. Splits
 are not journaled [SRC internal/source/keyrange/parallel.go:1266-1268].
 
@@ -200,18 +220,25 @@ invalid page and a body over the cap are not
 
 **Retry loop.** At most 9 attempts; the wait before attempt n+1 is uniform
 in (0, min(5 s, 100 ms·2^(n−1))]; a service-advised wait is honoured only if
-the provider sets one, and the S3 client never does, so `Retry-After` is
-ignored [SRC internal/source/objhttp/objhttp.go:126-136,232-256,312-323].
+the provider sets one, and the S3 client never does (no
+assignment of the wait anywhere under `internal/source/s3`), so `Retry-After`
+is ignored [SRC internal/source/objhttp/objhttp.go:126-136,232-256,312-323].
 
 **Requeue.** When the 9 attempts are exhausted on a transient failure, the
 engine asks the page again after a jittered 2 s → 60 s backoff "for as long
 as the run lives"
 [SRC internal/source/objhttp/objhttp.go:224-230; internal/source/keyrange/engine.go:496-510,533-554].
-Nothing in the listing gives up; the command's watchdog and deadline do.
+The CLI never sets the library switch that would fail instead (only
+library callers of other providers do); the
+command's watchdog, deadline or a signal ends the run. The same requeue
+applies to seed pages, end-check steps and tree-mode folder pages
+[SRC internal/source/tree/delimited.go:324-331].
 
 **Limiter.** By default every attempt — pages, seed, probes, end-check
 ladders, token checks, retries, requeues — waits for a permit of one
-adaptive limiter whose ceiling and starting limit are `--workers`
+adaptive limiter whose ceiling and starting limit are `--workers`, so
+attempts in flight are bounded above by the current limit (a bound, not
+achieved concurrency)
 [SRC internal/source/objhttp/admission.go:12-34; internal/source/objhttp/objhttp.go:337-352; internal/source/objhttp/limiter.go:128-135].
 Only throttle answers cut it (×0.7, at most once per round trip, only when
 ≥ 15 % of a window of `min(max(4·workers, 256), 4096)` answers were
@@ -237,29 +264,34 @@ are still followed but stop counting as progress
 [SRC internal/source/keyrange/engine.go:453-494,744-759].
 
 **The end check.** S3 requests carry no end bound, so a non-truncated page
-is a claim that no key follows its last key `L` in the scope. In a healthy
-run only ranges above the scope's last key end that way. The check runs
-only for a chain that started after a key and whose page did not reach its
-`hi`
+is a claim that no key follows its last key `L` in the scope; upstream's
+design comment expects only ranges above the scope's last key to end that
+way in a correct listing. The check runs on a page that is not truncated,
+whose last key did not reach the range's `hi`, in a chain whose first
+request carried a `StartAfter`
 [SRC internal/source/keyrange/endcheck.go:21-39; internal/source/keyrange/parallel.go:598,631].
-Every listed key older than run start − 1 minute, and every common prefix,
-is a witness [SRC internal/source/keyrange/endcheck.go:41-45,123-126]. A
+The greatest listed key modified before run start − 1 minute (a key with no
+`LastModified` counts as old), and the greatest common prefix, are kept as
+witnesses [SRC internal/source/keyrange/endcheck.go:41-45,123-126]. A
 claim with a witness past it is asked again up to 3 times; a witness that
 stays while start-after `L` still ends below it fails the run as omitted
 keys (exit 1, resumable)
 [SRC internal/source/keyrange/endcheck.go:47-58,296-310]. A claim without a
-witness is confirmed by one concurrent ladder of `max-keys=1` requests,
+witness, not covered by a floor or a ladder already in flight, is confirmed
+by one concurrent ladder of `max-keys=1` requests,
 1 + 2d of them for a key d folder levels below the prefix; a confirmed
 claim becomes a floor that makes every later claim at or above it free
 [SRC internal/source/keyrange/endcheck.go:59-65,612-626,729-746]. A chain
-from the scope's start is not checked: the seed's one-page shortcut and the
-first tile until its first split trust the service
+whose first request carries no `StartAfter` is not checked: on a fresh run
+the seed's one-page shortcut and the first tile until its first split trust
+the service's `IsTruncated`
 [SRC internal/source/keyrange/endcheck.go:30-33; internal/source/keyrange/seed.go:356-368,389-391].
 
 **The token check.** When a truncated page ends on an entry XML cannot carry
 (a control character other than tab or newline, U+FFFE, U+FFFF, invalid
-UTF-8), up to 4 start-after requests find the next entry and the token's
-page must start there, else the run stops as a protocol violation; B2 and
+UTF-8), up to 4 start-after requests look for the next entry; if found, the
+token's page must start there, else the run stops as a protocol violation;
+if not found within 4 pages the token is left unchecked and counted; B2 and
 tree mode skip it
 [SRC internal/source/s3/tokencheck.go:18-33,48-66; internal/source/s3/s3.go:372-379].
 
@@ -301,8 +333,9 @@ then passes through the same order stage; only a dry run bypasses it
 There is no merge sort: ranges arrive ascending, one drainer walks the range
 tree depth-first, and rows held past the budget are spilled to one
 append-only file per range and replayed front to back
-[SRC internal/order/spill.go:28-35]. Every row handed to a sink is checked
-to be strictly above the previous one by unsigned byte order
+[SRC internal/order/spill.go:28-35]. In an ordered run every row handed to a sink is checked to be strictly above
+the previous one by unsigned byte order (non-decreasing with
+`--all-versions`)
 [SRC internal/order/order.go:672-690].
 
 The budget (`--sort-buffer`) defaults to 1/16 of the least of physical RAM,
@@ -313,8 +346,9 @@ at 1 MiB per worker), encoder working sets, compression and tree staging are
 outside it [SRC internal/inventory/inventory.go:175-181,601-604], and the
 budget itself may be exceeded by stated terms
 [SRC internal/order/order.go:19-23,630; internal/order/readahead.go:29-34].
-When the budget is full, ranges not being drained spill and workers keep
-listing; they wait only when spill is refused too
+With spill on (every writing `swath list` run; diag can turn it off), when
+the budget is full, ranges not being drained spill and workers keep
+listing; they wait only when spill is off or refused
 [SRC internal/order/order.go:1048-1052]. Without a counted `--seed-from`,
 no window limits how far listing runs ahead of the output
 [SRC internal/order/window.go:14-31].
@@ -357,6 +391,9 @@ A text file goes to a hidden temporary and is renamed into place only after
 a run that returned no error
 [SRC internal/inventory/inventory.go:1456-1468]; stdout is flushed per batch
 with no trailer [SRC internal/textout/textout.go:176-181].
+`output.text.rows` counts rows written into the writer's buffer, before the
+flush that delivers them
+[SRC internal/textout/sink.go:150-159; internal/textout/textout.go:245-246,273-286; internal/inventory/inventory.go:1469-1470].
 
 ### 3.9 Commit, outcome and report
 
@@ -402,12 +439,16 @@ backstop [SRC internal/command/main.go:70-72,121-127,137-152,175-189]. On
 Unix the process then re-raises the signal, so a parent sees death by
 signal [SRC internal/command/kill_unix.go:17-30].
 
-An S3 dataset run is journaled by default
+An S3 run writing a local dataset directory is journaled unless diag
+`--no-journal` is given, and is refused when the filesystem refuses
+directory syncs
 [SRC internal/source/s3/open.go:194-204; internal/inventory/journal.go:144-160];
 text output keeps no journal and its resume is refused
-[SRC internal/command/main.go:1033-1035]. A resume re-reads every retained
-part to match size and SHA-256, then restarts the provider after the last
-part's maximum key
+[SRC internal/command/main.go:1033-1035]. A resume whose identity matches
+and whose journal is not marked unresumable re-reads every retained part to
+match size and SHA-256, then restarts the provider after the last part's
+maximum key; a mismatch, an altered or missing part, or a protocol-violation
+journal refuses it
 [SRC internal/inventory/inventory.go:946-952; internal/inventory/journal.go:823-838].
 Durable spill certificates above that key may be replayed instead of
 listed [SRC internal/order/durable.go:26-32]. Nothing compares retained or
@@ -450,7 +491,16 @@ Environment read on this path: the AWS SDK chain's variables,
 `AWS_IGNORE_CONFIGURED_ENDPOINT_URLS`, `AWS_CA_BUNDLE`, the FIPS and
 dual-stack variables, proxy variables, `GOMEMLIMIT`, `TMPDIR`.
 
-## 5. Source-derived risks, ranked
+## 5. Swath's own request costs
+
+Requests beyond keys/1000, each from source and none measured in total
+(`request-count-unmeasured`): the discarded first data page on a scope larger
+than one page; seed folder listings, up to 64; structure probes; end-check
+ladders (1 + 2d) and re-asks (up to 3 rounds); token-check pages (up to 4 per
+risky page); the over-read page at most bounded range ends; and re-asks
+without end of a persistently failing page until a stall timeout.
+
+## 6. Source-derived risks, ranked
 
 Ranked by how directly each could make a study run read as something it is
 not. None was observed.
@@ -476,7 +526,8 @@ not. None was observed.
    (`stdout-close-exit-0`, `empty-listing-exit-0`); a failed stdout run
    leaves a prefix of rows with no marker (`stdout-partial-on-failure`); a
    text file is in place before the last reconciliation can fail
-   (`text-committed-before-reconcile`); signal stops end by death-by-signal
+   (`text-committed-before-reconcile`); `output.text.rows` counts rows
+   buffered, not delivered (`text-rows-counts-buffered`); signal stops end by death-by-signal
    (`signal-exit-by-death`). A harness must read the report.
 4. **Throttling is answered slowly and only by code.** `Retry-After` is
    ignored (`no-retry-after-on-s3`); the limiter cuts only on 429/503/
@@ -507,7 +558,7 @@ not. None was observed.
    not re-checked against the bucket, and another build may continue a run
    (`resume-not-point-in-time`, `resume-version-not-in-identity`).
 
-## 6. Doc-versus-code disagreements
+## 7. Doc-versus-code disagreements
 
 | Where | Says | Code | Ledger |
 | --- | --- | --- | --- |
@@ -523,7 +574,7 @@ requeue after transient retry exhaustion"; the range-engine page's seed
 budgets, tile cap and gallop constants; the sort-buffer rule in the help
 text; tree staging limits; spill without merge.
 
-## 7. Adjudications
+## 8. Adjudications
 
 Each question crossed two reading areas. "Kept", "corrected", "upgraded"
 and "dropped" refer to the candidate statement before integration.
@@ -549,7 +600,7 @@ and "dropped" refer to the candidate statement before integration.
 | 17 | Spill-wait default | 0 = wait indefinitely, warning after 2 minutes. | [SRC internal/command/flags.go:197-199] | state area's *inferred* claim upgraded to supported |
 | 18 | The same mechanism claimed in two areas (encoding-type, workers default, requeue, order guard, text through the order stage, live store not reached) | Merged into one ledger claim each. | — | duplicates dropped |
 
-## 8. Spot-check record
+## 9. Spot-check record
 
 Forty-nine anchors were re-opened across all five areas, weighted toward the
 featured claims and the surprising ones: the seed budgets and tile cap,
@@ -575,7 +626,7 @@ the data-page reading of 2). No area showed a pattern of misses, so no area
 was re-derived wholesale. All ledger anchors pass the repository's anchor
 checker at the frozen commit.
 
-## 9. Coverage
+## 10. Coverage
 
 **Read in full** across the derivation: the range engine
 (`internal/source/keyrange/` engine, parallel, pivot, admission, seed,
