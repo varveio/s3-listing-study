@@ -78,6 +78,14 @@ bucket.
 | [`s3-fast-list`](s3-fast-list/) | Splits the keyspace at user-supplied cut-points (`-k` hints); serial without them; holds every key in memory until one Parquet write at the end | Completed 66.4M, count matched, in 333.8 s on cut-points the harness generated, with 11,347,320 KiB peak RSS. One other attempt was killed at 8 GiB; one failed at 16 GiB with exit 0. |
 | [`s5cmd`](s5cmd/) `run` | Fans per-prefix `ls` jobs through its worker pool from a shard list | Completed 66.4M, count matched, in 352.2 s, on shard lists the harness supplied. Not carried further. |
 
+### Research candidates
+
+Source-researched proposals with no runnable capsule, no run records and no rows in any release.
+
+| candidate | pinned source | what it is | entry |
+| --- | --- | --- | --- |
+| Daft | v0.7.26 (`aad22b9`), latest stable on 2026-12-16 | `daft.from_glob_path` metadata DataFrame: a per-directory delimiter walk that falls back to one flat serial chain on wide directories; key and size only, marker objects filtered | [daft/](daft/) |
+
 ### Not run, kept for context
 
 These are not single-bucket listers and do not enter the runs. They are here
@@ -92,15 +100,6 @@ operations, `s3pd` (a downloader), the legacy Python `s3p`, and
 | --- | --- |
 | [Pure Storage 67B-object result](pure-storage/) | Ran on FlashBlade hardware, not AWS; `unverifiable` with the resources we have, so it stays separate from AWS results. |
 | [S3 Inventory / S3 Metadata](s3-inventory/) | Not a tool under test: the baseline that makes this whole category conditional. |
-
-## Research candidates
-
-These source-researched candidates have no runnable capsule or study execution
-result. Their presence here does not add them to the benchmark roster.
-
-| Candidate | Listing subject and next decision |
-| --- | --- |
-| [Daft](daft/) | Public metadata-only `from_glob_path` DataFrame; directory fanout with flat-prefix fallback. Research-only proposal; future API/content qualification required. |
 
 ## How the tools were reached
 
