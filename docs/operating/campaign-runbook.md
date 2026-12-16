@@ -338,8 +338,9 @@ replacement does not render, none of the proposal is dispatched.
 
 Then monitor, export and classify as in steps 5 and 6. A retry stays in the
 original group and a re-submission lives in `<group>-r1`, so classification,
-the report and the receipt (step 7) cover **both** groups, each run once per
-group, and a cell's outcome is assembled from its attempts in both.
+the report and the receipt (step 7) cover the original group always, and
+`<group>-r1` as well when a re-submission was dispatched, each run once per
+group; a cell's outcome is assembled from its attempts in both.
 
 ## 7. Report and receipt
 
@@ -361,16 +362,18 @@ uv run python benchmark/src/benchmark/report.py --state "$ST/campaign.db" --grou
 
 `report.py` exits 1 unless every row is terminal and `SUCCEEDED`, `CANCELLED`
 or `ACCEPTED`, and every `SUCCEEDED` row has bound evidence, a clean worker and
-a subject that exited 0 with a row count. Two things keep that exit for good
-and are bookkeeping, not findings about a tool: a `FAILED` first attempt that
-was owed and given its replacement (until it is accepted), and a timeout whose
-job settled `SUCCEEDED` (which `accept-failure` cannot take). Exit 1 is
-expected **only** when the report was written in full and every row it
-objects to is one of those two: in its table, the row's `state` is `FAILED`,
-or `SUCCEEDED` with `exit` 124; and step 6's classify, in this sitting, put
-that attempt in `unresolved-infrastructure` or `inconclusive`. Review it, record that in the
-launch record, and continue. Any other exit, a missing or partial report, or
-any other row it objects to, is a stop.
+a subject that exited 0 with a row count. A row that fails that test keeps
+the exit for good, and for a screen that is often bookkeeping rather than a
+finding still to be made: step 6 has already classed the attempt. Exit 1 is
+expected **only** when the report was written in full and, for **every** row
+it objects to, step 6's classify in this sitting returned a settled rule-1
+class for that attempt (`tool-result`, `unresolved-infrastructure` or
+`inconclusive`, never `undetermined`) and any replacement that class is owed
+is accounted for: dispatched and classified, or recorded with the reason it
+was not dispatched.
+Review it, record each objected row with its class in the launch record, and
+continue. Any other exit, a missing or partial report, or a row whose
+objection classify does not explain, is a stop.
 
 The receipt is exported privately, never straight into the repository.
 Review it there; then, as the committed FourCast receipt documents, replace the
