@@ -4,10 +4,13 @@ import (
 	"bufio"
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash"
+	"io"
 	"net/url"
 	"strconv"
 	"strings"
@@ -16,11 +19,37 @@ import (
 // The plan is JSON lines: one header line, then one request per line. The
 // header's body_sha256 is the SHA-256 of every byte after the header's
 // newline, so the request set is checked byte for byte, with no
-// canonicalisation for two languages to agree on.
-const planSchema = "s3-listing-study/replay-probe-plan/1"
+// canonicalisation for two languages to agree on. The header also freezes
+// the run's design: phases and their shape mix, the loads, durations, the
+// start stagger, the connection policy and the minimum observations.
+const planSchema = "s3-listing-study/replay-probe-plan/2"
 
 // The three request shapes, in the order the study reports them.
 var shapeNames = []string{"worker_page", "pivot_probe", "structure_probe"}
+
+// The loads every phase runs, in order: one request at a time, half the
+// target concurrency, the target.
+var loadNames = []string{"serial", "half", "target"}
+
+type phaseDesign struct {
+	Name string         `json:"name"`
+	Mix  map[string]int `json:"mix"`
+}
+
+type design struct {
+	TargetConcurrency int                `json:"target_concurrency"`
+	Phases            []phaseDesign      `json:"phases"`
+	Loads             []string           `json:"loads"`
+	WarmupS           float64            `json:"warmup_s"`
+	DurationS         map[string]float64 `json:"duration_s"`
+	StartStaggerMs    float64            `json:"start_stagger_ms"`
+	MinObservations   int                `json:"min_observations"`
+	ConnectionPolicy  string             `json:"connection_policy"`
+}
+
+// connectionPolicy is the only one this program implements; a plan states it
+// so the policy is frozen with the rest of the design.
+const connectionPolicy = "one keep-alive connection per worker, opened in each stage's warm-up and closed after the stage; never re-sent; a failed or closed connection is reopened for that worker's next request and counted"
 
 type planHeader struct {
 	Schema        string         `json:"schema"`
@@ -30,19 +59,24 @@ type planHeader struct {
 	Seed          int64          `json:"seed"`
 	Counts        map[string]int `json:"counts"`
 	Generator     string         `json:"generator"`
+	Design        design         `json:"design"`
 	BodySHA256    string         `json:"body_sha256"`
 }
 
-// expectation is what the fixture says one request's answer must contain:
-// entries in S3's merged order (objects and common prefixes together),
-// their first and last, and whether the page is truncated.
+// expectation is what the fixture says one request's answer must contain.
+// The two digests are SHA-256 over each entry's decoded bytes framed by an
+// eight-byte big-endian length, in answer order: one over the objects' keys,
+// one over the common prefixes. Together with the counts they pin every
+// entry, its kind and its position.
 type expectation struct {
-	Count     int    `json:"count"`
-	Objects   int    `json:"objects"`
-	Prefixes  int    `json:"prefixes"`
-	First     string `json:"first"`
-	Last      string `json:"last"`
-	Truncated bool   `json:"truncated"`
+	Count          int    `json:"count"`
+	Objects        int    `json:"objects"`
+	Prefixes       int    `json:"prefixes"`
+	First          string `json:"first"`
+	Last           string `json:"last"`
+	Truncated      bool   `json:"truncated"`
+	ObjectsSHA256  string `json:"objects_sha256"`
+	PrefixesSHA256 string `json:"prefixes_sha256"`
 }
 
 type planRequest struct {
@@ -81,8 +115,9 @@ func sha256Hex(b []byte) string {
 }
 
 // parsePlan refuses a plan whose body does not match its header's digest, a
-// request whose declared shape is not the one its syntax gives, a duplicate
-// id, or an expectation that cannot be true of any listing.
+// design this program cannot run, a request whose declared shape is not the
+// one its syntax gives, a duplicate id, or an expectation that cannot be true
+// of any listing.
 func parsePlan(raw []byte) (*plan, error) {
 	newline := bytes.IndexByte(raw, '\n')
 	if newline < 0 {
@@ -127,7 +162,74 @@ func parsePlan(raw []byte) (*plan, error) {
 			return nil, fmt.Errorf("plan header counts %d %s requests, body has %d", count, shape, len(p.Requests[shape]))
 		}
 	}
+	if err := header.Design.validate(p.Requests); err != nil {
+		return nil, fmt.Errorf("plan design: %w", err)
+	}
 	return p, nil
+}
+
+func (d *design) validate(requests map[string][]planRequest) error {
+	if d.TargetConcurrency < 2 {
+		return errors.New("target_concurrency must be at least 2, so half differs from serial")
+	}
+	if strings.Join(d.Loads, ",") != strings.Join(loadNames, ",") {
+		return fmt.Errorf("loads must be %v", loadNames)
+	}
+	for _, load := range d.Loads {
+		if d.DurationS[load] <= 0 {
+			return fmt.Errorf("duration_s.%s must be positive", load)
+		}
+	}
+	if len(d.DurationS) != len(d.Loads) || d.WarmupS <= 0 || d.StartStaggerMs < 0 || d.MinObservations < 1 {
+		return errors.New("warmup_s, start_stagger_ms, min_observations or duration_s is out of range")
+	}
+	if d.ConnectionPolicy != connectionPolicy {
+		return fmt.Errorf("connection_policy %q is not the one this program implements", d.ConnectionPolicy)
+	}
+	if len(d.Phases) == 0 {
+		return errors.New("no phases")
+	}
+	names := map[string]bool{}
+	for _, ph := range d.Phases {
+		if ph.Name == "" || names[ph.Name] {
+			return fmt.Errorf("phase name %q is empty or repeated", ph.Name)
+		}
+		names[ph.Name] = true
+		total := 0
+		for shape, weight := range ph.Mix {
+			if !isShape(shape) || weight < 0 {
+				return fmt.Errorf("phase %s: bad mix entry %s=%d", ph.Name, shape, weight)
+			}
+			if weight > 0 && len(requests[shape]) == 0 {
+				return fmt.Errorf("phase %s needs %s requests and the plan has none", ph.Name, shape)
+			}
+			total += weight
+		}
+		if total == 0 {
+			return fmt.Errorf("phase %s has no weight on any shape", ph.Name)
+		}
+	}
+	return nil
+}
+
+func isShape(s string) bool {
+	for _, shape := range shapeNames {
+		if s == shape {
+			return true
+		}
+	}
+	return false
+}
+
+// concurrency is the number of workers a load runs.
+func (d *design) concurrency(load string) int {
+	switch load {
+	case "serial":
+		return 1
+	case "half":
+		return max(1, d.TargetConcurrency/2)
+	}
+	return d.TargetConcurrency
 }
 
 func strictJSON(b []byte, v any) error {
@@ -152,12 +254,20 @@ func (r *planRequest) validate() error {
 	if got := classify(r.Delimiter, r.MaxKeys); got != r.Shape {
 		return fmt.Errorf("declared shape %s, but its syntax is a %s", r.Shape, got)
 	}
+	for _, v := range []string{r.Prefix, r.Delimiter, r.StartAfter} {
+		if strings.IndexByte(v, 0) >= 0 {
+			return errors.New("a NUL in a request parameter, which the server refuses")
+		}
+	}
 	e := r.Expect
 	if e.Count != e.Objects+e.Prefixes || e.Count > r.MaxKeys {
 		return fmt.Errorf("expected count %d is inconsistent", e.Count)
 	}
 	if (e.Count == 0) != (e.First == "" && e.Last == "") || e.First > e.Last {
 		return errors.New("expected first/last are inconsistent with the count")
+	}
+	if len(e.ObjectsSHA256) != 64 || len(e.PrefixesSHA256) != 64 {
+		return errors.New("expected entry digests are missing")
 	}
 	return nil
 }
@@ -197,113 +307,176 @@ func escape(s string) string {
 
 // listing is what one ListObjectsV2 answer held.
 type listing struct {
-	Count     int
-	Objects   int
-	Prefixes  int
-	First     string
-	Last      string
-	Truncated bool
+	Count          int
+	Objects        int
+	Prefixes       int
+	First          string
+	Last           string
+	Truncated      bool
+	ObjectsSHA256  string
+	PrefixesSHA256 string
 	// Ordered is whether the objects, and separately the common prefixes,
 	// came in strictly ascending byte order, as S3 lists them.
 	Ordered bool
 }
 
-// parseListing reads a ListObjectsV2 body. It is a scanner of its own rather
-// than encoding/xml, which spent several milliseconds of CPU on a 1,000-key
-// page, enough to make the client the bottleneck it is meant to rule out;
-// main_test.go checks the two agree on real server answers. It reads only
-// what it checks and refuses what it cannot place: a document that does not
-// end in </ListBucketResult>, a missing KeyCount or IsTruncated, an answer
-// that is not url-encoded (every request asks for it), or an entity in a key.
+// entryDigest is the framing the plan generator uses: each entry's bytes,
+// preceded by their length as an eight-byte big-endian integer.
+type entryDigest struct{ h hash.Hash }
+
+func newEntryDigest() entryDigest { return entryDigest{sha256.New()} }
+
+func (d entryDigest) add(entry string) {
+	var n [8]byte
+	binary.BigEndian.PutUint64(n[:], uint64(len(entry)))
+	d.h.Write(n[:])
+	_, _ = io.WriteString(d.h, entry)
+}
+
+func (d entryDigest) hex() string { return hex.EncodeToString(d.h.Sum(nil)) }
+
+// parseListing reads a ListObjectsV2 body in one pass over its tags. It is a
+// scanner of its own rather than encoding/xml, which spent several
+// milliseconds of CPU on a 1,000-key page, enough to make the client the
+// bottleneck it is meant to rule out; main_test.go checks the two agree on
+// real server answers.
+//
+// It refuses: a document that is not exactly one ListBucketResult ending the
+// body; KeyCount, IsTruncated or EncodingType absent or repeated, or a
+// NextContinuationToken that is not present exactly when the page is
+// truncated; an answer that is not url-encoded (every request asks for it);
+// a Contents or CommonPrefixes element that is nested, unterminated or does
+// not hold exactly one Key or Prefix; an unterminated tag; and an entity
+// inside a key. It does not establish XML well-formedness beyond that, the
+// order of elements, or that a key's percent-encoding is canonical (a key
+// escaped differently but decoding alike is accepted).
 //
 // Objects and common prefixes are one sequence in S3's byte order, so first
 // and last are the smallest and largest of either kind.
 func parseListing(body []byte) (listing, error) {
-	trimmed := bytes.TrimSpace(body)
-	if !bytes.Contains(trimmed, []byte("<ListBucketResult")) || !bytes.HasSuffix(trimmed, []byte("</ListBucketResult>")) {
-		return listing{}, errors.New("not a complete ListBucketResult document")
+	doc := bytes.TrimSpace(body)
+	out := listing{Ordered: true}
+	opened := map[string]int{}
+	text := map[string]string{}
+	digests := map[string]entryDigest{"Contents": newEntryDigest(), "CommonPrefixes": newEntryDigest()}
+	previous := map[string]string{}
+	block, value, values := "", "", 0
+	closedRoot := false
+	textOf := func(i int) string {
+		content := doc[i:]
+		if next := bytes.IndexByte(content, '<'); next >= 0 {
+			content = content[:next]
+		}
+		return string(content)
 	}
-	keyCount, err := scalar(trimmed, "KeyCount")
-	if err != nil {
-		return listing{}, err
-	}
-	declared, err := strconv.Atoi(keyCount)
-	if err != nil {
-		return listing{}, fmt.Errorf("KeyCount %q", keyCount)
-	}
-	truncated, err := scalar(trimmed, "IsTruncated")
-	if err != nil || (truncated != "true" && truncated != "false") {
-		return listing{}, fmt.Errorf("IsTruncated %q", truncated)
-	}
-	if encoding, _ := scalar(trimmed, "EncodingType"); !strings.EqualFold(encoding, "url") {
-		return listing{}, fmt.Errorf("EncodingType %q, not url", encoding)
-	}
-	out := listing{Truncated: truncated == "true", Ordered: true}
-	collect := func(block, field string) (int, error) {
-		n, previous := 0, ""
-		open, closeBlock := "<"+block+">", "</"+block+">"
-		rest := trimmed
-		for {
-			at := bytes.Index(rest, []byte(open))
-			if at < 0 {
-				return n, nil
+	for i := 0; ; {
+		lt := bytes.IndexByte(doc[i:], '<')
+		if lt < 0 {
+			break
+		}
+		lt += i
+		if closedRoot {
+			return listing{}, errors.New("content after </ListBucketResult>")
+		}
+		gt := bytes.IndexByte(doc[lt:], '>')
+		if gt < 0 {
+			return listing{}, errors.New("unterminated tag")
+		}
+		gt += lt
+		tag := doc[lt+1 : gt]
+		i = gt + 1
+		if len(tag) == 0 || tag[0] == '?' {
+			continue
+		}
+		if tag[0] == '/' {
+			switch name := string(tag[1:]); name {
+			case "ListBucketResult":
+				closedRoot = true
+			case "Contents", "CommonPrefixes":
+				if block != name || values != 1 {
+					return listing{}, fmt.Errorf("a %s that is unbalanced or does not hold one entry", name)
+				}
+				if strings.ContainsRune(value, '&') {
+					return listing{}, fmt.Errorf("entity in a url-encoded %s entry", name)
+				}
+				entry, err := url.QueryUnescape(value)
+				if err != nil {
+					return listing{}, err
+				}
+				if p, seen := previous[name]; seen && entry <= p {
+					out.Ordered = false
+				}
+				previous[name] = entry
+				if out.First == "" || entry < out.First {
+					out.First = entry
+				}
+				if entry > out.Last {
+					out.Last = entry
+				}
+				digests[name].add(entry)
+				if name == "Contents" {
+					out.Objects++
+				} else {
+					out.Prefixes++
+				}
+				block = ""
 			}
-			rest = rest[at+len(open):]
-			end := bytes.Index(rest, []byte(closeBlock))
-			if end < 0 {
-				return n, fmt.Errorf("unterminated %s", block)
+			continue
+		}
+		name := bytes.TrimSuffix(tag, []byte("/"))
+		if space := bytes.IndexByte(name, ' '); space >= 0 {
+			name = name[:space]
+		}
+		switch string(name) {
+		case "Contents", "CommonPrefixes":
+			if block != "" {
+				return listing{}, fmt.Errorf("%s inside %s", name, block)
 			}
-			raw, err := scalar(rest[:end], field)
-			if err != nil {
-				return n, err
+			block, values = string(name), 0
+		case "Key", "Prefix":
+			if (block == "Contents") == (string(name) == "Key") && block != "" {
+				value = textOf(i)
+				values++
 			}
-			if strings.ContainsRune(raw, '&') {
-				return n, fmt.Errorf("entity in a url-encoded %s", field)
+		case "ListBucketResult", "KeyCount", "IsTruncated", "EncodingType", "NextContinuationToken":
+			if block != "" {
+				return listing{}, fmt.Errorf("%s inside %s", name, block)
 			}
-			entry, err := url.QueryUnescape(raw)
-			if err != nil {
-				return n, err
+			opened[string(name)]++
+			if _, seen := text[string(name)]; !seen {
+				text[string(name)] = textOf(i)
 			}
-			if n > 0 && entry <= previous {
-				out.Ordered = false
-			}
-			if out.First == "" || entry < out.First {
-				out.First = entry
-			}
-			if entry > out.Last {
-				out.Last = entry
-			}
-			previous = entry
-			n++
-			rest = rest[end+len(closeBlock):]
 		}
 	}
-	if out.Objects, err = collect("Contents", "Key"); err != nil {
-		return listing{}, err
+	if !closedRoot || opened["ListBucketResult"] != 1 || !bytes.HasSuffix(doc, []byte("</ListBucketResult>")) || block != "" {
+		return listing{}, errors.New("not exactly one complete ListBucketResult document")
 	}
-	if out.Prefixes, err = collect("CommonPrefixes", "Prefix"); err != nil {
-		return listing{}, err
+	for _, name := range []string{"KeyCount", "IsTruncated", "EncodingType"} {
+		if opened[name] != 1 {
+			return listing{}, fmt.Errorf("%d %s elements", opened[name], name)
+		}
 	}
+	declared, err := strconv.Atoi(text["KeyCount"])
+	if err != nil {
+		return listing{}, fmt.Errorf("KeyCount %q", text["KeyCount"])
+	}
+	truncated := text["IsTruncated"]
+	if truncated != "true" && truncated != "false" {
+		return listing{}, fmt.Errorf("IsTruncated %q", truncated)
+	}
+	if !strings.EqualFold(text["EncodingType"], "url") {
+		return listing{}, fmt.Errorf("EncodingType %q, not url", text["EncodingType"])
+	}
+	if tokens := opened["NextContinuationToken"]; tokens > 1 || (tokens == 1) != (truncated == "true") {
+		return listing{}, fmt.Errorf("%d NextContinuationToken elements on a page with IsTruncated %s", tokens, truncated)
+	}
+	out.Truncated = truncated == "true"
 	out.Count = out.Objects + out.Prefixes
 	if declared != out.Count {
 		return listing{}, fmt.Errorf("KeyCount %d disagrees with %d entries", declared, out.Count)
 	}
+	out.ObjectsSHA256, out.PrefixesSHA256 = digests["Contents"].hex(), digests["CommonPrefixes"].hex()
 	return out, nil
-}
-
-// scalar is the text of the first <name>...</name> in doc.
-func scalar(doc []byte, name string) (string, error) {
-	open := []byte("<" + name + ">")
-	at := bytes.Index(doc, open)
-	if at < 0 {
-		return "", fmt.Errorf("no %s element", name)
-	}
-	value := doc[at+len(open):]
-	end := bytes.Index(value, []byte("</"+name+">"))
-	if end < 0 {
-		return "", fmt.Errorf("unterminated %s", name)
-	}
-	return string(value[:end]), nil
 }
 
 // mismatch names every field of got that differs from want, or is empty.
@@ -320,6 +493,8 @@ func mismatch(want expectation, got listing) string {
 	check("first", strconv.Quote(want.First), strconv.Quote(got.First))
 	check("last", strconv.Quote(want.Last), strconv.Quote(got.Last))
 	check("truncated", want.Truncated, got.Truncated)
+	check("objects_sha256", want.ObjectsSHA256, got.ObjectsSHA256)
+	check("prefixes_sha256", want.PrefixesSHA256, got.PrefixesSHA256)
 	check("ordered", true, got.Ordered)
 	return strings.Join(diffs, "; ")
 }

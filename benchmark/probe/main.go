@@ -2,16 +2,22 @@
 // replay instrument.
 //
 // It sends ListObjectsV2 requests of each shape the replay server prices
-// (worker pages, pivot probes, structure probes, and a mixture) from a plan
-// whose every answer is known in advance, first one at a time and then at a
-// target concurrency after a warm-up, and records one line per request: when
-// it was sent, when its first and last byte arrived (monotonic clock), the
-// HTTP status, what the answer held, and whether that matched the plan. It
-// never retries: a 5xx, a refused connection, a short read or a wrong answer
-// is a line saying so. It also samples requests in flight, reads its own CPU
-// time at every stage boundary, and can save the server's raw metrics
-// document at the same boundaries so the server's meters and the client's
-// clock cover the same intervals.
+// (worker pages, pivot probes, structure probes) from a plan whose every
+// answer is known in advance. The plan's header freezes the run: its phases
+// (each a shape mix), and for every phase three loads in order (one request at
+// a time, half the target concurrency, the target), each a warm-up that is
+// recorded, drained and excluded, then a measured stage. Workers are closed
+// loops, each on its own keep-alive connection, started staggered.
+//
+// It records one line per request: when it was sent, when a new connection
+// (if any) was established, when the request was written, when the first and
+// last byte arrived (monotonic clock), the HTTP status, what the answer held,
+// and whether that matched the plan, entry by entry. It never re-sends: a
+// 5xx, a refused or reset connection, a short read or a wrong answer is a
+// line saying so. At each measured stage's start and end, with nothing in
+// flight, it reads its own CPU time, the host's per-CPU counters and
+// (optionally) the server's raw metrics document, so the server's meters and
+// the client's clock cover the same intervals.
 //
 // The study owns this program because Varve builds the server it measures;
 // it shares no code with the server or with Swath.
@@ -19,33 +25,30 @@
 // Usage:
 //
 //	replay-probe -endpoint URL -bucket NAME -plan FILE -out DIR
-//	  [-plan-sha256 HEX] [-phases worker_page,pivot_probe,structure_probe,mixed]
-//	  [-concurrency N] [-serial 10s] [-warmup 5s] [-duration 30s]
-//	  [-mix worker_page=8,pivot_probe=1,structure_probe=1]
-//	  [-metrics-url URL] [-timeout 60s] [-sample-interval 100ms]
+//	  [-plan-sha256 HEX] [-metrics-url URL] [-proc-stat PATH]
+//	  [-timeout 60s] [-sample-interval 100ms]
 //
 // It writes requests.jsonl, inflight.jsonl and summary.json into -out, which
-// must not exist yet. Exit 0 means every phase ran; errors and mismatches are
+// must not exist yet. Exit 0 means every stage ran; errors and mismatches are
 // data in the output, not a failed run. Exit 2 is a bad command line or plan,
 // exit 1 a failure to write the output.
 package main
 
 import (
 	"bufio"
-	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
-	"net/http/httptrace"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -53,7 +56,7 @@ import (
 	"time"
 )
 
-const summarySchema = "s3-listing-study/replay-probe-summary/1"
+const summarySchema = "s3-listing-study/replay-probe-summary/2"
 
 type options struct {
 	endpoint       string
@@ -61,13 +64,8 @@ type options struct {
 	planPath       string
 	planSHA256     string
 	out            string
-	phases         []string
-	concurrency    int
-	serial         time.Duration
-	warmup         time.Duration
-	duration       time.Duration
-	mix            map[string]int
 	metricsURL     string
+	procStat       string
 	timeout        time.Duration
 	sampleInterval time.Duration
 }
@@ -75,19 +73,13 @@ type options struct {
 func parseOptions(args []string) (*options, error) {
 	fs := flag.NewFlagSet("replay-probe", flag.ContinueOnError)
 	o := &options{}
-	var phases, mix string
 	fs.StringVar(&o.endpoint, "endpoint", "", "replay endpoint, e.g. http://127.0.0.1:19090")
 	fs.StringVar(&o.bucket, "bucket", "", "bucket the server answers for")
 	fs.StringVar(&o.planPath, "plan", "", "plan file (JSON lines)")
 	fs.StringVar(&o.planSHA256, "plan-sha256", "", "refuse a plan file whose SHA-256 differs")
 	fs.StringVar(&o.out, "out", "", "output directory, created; must not exist")
-	fs.StringVar(&phases, "phases", "worker_page,pivot_probe,structure_probe,mixed", "phases, in order")
-	fs.IntVar(&o.concurrency, "concurrency", 64, "requests in flight in each concurrent stage")
-	fs.DurationVar(&o.serial, "serial", 10*time.Second, "serial stage length per phase")
-	fs.DurationVar(&o.warmup, "warmup", 5*time.Second, "warm-up before each concurrent stage, recorded and excluded")
-	fs.DurationVar(&o.duration, "duration", 30*time.Second, "measured concurrent stage length per phase")
-	fs.StringVar(&mix, "mix", "worker_page=8,pivot_probe=1,structure_probe=1", "shape weights of the mixed phase")
-	fs.StringVar(&o.metricsURL, "metrics-url", "", "save this URL's body at every stage boundary")
+	fs.StringVar(&o.metricsURL, "metrics-url", "", "save this URL's body at every measured stage boundary")
+	fs.StringVar(&o.procStat, "proc-stat", "/proc/stat", "save this file's per-CPU lines at every measured stage boundary; empty for none")
 	fs.DurationVar(&o.timeout, "timeout", 60*time.Second, "per-request deadline; reaching it is an error")
 	fs.DurationVar(&o.sampleInterval, "sample-interval", 100*time.Millisecond, "in-flight sampling interval")
 	if err := fs.Parse(args); err != nil {
@@ -99,27 +91,8 @@ func parseOptions(args []string) (*options, error) {
 	if o.endpoint == "" || o.bucket == "" || o.planPath == "" || o.out == "" {
 		return nil, errors.New("-endpoint, -bucket, -plan and -out are required")
 	}
-	if o.concurrency < 1 || o.serial < 0 || o.warmup < 0 || o.duration <= 0 || o.timeout <= 0 || o.sampleInterval <= 0 {
-		return nil, errors.New("-concurrency, -duration, -timeout and -sample-interval must be positive; -serial and -warmup not negative")
-	}
-	known := map[string]bool{"mixed": true}
-	for _, s := range shapeNames {
-		known[s] = true
-	}
-	for _, p := range strings.Split(phases, ",") {
-		if !known[p] {
-			return nil, fmt.Errorf("unknown phase %q", p)
-		}
-		o.phases = append(o.phases, p)
-	}
-	o.mix = map[string]int{}
-	for _, pair := range strings.Split(mix, ",") {
-		name, value, ok := strings.Cut(pair, "=")
-		weight, err := strconv.Atoi(value)
-		if !ok || err != nil || weight < 0 || !known[name] || name == "mixed" {
-			return nil, fmt.Errorf("bad -mix entry %q", pair)
-		}
-		o.mix[name] = weight
+	if o.timeout <= 0 || o.sampleInterval <= 0 {
+		return nil, errors.New("-timeout and -sample-interval must be positive")
 	}
 	return o, nil
 }
@@ -128,36 +101,50 @@ func parseOptions(args []string) (*options, error) {
 // probe's monotonic clock from its start.
 type record struct {
 	Phase       string `json:"phase"`
+	Load        string `json:"load"`
 	Stage       string `json:"stage"`
 	Shape       string `json:"shape"`
 	PlanID      string `json:"plan_id"`
 	Worker      int    `json:"worker"`
 	SendNs      int64  `json:"send_ns"`
+	ConnectedNs int64  `json:"connected_ns,omitempty"`
+	WroteNs     int64  `json:"wrote_ns,omitempty"`
 	FirstByteNs int64  `json:"first_byte_ns,omitempty"`
 	LastByteNs  int64  `json:"last_byte_ns"`
-	Status      int    `json:"status,omitempty"`
-	// Connections the transport obtained for this request. More than one means
-	// net/http re-sent it on a fresh connection, which it does for a GET on a
-	// reused connection that died before answering; counted, never hidden.
-	Connections int    `json:"connections"`
-	Reused      bool   `json:"reused"`
-	Entries     int    `json:"entries"`
-	First       string `json:"first"`
-	Last        string `json:"last"`
-	Truncated   bool   `json:"truncated"`
-	Match       bool   `json:"match"`
-	Error       string `json:"error,omitempty"`
-	ErrorKind   string `json:"error_kind,omitempty"`
-	Mismatch    string `json:"mismatch,omitempty"`
-	ServerError string `json:"server_error,omitempty"`
+	// NewConnection is true when this request had to open its worker's
+	// connection: the first of a warm-up, or a reopening after a failure or a
+	// server close, which the stage counts.
+	NewConnection bool   `json:"new_connection"`
+	Status        int    `json:"status,omitempty"`
+	Entries       int    `json:"entries"`
+	First         string `json:"first"`
+	Last          string `json:"last"`
+	Truncated     bool   `json:"truncated"`
+	Match         bool   `json:"match"`
+	Error         string `json:"error,omitempty"`
+	ErrorKind     string `json:"error_kind,omitempty"`
+	Mismatch      string `json:"mismatch,omitempty"`
+	ServerError   string `json:"server_error,omitempty"`
+}
+
+// conn is one worker's connection. The probe speaks HTTP/1.1 itself, rather
+// than through net/http's Transport, because the Transport re-sends a GET on
+// its own when a reused connection dies before answering, and that cannot be
+// switched off.
+type conn struct {
+	c  net.Conn
+	br *bufio.Reader
 }
 
 type prober struct {
 	o        *options
 	plan     *plan
-	client   *http.Client
+	host     string
+	path     string
 	start    time.Time
+	dialer   net.Dialer
 	inFlight atomic.Int64
+	conns    []*conn
 
 	mu       sync.Mutex
 	requests *bufio.Writer
@@ -178,52 +165,78 @@ func (p *prober) emit(r *record) {
 	}
 }
 
-// do sends one planned request and reads its answer to the last byte before
-// parsing it, so parse time is never inside the latency.
-func (p *prober) do(req planRequest) *record {
-	r := &record{Shape: req.Shape, PlanID: req.ID}
-	u := strings.TrimRight(p.o.endpoint, "/") + "/" + p.o.bucket + "?" + req.query()
-	var firstByte atomic.Int64
-	trace := &httptrace.ClientTrace{
-		GotConn: func(info httptrace.GotConnInfo) {
-			r.Connections++
-			r.Reused = info.Reused
-		},
-		GotFirstResponseByte: func() { firstByte.Store(p.now()) },
+func (p *prober) closeConn(worker int) {
+	if c := p.conns[worker]; c != nil {
+		_ = c.c.Close()
+		p.conns[worker] = nil
 	}
-	httpReq, err := http.NewRequestWithContext(httptrace.WithClientTrace(context.Background(), trace), http.MethodGet, u, nil)
-	if err != nil {
-		r.SendNs, r.LastByteNs = p.now(), p.now()
-		r.ErrorKind, r.Error = "request", err.Error()
+}
+
+func (p *prober) closeAll() {
+	for w := range p.conns {
+		p.closeConn(w)
+	}
+}
+
+// do sends one planned request on the worker's connection and reads its
+// answer to the last byte before parsing it, so parse time is never inside
+// the latency. Any failure closes the connection and is recorded; nothing is
+// re-sent.
+func (p *prober) do(worker int, req planRequest) *record {
+	r := &record{Shape: req.Shape, PlanID: req.ID, Worker: worker}
+	fail := func(kind string, err error) *record {
+		r.LastByteNs = p.now()
+		r.ErrorKind, r.Error = kind, err.Error()
+		p.closeConn(worker)
 		return r
 	}
 	p.inFlight.Add(1)
+	defer p.inFlight.Add(-1)
 	r.SendNs = p.now()
-	resp, err := p.client.Do(httpReq)
-	if err != nil {
-		r.LastByteNs = p.now()
-		p.inFlight.Add(-1)
-		r.FirstByteNs = firstByte.Load()
-		r.ErrorKind, r.Error = transportKind(err), err.Error()
-		return r
+	deadline := time.Now().Add(p.o.timeout)
+	c := p.conns[worker]
+	if c == nil {
+		r.NewConnection = true
+		nc, err := p.dialer.Dial("tcp", p.host)
+		r.ConnectedNs = p.now()
+		if err != nil {
+			return fail(errorKind(err, "connect"), err)
+		}
+		c = &conn{c: nc, br: bufio.NewReaderSize(nc, 64*1024)}
+		p.conns[worker] = c
 	}
-	body, readErr := io.ReadAll(resp.Body)
-	r.LastByteNs = p.now()
-	p.inFlight.Add(-1)
+	_ = c.c.SetDeadline(deadline)
+	request := "GET " + p.path + "?" + req.query() + " HTTP/1.1\r\nHost: " + p.host +
+		"\r\nUser-Agent: s3-listing-study-replay-probe\r\nAccept-Encoding: identity\r\n\r\n"
+	if _, err := io.WriteString(c.c, request); err != nil {
+		return fail(errorKind(err, "write"), err)
+	}
+	r.WroteNs = p.now()
+	if _, err := c.br.Peek(1); err != nil {
+		return fail(errorKind(err, "reset"), err)
+	}
+	r.FirstByteNs = p.now()
+	resp, err := http.ReadResponse(c.br, nil)
+	if err != nil {
+		return fail("protocol", err)
+	}
+	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
-	r.FirstByteNs = firstByte.Load()
 	r.Status = resp.StatusCode
 	r.ServerError = resp.Header.Get("x-swath-replay-error")
-	switch {
-	case readErr != nil:
-		r.ErrorKind, r.Error = "short_read", readErr.Error()
-		if transportKind(readErr) == "timeout" {
-			r.ErrorKind = "timeout"
+	if err != nil {
+		kind := "short_read"
+		if errorKind(err, "") == "timeout" {
+			kind = "timeout"
 		}
-	case resp.StatusCode != http.StatusOK:
-		r.ErrorKind, r.Error = "status", fmt.Sprintf("HTTP %d", resp.StatusCode)
+		return fail(kind, err)
 	}
-	if r.Error != "" {
+	r.LastByteNs = p.now()
+	if resp.Close {
+		p.closeConn(worker)
+	}
+	if resp.StatusCode != http.StatusOK {
+		r.ErrorKind, r.Error = "status", fmt.Sprintf("HTTP %d", resp.StatusCode)
 		return r
 	}
 	got, err := parseListing(body)
@@ -237,22 +250,21 @@ func (p *prober) do(req planRequest) *record {
 	return r
 }
 
-func transportKind(err error) string {
+func errorKind(err error, otherwise string) string {
 	var netErr net.Error
 	switch {
 	case errors.Is(err, syscall.ECONNREFUSED):
 		return "refused"
-	case errors.Is(err, syscall.ECONNRESET), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
-		return "reset"
 	case errors.As(err, &netErr) && netErr.Timeout():
 		return "timeout"
+	case errors.Is(err, syscall.ECONNRESET), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+		return "reset"
 	}
-	return "transport"
+	return otherwise
 }
 
-// sequence hands out a phase's requests in a fixed order: a single-shape
-// phase cycles through that shape's plan entries, a mixed phase cycles
-// through a shape pattern built from the weights.
+// sequence hands out a phase's requests in a fixed order: a shape pattern
+// built from the mix's weights, each shape cycling through its plan entries.
 type sequence struct {
 	pattern []string
 	pools   map[string][]planRequest
@@ -260,27 +272,15 @@ type sequence struct {
 	turn    atomic.Int64
 }
 
-func newSequence(pl *plan, phase string, mix map[string]int) (*sequence, error) {
+func newSequence(pl *plan, mix map[string]int) *sequence {
 	s := &sequence{pools: pl.Requests, next: map[string]*atomic.Int64{}}
-	if phase != "mixed" {
-		s.pattern = []string{phase}
-	} else {
-		for _, shape := range shapeNames {
-			for i := 0; i < mix[shape]; i++ {
-				s.pattern = append(s.pattern, shape)
-			}
-		}
-	}
-	if len(s.pattern) == 0 {
-		return nil, errors.New("the mixed phase has no weight on any shape")
-	}
-	for _, shape := range s.pattern {
-		if len(pl.Requests[shape]) == 0 {
-			return nil, fmt.Errorf("phase %s needs %s requests and the plan has none", phase, shape)
+	for _, shape := range shapeNames {
+		for i := 0; i < mix[shape]; i++ {
+			s.pattern = append(s.pattern, shape)
 		}
 		s.next[shape] = &atomic.Int64{}
 	}
-	return s, nil
+	return s
 }
 
 func (s *sequence) take() planRequest {
@@ -289,20 +289,21 @@ func (s *sequence) take() planRequest {
 	return pool[(s.next[shape].Add(1)-1)%int64(len(pool))]
 }
 
-// scrape is the server's metrics body at one stage boundary, kept raw: the
-// probe does not interpret the server's meters.
+// scrape is the server's metrics body at one boundary, kept raw: the probe
+// does not interpret the server's meters.
 type scrape struct {
-	AtNs  int64           `json:"at_ns"`
-	Body  json.RawMessage `json:"body,omitempty"`
-	Error string          `json:"error,omitempty"`
+	StartNs int64           `json:"start_ns"`
+	EndNs   int64           `json:"end_ns"`
+	Body    json.RawMessage `json:"body,omitempty"`
+	Error   string          `json:"error,omitempty"`
 }
 
 func (p *prober) scrape() *scrape {
 	if p.o.metricsURL == "" {
 		return nil
 	}
-	s := &scrape{AtNs: p.now()}
-	client := &http.Client{Timeout: 5 * time.Second}
+	s := &scrape{StartNs: p.now()}
+	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}}
 	resp, err := client.Get(p.o.metricsURL)
 	if err == nil {
 		var body []byte
@@ -318,18 +319,49 @@ func (p *prober) scrape() *scrape {
 			s.Body = body
 		}
 	}
+	s.EndNs = p.now()
 	if err != nil {
 		s.Error = err.Error()
 	}
 	return s
 }
 
-func cpuSeconds() float64 {
+// boundary is what the probe reads at a measured stage's start or end, with
+// nothing in flight: its own CPU time, timestamped on its own, then the
+// host's per-CPU counters, then the server's metrics.
+type boundary struct {
+	CPUAtNs    int64    `json:"cpu_at_ns"`
+	CPUSeconds *float64 `json:"cpu_seconds"`
+	CPUError   string   `json:"cpu_error,omitempty"`
+	ProcStatNs int64    `json:"proc_stat_at_ns,omitempty"`
+	ProcStat   []string `json:"proc_stat,omitempty"`
+	Server     *scrape  `json:"server,omitempty"`
+}
+
+func (p *prober) boundary() *boundary {
+	b := &boundary{}
 	var u syscall.Rusage
-	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &u); err != nil {
-		return -1
+	err := syscall.Getrusage(syscall.RUSAGE_SELF, &u)
+	b.CPUAtNs = p.now()
+	if err != nil {
+		b.CPUError = err.Error()
+	} else {
+		seconds := float64(u.Utime.Nano()+u.Stime.Nano()) / 1e9
+		b.CPUSeconds = &seconds
 	}
-	return float64(u.Utime.Nano()+u.Stime.Nano()) / 1e9
+	if p.o.procStat != "" {
+		raw, err := os.ReadFile(p.o.procStat)
+		b.ProcStatNs = p.now()
+		if err == nil {
+			for _, line := range strings.Split(string(raw), "\n") {
+				if strings.HasPrefix(line, "cpu") && !strings.HasPrefix(line, "cpu ") {
+					b.ProcStat = append(b.ProcStat, line)
+				}
+			}
+		}
+	}
+	b.Server = p.scrape()
+	return b
 }
 
 type latency struct {
@@ -342,31 +374,31 @@ type latency struct {
 }
 
 type shapeStats struct {
-	Count            int            `json:"count"`
-	Errors           int            `json:"errors"`
-	ErrorKinds       map[string]int `json:"error_kinds"`
-	Mismatches       int            `json:"mismatches"`
-	TransportResends int            `json:"transport_resends"`
-	// Send to last byte, and send to first byte, of every request in the
-	// stage, errors included: an error's time is part of what a client saw.
+	Count          int            `json:"count"`
+	Errors         int            `json:"errors"`
+	ErrorKinds     map[string]int `json:"error_kinds"`
+	Mismatches     int            `json:"mismatches"`
+	NewConnections int            `json:"new_connections"`
+	// Send to last byte, and send to first byte, of every measured request,
+	// errors included: an error's time is part of what a client saw.
 	LatencyMs   *latency `json:"latency_ms"`
 	FirstByteMs *latency `json:"first_byte_ms"`
 }
 
 type stageSummary struct {
-	Phase             string                 `json:"phase"`
-	Stage             string                 `json:"stage"`
-	TargetConcurrency int                    `json:"target_concurrency"`
-	WarmupStartNs     int64                  `json:"warmup_start_ns,omitempty"`
-	StartNs           int64                  `json:"start_ns"`
-	StopNs            int64                  `json:"stop_ns"`
-	DrainedNs         int64                  `json:"drained_ns"`
-	CPUSeconds        float64                `json:"cpu_seconds"`
-	AchievedMean      float64                `json:"achieved_mean_concurrency"`
-	Shapes            map[string]*shapeStats `json:"shapes"`
-	All               *shapeStats            `json:"all"`
-	ServerAtStart     *scrape                `json:"server_at_start,omitempty"`
-	ServerAtDrain     *scrape                `json:"server_at_drain,omitempty"`
+	Phase        string                 `json:"phase"`
+	Load         string                 `json:"load"`
+	Concurrency  int                    `json:"concurrency"`
+	Warmup       *shapeStats            `json:"warmup"`
+	StartNs      int64                  `json:"start_ns"`
+	StopNs       int64                  `json:"stop_ns"`
+	DrainedNs    int64                  `json:"drained_ns"`
+	AfterStop    int                    `json:"sent_after_stop"`
+	AchievedMean float64                `json:"achieved_mean_concurrency"`
+	Shapes       map[string]*shapeStats `json:"shapes"`
+	All          *shapeStats            `json:"all"`
+	AtStart      *boundary              `json:"at_start"`
+	AtEnd        *boundary              `json:"at_end"`
 }
 
 // nearestRank is the p-th percentile of sorted values by nearest rank.
@@ -374,7 +406,7 @@ func nearestRank(sorted []float64, p float64) float64 {
 	if len(sorted) == 0 {
 		return 0
 	}
-	rank := int(p/100*float64(len(sorted)) + 0.999999999)
+	rank := int(math.Ceil(p / 100 * float64(len(sorted))))
 	return sorted[min(max(rank, 1), len(sorted))-1]
 }
 
@@ -394,8 +426,8 @@ func summarise(values []float64) *latency {
 }
 
 // meanConcurrency is the exact time-average of requests in flight over
-// [from, to): each request contributes the part of its send-to-last-byte
-// interval inside the window.
+// [from, to): every request contributes the part of its send-to-last-byte
+// interval inside the window, whichever stage it was counted in.
 func meanConcurrency(records []*record, from, to int64) float64 {
 	if to <= from {
 		return 0
@@ -421,8 +453,8 @@ func stats(records []*record) *shapeStats {
 		} else if !r.Match {
 			s.Mismatches++
 		}
-		if r.Connections > 1 {
-			s.TransportResends++
+		if r.NewConnection {
+			s.NewConnections++
 		}
 		total = append(total, float64(r.LastByteNs-r.SendNs)/1e6)
 		if r.FirstByteNs > 0 {
@@ -433,72 +465,65 @@ func stats(records []*record) *shapeStats {
 	return s
 }
 
-type inflightSample struct {
-	AtNs     int64  `json:"at_ns"`
-	Phase    string `json:"phase"`
-	InFlight int64  `json:"in_flight"`
-}
-
-// runStage drives workers until stop, then waits for every request already
-// sent. Requests sent before the warm-up ends are recorded as warm-up.
-func (p *prober) runStage(phase, stage string, workers int, warmup, length time.Duration, seq *sequence) *stageSummary {
-	sum := &stageSummary{Phase: phase, Stage: stage, TargetConcurrency: workers}
-	var cpuAtStart float64
-	var warmupDone chan struct{}
-	if warmup == 0 {
-		sum.ServerAtStart = p.scrape()
-		cpuAtStart = cpuSeconds()
-	}
+// drive runs workers closed-loop until stop, each starting at its own offset
+// within the stagger, and waits for every request already sent. It returns
+// every record, labelled by the stage it was sent in.
+func (p *prober) drive(phase, load, stage string, workers int, stagger time.Duration, stop int64, seq *sequence) []*record {
 	begin := p.now()
-	measured := begin + int64(warmup)
-	stop := measured + int64(length)
-	if warmup > 0 {
-		// The measured stage's server scrape and CPU reading are taken when
-		// the warm-up ends, while the workers keep going.
-		sum.WarmupStartNs = begin
-		warmupDone = make(chan struct{})
-		go func() {
-			defer close(warmupDone)
-			time.Sleep(time.Duration(measured - p.now()))
-			sum.ServerAtStart = p.scrape()
-			cpuAtStart = cpuSeconds()
-		}()
-	}
-	sum.StartNs, sum.StopNs = measured, stop
-
 	var mu sync.Mutex
-	var kept []*record
+	var out []*record
 	var wg sync.WaitGroup
 	for w := 0; w < workers; w++ {
 		wg.Add(1)
 		go func(worker int) {
 			defer wg.Done()
+			if offset := begin + int64(stagger)*int64(worker)/int64(workers); offset > p.now() {
+				time.Sleep(time.Duration(offset - p.now()))
+			}
 			for p.now() < stop {
-				r := p.do(seq.take())
-				r.Phase, r.Worker = phase, worker
-				r.Stage = stage
-				if r.SendNs < measured {
-					r.Stage = "warmup"
+				r := p.do(worker, seq.take())
+				r.Phase, r.Load, r.Stage = phase, load, stage
+				if r.SendNs >= stop {
+					r.Stage = "after_stop"
 				}
 				p.emit(r)
-				if r.Stage == stage {
-					mu.Lock()
-					kept = append(kept, r)
-					mu.Unlock()
-				}
+				mu.Lock()
+				out = append(out, r)
+				mu.Unlock()
 			}
 		}(w)
 	}
 	wg.Wait()
+	return out
+}
+
+// runStage is one phase at one load: a warm-up that opens the workers'
+// connections and is drained, the start boundary, the measured stage, its
+// drain, the end boundary. No request is in flight at either boundary, so
+// the server's meters between them hold this stage's requests and no others.
+func (p *prober) runStage(phase phaseDesign, load string, seq *sequence) *stageSummary {
+	d := p.plan.Header.Design
+	workers := d.concurrency(load)
+	stagger := time.Duration(d.StartStaggerMs * float64(time.Millisecond))
+	sum := &stageSummary{Phase: phase.Name, Load: load, Concurrency: workers}
+	warm := p.drive(phase.Name, load, "warmup", workers, stagger, p.now()+int64(d.WarmupS*1e9), seq)
+	sum.Warmup = stats(warm)
+	sum.AtStart = p.boundary()
+	sum.StartNs = p.now()
+	sum.StopNs = sum.StartNs + int64(d.DurationS[load]*1e9)
+	measured := p.drive(phase.Name, load, "measured", workers, stagger, sum.StopNs, seq)
 	sum.DrainedNs = p.now()
-	if warmupDone != nil {
-		<-warmupDone
-	}
-	cpuAtDrain := cpuSeconds()
-	sum.ServerAtDrain = p.scrape()
-	sum.AchievedMean = meanConcurrency(kept, measured, stop)
+	sum.AtEnd = p.boundary()
+	p.closeAll()
+	sum.AchievedMean = meanConcurrency(measured, sum.StartNs, sum.StopNs)
+	var kept []*record
 	byShape := map[string][]*record{}
-	for _, r := range kept {
+	for _, r := range measured {
+		if r.Stage != "measured" {
+			sum.AfterStop++
+			continue
+		}
+		kept = append(kept, r)
 		byShape[r.Shape] = append(byShape[r.Shape], r)
 	}
 	sum.Shapes = map[string]*shapeStats{}
@@ -506,8 +531,13 @@ func (p *prober) runStage(phase, stage string, workers int, warmup, length time.
 		sum.Shapes[shape] = stats(rs)
 	}
 	sum.All = stats(kept)
-	sum.CPUSeconds = cpuAtDrain - cpuAtStart
 	return sum
+}
+
+type inflightSample struct {
+	AtNs     int64  `json:"at_ns"`
+	Stage    string `json:"stage"`
+	InFlight int64  `json:"in_flight"`
 }
 
 func run(o *options) error {
@@ -522,11 +552,9 @@ func run(o *options) error {
 	if o.planSHA256 != "" && pl.FileSHA256 != o.planSHA256 {
 		return usageError{fmt.Errorf("plan file digests %s, not %s", pl.FileSHA256, o.planSHA256)}
 	}
-	sequences := map[string]*sequence{}
-	for _, phase := range o.phases {
-		if sequences[phase], err = newSequence(pl, phase, o.mix); err != nil {
-			return usageError{err}
-		}
+	endpoint, err := url.Parse(o.endpoint)
+	if err != nil || endpoint.Scheme != "http" || endpoint.Host == "" {
+		return usageError{fmt.Errorf("-endpoint must be an http:// URL: %q", o.endpoint)}
 	}
 	if err := os.Mkdir(o.out, 0o755); err != nil {
 		return err
@@ -536,29 +564,21 @@ func run(o *options) error {
 		return err
 	}
 	defer requestsFile.Close()
-	transport := &http.Transport{
-		Proxy:               nil,
-		DialContext:         (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
-		MaxIdleConnsPerHost: o.concurrency + 1,
-		IdleConnTimeout:     90 * time.Second,
-		DisableCompression:  true,
-	}
 	p := &prober{
-		o:    o,
-		plan: pl,
-		client: &http.Client{
-			Transport:     transport,
-			Timeout:       o.timeout,
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
+		o:        o,
+		plan:     pl,
+		host:     endpoint.Host,
+		path:     strings.TrimRight(endpoint.Path, "/") + "/" + o.bucket,
+		dialer:   net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second},
+		conns:    make([]*conn, pl.Header.Design.TargetConcurrency),
 		start:    time.Now(),
 		requests: bufio.NewWriterSize(requestsFile, 1<<20),
 	}
 	startedAt := p.start.UTC()
 
 	var samples []inflightSample
-	var phaseNow atomic.Value
-	phaseNow.Store("")
+	var stageNow atomic.Value
+	stageNow.Store("")
 	samplerStop := make(chan struct{})
 	samplerDone := make(chan struct{})
 	go func() {
@@ -570,19 +590,18 @@ func run(o *options) error {
 			case <-samplerStop:
 				return
 			case <-ticker.C:
-				samples = append(samples, inflightSample{p.now(), phaseNow.Load().(string), p.inFlight.Load()})
+				samples = append(samples, inflightSample{p.now(), stageNow.Load().(string), p.inFlight.Load()})
 			}
 		}
 	}()
 
 	var stages []*stageSummary
-	for _, phase := range o.phases {
-		phaseNow.Store(phase)
-		if o.serial > 0 {
-			stages = append(stages, p.runStage(phase, "serial", 1, 0, o.serial, sequences[phase]))
+	for _, phase := range pl.Header.Design.Phases {
+		seq := newSequence(pl, phase.Mix)
+		for _, load := range pl.Header.Design.Loads {
+			stageNow.Store(phase.Name + "/" + load)
+			stages = append(stages, p.runStage(phase, load, seq))
 		}
-		stages = append(stages, p.runStage(phase, "concurrent", o.concurrency, o.warmup, o.duration, sequences[phase]))
-		transport.CloseIdleConnections()
 	}
 	close(samplerStop)
 	<-samplerDone
@@ -605,20 +624,14 @@ func run(o *options) error {
 		"started_at": startedAt.Format(time.RFC3339Nano),
 		"elapsed_ns": finished,
 		"options": map[string]any{
-			"endpoint": o.endpoint, "bucket": o.bucket, "phases": o.phases,
-			"concurrency": o.concurrency, "serial_s": o.serial.Seconds(), "warmup_s": o.warmup.Seconds(),
-			"duration_s": o.duration.Seconds(), "mix": o.mix, "metrics_url": o.metricsURL,
+			"endpoint": o.endpoint, "bucket": o.bucket, "metrics_url": o.metricsURL, "proc_stat": o.procStat,
 			"timeout_s": o.timeout.Seconds(), "sample_interval_s": o.sampleInterval.Seconds(),
 		},
-		"plan": map[string]any{
-			"file_sha256":    pl.FileSHA256,
-			"body_sha256":    pl.Header.BodySHA256,
-			"fixture_sha256": pl.Header.FixtureSHA256,
-			"counts":         pl.Header.Counts,
-		},
+		"plan": map[string]any{"file_sha256": pl.FileSHA256, "header": pl.Header},
 		"runtime": map[string]any{
 			"go_version": runtime.Version(), "gomaxprocs": runtime.GOMAXPROCS(0), "num_cpu": runtime.NumCPU(),
-			"cpu_seconds_total": cpuSeconds(),
+			"env": map[string]string{"GOMAXPROCS": os.Getenv("GOMAXPROCS"), "GOGC": os.Getenv("GOGC"),
+				"GOMEMLIMIT": os.Getenv("GOMEMLIMIT"), "GODEBUG": os.Getenv("GODEBUG")},
 		},
 		"stages": stages,
 	}
