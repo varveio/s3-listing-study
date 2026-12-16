@@ -1,7 +1,7 @@
 # s7cmd
 
-[s7cmd](https://github.com/nidor1998/s7cmd) is an umbrella Rust CLI whose `ls` subcommand lists an S3 bucket and prints the result as aligned text, TSV, one-line, or JSON; its listing engine is the separate [s3ls-rs](https://github.com/nidor1998/s3ls-rs) crate pinned at `=1.0.3`, which discovers common-prefixes in parallel to a fixed depth and then drains each leaf with sequential pagination.
-It is not a fork: the study built and ran s7cmd unmodified from its own repository, and every listing-engine source anchor resolves in the s3ls-rs crate it depends on rather than in a reimplementation.
+[s7cmd](https://github.com/nidor1998/s7cmd) is an umbrella Rust CLI whose `ls` subcommand lists an S3 bucket and prints the result as aligned text, TSV, one-line, or JSON; its listing engine is the separate [s3ls-rs](https://github.com/nidor1998/s3ls-rs) crate, pinned at `=1.4.3` in v1.11.0 (the capsule's current subject) and at `=1.0.3` in v1.5.0 (the version every run below used), which discovers common-prefixes in parallel to a fixed depth and then drains each leaf with sequential pagination.
+It is not a fork: the study installs s7cmd unmodified from its own releases, and every listing-engine source anchor resolves in the s3ls-rs crate it depends on rather than in a reimplementation.
 
 > **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
 > Matched the 13.5M-object fixture's count in 601.0 s (`s7cmd.bdba69aad415.s1`); returned no count at 66.4M and reached the 7,200 s cap at 143M.
@@ -59,17 +59,28 @@ The rows are an allowlisted public projection of the campaign ledger; the
 original result files and logs are private. The receipts under `receipts/` in
 this directory are groundwork evidence and do not cover the release rows.
 
+Every row above ran s7cmd 1.5.0, whose engine (s3ls-rs 1.0.3) did not hold its
+concurrency permit while scanning a deep leaf prefix, so the
+`--max-parallel-listings` in a row is not proof of the width those leaf scans
+actually reached; no count, timing or memory conclusion follows from that
+source reading alone
+([open question](../../docs/open-questions.md#s7cmd-historical-deep-leaf-concurrency),
+claim `parallel-path-algorithm`). The capsule has since moved to s7cmd 1.11.0
+(below); no release row has run it.
+
 ## At a glance
 
-Groundwork subject: the pinned build, smoke runs and source study from
-August 2026. The current release's rows are in the section above.
+Current subject: s7cmd v1.11.0, re-derived from source on 2026-12-16 and
+observed on one small prefix. Groundwork subject: s7cmd v1.5.0, the pinned
+build, smoke runs and source study from August 2026, and the version behind
+every release row in the section above.
 
 | Question | Current answer |
 | --- | --- |
-| Tested subject | s7cmd v1.5.0 (commit `d589df7`), built from its own Dockerfile at the pinned SHA and run anonymously (arm64, native). The `ls` engine is the s3ls-rs crate v1.0.3 (commit `bf42067`). Full canonical identity is in [`data/tool.json`](data/tool.json). |
-| Exercised coverage | During groundwork: twelve `ls` mode/scope runs (recursive TSV/aligned/JSON/one-line, `--no-sort`, `--all-versions`, `--max-depth`, and shallow), plus a `_build` capture and a bucket-list capability probe. Scale behaviour was not exercised during groundwork; the release ran `recursive-one-nosort`, `recursive-tsv` and `recursive-tsv-nosort` on fixtures to 143M objects (section above). |
-| Correctness | During groundwork, the verifier returned PASS on all twelve exercised runs against `noaa-normals-pds`; canonical claim `smoke-modes-all-pass`. The release rows check the row count against a staged fixture count where one exists, and against the capture report's count in the study's working notes where none was staged; never key by key (section above). Anonymous `ListBuckets` is blocked (307, exit 1), so that path is untested-for-that-reason, not skipped. See [`Running details`](docs/running.md#smoked-modes). |
-| Smoke observation | A single recursive full-bucket run recorded 204 counted page fetches and a 120.8 MB peak RSS at 148,917 keys. These are facts of one groundwork run each, not benchmark results; the page-fetch figure is a page-fetch count, not a wire-level request count. |
+| Tested subject | s7cmd v1.11.0 (commit `1cb6a67`), installed unmodified from its official Linux x86-64 glibc release archive (pinned by sha256) and run anonymously; the `ls` engine is the s3ls-rs crate v1.4.3 (commit `b745ccf`). The groundwork receipts and the release rows are s7cmd v1.5.0 (commit `d589df7`) with s3ls-rs v1.0.3 (commit `bf42067`); the groundwork image was built from s7cmd's own Dockerfile (arm64, native). Full canonical identity is in [`data/tool.json`](data/tool.json). |
+| Exercised coverage | At v1.11.0: version and help captured, and every adapter mode run once against a 2,549-key public prefix (an observation, not a receipt). At v1.5.0, during groundwork: twelve `ls` mode/scope runs (recursive TSV/aligned/JSON/one-line, `--no-sort`, `--all-versions`, `--max-depth`, and shallow), plus a `_build` capture and a bucket-list capability probe; the release ran `recursive-one-nosort`, `recursive-tsv` and `recursive-tsv-nosort` on fixtures to 143M objects (section above). |
+| Correctness | At v1.11.0 no verifier has run; the one-prefix observation matched the registered count and one key set across modes, which is not a completeness check. At v1.5.0, the verifier returned PASS on all twelve groundwork runs against `noaa-normals-pds`; canonical claim `smoke-modes-all-pass`. The release rows check the row count against a staged fixture count where one exists, and against the capture report's count in the study's working notes where none was staged; never key by key (section above). Anonymous `ListBuckets` is blocked (307, exit 1) at both versions, so that path is untested-for-that-reason, not skipped. See [`Running details`](docs/running.md#smoked-modes). |
+| Smoke observation | A single v1.5.0 recursive full-bucket run recorded 204 counted page fetches and a 120.8 MB peak RSS at 148,917 keys. These are facts of one groundwork run each, not benchmark results; the page-fetch figure is a page-fetch count, not a wire-level request count. |
 | Results | No calibrated benchmark or comparative result exists in this study. The current release's rows for this tool (section above) are diagnostic; smoke timing and memory values in this table describe single groundwork runs. |
 
 ## How it works
@@ -78,9 +89,11 @@ s7cmd's `ls` builds the s3ls-rs `ListingPipeline` directly from the pinned crate
 In recursive mode the engine discovers common-prefixes in parallel with a
 delimiter to a fixed fan-out depth (default 2), then drains each leaf prefix with
 a flat sequential `ListObjectsV2` pagination; a bucket with no `/` hierarchy
-finds no sub-prefixes and collapses to a single sequential pass. Non-recursive
-listings always set a `/` delimiter and run sequentially. Output is buffered and
-sorted by default, or streamed under `--no-sort`. Full detail:
+finds no sub-prefixes and collapses to a single sequential pass. One semaphore of
+`--max-parallel-listings` permits (default 64) gates the walk; at v1.11.0 it
+bounds the leaf scans too, at v1.5.0 it did not. Non-recursive listings always
+set a `/` delimiter and run sequentially. Output is buffered and sorted by
+default, or streamed under `--no-sort`; there is no resume. Full detail:
 [`docs/mechanism.md`](docs/mechanism.md).
 
 ## Modes and study coverage
@@ -90,9 +103,9 @@ actual coverage are shown in separate columns. Only `ls` is in study scope.
 
 | Mode | Upstream purpose | What this study exercised |
 | --- | --- | --- |
-| `ls` object listing | List a bucket or prefix, recursively or at one delimiter level, in aligned / TSV / one-line / JSON form. | Groundwork: twelve anonymous runs against one public bucket across a full scope and several prefixes; all PASSED the verifier. **Release:** ran in `2026-09-scale-diagnostics` as adapter modes `recursive-one-nosort`, `recursive-tsv` and `recursive-tsv-nosort`, all `ls -r` (fixtures to 143M objects; section above). |
-| `ls --all-versions` | Switch the API to `ListObjectVersions`, adding `VersionId` and delete-marker rows. | Groundwork: run once; passed only because the smoke bucket has single null-version objects, so genuine multi-version collapse was never exercised. Not run in the release: the adapter refuses this mode against the replay endpoint because it does not issue `ListObjectsV2` (from the adapter source). |
-| `ls` with no target | Call `ListBuckets` to enumerate buckets. | Groundwork: probed as a capability only; anonymous `ListBuckets` is blocked (307, exit 1). Not run in the release, for the same adapter reason as `--all-versions`. |
+| `ls` object listing | List a bucket or prefix, recursively or at one delimiter level, in aligned / TSV / one-line / JSON form. | v1.5.0 groundwork: twelve anonymous runs against one public bucket across a full scope and several prefixes; all PASSED the verifier. **Release (v1.5.0):** ran in `2026-09-scale-diagnostics` as adapter modes `recursive-one-nosort`, `recursive-tsv` and `recursive-tsv-nosort`, all `ls -r` (fixtures to 143M objects; section above). v1.11.0: every adapter mode run once on a 2,549-key prefix, an observation with no verifier. |
+| `ls --all-versions` | Switch the API to `ListObjectVersions`, adding `VersionId` and delete-marker rows. | Groundwork: run once; passed only because the smoke bucket has single null-version objects, so genuine multi-version collapse was never exercised; the v1.11.0 observation is the same case. Not run in the release: the adapter refuses this mode against the replay endpoint because it does not issue `ListObjectsV2` (from the adapter source). |
+| `ls` with no target | Call `ListBuckets` to enumerate buckets. | Groundwork: probed as a capability only; anonymous `ListBuckets` is blocked (307, exit 1), and was again at v1.11.0. Not run in the release, for the same adapter reason as `--all-versions`. |
 | `cp` / `mv` / `rm` / `sync` / `clean` and bucket admin | The umbrella's other subcommands, composing three sibling crates. | Out of scope; not exercised. |
 
 Upstream also exposes concurrency, rate-limit, Express One Zone, and sort-threshold
@@ -107,11 +120,13 @@ resolve in [`data/claims.json`](data/claims.json).
 
 - **s7cmd's `ls` is the s3ls-rs crate, not a reimplementation.** The `ls`
   subcommand is a thin wrapper that builds `s3ls_rs::ListingPipeline` from the
-  crate pinned at exactly `=1.0.3`, so the listing engine, defaults, and output
-  formatters are identical to standalone s3ls by construction; the CLI surface
-  differs only in the hidden `--auto-complete-shell` flag and a modified process
-  wrapper. Full runtime equivalence beyond the shared crate and these two known
-  divergences is inferred from the dependency pin, not measured side-by-side.
+  crate pinned exactly (`=1.4.3` at v1.11.0, `=1.0.3` at v1.5.0), so the
+  listing engine, defaults, and output formatters are identical to standalone
+  s3ls by construction; the CLI surface differs in hidden
+  `--auto-complete-shell` and `--version` flags and a process wrapper that
+  returns exit codes instead of exiting. Full runtime equivalence beyond the
+  shared crate and these known divergences is inferred from the dependency pin,
+  not measured side-by-side.
   [`The pipeline`](docs/mechanism.md#the-pipeline)
   · `ls-is-s3ls-rs-crate`, `engine-identical-by-construction`,
   `cli-surface-omits-auto-complete-shell`, `process-wrapper-drops-exit-helper`,
@@ -121,7 +136,10 @@ resolve in [`data/claims.json`](data/claims.json).
   then a flat drain.** The engine fans out on `/`-delimited prefixes to the
   fan-out depth and then paginates each leaf sequentially; a flat keyspace
   discovers no sub-prefixes and collapses to one sequential pass — a source-
-  established shape not measured at smoke.
+  established shape not measured at smoke. The concurrency cap bounds the leaf
+  scans only since s3ls-rs 1.1.0: in the 1.0.3 engine behind every v1.5.0 record
+  a leaf scan released its permit before paging, so those records' configured
+  width is not proof of their deep-leaf width.
   **Release update:** on the flat 13.9M fixture, `s7cmd.97b265107a89.s1`
   returned the fixture's object count. Its wall was 1,289.5 s. That the drain
   was one serial pass there is read from the tool's source, not a release
@@ -134,8 +152,8 @@ resolve in [`data/claims.json`](data/claims.json).
 - **The tool's `api_calls` counter is a page-fetch count, not a wire request
   count.** It is bumped once before each page fetch in both paths, so under the
   SDK's default ten-attempt retry a single counted fetch can cost more than one
-  chargeable request; the full-bucket run recorded 204 page fetches against a
-  ~149-page floor.
+  chargeable request; the v1.5.0 full-bucket run recorded 204 page fetches
+  against a ~149-page floor.
   [`The api_calls counter`](docs/mechanism.md#the-api_calls-counter)
   · `api-calls-is-page-fetch-count`
 
@@ -146,10 +164,12 @@ resolve in [`data/claims.json`](data/claims.json).
   [`all-versions output contract`](docs/mechanism.md#all-versions-output-contract)
   · `all-versions-omits-is-latest-by-default`, `versioned-bucket-fidelity-deferred`
 
-- **All twelve smoke modes passed, but bucket listing is blocked anonymously.**
-  Every exercised mode/scope run exited 0 and the verifier returned PASS;
-  `ls` with no target calls `ListBuckets`, which anonymously returns a 307 and
-  exits 1, so that path is blocked rather than skipped.
+- **All twelve v1.5.0 smoke modes passed, but bucket listing is blocked
+  anonymously.** Every exercised mode/scope run exited 0 and the verifier
+  returned PASS; `ls` with no target calls `ListBuckets`, which anonymously
+  returns a 307 and exits 1, so that path is blocked rather than skipped. At
+  v1.11.0 the same modes have only a one-prefix observation and no verifier
+  verdict.
   [`Smoked modes`](docs/running.md#smoked-modes)
   · `smoke-modes-all-pass`, `bucket-listing-blocked-anonymously`
 
@@ -157,6 +177,11 @@ resolve in [`data/claims.json`](data/claims.json).
 
 ### Coverage gaps
 
+- Run s7cmd v1.11.0 through the harness at all: no verifier, scale, replay,
+  signed or interruption run exists at the current subject. A re-run of the
+  release fixtures would change the version and, through the leaf-permit fix,
+  the effective request width at once, so it cannot attribute a difference to
+  either by itself.
 - Exercise `all-versions` against a genuinely versioned/edge bucket with a
   version-aware manifest; the current pass had `EDGE_BUCKET=none`.
 - Exercise a flat (non-hierarchical) keyspace, an Express One Zone bucket, and
@@ -198,6 +223,9 @@ resolve in [`data/claims.json`](data/claims.json).
   rows (section above). Single diagnostic rows, not a measurement of the
   sort threshold.
 - What is the true wire-level request count behind `api_calls` under retries?
+- What deep-leaf request width did the v1.5.0 release rows actually reach, and
+  did it matter? The 1.0.3 engine did not cap it
+  ([open question](../../docs/open-questions.md#s7cmd-historical-deep-leaf-concurrency)).
 
 ### Tool risks to test
 
@@ -206,6 +234,12 @@ resolve in [`data/claims.json`](data/claims.json).
 - Confirm `all-versions` fidelity (collapse, delete markers, `IsLatest`) on a
   versioned bucket.
 - Determine whether `zeroize` clears access keys on drop.
+- `--no-sort` memory is bounded by three 200,000-entry queues, not constant
+  (claim `default-mode-buffers-all`); whether those queues fill when the
+  output path is slow has not been measured.
+- An object returned without `LastModified` is dropped from the listing
+  without a message, by source; harmless on Amazon S3, a risk on an endpoint
+  that omits the field ([mechanism](docs/mechanism.md#pagination-and-anti-stuck-token-bails)).
 
 ## Navigate this directory
 
@@ -216,9 +250,10 @@ resolve in [`data/claims.json`](data/claims.json).
 | Inspect canonical identity, tested-subject, eligibility, and claim status data | [`data/tool.json`](data/tool.json) and [`data/claims.json`](data/claims.json) |
 | Integrate the subject with the shared harness | [`adapter/`](adapter/) |
 | Inspect registered inputs for the shared derived-image build | [`build/image.json`](build/image.json) |
+| Read how the v1.11.0 subject was derived, and which research file describes which version | [`research/v1.11.0/report.md`](research/v1.11.0/report.md) and the router [`research/README.md`](research/README.md) |
 | Audit how every old ledger row and status-bearing prose claim became atomic current claims | [`research/claims-migration.md`](research/claims-migration.md) and the preserved reconciliation in [`research/`](research/) |
 | Read the historical pre-restructure landing page | [`research/tool-page.md`](research/tool-page.md) — frozen historical research, not the current entry point |
-| Inspect the observations and immutable run records | [`receipts/`](receipts/) |
+| Inspect the observations and immutable run records | [`receipts/`](receipts/): `smoke/` holds the v1.5.0 receipts, `observations-v1.11.0/` the v1.11.0 observations |
 
 ## Provenance
 
@@ -231,11 +266,20 @@ inherited background held in internal notes and is not included in this
 public repository. See [`research/tool-page.md`](research/tool-page.md) and
 [`research/reconciliation.md`](research/reconciliation.md).
 
+On 2026-12-16 the capsule moved to s7cmd v1.11.0 (`1cb6a67`) and s3ls-rs v1.4.3
+(`b745ccf`), at the s7cmd author's request in issue #29: a source read of the
+new tags made before the existing pages were opened, a comparison with the old
+subject, and direct observations of the new binary. Every claim ID was kept;
+where a statement moved, the claim states both subjects. The derivation and the
+per-claim outcome are in [`research/v1.11.0/report.md`](research/v1.11.0/report.md).
+It has not yet had the independent review the earlier ledger had.
+
 ## Evidence boundary
 
 Source and documentation explain mechanisms and risks; only a committed receipt
 confirms run-dependent study behavior. The twelve verifier PASSes and the
-single-run page-fetch, timing, and memory figures are smoke observations, not
-benchmark results, and are not bound to one another across execution paths.
-Rows in `results/` are the public projection of the campaign ledger, separate
-from the receipts here; neither is a benchmark result.
+single-run page-fetch, timing, and memory figures are v1.5.0 smoke observations,
+not benchmark results, and are not bound to one another across execution paths.
+The v1.11.0 image and adapter records are observations, not receipts, and carry
+no verifier verdict. Rows in `results/` are the public projection of the
+campaign ledger, separate from the receipts here; neither is a benchmark result.

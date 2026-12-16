@@ -1,286 +1,222 @@
 # s7cmd — mechanism
 
-Source-anchored architecture of `s7cmd ls`, which is a thin wrapper around
-the `s3ls-rs` crate pinned at exactly `=1.0.3`. Anchors below cite two pinned
-checkouts (canonical identity in [`../data/tool.json`](../data/tool.json)):
-`s7cmd @ d589df7` for the CLI/dispatch wrapper, `s3ls-rs @ bf42067` for the
-listing engine itself. Every anchor here was re-checked against the pinned
-source in a 2026-07-17 cross-model review and is stated as current truth;
-correction history lives in each claim's `disposition` field and in
-[`../research/codex-review.md`](../research/codex-review.md). Nothing below was
-re-derived for this page. Full derivation and additional context:
-[`../research/report.md`](../research/report.md) §2-§6, §8-§9.
+How `s7cmd ls` lists, parallelises, holds state, writes output and fails. The current subject is
+**s7cmd v1.11.0** (`1cb6a67`), whose `ls` is the **s3ls-rs v1.4.3** crate (`b745ccf`); canonical
+identity is in [`../data/tool.json`](../data/tool.json). Every s7cmd record this study holds — the
+groundwork smoke receipts and every row of `2026-09-scale-diagnostics` — ran **s7cmd v1.5.0 /
+s3ls-rs v1.0.3** (`d589df7` / `bf42067`), so where the two subjects differ this page says so in
+place. The derivation is [`../research/v1.11.0/report.md`](../research/v1.11.0/report.md); the
+v1.5.0 derivation is [`../research/report.md`](../research/report.md).
 
-Every behavioral claim carries an evidence label: `[SRC file:line @ sha]`
-anchors to the pinned checkout named by its SHA, `[RUN]`/`[OBS]` are direct run
-records or observations, `[INFERRED]` is a reasoned inference, and `[DOC]` is
-upstream docs. References of the form claim `some-id` resolve in the canonical
-ledger, [`../data/claims.json`](../data/claims.json); statuses use the canonical
-vocabulary (`supported`, `confirmed`, `unverified`, `unverifiable`).
+Evidence labels: `[SRC file:line @ sha]` anchors to the pinned checkout named by its SHA (`1cb6a67`
+is s7cmd, `b745ccf` and `bf42067` are s3ls-rs), `[RUN]` is a committed run receipt, `[OBS]` an
+observation that is not a receipt, `[DOC]` upstream documentation. "Claim `some-id`" resolves in
+[`../data/claims.json`](../data/claims.json), which owns each claim's anchors; statuses use the
+canonical vocabulary (`supported`, `confirmed`, `unverified`, `unverifiable`). Source establishes
+mechanisms and risks only.
 
 ## The pipeline
 
-`s3ls-rs` connects its stages with bounded async `tokio::mpsc` channels
-(queue size `--object-listing-queue-size`, default 200000)
-[DOC README §How it works][SRC s3ls-rs src/pipeline.rs:57-65 @ bf42067;
-config/args/mod.rs:23-29,509-511 @ bf42067 (default value declaration)]. The
-source's own diagram draws three async stages, one of which — **Lister** —
-internally combines two components (the S3 page-fetcher and the
-filter-applying `ObjectLister`, `src/lister.rs`) into a single pipeline box.
-Read at that finer grain, there are four conceptual stages: page-fetch,
-filter, aggregate, display — collapsed to three tokio tasks/channel hops
-because the fetcher runs as an inner task spawned and joined by the
-`ObjectLister`:
+`s7cmd ls` parses straight into the engine's argument struct and runs the engine's
+`ListingPipeline`; the crate is pinned exactly, so the listing engine, its defaults and its output
+formatters are those of standalone s3ls at the same version (claims `ls-is-s3ls-rs-crate`,
+`engine-identical-by-construction`). The wrapper differs from standalone s3ls in process handling
+and in two hidden flags, covered under [Container and process notes](#container-and-process-notes).
+
+Three tokio tasks are joined by bounded channels, each holding up to `--object-listing-queue-size`
+entries (default 200,000), and the lister runs the page fetcher as an inner task with a third
+channel of the same size (claim `pipeline-uses-bounded-mpsc`):
 
 ```
-[Lister: page-fetch + filter chain] -> channel -> [Aggregator] -> channel -> [DisplayWriter] -> stdout
+[Lister: page fetch + filter chain] -> channel -> [Aggregator] -> channel -> [DisplayWriter] -> stdout
    parallel prefix discovery              sort (or stream)          format + write
 ```
 
-- **Lister.** The storage layer (`ListingEngine` in `src/storage/s3/mod.rs`)
-  issues the S3 API calls; `ObjectLister` (`src/lister.rs`) applies the filter
-  chain inline, and entries that fail a filter are dropped before the
-  aggregator ever sees them [SRC s3ls-rs src/lister.rs:45-68 @ bf42067]. The
-  internal receive side of the fetcher's own channel is dropped **before**
-  `ObjectLister` joins the storage task — a deliberate deadlock-avoidance
-  pattern, pinned by a named regression test,
-  `lister_does_not_deadlock_when_cancelled_with_full_queue`
-  [SRC s3ls-rs src/lister.rs:70-74,161 @ bf42067].
-- **Aggregator** buffers-and-sorts by default, or (`--no-sort`) forwards each
-  entry immediately [SRC s3ls-rs src/aggregate.rs:33-83 @ bf42067] — `run()`
-  dispatches to `run_streaming` vs `run_aggregate` at `:33-37`. `pipeline.rs`
-  only wires the `AggregatorConfig` through (`:145-156`); it does not itself
-  implement buffering, streaming, or sorting.
-- **DisplayWriter** picks one of four formatters (aligned / TSV / one-line /
-  JSON) once, and writes to a `BufWriter<Stdout>`
-  [SRC s3ls-rs src/pipeline.rs:170-186 @ bf42067].
-- Error precedence is display > aggregator > lister
-  [SRC s3ls-rs src/pipeline.rs:100-107 @ bf42067]; the cancellation itself —
-  the `cancellation_token.cancel()` calls that actually stop the pipeline —
-  happens earlier, in the code that awaits each stage's handle and in the
-  lister [SRC s3ls-rs src/pipeline.rs:68-97 @ bf42067].
-- `s7cmd` is a one-shot CLI: SIGINT cancels via a `PipelineCancellationToken`
-  and exits 0, with no persisted state [SRC s7cmd src/ls_bin/mod.rs:52-88 @
-  d589df7][DOC s3ls-rs README §Non-Goals: no daemon]. No resume/checkpoint of
-  any kind exists.
+- **Lister.** `ListingEngine` issues the requests; `ObjectLister` applies filters inline, and drops
+  the inner channel's receive side before joining the fetch task, a deadlock-avoidance pattern with
+  a named regression test (claim `object-lister-deadlock-avoidance`).
+- **Aggregator.** Default: collect every entry, sort, then emit. `--no-sort`: forward each entry as
+  it arrives (claim `aggregator-streams-or-buffers`).
+- **DisplayWriter.** Picks one formatter once — aligned, TSV, one-line or NDJSON — and writes to a
+  `BufWriter` over stdout from inside its async task (claim `display-writer-picks-formatter-once`).
+- Stages are awaited display first, then aggregator, then lister; a failing stage cancels the
+  shared token, and error precedence runs the same way (claim `pipeline-awaits-terminal-stage-first`).
 
 ## Parallel discovery and flat drain
 
-The key code is `ListingEngine` in `s3ls-rs src/storage/s3/mod.rs @
-bf42067`.
+Parallel listing is used only for a recursive listing (no delimiter) with
+`--max-parallel-listings` above 1, on a bucket that is not Express One Zone unless that is opted in
+(claim `parallel-decision-conditions`). Without `-r`, every listing is one sequential pagination
+with delimiter `/`.
 
-**Parallel vs sequential decision** [SRC s3ls-rs src/storage/s3/mod.rs:409-413]:
-```
-use_parallel = max_parallel_listings > 1
-            && delimiter.is_none()                 // i.e. recursive (-r) mode
-            && (!express_one_zone || allow_flag)
-```
-- **Non-recursive** always sets `delimiter = "/"` [SRC ...:783-787] — a single
-  **sequential** paginated `ListObjectsV2` at one level, returning objects +
-  `CommonPrefixes` (the `PRE` rows).
-- **Recursive** (`-r`) sets no delimiter — **parallel** listing (unless
-  `--max-parallel-listings 1` or a flat/Express-One-Zone bucket forces
-  sequential).
+The parallel walk recurses over the `/` hierarchy, one task per prefix, all gated by one semaphore
+of `--max-parallel-listings` permits (default 64) (claim `parallel-path-algorithm`):
 
-**Parallel algorithm** — recursive prefix discovery via a `tokio::task::JoinSet`
-bounded by an `Arc<Semaphore>` sized `max_parallel_listings`; acquisition
-happens at dispatch and again per spawned task, and the semaphore itself is
-constructed once [SRC s3ls-rs src/storage/s3/mod.rs:409-427 (dispatch
-acquisition), :701-727 (per-task acquisition), :825 (construction) @ bf42067]:
+1. **Discovery levels** (recursion depth 0 to `--max-parallel-listing-max-depth`, default 2): the
+   task paginates its prefix with delimiter `/` while holding its permit, emits the objects at that
+   level as they arrive, and collects every common prefix of every page.
+2. When the level is exhausted the task **releases its permit**, spawns one task per collected
+   sub-prefix, and awaits them all; each child acquires its own permit first. The whole level is
+   paginated before any child starts, so a level with very many common prefixes is enumerated and
+   held in memory first [SRC src/storage/s3/mod.rs:672-673,725-776 @ b745ccf].
+3. **Leaf scans** (depth greater than `--max-parallel-listing-max-depth`): the task runs a
+   sequential pagination of its prefix with no delimiter — everything beneath it, serially.
 
-1. **Discovery phase** (recursion depth <= `max_parallel_listing_max_depth`,
-   default 2 [SRC config/args/mod.rs:24,506-507 @ bf42067]): paginate the
-   current prefix **with `delimiter="/"`**, emit objects at that level
-   immediately, collect sub-prefixes [SRC ...:596-674].
-2. Each sub-prefix is spawned as a task that acquires its own semaphore
-   permit and recurses; the parent **drops its own permit before spawning
-   children** — the deadlock-avoidance rule (a parent must not hold a
-   worker-semaphore permit while blocked waiting on children that also need
-   permits) [SRC ...:677,701-727].
-3. **Listing phase** (recursion depth > `max_parallel_listing_max_depth`):
-   drop the delimiter and switch to `list_sequential` — a full no-delimiter
-   pagination of that leaf prefix [SRC ...:581-586].
+**What the semaphore bounds differs between the two engines.** At s3ls-rs 1.4.3 the leaf scan holds
+its permit until the scan returns, so `--max-parallel-listings` bounds every `ListObjectsV2`
+request in flight; no task holds two permits, so this cannot deadlock. At s3ls-rs 1.0.3, the engine
+behind every v1.5.0 record, the leaf branch released its permit **before** awaiting the scan, so
+deep leaf scans were not bounded by the configured width (claim `parallel-path-algorithm`,
+`corrected`). What that means for reading the historical rows is in
+[`docs/open-questions.md`](../../../docs/open-questions.md#s7cmd-historical-deep-leaf-concurrency):
+in short, a configured 64 in a v1.5.0 row is not proof that deep-leaf width stayed at 64, and no
+count, timing or memory conclusion follows from the source alone.
 
-So the keyspace is divided by **delimiter-based common-prefix recursion to a
-fixed depth, then a flat sequential drain of each leaf** — not bisection, not
-cut-points. **Consequence** (documented and source-supported): a bucket with
-**no `/` hierarchy** discovers zero sub-prefixes at the delimiter-discovery
-loop that would otherwise populate `all_sub_prefixes`, and the whole listing
-collapses to sequential pagination [DOC s3ls-rs README §High performance]
-[SRC s3ls-rs src/storage/s3/mod.rs:590-674 @ bf42067 (the delimiter-discovery
-loop; finds no sub-prefixes on a flat keyspace)] (claim
-`flat-bucket-collapses-to-sequential`). Unmeasured at smoke scale — the
-registered smoke bucket is hierarchical and the flat-keyspace regression is
-`unverified`, handed to the benchmark phase (claim
-`flat-bucket-speedup-unmeasured`).
+So the keyspace is divided by **common-prefix recursion to a fixed depth, then a flat serial drain
+of each leaf** — not bisection and not cut points. A bucket with no `/` hierarchy finds no
+sub-prefixes and the whole listing is one sequential pass; a tree whose objects sit under one deep
+prefix is bounded by that leaf's serial page chain (claim `flat-bucket-collapses-to-sequential`;
+the speed consequence is `unverified` at smoke scale, claim `flat-bucket-speedup-unmeasured`).
+Upstream documents the flat-bucket limitation itself [DOC s3ls-rs README §High performance].
 
-Two distinct "depth" concepts exist and are easy to conflate:
-`max_parallel_listing_max_depth` (internal fan-out depth, above) versus the
-user-facing `--max-depth` (a content depth limit that synthesizes a
-`CommonPrefix` entry at the boundary instead of recursing further)
-[SRC s3ls-rs src/storage/s3/mod.rs:333-350,682-699 @ bf42067] — smoked and
-confirmed: `--max-depth 1` at the bucket root makes exactly 1 API call and
-emits `PRE` rows at the boundary without recursing (claim
-`max-depth-one-emits-pre-one-call`)
-[RUN ../receipts/smoke/max-depth/root].
+Two depth concepts are easy to conflate: `--max-parallel-listing-max-depth` (internal fan-out
+depth, above) and the user-facing `--max-depth` (a content limit that emits a synthesized common
+prefix at the boundary instead of descending) (claim `two-depth-concepts`). At v1.5.0,
+`--max-depth 1` at the bucket root made exactly one API call and printed `PRE` rows
+(claim `max-depth-one-emits-pre-one-call`) [RUN ../receipts/smoke/max-depth/root].
 
 ## Pagination and anti-stuck-token bails
 
-One `ListObjectsV2` per page for object listing; `ListObjectVersions` for
-`--all-versions`. Continuation via `next_continuation_token` (objects) or
-`next_key_marker`/`next_version_id_marker` (versions)
-[SRC s3ls-rs src/storage/s3/mod.rs:146-153,238-245 @ bf42067]. Two robustness
-guards, both a deliberate `bail!` rather than looping forever: a truncated
-page with **no** continuation token, or the **same token twice** in a row
-[SRC s3ls-rs src/storage/s3/mod.rs:506-522,637-666 @ bf42067] — source-
-supported, not runtime-triggered against real S3, which is well-behaved.
-`max_keys` default 1000 (= the S3 maximum) [DOC].
+One `ListObjectsV2` per page, or `ListObjectVersions` under `--all-versions`, with `max-keys`
+default 1,000. The sequential loop checks cancellation, waits on the optional rate limiter, counts
+and fetches a page, sends its entries, and continues while the page is truncated
+(claim `sequential-path-loop`). A truncated page with no continuation token, or one that repeats
+the current token, is an error rather than an endless loop (claim `anti-stuck-token-bails`); whether
+that can surface as an incomplete listing against a misbehaving endpoint is untested
+(claim `stuck-token-incompleteness-risk-untested`).
 
-**Parallelism is listing-only.** The parallel machinery is entirely inside
-the lister; there is no per-object work fan-out. The only AWS SDK calls in
-the storage layer are `.list_objects_v2()`
-[SRC s3ls-rs src/storage/s3/mod.rs:93 @ bf42067] and
-`.list_object_versions()` [SRC s3ls-rs src/storage/s3/mod.rs:175 @ bf42067]
-— `s3ls`/`s7cmd ls` never issues `HeadObject`/`GetObject` (absent from that
-file on inspection) [DOC s3ls-rs README §API request calculation].
+The engine issues no `HeadObject` or `GetObject`; everything printed comes from the list
+responses [DOC s3ls-rs README §API request calculation]. s3ls-rs sets no `encoding-type` on the
+request [SRC src/storage/s3/mod.rs:91-116 @ b745ccf]. A returned object becomes an entry only if it
+has a key and a `LastModified` that converts into years −9999 to 9999; one with no `LastModified`
+is dropped without a message, one out of range is dropped with a warning
+[SRC src/storage/s3/mod.rs:955-978,1012-1015 @ b745ccf]. Amazon S3 always sends `LastModified`, so
+this is a completeness risk only against an endpoint that omits it; s3ls-rs 1.0.3 dropped both
+cases silently [SRC src/storage/s3/mod.rs:878 @ bf42067].
 
 ## Retry model
 
-SDK **standard** retry mode, `max_attempts` default 10, initial backoff
-100 ms [SRC s3ls-rs src/storage/s3/client_builder.rs:154-160 @ bf42067]
-[DOC help]. No operation/connect/read timeout is set unless the user passes
-one — `build_timeout_config` returns `None` when all four are unset
-[SRC s3ls-rs src/storage/s3/client_builder.rs:164-191 @ bf42067]. So the
-effective connect timeout is the AWS Rust SDK's own default, and every capsule
-mode runs at it: the number is `unverified` here — nothing in this study has
-read or measured it — and is receipt owed, which matters because it multiplies
-against `--aws-max-attempts 10` on a stalled connection.
-**Stalled-stream protection is ON by default**
-(`--disable-stalled-stream-protection` to turn off)
-[SRC s3ls-rs src/storage/s3/client_builder.rs:36-46 @ bf42067]. `s3ls-rs`
-does not implement its own retry loop; it configures the AWS SDK's retry
-strategy and lets the SDK own it.
+The engine has no retry loop of its own: it configures the AWS SDK's standard retry mode with
+`--aws-max-attempts` (default 10) and `--initial-backoff-milliseconds` (default 100), and one page
+that still fails after the SDK's retries fails the run (claim `retry-uses-sdk-standard`).
+Stalled-stream protection is on unless `--disable-stalled-stream-protection`. s3ls-rs sets a
+timeout configuration only when at least one `--*-timeout-milliseconds` option is given, and then
+only the fields given; what the SDK uses for the others is the SDK's behaviour and has not been
+read here. Every adapter mode passes `--connect-timeout-milliseconds 15000` for that reason (see
+[`running.md`](running.md#adapter-and-harness-contract)).
 
-Any stage error cancels the whole pipeline
-[SRC s3ls-rs src/pipeline.rs:68-97 @ bf42067]. Exit-code mapping is **not**
-in `s3ls-rs`'s pipeline at all — `pipeline.rs` never touches process exit
-codes. The real mapping lives in `s7cmd`'s own dispatch/wrapper: argument
-errors from `Config::try_from` map to exit 2, and `ls_bin::run` maps
-pipeline/SDK errors through `exit_code_from_error` (default 1)
-[SRC s7cmd src/dispatch.rs:61-76 @ d589df7; s7cmd src/ls_bin/mod.rs:66-77 @
-d589df7; s3ls-rs src/types/error.rs:33-37 @ bf42067].
+Exit codes are decided in s7cmd, not in the engine's pipeline
+[SRC src/ls_bin/mod.rs:74-104 @ 1cb6a67] [SRC src/dispatch.rs:58-72,434-438 @ 1cb6a67]:
+
+| Outcome | Exit |
+| --- | ---: |
+| listing finished | 0 |
+| SIGINT received (v1.11.0; 0 at v1.5.0) | 130 |
+| stdout closed by the reader (`BrokenPipe`) | 0 |
+| argument or config error | 2 |
+| a list request failed after SDK retries, or any other engine error | 1 |
+
+## Interruption and state
+
+`s7cmd ls` is one-shot: no checkpoint, no resume, no persisted state (claim `no-crash-resume`). At
+v1.11.0 a SIGINT cancels the pipeline, every in-flight list request is dropped at once instead of
+being awaited through its retries, a sorted run prints nothing, a `--no-sort` run flushes what it
+had already formatted, and the process exits 130. v1.5.0 awaited the in-flight request and exited 0. Only
+SIGINT is handled; a harness SIGTERM or SIGKILL ends the process with the signal's default action.
+None of this has been run.
 
 ## Memory model
 
-Default sorted mode: the **Aggregator buffers every entry** into a `Vec`
-before sorting or emitting anything (~700-860 B/object + ~15 MB baseline)
-[DOC s3ls-rs README §Low memory usage][SRC s3ls-rs src/aggregate.rs:33-83 @
-bf42067]. `--no-sort` streams at a near-constant ~84 MB regardless of count
-[DOC]. Ordering: default output is sorted by key in the aggregator; parallel
-tasks emit interleaved, so order is only guaranteed after the sort.
-`--no-sort` emits in arrival order (lexicographic within one listing op,
-interleaved across parallel ops)
-[DOC s3ls-rs README §Streaming mode][SRC s3ls-rs src/aggregate.rs:33-83
-(streaming vs buffering), :144-168 (sort implementation) @ bf42067]. The
-study's verifier is order-insensitive, so both sorted and `--no-sort` output
-were accepted in smoke.
+Default sorted mode buffers every entry in one vector before sorting or emitting, so memory grows
+with object count; `--no-sort` keeps no listing-sized buffer, but its in-flight entries are bounded
+by the three queues, not held constant — they fill when stdout is slower than the listing
+(claim `default-mode-buffers-all`, `corrected`). Upstream's own figures — about 700–860 bytes per
+object sorted, about 84 MB streaming "regardless of object count" — are upstream's runs
+[DOC s3ls-rs README §Low memory usage]. The sort switches from the standard library's stable sort
+to rayon's parallel sort at `--parallel-sort-threshold` entries (default 1,000,000) (claim
+`sort-uses-rayon-past-threshold`); the latency step there is unmeasured
+(claim `sort-threshold-latency-step-unmeasured`), and so is how memory scales
+(claim `memory-scaling-unmeasured`). The v1.5.0 groundwork's single data point is 120.8 MB peak RSS
+at 148,917 keys sorted (claim `full-bucket-smoke-peak-rss`)
+[RUN ../receipts/smoke/recursive-tsv/full].
 
-The current capsule keeps output shape and buffering as separate mode facts:
-`recursive-one` is the default sorted key-only output, while
-`recursive-one-nosort` combines `-1` with `--no-sort` for streaming key-only
-enumeration. Both normalize the same native line format.
-
-Parallel sort (`rayon::par_sort_by`) kicks in only past
-`--parallel-sort-threshold` (default 1,000,000 — declared in
-[SRC s3ls-rs config/args/mod.rs:26,523 @ bf42067], switch implemented in
-[SRC s3ls-rs src/aggregate.rs:163-168 @ bf42067]); below the threshold,
-stdlib stable `sort_by` runs instead (claim `sort-uses-rayon-past-threshold`).
-Smoke (2,549-148,917 keys) never crosses the threshold — the resulting step in
-the latency curve at 1M keys is `unverified`, handed to the benchmark phase
-(claim `sort-threshold-latency-step-unmeasured`). Smoke's own numbers: 120.8 MB
-peak RSS at 148,917 keys sorted [RUN ../receipts/smoke/recursive-tsv/full]
-(claim `full-bucket-smoke-peak-rss`), consistent with the linear model but not
-itself a measurement of it at scale (claim `memory-scaling-unmeasured`);
-`--no-sort` peaked marginally lower than sorted at 2,549 keys
-(22.4 vs 23.1 MB) [RUN ../receipts/smoke/recursive-tsv-nosort/normals-hourly,
-../receipts/smoke/recursive-tsv/normals-hourly] — the documented ~9x gap
-appears only near the ~1M-key threshold, a scale hypothesis, not smoke-
-settled.
+Ordering: sorted output is by key, compared as UTF-8 bytes. `--no-sort` output is in arrival order:
+in key order within one prefix's pages, interleaved across parallel tasks.
 
 ## The api_calls counter
 
-An internal `AtomicU64` is incremented **once, immediately before** each call
-to `fetch_page` — in both `list_sequential` and `list_with_parallel`
-[SRC s3ls-rs src/storage/s3/mod.rs:466,604 @ bf42067]. That makes it a count
-of **logical page-fetch operations**, not a direct count of wire-level S3
-HTTP requests. Logged at completion as
-`Listing pipeline completed api_calls=N` under `-vv` (debug)
-[SRC s3ls-rs src/pipeline.rs:109-112 @ bf42067]. The client is built with the
-AWS SDK's standard retry mode, up to 10 attempts by default (see Retry model
-above), so **a single counted page fetch can correspond to more than one
-chargeable HTTP request** under retries — claim `api-calls-is-page-fetch-count`,
-a `corrected` scoping re-checked against the pinned source (further citing
-locations in `../research/report.md` §5 metrics, §8 request-behavior, §10 open
-question 8). Establishing an exact wire-level request count needs SDK tracing or
-an external counter — flagged as a natural hand-off to the study's Phase 2
-replay-server instrument, not something `api_calls` itself can supply.
+An atomic counter is incremented once at the start of each page fetch in both paths, and logged at
+debug level (`-vv`) as `Listing pipeline completed api_calls=N`. It counts logical page fetches,
+not HTTP requests: one counted fetch can cost several requests under the SDK's retries, and at
+v1.11.0 a fetch abandoned on cancellation is still counted (claim `api-calls-is-page-fetch-count`).
+An exact wire count needs SDK tracing or an external counter, such as the study's replay
+instrument.
 
-Smoke corroborates the counter as a **page-fetch** signal, not a request
-count: the full-bucket recursive run took **204** counted page fetches
-against an **~149-page sequential floor** (148,917 keys / 1000 max_keys) —
-the documented effect of delimiter-discovery pages mixing objects and
-prefixes on top of the leaf drain (claim `full-bucket-took-204-page-fetches`)
-[DOC s3ls-rs README §API request calculation][RUN
-../receipts/smoke/recursive-tsv/full]. Leaf-vs-branch prefix shape shows in the
-counts too: a depth-3 leaf prefix (9,839 keys) took only 10 calls (~pure
-sequential drain), while a shallower prefix (15,625 keys) took 19
-[RUN ../receipts/smoke/recursive-tsv/normals-annualseasonal-1981-2010-access,
-../receipts/smoke/recursive-tsv/normals-monthly-1991-2020]. Shallow and
-`--max-depth 1` listings at the bucket root each make exactly 1 API call —
-confirming the boundary-synthesis path emits `PRE` without recursing
-(claim `max-depth-one-emits-pre-one-call`)
-[RUN ../receipts/smoke/max-depth/root, ../receipts/smoke/shallow-tsv/root].
+At v1.5.0 the full-bucket recursive smoke run counted 204 page fetches against a ~149-page
+sequential floor (148,917 keys / 1,000), the delimiter levels' pages adding to the leaf drain
+(claim `full-bucket-took-204-page-fetches`); prefix shape shows in the counts — 10 fetches for a
+9,839-key leaf prefix, 19 for a 15,625-key branch, 1 for shallow and `--max-depth 1` root listings
+(claim `page-fetch-counts-track-prefix-shape`) [RUN ../receipts/smoke/recursive-tsv/full]. At
+v1.11.0 the 2,549-key `normals-hourly/` prefix logged 17 in every recursive adapter mode, as it did
+at v1.5.0 [OBS ../receipts/observations-v1.11.0/adapter-modes/observation.md].
 
 ## all-versions output contract
 
-`-r --all-versions` switches the API call to `ListObjectVersions`, adding
-`VersionId` and possible delete-marker rows to the output
-[SRC s3ls-rs src/storage/s3/mod.rs:156-246 @ bf42067]. The **`IsLatest`**
-column is *not* part of that by default: it requires the separate
-`--show-is-latest` flag, which itself `requires = "all_versions"`
-[SRC s3ls-rs config/args/mod.rs:303-312 @ bf42067], and the aligned
-formatter only emits the `IS_LATEST` column when
-`opts.show_is_latest && obj.version_id().is_some()`
-[SRC s3ls-rs display/columns.rs:163-172 @ bf42067]. The committed smoke
-receipt's TSV payload has `VersionId` but no `IsLatest` column, consistent
-with this — smoke did not pass `--show-is-latest`.
+`-r --all-versions` switches to `ListObjectVersions` and adds a version-id column and possible
+delete-marker rows; the `IsLatest` column needs `--show-is-latest` as well, and the capsule's mode
+does not pass it (claim `all-versions-omits-is-latest-by-default`). The study's normalizer and
+verifier key on the object key alone, so this mode can be checked only against a bucket with one
+version per key: genuine version collapse, delete markers and `IsLatest` have never been exercised
+(claim `versioned-bucket-fidelity-deferred`). The replay endpoint serves only `ListObjectsV2`, so
+the adapter refuses this mode there.
 
-**Versioned-bucket fidelity is deferred, not settled.** The registered smoke
-bucket (`noaa-normals-pds`) is not itself a versioned bucket in the sense
-that matters here: every object has a single `null` version, so
-`all-versions` mode cannot exercise genuine multi-version collapse,
-delete-marker rows, or `IsLatest` semantics against it. The study's
-`normalize.py` contract and verifier are keyed on `key` alone (no version
-axis), which is why the `all-versions` smoke run **PASSED** — there was
-nothing to collapse. `EDGE_BUCKET=none` for this groundwork pass, so a
-genuinely versioned/edge bucket was never exercised; a version-aware
-manifest and a versioned reference bucket are prerequisites for validating
-`all-versions` fidelity, and that work is handed to the benchmark phase.
+## Output and escaping
+
+- **TSV** (`--tsv`): date, size, then the requested optional columns in a fixed order (storage
+  class, ETag, checksum, version id, …), key last, tab-joined; the ETag has its quotes trimmed; the
+  date is whole-second RFC 3339 UTC with `Z`. A common-prefix row has an empty date and `PRE`.
+- **NDJSON** (`--json`): one object per entry with `Key`, `LastModified`, `ETag` (quotes kept),
+  `Size` and the optional fields present; the key is escaped only by JSON.
+- **Aligned** and **one-line** (`-1`) print the same values in fixed columns, or the key alone.
+- **Control characters.** Text output writes every control character in a key as the four
+  characters `\xNN` unless `--raw-output`; JSON is exempt (claim `control-char-escaping`). A key
+  with a real newline and a key with the literal text `\x0a` therefore print identically in text
+  output, so only `--json` or `--raw-output` carries such keys unambiguously.
+
+The timestamp spelling is the same at both subjects: s3ls-rs 1.4.0 replaced `chrono` with `time`
+and reproduces the old format [SRC src/types/datetime.rs:1-5,49-62 @ b745ccf].
 
 ## Container and process notes
 
-- **Express One Zone**: detected via a `--x-s3` bucket-name suffix; parallel
-  listing on such buckets is rejected by default (`CommonPrefixes` pollution
-  during multipart uploads), opt in with
-  `--allow-parallel-listings-in-express-one-zone`
-  [DOC s3ls-rs README §S3 Express One Zone][SRC s3ls-rs src/storage/s3/mod.rs:302-303,409-413
-  @ bf42067]. Not testable on the registered smoke bucket (not Express One
-  Zone).
-- `s7cmd`'s own process-level wrapper diverges from a stock `s3ls-rs`
-  consumer: `src/ls_bin/mod.rs` documents dropping upstream's
-  `load_config_exit_if_err` helper (which called `std::process::exit`), so a
-  bad `Ls` config inside a `batch-run` script doesn't kill the whole batch
-  [SRC s7cmd src/ls_bin/mod.rs:1-12 @ d589df7]. The same file's header
-  comment claims it was vendored from `s3ls-rs@0.4.1` — a stale comment; the
-  actual pinned dependency is `=1.0.3` [SRC s7cmd Cargo.toml, src/ls_bin/mod.rs:1
-  @ d589df7].
+- **Express One Zone**: detected by the `--x-s3` bucket-name suffix; parallel listing there is off
+  unless `--allow-parallel-listings-in-express-one-zone` (claim `express-one-zone-opt-in`). Not
+  testable on any bucket the study has used.
+- **Process wrapper.** s7cmd's `ls_bin` returns exit codes to its dispatcher instead of calling
+  `std::process::exit` as standalone s3ls does — for a bad config (2) and, since s7cmd 1.8.0, for
+  SIGINT (130) — so `batch-run` survives a failing line (claim `process-wrapper-drops-exit-helper`).
+  Its header still says it was vendored from s3ls-rs 0.4.1, a stale comment
+  [SRC src/ls_bin/mod.rs:1-17 @ 1cb6a67].
+- **CLI surface.** s7cmd hides each subcommand's `--auto-complete-shell` and, since 1.10.0, removes
+  each subcommand's `--version`; `s7cmd ls --version` is an argument error and the version comes
+  from `s7cmd --version` (claim `cli-surface-omits-auto-complete-shell`).
+- **Environment variables.** Nearly every `ls` option also reads an environment variable named
+  after it — `RECURSIVE`, `MAX_PARALLEL_LISTINGS`, `JSON`, `TSV`, `SORT`, `TARGET_REGION` and so
+  on — so an inherited variable changes a run without changing its argv
+  [SRC src/config/args/mod.rs:118-581 @ b745ccf]. Since s3ls-rs 1.2.0 the positional target no
+  longer reads `TARGET`.
+- **Target syntax.** Since s3ls-rs 1.4.1 a `?` or `#` directly after the bucket name
+  (`s3://bucket?x`) is an argument error; after the `/` it is part of the prefix
+  [SRC src/config/args/mod.rs:36-56 @ b745ccf]. The adapter always renders `s3://bucket/prefix`.
+- **Rate limiting.** `--rate-limit-api` has a floor of 10 requests per second; since s3ls-rs 1.1.0
+  it sustains exactly the configured rate, where 1.0.3 refilled one-tenth per interval
+  (claim `rate-limit-floor-and-refill`, `contradicted`). The study has never used it.
