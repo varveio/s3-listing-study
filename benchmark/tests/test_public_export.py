@@ -919,7 +919,7 @@ def test_chart_ids_are_one_component_and_chart_writes_stay_out_of_frozen_release
     linked = tmp_path / "linked" / "charts"
     linked.parent.mkdir()
     linked.symlink_to(frozen / "charts")
-    with pytest.raises(public_render.RenderError, match=f"frozen release {FROZEN}"):
+    with pytest.raises(public_render.RenderError, match="is a symlink"):
         public_render.render_charts(charts_at(tmp_path), rows=rows, output_dir=linked)
     assert _snapshot(frozen) == before
 
@@ -1041,3 +1041,47 @@ def test_chart_destinations_are_refused_before_any_release_file_is_written(
     argv = ["--release-dir", str(sealed), "--spec", str(spec_at(tmp_path)), "--charts", str(bad)]
     assert public_reseal.main(argv) == 1
     assert _snapshot(sealed) == before
+
+
+def test_render_refuses_a_manifest_id_an_older_exporter_could_have_written(
+    tmp_path: Path,
+) -> None:
+    """The pre-guard exporter accepted `./<id>`; its scratch copy names a frozen release."""
+    export(tmp_path, tmp_path / "out")
+    scratch = tmp_path / "out" / "test-release"
+    manifest = json.loads((scratch / "manifest.json").read_text())
+    manifest["release_id"] = f"./{FROZEN}"
+    (scratch / "manifest.json").write_text(json.dumps(manifest))
+    before = _snapshot(scratch)
+    assert (
+        public_render.main(["--release-dir", str(scratch), "--charts", str(charts_at(tmp_path))])
+        == 1
+    )
+    assert _snapshot(scratch) == before
+    with pytest.raises(public_export.ExportError, match="canonical path component"):
+        public_reseal.reseal(scratch, spec_path=spec_at(tmp_path), charts_path=charts_at(tmp_path))
+
+
+def test_every_declared_chart_id_is_checked_and_a_linked_charts_dir_is_refused_up_front(
+    tmp_path: Path,
+) -> None:
+    pending = tmp_path / "pending.yaml"
+    pending.write_text(CHARTS.replace("id: later", "id: ../later"))
+    with pytest.raises(public_render.RenderError, match="one canonical path component"):
+        public_render.chart_paths(pending, tmp_path / "charts")
+    # A charts symlink to a harmless place is still refused before any release write.
+    con, root = tiny_campaign(tmp_path)
+    release = public_export.build_release(
+        ledger.attempt_rows(con),
+        spec=public_export.load_release_spec(spec_at(tmp_path)),
+        commit=COMMIT,
+        repo_root=Path(report.DEFAULT_ADAPTER_ROOT).parent.resolve(),
+        adapter_root=root,
+    )
+    target = tmp_path / "out" / "test-release"
+    target.mkdir(parents=True)
+    (tmp_path / "harmless").mkdir()
+    (target / "charts").symlink_to(tmp_path / "harmless")
+    with pytest.raises(public_render.RenderError, match="is a symlink"):
+        public_export.render_release(release, tmp_path / "out", chart_spec=charts_at(tmp_path))
+    assert sorted(path.name for path in target.iterdir()) == ["charts"]

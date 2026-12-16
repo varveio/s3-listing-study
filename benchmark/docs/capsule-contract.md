@@ -301,8 +301,9 @@ Reserving a name costs a line in a capsule; discovering after a campaign that
 the axis was unrecorded costs the campaign.
 
 **A tool with no such knob is a different answer from a tool we did not ask.**
-The registered adapters declare the axis differently by tool and by mode, and
-three different things hide behind "no recorded axis":
+The registered adapters declare the axis differently by tool and by mode. Three
+cases are distinct, both in what is declared and in how a missing value is
+read:
 
 - **Structurally serial.** aws-cli, minio-mc and s3kor declare no
   `concurrency` axis on any mode, and each adapter records why: its listing is

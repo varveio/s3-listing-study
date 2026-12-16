@@ -38,7 +38,9 @@ def reseal(release_dir: Path, *, spec_path: Path | None, charts_path: Path) -> l
     ]
     fixtures = json.loads((release_dir / "fixtures.json").read_text())
     manifest = json.loads((release_dir / "manifest.json").read_text())
-    release_id = str(manifest["release_id"])
+    release_id = public_export.canonical_release_id(
+        manifest["release_id"], release_dir / "manifest.json"
+    )
     if spec_path is None:
         spec_path = Path("benchmark/publication") / f"{release_id}.yaml"
     spec = public_export.load_release_spec(spec_path)

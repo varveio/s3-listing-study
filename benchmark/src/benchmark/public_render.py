@@ -397,15 +397,29 @@ def load_spec(path: Path) -> list[Mapping[str, Any]]:
 
 
 def chart_paths(spec_path: Path, output_dir: Path) -> list[Path]:
-    """Every path drawing the spec's rendered charts would write, ids validated.
+    """Every path drawing the spec's rendered charts would write, ids and layout validated.
 
+    Every declared chart id must be one canonical path component, pending ones
+    included. The chart directory and its files must be the release's own:
+    a symlink there would put the files outside the release directory, which
+    the exporter's own bookkeeping cannot describe, so it is refused here.
     Exposed so a writer can check chart destinations with everything else it is
     about to write, before it writes anything.
     """
-    charts = [chart for chart in load_spec(spec_path) if chart.get("status") == "rendered"]
-    for chart in charts:
+    declared = load_spec(spec_path)
+    for chart in declared:
         if not isinstance(chart.get("id"), str) or CHART_ID.fullmatch(chart["id"]) is None:
             raise RenderError(f"chart id {chart.get('id')!r} is not one canonical path component")
+    charts = [chart for chart in declared if chart.get("status") == "rendered"]
+    files = [
+        output_dir / f"{chart['id']}.{suffix}" for chart in charts for suffix in ("svg", "csv")
+    ]
+    external = [path for path in (output_dir, *files) if path.is_symlink()]
+    if external:
+        raise RenderError(
+            f"{external[0]} is a symlink; the charts directory and its files must be the "
+            "release's own, not links to elsewhere"
+        )
     return [
         output_dir,
         *(output_dir / f"{chart['id']}.{suffix}" for chart in charts for suffix in ("svg", "csv")),
@@ -461,6 +475,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
         release_id = json.loads((args.release_dir / "manifest.json").read_text())["release_id"]
+        # Validated before the frozen lookup: an older exporter accepted ids
+        # such as "./<id>", which name a frozen release under another spelling.
+        if not bench.is_canonical_release_id(release_id):
+            raise RenderError(
+                f"manifest release_id {release_id!r} is not one canonical path component"
+            )
         frozen = bench.frozen_releases().get(str(release_id)) or bench.frozen_releases().get(
             args.release_dir.resolve().name
         )

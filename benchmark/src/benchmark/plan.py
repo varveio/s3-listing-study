@@ -458,6 +458,19 @@ def frozen_releases() -> Mapping[str, FrozenRelease]:
     return MappingProxyType(frozen)
 
 
+RELEASE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+def is_canonical_release_id(value: object) -> bool:
+    """One path component, so the directory it names is itself.
+
+    ``./<id>`` or ``a/../<id>`` would name a frozen release's directory under
+    another spelling and slip past a freeze looked up by id. Shared by export,
+    reseal and render, for a spec's id and a manifest's alike.
+    """
+    return isinstance(value, str) and RELEASE_ID.fullmatch(value) is not None and ".." not in value
+
+
 class FrozenWriteError(ValueError):
     """A write whose destination lands inside a frozen release."""
 

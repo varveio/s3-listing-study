@@ -306,15 +306,20 @@ uv run python -m benchmark.public_validate --release-dir results/<release-id>
 ```
 
 On top of that, the publication writers carry a convenience guard against
-ordinary mistakes. Before writing anything, `public_export`, `public_reseal`
-and `public_render` (and the exporter's evidence cache) check every
-destination they are about to write, each output file, chart file, directory,
-root-level index file and cache blob, and refuse if a component of the path as
+ordinary mistakes. A destination is refused if a component of its path as
 written or as resolved is named for a frozen release, or if it resolves to a
-frozen release's resolved root or below it. Release ids and chart ids must be
-one canonical path component, and directories are created along the resolved
-path that was checked. The guard follows symlinks; it does not detect hard
-links to frozen files, and it knows nothing of writes by other tools.
+frozen release's resolved root or below it. `public_export`, `public_reseal`
+and `public_render` check every release destination they will write (each
+output file, chart file, directory and root-level index file) before their
+first release write. The exporter's evidence cache is checked separately and
+later: its directory immediately before it is created and each blob
+immediately before it is read or written, so cache writes elsewhere can
+precede an export that is then refused at its release destinations. Release
+ids (in a spec or a manifest) and every declared chart id must be one
+canonical path component, a symlinked chart directory or chart file is
+refused, and directories are created along the resolved path that was
+checked. The guard follows symlinks; it does not detect hard links to frozen
+files, and it knows nothing of writes by other tools.
 
 ### Resealing without the ledger
 

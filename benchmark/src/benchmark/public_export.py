@@ -447,20 +447,11 @@ def load_release_spec(path: Path) -> ReleaseSpec:
     )
 
 
-RELEASE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-
-
 def canonical_release_id(value: object, where: Path) -> str:
-    """A release id is one path component, so the directory it names is itself.
-
-    ``./<id>`` or ``a/../<id>`` would name a frozen release's directory under
-    another spelling and slip past a freeze looked up by id.
-    """
-    if not isinstance(value, str) or RELEASE_ID.fullmatch(value) is None or ".." in value:
-        raise ExportError(
-            f"release spec {where} release_id {value!r} is not one canonical path component"
-        )
-    return value
+    """A release id is one path component (``plan.is_canonical_release_id``)."""
+    if not bench.is_canonical_release_id(value):
+        raise ExportError(f"{where} release_id {value!r} is not one canonical path component")
+    return str(value)
 
 
 def refuse_frozen_destinations(paths: Sequence[Path], action: str) -> None:
