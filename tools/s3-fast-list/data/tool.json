@@ -8,27 +8,23 @@
   "language": "Rust",
   "license": "MIT-0",
   "tested": {
-    "variant": "fork",
-    "repository": "https://github.com/sagiba/s3-fast-list",
+    "variant": "upstream",
+    "repository": "https://github.com/aws-samples/s3-fast-list",
     "version": {
       "value": "1.1.0",
-      "provenance": { "kind": "run", "reference": "../receipts/smoke/list/full/stderr.txt" }
+      "provenance": { "kind": "observation", "reference": "../receipts/observations-f36fe97/help.txt" }
     },
     "revision": {
-      "value": "6c72f596e2ffe7311dec8cb7de29b114c0251207",
-      "provenance": { "kind": "documentation", "reference": "../research/report.md" }
-    },
-    "upstream_base": {
-      "value": "b11e385ec6e32122aa01b98a3465a99e96df8b09",
-      "provenance": { "kind": "documentation", "reference": "../research/report.md" }
+      "value": "f36fe97194cfb3cdf9a108ec237679ef257fcaa3",
+      "provenance": { "kind": "observation", "reference": "../receipts/observations-f36fe97/subject.txt" }
     }
   },
   "study": {
     "groundwork_status": "complete",
     "smoke_execution_status": "ran",
-    "verification_status": "blocked",
-    "auth_status": "anonymous-via-fork",
+    "verification_status": "not-attempted",
+    "auth_status": "anonymous",
     "benchmark_eligibility": "planned"
   },
-  "evidence_roots": ["../receipts/smoke"]
+  "evidence_roots": ["../receipts/smoke", "../receipts/observations-f36fe97"]
 }

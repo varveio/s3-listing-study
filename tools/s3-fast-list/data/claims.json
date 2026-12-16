@@ -24,7 +24,7 @@
       "disposition": "corrected",
       "qualification": "The legacy row described a half-open lower bound. ListObjectsV2 StartAfter is exclusive.",
       "legacy_origins": ["M1"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/tasks_s3.rs","lines":"111-114"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/tasks_s3.rs","lines":"111-114"}]
     },
     {
       "id": "range-end-is-exclusive",
@@ -34,7 +34,7 @@
       "disposition": "retained",
       "qualification": "The upper boundary check runs before insertion.",
       "legacy_origins": ["M1"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/tasks_s3.rs","lines":"261-269"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/tasks_s3.rs","lines":"261-269"}]
     },
     {
       "id": "ranges-are-disjoint",
@@ -44,18 +44,18 @@
       "disposition": "retained",
       "qualification": "This source-level property does not imply complete coverage because boundary keys can be absent from both ranges.",
       "legacy_origins": ["M1"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/tasks_s3.rs","lines":"111-114,261-269"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/tasks_s3.rs","lines":"111-114,261-269"}]
     },
     {
       "id": "workspace-has-two-crates",
-      "statement": "The Cargo workspace builds the s3-fast-list and ks-tool crates.",
+      "statement": "The Cargo workspace builds the s3-fast-list and ks-tool crates; the receipted groundwork build from fork checkout 6c72f59 (the same source tree as f36fe97) compiled both.",
       "scope": "structure",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "Both crates compiled in the receipted groundwork build.",
+      "qualification": "Both crates compiled in the receipted groundwork build. The receipt is of the build from fork checkout 6c72f59, not of the current f36fe97 subject: the two commits have the same git tree, but the source archive, its digest and the recipe's locator differ, so that build's tool build identity differs from the current recipe's. Whether the two builds are one subject is the owner's decision; no receipt exists for an f36fe97 build. A local f36fe97 build on 2026-12-16 also compiled both crates; that is an observation (receipts/observations-f36fe97/build.txt), not a receipt, and supports the f36fe97 build only at that strength.",
       "legacy_origins": ["M2"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"Cargo.toml"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"Cargo.toml"},
         {"kind":"run","receipt":"../receipts/smoke/_build","artifact":"../receipts/smoke/_build/build-rust1.94-bookworm-OK.txt"}
       ]
     },
@@ -67,7 +67,7 @@
       "disposition": "retained",
       "qualification": "This describes range construction, not complete boundary coverage.",
       "legacy_origins": ["M3"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/data_map.rs","lines":"279-301"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/data_map.rs","lines":"279-301"}]
     },
     {
       "id": "hint-boundary-key-can-be-omitted",
@@ -77,7 +77,7 @@
       "disposition": "contradicted",
       "qualification": "This is source-derived and has not yet been reproduced in a run; it contradicts the inherited correctness-regardless-of-balance claim.",
       "legacy_origins": ["M3"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/tasks_s3.rs","lines":"111-114,261-269"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/tasks_s3.rs","lines":"111-114,261-269"}]
     },
     {
       "id": "hinted-correctness-run",
@@ -98,7 +98,7 @@
       "qualification": "Source establishes the one-range path. A separate debug capture is consistent with it, but that capture has no independently recorded invocation, image binding, or exit status and therefore does not confirm the runtime proposition.",
       "legacy_origins": ["M4", "MODE-1"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/main.rs","lines":"191-218"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/main.rs","lines":"191-218"},
         {"kind":"observation","artifact":"../receipts/smoke/_capability/debug-requestshape.stderr.txt"}
       ]
     },
@@ -110,7 +110,7 @@
       "disposition": "retained",
       "qualification": "The reactor can run no more tasks than the supplied range list contains.",
       "legacy_origins": ["M4", "MODE-2"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/tasks_s3.rs","lines":"18-89"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/tasks_s3.rs","lines":"18-89"}]
     },
     {
       "id": "listing-accumulates-before-dump",
@@ -120,7 +120,7 @@
       "disposition": "retained",
       "qualification": "The data map is drained to Parquet only after listing completes.",
       "legacy_origins": ["M4", "W1"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/data_map.rs","lines":"104-163,337-386"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/data_map.rs","lines":"104-163,337-386"}]
     },
     {
       "id": "memory-grows-with-bucket-size",
@@ -160,7 +160,7 @@
       "disposition": "retained",
       "qualification": "The runtime worker count is configurable.",
       "legacy_origins": ["M6"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/main.rs","lines":"28-30"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/main.rs","lines":"28-30"}]
     },
     {
       "id": "mode-task-counts",
@@ -170,7 +170,7 @@
       "disposition": "retained",
       "qualification": "The counts describe top-level task roles, not listing concurrency.",
       "legacy_origins": ["M6", "MODE-6"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/main.rs","lines":"120-141,248-345"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/main.rs","lines":"120-141,248-345"}]
     },
     {
       "id": "barrier-synchronizes-task-start",
@@ -180,7 +180,7 @@
       "disposition": "retained",
       "qualification": "This is source-established and was not separately instrumented.",
       "legacy_origins": ["M7"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"455-461,509-511"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"455-461,509-511"}]
     },
     {
       "id": "reactor-uses-task-vector",
@@ -190,7 +190,7 @@
       "disposition": "retained",
       "qualification": "The implementation refills the task vector as ranges finish.",
       "legacy_origins": ["M8"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/tasks_s3.rs","lines":"18-89"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/tasks_s3.rs","lines":"18-89"}]
     },
     {
       "id": "concurrency-default-is-100",
@@ -200,7 +200,7 @@
       "disposition": "retained",
       "qualification": "The setting limits active range tasks when enough ranges exist.",
       "legacy_origins": ["M8", "MODE-2"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/main.rs","lines":"32-34"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/main.rs","lines":"32-34"}]
     },
     {
       "id": "page-timeout-is-five-seconds",
@@ -211,8 +211,8 @@
       "qualification": "A timeout participates in the application-level resume path.",
       "legacy_origins": ["M9", "NUMBER-4"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"22"},
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/tasks_s3.rs","lines":"128-130"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"22"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/tasks_s3.rs","lines":"128-130"}
       ]
     },
     {
@@ -223,7 +223,7 @@
       "disposition": "retained",
       "qualification": "This resume state exists only within a running process.",
       "legacy_origins": ["M9", "PROSE-4"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/tasks_s3.rs","lines":"91-136"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/tasks_s3.rs","lines":"91-136"}]
     },
     {
       "id": "result-channel-is-unbounded",
@@ -233,7 +233,7 @@
       "disposition": "retained",
       "qualification": "This establishes the absence of channel backpressure, not its scale effect.",
       "legacy_origins": ["M9", "W2"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/main.rs","lines":"258"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/main.rs","lines":"258"}]
     },
     {
       "id": "error-threshold-is-hex-10",
@@ -243,7 +243,7 @@
       "disposition": "retained",
       "qualification": "The threshold is represented by an unsigned eight-bit error code.",
       "legacy_origins": ["M9", "W6"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/error.rs","lines":"4-11,36-37"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/error.rs","lines":"4-11,36-37"}]
     },
     {
       "id": "fatal-slice-error-can-exit-zero",
@@ -254,9 +254,9 @@
       "qualification": "This source-derived silent-incompleteness path has not yet been fault-injected in a run.",
       "legacy_origins": ["M9"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/tasks_s3.rs","lines":"95-104"},
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/data_map.rs","lines":"372-376"},
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/main.rs","lines":"346"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/tasks_s3.rs","lines":"95-104"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/data_map.rs","lines":"372-376"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/main.rs","lines":"346"}
       ]
     },
     {
@@ -268,8 +268,8 @@
       "qualification": "This is one of two retry layers.",
       "legacy_origins": ["M10", "NUMBER-4", "W5"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"30-31"},
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"649-659"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"30-31"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"649-659"}
       ]
     },
     {
@@ -280,7 +280,7 @@
       "disposition": "retained",
       "qualification": "The interaction of the two layers under throttling remains untested.",
       "legacy_origins": ["M10", "W5"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/tasks_s3.rs","lines":"91-106"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/tasks_s3.rs","lines":"91-106"}]
     },
     {
       "id": "global-state-uses-atomics",
@@ -290,7 +290,7 @@
       "disposition": "retained",
       "qualification": "Cancellation is cooperatively polled.",
       "legacy_origins": ["M11"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"485-544"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"485-544"}]
     },
     {
       "id": "no-structured-cancellation-token",
@@ -301,8 +301,8 @@
       "qualification": "This source fact does not establish shutdown latency.",
       "legacy_origins": ["M11", "W3"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/main.rs","lines":"242-246"},
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"558-564"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/main.rs","lines":"242-246"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"558-564"}
       ]
     },
     {
@@ -313,7 +313,7 @@
       "disposition": "retained",
       "qualification": "The counters cover next-stream timeout, S3 client timeout, and generic S3 client error.",
       "legacy_origins": ["M11"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"490-492"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"490-492"}]
     },
     {
       "id": "object-map-has-two-lock-levels",
@@ -323,7 +323,7 @@
       "disposition": "retained",
       "qualification": "This is the in-memory accumulation structure.",
       "legacy_origins": ["M12"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/data_map.rs","lines":"18-56,173-243"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/data_map.rs","lines":"18-56,173-243"}]
     },
     {
       "id": "object-props-is-packed-and-aligned",
@@ -333,7 +333,7 @@
       "disposition": "retained",
       "qualification": "Its fields total forty bytes under the represented layout.",
       "legacy_origins": ["M13"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"190-206"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"190-206"}]
     },
     {
       "id": "etag-stored-as-md5-and-part-count",
@@ -343,7 +343,7 @@
       "disposition": "retained",
       "qualification": "The in-memory representation is not the original quoted string.",
       "legacy_origins": ["M14"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"256-264,413-453"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"256-264,413-453"}]
     },
     {
       "id": "unsupported-etag-format-panics",
@@ -353,7 +353,7 @@
       "disposition": "retained",
       "qualification": "The panic site exists, but no unusual real object was exercised.",
       "legacy_origins": ["M14", "W4"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"428-437"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"428-437"}]
     },
     {
       "id": "unusual-etag-runtime-behavior",
@@ -373,7 +373,7 @@
       "disposition": "retained",
       "qualification": "Diff mode itself was not run.",
       "legacy_origins": ["M15"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"324-410"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"324-410"}]
     },
     {
       "id": "rhai-filter-application-points",
@@ -383,7 +383,7 @@
       "disposition": "retained",
       "qualification": "The filter was not exercised in smoke runs.",
       "legacy_origins": ["M15"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/data_map.rs","lines":"104-163"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/data_map.rs","lines":"104-163"}]
     },
     {
       "id": "parquet-output-contract",
@@ -394,8 +394,8 @@
       "qualification": "The writer uses a one-hundred-MiB buffer.",
       "legacy_origins": ["M16", "MODE-8", "NUMBER-5"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/utils.rs","lines":"20-93"},
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/data_map.rs","lines":"104-108"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/utils.rs","lines":"20-93"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/data_map.rs","lines":"104-108"}
       ]
     },
     {
@@ -416,7 +416,7 @@
       "disposition": "retained",
       "qualification": "The keyspace CSV is a distribution feed, not the object listing.",
       "legacy_origins": ["M16", "MODE-8", "NUMBER-5"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/data_map.rs","lines":"78-101"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/data_map.rs","lines":"78-101"}]
     },
     {
       "id": "rhai-expression-allowlist",
@@ -426,7 +426,7 @@
       "disposition": "retained",
       "qualification": "Only the documented source and target object fields are accepted.",
       "legacy_origins": ["M17"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"59-124"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"59-124"}]
     },
     {
       "id": "rhai-resource-limits",
@@ -436,7 +436,7 @@
       "disposition": "retained",
       "qualification": "These are static engine limits.",
       "legacy_origins": ["M17", "NUMBER-6"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"729-755"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"729-755"}]
     },
     {
       "id": "hint-file-is-optional",
@@ -446,7 +446,7 @@
       "disposition": "retained",
       "qualification": "The serial no-hints path was run; the hinted path was not.",
       "legacy_origins": ["MODE-1"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/main.rs","lines":"36-38"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/main.rs","lines":"36-38"}]
     },
     {
       "id": "hinted-mode-run",
@@ -466,7 +466,7 @@
       "disposition": "retained",
       "qualification": "The setting is independent from range concurrency.",
       "legacy_origins": ["MODE-3"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/main.rs","lines":"28-30"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/main.rs","lines":"28-30"}]
     },
     {
       "id": "filter-exposes-two-object-maps",
@@ -476,7 +476,7 @@
       "disposition": "retained",
       "qualification": "The option exists but was not exercised.",
       "legacy_origins": ["MODE-4"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"49-50"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"49-50"}]
     },
     {
       "id": "custom-endpoint-forces-path-style",
@@ -486,7 +486,7 @@
       "disposition": "retained",
       "qualification": "No custom endpoint was exercised.",
       "legacy_origins": ["MODE-5", "W10"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/main.rs","lines":"146-147"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/main.rs","lines":"146-147"}]
     },
     {
       "id": "custom-endpoint-has-no-virtual-hosted-override",
@@ -496,7 +496,7 @@
       "disposition": "retained",
       "qualification": "The force-path-style flag is enable-only, so it cannot negate the endpoint behavior.",
       "legacy_origins": ["MODE-5", "W10"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/main.rs","lines":"52-54,146-147"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/main.rs","lines":"52-54,146-147"}]
     },
     {
       "id": "ks-tool-subcommands-exist",
@@ -506,7 +506,7 @@
       "disposition": "retained",
       "qualification": "Existence is source-established; behavior is not run-established.",
       "legacy_origins": ["M5", "MODE-7"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"ks-tool/src/main.rs","lines":"15-39"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"ks-tool/src/main.rs","lines":"15-39"}]
     },
     {
       "id": "no-alternate-listing-output",
@@ -516,7 +516,7 @@
       "disposition": "retained",
       "qualification": "The smoke adapter routed the Parquet output file to standard output.",
       "legacy_origins": ["MODE-8"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/utils.rs","lines":"20-93"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/utils.rs","lines":"20-93"}]
     },
     {
       "id": "parquet-routed-to-stdout-at-smoke",
@@ -524,7 +524,7 @@
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "Docker log capture corrupted the binary payload, so the standard verifier remained blocked.",
+      "qualification": "Docker log capture corrupted the binary payload, so the standard verifier remained blocked. The receipt is of the build from fork checkout 6c72f59, not of the current f36fe97 subject: the two commits have the same git tree, but the source archive, its digest and the recipe's locator differ, so that build's tool build identity differs from the current recipe's. Whether the two builds are one subject is the owner's decision; no receipt exists for an f36fe97 build.",
       "legacy_origins": ["MODE-8"],
       "evidence": [{"kind":"run","receipt":"../receipts/smoke/list/full","artifact":"../receipts/smoke/list/full/run.meta"}]
     },
@@ -566,7 +566,7 @@
       "disposition": "retained",
       "qualification": "The field arithmetic and eight-byte alignment agree.",
       "legacy_origins": ["NUMBER-2"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"190-206"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"190-206"}]
     },
     {
       "id": "object-props-100m-memory-estimate",
@@ -596,7 +596,7 @@
       "disposition": "retained",
       "qualification": "The split implementation constructs a Tokio BufReader with a 100 MiB capacity before reading the input into memory.",
       "legacy_origins": ["NUMBER-5"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"ks-tool/src/utils.rs","lines":"37-57"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"ks-tool/src/utils.rs","lines":"37-57"}]
     },
     {
       "id": "dependency-versions-are-unbounded-above",
@@ -606,7 +606,7 @@
       "disposition": "retained",
       "qualification": "The manifest records aws-sdk-s3 1.11.0 and aws-config 1.1.1; the ledger retains the coarser 1.11 and 1.1 version claims rather than inventing extra precision for Hyper.",
       "legacy_origins": ["NUMBER-7", "W9"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"Cargo.toml"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"Cargo.toml"}]
     },
     {
       "id": "oom-at-smaller-memory-limit",
@@ -646,7 +646,7 @@
       "disposition": "retained",
       "qualification": "These located sites supplement the inherited panic surface.",
       "legacy_origins": ["W4"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/tasks_s3.rs","lines":"172-174,254"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/tasks_s3.rs","lines":"172-174,254"}]
     },
     {
       "id": "match-enum-panic-site",
@@ -697,9 +697,9 @@
       "qualification": "No performance conclusion is attached to the source-level observation.",
       "legacy_origins": ["W7"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"666"},
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/data_map.rs","lines":"61"},
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/stats.rs","lines":"42,52"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"666"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/data_map.rs","lines":"61"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/stats.rs","lines":"42,52"}
       ]
     },
     {
@@ -710,7 +710,7 @@
       "disposition": "retained",
       "qualification": "This statement is scoped to the main crate.",
       "legacy_origins": ["W8"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"821"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"821"}]
     },
     {
       "id": "workspace-has-more-than-one-unit-test",
@@ -720,7 +720,7 @@
       "disposition": "contradicted",
       "qualification": "This narrows and corrects the inherited whole-codebase claim.",
       "legacy_origins": ["W8"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"ks-tool/src/arn.rs","lines":"96,112,128,134"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"ks-tool/src/arn.rs","lines":"96,112,128,134"}]
     },
     {
       "id": "rust-1-86-build-failure-observed",
@@ -740,7 +740,7 @@
       "disposition": "retained",
       "qualification": "This is a source warning, not an observed interrupted run.",
       "legacy_origins": ["W11"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/data_map.rs","lines":"367-370"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/data_map.rs","lines":"367-370"}]
     },
     {
       "id": "ctrl-c-output-behavior-run",
@@ -760,7 +760,7 @@
       "disposition": "retained",
       "qualification": "This is source-supported and does not establish behavior under throttling.",
       "legacy_origins": ["PROSE-1"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/sagiba/s3-fast-list","commit":"6c72f59","path":"s3-fast-list/src/core.rs","lines":"649-659"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/core.rs","lines":"649-659"}]
     },
     {
       "id": "express-one-zone-roadmap-only",
@@ -821,7 +821,7 @@
       "scope": "correctness",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "This is an observation, not a certified verifier PASS. The exact direct-run commands, exit codes, timing, image binding, and verification transcript were not recorded. The separately receipted harness timing and memory facts are not execution-bound to these direct captures.",
+      "qualification": "This is an observation, not a certified verifier PASS. The exact direct-run commands, exit codes, timing, image binding, and verification transcript were not recorded. The separately receipted harness timing and memory facts are not execution-bound to these direct captures. The receipt is of the build from fork checkout 6c72f59, not of the current f36fe97 subject: the two commits have the same git tree, but the source archive, its digest and the recipe's locator differ, so that build's tool build identity differs from the current recipe's. Whether the two builds are one subject is the owner's decision; no receipt exists for an f36fe97 build.",
       "legacy_origins": ["PROSE-6"],
       "evidence": [
         {"kind":"observation","artifact":"../receipts/smoke/_capability/direct-capture.provenance.md"},
@@ -837,7 +837,7 @@
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "This is a fact about one smoke execution, not a correctness verdict or benchmark result, and it is not execution-bound to the later direct-capture comparison.",
+      "qualification": "This is a fact about one smoke execution, not a correctness verdict or benchmark result, and it is not execution-bound to the later direct-capture comparison. The receipt is of the build from fork checkout 6c72f59, not of the current f36fe97 subject: the two commits have the same git tree, but the source archive, its digest and the recipe's locator differ, so that build's tool build identity differs from the current recipe's. Whether the two builds are one subject is the owner's decision; no receipt exists for an f36fe97 build.",
       "legacy_origins": ["PROSE-6"],
       "evidence": [{"kind":"run","receipt":"../receipts/smoke/list/full","artifact":"../receipts/smoke/list/full/receipt.md"}]
     },
@@ -847,7 +847,7 @@
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "This is a fact about one smoke execution, not a comparative benchmark, and it is not execution-bound to the later direct-capture comparison.",
+      "qualification": "This is a fact about one smoke execution, not a comparative benchmark, and it is not execution-bound to the later direct-capture comparison. The receipt is of the build from fork checkout 6c72f59, not of the current f36fe97 subject: the two commits have the same git tree, but the source archive, its digest and the recipe's locator differ, so that build's tool build identity differs from the current recipe's. Whether the two builds are one subject is the owner's decision; no receipt exists for an f36fe97 build.",
       "legacy_origins": ["PROSE-6"],
       "evidence": [{"kind":"run","receipt":"../receipts/smoke/list/full","artifact":"../receipts/smoke/list/full/receipt.md"}]
     },
@@ -857,7 +857,7 @@
       "scope": "performance",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "This is a main-process high-water mark from one smoke execution, not a comparative benchmark, and it is not execution-bound to the later direct-capture comparison.",
+      "qualification": "This is a main-process high-water mark from one smoke execution, not a comparative benchmark, and it is not execution-bound to the later direct-capture comparison. The receipt is of the build from fork checkout 6c72f59, not of the current f36fe97 subject: the two commits have the same git tree, but the source archive, its digest and the recipe's locator differ, so that build's tool build identity differs from the current recipe's. Whether the two builds are one subject is the owner's decision; no receipt exists for an f36fe97 build.",
       "legacy_origins": ["PROSE-6"],
       "evidence": [{"kind":"run","receipt":"../receipts/smoke/list/full","artifact":"../receipts/smoke/list/full/receipt.md"}]
     }
