@@ -457,13 +457,13 @@ def canonical_release_id(value: object, where: Path) -> str:
     return value
 
 
-def refuse_frozen_directory(directory: Path, action: str) -> None:
-    """Refuse a write whose resolved destination is named like a frozen release."""
-    name = directory.resolve().name
-    frozen = bench.frozen_releases().get(name)
-    if frozen is not None:
+def refuse_frozen_destinations(paths: Sequence[Path], action: str) -> None:
+    """Refuse before writing if any destination resolves inside a frozen release."""
+    hit = bench.frozen_destination(paths)
+    if hit is not None:
+        path, frozen = hit
         raise ExportError(
-            f"{directory} resolves to the frozen release {name} (tag {frozen.tag}); "
+            f"{path} resolves inside the frozen release {frozen.release} (tag {frozen.tag}); "
             f"{action} it from a checkout of that tag"
         )
 
@@ -1608,11 +1608,31 @@ by hand for that.
 """
 
 
+RELEASE_FILES = (
+    "attempts.jsonl",
+    "summary.csv",
+    "fixtures.json",
+    "subjects.json",
+    "manifest.json",
+    "checksums.sha256",
+)
+"""Every generated file of a release directory; charts are checked by the renderer."""
+
+
 def render_release(release: Release, output_root: Path, *, chart_spec: Path | None) -> list[Path]:
     """Write every file of the release, then seal it with its own checksums."""
     directory = output_root / canonical_release_id(release.spec.release_id, release.spec.path)
     refuse_frozen(release.spec.release_id, release.spec, "export")
-    refuse_frozen_directory(directory, "export")
+    refuse_frozen_destinations(
+        [
+            output_root,
+            directory,
+            output_root / "latest.json",
+            output_root / "README.md",
+            *(directory / name for name in (*RELEASE_FILES, "charts")),
+        ],
+        "export",
+    )
     directory.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
 

@@ -20,6 +20,7 @@ import argparse
 import csv
 import io
 import json
+import re
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -32,6 +33,8 @@ from benchmark import plan as bench
 from benchmark.contract import LineageError, implementation
 
 SPEC_VERSION = 1
+# A chart id names two files beside each other; it may not name a path.
+CHART_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 PALETTE = ("#2f6f9f", "#b4643c", "#4f8a5b", "#7a5ea8", "#9a8232", "#8a5060")
 FAILED_FILL = "#b03a3a"
@@ -385,11 +388,23 @@ def render_charts(
 ) -> list[Path]:
     """Draw every chart whose spec entry is `status: rendered`."""
     fixtures = fixtures or {}
+    charts = [chart for chart in load_spec(spec_path) if chart.get("status") == "rendered"]
+    for chart in charts:
+        if not isinstance(chart.get("id"), str) or CHART_ID.fullmatch(chart["id"]) is None:
+            raise RenderError(f"chart id {chart.get('id')!r} is not one canonical path component")
+    destinations = [
+        output_dir,
+        *(output_dir / f"{chart['id']}.{suffix}" for chart in charts for suffix in ("svg", "csv")),
+    ]
+    hit = bench.frozen_destination(destinations)
+    if hit is not None:
+        raise RenderError(
+            f"{hit[0]} resolves inside the frozen release {hit[1].release} (tag {hit[1].tag}); "
+            "redraw it from a checkout of that tag"
+        )
     output_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
-    for chart in load_spec(spec_path):
-        if chart.get("status") != "rendered":
-            continue
+    for chart in charts:
         selected = select(chart, rows, fixtures)
         if not selected:
             raise RenderError(f"chart {chart['id']}: selected no rows")

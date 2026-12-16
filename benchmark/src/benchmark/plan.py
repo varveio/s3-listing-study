@@ -458,6 +458,23 @@ def frozen_releases() -> Mapping[str, FrozenRelease]:
     return MappingProxyType(frozen)
 
 
+def frozen_destination(paths: Iterable[Path]) -> tuple[Path, FrozenRelease] | None:
+    """The first write destination that lands inside a frozen release, if any.
+
+    Each path is resolved first, so a symlinked file or directory, a nested
+    output root or a ``..`` in a name is judged by where the write would
+    actually go; any component of that location named for a frozen release
+    counts. The one check every publication writer (export, reseal, render)
+    runs over every file it is about to write, before writing any of them.
+    """
+    frozen = frozen_releases()
+    for path in paths:
+        for part in path.resolve().parts:
+            if part in frozen:
+                return path, frozen[part]
+    return None
+
+
 @dataclass(frozen=True)
 class FrozenBinding:
     """A plan a frozen release is bound to, and where that release is reproduced."""

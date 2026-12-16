@@ -447,7 +447,8 @@ def summary_line(rows: list[dict[str, Any]]) -> str:
     successful_timings = sum(
         1
         for row in rows
-        if is_timing(row)
+        if row.get("product") != "-"  # unclassified: counted as an attempt, never a timing
+        and is_timing(row)
         and subject_succeeded(row)
         and not isinstance(row["wall_seconds"], bool)
         and isinstance(row["wall_seconds"], (int, float))

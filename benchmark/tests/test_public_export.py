@@ -682,3 +682,92 @@ def test_frozen_plan_digests_come_from_the_published_rows(
         assert bench.frozen_binding(plans / "campaigns" / "b.yaml") is not None
     finally:
         bench.frozen_releases.cache_clear()
+
+
+# ── no write lands inside a frozen release, under any spelling ───────────────
+
+
+def _frozen_dir(tmp_path: Path) -> Path:
+    frozen = tmp_path / "elsewhere" / FROZEN
+    (frozen / "charts").mkdir(parents=True)
+    (frozen / "attempts.jsonl").write_text("published\n")
+    return frozen
+
+
+def _snapshot(directory: Path) -> dict[Path, bytes]:
+    return {path: path.read_bytes() for path in directory.rglob("*") if path.is_file()}
+
+
+def test_an_export_whose_output_root_is_a_frozen_release_writes_nothing(tmp_path: Path) -> None:
+    frozen = _frozen_dir(tmp_path)
+    before = _snapshot(frozen)
+    with pytest.raises(public_export.ExportError, match=f"inside the frozen release {FROZEN}"):
+        export(tmp_path, frozen)
+    assert _snapshot(frozen) == before
+    assert not (frozen / "latest.json").exists() and not (frozen / "test-release").exists()
+
+
+def test_a_symlinked_release_file_cannot_carry_an_export_into_a_frozen_release(
+    tmp_path: Path,
+) -> None:
+    frozen = _frozen_dir(tmp_path)
+    before = _snapshot(frozen)
+    target = tmp_path / "out" / "test-release"
+    target.mkdir(parents=True)
+    (target / "attempts.jsonl").symlink_to(frozen / "attempts.jsonl")
+    with pytest.raises(public_export.ExportError, match=r"attempts\.jsonl resolves inside"):
+        export(tmp_path, tmp_path / "out")
+    assert _snapshot(frozen) == before
+
+
+def test_chart_ids_are_one_component_and_chart_writes_stay_out_of_frozen_releases(
+    tmp_path: Path,
+) -> None:
+    frozen = _frozen_dir(tmp_path)
+    before = _snapshot(frozen)
+    rows: list[dict[str, Any]] = []
+    traversal = tmp_path / "traversal.yaml"
+    traversal.write_text(
+        CHARTS.replace("id: alpha-wall", f"id: ../../elsewhere/{FROZEN}/charts/alpha-wall")
+    )
+    out = tmp_path / "release" / "charts"
+    with pytest.raises(public_render.RenderError, match="one canonical path component"):
+        public_render.render_charts(traversal, rows=rows, output_dir=out)
+    linked = tmp_path / "linked" / "charts"
+    linked.parent.mkdir()
+    linked.symlink_to(frozen / "charts")
+    with pytest.raises(public_render.RenderError, match=f"frozen release {FROZEN}"):
+        public_render.render_charts(charts_at(tmp_path), rows=rows, output_dir=linked)
+    assert _snapshot(frozen) == before
+
+
+def test_a_reseal_refuses_a_child_symlink_into_a_frozen_release(tmp_path: Path) -> None:
+    export(tmp_path, tmp_path / "out")
+    release = tmp_path / "out" / "test-release"
+    frozen = _frozen_dir(tmp_path)
+    (frozen / "summary.csv").write_text("published\n")
+    before = _snapshot(frozen)
+    (release / "summary.csv").unlink()
+    (release / "summary.csv").symlink_to(frozen / "summary.csv")
+    with pytest.raises(public_export.ExportError, match=r"summary\.csv resolves inside"):
+        public_reseal.reseal(release, spec_path=spec_at(tmp_path), charts_path=charts_at(tmp_path))
+    assert _snapshot(frozen) == before
+
+
+def test_an_unclassified_success_is_an_attempt_but_not_a_successful_timing() -> None:
+    timing = {
+        "purpose": "measurement",
+        "statistic": "timing",
+        "capacity_status": "-",
+        "state": "SUCCEEDED",
+        "evidence_state": "RESULT_BOUND",
+        "exit": 0,
+        "worker_exit": 0,
+        "replay_state": "-",
+        "row_count": 4,
+        "wall_seconds": 1.5,
+    }
+    assert "1 successful timing(s)" in report.summary_line([{**timing, "product": "text"}])
+    uncounted = report.summary_line([{**timing, "product": "-"}])
+    assert "**1 attempt(s)**" in uncounted
+    assert "0 successful timing(s)" in uncounted

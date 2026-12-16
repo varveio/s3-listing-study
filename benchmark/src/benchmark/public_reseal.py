@@ -47,7 +47,9 @@ def reseal(release_dir: Path, *, spec_path: Path | None, charts_path: Path) -> l
             f"{spec_path} declares release {spec.release_id}; the directory is {release_id}"
         )
     public_export.refuse_frozen(release_id, spec, "reseal")
-    public_export.refuse_frozen_directory(release_dir, "reseal")
+    public_export.refuse_frozen_destinations(
+        [release_dir, *(release_dir / name for name in (*GENERATED_HERE, "charts"))], "reseal"
+    )
 
     (release_dir / "summary.csv").write_text(public_export.summary_csv(rows, fixtures))
     public_render.render_charts(
