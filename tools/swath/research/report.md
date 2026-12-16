@@ -422,8 +422,9 @@ the module's profile-level validation (413-436).
 So in dataset output an empty key fails the page write and with it the run,
 while an otherwise accepted key that is not valid UTF-8 can enter the STRING
 key column unchecked. The text writers do not reject an empty key or a key
-that is not valid UTF-8: TSV escapes control bytes and invalid sequences as
-`\xHH`, JSONL checks UTF-8 and writes an invalid key with U+FFFD
-substitutions, and the table writes the key through the TSV escaper
+that is not valid UTF-8: TSV escapes a backslash as `\\`, TAB, LF and CR as
+`\t`, `\n` and `\r`, and other ASCII control bytes and bytes of an invalid
+sequence as `\xHH`; JSONL checks UTF-8 and writes an invalid key with U+FFFD
+substitutions; and the table writes the key through the TSV escaper
 [SRC internal/textout/sink.go:192-202,218-229,250-255,389; internal/textout/textout.go:429-460]. Ledger:
 `absent-key-empty-string`, `parquet-key-cap-1024`. Neither case was observed.
