@@ -93,24 +93,35 @@ Each check must pass before the reserve is computed or anything is submitted.
 - **The rows to dispatch are named once.** Build the selectors from the
   reviewed plan header's admitted rows (each `LABEL` is the row's `case` in
   `plan_cli --path "$PLAN" --json`) and pass the same array, unchanged, to the
-  dry run and to the submission:
+  dry run and to the submission. `submit` with no `--case` at all runs every
+  row of the plan, so an empty array is never passed: when nothing qualifies,
+  nothing is dispatched and the plan's review records why.
 
   ```bash
   CASES=(--case "rclone:LABEL" --case "s7cmd:LABEL")   # the admitted rows only
+  ADMITTED=$(( ${#CASES[@]} / 2 ))
   ```
 
-- **Every admitted cell renders against the real image set.** Keep the render:
-  the reserve reads it whole.
+- **Every admitted cell, and only those, renders against the real image set.**
+  Keep the render: the reserve reads it whole.
 
   ```bash
-  uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
-    --suite "$SUITE" --plan "$PLAN" --group "$GROUP" "${CASES[@]}" "${PROVIDER[@]}" \
-    --dry-run > "$ST/dryrun-$GROUP.txt"
-  grep -c '"provisioningModel":"SPOT"' "$ST/dryrun-$GROUP.txt"
-  grep -o '"secretVariables"' "$ST/dryrun-$GROUP.txt" | wc -l
+  if (( ADMITTED == 0 )); then
+    echo "no admitted row: nothing to dispatch" >&2
+  else
+    uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
+      --suite "$SUITE" --plan "$PLAN" --group "$GROUP" "${CASES[@]}" "${PROVIDER[@]}" \
+      --dry-run > "$ST/dryrun-$GROUP.txt"
+    tail -n 1 "$ST/dryrun-$GROUP.txt"   # must announce $ADMITTED attempt(s) and 0 slot(s)
+    grep -v '^campaign: ' "$ST/dryrun-$GROUP.txt" | cut -d' ' -f1   # the rendered attempts
+    grep -c '"provisioningModel":"SPOT"' "$ST/dryrun-$GROUP.txt"
+    grep -o '"secretVariables"' "$ST/dryrun-$GROUP.txt" | wc -l
+  fi
   ```
 
-  The last line counts rows, attempts and slots (a screen has no slots).
+  The closing line must announce exactly `$ADMITTED` attempts and no slot, and
+  the rendered attempts must be the admitted rows, tool for tool; anything
+  else is a stop. (A screen has no slots.)
   Every request is on Spot, carries the network and subnetwork and says
   `"maxRetryCount":0`; every signing case runs as the authenticated worker
   and carries `"secretVariables"`.
@@ -134,20 +145,25 @@ Each check must pass before the reserve is computed or anything is submitted.
 ### 3. Reserve
 
 ```bash
+uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" status \
+  > "$ST/status-now.txt" && USED=$(grep -vc '^slot ' "$ST/status-now.txt")
+SPENT=(); for f in "$ST"/jobs-*.json; do SPENT+=(--spent-jobs "$f"); done
 uv run python benchmark/src/benchmark/campaign.py rules reserve --terms "$TERMS" \
-  --render "$ST/dryrun-$GROUP.txt" --spent-jobs "$ST/jobs.json" \
-  --outstanding n4-highcpu-8=3005 --attempts-used 21
+  --render "$ST/dryrun-$GROUP.txt" "${SPENT[@]}" --attempts-used "$USED"
 ```
 
-The operator supplies what the reserve cannot know: spend to date (every
-settled job of the campaign, priced exactly from the provider's records with
-`--spent-jobs`, one file per export), every job still outstanding
-(`--outstanding MACHINE=MAX_RUN_SECONDS`, from its render), and the attempts
-used (every attempt row of the ledger:
-`campaign.py --state "$ST/campaign.db" status | grep -vc '^slot '`). `fits` must
-be true: spent plus every reserve within USD 25, and attempts used plus the
-proposal within 100, both compared exactly. If it is false, nothing is
-dispatched, and the owner decides what the ceiling sets aside.
+The operator supplies what the reserve cannot know. Attempts used is every
+attempt row of the ledger; if `status` fails, `USED` stays unset and the
+reserve refuses to run rather than count zero. Spend to date is every settled
+job of the campaign, priced exactly from every provider export; the reserve
+names how many jobs it priced, which must equal the attempt rows the
+provider created (every row of `status` except those never created), and a
+job still running in an export blocks the reserve until it settles. A job
+of another launch still outstanding is reserved with
+`--outstanding MACHINE=MAX_RUN_SECONDS` from its render. `fits` must be true:
+spent plus every reserve within USD 25, and attempts used plus the proposal
+within 100, both compared exactly. If it is false, nothing is dispatched, and
+the owner decides what the ceiling sets aside.
 
 Before a campaign's first launch there is no ledger and nothing spent:
 
@@ -159,28 +175,32 @@ uv run python benchmark/src/benchmark/campaign.py rules reserve --terms "$TERMS"
 ### 4. Submit
 
 ```bash
-uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
-  --suite "$SUITE" --plan "$PLAN" --group "$GROUP" "${CASES[@]}" "${PROVIDER[@]}"
+if (( ADMITTED > 0 )); then
+  uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
+    --suite "$SUITE" --plan "$PLAN" --group "$GROUP" "${CASES[@]}" "${PROVIDER[@]}"
+fi
 ```
 
 ### 5. Monitor, and keep the provider's records
 
 ```bash
 uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" poll --watch --interval 60
+EXPORT="$ST/jobs-$(date -u +%Y%m%dT%H%M%SZ).json"
 gcloud batch jobs list --project "$PROJECT" --location "$REGION" \
-  --filter "labels.suite=$SUITE" --format json > "$ST/jobs.json"
+  --filter "labels.suite=$SUITE" --format json > "$EXPORT" && chmod a-w "$EXPORT"
+BATCH=(); for f in "$ST"/jobs-*.json; do BATCH+=(--batch-jobs "$f"); done
 ```
 
 The job records are the only record of a Spot preemption and the basis of
-spend. Keep every export: jobs that age out of the provider's list stay in an
-earlier file, and each file is passed with its own `--batch-jobs` or
-`--spent-jobs`.
+spend. Every export gets its own name and is never overwritten: a job that
+ages out of the provider's list stays in an earlier file, and every export is
+passed to `classify` (`BATCH`) and to the reserve (`SPENT`).
 
 ### 6. Classify, then assemble each cell's outcome
 
 ```bash
 uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" rules classify \
-  --plan "$PLAN" --group "$GROUP" --batch-jobs "$ST/jobs.json" \
+  --plan "$PLAN" --group "$GROUP" "${BATCH[@]}" \
   --fixture-manifest "$ST/manifests/nara.json" > "$ST/classify-$GROUP.json"
 ```
 
@@ -206,18 +226,19 @@ To replace, in this order:
 
 1. **See what `retry` would sweep.** `retry --group` re-submits every case
    whose latest attempt in the group is `FAILED` or `NOT_CREATED`
-   (`campaign.py --state "$ST/campaign.db" status --group "$GROUP"` lists
-   them). Each must be a first attempt owed its replacement; accept every
-   other one first, so `retry` cannot re-run it:
+   (`uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db"
+   status --group "$GROUP"` lists them). Each must be a first attempt owed its
+   replacement; accept every other one first, so `retry` cannot re-run it:
 
    ```bash
    uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" \
      accept-failure --attempt ATTEMPT_ID
    ```
 
-2. **Reserve every replacement together**: the retries with one
-   `--propose MACHINE=MAX_RUN_SECONDS` each (the first attempt's frozen
-   `maxRunDuration`), plus any repeat submissions' render.
+2. **Reserve every replacement together**, in one reserve call: the retries
+   with one `--propose MACHINE=MAX_RUN_SECONDS` each (the first attempt's
+   frozen `maxRunDuration`), plus the re-submissions' render from item 4's dry
+   run.
 3. **Retry** the `FAILED` first attempts:
 
    ```bash
@@ -225,22 +246,26 @@ To replace, in this order:
      --group "$GROUP" "${PROVIDER[@]}"
    ```
 
-4. **Re-submit** first attempts that settled `SUCCEEDED` but are owed a
-   replacement (a timeout under instrument pressure, an unbound result): all
-   of them in one new group, with one array of their exact selectors, dry run
-   first. Its rendered case ids must be the first attempts' (the case id hashes
+4. **Re-submit** every first attempt owed a replacement that `retry` does
+   not sweep: one settled `SUCCEEDED` (a timeout under instrument pressure, an
+   unbound result) or `CANCELLED` (unbound evidence). All of them go in one new
+   group, with one array of their exact selectors, guarded like `CASES`, dry
+   run first. Its rendered case ids must be the first attempts' (the case id hashes
    the whole treatment), and its requests must match the first attempts'
    frozen requests apart from each attempt's own identifiers. A later round
    takes a new group name; a group name is used once per ledger.
 
    ```bash
    REPLACE=(--case "TOOL:LABEL")
-   uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
-     --suite "$SUITE" --plan "$PLAN" --group "$GROUP-r1" "${REPLACE[@]}" --repeat \
-     "${PROVIDER[@]}" --dry-run > "$ST/dryrun-$GROUP-r1.txt"
-   uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
-     --suite "$SUITE" --plan "$PLAN" --group "$GROUP-r1" "${REPLACE[@]}" --repeat \
-     "${PROVIDER[@]}"
+   if (( ${#REPLACE[@]} > 0 )); then
+     uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
+       --suite "$SUITE" --plan "$PLAN" --group "$GROUP-r1" "${REPLACE[@]}" --repeat \
+       "${PROVIDER[@]}" --dry-run > "$ST/dryrun-$GROUP-r1.txt"
+     # Reserve (item 2), compare case ids and requests, then submit:
+     uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
+       --suite "$SUITE" --plan "$PLAN" --group "$GROUP-r1" "${REPLACE[@]}" --repeat \
+       "${PROVIDER[@]}"
+   fi
    ```
 
 5. **Monitor, export the job records again, and classify the replacement
@@ -304,8 +329,12 @@ behind it; its rules file and audit sit beside it. It is checked with
 merged to `main` before any of it is submitted.
 
 After the last selection rung the operator lists each category's eligible
-configurations, keeps those with all five contract fields, then those with
-every stated knob at its documented default, and draws among what remains:
+configurations and applies the preferences in order, each only when at least
+one remaining configuration satisfies it (the methodology's dated
+clarification): if any has all five contract fields, keep those; then, if any
+has every stated knob at its documented default, keep those; draw among what
+remains, or take it when one remains. A place is empty only when no
+configuration was eligible:
 
 ```bash
 uv run python benchmark/src/benchmark/campaign.py rules draw --terms "$TERMS" CASE_ID CASE_ID
