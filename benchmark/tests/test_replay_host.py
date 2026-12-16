@@ -547,3 +547,16 @@ def test_a_version_one_record_reads_as_it_always_did() -> None:
     assert memory["oom_kills_lifetime"] == 1
     assert str(memory["oom_kills_lifetime_coverage"]).startswith("incomplete")
     assert "worker start" in str(summary["interval_coverage"])
+
+
+@pytest.mark.parametrize("version", [3, "2", [2], {"v": 2}, True])
+def test_an_unknown_or_malformed_version_is_said_to_be_unsupported(version: object) -> None:
+    record = _host_evidence()
+    record["host"]["version"] = version  # type: ignore[index]
+    summary = replay.host_resource_summary(record)
+    assert summary is not None
+    assert summary["interval_coverage"] == (
+        "unsupported host evidence version; coverage not stated"
+    )
+    memory = summary["server_memory"]
+    assert isinstance(memory, dict) and "oom_kills_lifetime" not in memory

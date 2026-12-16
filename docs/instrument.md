@@ -93,13 +93,17 @@ every interval total is withheld. Readings follow every ten seconds; the last
 one is taken after the `after` scrape, with the only bounded wait, two
 seconds, whose time falls in `postprocessing_seconds.replay_evidence_finalize`.
 Interval totals therefore cover the span from the first valid reading taken
-before launch to the final reading. From host evidence version 2 that first
-reading is taken at worker start, so the span normally includes untimed setup
-before the subject launches (capsule loading, any inline setup, readiness,
-the warm-up and the `before` scrape) as well as the subject run and the
-`after` scrape: disk bytes and stall time that setup causes are in the
-totals. Both summaries say so in `interval_coverage`. Version 1 records,
-whose collection began with the replay phase, keep their own label.
+before launch through the final reading; that is all an asynchronous collector
+can establish. Collection starts at worker start from host evidence version 2
+(at the start of the replay phase in version 1), but the first reading
+completes whenever its thread gets to it, so untimed setup before the subject
+launches (capsule loading, any inline setup, readiness, any warm-up, the
+`before` scrape) may be in the totals partly, wholly or not at all. Both
+summaries state this in `interval_coverage`, and `first_reading` gives that
+reading's time after the collector started and before launch, which is what
+tells a reader how much setup a record's totals can hold. A record whose
+version is absent is read as version 1; an unknown or malformed version is
+reported as unsupported, with no coverage stated.
 Totals are `null` where a counter fell or a disk changed identity in between.
 
 *What it costs and what a failure costs.* A concurrent thread is not free: it

@@ -1034,16 +1034,27 @@ def test_host_collection_started_at_worker_start_has_its_baseline_before_launch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The case that used to lose the interval: the server is ready on the first
-    poll and no warm-up is declared, so the replay phase reaches launch in a few
-    milliseconds (2-3 ms on the Batch canary: one readiness poll, one scrape).
-    Started at worker start, the collector reads its host-wide baseline first
-    (a few proc files), so the interval has its start endpoint before launch
-    even though the server's cgroup lookup is slower than the way to launch
-    and the server's counters only exist once it has finished. Either the old
-    order (lookup before the first reading) or the old start (with the replay
-    phase) would leave this record without a baseline."""
+    poll and no warm-up is declared, so the replay phase reaches launch within a
+    few milliseconds. The collector starts before the worker's image checks and
+    reads its host-wide baseline first (a few proc files), so the interval has
+    its start endpoint before launch even though the server's cgroup lookup is
+    slower than the way to launch and the server's counters only exist once it
+    has finished."""
     times: dict[str, float] = {}
     _fake_replay_worker(monkeypatch, [], [], times)
+    validate = measure.validate_image_metadata
+    start_collector = replay_host.HostCollector.start
+
+    def validated(args: Any) -> str | None:
+        times.setdefault("image_validation", time.monotonic())
+        return validate(args)
+
+    def started(collector: replay_host.HostCollector) -> replay_host.HostCollector:
+        times.setdefault("collector", time.monotonic())
+        return start_collector(collector)
+
+    monkeypatch.setattr(measure, "validate_image_metadata", validated)
+    monkeypatch.setattr(replay_host.HostCollector, "start", started)
     ready = replay_runtime.wait_for_replay
     scrape = replay_runtime.scrape_metrics
 
@@ -1075,7 +1086,7 @@ def test_host_collection_started_at_worker_start_has_its_baseline_before_launch(
         found = probe.server_cgroup.get("state") == "unverified"
         return {
             "server_memory": (
-                {"current_bytes": n, "peak_bytes": 10 * n, "oom": 0, "oom_kill": 0}
+                {"current_bytes": n, "peak_bytes": 10 * n, "oom": 3, "oom_kill": 3}
                 if found
                 else None
             ),
@@ -1091,6 +1102,7 @@ def test_host_collection_started_at_worker_start_has_its_baseline_before_launch(
     assert measure.main(argv) == 0
 
     host = json.loads((tmp_path / "attempt/result.json").read_text())["replay_evidence"]["host"]
+    assert times["collector"] < times["image_validation"]
     # The reported case: launch came before the lookup finished.
     assert host["launch"]["discovery_complete"] is False, host["launch"]
     assert host["discovery"]["finished_after_launch"] is True
@@ -1102,10 +1114,12 @@ def test_host_collection_started_at_worker_start_has_its_baseline_before_launch(
     assert summary["disks"]["nvme0n1"]["read_bytes"] is not None
     assert summary["pressure"]["io"]["some_stall_us"] is not None
     assert summary["interval_coverage"] == replay.HOST_INTERVAL_COVERAGE[2]
+    first = summary["first_reading"]
+    assert first["after_collector_start_s"] is not None and first["before_launch_s"] >= 0
     memory = summary["server_memory"]
     # No interval start for the server's counters; their lifetime figures stand.
     assert memory["oom_kills"] is None
-    assert memory["oom_kills_lifetime"] == 0
+    assert memory["oom_kills_lifetime"] == 3
     assert memory["oom_kills_lifetime_coverage"] == "complete"
     assert memory["peak_coverage"] == "complete"
 

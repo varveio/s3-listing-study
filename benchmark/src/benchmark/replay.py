@@ -19,16 +19,23 @@ REPLAY_SPEC_VERSION = 3
 # cgroup before its first reading. 2: collection begins at worker start,
 # the first reading is host-wide, the server's cgroup is found after it.
 HOST_EVIDENCE_VERSION = 2
-# What each version's interval totals cover, as the summary states it.
+# What each version's interval totals cover, as the summary states it. The
+# collector is asynchronous, so all it can establish is the span between its
+# first valid pre-launch reading and its final reading; when that first
+# reading was taken is in the summary's ``first_reading``.
 HOST_INTERVAL_COVERAGE = {
     1: (
-        "from the replay phase's start (before readiness, warm-up and the before "
-        "scrape) to after the after scrape"
+        "from the first valid reading taken before launch through the final reading "
+        "(after the after scrape); collection began at the start of the replay phase, "
+        "so readiness, any warm-up and the before scrape may be included partly, "
+        "wholly or not at all: first_reading says when that reading was taken"
     ),
     2: (
-        "from worker start, including untimed setup (capsule loading, any inline "
-        "setup, readiness, warm-up and the before scrape) before the subject "
-        "launches, to after the after scrape"
+        "from the first valid reading taken before launch through the final reading "
+        "(after the after scrape); collection begins at worker start, so untimed "
+        "setup before launch (capsule loading, any inline setup, readiness, any "
+        "warm-up, the before scrape) may be included partly, wholly or not at all: "
+        "first_reading says when that reading was taken"
     ),
 }
 # The host's cgroup tree, bind-mounted read-only into a replay attempt's subject
@@ -1109,8 +1116,11 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
     ``None`` there). Version 2 adds ``oom_kills_lifetime``, the cgroup's
     lifetime ``oom_kill`` count, with ``oom_kills_lifetime_coverage`` decided by
     the final reading as for the peak. ``interval_coverage`` says what span the
-    interval totals cover for the record's version: from version 2 it begins
-    at worker start and includes untimed setup before the subject launches.
+    interval totals cover: from the first valid pre-launch reading through the
+    final reading, which may include untimed setup partly, wholly or not at all;
+    ``first_reading`` gives that reading's time after the collector started
+    and before launch, so a reader can tell which. Only an absent version is
+    read as version 1; an unknown or malformed one is reported as unsupported.
 
     ``host_residual_estimate_max_bytes`` is a sampled host residual estimate,
     not a bound on anything: host memory in use (``MemTotal - MemAvailable``)
@@ -1194,8 +1204,29 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
             disks[name] = moved
     state = lookup.get("state") if isinstance(lookup, Mapping) else None
     source = _lookup_source(lookup)
-    version = host.get("version")
-    version = version if version in HOST_INTERVAL_COVERAGE else 1
+    # Only an absent version is historical (version 1, written before the
+    # field existed); any other value this reader does not know is said to be
+    # unsupported rather than read as some version's coverage.
+    raw_version = host.get("version", 1)
+    version = (
+        raw_version
+        if isinstance(raw_version, int)
+        and not isinstance(raw_version, bool)
+        and raw_version in HOST_INTERVAL_COVERAGE
+        else None
+    )
+    # When the first valid pre-launch reading was taken: seconds after the
+    # collector started (at worker start, from version 2) and before launch.
+    start_at = _host_float(start, "elapsed_s")
+    launch_at = _host_float(host.get("launch"), "elapsed_s")
+    first_reading = {
+        "after_collector_start_s": start_at,
+        "before_launch_s": (
+            round(launch_at - start_at, 3)
+            if start_at is not None and launch_at is not None
+            else None
+        ),
+    }
     peaks = [_host_int(item, "server_memory", "peak_bytes") for item in observations]
     if not any(value is not None for value in peaks):
         coverage = None
@@ -1205,7 +1236,7 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
         # memory.peak only rises, so an earlier read is a valid floor of it.
         coverage = "incomplete: the final read failed or is missing; peak_bytes ends earlier"
     server_memory: dict[str, object] = {}
-    if version >= 2:
+    if version is not None and version >= 2:
         # A lifetime count, like the peak: the largest the cgroup reported,
         # and whether the final reading had it.
         kills = [_host_int(item, "server_memory", "oom_kill") for item in observations]
@@ -1235,7 +1266,12 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
             ),
             **server_memory,
         },
-        "interval_coverage": HOST_INTERVAL_COVERAGE[version],
+        "interval_coverage": (
+            HOST_INTERVAL_COVERAGE[version]
+            if version is not None
+            else "unsupported host evidence version; coverage not stated"
+        ),
+        "first_reading": first_reading,
         "host_residual_estimate_max_bytes": max(residuals) if residuals else None,
         "pressure": pressure,
         "disks": disks,
