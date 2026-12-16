@@ -44,10 +44,12 @@
 # references agree and a disky count differs, that is an unexplained count
 # mismatch, which stops the live stage. Agreement is cardinality only.
 #
-# This plan cannot enforce the order. Render it once with --dry-run to read the
-# three case labels, then submit one case at a time with `campaign.py submit
-# --case TOOL:LABEL`, waiting for each attempt to reach a terminal state
-# (`campaign.py poll`) before the next:
+# This plan cannot enforce the order. Obtain the three case labels (each
+# case's `case` value) with
+#   uv run python -m benchmark.plan_cli --path PLAN --json
+# then, one case at a time, dry-run the selected submission (`campaign.py
+# submit ... --case TOOL:LABEL --dry-run`), submit it, and wait for its attempt
+# to reach a terminal state (`campaign.py poll`) before the next:
 #   1. aws-cli:s3api-v2-text.purpose-diagnostic                (reference)
 #   2. disky:adaptive.purpose-diagnostic.concurrency-8
 #   3. disky:adaptive.purpose-diagnostic.concurrency-2
