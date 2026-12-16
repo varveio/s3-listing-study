@@ -428,9 +428,10 @@ It is **not** a defence against a hand-edited summary, a forged image
 document, or an adversarial HTTP peer. The summary checks that totals add up
 and latency statistics are ordered, and the image-document checks, catch
 accidents, not forgery. Inspecting the image in its registry at render time
-is outside the boundary too: the document comes from `build-image`, and the
-worker's check of the toolbox metadata embedded in the image it runs in is
-the guard against a mismatched build.
+is outside the boundary too: `build-image` builds and labels the image,
+`image-doc` reads those labels and writes the document, and the worker's
+check of the toolbox metadata embedded in the image it runs in is the guard
+against a mismatched build.
 
 ### The plan
 
@@ -535,13 +536,18 @@ The plan's `design` fixes the run before it starts:
   whole run is 1,070 s of warm-up and measurement. The plan records the
   deadlines it was sized for, and `render` refuses it for a case that serves
   others.
-- **Start stagger**: within a stage, worker *w* of *n* starts at *w/n* of the
-  stagger, rather than all at once.
+- **Start stagger**: within the warm-up and again within the measured run,
+  worker *w* of *n* starts at *w/n* of the stagger, rather than all at once.
+  The stagger must be shorter than the warm-up and than every measured
+  window, so it adds no time to the run, and no worker sleeps past a stop.
 - **Connection policy**: one keep-alive connection per worker, opened in the
   warm-up and closed after the stage. The probe speaks HTTP/1.1 itself,
   because Go's HTTP client re-sends a GET on its own when a reused connection
-  dies before answering; the probe never re-sends, and a measured request that
-  had to reopen its worker's connection is counted.
+  dies before answering; the probe never re-sends. Connections are counted
+  per worker: its first is expected wherever it opens, any later one is a
+  reopening. A worker that sent nothing in the warm-up or in the measured run
+  is counted apart, as a concurrency shortfall rather than a connection
+  failure.
 - **Minimum observations**: how many measured requests of each shape a stage
   must hold for its row to count at all (200 by default).
 - **Target concurrency** is at least 4, so the half-target load differs from
@@ -573,7 +579,11 @@ this rule, fixed before it runs:
    never merged; the outcome is the first of these that applies, in order:
    1. **correctness failure**: in any stage a wrong answer, a protocol,
       transport or status error, a reopened connection, bytes no request
-      asked for, or a 5xx counted by the server;
+      asked for, or a 5xx counted by the server. This is read from the
+      acceptance rows and also, independently, from the probe's request log
+      and the server's 5xx counter over the probe's interval, so it stands
+      even when an interrupted run left no acceptance table, with **invalid
+      evidence** reported beside it;
    2. **invalid evidence**: the record is refused or failed; the case's
       replay evidence has a refusal; the server-side grade is absent,
       `INSUFFICIENT_EVIDENCE` or `NOT_APPLICABLE`; the acceptance table is
@@ -583,9 +593,14 @@ this rule, fixed before it runs:
       measured CPU use reached its limit;
    4. **server pressure**: the server-side grade is `PRESSURE_DEGRADED` or
       `CAPACITY_FAILED`. Both block qualification even when every client row
-      passes: this page's grade says such an attempt cannot supply timing,
-      because the server's own work did not stay inside the deadline;
-   5. **latency failure**: a `fail` row on latency or concurrency alone;
+      passes: both fail the provisional server-pressure gate above, which
+      reads shape timing, overruns and sustained cpuset utilisation, and an
+      attempt that fails it cannot supply timing. `CAPACITY_FAILED` can come
+      from sustained CPU utilisation alone, with every shape inside its
+      deadline;
+   5. **latency failure**: a `fail` row whose stage was clean and whose
+      failed checks are latency or concurrency (a worker that missed a run
+      included);
    6. **qualified**: none of the above, which requires a complete record, no
       replay refusal, a `TIMING_VALID` grade, and every required acceptance
       row passing.
@@ -677,8 +692,8 @@ another concurrency than the design's, it holds fewer than the design's
 minimum observations, a latency statistic is missing or not finite, a
 mandatory server meter (the HTTP request and error counters, the HTTP timer,
 the shape timer, all registered at startup by v0.6.0
-`internal/replay/server/server.go`) is missing, repeated, fractional or
-decreasing at a boundary, the server's HTTP timer and request counter
+`internal/replay/server/server.go`) is missing, repeated or decreasing at a
+boundary or changes by a fractional count, the server's HTTP timer and request counter
 disagree, a shape overran more often than it was served, a clean stage's
 server counts do not equal what the probe sent, the stage's own totals do
 not add up (shapes against the window, the window and the requests sent
@@ -689,7 +704,10 @@ shape, or the evidence is otherwise malformed; `void` only when the probe's
 measured CPU use reaches the limit, because its latencies then measure the
 client; `fail` when a check fails; `pass` otherwise. The overall verdict is `pass` only when every
 required row passes: missing data never passes, and malformed evidence is a
-verdict, never an exception. Each row also reports the
+verdict, never an exception. The probe writes its summary through a temporary
+file and a rename, and a summary cut short anyway (an output limit, say) is
+read as insufficient, by the worker and by the standalone
+`python -m benchmark.replay_probe accept`. Each row also reports the
 server's own shape-timer and HTTP-timer means, overruns and 5xx count over the
 stage, and the server cpuset's busy share, for diagnosis. The table decides
 nothing about the instrument by itself; what a qualification requires of it is
