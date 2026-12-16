@@ -20,6 +20,19 @@
 
 > Draft only: this is a factual export of recorded state and bound evidence. It does not promote a claim or turn diagnostics into measurements.
 
+## Disclosure: a Swath constant tuned on the FourCast bucket
+
+The Swath rows here ran Swath v0.6.0, whose range engine caps a bounded
+range's structure probe at two folder levels (`structureLevels = 2`), a
+constant its source attributes to the FourCast bucket: "on fourcastnetgfs the
+first two levels gave 93 % of the folder pivots, so the probe stops there"
+(`internal/source/keyrange/structure.go:37-41`, applied at `:103-119`, at
+v0.6.0). The open frontier follows a separate rule that can probe the scope
+root and two further folders (`:78-94`, chosen at `:161-165`). It is an
+implementation constant, not a command-line setting, and no cell compensates
+for it ([`docs/methodology.md`](../../docs/methodology.md), the 2026-12-16 addenda change;
+the [NARA plan's header](../../benchmark/plans/campaigns/nara-replay/go-screen/nara-1950-census.yaml)).
+
 ## Public projection
 
 This is the record of the NARA rung of the 2026-12 functional screen, run from

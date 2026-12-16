@@ -32,8 +32,8 @@ timing grade and no per-shape count. Those are in the grading extract below.
 
 ## Grading extract
 
-[`grading.json`](grading.json) (sha256 `f69bb83b3001de61f635c0f7f377a4c0d1fdac63e8cabd9787ea8bc66704f9ca`) gives, for all 1
-attempts, the same fields as the first rung's extract
+[`grading.json`](grading.json) (sha256 `f69bb83b3001de61f635c0f7f377a4c0d1fdac63e8cabd9787ea8bc66704f9ca`) gives, for the single
+attempt, the same fields as the first rung's extract
 ([`../fourcast-go-screen-20261216/README.md`](../fourcast-go-screen-20261216/README.md#grading-extract)):
 the sha256 of each `result.json` (equal to this receipt's `result_sha256` for
 every attempt), evidence and replay state, the timing grade with its per-shape
