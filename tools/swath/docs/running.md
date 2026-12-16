@@ -165,13 +165,26 @@ account of the run it records, not to an independent observation of the
 bucket. Its one gap is the detached plain-TSV path described under **Known
 gap**.
 
+Two rules keep it right for every way it is invoked. The harness calls it as
+`normalize.py MODE PREFIX` followed by options, with the prefix always
+present; whatever follows the mode is taken as the prefix literally, so a
+prefix spelled like one of its options (`--input`, `--config=x/`, `-h`) is
+still a prefix. And DuckDB interprets the paths it is given (glob syntax
+selects other files; a `column=value` directory adds or overrides a column),
+so a part is never read from the dataset's own path: each is copied into a
+private temporary directory while it is hashed, and its footer and rows are
+read from that copy, under a fixed plain name, with Hive partitioning, name
+unions and file-name columns turned off.
+
 **Text** (`list-tsv` from stdin or a file, `list-tsv-zst` from the file Swath
 wrote). Columns are located by name from the header line. A field that is
 `\N` is null, and no storage class is invented for a null. Swath's escapes
 `\\`, `\t`, `\n`, `\r` and lowercase `\xHH` are undone to the bytes they stand
 for (claim `tsv-escaping-lossless`). Times lose their six-digit fraction by
 truncation, since the contract has no sub-second field (claim
-`mtime-microseconds-truncated`). Keys are full bucket keys. It refuses: a
+`mtime-microseconds-truncated`); the validated text's own date and clock are
+kept, four-digit year included, and a dataset's times are rendered the same
+way. Keys are full bucket keys. It refuses: a
 header missing a contract column or carrying a versions column; an escape
 Swath does not write, in any field of the row, projected or not; a null key; a
 row whose field count differs from the header's; a blank line inside the
@@ -194,7 +207,9 @@ refreshed dataset); an `error.json`; a manifest with members outside
 SeekParquet's defined sets (top level, `key`, each part), or that is not
 exactly format 0 draft revision 1 as integers, with the key declaration
 `{"column": "key", "unique": true}` and schema `swath/s3-objects/v1`; a Swath
-extension whose known members have the wrong types, whose version is not the
+extension whose typed members (source, scope, coverage and its counters,
+lists and flags, collected, written-by and its strings, committed object
+bytes, publication time) have the wrong types, whose version is not the
 integer 1, that was not written by Swath 0.6.0, carries refresh lineage, or
 collected optional columns; a scope other than the requested prefix, or one
 that contradicts the recorded source address; coverage not complete with
@@ -212,7 +227,8 @@ is null, over 1,024 bytes, outside the prefix, out of ascending order or
 outside its part's bounds. Unknown columns are otherwise ignored, as the
 format allows. The rules are upstream's `docs/format/manifest.md`,
 `docs/format/schemas.md`, `docs/format/swath-metadata.md`, `docs/dataset.md`
-and `reader/schema.go` at the tag, cited in the normaliser.
+and `reader/schema.go` at the tag, cited in the normaliser. The rows' sizes
+must also sum to the manifest's committed object bytes.
 
 **The run-report cross-check.** Exit 0 does not mean a complete listing: a
 stdout reader that closes early also exits 0, with the report saying
@@ -227,7 +243,9 @@ with no filter or version option in its argv, `swath-report.json` as its
 report, and one positional address equal to `invocation.source`, whose prefix
 is the one the harness asked for; and the fresh-run accounting the report
 documents: exact counts, nothing filtered or retained, no replaced dataset,
-`rows_fetched - rows_filtered = rows_emitted`. For text, `rows_emitted` and
+`rows_fetched - rows_filtered = rows_emitted`, and `output.object_bytes`
+equal to the sum of the product's object sizes (it is absent only when a size
+is unknown). For text, `rows_emitted` and
 `output.text.rows` (data rows, header excluded) equal the rows read,
 `output.text.bytes` (bytes delivered, after compression) equals the product's
 length, nothing was committed and no part written, with the mode's own
@@ -237,13 +255,16 @@ its part count, `output_bytes` its part bytes and `committed_object_bytes`
 its object bytes; the invocation's source is the manifest's; and the
 dataset's own `run.json`, which is the same report written after the commit,
 must match it in its stable sections (version, build, attempt, run, arguments
-hash, invocation, outcome, output), which binds the report to the attempt that
-committed those parts. The rows counter is compared only after the outcome
+hash, invocation, outcome, output), compared as JSON so a `false` never equals
+a `0`, which binds the report to the attempt that committed those parts. The rows counter is compared only after the outcome
 check because `output.text.rows` counts rows handed to the writer, not rows
 delivered (claim `text-rows-counts-buffered`). The worker always has the sink
 and requires the report in every mode; any disagreement, or a missing report,
 leaves the attempt with no row count and the refusal recorded. The bucket name
-itself is not checked: neither entry point is told it.
+itself is not checked: neither entry point is told it. What remains: a text
+product from another attempt of the same prefix whose rows, delivered length
+and object-size total all coincide with this report's cannot be told apart
+from the product alone; a dataset is further bound by its `run.json`.
 
 What the cross-check is not: `complete` and `end_of_scope` are Swath's own
 account. For the range engine `complete` is true on every run that returns
@@ -259,20 +280,28 @@ does) and `normalize.py` (handed the product as the verifier stages it) and
 requires the same accept or refuse, with the same row count on accept. From
 the committed observations: the three modes' 318-row products, valid; the
 empty and 30-key prefix products, each valid for its own prefix and refused
-for another; the `-a/` products through the harness's own normalizer argv; a
-real multi-part dataset; and a real product holding a TAB key, refused by
-both. Derived from those products: each text content defect (escapes, null
+for another; products listed under `-a/`, `--input`, `--dataset`, `--config`,
+`--help`, `-h` and `--config=x/`, through the harness's own normalizer argv and
+refused for each other's prefix; a whole-bucket product refused for an
+option-shaped prefix; datasets placed under `size=42`, `storage_class=GLACIER`,
+`etag=xyz` and `key=cde` directories, and under `evidence[1]` beside a
+different `evidence1`, each read as its own bytes; a real multi-part dataset;
+and a real product holding a TAB key, refused by both. Derived from those products: each text content defect (escapes, null
 key, timestamps, field counts, blank lines, ASCII, key length, truncation,
-missing LF, header), each Zstandard defect (truncation, missing or wrong
+missing LF, header, an object size changed at the same length) and a valid
+year-0001 variant, each Zstandard defect (truncation, missing or wrong
 checksum, a cut second frame) and two valid variants (two frames, with and
 without declared content sizes); each report mutation (completeness, exit
 code, resumption, filters, schema, source, positional address, release,
 version, counters and their types, accounting, format, the closed-reader
 report); and each dataset defect in the list above, including a glob-shaped
-part path, a stopped `run.json`, malformed ids and metadata types. Schema
-shapes no Swath writer produces and DuckDB cannot write (a case-colliding
-column, a registered column nested in a group, an optional key) are checked
-against a stand-in for the footer query. Not covered: products a real binary
+part path, a stopped `run.json`, malformed ids and metadata types. Fixtures
+aimed at a later check keep both reports and the upstream counters consistent,
+and each case must be refused for its own stated reason, not merely refused.
+Three schema shapes (a case-colliding column, a registered column nested in a
+group, an optional key) are also checked against a stand-in for the footer
+query, which isolates the schema walk from the stamps and the rows; a
+DuckDB-written part with an optional key is refused in the table too. Not covered: products a real binary
 cannot produce here, such as a key that is not UTF-8 or longer than 1,024
 bytes (the emulator would not store one).
 
@@ -300,14 +329,16 @@ harness's own loader, compiler and counters, against the binary installed by
 the toolbox stage. It is preserved under
 [`../receipts/observations-v0.6.0/adapter-modes/`](../receipts/observations-v0.6.0/adapter-modes/observation.md)
 with its scripts, the native products, the run reports and a summary of
-argv, environment, exit codes and file hashes. Two later observations keep
+argv, environment, exit codes and file hashes. Three later observations keep
 real products the normaliser's tests use: every mode over an empty and a
 30-key prefix
-([`prefix-scopes-2026-12-16`](../receipts/observations-v0.6.0/prefix-scopes-2026-12-16/observation.md)),
-and a `-a/` prefix, a key holding a TAB byte and a three-part dataset
-([`edge-products-2026-12-16`](../receipts/observations-v0.6.0/edge-products-2026-12-16/observation.md)).
-The first two were re-run once from the repository root with their stated
-commands, with the same outcomes
+([`prefix-scopes-2026-12-16`](../receipts/observations-v0.6.0/prefix-scopes-2026-12-16/observation.md));
+a `-a/` prefix, a key holding a TAB byte and a three-part dataset
+([`edge-products-2026-12-16`](../receipts/observations-v0.6.0/edge-products-2026-12-16/observation.md));
+and prefixes spelled like the normaliser's options
+([`option-prefixes-2026-12-16`](../receipts/observations-v0.6.0/option-prefixes-2026-12-16/observation.md)).
+The adapter-modes and prefix-scopes observations were re-run once from the
+repository root with their stated commands, with the same outcomes
 ([`reproduced-2026-12-16.json`](../receipts/observations-v0.6.0/reproduced-2026-12-16.json)).
 
 Setup: LocalStack 4.8.1, pinned by digest, S3 service only, on the same
