@@ -160,7 +160,7 @@
       "disposition": "retained",
       "qualification": "The runtime worker count is configurable.",
       "legacy_origins": ["M6"],
-      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/main.rs","lines":"28-30"}]
+      "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/aws-samples/s3-fast-list","commit":"f36fe97","path":"s3-fast-list/src/main.rs","lines":"28-30,248-252"}]
     },
     {
       "id": "mode-task-counts",
