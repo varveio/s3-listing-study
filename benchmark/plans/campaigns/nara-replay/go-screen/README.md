@@ -53,15 +53,19 @@ so the order is the same too. The four markers are
 ## Staged count and exclusions
 
 The manifest's row total is 13,540,310, and every mode in the rung must count
-that, except rclone. Its `lsjson --files-only` drops zero-byte objects whose
-key ends in `/`: in a local, unreceipted check against v0.6.0 serving this
-dataset, rclone v1.76.1 returned 336 entries for the `Utah/` prefix, whose
-337 keys include `Utah/extra/`, with both the walk and `--fast-list`. Its
-staged count is therefore 13,540,306. The same check found the marker in the
-products of swath `list-tsv`, s7cmd `recursive-tsv-nosort` and s3p `ls-raw`
-for `Utah/` (each capsule's row counter: 337) and of ps3 `list` for the whole
-bucket (13,540,310), at their current pins. In the 2026-09 release, rclone's NARA rows
-returned 13,540,306 or 13,540,116; the first matches this exclusion.
+that, except rclone. rclone's entry documents that its walk reports a
+trailing-slash object as an `IsDir` entry, which its output cannot tell apart
+from synthesized hierarchy ([`tools/rclone/README.md`](../../../../../tools/rclone/README.md),
+[`docs/mechanism.md`](../../../../../tools/rclone/docs/mechanism.md#output-contracts-per-mode)),
+and the capsule runs `lsjson --files-only`, which leaves `IsDir` entries out.
+With the fixture's four markers, rclone's staged count is 13,540,306 (source
+reading and the fixture, not a run of this pin). In the 2026-09 release, four
+of rclone v1.74.4's six rows on this fixture returned that count and two
+returned 13,540,116 (`results/2026-09-scale-diagnostics/attempts.jsonl`:
+`rclone.247aac45c4bd.s1`, `rclone.444a698e1208.s1`, `rclone.c683315f368a.s1`,
+`rclone.f98977525d8a.s1`; `rclone.3ed3192ccd78.s1`, `rclone.b3d02745fddd.s1`).
+No other entrant's entry or capsule documents leaving such objects out, so
+their staged count is 13,540,310.
 
 ## Deadlines
 
@@ -75,6 +79,6 @@ The conversion carries no latency profile of its own.
 Replay work on this conversion in November 2026 ran a pre-release Go server
 build and does not qualify the v0.6.0 server
 ([`docs/instrument.md`](../../../../../docs/instrument.md#two-servers-two-eras)).
-No committed run has served this dataset on v0.6.0; a local, unreceipted
-`swath-replay serve` of v0.6.0 opened it sorted and built its listing index. No
-`fixture.json` is staged for it, so a report citing the count cites this page.
+No committed run has served this dataset on v0.6.0; this rung is its first
+record. No `fixture.json` is staged for it, so a report citing the count cites
+this page.

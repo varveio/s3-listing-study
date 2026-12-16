@@ -84,6 +84,19 @@ The conversion carries no latency profile of its own.
 Replay work on this conversion in November 2026 ran a pre-release Go server
 build. It does not qualify the v0.6.0 server
 ([`docs/instrument.md`](../../../../../docs/instrument.md#two-servers-two-eras)),
-and no committed run has served this dataset on v0.6.0. A local, unreceipted
-`swath-replay serve` of v0.6.0 opened it sorted and built its listing index.
-The first Batch run of this plan is the first record of it.
+and the earlier work is not a record of v0.6.0. The first rung's receipt
+([`receipts/fourcast-go-screen-20261216/`](../../../../../receipts/fourcast-go-screen-20261216/README.md))
+is: every attempt there that reached the server records it ready and the
+listing index in use (`list_index.outcome: index_in_use`).
+
+## Disclosure: a Swath constant tuned on this bucket
+
+Swath v0.6.0's range engine fixes its structure probes at two folder levels,
+and its source gives this bucket as the reason: "on fourcastnetgfs the first
+two levels gave 93 % of the folder pivots, so the probe stops there"
+(`internal/source/keyrange/structure.go:37-41` at v0.6.0). It is an
+implementation constant, not a command-line knob, and no cell compensates for
+it; it is disclosed wherever Swath's rows on this fixture appear
+([`docs/methodology.md`](../../../../../docs/methodology.md), the 2026-12-16
+addenda change). The plan beside this page ran as committed and is not
+edited, so the disclosure sits here.

@@ -1,6 +1,6 @@
 # NBM fixture (noaa-nbm-grib2-pds): audit
 
-The [NBM rung](noaa-nbm-grib2-pds.yaml) beside this page serves the
+The [NBM diagnostic revisit](noaa-nbm-grib2-pds.yaml) beside this page serves the
 `2026-09-scale-diagnostics` release's NBM fixture as staged, without
 conversion: four Java-era sorted parts, which the Go server reads through its
 legacy reader. The checks were re-run on 2026-12-16 from clean downloads, with
@@ -40,11 +40,11 @@ must count 66,405,936.
 
 ## On the Go server
 
-The parts carry the Java sort stamp, so v0.6.0 opens them sorted; the listing
-index is not built over Java-era parts and the server reports it unsupported.
-A local, unreceipted `swath-replay serve` of v0.6.0 over the four parts did
-both. No committed run has served this fixture on v0.6.0, and none has shown
-that a 4 GiB replay server holds it under load.
+The parts carry the Java sort stamp, which is what the Go server needs to
+open Java-era parts sorted, and the listing index is not built over Java-era
+parts ([the plan guide](../../../README.md#fixture-preparation-and-sorted-eligibility)).
+No committed run has served this fixture on v0.6.0, and none has shown that a
+4 GiB replay server holds it under load; this cell is its first record.
 
 ## Deadlines
 

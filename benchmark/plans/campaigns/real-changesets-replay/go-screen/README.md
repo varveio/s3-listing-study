@@ -40,14 +40,18 @@ prefix to print, so every mode must count 13,868,442.
 
 ## On the Go server
 
-The part carries the Java sort stamp, so v0.6.0 opens it sorted; the listing
-index is not built over Java-era parts and the server reports it unsupported.
-A local, unreceipted `swath-replay serve` of v0.6.0 over the part did both. No
-committed run has served this fixture on v0.6.0.
+The part carries the Java sort stamp, which is what the Go server needs to
+open Java-era parts sorted, and the listing index is not built over Java-era
+parts ([the plan guide](../../../README.md#fixture-preparation-and-sorted-eligibility)).
+No committed run has served this fixture on v0.6.0; this rung is its first
+record.
 
 ## Deadlines
 
 122 / 88 / 88 ms are the release's real-changesets deadlines, the capture
 run's per-shape round trips from the campaign zone to `us-west-2`
 ([`docs/instrument.md`](../../../../../docs/instrument.md#where-the-deadlines-come-from));
-the bundle's `fixture.json` carries the same profile.
+the bundle's `fixture.json` carries the same profile, so the capture confirms
+them. The instrument page's independent serial control covers FourCast, NBM,
+NARA and blockchain but not this fixture, so no serial client has cross-checked
+these deadlines; that check remains open.
