@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import functools
 import gzip
 import hashlib
 import json
@@ -34,7 +35,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from benchmark import adapters, gcs, procs, replay, replay_runtime
+from benchmark import adapters, gcs, procs, replay, replay_host, replay_runtime
 from benchmark.contract import (
     AWS_CREDENTIAL_ENV_KEYS,
     AWS_CREDENTIAL_REQUIRED_ENV_KEYS,
@@ -1302,9 +1303,23 @@ def _replay_phase(
     if replay_evidence is None:
         return None, lambda: None
     assert replay_config is not None
+    # Optional host evidence, only for an attempt rendered with the host cgroup
+    # mount (the operator's opt-in); otherwise no thread starts. On its own
+    # thread and its own record, started as early as the worker can. Nothing
+    # waits for it: at launch the worker only latches whether its discovery had
+    # finished (`mark_launch`).
+    host = (
+        replay_host.HostCollector(
+            functools.partial(replay_host.server_limits, replay_config.allocation, box_vcpus)
+        ).start()
+        if replay_host.enabled()
+        else None
+    )
     readiness = replay_runtime.wait_for_replay()
     replay_evidence["readiness"] = readiness
     if readiness.get("state") != "ready":
+        if host is not None:
+            host.stop()
         errors = replay_evidence["errors"]
         assert isinstance(errors, list)
         errors.append(
@@ -1323,10 +1338,14 @@ def _replay_phase(
         replay_evidence["warmup"] = replay_runtime.warm_up(replay_config, bucket)
     replay_evidence["before"] = replay_runtime.scrape_metrics(replay_evidence, "before")
     if replay_evidence["before"] is None:
+        if host is not None:
+            host.stop()
         return (
             publish_failure(exit_code=EXIT_REPLAY_EVIDENCE_FAILED, setup=None, started_at=None),
             lambda: None,
         )
+    if host is not None:
+        host.mark_launch()
 
     sampler_stop = threading.Event()
     sampler_thread = threading.Thread(
@@ -1346,6 +1365,9 @@ def _replay_phase(
             errors.append({"phase": "sample", "error": "metrics sampler did not stop"})
         else:
             replay_evidence["after"] = replay_runtime.scrape_metrics(replay_evidence, "after")
+        # Last, after everything the grade reads; bounded, and never raises.
+        if host is not None:
+            replay_evidence["host"] = host.finish(replay_host.HOST_FINISH_TIMEOUT_S)
 
     return None, finalize
 

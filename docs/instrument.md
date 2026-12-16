@@ -47,9 +47,96 @@ totals from the model, and the model can rank them differently from S3.
 The server and the subject run on one VM, each pinned to its own physical
 cores so they do not share SMT siblings. They do share the boot disk, which
 holds both the fixture the server reads and the output the subject writes,
-and with it the page cache and memory bandwidth. No disk metric is exported.
-A subject that writes a large output competes with the server more than one
-that writes text; the release discloses this as `shared-host-disk`.
+and with it the page cache and memory bandwidth. The 2026-09 release recorded
+no disk metric. A subject that writes a large output competes with the server
+more than one that writes text; the release discloses this as
+`shared-host-disk`.
+
+**Host evidence (from 2026-12, Go attempts).** The worker also records what
+it can read about the shared VM: IO and memory pressure from
+`/proc/pressure/{io,memory}` (the kernel's `avg10`/`avg60` stall percentages
+and cumulative stall time), the cumulative counters of each device-backed disk
+in `/proc/diskstats` with its `major:minor` (expected to be the one boot disk
+on the Batch VM, pending a Batch run that confirms it), host `MemTotal` and
+`MemAvailable`, and the subject container's anonymous memory. `result.json`
+and the receipt carry a summary: pressure maxima, stall time and bytes read and
+written, and server memory. This is evidence, not a gate.
+
+*When it runs.* Only for an attempt launched with
+`campaign.py submit --replay-host-cgroup-mount` (off by default): the one
+opt-in switches the host cgroup mount below and this collection together. With
+the bind, the driver renders one variable on the subject runnable,
+`S3LS_REPLAY_HOST_EVIDENCE=1`, frozen in the request like the bind (a retry
+keeps both, and neither enters case identity). The worker reads only that
+variable from its own environment to decide; the tool's environment is built
+from a fixed base and never carries it. By default the variable is absent and
+there is nothing new at all: no file read, no thread, no host record. With
+it, the collector's own thread first checks its mount table for a `cgroup2`
+filesystem at `/run/s3ls-host-cgroup` (an ordinary directory there does not
+count); if the mount is absent, another filesystem or unreadable, the record
+says which and collects nothing.
+
+*When it reads.* Collection starts on its own thread when the worker begins
+the replay phase, before the readiness wait. There is no discovery barrier: at
+the subject's launch the worker only latches whether the first reading had
+finished (`host.launch`, with the discovery time in `host.discovery.seconds`).
+If it had not, the reading is kept as `late_start` when it lands: its values
+still count towards maxima and the peak, but it is no interval endpoint and
+every interval total is withheld. Readings follow every ten seconds; the last
+one is taken after the `after` scrape, with the only bounded wait, two
+seconds, whose time falls in `postprocessing_seconds.replay_evidence_finalize`.
+Interval totals therefore cover the span from the first valid reading taken
+before launch to the final reading. The first reading only has to complete
+before the launch latch, which follows the `before` scrape, so readiness, the
+warm-up and the `before` scrape itself may lie partly or wholly outside that
+span; the subject run and the `after` scrape lie inside it.
+Totals are `null` where a counter fell or a disk changed identity in between.
+
+*What it costs and what a failure costs.* A concurrent thread is not free: it
+has an ordinary scheduling cost on the worker's CPUs, sub-millisecond at the
+median and a few milliseconds in the tail around launch on a local host, and
+unmeasured on Batch. Its failures stay in its own record: nothing from it
+reaches the attempt's evidence, grade or refusals. A reading that fails is a
+local error in the record's own `errors` (or in that observation's). A
+discovery that had not finished at launch, a final reading that missed its
+bound, or a missing end marks the record `incomplete` with the reason, and
+later readings are discarded. A record that cannot be serialised is replaced
+by one marked `discarded`. An attempt without the opt-in, or recorded before
+any of this, has no host record at all.
+
+**Server memory** needs the host's cgroup tree, which the worker cannot see:
+it runs inside the subject container, whose private cgroup namespace shows only
+that container. The same opt-in (off by default, until a Batch canary shows
+the bind is accepted) mounts the host's
+`/sys/fs/cgroup` into each replay subject, read-only, at
+`/run/s3ls-host-cgroup`. The subject's own `/sys/fs/cgroup`, limits, argv and
+environment are unchanged. The mount shows the tool under test the host's whole
+cgroup hierarchy and resource configuration, read-only: other containers' names
+and limits as well as counters, and no way to change any of them. The worker
+looks there for one leaf cgroup holding exactly the server's cpuset, excludes
+its own cgroup by inode, and checks the candidate's effective cpuset,
+`memory.max` and `memory.swap.max` against the rendered server limits. The
+server publishes no container id, so even a corroborated match is recorded as
+`unverified`, with what was checked; several are `ambiguous`; an unreadable
+candidate, or a cgroup at the search's depth limit whose children could hold
+the server, makes the search `incomplete`; and no match, or a match without
+the server's limits, is `not_visible`. These are outcomes of an enabled lookup;
+an attempt without the opt-in has no host record at all, not a `not_visible`
+one. The raw record keeps paths and
+reasons; the summary in `result.json` and the receipt publishes only a reason
+code, or for a match a shortened Docker id (a digest for any other scope name)
+and the checks it passed. From a match it records `memory.current`
+every ten seconds, `memory.peak` and the `memory.events` OOM counts. The peak
+is the server cgroup's lifetime high-water charge, from fixture load and
+warm-up on, and includes page cache and kernel memory charged to it, so it is
+not a minimum safe memory limit; if the last read failed, the summary marks
+the peak's coverage `incomplete`. The summary also carries a sampled host
+residual estimate, host memory in use less the subject's anonymous memory. It
+is not a bound on anything (`MemAvailable` counts the server's reclaimable
+fixture cache as available, and its inputs are read at different instants) and
+must not be used to size the server. Pressure and disk counters are host-wide,
+so they cannot say whether the server or the subject stalled or wrote, and
+nothing here is exported in a release row.
 
 The server itself is pinned per attempt by image digest
 (`replay.server_image_digest` in each row). The current release used several
@@ -250,8 +337,14 @@ other.
   work on the host, and admission saturation at low CPU;
 - errors other than 5xx: `http.errors` counts 5xx answers only, so a 4xx or a
   failed response write need not move it;
-- whether a listing-index build succeeded: the build timer records a failed
-  build too, and only the server's stderr line says which.
+- whether a listing-index build that retained nothing succeeded: the build
+  timer records a failed build too. A failed build clears its retained gauges
+  (SeekParquet go v0.5.0), so positive indexed groups, entries or bytes, or a
+  skip through the index, do prove success; zeros after a build are
+  inconclusive, and only the server's stderr line says which. The receipt's
+  `list_index.outcome` states what the meters establish: `off`,
+  `unsupported_fixture` (requested over Java-era parts, where the server builds
+  nothing), `index_in_use`, or `build_ran` (built empty or failed).
 
 On the Go server the harness also checks what the scrapes state. It reads
 every retained scrape: before, each interval sample, after.

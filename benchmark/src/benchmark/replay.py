@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import itertools
 import json
 import math
 import re
@@ -11,6 +13,23 @@ from dataclasses import dataclass
 from benchmark.contract import canonical_json
 
 REPLAY_SPEC_VERSION = 3
+# The shape of the worker's host observations in ``replay_evidence.host``.
+# Evidence, not identity: it is no case input and changes no case id.
+HOST_EVIDENCE_VERSION = 1
+# The host's cgroup tree, bind-mounted read-only into a replay attempt's subject
+# container at a path no tool uses, when the operator asks for it
+# (``--replay-host-cgroup-mount``; off by default). The subject's own
+# /sys/fs/cgroup (its private cgroup namespace) is untouched; the mount lets the
+# worker read the server container's memory counters, which that namespace
+# hides, and shows the subject the host's whole cgroup hierarchy and resource
+# configuration, read-only.
+HOST_CGROUP_MOUNT = "/run/s3ls-host-cgroup"
+HOST_CGROUP_VOLUME = f"--volume=/sys/fs/cgroup:{HOST_CGROUP_MOUNT}:ro"
+# Rendered on the subject runnable together with the bind: the worker's
+# signal to collect host evidence. The worker reads it from its own
+# environment; the tool's environment is built from scratch
+# (measure.subject_env) and never carries it.
+HOST_EVIDENCE_ENV = "S3LS_REPLAY_HOST_EVIDENCE"
 REPLAY_ENDPOINT_PORT = 19090
 REPLAY_METRICS_PORT = 19192
 REPLAY_ENDPOINT_URL = f"http://127.0.0.1:{REPLAY_ENDPOINT_PORT}"
@@ -114,6 +133,32 @@ LIST_INDEX_BUILD_GAUGES: tuple[tuple[str, str, dict[str, str]], ...] = (
     ("max_bytes", "swath.replay.delimiter.index.max_bytes", {}),
     ("budget_exhausted", "swath.replay.delimiter.index.budget_exhausted", {}),
 )
+# What the retained meters establish about the index, given the case's request
+# and fixture kind (swath v0.6.0 ``store/listindex.go`` states built, off,
+# unsupported and failed). Positive retained gauges or index skips prove a
+# build succeeded; all-zero gauges after a build are inconclusive.
+LIST_INDEX_OFF = "off"
+LIST_INDEX_UNSUPPORTED = "unsupported_fixture"
+LIST_INDEX_IN_USE = "index_in_use"
+LIST_INDEX_BUILD_RAN = "build_ran"
+LIST_INDEX_OUTCOME_DETAIL = {
+    LIST_INDEX_OFF: "the case turned the index off; the server built none",
+    LIST_INDEX_UNSUPPORTED: (
+        "requested, but the fixture is Java-era sorted parts, over which the server builds "
+        "no index (its list_index line reads state=unsupported); every index meter is zero"
+    ),
+    LIST_INDEX_IN_USE: (
+        "the build over the SeekParquet dataset succeeded: the server retains a non-empty "
+        "index or skipped through it, which a failed build (whose retained gauges are "
+        "cleared) cannot show"
+    ),
+    LIST_INDEX_BUILD_RAN: (
+        "a build ran over the SeekParquet dataset and retained nothing the meters show; "
+        "whether it completed empty (state=built) or failed and the server serves without "
+        "it (state=failed) is on the server's list_index line in the job's Cloud Logging"
+    ),
+}
+LIST_INDEX_NO_OUTCOME = "the index meters are missing or contradict the case; see reasons"
 ERROR_COUNTER = "swath.replay.http.errors"
 REQUEST_LATENCY_TIMER = "swath.replay.request.latency"
 INJECT_OVERRUN_COUNTER = "swath.replay.inject.overrun"
@@ -825,10 +870,14 @@ def list_index_summary(config: ReplayConfig, evidence: object) -> dict[str, obje
     from startup and read as deltas over the subject run. ``None`` for the Java
     server, which has no listing index.
 
-    The build timer records a failed build as well as a completed one, so the
-    meters can show that a build ran but not that it succeeded: that is the
-    server's ``list_index`` stderr line, which reaches the job's Cloud Logging
-    and not the worker. ``reasons`` lists only contradictions the meters prove.
+    The build timer records a failed build as well as a completed one, but a
+    failed build clears its retained gauges (seekparquet go v0.5.0
+    ``BuildListIndex``), so positive indexed groups, entries or bytes, or a skip
+    taken through the index, prove the build succeeded (``index_in_use``). All
+    zeros after a build are inconclusive (``build_ran``): built empty or failed
+    is on the server's ``list_index`` stderr line, which reaches the job's Cloud
+    Logging and not the worker. ``reasons`` lists only contradictions the
+    meters prove.
     """
     if not config.backend.is_go:
         return None
@@ -897,12 +946,29 @@ def list_index_summary(config: ReplayConfig, evidence: object) -> dict[str, obje
                 reasons.append(
                     f"list-index max_bytes is {build['max_bytes']}, the case's budget is {budget}"
                 )
+    outcome: str | None = None
+    if not reasons:
+        # A failed build clears its retained gauges (seekparquet go v0.5.0
+        # ``BuildListIndex`` zeroes groups indexed, entries and bytes on error),
+        # so a positive one, or a skip taken through the index, proves it built.
+        retained = any(build.get(field) for field in ("groups_indexed", "entries", "bytes"))
+        outcome = (
+            (LIST_INDEX_IN_USE if retained or (skips or 0) > 0 else LIST_INDEX_BUILD_RAN)
+            if expects_build
+            else LIST_INDEX_UNSUPPORTED
+            if config.list_index_requested
+            else LIST_INDEX_OFF
+        )
     return {
         "requested": {
             "enabled": config.list_index_requested,
             "max_bytes": requested_max,
             "seekparquet": seekparquet,
         },
+        # What happened, in one word: the request alone reads "enabled" for a
+        # Java-era fixture the server can build no index over.
+        "outcome": outcome,
+        "outcome_detail": LIST_INDEX_OUTCOME_DETAIL.get(outcome or "", LIST_INDEX_NO_OUTCOME),
         "build": build,
         "interval": interval,
         "reasons": reasons,
@@ -910,6 +976,233 @@ def list_index_summary(config: ReplayConfig, evidence: object) -> dict[str, obje
             "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; "
             "whether a build that ran succeeded is on the server's list_index line "
             "in the job's Cloud Logging"
+        ),
+    }
+
+
+def _host_value(observation: object, path: Sequence[str]) -> object:
+    value = observation
+    for key in path:
+        value = value.get(key) if isinstance(value, Mapping) else None
+    return value
+
+
+def _host_int(observation: object, *path: str) -> int | None:
+    return _nonnegative_int(_host_value(observation, path))
+
+
+def _host_float(observation: object, *path: str) -> float | None:
+    return _finite_nonnegative(_host_value(observation, path))
+
+
+def _maximum(values: Iterable[int | float | None]) -> int | float | None:
+    present = [value for value in values if value is not None]
+    return max(present) if present else None
+
+
+def _series_growth(values: Sequence[int | None]) -> int | None:
+    """A cumulative counter's change over a series of readings, first to last.
+
+    ``None`` unless both ends were read and no reading falls below the one
+    before it: a counter that went backwards was reset or replaced, and its
+    endpoints no longer measure the interval.
+    """
+    present = [value for value in values if value is not None]
+    if not values or values[0] is None or values[-1] is None:
+        return None
+    if any(later < earlier for earlier, later in itertools.pairwise(present)):
+        return None
+    return present[-1] - present[0]
+
+
+_DOCKER_SCOPE = re.compile(r"docker-([0-9a-f]{64})\.scope")
+_REASON_CODES = frozenset(
+    {
+        "no_cgroup_tree",
+        "no_host_mount",
+        "no_match",
+        "limits_mismatch",
+        "limits_unreadable",
+        "unreadable_cgroups",
+        "search_truncated",
+        "several_matches",
+    }
+)
+_HOST_CHECKS = frozenset({"cpuset_cpus_effective", "memory_max", "memory_swap_max_zero"})
+
+
+def _opaque_cgroup(path: object) -> str | None:
+    """A path-free name for a matched cgroup: a Docker scope's id cut to 12, else a digest.
+
+    The raw path stays in the restricted evidence record; nothing a summary
+    publishes names the host's other scopes or its layout.
+    """
+    if not isinstance(path, str):
+        return None
+    match = _DOCKER_SCOPE.fullmatch(path.rsplit("/", 1)[-1])
+    if match is not None:
+        return f"docker-{match.group(1)[:12]}"
+    return "cgroup-" + hashlib.sha256(path.encode()).hexdigest()[:12]
+
+
+def _lookup_source(lookup: object) -> dict[str, object] | None:
+    """The server cgroup lookup as a summary may publish it: codes and ids, no text or paths."""
+    if not isinstance(lookup, Mapping):
+        return None
+    state = lookup.get("state")
+    if state == "unverified":
+        checks = lookup.get("corroborated")
+        return {
+            "match": _opaque_cgroup(lookup.get("path")),
+            "corroborated": sorted(
+                check
+                for check in (checks if isinstance(checks, list) else [])
+                if check in _HOST_CHECKS
+            ),
+        }
+    code = lookup.get("reason_code")
+    source: dict[str, object] = {"reason_code": code if code in _REASON_CODES else "unknown"}
+    failed = lookup.get("failed_checks")
+    if isinstance(failed, list):
+        source["failed_checks"] = sorted(check for check in failed if check in _HOST_CHECKS)
+    paths = lookup.get("paths")
+    if state == "ambiguous" and isinstance(paths, list):
+        source["candidates"] = len(paths)
+    return source
+
+
+def host_resource_summary(evidence: object) -> dict[str, object] | None:
+    """What the worker's host observations say about the shared VM, summarised.
+
+    Evidence beside the timing grade, never an input to it or to any refusal.
+    ``None`` for evidence with no ``host`` record -- every attempt from before
+    the worker took one -- so an older attempt reads exactly as it did.
+
+    ``server_memory`` comes from the server container's cgroup when one was
+    matched (``cgroup`` is the match state; ``source`` is path-free: an opaque
+    match id and the checks it passed, or a reason code). Interval totals need
+    a ``start`` taken before launch and an ``end``; a late start or a missing
+    end withholds them and ``incomplete`` says why. Maxima and the peak use
+    every valid reading, a late start included. ``peak_bytes`` is the largest
+    ``memory.peak`` read: the cgroup's lifetime high-water charge, from fixture
+    load and warm-up on, including page cache and kernel memory charged to it --
+    not a minimum safe limit. ``peak_coverage`` says whether the last read
+    reached the end of the attempt. ``max_current_bytes`` is the largest
+    ten-second ``memory.current``; ``oom_kills`` the change in ``oom_kill``.
+
+    ``host_residual_estimate_max_bytes`` is a sampled host residual estimate,
+    not a bound on anything: host memory in use (``MemTotal - MemAvailable``)
+    less the subject container's anonymous memory, at its largest over the
+    observations that read all three. ``MemAvailable`` is the kernel's estimate
+    and counts reclaimable cache (the server's fixture pages among it) as
+    available, so the figure must not be used to size the server.
+
+    Pressure maxima are the kernel's ``avg10``/``avg60`` stall percentages over
+    every observation; stall and disk totals are cumulative counters' change
+    from the first observation to the last, ``None`` if a counter fell or a
+    disk's ``major:minor`` changed in between.
+    """
+    if not isinstance(evidence, Mapping):
+        return None
+    host = evidence.get("host")
+    if not isinstance(host, Mapping):
+        return None
+    start, end = host.get("start"), host.get("end")
+    samples = host.get("samples")
+    observations: list[Mapping[str, object]] = [
+        observation
+        for observation in (
+            start,
+            host.get("late_start"),
+            *(samples if isinstance(samples, list) else ()),
+            end,
+        )
+        if isinstance(observation, Mapping)
+    ]
+    # Two uses, kept apart. Every valid reading, a late first one included,
+    # feeds maxima and the peak. Interval totals run only between endpoints:
+    # a start taken before launch and the end; an absent endpoint is absent,
+    # never a late start or the last sample standing in for it.
+    series = [start, *(samples if isinstance(samples, list) else ()), end]
+    lookup = host.get("server_cgroup")
+    residuals: list[int] = []
+    for observation in observations:
+        total = _host_int(observation, "mem_total_kb")
+        available = _host_int(observation, "mem_available_kb")
+        anon = _host_int(observation, "subject_anon_bytes")
+        if total is None or available is None or anon is None or available > total:
+            continue
+        residual = (total - available) * 1024 - anon
+        if residual >= 0:
+            residuals.append(residual)
+    pressure: dict[str, object] = {}
+    for resource in ("io", "memory"):
+        summary: dict[str, object] = {}
+        for kind in ("some", "full"):
+            for window in ("avg10", "avg60"):
+                averages = [
+                    _host_float(observation, "pressure", resource, kind, window)
+                    for observation in observations
+                ]
+                # A percentage past 100 is not a reading; drop it, never cap it.
+                summary[f"{kind}_{window}_max"] = _maximum(
+                    value for value in averages if value is not None and value <= 100
+                )
+            summary[f"{kind}_stall_us"] = _series_growth(
+                [_host_int(item, "pressure", resource, kind, "total_us") for item in series]
+            )
+        pressure[resource] = summary
+    disks: dict[str, object] = {}
+    start_disks = _host_value(start, ("disks",))
+    if isinstance(start_disks, Mapping):
+        for name in sorted(map(str, start_disks)):
+            devices = {_host_value(item, ("disks", name, "device")) for item in series}
+            moved: dict[str, object] = {"device": _host_value(start, ("disks", name, "device"))}
+            for field, counter in (
+                ("read_bytes", "sectors_read"),
+                ("written_bytes", "sectors_written"),
+            ):
+                sectors = (
+                    _series_growth([_host_int(item, "disks", name, counter) for item in series])
+                    if len(devices) == 1
+                    else None
+                )
+                # /proc/diskstats counts 512-byte sectors whatever the device's own.
+                moved[field] = None if sectors is None else sectors * 512
+            disks[name] = moved
+    state = lookup.get("state") if isinstance(lookup, Mapping) else None
+    source = _lookup_source(lookup)
+    peaks = [_host_int(item, "server_memory", "peak_bytes") for item in observations]
+    if not any(value is not None for value in peaks):
+        coverage = None
+    elif _host_int(end, "server_memory", "peak_bytes") is not None:
+        coverage = "complete"
+    else:
+        # memory.peak only rises, so an earlier read is a valid floor of it.
+        coverage = "incomplete: the final read failed or is missing; peak_bytes ends earlier"
+    return {
+        "observations": len(observations),
+        "incomplete": host.get("incomplete"),
+        "server_memory": {
+            "cgroup": state,
+            "source": source,
+            "peak_bytes": _maximum(peaks),
+            "peak_coverage": coverage,
+            "max_current_bytes": _maximum(
+                _host_int(observation, "server_memory", "current_bytes")
+                for observation in observations
+            ),
+            "oom_kills": _series_growth(
+                [_host_int(item, "server_memory", "oom_kill") for item in series]
+            ),
+        },
+        "host_residual_estimate_max_bytes": max(residuals) if residuals else None,
+        "pressure": pressure,
+        "disks": disks,
+        "provenance": (
+            "worker host observations in replay_evidence.host: /proc/meminfo, "
+            "/proc/pressure/{io,memory}, /proc/diskstats, the subject container's cgroup "
+            "memory.stat, and the matched server cgroup under the host cgroup mount"
         ),
     }
 
