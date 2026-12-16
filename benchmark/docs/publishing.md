@@ -212,7 +212,10 @@ which.
 
 The gate is about the instrument, not the outcome. A `measurement` row can
 still be a failed attempt; `state.provider` and the outcome's exit codes say
-whether it succeeded.
+whether it succeeded. That is why the gate does not read the worker record
+(`verify.check_worker_record`), which every success decision does: a failed
+attempt on a valid instrument is a failed measurement, not a refused one, and
+the validator could not recompute such a gate from a public row anyway.
 
 The reader-facing `results/README.md` repeats this rule from the exporter's
 template, and only an export rewrites it. A release cut before this rule
@@ -362,3 +365,11 @@ caption, then re-export. Prefer explicit attempt ids where the figure exists to
 compare specific configurations — a "best per tool" rule quietly changes the
 comparison the next time the release is cut, which is fine for a survey and
 wrong for a head-to-head.
+
+`best-successful-wall-per-tool` reads success from the row's outcome, not its
+provider state: the subject exited 0 inside its deadline and the worker's
+record is clean by `verify.check_worker_record`, the definition `verify` and
+`report` apply (a worker that publishes a crashed subject still exits 0, so a
+`SUCCEEDED` job can hold a failed listing). The public row carries no
+`row_count_error` or `product_error`; a worker exit of 0 already says both
+were null.
