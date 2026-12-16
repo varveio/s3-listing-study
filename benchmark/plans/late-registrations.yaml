@@ -1,0 +1,32 @@
+# Tools registered after a plan was written, and the plans they are not part of.
+#
+# Every plan must run or exclude every registered tool. A plan that predates a
+# tool cannot say anything about it without an edit, and a plan that has data
+# stays as it ran (docs/methodology.md, the 2026-12-16 addenda change), so
+# registering a tool adds one entry here instead of an `exclude` line in every
+# existing plan. The tool enters a rung that has run through an addendum plan
+# in a stage directory beside the rung's plan, which runs it and is not listed.
+#
+# Each entry names the tool, why, and every plan that predates it, by
+# repo-relative path and by the SHA-256 of its exact bytes. A plan not listed,
+# or listed at other bytes, must still run or exclude the tool. A listed plan
+# whose bytes have changed, that resolves through a symlink, or that also runs
+# or excludes the tool is refused, as is an entry naming an unregistered tool,
+# a file that does not exist, or a key twice. Generate an entry, never write
+# one by hand:
+#
+#   uv run python -m benchmark.plan_cli --late-registration <tool>
+#
+# which prints, for the current commit:
+#
+#   - tool: obstore
+#     reason: registered after these plans were written; it enters each rung that has run through an addendum
+#     plans:
+#       - path: benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml
+#         plan_sha256: <64 lowercase hex>
+#
+# Read by benchmark.plan.load_late_registrations; benchmark/plans/README.md has the rule.
+
+spec_version: 2
+
+late_registrations: []
