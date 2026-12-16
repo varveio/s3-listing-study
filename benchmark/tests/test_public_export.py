@@ -12,10 +12,13 @@ import pytest
 
 import benchmark.ledger as ledger
 import benchmark.public_export as public_export
+import benchmark.public_render as public_render
+import benchmark.public_reseal as public_reseal
 import benchmark.public_validate as public_validate
 import benchmark.report as report
 from tests.test_report import (
     adapter_root,
+    complete_replay_evidence,
     fixture_ledger,
     record,
     replay_document,
@@ -118,19 +121,24 @@ def tiny_campaign(tmp_path: Path) -> tuple[sqlite3.Connection, str]:
 
 
 def measurement_campaign(tmp_path: Path) -> tuple[sqlite3.Connection, str]:
-    """A replay measurement whose timing gate fails, and a live-S3 measurement."""
+    """Four measurement-purpose attempts; only `gamma` passes the publication gate.
+
+    `alpha` is a replay row with no replay evidence, `beta` ran against live S3,
+    and `delta` has a valid timing grade over replay evidence that was refused
+    (no interval metrics sample).
+    """
     con = fixture_ledger(tmp_path)
+    replay = replay_document(tmp_path)
+    write_evidence(record(con, tmp_path, tool="alpha", digest="aaaa", replay=replay))
+    write_evidence(record(con, tmp_path, tool="beta", digest="bbbb"))
     write_evidence(
-        record(con, tmp_path, tool="alpha", digest="aaaa", replay=replay_document(tmp_path)),
-        argv=["/usr/bin/alpha"],
-        tool_version="1.2.3",
+        record(con, tmp_path, tool="gamma", digest="gggg", replay=replay),
+        **complete_replay_evidence(replay),
     )
-    write_evidence(
-        record(con, tmp_path, tool="beta", digest="bbbb"),
-        argv=["/usr/bin/beta"],
-        tool_version="0.9",
-    )
-    return con, adapter_root(tmp_path, "alpha", "beta")
+    refused = complete_replay_evidence(replay)
+    refused["replay_evidence"]["samples"] = []
+    write_evidence(record(con, tmp_path, tool="delta", digest="dddd", replay=replay), **refused)
+    return con, adapter_root(tmp_path, "alpha", "beta", "gamma", "delta")
 
 
 def export(
@@ -265,55 +273,133 @@ def test_the_validator_catches_a_leaked_path_in_a_generated_file(tmp_path: Path)
     assert any("home-directory path" in problem for problem in public_validate.validate(directory))
 
 
+PENDING_CHARTS = "spec_version: 1\ncharts:\n  - id: later\n    status: pending\n"
+
+
+def rows_in(directory: Path) -> list[dict[str, Any]]:
+    return [
+        json.loads(line) for line in directory.joinpath("attempts.jsonl").read_text().splitlines()
+    ]
+
+
 def test_a_measurement_that_fails_its_gate_is_published_refused(tmp_path: Path) -> None:
-    """The failed run stays in the data, and the release still validates."""
+    """Failed and live runs stay in the data as refused, and the release validates."""
     release = export(tmp_path, tmp_path / "out", campaign=measurement_campaign)
-    replayed = next(row for row in release.rows if row["attempt_id"] == "alpha.aaaa.s1")
-    assert replayed["classification"]["replay_timing"] == "INSUFFICIENT_EVIDENCE"
-    assert replayed["classification"]["publication_status"] == "measurement_refused"
+    by_id = {row["attempt_id"]: row for row in release.rows}
+    assert {key: row["classification"]["publication_status"] for key, row in by_id.items()} == {
+        "alpha.aaaa.s1": "measurement_refused",
+        "beta.bbbb.s1": "measurement_refused",
+        "delta.dddd.s1": "measurement_refused",
+        "gamma.gggg.s1": "measurement",
+    }
+    assert by_id["beta.bbbb.s1"]["replay"] is None
+    delta = by_id["delta.dddd.s1"]
+    assert (delta["classification"]["replay_timing"], delta["replay"]["evidence_state"]) == (
+        "TIMING_VALID",
+        "REFUSED",
+    )
     assert public_validate.validate(tmp_path / "out" / "test-release") == []
 
 
-def test_a_live_s3_measurement_validates(tmp_path: Path) -> None:
+def test_a_refused_measurement_is_never_charted(tmp_path: Path) -> None:
     release = export(tmp_path, tmp_path / "out", campaign=measurement_campaign)
-    live = next(row for row in release.rows if row["attempt_id"] == "beta.bbbb.s1")
-    assert live["replay"] is None
-    assert live["classification"]["publication_status"] == "measurement"
-    assert public_validate.validate(tmp_path / "out" / "test-release") == []
+    directory = tmp_path / "out" / "test-release"
+    chart_csv = directory / "charts" / "alpha-wall.csv"
+    assert [line.split(",")[0] for line in chart_csv.read_text().splitlines()[1:]] == [
+        "gamma.gggg.s1"
+    ]
+
+    explicit = tmp_path / "explicit.yaml"
+    explicit.write_text(
+        CHARTS.replace(
+            "      pick: best-successful-wall-per-tool\n"
+            "      where:\n"
+            "        classification.purpose: [diagnostic, measurement]\n",
+            "      attempt_ids: [gamma.gggg.s1, delta.dddd.s1]\n",
+        )
+    )
+    with pytest.raises(public_render.RenderError, match="refused measurement"):
+        public_render.render_charts(explicit, rows=release.rows, output_dir=tmp_path / "charts")
+
+    # Derived files edited by hand, without a reseal.
+    chart_csv.write_text(chart_csv.read_text() + "delta.dddd.s1,delta,1.5\n")
+    summary = directory / "summary.csv"
+    summary.write_text(summary.read_text().replace("measurement_refused", "measurement", 1))
+    problems = public_validate.validate(directory)
+    assert any("delta.dddd.s1 is a refused measurement" in problem for problem in problems)
+    assert any("publication_status disagrees" in problem for problem in problems)
+
+
+def _promote(row: dict[str, Any]) -> None:
+    row["classification"].update(
+        {"publication_status": "measurement", "replay_timing": "TIMING_VALID"}
+    )
+
+
+def _promote_both_copies(row: dict[str, Any]) -> None:
+    _promote(row)
+    row["replay"]["timing_state"] = "TIMING_VALID"
+
+
+def _pass_for_live(row: dict[str, Any]) -> None:
+    row["replay"] = None
+    row["classification"].update(
+        {"publication_status": "measurement", "capacity_status": None, "replay_timing": None}
+    )
+
+
+def _dash_sentinels(row: dict[str, Any]) -> None:
+    row["classification"].update({"capacity_status": "-", "replay_timing": "-"})
+    row["replay"].update({"capacity_status": "-", "timing_state": "-"})
+
+
+def _hide(row: dict[str, Any]) -> None:
+    row["classification"]["publication_status"] = "measurement_refused"
+
+
+def _relabel_diagnostic(row: dict[str, Any]) -> None:
+    row["classification"].update({"purpose": "diagnostic", "publication_status": "measurement"})
+
+
+def _invent_purpose(row: dict[str, Any]) -> None:
+    row["classification"].update({"purpose": "benchmark", "publication_status": "benchmark"})
+
+
+def _live_with_fixture(row: dict[str, Any]) -> None:
+    row["fixture"] = {"id": "bucket/abc", "sha256": "a" * 64, "serving_mode": "sorted"}
 
 
 @pytest.mark.parametrize(
-    ("attempt_id", "forge"),
+    ("attempt_id", "forge", "expected"),
     [
-        # A diagnostic relabelled as a measurement.
-        ("alpha.aaaa.s1", {"purpose": "diagnostic", "publication_status": "measurement"}),
-        # A gate-failing replay measurement relabelled as passing.
-        ("alpha.aaaa.s1", {"publication_status": "measurement"}),
-        # A replay row that drops its capacity status to pass for a live one.
-        (
-            "alpha.aaaa.s1",
-            {"publication_status": "measurement", "capacity_status": None, "replay_timing": None},
-        ),
-        # A passing live measurement hidden as refused.
-        ("beta.bbbb.s1", {"publication_status": "measurement_refused"}),
+        ("alpha.aaaa.s1", _promote, "classification.replay_timing disagrees with replay"),
+        ("alpha.aaaa.s1", _promote_both_copies, "public fields give measurement_refused"),
+        ("alpha.aaaa.s1", _pass_for_live, "public fields give measurement_refused"),
+        ("gamma.gggg.s1", _dash_sentinels, "classification.capacity_status is a sentinel"),
+        ("gamma.gggg.s1", _hide, "public fields give measurement"),
+        ("gamma.gggg.s1", _hide, "counts.by_publication_status disagrees"),
+        ("gamma.gggg.s1", _relabel_diagnostic, "public fields give diagnostic"),
+        ("alpha.aaaa.s1", _invent_purpose, "classification.purpose 'benchmark' is unknown"),
+        ("beta.bbbb.s1", _live_with_fixture, "a live-S3 row carries replay-only fixture"),
     ],
 )
-def test_the_validator_refuses_a_forged_publication_status(
-    tmp_path: Path, attempt_id: str, forge: dict[str, Any]
+def test_the_validator_refuses_a_forged_and_resealed_status(
+    tmp_path: Path, attempt_id: str, forge: Any, expected: str
 ) -> None:
+    """Coordinated edits the reseal makes self-consistent, so the seal cannot catch them."""
     export(tmp_path, tmp_path / "out", campaign=measurement_campaign)
     directory = tmp_path / "out" / "test-release"
-    rows = [
-        json.loads(line) for line in directory.joinpath("attempts.jsonl").read_text().splitlines()
-    ]
-    forged = next(row for row in rows if row["attempt_id"] == attempt_id)
-    forged["classification"].update(forge)
+    rows = rows_in(directory)
+    forge(next(row for row in rows if row["attempt_id"] == attempt_id))
     directory.joinpath("attempts.jsonl").write_text(
         "".join(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n" for row in rows)
     )
-    assert any(
-        f"{attempt_id}: published as" in problem for problem in public_validate.validate(directory)
-    )
+    pending = tmp_path / "pending.yaml"
+    pending.write_text(PENDING_CHARTS)
+    public_reseal.reseal(directory, spec_path=spec_at(tmp_path), charts_path=pending)
+    problems = public_validate.validate(directory)
+    assert not any("sha256" in problem for problem in problems)
+    assert any(expected in problem for problem in problems), problems
 
 
 def test_the_validator_catches_a_summary_that_lost_a_row(tmp_path: Path) -> None:

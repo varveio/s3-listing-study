@@ -537,7 +537,7 @@ def native_summary_block(summary: Mapping[str, Any] | None) -> dict[str, Any] | 
     }
 
 
-MEASUREMENT_REFUSED = "measurement_refused"
+MEASUREMENT_REFUSED = report.MEASUREMENT_REFUSED
 
 
 def publication_status(bound: Mapping[str, Any]) -> str:
@@ -545,7 +545,8 @@ def publication_status(bound: Mapping[str, Any]) -> str:
 
     A measurement-purpose row that fails the gate is published as
     `measurement_refused`, never dropped and never as its purpose. Takes a bound
-    report row or a public row's `classification`; the validator uses the latter.
+    report row, or the validator's view of a public row: its `classification`
+    plus `replay_state` from `replay.evidence_state`.
     """
     if bound["purpose"] != "measurement":
         return str(bound["purpose"])
@@ -1460,11 +1461,12 @@ reinterpret it.
 An unavailable metric is `null` — never `0`, never `"-"`, never an empty
 string. Failed, cancelled and evidence-less attempts are rows, not omissions.
 `classification.publication_status` never says `measurement` unless the
-campaign's own gate says the row is a publishable measurement: `purpose ==
-measurement`, and either `capacity_status == CALIBRATED` and `replay_timing ==
-TIMING_VALID` on a replay row, or both `null` on a live-S3 row (`replay` is
-`null`). A measurement-purpose row that fails the gate stays in the data as
-`measurement_refused`: the run is recorded, its timing is not a measurement.
+campaign's own gate says the row is a publishable measurement: a replay row
+with `purpose == measurement`, `capacity_status == CALIBRATED`, `replay_timing
+== TIMING_VALID` and `replay.evidence_state == COMPLETE`. A live-S3 row is not
+yet publishable as a measurement. A measurement-purpose row that fails the gate
+stays in the data as `measurement_refused`: the run is recorded, its timing is
+not a measurement, and no figure draws it.
 
 A fixture's `object_count` is the staged bundle's count or `null`. It is never
 inferred from what a tool returned; `observed_row_counts` carries that

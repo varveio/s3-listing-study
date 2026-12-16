@@ -288,12 +288,14 @@ def report_rows(db_rows: list[sqlite3.Row], *, adapter_root: str) -> list[dict[s
     return rows
 
 
-def is_publishable_measurement(row: Mapping[str, Any]) -> bool:
-    """A replay timing must be calibrated and pass its delivered-treatment gate.
+MEASUREMENT_REFUSED = "measurement_refused"
 
-    A live-S3 row has no replay instrument, so it carries neither a capacity
-    status nor a replay timing. Absent is `-` here and `null` in a public row;
-    the public validator applies this same predicate to the committed files.
+
+def counts_as_measurement(row: Mapping[str, Any]) -> bool:
+    """Whether this report counts a row in its timings and rates.
+
+    A replay timing must be calibrated and pass its delivered-treatment gate. A
+    live-S3 row has no replay instrument, so it carries neither field.
     """
     if row["purpose"] != "measurement":
         return False
@@ -305,8 +307,23 @@ def is_publishable_measurement(row: Mapping[str, Any]) -> bool:
     )
 
 
+def is_publishable_measurement(row: Mapping[str, Any]) -> bool:
+    """The public gate, which the exporter and the validator both apply.
+
+    Stricter than `counts_as_measurement`: the replay evidence must be COMPLETE,
+    and a live-S3 row fails closed, because nothing in the model yet records
+    that the attempt ran isolated and that its listing passed correctness
+    verification. Absent is `-` in a report row and `null` in a public one.
+    """
+    return bool(
+        counts_as_measurement(row)
+        and row["capacity_status"] not in ("-", None)
+        and row["replay_state"] == "COMPLETE"
+    )
+
+
 def is_timing(row: dict[str, Any]) -> bool:
-    return bool(is_publishable_measurement(row) and row["statistic"] == "timing")
+    return bool(counts_as_measurement(row) and row["statistic"] == "timing")
 
 
 def subject_succeeded(row: dict[str, Any]) -> bool:
@@ -331,7 +348,7 @@ def rate_lines(rows: list[dict[str, Any]]) -> list[str]:
     """
     cases: dict[str, list[dict[str, Any]]] = {}
     for row in rows:
-        if is_publishable_measurement(row) and row["statistic"] == "rate":
+        if counts_as_measurement(row) and row["statistic"] == "rate":
             cases.setdefault(row["case_id"], []).append(row)
     lines = []
     for case_id, attempts in sorted(cases.items()):
@@ -475,7 +492,7 @@ def report_exit_code(rows: list[dict[str, Any]], *, blocked: list[str]) -> int:
         row["state"] == "SUCCEEDED"
         and row["purpose"] == "measurement"
         and row["capacity_status"] != "-"
-        and row["replay_timing"] != replay_contract.TIMING_VALID
+        and not counts_as_measurement(row)
         for row in rows
     ):
         return 1

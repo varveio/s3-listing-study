@@ -28,6 +28,8 @@ from xml.sax.saxutils import escape
 
 import yaml
 
+from benchmark.report import MEASUREMENT_REFUSED
+
 SPEC_VERSION = 1
 
 PALETTE = ("#2f6f9f", "#b4643c", "#4f8a5b", "#7a5ea8", "#9a8232", "#8a5060")
@@ -78,13 +80,27 @@ def select(
     """The rows one chart draws, in a stable order, by the spec's own rule."""
     selection = chart.get("select") or {}
     explicit = selection.get("attempt_ids")
+    # A refused measurement is a recorded run, never a point in a figure.
+    refused = {
+        str(row["attempt_id"])
+        for row in rows
+        if row["classification"]["publication_status"] == MEASUREMENT_REFUSED
+    }
     if explicit:
         by_id = {str(row["attempt_id"]): row for row in rows}
         missing = [attempt for attempt in explicit if attempt not in by_id]
         if missing:
             raise RenderError(f"chart {chart['id']}: no such attempt(s): {', '.join(missing)}")
+        named = [attempt for attempt in explicit if attempt in refused]
+        if named:
+            raise RenderError(f"chart {chart['id']}: refused measurement(s): {', '.join(named)}")
         return [by_id[attempt] for attempt in explicit]
-    chosen = [row for row in rows if matches(row, selection.get("where") or {}, fixtures)]
+    chosen = [
+        row
+        for row in rows
+        if str(row["attempt_id"]) not in refused
+        and matches(row, selection.get("where") or {}, fixtures)
+    ]
     rule = selection.get("pick", "all")
     if rule == "best-successful-wall-per-tool":
         best: dict[str, Mapping[str, Any]] = {}
