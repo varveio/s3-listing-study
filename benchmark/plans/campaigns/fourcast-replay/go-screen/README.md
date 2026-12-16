@@ -86,16 +86,19 @@ build. It does not qualify the v0.6.0 server
 ([`docs/instrument.md`](../../../../../docs/instrument.md#two-servers-two-eras)),
 and the earlier work is not a record of v0.6.0. The first rung's receipt
 ([`receipts/fourcast-go-screen-20261216/`](../../../../../receipts/fourcast-go-screen-20261216/README.md))
-is: every attempt there that reached the server records it ready and the
-listing index in use (`list_index.outcome: index_in_use`).
+is: all twenty attempts with bound evidence record the server ready and the
+listing index in use (`list_index.outcome: index_in_use`). The one attempt
+without bound evidence, `ps3.0b5e4e28d5ae.s1`, is left unclassified.
 
 ## Disclosure: a Swath constant tuned on this bucket
 
-Swath v0.6.0's range engine fixes its structure probes at two folder levels,
-and its source gives this bucket as the reason: "on fourcastnetgfs the first
-two levels gave 93 % of the folder pivots, so the probe stops there"
-(`internal/source/keyrange/structure.go:37-41` at v0.6.0). It is an
-implementation constant, not a command-line knob, and no cell compensates for
+Swath v0.6.0's range engine caps a bounded range's structure probe at two
+folder levels (`structureLevels = 2`), and its source gives this bucket as the
+reason: "on fourcastnetgfs the first two levels gave 93 % of the folder pivots,
+so the probe stops there" (`internal/source/keyrange/structure.go:37-41`,
+applied at `:103-119`, at v0.6.0). The open frontier follows a separate rule
+that can probe the scope root and two further folders (`:78-94`, chosen at
+`:161-165`). The cap is an implementation constant, not a command-line knob, and no cell compensates for
 it; it is disclosed wherever Swath's rows on this fixture appear
 ([`docs/methodology.md`](../../../../../docs/methodology.md), the 2026-12-16
 addenda change). The plan beside this page ran as committed and is not

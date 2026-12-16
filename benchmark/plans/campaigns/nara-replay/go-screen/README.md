@@ -53,13 +53,14 @@ so the order is the same too. The four markers are
 ## Staged count and exclusions
 
 The manifest's row total is 13,540,310, and every mode in the rung must count
-that, except rclone. rclone's entry documents that its walk reports a
-trailing-slash object as an `IsDir` entry, which its output cannot tell apart
-from synthesized hierarchy ([`tools/rclone/README.md`](../../../../../tools/rclone/README.md),
-[`docs/mechanism.md`](../../../../../tools/rclone/docs/mechanism.md#output-contracts-per-mode)),
-and the capsule runs `lsjson --files-only`, which leaves `IsDir` entries out.
-With the fixture's four markers, rclone's staged count is 13,540,306 (source
-reading and the fixture, not a run of this pin). In the 2026-09 release, four
+that, except rclone. At its pinned v1.76.1, rclone's S3 backend treats a
+listed object whose key ends in `/` and whose size is zero as a directory
+marker and returns it as a directory, not a file (`backend/s3/s3.go:2602-2617`),
+and `lsjson --files-only`, which the capsule runs, returns no directory entries
+(`fs/operations/lsjson.go:160-166`). All four of this fixture's markers are zero
+bytes, so rclone's staged count is 13,540,306 (source reading and the fixture,
+not a run of this pin). The rule covers zero-byte markers only; a non-empty
+object ending in `/` would still be listed. In the 2026-09 release, four
 of rclone v1.74.4's six rows on this fixture returned that count and two
 returned 13,540,116 (`results/2026-09-scale-diagnostics/attempts.jsonl`:
 `rclone.247aac45c4bd.s1`, `rclone.444a698e1208.s1`, `rclone.c683315f368a.s1`,

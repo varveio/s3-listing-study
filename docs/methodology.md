@@ -691,9 +691,12 @@ already have the equivalent: ps3's prefix count is explored, rclone's walk has
 no discovery depth (its `--max-depth` bounds the listing, not the walk), and
 s3p's bisection and Swath's range engine have no discovery-depth knob. Swath's
 range engine does carry a fixed implementation constant tuned on this first
-rung's bucket: its structure probes cover two folder levels because "on
-fourcastnetgfs the first two levels gave 93 % of the folder pivots, so the probe
-stops there" (`internal/source/keyrange/structure.go:37-41` at v0.6.0). It is
+rung's bucket: a bounded range's structure probe covers at most two folder
+levels (`structureLevels = 2`) because "on fourcastnetgfs the first two levels
+gave 93 % of the folder pivots, so the probe stops there"
+(`internal/source/keyrange/structure.go:37-41`, applied at `:103-119`, at
+v0.6.0). The open frontier follows a separate rule that can probe the scope
+root and two further folders (`:78-94`, chosen at `:161-165`). The constant is
 not a command-line knob and no cell compensates for it; it is disclosed
 wherever Swath's screen rows appear. In the selection order, "documented
 default width" means every knob the plan states at its documented default, so
