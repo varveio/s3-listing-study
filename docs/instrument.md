@@ -106,8 +106,11 @@ deadline has elapsed. So:
 
 - the server aims for every request of that shape to take the deadline,
   measured from when it starts the request's work; what the client sees also
-  includes queueing before that point and the write and transport after it,
-  which no meter here covers (see the grading section below);
+  includes queueing before that point and the write and transport after it.
+  The grade's inputs leave those intervals out, and the server's meters cannot
+  establish end-to-end client latency (its HTTP latency timer runs from arrival
+  to the start of the write, which the gate does not read); see the grading
+  section below;
 - a request the server could not serve within its deadline is an **overrun**,
   and overruns are counted per shape;
 - the deadline is a target total time, not a timeout and not a surcharge.
@@ -208,7 +211,7 @@ latency-injected run is graded afterwards from the server's own meters:
 | `TIMING_VALID` | every shape's mean within 110% of its deadline, under 1% overruns, replay CPU not saturated |
 | `PRESSURE_DEGRADED` | missed that gate, but no shape over 10% overruns or 125% of its deadline |
 | `CAPACITY_FAILED` | a shape beyond those limits, or replay CPU sustained at the ceiling |
-| `INSUFFICIENT_EVIDENCE` | too few meters or resource samples to grade, or (Go) a scrape that contradicts the case |
+| `INSUFFICIENT_EVIDENCE` | too few meters or resource samples to grade, or (Go) evidence the scrape checks below refuse |
 | `NOT_APPLICABLE` | no latency was injected |
 
 The deadline a shape is judged against is the one the server applied: the
@@ -243,19 +246,34 @@ other.
 - whether a listing-index build succeeded: the build timer records a failed
   build too, and only the server's stderr line says which.
 
-On the Go server, each `/metrics` scrape also states what the server is
-serving. The harness checks every retained scrape (before, each interval
-sample, after) against the case: the schema, serving mode, bucket, latency
-injection, request ceiling, response budget and response cap, one fixture
-identity, and one process (each scrape's sample time minus its uptime must
-agree within a second, so a restart closer than that to the original start is
-not seen). It also requires the index meters to be present and unchanged in
-every scrape and to agree with the index request. Evidence that fails a check
-is refused and graded `INSUFFICIENT_EVIDENCE`. Of the meters the gate reads,
-only the per-shape overrun counter may be absent, because the server publishes
-it at its first event; every other one is published from startup, so a
-missing or duplicated one refuses the evidence. These checks cover what the
-scrapes state; they cannot see anything a scrape does not report.
+On the Go server the harness also checks what the scrapes state. It reads
+every retained scrape: before, each interval sample, after.
+
+- **Serving configuration.** Each scrape must be the schema-2 payload and state
+  the case's serving mode, bucket, latency injection, request ceiling,
+  response budget and response cap, and one fixture identity.
+- **One process.** Each scrape's sample time minus its uptime must agree
+  within a second, so a restart closer than that to the original start is not
+  seen (counters it resets are caught below).
+- **Cumulative meters.** The HTTP request and error counters, each shape's
+  request timer, and the index skip and decline counters must appear exactly
+  once and well formed in every scrape, and none may fall from one scrape to
+  the next. The per-shape overrun counter is the one exception: the server
+  publishes it at its first event, so its absence means zero; a duplicate is
+  still an error.
+- **Index startup meters.** The build gauges and the build timer's count and
+  sum are fixed when the server starts, so they must be present and identical
+  in every scrape and agree with the index request (a budget left to the
+  server must read 64 MiB). With the index off, or over Java-era parts, every
+  build gauge, the build count, and the skip and decline counters must be zero
+  in every scrape. Skips and declines otherwise rise during the run.
+
+Any failure is a refusal reason. It refuses the evidence, so the attempt's
+replay state is `REFUSED` rather than `COMPLETE`, and for a latency-injected
+case it is also a reason the grade cannot be computed, so the case is
+`INSUFFICIENT_EVIDENCE` rather than any timing grade. A case without injected
+latency is graded `NOT_APPLICABLE` whatever its evidence; the refusal still
+applies to its replay state. These checks cover only what the scrapes state.
 
 A claim that the treatment was delivered to the client needs three things,
 none of which exists yet for the Go server: evidence of admission headroom
