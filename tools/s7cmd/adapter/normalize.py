@@ -67,7 +67,9 @@ cannot carry for a newline.
 from __future__ import annotations
 
 import re
+import shutil
 import sys
+import tempfile
 from collections.abc import Iterator, Mapping
 from typing import IO
 
@@ -114,17 +116,22 @@ JSON_QUERY = f"SELECT k, s, e, m, c FROM {JSON_ROWS}"
 
 # The count gates the same contract-v2 checks the emit boundary applies to the
 # JSON query's rows, without constructing records: a row the normalization would
-# refuse makes the count refuse too, so the two paths agree.
+# refuse makes the count refuse too, so the two paths agree. As at the emit
+# boundary (contract ``_normalize``), a non-key field holding the literal `-` is
+# the "unexposed" sentinel and is not checked further; the key has no sentinel.
 JSON_COUNT_QUERY = f"""
     SELECT count(*),
            count(*) FILTER (WHERE coalesce(k, '') = ''
                                OR regexp_matches(k, '[\\t\\n\\r]')
-                               OR (s IS NOT NULL AND NOT regexp_full_match(s, '[0-9]+'))
-                               OR (e IS NOT NULL AND NOT regexp_full_match(e, '[!-~]+'))
-                               OR (m IS NOT NULL AND NOT regexp_full_match(
+                               OR (coalesce(s, '-') <> '-'
+                                   AND NOT regexp_full_match(s, '[0-9]+'))
+                               OR (coalesce(e, '-') <> '-'
+                                   AND NOT regexp_full_match(e, '[!-~]+'))
+                               OR (coalesce(m, '-') <> '-' AND NOT regexp_full_match(
                                    m, '[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}T[0-9]{{2}}:[0-9]{{2}}:'
                                       '[0-9]{{2}}(Z|\\+00:00|\\+0000)'))
-                               OR (c IS NOT NULL AND NOT regexp_full_match(c, '[!-~]+')))
+                               OR (coalesce(c, '-') <> '-'
+                                   AND NOT regexp_full_match(c, '[!-~]+')))
     FROM {JSON_ROWS}
 """
 
@@ -257,6 +264,12 @@ def text_records(data: bytes, mode: str) -> Iterator[Fields]:
     for number, line in enumerate(iter_lf_lines(data), 1):
         if not line:
             continue
+        try:
+            line.decode("utf-8")
+        except UnicodeDecodeError:
+            # Every field s7cmd prints is a Rust string, including the version id
+            # the versions layout discards, so the whole row is refused, not a key.
+            raise _refuse(number, "s7cmd prints UTF-8 text; this line is not") from None
         if mode in TSV_MODES:
             yield _tsv_fields(line.split(b"\t"), mode, number)
         elif mode == "recursive-aligned":
@@ -292,12 +305,17 @@ def normalize(
     if mode not in MODES:
         print(f"normalize.py: unknown mode {mode}", file=sys.stderr)
         return UNKNOWN_MODE_EXIT
-    if mode == "recursive-json":
-        with staged(data) as path:
-            emit_result(out, connect().execute(JSON_QUERY, {"path": path}))
-        return 0
-    for key, size, etag, mtime, storage_class in text_records(data, mode):
-        emit(out, key, size=size, etag=etag, mtime=mtime, storage_class=storage_class)
+    # Emit into a spool and copy it out only once every record has passed, so a
+    # refusal on a late row never leaves a partial listing on ``out``.
+    with tempfile.TemporaryFile() as spool:
+        if mode == "recursive-json":
+            with staged(data) as path:
+                emit_result(spool, connect().execute(JSON_QUERY, {"path": path}))
+        else:
+            for key, size, etag, mtime, storage_class in text_records(data, mode):
+                emit(spool, key, size=size, etag=etag, mtime=mtime, storage_class=storage_class)
+        spool.seek(0)
+        shutil.copyfileobj(spool, out)
     return 0
 
 

@@ -51,7 +51,10 @@ KEY_FIELDS = ("key",)
 
 PARALLEL = {"concurrency": CONCURRENCY}
 """Recursive modes: `-r` sets no delimiter, which is what arms the parallel path
-(`use_parallel = max_parallel_listings > 1 && delimiter.is_none()`)."""
+(`use_parallel = max_parallel_listings > 1 && delimiter.is_none() && (not an
+Express One Zone `--x-s3` bucket || opted in)`). This adapter passes no Express
+One Zone opt-in, so on such a bucket every recursive mode dispatches
+sequentially whatever `concurrency` says."""
 SEQUENTIAL = {"concurrency": Inert()}
 """Without `-r` the engine always sets `delimiter = "/"`, so the same flag reaches
 a listing that is one sequential paginated call whatever it says."""
@@ -128,14 +131,15 @@ MODES = {
         artifacts=TSV,
         product_artifact=LISTING,
     ),
-    # `--max-depth 1` takes two different paths. With concurrency above 1 the
-    # parallel path paginates the target prefix with delimiter `/` and emits its
-    # common prefixes as boundary entries instead of spawning children, so the
-    # walk never leaves the root task (one call per page of that level). With
-    # concurrency 1 dispatch is sequential with NO delimiter: every object
-    # beneath the prefix is paged, and each one deeper than the limit is
-    # replaced by a synthesized boundary prefix, emitted once (s3ls-rs
-    # storage/s3/mod.rs list_dispatch and send_listed_entries).
+    # `--max-depth 1` takes the path dispatch picks (see PARALLEL). On parallel
+    # dispatch the root task paginates the target prefix with delimiter `/` and
+    # emits its common prefixes as boundary entries instead of spawning
+    # children (one call per page of that level). On sequential dispatch --
+    # concurrency 1, or an Express One Zone bucket, which this adapter never
+    # opts in -- there is NO delimiter: every object beneath the prefix is
+    # paged, and each one deeper than the limit is replaced by a synthesized
+    # boundary prefix, emitted once (s3ls-rs storage/s3/mod.rs list_dispatch
+    # and send_listed_entries).
     "max-depth": Mode(
         product="text",
         fields=ALL_FIELDS,

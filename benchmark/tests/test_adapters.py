@@ -20,7 +20,7 @@ import io
 import subprocess
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -1201,6 +1201,104 @@ def test_s7cmd_count_and_normalize_refuse_the_same_contract_violations(
     assert done.stdout == b""
     with pytest.raises(ContractViolation):
         load_adapter(REPO, "s7cmd").count_rows(payload, mode)
+
+
+def _s7cmd_aligned(date: str, size: str, key: bytes) -> bytes:
+    return f"{date:<25}  {size:>14}  ".encode() + key
+
+
+# Every line here is fed to EVERY s7cmd mode, alone and after a line that mode
+# accepts, so a line valid in one mode is a refusal class in the others.
+S7CMD_PROPERTY_LINES: dict[str, bytes] = {
+    "tsv5": S7CMD_DATE + b"\t1\tSTANDARD\tetag\tkey",
+    "tsv5-dash-etag": S7CMD_DATE + b"\t1\tSTANDARD\t-\tkey",
+    "tsv5-dash-class": S7CMD_DATE + b"\t1\t-\tetag\tkey",
+    "tsv5-dash-size": S7CMD_DATE + b"\t-\tSTANDARD\tetag\tkey",
+    "tsv5-pre": b"\tPRE\t\t\tdir/",
+    "tsv6": S7CMD_DATE + b"\t1\tSTANDARD\tetag\tv1\tkey",
+    "tsv6-pre": b"\tPRE\t\t\t\tdir/",
+    "tsv6-delete": S7CMD_DATE + b"\tDELETE\t\t\tv2\tkey",
+    "tsv6-bad-version": S7CMD_DATE + b"\t1\tSTANDARD\tetag\tv\xff\tkey",
+    "tsv6-delete-bad-version": S7CMD_DATE + b"\tDELETE\t\t\tv\xff\tkey",
+    "tsv4": S7CMD_DATE + b"\t1\tSTANDARD\tetag",
+    "tsv-surplus-tab": S7CMD_DATE + b"\t1\tSTANDARD\tetag\tdir/a\tb\tc",
+    "tsv-empty-key": S7CMD_DATE + b"\t1\tSTANDARD\tetag\t",
+    "tsv-cr": S7CMD_DATE + b"\t1\tSTANDARD\tetag\tkey\r",
+    "tsv-escape": S7CMD_DATE + b"\t1\tSTANDARD\tetag\ta\\x0ab",
+    "tsv-bad-utf8-key": S7CMD_DATE + b"\t1\tSTANDARD\tetag\tk\xff",
+    "tsv-empty-etag": S7CMD_DATE + b"\t1\tSTANDARD\t\tkey",
+    "tsv-empty-class": S7CMD_DATE + b"\t1\t\tetag\tkey",
+    "tsv-space-class": S7CMD_DATE + b"\t1\tSTANDARD IA\tetag\tkey",
+    "tsv-long-year": b"+12026-03-16T14:41:50Z\t1\tSTANDARD\tetag\tkey",
+    "aligned": _s7cmd_aligned("2026-03-16T14:41:50Z", "12", b"  dir/a key"),
+    "aligned-pre": _s7cmd_aligned("", "PRE", b"dir/"),
+    "aligned-tab": _s7cmd_aligned("2026-03-16T14:41:50Z", "12", b"a\tb"),
+    "aligned-cr": _s7cmd_aligned("2026-03-16T14:41:50Z", "12", b"key\r"),
+    "aligned-overflow": f"{'2026-03-16T14:41:50Z':<25}  {123456789012345:>14} key".encode(),
+    "aligned-short": b"short row",
+    "one": b"dir/key",
+    "one-escape": b"a\\x7fb",
+    "one-bad-utf8": b"\xff",
+    "one-dash": b"-",
+    "json": b'{"ETag":"\\"e\\"","Key":"a","LastModified":"2026-03-16T14:41:50Z","Size":1,'
+    b'"StorageClass":"STANDARD"}',
+    "json-prefix": b'{"Prefix":"dir/"}',
+    "json-dash-mtime": b'{"Key":"a","LastModified":"-"}',
+    "json-dash-etag": b'{"Key":"a","ETag":"-","Size":1}',
+    "json-bad-mtime": b'{"Key":"a","LastModified":"yesterday"}',
+    "json-tab-key": b'{"Key":"a\\tb"}',
+    "json-no-key": b'{"Size":1}',
+    "json-negative-size": b'{"Key":"a","Size":-1}',
+    "json-space-class": b'{"Key":"a","StorageClass":"A B"}',
+    "json-broken": b"{",
+}
+
+S7CMD_VALID_LINE = {
+    "recursive-tsv": "tsv5",
+    "recursive-tsv-nosort": "tsv5",
+    "max-depth": "tsv5-pre",
+    "shallow-tsv": "tsv5-pre",
+    "all-versions": "tsv6",
+    "recursive-aligned": "aligned",
+    "recursive-one": "one",
+    "recursive-one-nosort": "one",
+    "recursive-json": "json",
+}
+
+
+def _s7cmd_outcome(func: Callable[..., object], *args: object) -> tuple[bool, object]:
+    """Run one adapter path; any exception is that path's refusal."""
+    try:
+        return True, func(*args)
+    except Exception as exc:
+        return False, type(exc).__name__
+
+
+@pytest.mark.parametrize("mode", sorted(S7CMD_VALID_LINE))
+def test_s7cmd_count_and_normalize_accept_and_refuse_identically(mode: str) -> None:
+    """Property: for every generated payload, count_rows and normalize agree.
+
+    Both accept it, with the count equal to the emitted records, or both refuse
+    it; and a refused normalization writes nothing.
+    """
+    adapter = load_adapter(REPO, "s7cmd")
+    valid = S7CMD_PROPERTY_LINES[S7CMD_VALID_LINE[mode]]
+    payloads = [b"", b"\n", valid + b"\n"]
+    for line in S7CMD_PROPERTY_LINES.values():
+        payloads += [line + b"\n", line, valid + b"\n" + line + b"\n", line + b"\n" + valid + b"\n"]
+    accepted = refused = 0
+    for payload in payloads:
+        counted_ok, counted = _s7cmd_outcome(adapter.count_rows, payload, mode)
+        out = io.BytesIO()
+        normalized_ok, _ = _s7cmd_outcome(adapter.normalize, out, payload, mode)
+        assert counted_ok == normalized_ok, (mode, payload, counted)
+        if counted_ok:
+            accepted += 1
+            assert counted == len(out.getvalue().splitlines()), (mode, payload)
+        else:
+            refused += 1
+            assert out.getvalue() == b"", (mode, payload)
+    assert accepted and refused
 
 
 def test_s7cmd_json_count_matches_normalization_and_refuses_what_it_refuses() -> None:
