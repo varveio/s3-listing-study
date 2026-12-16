@@ -1,37 +1,41 @@
-"""The replay probe's plan, its acceptance arithmetic, and its job rendering."""
+"""The replay probe's plan and its acceptance arithmetic."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import random
 from pathlib import Path
 from typing import Any
 
 import duckdb
 import pytest
 
-from benchmark import build_image, campaign, replay_fixture, replay_probe, replay_probe_job
-from benchmark.contract import TOOLBOX_TOOLS
-from benchmark.plan import Plan
-from tests.test_campaign import REPLAY_CANARY, SUITE, image_set_document, options
+from benchmark import replay, replay_fixture, replay_probe
 
 KEYS = [
-    *(f"d{i % 7}/s{i % 3}/k{i:05d}.bin" for i in range(2500)),
+    *(f"d{i % 7}/s{i % 3}/k{i:05d}.bin" for i in range(300)),
+    *(f"big/k{i:04d}" for i in range(1100)),  # a directory whose first page is truncated
     "a/",  # an object whose key ends in the delimiter
     "a/b/c",
     "a/e",
     "top level+plus.txt",
     "ü/ключ",
+    "ü/ä/x",  # multi-byte nested directories
     "zz",
 ]
+DESIGN = replay_probe.design(
+    target_concurrency=4,
+    durations_s={"serial": 1.0, "half": 1.0, "target": 1.0},
+    warmup_s=0.5,
+    start_stagger_ms=10,
+    min_observations=20,
+)
 
 
-def write_fixture(
-    directory: Path, keys: list[str], *, extra: list[tuple[str, str]] | None = None
-) -> Path:
+def write_parts(directory: Path, rows: list[tuple[str, str]]) -> Path:
     """A Java-era sorted part: BLOB keys and a row_type, as Swath captures wrote them."""
     directory.mkdir(parents=True)
-    rows = [(key, "OBJECT") for key in keys] + list(extra or [])
     with duckdb.connect() as connection:
         connection.execute("CREATE TABLE t (key BLOB, row_type VARCHAR)")
         connection.executemany("INSERT INTO t VALUES (encode(?), ?)", rows)
@@ -39,6 +43,31 @@ def write_fixture(
             "COPY (SELECT * FROM t ORDER BY key) TO ? (FORMAT PARQUET)",
             [str(directory / "part-00000.parquet")],
         )
+    return directory
+
+
+def write_seekparquet(directory: Path, rows: list[tuple[str, str]]) -> Path:
+    """A SeekParquet dataset: a VARCHAR key, an ordinary row_type column, a manifest."""
+    (directory / "data").mkdir(parents=True)
+    part = directory / "data/part-00000.parquet"
+    with duckdb.connect() as connection:
+        connection.execute("CREATE TABLE t (key VARCHAR, row_type VARCHAR)")
+        connection.executemany("INSERT INTO t VALUES (?, ?)", rows)
+        connection.execute(
+            "COPY (SELECT * FROM t ORDER BY encode(key)) TO ? (FORMAT PARQUET)", [str(part)]
+        )
+    manifest = {
+        "format": "seekparquet",
+        "parts": [
+            {
+                "path": "data/part-00000.parquet",
+                "bytes": part.stat().st_size,
+                "sha256": hashlib.sha256(part.read_bytes()).hexdigest(),
+            }
+        ],
+        "key": {"column": "key"},
+    }
+    (directory / "manifest.json").write_text(json.dumps(manifest))
     return directory
 
 
@@ -59,13 +88,21 @@ def s3_listing(keys: list[bytes], request: dict[str, Any]) -> dict[str, Any]:
         else:
             entries.append((key, False))
     page = entries[: request["max_keys"]]
+
+    def framed(items: list[bytes]) -> str:
+        return hashlib.sha256(b"".join(len(i).to_bytes(8, "big") + i for i in items)).hexdigest()
+
+    objects = [entry for entry, is_prefix in page if not is_prefix]
+    prefixes = [entry for entry, is_prefix in page if is_prefix]
     return {
         "count": len(page),
-        "objects": sum(1 for _entry, is_prefix in page if not is_prefix),
-        "prefixes": sum(1 for _entry, is_prefix in page if is_prefix),
+        "objects": len(objects),
+        "prefixes": len(prefixes),
         "first": page[0][0].decode() if page else "",
         "last": page[-1][0].decode() if page else "",
         "truncated": len(entries) > len(page),
+        "objects_sha256": framed(objects),
+        "prefixes_sha256": framed(prefixes),
     }
 
 
@@ -74,203 +111,182 @@ def read_plan(data: bytes) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     return json.loads(header), [json.loads(line) for line in body.splitlines()]
 
 
-def test_every_expectation_agrees_with_an_independent_listing(tmp_path: Path) -> None:
-    fixture = write_fixture(tmp_path / "fixture", KEYS, extra=[("d0/", "PREFIX")])
-    counts = {"worker_page": 6, "pivot_probe": 10, "structure_probe": 8}
-    data = replay_probe.generate_plan(fixture, seed=7, counts=counts, max_depth=2)
+@pytest.mark.parametrize("layout", ["parts", "seekparquet"])
+def test_every_expectation_agrees_with_an_independent_listing(tmp_path: Path, layout: str) -> None:
+    rows = [(key, "OBJECT") for key in KEYS]
+    if layout == "parts":
+        fixture = write_parts(tmp_path / "fixture", rows)
+        digest = replay_fixture.fixture_manifest(fixture)[0]
+        served = KEYS
+    else:
+        # The SeekParquet reader treats row_type as an ordinary column and
+        # serves every row, so this one is a key like any other.
+        fixture = write_seekparquet(tmp_path / "fixture", [*rows, ("d0/", "PREFIX")])
+        digest = replay_fixture.seekparquet_identity(fixture)
+        served = [*KEYS, "d0/"]
+    # Enough pivots and structure probes to select every anchor and directory:
+    # the terminal pivot, the truncated directory and the nested ones included.
+    counts = {"worker_page": 12, "pivot_probe": len(served), "structure_probe": 60}
+    data = replay_probe.generate_plan(
+        fixture, seed=7, run_design=DESIGN, counts=counts, max_depth=2
+    )
     header, requests = read_plan(data)
-    assert header["fixture_sha256"] == replay_fixture.fixture_manifest(fixture)[0]
+    assert header["fixture_sha256"] == digest
+    assert header["fixture_layout"] == layout
+    assert header["design"] == DESIGN
     assert header["body_sha256"] == hashlib.sha256(data.partition(b"\n")[2]).hexdigest()
-    assert header["objects"] == len(KEYS)
-    assert header["counts"] == counts
-    keys = [key.encode() for key in KEYS]
+    assert header["objects"] == len(served)
+    keys = [key.encode() for key in served]
     for request in requests:
         assert request["expect"] == s3_listing(keys, request), request["id"]
-    shapes = {(r["shape"], r["delimiter"], r["max_keys"]) for r in requests}
-    assert shapes == {
-        ("worker_page", "", 1000),
-        ("pivot_probe", "", 1),
-        ("structure_probe", "/", 1000),
+    structure = {r["prefix"]: r["expect"] for r in requests if r["shape"] == "structure_probe"}
+    assert structure["big/"]["truncated"] and structure["big/"]["count"] == 1000
+    assert structure["ü/"]["prefixes"] == 1 and "ü/ä/" in structure
+    pivots = [r["expect"] for r in requests if r["shape"] == "pivot_probe"]
+    assert {"count": 0, "truncated": False} in [
+        {"count": p["count"], "truncated": p["truncated"]} for p in pivots
+    ]
+    again = replay_probe.generate_plan(
+        fixture, seed=7, run_design=DESIGN, counts=counts, max_depth=2
+    )
+    assert again == data
+
+
+@pytest.mark.parametrize(
+    ("keys", "match"),
+    [
+        (["a", "a", "b"], "duplicate"),
+        (["a", "b\x00c"], "NUL"),
+        (["", "b"], "empty"),
+    ],
+)
+def test_keys_the_probe_cannot_send_are_refused(
+    tmp_path: Path, keys: list[str], match: str
+) -> None:
+    fixture = write_parts(tmp_path / "fixture", [(key, "OBJECT") for key in keys])
+    with pytest.raises(replay_probe.ProbeError, match=match):
+        replay_probe.generate_plan(fixture, seed=1, run_design=DESIGN)
+
+
+def test_java_era_parts_with_other_row_types_are_refused(tmp_path: Path) -> None:
+    fixture = write_parts(tmp_path / "fixture", [("a", "OBJECT"), ("b/", "PREFIX")])
+    with pytest.raises(replay_probe.ProbeError, match="not OBJECT"):
+        replay_probe.generate_plan(fixture, seed=1, run_design=DESIGN)
+
+
+def test_every_index_of_a_stratum_is_reachable() -> None:
+    reached = {i for seed in range(200) for i in replay_probe._strata(random.Random(seed), 0, 5, 3)}
+    assert reached == {0, 1, 2, 3, 4}
+
+
+# ---------------------------------------------------------------------------
+# Acceptance
+
+
+def metrics(shape_count: int, shape_sum: float, http_count: int, http_sum: float) -> dict[str, Any]:
+    return {
+        "meters": [
+            {
+                "name": replay_probe.SHAPE_TIMER,
+                "type": "timer",
+                "tags": {"shape": "worker_page"},
+                "count": shape_count,
+                "sum_ms": shape_sum,
+            },
+            {
+                "name": replay_probe.HTTP_TIMER,
+                "type": "timer",
+                "tags": {},
+                "count": http_count,
+                "sum_ms": http_sum,
+            },
+            {"name": replay.ERROR_COUNTER, "type": "counter", "tags": {}, "count": 0},
+        ]
     }
-    assert any(r["expect"]["truncated"] for r in requests if r["shape"] == "worker_page")
-    assert replay_probe.generate_plan(fixture, seed=7, counts=counts, max_depth=2) == data
-    assert replay_probe.generate_plan(fixture, seed=8, counts=counts, max_depth=2) != data
 
 
-def test_a_fixture_with_duplicate_keys_is_refused(tmp_path: Path) -> None:
-    fixture = write_fixture(tmp_path / "fixture", ["a", "a", "b"])
-    with pytest.raises(replay_probe.ProbeError, match="duplicate"):
-        replay_probe.generate_plan(fixture, seed=1)
-
-
-def stage(**overrides: Any) -> dict[str, Any]:
-    """One concurrent stage at a 100 ms deadline that should pass every default."""
+def stage(load: str, **overrides: Any) -> dict[str, Any]:
+    """One worker-page stage at a 100 ms deadline that should pass every default."""
     shape = {
-        "count": 1000,
+        "count": 500,
         "errors": 0,
         "mismatches": 0,
+        "new_connections": 0,
         "latency_ms": {"median": 101.0, "p99": 110.0},
     }
     shape.update(overrides.pop("shape", {}))
+    concurrency = {"serial": 1, "half": 2, "target": 4}[load]
     document = {
         "phase": "worker_page",
-        "stage": "concurrent",
-        "target_concurrency": 64,
-        "achieved_mean_concurrency": 63.0,
-        "start_ns": 0,
-        "drained_ns": 10_000_000_000,
-        "cpu_seconds": 4.0,
+        "load": load,
+        "concurrency": concurrency,
+        "achieved_mean_concurrency": concurrency * 0.99,
+        "at_start": {"cpu_at_ns": 0, "cpu_seconds": 1.0, "server": {"body": metrics(0, 0, 0, 0)}},
+        "at_end": {
+            "cpu_at_ns": 10_000_000_000,
+            "cpu_seconds": 5.0,
+            "server": {"body": metrics(500, 250.0, 500, 50_000.0)},
+        },
         "shapes": {"worker_page": shape},
     }
     document.update(overrides)
     return document
 
 
+def summary(*stages: dict[str, Any]) -> dict[str, Any]:
+    one_phase = {**DESIGN, "phases": [{"name": "worker_page", "mix": {"worker_page": 1}}]}
+    return {"plan": {"header": {"design": one_phase}}, "runtime": {"num_cpu": 2}, "stages": stages}
+
+
+DEADLINE = {"worker_page": 100.0}
+
+
+def ended(**fields: object) -> dict[str, Any]:
+    return {"at_end": {**stage("target")["at_end"], **fields}}
+
+
+def shaped(**fields: object) -> dict[str, Any]:
+    return {"shape": fields}
+
+
+NAN_LATENCY = {"latency_ms": {"median": float("nan"), "p99": 1.0}}
+
+
 @pytest.mark.parametrize(
-    ("stage_document", "deadlines", "verdict", "failed"),
+    ("overrides", "deadlines", "verdict"),
     [
-        (stage(), {"worker_page": 100.0}, "pass", set()),
-        (
-            stage(shape={"latency_ms": {"median": 2.0, "p99": 3.0}}),
-            {"worker_page": 100.0},
-            "fail",
-            {"injection_seen", "median_within"},
-        ),
-        (
-            stage(shape={"latency_ms": {"median": 104.0, "p99": 130.0}}),
-            {"worker_page": 100.0},
-            "fail",
-            {"p99_within"},
-        ),
-        (stage(shape={"errors": 1}), {"worker_page": 100.0}, "fail", {"clean"}),
-        (
-            stage(achieved_mean_concurrency=50.0),
-            {"worker_page": 100.0},
-            "fail",
-            {"concurrency_reached"},
-        ),
+        ({}, DEADLINE, "pass"),
+        (shaped(latency_ms={"median": 2.0, "p99": 3.0}), DEADLINE, "fail"),
+        (shaped(latency_ms={"median": 104.0, "p99": 130.0}), DEADLINE, "fail"),
+        (shaped(errors=1), DEADLINE, "fail"),
+        (shaped(new_connections=1), DEADLINE, "fail"),
+        ({"achieved_mean_concurrency": 3.0}, DEADLINE, "fail"),
         # 17 CPU-seconds over 10 s on 2 CPUs is 85%: the client measured itself.
-        (stage(cpu_seconds=17.0), {"worker_page": 100.0}, "void", {"client_not_bound"}),
-        (stage(), {}, "no_deadline", set()),
+        (ended(cpu_seconds=18.0), DEADLINE, "void"),
+        (ended(cpu_seconds=None), DEADLINE, "void"),
+        (shaped(count=19), DEADLINE, "insufficient"),
+        (shaped(**NAN_LATENCY), DEADLINE, "insufficient"),
+        (ended(server=None), DEADLINE, "insufficient"),
+        ({}, {}, "insufficient"),
     ],
 )
-def test_acceptance_reads_each_check_against_the_served_deadline(
-    stage_document: dict[str, Any], deadlines: dict[str, float], verdict: str, failed: set[str]
+def test_acceptance_never_passes_on_a_failed_or_missing_requirement(
+    overrides: dict[str, Any], deadlines: dict[str, float], verdict: str
 ) -> None:
-    summary = {"runtime": {"num_cpu": 2}, "stages": [stage_document]}
-    result = replay_probe.acceptance(summary, deadlines)
-    (row,) = result["rows"]
-    assert row["verdict"] == verdict
-    assert {name for name, ok in row["checks"].items() if ok is False} == failed
+    target = stage("target", **overrides)
+    result = replay_probe.acceptance(summary(stage("serial"), stage("half"), target), deadlines)
+    rows = {row["load"]: row for row in result["rows"]}
+    assert rows["target"]["verdict"] == verdict, rows["target"]["reasons"]
+    assert result["overall"] == verdict
     assert result["tolerances"]["median_low"] == 0.98
-    assert result["cpu_allocation"] == 2.0
+    assert result["min_observations"] == DESIGN["min_observations"]
 
 
-def test_tolerances_are_parameters_and_are_recorded() -> None:
-    summary = {"runtime": {"num_cpu": 2}, "stages": [stage()]}
-    loose = replay_probe.Tolerances(median_high=1.005)
-    result = replay_probe.acceptance(summary, {"worker_page": 100.0}, tolerances=loose)
-    assert result["tolerances"]["median_high"] == 1.005
-    assert result["rows"][0]["checks"]["median_within"] is False
-
-
-def canary_request(tmp_path: Path, tool: str) -> tuple[campaign.ImageSet, dict[str, Any], str]:
-    plan = Plan.load(REPLAY_CANARY)
-    (case,) = plan.cases_for(tool)
-    path = tmp_path / "images.json"
-    path.write_text(json.dumps(image_set_document()))
-    images = campaign.load_image_set(path, set())
-    launch = campaign.LaunchContext.for_tool(
-        tool,
-        suite=SUITE,
-        group_id="replay-probe",
-        plan=plan,
-        image_set=images,
-        results_bucket="results",
-        options=options(),
-    )
-    _attempt, request = campaign.planned_attempt(case, launch)[2](1)
-    return images, json.loads(request), case.label
-
-
-def test_a_probe_job_is_the_cases_own_job_with_only_the_subject_replaced(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    images, request, label = canary_request(tmp_path, "s7cmd")
-    code = replay_probe_job.main(
-        [
-            "render",
-            *("--plan", str(REPLAY_CANARY), "--case", f"s7cmd:{label}", "--suite", SUITE),
-            *("--image-set", str(tmp_path / "images.json")),
-            *("--probe-plan-uri", "gs://results/probe/plan.jsonl"),
-            *("--probe-plan-sha256", "e" * 64, "--destination", "gs://results/probe/run-1"),
-            *("--project", "p", "--location", "us-east1", "--results-bucket", "results"),
-            *("--anonymous-worker-sa", "anon@example.test", "--concurrency", "64"),
-            *("--authenticated-worker-sa", "auth@example.test"),
-        ]
-    )
-    assert code == 0
-    probe = json.loads(capsys.readouterr().out)
-    before = request["taskGroups"][0]["taskSpec"]["runnables"]
-    after = probe["taskGroups"][0]["taskSpec"]["runnables"]
-    changed = [n for n, (old, new) in enumerate(zip(before, after, strict=True)) if old != new]
-    assert changed == [len(before) - 1]
-    subject = after[-1]["container"]
-    assert subject["imageUri"] == images.image_uri
-    assert subject["commands"][:3] == ["-m", "benchmark.replay_probe_job", "run"]
-    assert subject["options"] == before[-1]["container"]["options"] + (
-        " --entrypoint /usr/bin/python3"
-    )
-    assert probe["allocationPolicy"] == request["allocationPolicy"]
-    for key in ("computeResource", "maxRunDuration"):
-        assert probe["taskGroups"][0]["taskSpec"][key] == request["taskGroups"][0]["taskSpec"][key]
-
-
-def test_a_probe_job_refuses_a_signed_subject_and_an_overlong_run(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    images, signed, _label = canary_request(tmp_path, "s3p")
-    with pytest.raises(replay_probe_job.ProbeJobError, match="credential"):
-        replay_probe_job.swap_subject(signed, image_uri=images.image_uri, worker_arguments=[])
-    _images, _request, label = canary_request(tmp_path, "s7cmd")
-    code = replay_probe_job.main(
-        [
-            "render",
-            *("--plan", str(REPLAY_CANARY), "--case", f"s7cmd:{label}", "--suite", SUITE),
-            *("--image-set", str(tmp_path / "images.json")),
-            *("--probe-plan-uri", "gs://r/p", "--probe-plan-sha256", "e" * 64),
-            *("--destination", "gs://r/d", "--project", "p", "--location", "us-east1"),
-            *("--results-bucket", "r", "--anonymous-worker-sa", "a@example.test"),
-            *("--concurrency", "64", "--duration-s", "300"),
-        ]
-    )
-    assert code == 2
-    assert "does not fit" in capsys.readouterr().err
-
-
-def test_the_probe_worker_takes_the_probes_flags_after_a_separator() -> None:
-    args = replay_probe_job.parse_args(
-        [
-            "run",
-            *("--replay-config", "{}", "--bucket", "b", "--vcpus", "8"),
-            *("--machine-type", "n4-standard-8", "--image", "i", "--plan-uri", "gs://p"),
-            *("--plan-sha256", "e" * 64, "--timeout", "900", "--output", "/tmp/o"),
-            *("--destination", "gs://d", "--"),
-            *replay_probe_job.probe_arguments(
-                phases="mixed", concurrency=8, serial_s=1, warmup_s=1, duration_s=5, mix="x=1"
-            ),
-        ]
-    )
-    assert args.probe_arguments[:2] == ["-phases", "mixed"]
-
-
-def test_the_probe_is_built_into_the_platform_and_into_no_tool() -> None:
-    """The probe is instrument, not subject: it must not move a tool's identity or join a roster."""
-    recipe = (Path(__file__).parents[2] / "benchmark/build/Dockerfile").read_text()
-    slices = build_image.attribute_recipe(recipe)
-    assert "replay_probe_build" in slices.platform_stages
-    assert any("--from=replay_probe_build" in line for line in slices.platform_lines)
-    for tool in TOOLBOX_TOOLS:
-        assert "replay_probe_build" not in slices.tool_stages[tool]
-        assert not any("replay-probe" in line for line in slices.tool_lines[tool])
-    assert not any("probe" in tool for tool in TOOLBOX_TOOLS)
+def test_a_missing_stage_is_a_row_and_the_server_view_is_this_stages_own() -> None:
+    result = replay_probe.acceptance(summary(stage("serial"), stage("target")), DEADLINE)
+    rows = {row["load"]: row for row in result["rows"]}
+    assert rows["half"]["verdict"] == "insufficient"
+    assert result["overall"] == "insufficient"
+    assert rows["serial"]["server"]["shape_mean_ms"] == 0.5
+    assert rows["serial"]["server"]["http_mean_ms"] == 100.0
+    assert rows["serial"]["client_cpu_fraction"] == 0.2
