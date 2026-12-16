@@ -818,3 +818,114 @@ def test_a_symlinked_dataset_root_has_no_identity(tmp_path: Path) -> None:
         replay_fixture.seekparquet_identity(link)
     with pytest.raises(replay.ReplayError, match="not a directory"):
         replay_fixture.seekparquet_identity(Path(str(link) + "/"))
+
+
+def _duplicate_overrun(observation: dict[str, Any], count: int) -> None:
+    for _ in range(2):
+        _meters(observation).append(
+            {
+                "name": replay.INJECT_OVERRUN_COUNTER,
+                "type": "counter",
+                "tags": {"shape": "worker_page"},
+                "count": count,
+            }
+        )
+
+
+def _forge_interval_duplicate_overrun(observed: dict[str, Any]) -> None:
+    _duplicate_overrun(observed["samples"][0], 10)
+
+
+def _forge_boundary_duplicate_overrun(observed: dict[str, Any]) -> None:
+    _duplicate_overrun(observed["after"], 10)
+
+
+def _forge_interval_without_request_counter(observed: dict[str, Any]) -> None:
+    sample = observed["samples"][0]["metrics"]
+    sample["meters"] = [m for m in sample["meters"] if m["name"] != replay.REQUEST_COUNTER]
+
+
+def _forge_duplicate_malformed_request_counter(observed: dict[str, Any]) -> None:
+    _meters(observed["after"]).append(
+        {"name": replay.REQUEST_COUNTER, "type": "counter", "tags": {}, "count": "many"}
+    )
+
+
+def _forge_interval_without_skips(observed: dict[str, Any]) -> None:
+    sample = observed["samples"][0]["metrics"]
+    sample["meters"] = [m for m in sample["meters"] if m["name"] != replay.LIST_INDEX_SKIPS_COUNTER]
+
+
+def _forge_skips_fall(observed: dict[str, Any]) -> None:
+    _set_meter(observed["samples"][0], replay.LIST_INDEX_SKIPS_COUNTER, "count", 81.0)
+
+
+def _forge_list_identity(observed: dict[str, Any]) -> None:
+    observed["after"]["metrics"]["serving"]["fixture_identity"] = ["not", "a", "string"]
+
+
+@pytest.mark.parametrize(
+    ("forge", "reason"),
+    [
+        (_forge_interval_duplicate_overrun, "sample 0 scrape has 2"),
+        (_forge_boundary_duplicate_overrun, "after scrape has 2"),
+        (_forge_interval_without_request_counter, "sample 0 scrape has no swath.replay.http"),
+        (_forge_duplicate_malformed_request_counter, "after scrape has 2 swath.replay.http"),
+        (_forge_interval_without_skips, "sample 0 scrape has no swath.replay.delimiter"),
+        (_forge_skips_fall, "falls from sample 0 to after"),
+        (_forge_list_identity, "after scrape states no fixture identity"),
+    ],
+)
+def test_every_retained_scrape_is_held_to_the_meter_rules(forge: Any, reason: str) -> None:
+    """Acceptance and grading share one meter rule over every scrape, interval
+    samples included: each required meter once, well formed, never falling."""
+    go = golden_case()
+    observed = json.loads(json.dumps(golden_evidence()))
+    forge(observed)
+    errors = replay.evidence_errors(go, observed, purpose="canary", bucket="runner-replay-canary")
+    assert any(reason in error for error in errors), errors
+    timing = replay.replay_timing_assessment(go, observed, bucket="runner-replay-canary")
+    assert timing["state"] == replay.INSUFFICIENT_EVIDENCE
+
+
+def test_a_disabled_index_must_count_zero_skips_in_every_scrape() -> None:
+    """A delta of zero is not enough: one skip throughout still means an index."""
+    observed = json.loads(json.dumps(golden_evidence()))
+    for observation in (observed["before"], *observed["samples"], observed["after"]):
+        for meter in _meters(observation):
+            if meter["name"] == replay.LIST_INDEX_BUILD_LATENCY_TIMER:
+                meter.update(count=0, sum_ms=0.0)
+            elif meter["type"] == "gauge" and "delimiter.index" in meter["name"]:
+                meter["value"] = 0.0
+            elif meter["name"] == replay.LIST_INDEX_SKIPS_COUNTER:
+                meter["count"] = 1.0
+    off = replay.parse_document(
+        go_document(
+            latency_model=INJECTED, replay_max_concurrent_requests=64, replay_list_index=False
+        )
+    )
+    summary = replay.list_index_summary(off, observed)
+    assert summary is not None
+    assert summary["reasons"] == ["the server reports index skips or declines without an index"]
+
+
+def test_a_deadline_that_saturates_before_division_is_refused() -> None:
+    """Go saturates the declared duration first: 1e14 ms at scale 1e13 would be
+    served as about 0.92 ms, not 10 ms."""
+    document = timing_config().as_dict()
+    backend = document["backend"]
+    assert isinstance(backend, dict) and isinstance(backend["latency_model"], dict)
+    backend["latency_model"] = {
+        "deadlines_ms": dict.fromkeys(replay.INJECT_SHAPES, 100_000_000_000_000),
+        "scale": 10_000_000_000_000.0,
+        "jitter": "none",
+    }
+    with pytest.raises(replay.ReplayError, match="saturates"):
+        replay.parse_document(document)
+
+
+def test_an_index_budget_a_float64_gauge_cannot_state_is_refused() -> None:
+    """The server reports 9007199254740993 as 9007199254740992.0."""
+    with pytest.raises(replay.ReplayError, match="float64"):
+        replay.parse_document(go_document(replay_list_index_max_bytes=(1 << 53) + 1))
+    replay.parse_document(go_document(replay_list_index_max_bytes=1 << 53))

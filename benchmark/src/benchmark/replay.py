@@ -280,6 +280,13 @@ class ReplayConfig:
                 value = getattr(allocation, field)
                 if value is not None and value > _INT64_MAX:
                     raise ReplayError(f"{field} exceeds the server's 64-bit range")
+            index_budget = allocation.replay_list_index_max_bytes
+            if index_budget is not None and float(index_budget) != index_budget:
+                # The server reports the budget as a float64 gauge; a value it
+                # cannot represent exactly could never be confirmed.
+                raise ReplayError(
+                    "replay_list_index_max_bytes must be exactly representable as a float64"
+                )
             if (
                 allocation.replay_list_index is False
                 and allocation.replay_list_index_max_bytes is not None
@@ -333,22 +340,19 @@ def counter_value(observation: object, name: str) -> float | None:
     meters = metrics.get("meters")
     if not isinstance(meters, Sequence) or isinstance(meters, str | bytes):
         return None
-    matches: list[float] = []
-    for meter in meters:
-        if not isinstance(meter, Mapping):
-            continue
-        count = meter.get("count")
-        if (
-            meter.get("name") == name
-            and meter.get("type") == "counter"
-            and meter.get("tags") == {}
-            and isinstance(count, int | float)
-            and not isinstance(count, bool)
-            and math.isfinite(count)
-            and count >= 0
-        ):
-            matches.append(float(count))
-    return matches[0] if len(matches) == 1 else None
+    # Identity first, value second: a duplicate with a malformed count is still
+    # a duplicate, and makes the counter ambiguous.
+    matches = [
+        meter
+        for meter in meters
+        if isinstance(meter, Mapping)
+        and meter.get("name") == name
+        and meter.get("type") == "counter"
+        and meter.get("tags") == {}
+    ]
+    if len(matches) != 1:
+        return None
+    return _finite_nonnegative(matches[0].get("count"))
 
 
 def _meter_matches(
@@ -430,6 +434,10 @@ def served_deadline_ns(base_ms: int, scale: float) -> int:
     range at about 292 years; such a treatment is refused here rather than
     graded against a deadline no run can meet.
     """
+    if base_ms * 1_000_000 >= 1 << 63:
+        # Go's parseDuration saturates the declared deadline itself before
+        # dividing (latency.go), so the hold would not be base / scale at all.
+        raise ReplayError(f"a {base_ms} ms deadline saturates the server's duration range")
     quotient = base_ms * 1_000_000 / scale
     if not math.isfinite(quotient) or quotient >= float(1 << 63):
         raise ReplayError(
@@ -508,7 +516,7 @@ def go_serving_errors(
     if bucket is not None:
         expected["bucket"] = bucket
     observations, errors = _go_observations(evidence)
-    identities: set[object] = set()
+    identities: set[str] = set()
     starts: list[int] = []
     previous_uptime = -1
     for phase, observation in observations:
@@ -530,7 +538,8 @@ def go_serving_errors(
         identity = serving.get("fixture_identity")
         if not isinstance(identity, str) or not identity:
             errors.append(f"{phase} scrape states no fixture identity")
-        identities.add(identity)
+        else:
+            identities.add(identity)
         uptime = _nonnegative_int(payload.get("uptime_ms"))
         sampled = _nonnegative_int(payload.get("sampled_at_epoch_ms"))
         if uptime is None or sampled is None or sampled == 0 or uptime > sampled:
@@ -547,10 +556,69 @@ def go_serving_errors(
             "the scrapes imply different server start times: the server restarted "
             f"(spread {max(starts) - min(starts)} ms > {GO_START_TOLERANCE_MS} ms)"
         )
+    errors.extend(_go_meter_errors(observations))
     summary = list_index_summary(config, evidence)
     reasons = summary.get("reasons") if summary is not None else None
     if isinstance(reasons, list):
         errors.extend(f"list index: {reason}" for reason in reasons)
+    return errors
+
+
+def _go_cumulative_meters() -> list[tuple[str, str, dict[str, str], tuple[str, ...], bool]]:
+    """``(name, kind, tags, fields, may_be_absent)`` of every cumulative meter read.
+
+    All are published from server startup (swath v0.6.0 ``server/server.go``,
+    ``server/storemeters.go``) except the per-shape overrun counter, which
+    appears at its first event (``metrics/defs.go``) and is zero until then.
+    """
+    meters: list[tuple[str, str, dict[str, str], tuple[str, ...], bool]] = [
+        (REQUEST_COUNTER, "counter", {}, ("count",), False),
+        (ERROR_COUNTER, "counter", {}, ("count",), False),
+        (LIST_INDEX_SKIPS_COUNTER, "counter", {}, ("count",), False),
+    ]
+    for reason in LIST_INDEX_DECLINE_REASONS:
+        meters.append(
+            (LIST_INDEX_DECLINES_COUNTER, "counter", {"reason": reason}, ("count",), False)
+        )
+    for shape in INJECT_SHAPES:
+        tags = {"shape": shape}
+        meters.append((REQUEST_LATENCY_TIMER, "timer", tags, ("count", "sum_ms"), False))
+        meters.append((INJECT_OVERRUN_COUNTER, "counter", tags, ("count",), True))
+    return meters
+
+
+def _go_meter_errors(observations: list[tuple[str, object]]) -> list[str]:
+    """Every retained scrape carries each required cumulative meter exactly once,
+    well formed, and no value falls from one scrape to the next.
+
+    This is the one meter rule for Go evidence; acceptance and the timing grade
+    both receive its errors through ``go_serving_errors``.
+    """
+    errors: list[str] = []
+    previous: dict[tuple[str, str, str], tuple[str, float]] = {}
+    for phase, observation in observations:
+        for name, kind, tags, fields, may_be_absent in _go_cumulative_meters():
+            matches = _meter_matches(observation, name, kind, tags)
+            if matches is None:
+                break  # the payload itself is refused by the serving checks
+            label = name + (
+                "{" + ",".join(f"{k}={v}" for k, v in tags.items()) + "}" if tags else ""
+            )
+            if len(matches) > 1:
+                errors.append(f"{phase} scrape has {len(matches)} {label} meters")
+                continue
+            if not matches and not may_be_absent:
+                errors.append(f"{phase} scrape has no {label}")
+                continue
+            for field in fields:
+                value = 0.0 if not matches else _finite_nonnegative(matches[0].get(field))
+                if value is None:
+                    errors.append(f"{phase} scrape's {label} {field} is malformed")
+                    continue
+                key = (name, ",".join(f"{k}={v}" for k, v in sorted(tags.items())), field)
+                if key in previous and value < previous[key][1]:
+                    errors.append(f"{label} {field} falls from {previous[key][0]} to {phase}")
+                previous[key] = (phase, value)
     return errors
 
 
@@ -807,7 +875,14 @@ def list_index_summary(config: ReplayConfig, evidence: object) -> dict[str, obje
                 reasons.append("the server recorded a list-index build that was not requested")
             if any(build[field] != 0 for field, _name, _tags in LIST_INDEX_BUILD_GAUGES):
                 reasons.append("list-index build gauges are not zero without a build")
-            if skips or any(declines.values()):
+            counted = [
+                _finite_nonnegative(meter.get("count"))
+                for _phase, observation in observations
+                for name, tags in [(LIST_INDEX_SKIPS_COUNTER, {})]
+                + [(LIST_INDEX_DECLINES_COUNTER, {"reason": r}) for r in LIST_INDEX_DECLINE_REASONS]
+                for meter in (_meter_matches(observation, name, "counter", tags) or [])
+            ]
+            if any(value != 0 for value in counted):
                 reasons.append("the server reports index skips or declines without an index")
         else:
             budget = GO_DEFAULT_LIST_INDEX_MAX_BYTES if requested_max is None else requested_max
