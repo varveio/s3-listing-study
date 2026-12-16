@@ -47,9 +47,9 @@ Built locally with `--target`, the stage's `/opt/swath/swath --version` prints
 `8a12ba085743a8acd300f405e3e5e769d741183e1ee1a6ecef3da3880f8c7cbe`, the
 archive's own binary [OBS build/version.txt, build/observation.md]. Its
 `swath list --help` is kept as
-[`build/list-help.txt`](../receipts/observations-v0.6.0/build/list-help.txt); the
-flag defaults it states agree with the ones read from source (claim
-`help-text-is-release-artifact`).
+[`build/list-help.txt`](../receipts/observations-v0.6.0/build/list-help.txt);
+whether every flag default it states matches the source is recorded as an
+open question (claim `help-text-is-release-artifact`).
 
 ## The three modes
 
@@ -82,17 +82,18 @@ The rest of the argv:
 
 - **`--workers N`** is the one exposed knob, the plan's `concurrency`. The
   capsule declares it as a ceiling of 64, Swath's own default (claim
-  `workers-default-64`), not as an achieved width: with the default limiter on,
-  each HTTP attempt waits for a permit from an adaptive limit that starts at `--workers`, never
-  exceeds it and falls only on throttle answers (claims
-  `limiter-bounds-attempts`, `limiter-cuts-only-on-throttle`). What a run
+  `workers-default-64`), not as an achieved width: with the default adaptive
+  limiter, each application attempt of the listing client first takes a permit
+  under a limit that never exceeds `--workers`, and only a classified throttle
+  answer can lower that limit (claims `limiter-bounds-attempts`,
+  `limiter-cuts-only-on-throttle`). What a run
   achieved is in its report's `diagnostics`, not in its configuration.
-- **`--anonymous`** is sent when the request is unsigned. A signed request
-  drops it and leaves credentials to the AWS SDK chain (claim
-  `credentials-sdk-chain`); no run has exercised the signed path.
-- **`--s3-region`** is the signing region. Swath does not discover a
-  bucket's region; an answer naming another region fails the run (claim
-  `no-region-discovery`).
+- **`--anonymous`** is sent when the request is unsigned; a signed request
+  omits it. No run has exercised the signed path.
+- **`--s3-region`** is the signing region. An answer that names the bucket's
+  other region is classified `region_redirect` and mapped to an invalid
+  request rather than retried, so the plan's region has to be the bucket's
+  [SRC internal/source/s3/client/classify.go:26-31; internal/source/objhttp/listing.go:27-28 @ 4428c7c].
 - **`--endpoint-url`** is set for a replay server or emulator; a custom
   endpoint turns on path-style addressing (claim `endpoint-and-path-style`).
 - **`--report`** is requested in every mode, at the sink root and outside the
@@ -107,15 +108,16 @@ time, so a result must be read against the allocation it ran on: the reorder
 budget `--sort-buffer` (claim `sort-buffer-default`), the encoder count
 `--encoders`, and the spill cap `--spill-budget` (claim `spill-cap-default`);
 the report's `invocation` and `diagnostics` record what each resolved to.
-The others keep their fixed defaults: Parquet parts of 64 MiB, also
-cut after 30 s (claim `part-defaults`), a 30 s request timeout, a 10-minute stall timeout
-that exits 75 (claim `stall-watchdog`), no `--max-duration`, no request rate
+The others keep their fixed defaults, as the released binary's help states
+them: Parquet parts of 64 MiB, also cut after 30 s, a 30 s request timeout
+[OBS build/list-help.txt], a 10-minute stall timeout that exits 75 (claim
+`stall-watchdog`), no `--max-duration`, no request rate
 cap, the adaptive limit on, and key-range listing except on Cloudflare R2
 (claim `tree-mode-selection`). A plan that sets any of these is tuning, and is
 disclosed wherever its result appears.
 
 Not offered as modes: JSONL, which writes a key that is not valid UTF-8 with
-replacement characters (claim `jsonl-invalid-utf8-lossy`); the terminal
+replacement characters [SRC internal/textout/sink.go:250-253 @ 4428c7c]; the terminal
 table; `--all-versions`; filters; `--seed-from`; bucket output; `swath du`;
 and `swath resume`.
 
@@ -129,14 +131,15 @@ the stdout mode's spill on the same filesystem as the other two, the one the
 harness provisions for output. Left at the container's `/tmp`, the spill would
 land on the container's root filesystem instead; that this is the overlay on
 a Batch VM is inferred from the drivers, which mount no tmpfs there, and was
-not checked on one. Were it a tmpfs, Swath would only warn, and spilled rows
-would occupy memory outside the process whose peak RSS Swath reports (claim
-`report-peak-rss`).
+not checked on one. Were it a tmpfs, Swath would only warn that spilled rows
+are held in memory outside the peak RSS (claim `spill-locations`).
 
 Two consequences follow. The default spill cap follows the sink filesystem's
 free space (claim `spill-cap-default`), so the size of the sink disk is an
-input to a run. And a killed text run leaves its scratch directory, with any
-spill in it, in the sink (claim `killed-text-run-leaves-scratch`). The sink is
+input to a run. And upstream's comment on the text scratch directory says a
+killed attempt leaves it, with any spill in it, for the user to delete
+[SRC internal/inventory/inventory.go:1400-1408 @ 4428c7c]; here that is the
+sink. The sink is
 the attempt's `native/` tree, which the worker uploads whole only when the
 attempt retains its products; by default it uploads just the run report from
 it, so the scratch, like a dataset's sidecars, is evidence only on a
@@ -192,7 +195,7 @@ stream; a last record with no terminating LF (a product cut short); a time that
 is not a valid UTC instant with exactly six fraction digits; a size, ETag or
 storage class that is not ASCII; a key over 1,024 bytes, outside the requested
 prefix, or not strictly after the previous key (Swath emits unique keys in
-ascending byte order, claim `global-order-guard`); a key that unescapes to
+ascending byte order, claim `order-and-prefix-violations-fatal`); a key that unescapes to
 TAB, LF or CR, which the contract cannot carry; and, for `.zst`, an input that
 is not Zstandard, a frame that declares no content checksum, fails it, or ends
 before its end. Any number of frames, with or without a declared content
@@ -267,8 +270,9 @@ and object-size total all coincide with this report's cannot be told apart
 from the product alone; a dataset is further bound by its `run.json`.
 
 What the cross-check is not: `complete` and `end_of_scope` are Swath's own
-account. For the range engine `complete` is true on every run that returns
-without an error, so it records that no stop occurred, not that an
+account. The range engine sets `complete` from the absence of a `--max-keys`
+truncation, an option `swath list` does not offer, so on the success outcomes
+the cross-check accepts it records that no cap stopped the listing, not that an
 independent check found every key (claim `coverage-complete-is-not-a-check`).
 The cross-check lets the study refuse a run Swath itself reports as stopped,
 filtered, resumed, miscounted or scoped to another prefix; it does not
@@ -399,11 +403,10 @@ No attempt of this subject has run through the replay instrument, on GCP
 Batch, against AWS S3, or at any scale beyond 318 objects, and no verifier
 verdict exists for it. `tool.json` records smoke as not run, verification as
 not attempted and benchmark eligibility as undecided. Request counts per key,
-end-check cost, peak memory, throughput, connection sharing and behaviour on
-a store that does not list in byte order are recorded as `unverified` (claims
-`request-count-unmeasured`, `end-check-requests-unmeasured`,
-`peak-memory-unmeasured`, `throughput-unmeasured`,
-`http2-connection-sharing-unmeasured`, `non-byte-order-store-silent-miss`).
+end-check cost, peak memory, throughput and the incidence of pages that hide
+keys are recorded as `unverified` (claims `request-count-unmeasured`,
+`end-check-requests-unmeasured`, `peak-memory-unmeasured`,
+`throughput-unmeasured`, `non-byte-order-store-silent-miss`).
 
 ## Open harness interaction: timeouts and the graceful stop
 
@@ -411,22 +414,23 @@ The worker ends a timed-out attempt by sending SIGTERM to the subject's
 process group, waiting `--term-grace` (5 s by default) and then sending
 SIGKILL; the attempt's exit is recorded as 124 (the worker's
 [`measure.py`](../../../benchmark/src/benchmark/measure.py)). Swath answers the first SIGTERM with a
-graceful stop and forces an exit only 15 s later, with a further 5 s backstop
-(claim `signal-handling`), and writes its report at the end of that stop but
-not when it is killed with SIGKILL (claim `report-written-on-failure`). The
+graceful stop and forces an exit only 15 s later, with a further 5 s backstop,
+writing the outcome and report of a forced exit only on a best-effort basis
+(claim `signal-handling`); a process killed with SIGKILL writes nothing. The
 5 s grace is shorter than that stop, so a timed-out attempt can be killed
 before its report exists, a dataset can be left with parts and no manifest
 (claim `manifest-is-commit`), and a text run's scratch stays in the sink. A
 timed-out attempt gets no row count in any case: the worker skips counting
 for every timeout, report or not (the timeout branch of `measure.py`). This is inferred from the two
 sources and has not been observed. Outside the timeout path, a Swath that
-stops on a signal re-raises it on itself (claim `signal-exit-by-death`), so
-the worker records a death by signal rather than exit 130 or 143.
+stops on a signal re-raises it on itself (claim `signal-handling`), so
+the worker records a death by signal rather than exit 130 or 143, unless
+Swath's 1 s fallback exits with the code instead.
 
-A related bound: a request that keeps failing transiently is asked again for
-as long as the run lives (claim `requeue-forever`), and the stall watchdog
-stops it only after 10 minutes with no progress anywhere (claim
-`stall-watchdog`). A harness timeout shorter than that, or a run in which
+A related bound: a range-engine or tree-mode request that keeps failing
+retryably is asked again while its call's context is live (claim
+`requeue-forever`), and the stall watchdog stops the run only once its sampled
+liveness has stayed unchanged for 10 minutes (claim `stall-watchdog`). A harness timeout shorter than that, or a run in which
 other ranges keep progressing, ends such an attempt by timeout rather than by
 Swath's own failure.
 

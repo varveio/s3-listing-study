@@ -32,7 +32,7 @@ worker count, never exceeds it, and is lowered only by throttle answers
 (claims `limiter-bounds-attempts`, `limiter-cuts-only-on-throttle`); and the
 number of key ranges being listed is however many the engine has split the
 keyspace into, which can exceed the worker count by one range the drainer
-lists itself (claim `drainer-expands-unclaimed-range`). What a campaign asks
+lists itself (claim `workers-default-64`). What a campaign asks
 for is plan content; what was achieved is a fact about the run (`diagnostics`
 in the run report) and never `config`.
 """
@@ -111,8 +111,9 @@ MODES = {
 #   bound; a text file's rows are formatted by that many goroutines, a stream's
 #   by one — `internal/inventory/inventory.go:542-557`, `:605-621`,
 #   `:1078-1083` @4428c7ce),
-#   `--spill-budget` (spill cap: half the spill filesystem's free space after
-#   a reserve, for a local output; claim `spill-cap-default`). The run
+#   `--spill-budget` (spill cap: a share of the spill filesystem's free
+#   space less a reserve, claim `spill-cap-default`; the local observation
+#   recorded half, `disk_half`, with a 1 GiB reserve). The run
 #   report's `invocation` and `diagnostics` record what each resolved to.
 #
 # Fixed defaults, NOT set by the study: `--part-size` (64 MiB),
@@ -128,7 +129,8 @@ MODES = {
 # Not exercised by any mode here: `swath resume`, `swath du`, `--seed-from`, a
 # bucket `-o`, `--all-versions`, every filter flag, and `--format jsonl` (a key
 # that is not valid UTF-8 reaches JSONL with U+FFFD substituted and, for S3, no
-# exact companion member, so it is not offered as a key-exact listing).
+# exact companion member, so it is not offered as a key-exact listing:
+# `internal/textout/sink.go:250-253` @4428c7ce).
 #
 # Exit codes reach the harness as ordinary non-zero exits (the contract has no
 # per-capsule exit mapping): 1 fatal, 2 usage or refused, 3 incomplete, 74 disk
@@ -139,10 +141,10 @@ MODES = {
 # report. Read from source, not observed here: on SIGINT/SIGTERM/SIGHUP Swath
 # stops gracefully, forcing an exit 15 s later with a further 5 s backstop, then
 # re-raises the signal on itself, so a signal death is recorded rather than
-# 128+N unless its 1 s fallback fires (claims `signal-handling`,
-# `signal-exit-by-death`). The worker's timeout path sends SIGTERM and allows
-# `--term-grace` (5 s by default) before SIGKILL, which is shorter than that
-# stop; a timed-out run may therefore leave no report.
+# 128+N unless its 1 s fallback fires (claim `signal-handling`). The worker's
+# timeout path sends SIGTERM and allows `--term-grace` (5 s by default) before
+# SIGKILL, which is shorter than that stop; a timed-out run may therefore leave
+# no report (inferred, not observed).
 
 
 def _concurrency(request: CommandRequest) -> str:
