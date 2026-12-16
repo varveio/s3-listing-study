@@ -68,9 +68,18 @@ they changed.
   wording. `ListCommand` is untouched: it still drives the `list_objects_v2`
   paginator with `PageSize` from `--page-size`
   [SRC awscli/customizations/s3/subcommands.py:800,867-875,932-939 @ 11e5112].
-- `awscli/customizations/s3/{factory,s3handler,results,subscribers,transferconfig,utils}.py`
-  and `awscli/s3transfer/crt.py`: transfer manager, CRT client and upload/download
-  subscribers. `s3 ls` and `s3api list-*` do not use them.
+- `awscli/customizations/s3/factory.py`: `s3 ls` builds its botocore client
+  through this module's `ClientFactory` [SRC awscli/customizations/s3/subcommands.py:790-797 @ 11e5112],
+  and that class is byte-identical at the two commits
+  [SRC awscli/customizations/s3/factory.py:109-126 @ 11e5112]
+  [SRC awscli/customizations/s3/factory.py:36-53 @ 12d962d]; the diff to the
+  module is CRT constants and `TransferManagerFactory`, which only the transfer
+  commands call. `S3Command` and `ListCommand` are identical line for line
+  (old 772–976, new 790–994).
+- `awscli/customizations/s3/{s3handler,results,subscribers,transferconfig,utils}.py`
+  and `awscli/s3transfer/crt.py`: transfer handlers, CRT transfer client and
+  upload/download subscribers. Neither the `s3 ls` nor the `s3api list-*` path
+  reaches them; `awscrt` is therefore not on the listing path.
 - The S3 service model: the `ListObjectsV2`, `ListObjects` and
   `ListObjectVersions` operations and every shape reachable from their inputs
   and outputs are identical except the `ObjectStorageClass` enum, which gains
@@ -93,6 +102,19 @@ they changed.
   in the portable-executable lock file at both commits
   [SRC requirements/download-deps/portable-exe-lock.txt:208 @ 11e5112]
   [SRC requirements/download-deps/portable-exe-lock.txt:190 @ 12d962d].
+
+**Dependencies, and what this bound covers.** The vendored botocore is part
+of this tree (`awscli/botocore/`), so its changes are in the diff above and were
+read: retries, HTTP session, endpoint, client, config provider, serializer,
+signers, utils. `urllib3` is not vendored; the lock file pins 2.6.3 at both
+commits, but that is the build's declared input, not a reading of the bytes in
+the frozen executable, which was not unpacked. The frozen CPython moves from
+3.14.6 to 3.14.10 (self-reported by both builds); `http.client`, `ssl` and
+`socket` changes inside that patch range were **not** audited. So "unchanged"
+in this record means unchanged in aws-cli's own code and its vendored botocore;
+the HTTP stack beneath them is unchanged by declaration (urllib3) or unaudited
+(CPython), and the paired adapter and fault-probe observations are the only
+check on it.
 
 **Changed on the listing path** — two areas, below. They are small,
 self-contained, and reviewable as a diff, so a full blind re-derivation of the
