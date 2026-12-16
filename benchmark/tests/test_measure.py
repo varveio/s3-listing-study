@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import signal
+import subprocess
 import sys
 import threading
 import time
@@ -348,36 +349,51 @@ def test_a_workers_own_balloon_does_not_become_the_next_subjects_peak(tmp_path: 
     every later subject's measurement: 300 MB touched and freed here makes
     ``python -c pass`` report 318 MB without the pre-fork reset. Linux
     semantics; this suite is Linux-only.
+
+    The worker is a fresh interpreter importing only ``benchmark.measure``, as
+    the real worker does, so its floor is the worker's (about 57 MB measured
+    on Linux x86-64), not this suite's.
     """
-
-    def lean_exec(name: str) -> dict[str, object]:
-        directory = tmp_path / name
-        directory.mkdir()
-        return measure.run_tool(
-            (sys.executable, "-c", "pass"),
-            directory,
-            timeout=60,
-            term_grace=0.1,
-            env=dict(os.environ),
-        )
-
     # Probed against the kernel directly rather than read off the recorded
     # flag: a worker that stopped resetting must fail this test, not skip it.
     if not procs.reset_self_peak_rss():
         pytest.skip("this kernel refuses the clear_refs peak reset")
 
-    before = lean_exec("before")
+    worker = """
+import json, os, sys
+from pathlib import Path
+import benchmark.measure as measure
+
+def lean_exec(name):
+    directory = Path(sys.argv[1]) / name
+    directory.mkdir()
+    return measure.run_tool(
+        (sys.executable, "-c", "pass"), directory, timeout=60, term_grace=0.1,
+        env=dict(os.environ),
+    )
+
+before = lean_exec("before")
+# Written to, not merely allocated, and then released: the worker's live
+# footprint returns to lean while its high-water mark stays fat.
+balloon = bytearray(300_000 * 1024)
+balloon[::4096] = b"x" * (len(balloon) // 4096)
+del balloon
+after = lean_exec("after")
+print(json.dumps({"before": before, "after": after}, default=str))
+"""
+    completed = subprocess.run(
+        (sys.executable, "-c", worker, str(tmp_path)),
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=True,
+    )
+    runs = json.loads(completed.stdout.splitlines()[-1])
+    before, after = runs["before"], runs["after"]
     baseline = before["max_rss_kb"]
     assert isinstance(baseline, int)
     assert before["max_rss_floor_reset"] is True
 
-    # Written to, not merely allocated, and then released: the worker's live
-    # footprint returns to lean while its high-water mark stays fat.
-    balloon = bytearray(300_000 * 1024)
-    balloon[::4096] = b"x" * (len(balloon) // 4096)
-    del balloon
-
-    after = lean_exec("after")
     peak = after["max_rss_kb"]
     assert isinstance(peak, int)
     # The claim: a balloon this worker has already freed did not follow it into
@@ -386,7 +402,7 @@ def test_a_workers_own_balloon_does_not_become_the_next_subjects_peak(tmp_path: 
 
     floor = after["max_rss_floor_kb"]
     assert isinstance(floor, int)
-    assert 0 < floor < 200_000
+    assert 0 < floor < 150_000
 
 
 def test_a_refused_peak_reset_is_recorded_rather_than_assumed(
