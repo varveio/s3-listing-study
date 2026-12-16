@@ -632,9 +632,10 @@ reported as `not carried further (study decision)`.
 
 Two configurations go forward, one per category: automatic prefix discovery
 and automatic range splitting, with each category's eligible modes named in the
-plan. A configuration is eligible if it completed at least one rung under rule
-1 and was not stopped by rule 2, rule 3 or the spend ceiling; one that entered
-no rung is not eligible. Among the eligible, preference goes first to a product
+plan. A configuration is eligible if it completed at least one rung, passed
+rule 1 on every rung it entered (after any permitted replacement), and was not
+stopped by rule 2, rule 3 or the spend ceiling; one that entered no rung is not
+eligible. Among the eligible, preference goes first to a product
 carrying all five contract fields (key, size, etag, mtime, storage class), then
 to the tool's documented default width (the plan names it per tool), then to a
 draw. The draw takes one canonical case id per remaining configuration, the id
@@ -660,7 +661,11 @@ reserved their rendered `maxRunDuration` plus a ten-minute provisioning
 allowance at that rate (a subject timeout is not the worst case: an 1,800 s
 timeout renders a 3,005 s `maxRunDuration`). When spent cost plus that reserve
 would exceed USD 10, nothing further is dispatched, and outstanding jobs run to
-their own limits. Replacement attempts count against both ceilings.
+their own limits. USD 10 is therefore a limit on dispatch, not a guarantee on
+the final account: queueing and Spot provisioning before a task starts are not
+bounded by `maxRunDuration`, so a job can outlast its reserve, and any overrun
+is reported with the campaign's spend. Replacement attempts count against both
+ceilings.
 
 ### Stage 2 — focused real-S3 validation
 

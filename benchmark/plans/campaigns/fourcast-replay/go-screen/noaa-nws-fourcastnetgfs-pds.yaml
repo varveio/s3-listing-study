@@ -46,8 +46,12 @@
 # (claim ids from tools/<tool>/data/claims.json). s3-fast-list's single chain
 # also rests on its entry's source reading: with no hints one range is listed by
 # flat_list through the SDK paginator with no MaxKeys (docs/mechanism.md,
-# tasks_s3.rs:108-305 @ f36fe97); a last-seen-key resume would show as an extra
-# request. On FourCast each mode must show 4,082 worker-page requests.
+# tasks_s3.rs:108-305 @ f36fe97). A last-seen-key resume can add a metered
+# request, but need not: a resume after a timeout the server never answered
+# replaces the missing page request, so the aggregate counts cannot exclude
+# every resume. The mode stays in the projected set under the model assumption
+# the methodology states. On FourCast each mode must show 4,082 worker-page
+# requests.
 #
 # Selection categories and documented default widths:
 #   automatic prefix discovery: rclone recursive-walk (--checkers 8),
