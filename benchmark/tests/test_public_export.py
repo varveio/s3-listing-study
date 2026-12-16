@@ -320,13 +320,18 @@ def test_a_refused_measurement_is_never_charted(tmp_path: Path) -> None:
     )
     with pytest.raises(public_render.RenderError, match="refused measurement"):
         public_render.render_charts(explicit, rows=release.rows, output_dir=tmp_path / "charts")
+    unattributed = tmp_path / "unattributed.yaml"
+    unattributed.write_text(CHARTS.replace("csv_columns: [attempt_id, ", "csv_columns: ["))
+    with pytest.raises(public_render.RenderError, match="must cite attempt_id"):
+        public_render.render_charts(unattributed, rows=release.rows, output_dir=tmp_path / "charts")
 
     # Derived files edited by hand, without a reseal.
-    chart_csv.write_text(chart_csv.read_text() + "delta.dddd.s1,delta,1.5\n")
+    chart_csv.write_text(chart_csv.read_text() + "delta.dddd.s1,delta,1.5\n,delta,1.5\n")
     summary = directory / "summary.csv"
     summary.write_text(summary.read_text().replace("measurement_refused", "measurement", 1))
     problems = public_validate.validate(directory)
     assert any("delta.dddd.s1 is a refused measurement" in problem for problem in problems)
+    assert any("a row carries no attempt_id" in problem for problem in problems)
     assert any("publication_status disagrees" in problem for problem in problems)
 
 
@@ -369,6 +374,24 @@ def _live_with_fixture(row: dict[str, Any]) -> None:
     row["fixture"] = {"id": "bucket/abc", "sha256": "a" * 64, "serving_mode": "sorted"}
 
 
+def _promote_with_complete_evidence(row: dict[str, Any]) -> None:
+    _promote_both_copies(row)
+    row["replay"]["evidence_state"] = "COMPLETE"
+
+
+def _unbind(row: dict[str, Any]) -> None:
+    row["state"]["evidence"] = "MISSING_EVIDENCE"
+
+
+def _move_subject_vcpus(row: dict[str, Any]) -> None:
+    row["machine"]["subject_vcpus"] = 8
+
+
+def _regrade(row: dict[str, Any]) -> None:
+    row["classification"]["replay_timing"] = "PRESSURE_DEGRADED"
+    row["replay"]["timing_state"] = "PRESSURE_DEGRADED"
+
+
 @pytest.mark.parametrize(
     ("attempt_id", "forge", "expected"),
     [
@@ -381,6 +404,12 @@ def _live_with_fixture(row: dict[str, Any]) -> None:
         ("gamma.gggg.s1", _relabel_diagnostic, "public fields give diagnostic"),
         ("alpha.aaaa.s1", _invent_purpose, "classification.purpose 'benchmark' is unknown"),
         ("beta.bbbb.s1", _live_with_fixture, "a live-S3 row carries replay-only fixture"),
+        ("alpha.aaaa.s1", _pass_for_live, "replay-only machine.subject_vcpus"),
+        ("gamma.gggg.s1", _move_subject_vcpus, "subject_vcpus disagrees with replay.allocation"),
+        ("alpha.aaaa.s1", _promote_with_complete_evidence, "COMPLETE, but its request counter"),
+        ("alpha.aaaa.s1", _promote_with_complete_evidence, "TIMING_VALID beside a timing reason"),
+        ("gamma.gggg.s1", _unbind, "COMPLETE without a bound result"),
+        ("alpha.aaaa.s1", _regrade, "counts.by_replay_timing disagrees"),
     ],
 )
 def test_the_validator_refuses_a_forged_and_resealed_status(
@@ -400,6 +429,22 @@ def test_the_validator_refuses_a_forged_and_resealed_status(
     problems = public_validate.validate(directory)
     assert not any("sha256" in problem for problem in problems)
     assert any(expected in problem for problem in problems), problems
+
+
+def test_a_bound_result_that_cannot_be_reread_refuses_the_export(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Binding and projection read result.json separately; the second read must hold."""
+    reads: dict[str, int] = {}
+    real = report.load_json_at
+
+    def flaky(prefix: str, name: str) -> Any:
+        reads[prefix] = reads.get(prefix, 0) + 1
+        return real(prefix, name) if reads[prefix] == 1 else None
+
+    monkeypatch.setattr(report, "load_json_at", flaky)
+    with pytest.raises(public_export.ExportError, match="could not be read again"):
+        export(tmp_path, tmp_path / "out", campaign=measurement_campaign)
 
 
 def test_the_validator_catches_a_summary_that_lost_a_row(tmp_path: Path) -> None:

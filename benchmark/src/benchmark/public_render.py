@@ -343,6 +343,8 @@ def chart_csv(
     chart: Mapping[str, Any], selected: Sequence[Mapping[str, Any]], fixtures: Mapping[str, Any]
 ) -> str:
     columns = list(chart["csv_columns"])
+    if "attempt_id" not in columns:
+        raise RenderError(f"chart {chart['id']}: csv_columns must cite attempt_id")
     buffer = io.StringIO(newline="")
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(columns)

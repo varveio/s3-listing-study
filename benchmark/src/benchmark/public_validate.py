@@ -39,6 +39,7 @@ from benchmark.public_export import (
     sha256_hex,
     sort_key,
 )
+from benchmark.replay import TIMING_VALID
 from benchmark.runtime.command_adapter import PURPOSES
 
 TEXT_SUFFIXES = {".json", ".jsonl", ".csv", ".svg", ".md", ".sha256", ".txt"}
@@ -126,6 +127,7 @@ def check_classification(row: Mapping[str, Any]) -> Iterator[str]:
                 ("capacity_status", classification.get("capacity_status")),
                 ("replay_timing", classification.get("replay_timing")),
                 ("fixture", row.get("fixture")),
+                ("machine.subject_vcpus", (row.get("machine") or {}).get("subject_vcpus")),
             )
             if value is not None
         ]
@@ -141,10 +143,43 @@ def check_classification(row: Mapping[str, Any]) -> Iterator[str]:
             if classification.get(field) != replay.get(mirror):
                 yield f"{attempt}: classification.{field} disagrees with replay.{mirror}"
         evidence_state = replay.get("evidence_state")
+        yield from check_replay_block(row, replay)
     status = classification.get("publication_status")
     expected = publication_status({**classification, "replay_state": evidence_state})
     if status != expected:
         yield f"{attempt}: published as {status}, but its public fields give {expected}"
+
+
+def check_replay_block(row: Mapping[str, Any], replay: Mapping[str, Any]) -> Iterator[str]:
+    """The public slices of the replay evidence rule (`replay.evidence_errors`)."""
+    attempt = row["attempt_id"]
+    if (row.get("machine") or {}).get("subject_vcpus") != (replay.get("allocation") or {}).get(
+        "subject_vcpus"
+    ):
+        yield f"{attempt}: machine.subject_vcpus disagrees with replay.allocation"
+    if replay.get("timing_state") == TIMING_VALID and replay.get("timing_reasons"):
+        yield f"{attempt}: replay.timing_state is {TIMING_VALID} beside a timing reason"
+    if replay.get("evidence_state") != "COMPLETE":
+        return
+    if (row.get("state") or {}).get("evidence") != "RESULT_BOUND":
+        yield f"{attempt}: replay.evidence_state is COMPLETE without a bound result"
+    requests = replay.get("requests") or {}
+    errors = replay.get("errors") or {}
+    counters = [
+        value
+        for value in (
+            requests.get("before"),
+            requests.get("after"),
+            errors.get("before"),
+            errors.get("after"),
+        )
+        if isinstance(value, (int, float)) and not isinstance(value, bool)
+    ]
+    if len(counters) != 4 or counters[1] <= counters[0] or counters[3] != counters[2]:
+        yield (
+            f"{attempt}: replay.evidence_state is COMPLETE, but its request counter did not "
+            "rise or its error counter moved or is missing"
+        )
 
 
 def check_rows(
@@ -158,7 +193,7 @@ def check_rows(
         yield "attempts.jsonl is not in the release's stable sort order"
     if len(rows) != (manifest.get("counts") or {}).get("attempts"):
         yield "manifest attempt count disagrees with attempts.jsonl"
-    for field in ("purpose", "publication_status"):
+    for field in ("purpose", "publication_status", "capacity_status", "replay_timing"):
         observed = counts_by(rows, partial(_classified, field))
         if (manifest.get("counts") or {}).get(f"by_{field}") != observed:
             yield f"manifest counts.by_{field} disagrees with attempts.jsonl"
@@ -219,11 +254,19 @@ def check_charts(directory: Path, rows: Sequence[Mapping[str, Any]]) -> Iterator
     }
     for path in sorted((directory / "charts").glob("*.csv")):
         with path.open(newline="") as handle:
-            for line in csv.DictReader(handle):
-                if line.get("attempt_id") and line["attempt_id"] not in known:
-                    yield f"charts/{path.name}: {line['attempt_id']} is not in attempts.jsonl"
-                elif line.get("attempt_id") in refused:
-                    yield f"charts/{path.name}: {line['attempt_id']} is a refused measurement"
+            reader = csv.DictReader(handle)
+            lines = list(reader) if "attempt_id" in (reader.fieldnames or []) else None
+        if lines is None:
+            yield f"charts/{path.name} has no attempt_id column"
+        else:
+            for line in lines:
+                attempt = line.get("attempt_id") or ""
+                if not attempt:
+                    yield f"charts/{path.name}: a row carries no attempt_id"
+                elif attempt not in known:
+                    yield f"charts/{path.name}: {attempt} is not in attempts.jsonl"
+                elif attempt in refused:
+                    yield f"charts/{path.name}: {attempt} is a refused measurement"
         svg = path.with_suffix(".svg")
         if not svg.is_file():
             yield f"charts/{path.name} has no figure beside it"

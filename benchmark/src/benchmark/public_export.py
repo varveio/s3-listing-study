@@ -1195,6 +1195,14 @@ def build_release(
     rows: list[dict[str, Any]] = []
     for db_row in terminal:
         loaded = report.load_json_at(str(db_row["result_prefix"]), "result.json")
+        if loaded is None and bound_by_id[str(db_row["attempt_id"])]["evidence_state"] == (
+            "RESULT_BOUND"
+        ):
+            # Binding read it a moment ago; a row projected without it would keep
+            # the bound statuses and lose the evidence behind them.
+            raise ExportError(
+                f"{db_row['attempt_id']}: result.json was bound but could not be read again"
+            )
         result = loaded[0] if loaded else None
         native = _load_native_summary(db_row, result)
         row = public_row(
