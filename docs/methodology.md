@@ -405,7 +405,9 @@ endpoint. It is not a general S3 emulator — path-style only, no auth or SigV4
 validation, no `GetObject`/`PutObject`/versions, and listing metadata only. Its
 value here is control: every candidate sees the same immutable fixture, latency
 treatment, backend state, and declared machine allocation without competing for
-a live S3 key-range budget.
+a live S3 key-range budget. (Since 2026-12-16 an uncalibrated functional screen
+may use one allocation per hardware cohort instead; see the screening change
+below.)
 
 The initial cross-tool endpoint observations and reproducer are retained in the
 [`replay-endpoint-compat` receipt](../benchmark/pilots/replay-endpoint-compat/RECEIPT.md).
@@ -547,7 +549,63 @@ S3 stage. Close candidates advance together; the screen is not allowed to
 manufacture a precise podium from differences within its predeclared
 uncertainty or elimination boundary. Every replay number is labeled as
 synthetic throughput against the named replay fixture and latency treatment,
-never as “speed against bucket X.”
+never as “speed against bucket X.” That is the rule for setting a candidate
+aside by timing; setting one aside by function, before calibration, follows the
+2026-12-16 change below.
+
+**Material screening change — 2026-12-16.** A replay attempt may now be an
+**uncalibrated functional screen**: `purpose: diagnostic` under
+`capacity_status: uncalibrated`, one attempt per cell on Spot capacity, on a
+separate hardware cohort sized for its tool class (the smallest box that fits)
+rather than on one common allocation. A screen row decides capability,
+completion, row count, memory and budget, and nothing else: it is never used to
+select or compare by wall time, within a cohort or across cohorts. Its timing
+grade is recorded with it; a `PRESSURE_DEGRADED` grade, or a run too short to
+grade, is not a reason to give a screen a larger box. The pressure thresholds
+above are unchanged, and a measurement row still requires everything it did.
+
+Advancement rules, fixed before any screen result is read:
+
+1. **Function.** The subject and the worker both exit zero, the worker records
+   no row-count error, the count agrees with the staged fixture's own row
+   count, and the replay evidence is `COMPLETE`. A Spot preemption, an
+   instrument refusal, or a timeout that coincides with replay pressure is an
+   unresolved infrastructure case, not a result about the tool, and is allowed
+   one replacement attempt.
+2. **Memory.** For a mode that accumulates its listing, the next rung's memory
+   is estimated from peak RSS less its baseline, per object, plus 25 %. Above
+   the subject memory ceiling of the cohort's box, no further spend is made;
+   an estimate near that ceiling is confirmed by one run.
+3. **Serial chains.** A mode shown to page as one continuation chain runs only
+   on the first rung. That run must be latency-injected, pass rule 1, grade
+   `TIMING_VALID`, and show full 1,000-key pages, the expected request count,
+   no retries and one chain. It yields the per-page overhead
+   `h = (wall − fixed) / pages − deadline`, where `fixed` is its start and exit
+   cost outside the chain and `deadline` that of the shape the chain issues; a
+   later rung of `N` objects is then stated as
+   `fixed + ceil(N/1000) × (deadline + h)`. Fan-out, hinted and adaptive modes
+   are never extrapolated.
+
+A projected figure is not a run and never becomes a row: `purpose` has no value
+for it and publication has no status for it
+([`model.md`](../benchmark/docs/model.md#not-every-attempt-is-a-measurement),
+[`publishing.md`](../benchmark/docs/publishing.md#publication-status)). It may
+appear only as separately labelled prose in a release report, with the attempt
+ids it was computed from and its assumptions. A mode not run further is
+reported as `not carried further (study decision)`.
+
+Two configurations go forward: one automatic prefix-discovery configuration and
+one automatic range configuration that pass rules 1 and 2, chosen by full
+metadata in the product first, then a bounded default width, then a seeded
+draw. Assisted modes (harness-supplied shards or cut points) stay separate and
+fill neither place; no place is reserved for Swath; a candidate set aside for
+budget is disclosed. Calibration is unchanged: a common allocation and a paired
+materially overprovisioned control before any `calibrated` status. The live-S3
+stage then runs serialized, one subject at a time, each through terminal
+settlement before the next is dispatched, and stops on any `SlowDown`, an
+unexplained count mismatch, drift, or a budget breach. The 2026-12 campaign has
+a hard ceiling of USD 10 or 46 attempts, whichever comes first, and reserves
+the worst-case cost of the remaining attempts before each dispatch.
 
 ### Stage 2 — focused real-S3 validation
 
@@ -620,11 +678,14 @@ what they need to rebuild the run.
    the endpoint, backend binding, campaign configuration, runner, and reporter
    work together without producing a comparison. That diagnostic
    capacity canary receives a committed receipt before its plan is marked
-   `calibrated` and scale spending begins.
+   `calibrated` and measurement spending begins. Since 2026-12-16 an
+   uncalibrated functional screen may run before it.
 6. Run the replay screening and configuration sweeps under their predeclared
-   advancement rules. Freeze the finalists before looking at the S3 validation
-   results.
-7. Run the small real-S3 validation set one subject at a time. Include a nearby
+   advancement rules: since 2026-12-16 the functional screen first, then
+   calibration of the selected configurations, then their replay measurements.
+   Freeze the finalists before looking at the S3 validation results.
+7. Run the small real-S3 validation set one subject at a time, each settled
+   before the next is dispatched (2026-12-16). Include a nearby
    contender wherever the study needs to validate replay's selection rather
    than merely the selected configuration's ability to run on S3. Reconcile
    material disagreements before publishing a conclusion about S3.
