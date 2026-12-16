@@ -24,6 +24,7 @@ except ImportError:
     raise SystemExit(2) from None
 
 
+from benchmark.contract import RETIRED_CAPSULES
 from benchmark.runtime.build_selection import BuildSelectionError, load_registered_selection
 
 REQUIRED_DIRS = {"data", "docs", "adapter", "research", "receipts"}
@@ -108,6 +109,11 @@ MIGRATED_TOOLS = {
     "s5cmd",
     "s7cmd",
 }
+
+# What a retired capsule's landing page must say before its first H2, so a
+# reader who arrives there from an old link learns at once that the directory is
+# a record and not the current subject (benchmark.contract.RETIRED_CAPSULES).
+RETIRED_NOTICE = "> **Retired implementation"
 
 HISTORICAL_BANNER = re.compile(
     r"^> \*\*Historical landing page \(\d{4}-\d{2}-\d{2}, capsule migration\)\.\*\* "
@@ -542,6 +548,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not capsule.is_dir():
         print(f"validate-capsule: missing {capsule}", file=sys.stderr)
         return 1
+    # A retired capsule's directory name is not its id: its data files keep the
+    # id its published rows carry, and its build facts are frozen as recorded.
+    retired = RETIRED_CAPSULES.get(args.tool)
+    tool_id = retired.tool if retired is not None else args.tool
 
     tool_data = load_json(capsule / "data" / "tool.json", errors)
     claims_data = load_json(capsule / "data" / "claims.json", errors)
@@ -606,7 +616,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     if build_exists and not any((capsule / "build" / name).is_file() for name in build_files):
         errors.append("build/ exists without Dockerfile or image.json")
     image_metadata = capsule / "build" / "image.json"
-    if image_metadata.is_file():
+    if image_metadata.is_file() and retired is not None:
+        # Not re-derived: tool_build_sha256 hashes repo-relative input paths, so
+        # the record of what the release rows ran cannot match a moved
+        # directory, and rewriting it would turn the record into a new claim.
+        recorded = load_json(image_metadata, errors)
+        if isinstance(recorded, dict) and recorded.get("tool") != tool_id:
+            errors.append(f"build/image.json tool is not the retired id {tool_id!r}")
+    elif image_metadata.is_file():
         try:
             load_registered_selection(repo, args.tool)
         except BuildSelectionError as exc:
@@ -633,8 +650,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         validate_schema(claims_data, repo / "schemas" / "claims.schema.json", "claims.json", errors)
 
     if isinstance(tool_data, dict):
-        if tool_data.get("slug") != args.tool:
-            errors.append("tool.json slug does not match --tool")
+        if tool_data.get("slug") != tool_id:
+            errors.append(f"tool.json slug does not match {tool_id!r}")
         for value in tool_data.get("evidence_roots", []):
             if not (capsule / "data" / value).resolve().exists():
                 errors.append(f"tool.json evidence root does not exist: {value}")
@@ -650,8 +667,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 errors.append(f"tool.json {field} provenance reference does not exist: {reference}")
 
     if isinstance(claims_data, dict):
-        if claims_data.get("tool") != args.tool:
-            errors.append("claims.json tool does not match --tool")
+        if claims_data.get("tool") != tool_id:
+            errors.append(f"claims.json tool does not match {tool_id!r}")
         claims = claims_data.get("claims", [])
         ids = [claim.get("id") for claim in claims if isinstance(claim, dict)]
         if len(ids) != len(set(ids)):
@@ -760,6 +777,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             errors.append(
                 "README introduction must link the tool.json upstream repository "
                 "before the first H2"
+            )
+        if retired is not None and RETIRED_NOTICE not in intro:
+            errors.append(
+                f"README introduction of retired capsule {args.tool} must open with the "
+                f"retirement notice ({RETIRED_NOTICE!r}) before the first H2"
             )
         if not STATUS_BLOCK.search(intro):
             errors.append(

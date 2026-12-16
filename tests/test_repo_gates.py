@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from benchmark.contract import RETIRED_CAPSULES
 from s3_listing_study import cli
 from s3_listing_study.repo import capsule, links, source_anchors
 
@@ -37,6 +38,12 @@ def test_check_links_subcommand_reports_the_repo_surface() -> None:
 
 def test_validate_capsule_subcommand_passes_a_committed_capsule() -> None:
     assert cli.main(["validate-capsule", "--tool", "s3-fast-list"]) == 0
+
+
+def test_a_retired_capsule_validates_under_the_id_its_rows_carry() -> None:
+    """tools/swath-java keeps the id swath and its frozen build facts."""
+    assert RETIRED_CAPSULES["swath-java"].tool == "swath"
+    assert cli.main(["validate-capsule", "--tool", "swath-java"]) == 0
 
 
 @pytest.mark.parametrize("provenance", [None, "source", []])

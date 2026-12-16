@@ -63,14 +63,15 @@ jobs:
       - name: s3p adapter fixture QA
         run: tools/s3p/adapter/fixtures/check.sh
 
-      - name: Current capsule validation (all runnable tools)
+      - name: Current capsule validation (all runnable tools and retired records)
         # The validator and the link checker are packaged subcommands, so they
         # run from the locked environment: jsonschema is a declared dependency
         # of this project, pinned by uv.lock, not a closure the workflow
-        # provisions on the side.
+        # provisions on the side. A retired capsule (RETIRED_CAPSULES) is no
+        # subject, but its pages and evidence links are still checked.
         run: |
           set -euo pipefail
-          for tool in $(uv run python -c 'from benchmark.contract import TOOLBOX_TOOLS; print(" ".join(sorted(TOOLBOX_TOOLS)))'); do
+          for tool in $(uv run python -c 'from benchmark.contract import RETIRED_CAPSULES, TOOLBOX_TOOLS; print(" ".join(sorted(TOOLBOX_TOOLS | set(RETIRED_CAPSULES))))'); do
             uv run s3-listing-study validate-capsule --tool "$tool"
           done
 
@@ -94,7 +95,7 @@ jobs:
         # The sweep over this repo's own anchors is run by whoever holds the
         # pinned checkouts, with --require-checked so it cannot pass having
         # checked nothing:
-        #   uv run s3-listing-study check-source-anchors --tool swath --require-checked \
+        #   uv run s3-listing-study check-source-anchors --tool swath-java --require-checked \
         #     --source-root /path/to/swath-at-7b9a5e2
         run: uv run s3-listing-study check-source-anchors --self-test
 

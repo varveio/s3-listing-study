@@ -1,4 +1,18 @@
-# Swath
+# Swath (Java implementation, retired)
+
+> **Retired implementation: a historical record, not a current subject.** This
+> directory is the study's capsule for the Java implementation of Swath, whose
+> final version was 0.3.2. Upstream has since rewritten Swath in Go and retired
+> the Java code. Every `swath` row in the `2026-09-scale-diagnostics` release ran
+> a Java build, and this capsule is kept as their record: apart from this
+> notice and the heading above it, every file here is byte-identical to the
+> capsule those rows ran with, and its data files keep the id `swath` the rows
+> carry. It is registered with no harness roster and will not be run again.
+> Reproduce or re-export those rows at the release tag
+> `release/2026-09-scale-diagnostics`, where this capsule is still
+> `tools/swath/`. The current Swath capsule, for the Go implementation, is in
+> preparation at v0.6.0 and takes `tools/swath/`; the
+> [tool catalog](../README.md) says where it stands.
 
 [Swath](https://github.com/varveio/swath) lists an S3 bucket and emits the
 listing as JSON Lines, TSV, fixed-width text, or a Parquet dataset, driven by a
