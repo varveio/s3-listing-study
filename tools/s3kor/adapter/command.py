@@ -19,11 +19,14 @@ FIELDS = ("key",)
 """Neither mode exposes size, etag, mtime or storage_class; `normalize.py`
 emits every one of them as NULL for both modes."""
 
-# No concurrency axis: `ls` drives the SDK's `ListObjectsV2Pages`/
-# `ListObjectVersionsPages` auto-paginator, a single serial continuation
-# chain -- concurrency is structurally 1, not a settable knob. `-c/--concurrent`
-# exists only on `cp`/`sync`, not `ls` (`s3kor.go:48,76` vs `39-41`). Absence
-# is the declaration.
+# No concurrency axis: `ls` drives aws-sdk-go-v2's `ListObjectsV2`/
+# `ListObjectVersions` paginator, a single serial continuation chain --
+# request concurrency is structurally 1, not a settable knob. Since v0.2.0 `ls`
+# accepts `-c/--concurrent` (default 30), but on `ls` it only sizes the channel
+# of fetched pages waiting for the printer (`list.go:244-248` @ f6531dc); it
+# changes no request and no output byte, so it is neither the reserved
+# `concurrency` axis nor exposed as a capsule knob, and no argv here emits it.
+# Absence is the declaration.
 LISTING = "listing"
 """The logical name every mode here publishes its listing under."""
 

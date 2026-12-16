@@ -9,19 +9,24 @@ record per line::
 Both modes are one physical line per entry. Framing and validation stay in the
 shared contract through ``emit``.
 
-s3kor's ``ls`` output contract (v0.0.37, ``list.go printAllObjects``)::
+s3kor's ``ls`` output contract (``list.go printAllObjects``, unchanged from
+v0.0.37 to v0.2.2)::
 
     list           one line per object: the FULL object key, nothing else.
     list-versions  one line per version: "<versionId> <key>", one space between.
 
-When ``--custom-endpoint-url`` is set, s3kor writes one informational line to
+When ``--custom-endpoint-url`` is set, v0.0.37 wrote one informational line to
 the same stdout stream before the keys::
 
     Using custom endpoint [<url>] on region [<region>]
 
-Only a matching first physical line is discarded. Later lines with those bytes
-remain keys: the stream is otherwise one key per line, so broad filtering would
-silently make such an object unverifiable.
+v0.2.2 writes that line to stderr instead (``s3kor.go:234`` @ f6531dc), so on
+the current subject the rule below never fires; it stays so the committed
+v0.0.37 payloads still read the same. Only a matching first physical line is
+discarded. Later lines with those bytes remain keys: the stream is otherwise one
+key per line, so broad filtering would silently make such an object
+unverifiable. The one key it could wrongly drop on v0.2.2 output is a first
+listed key spelled exactly like that notice.
 
 Neither mode exposes size, etag, mtime or storage_class — every one of them is
 `-`. In ``list-versions`` the version id is dropped (contract v2 has no version
