@@ -75,10 +75,12 @@ def test_dockerfile_is_self_contained_and_checksum_pinned() -> None:
     source = (ROOT / "benchmark/build/Dockerfile").read_text()
     assert "_PARENT" not in source
     assert "SHARED_BASE" not in source
-    assert source.count("ADD --checksum=sha256:") == 11
+    # obstore's stage fetches two wheels: the subject's and its one dependency's.
+    assert source.count("ADD --checksum=sha256:") == 13
     for stage in (
         "aws_cli_install",
         "minio_mc_install",
+        "obstore_install",
         "ps3_install",
         "rclone_install",
         "s3_fast_list_build",
@@ -111,6 +113,9 @@ def test_toolbox_context_contains_only_runtime_adapters_and_exact_build_inputs()
         "tools/swath-java",
         "!tools/s3-fast-list/build/",
         "!tools/s3-fast-list/build/Cargo.lock",
+        "!tools/obstore/build/",
+        "!tools/obstore/build/requirements.txt",
+        "!tools/obstore/build/obstore_list.py",
         "!tools/s4cmd/build/",
         "!tools/s4cmd/build/requirements.txt",
         "!tools/s3p/build/",
@@ -120,6 +125,8 @@ def test_toolbox_context_contains_only_runtime_adapters_and_exact_build_inputs()
         "**/*.pyc",
     ]
     required_inputs = {
+        "tools/obstore/build/requirements.txt",
+        "tools/obstore/build/obstore_list.py",
         "tools/s3-fast-list/build/Cargo.lock",
         "tools/s3p/build/package.json",
         "tools/s3p/build/package-lock.json",

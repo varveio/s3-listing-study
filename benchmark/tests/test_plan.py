@@ -1657,11 +1657,11 @@ def test_resolve_plan_reports_a_bad_plan_without_a_traceback(
 def test_every_registered_tool_is_discoverable() -> None:
     """The roster check is only as good as the set it compares against.
 
-    Eleven, with Swath's Go capsule at ``tools/swath/``; the retired Java
-    capsule keeps its build declaration as a record and is excluded by name.
+    Twelve, with Swath's Go capsule at ``tools/swath/`` and obstore; the retired
+    Java capsule keeps its build declaration as a record and is excluded by name.
     """
     assert bench_cli.registered_tools() == set(TOOLBOX_TOOLS)
-    assert len(bench_cli.registered_tools()) == 11
+    assert len(bench_cli.registered_tools()) == 12
     assert "swath" in bench_cli.registered_tools()
     assert "swath-java" not in bench_cli.registered_tools()
 

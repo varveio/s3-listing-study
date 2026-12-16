@@ -26,6 +26,7 @@ REVISION_RE = re.compile(r"\A[0-9a-f]{40}\Z")
 TOOLBOX_LABEL = "io.varve.s3-listing-study.toolbox-manifest-sha256"
 TOOLBOX_RECIPE_LABEL = "io.varve.s3-listing-study.toolbox-recipe-sha256"
 SUPPORT_INPUTS = {
+    "obstore": ("tools/obstore/build/requirements.txt", "tools/obstore/build/obstore_list.py"),
     "s3-fast-list": ("tools/s3-fast-list/build/Cargo.lock",),
     "s4cmd": ("tools/s4cmd/build/requirements.txt",),
     "s3p": ("tools/s3p/build/package.json", "tools/s3p/build/package-lock.json"),
@@ -33,6 +34,7 @@ SUPPORT_INPUTS = {
 TOOL_STAGES = {
     "aws-cli": "aws_cli_install",
     "minio-mc": "minio_mc_install",
+    "obstore": "obstore_install",
     "ps3": "ps3_install",
     "rclone": "rclone_install",
     "s3-fast-list": "s3_fast_list_build",
