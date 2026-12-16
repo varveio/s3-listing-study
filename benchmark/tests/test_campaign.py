@@ -732,6 +732,35 @@ def test_a_dry_run_renders_every_planned_attempt_and_writes_nothing(
     assert not state.exists()
 
 
+def test_a_dry_run_renders_repetitions_at_the_ordinals_a_first_launch_gives_them(
+    tmp_path: Path,
+) -> None:
+    """`reps: 5` is five jobs; a dry run that printed one attempt five times hid four."""
+    plan = Plan.load(
+        ROOT
+        / "benchmark/plans/campaigns/fourcast-replay/isolated-repeatability"
+        / "noaa-nws-fourcastnetgfs-pds.yaml"
+    )
+    repeated = next(case for case in plan.cases if case.reps > 1)
+    images = image_set(tmp_path)
+    lines = campaign.render_launch(
+        [campaign.Step(repeated, None)] * repeated.reps,
+        suite=SUITE,
+        group_id="dry-run",
+        plan=plan,
+        image_set=images,
+        results_bucket="results",
+        options=options(),
+    )
+    rendered = [line.split(" ", 2) for line in lines]
+    assert [attempt.rsplit(".", 1)[1] for attempt, _, _ in rendered] == [
+        f"s{ordinal}" for ordinal in range(1, repeated.reps + 1)
+    ]
+    assert len({job for _, job, _ in rendered}) == repeated.reps
+    for attempt, _, request in rendered:
+        assert gcp_batch.request_argument(json.loads(request), "--attempt-id") == attempt
+
+
 def test_submit_case_selector_names_one_fully_validated_plan_row(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
