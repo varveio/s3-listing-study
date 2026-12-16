@@ -471,8 +471,8 @@ def slot_note(con: sqlite3.Connection, slot: sqlite3.Row) -> str:
 
 
 FIXTURE_ROWS_LEGEND = (
-    "`fixture_rows` is the number of objects the attempt's staged fixture serves, read "
-    "when this report ran from the fixture's manifest or Parquet footers, and "
+    "`fixture_rows` is the number of objects the attempt's staged SeekParquet fixture "
+    "serves, read when this report ran from the manifest its `fixture_sha256` names, and "
     "`rows_minus_fixture` is the attempt's `row_count` minus it. It is information, not a "
     "verdict: a mode that omits directory markers or adds common prefixes differs "
     "legitimately, and agreement is not content verification."

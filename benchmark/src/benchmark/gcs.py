@@ -45,32 +45,6 @@ def download_bytes(uri: str) -> bytes:
     return cast(bytes, client().bucket(bucket_name).blob(name).download_as_bytes())
 
 
-def object_size(uri: str) -> int:
-    """The size in bytes of one object, from its metadata."""
-    bucket_name, name = parse_gs_uri(uri)
-    blob = client().bucket(bucket_name).get_blob(name)
-    if blob is None or blob.size is None:
-        raise FileNotFoundError(uri)
-    return int(blob.size)
-
-
-def download_range(uri: str, start: int, end: int) -> bytes:
-    """Bytes ``[start, end)`` of one object, by a ranged read (``end`` exclusive)."""
-    bucket_name, name = parse_gs_uri(uri)
-    blob = client().bucket(bucket_name).blob(name)
-    # The SDK's end offset is inclusive.
-    return cast(bytes, blob.download_as_bytes(start=start, end=end - 1))
-
-
-def list_objects(uri: str) -> list[tuple[str, int]]:
-    """``(gs:// URI, size)`` of every object whose name starts with ``uri``'s path."""
-    bucket_name, prefix = parse_gs_uri(uri)
-    return [
-        (f"gs://{bucket_name}/{blob.name}", int(blob.size or 0))
-        for blob in client().bucket(bucket_name).list_blobs(prefix=prefix)
-    ]
-
-
 def upload_file(local_path: Path, uri: str, *, create_only: bool = False) -> None:
     bucket_name, name = parse_gs_uri(uri)
     client().bucket(bucket_name).blob(name).upload_from_filename(

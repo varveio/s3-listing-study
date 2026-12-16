@@ -1,18 +1,19 @@
 """What a replay attempt's staged fixture serves, read on the operator side.
 
 Information beside `row_count` in the report and the receipt, never a verdict:
-these tests hold the derivation to what the fixture digest can and cannot
-establish, and hold the report and receipt to changing nothing else.
+these tests hold the derivation to what the fixture digest can establish, to
+its deadline, and the report and receipt to changing nothing else.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import threading
+import time
 from pathlib import Path
 from typing import Any, cast
 
-import duckdb
 import pytest
 
 import benchmark.fixture_rows as fixture_rows
@@ -31,6 +32,7 @@ from tests.test_report import (
 )
 
 ROOT = "gs://fixtures/example/"
+MANIFEST = ROOT + "manifest.json"
 
 
 class Store:
@@ -44,16 +46,6 @@ class Store:
         self.reads.append(uri)
         return self.objects[uri]
 
-    def read_range(self, uri: str, start: int, end: int) -> bytes:
-        self.reads.append(uri)
-        return self.objects[uri][start:end]
-
-    def size(self, uri: str) -> int:
-        return len(self.objects[uri])
-
-    def list(self, uri: str) -> list[tuple[str, int]]:
-        return [(name, len(body)) for name, body in self.objects.items() if name.startswith(uri)]
-
 
 class Unreachable:
     """A store the report has no access to, as on a machine without cloud credentials."""
@@ -61,25 +53,18 @@ class Unreachable:
     def read(self, uri: str) -> bytes:
         raise PermissionError("no credentials")
 
-    def read_range(self, uri: str, start: int, end: int) -> bytes:
-        raise PermissionError("no credentials")
 
-    def size(self, uri: str) -> int:
-        raise PermissionError("no credentials")
+class Stalled:
+    """A read that never answers, as an SDK call stuck in a retry loop does."""
 
-    def list(self, uri: str) -> list[tuple[str, int]]:
-        raise PermissionError("no credentials")
+    def __init__(self) -> None:
+        self.release = threading.Event()
+        self.reads = 0
 
-
-def parquet(tmp_path: Path, rows: int) -> bytes:
-    """A real Parquet file of ``rows`` keys, so its footer is a real footer."""
-    path = tmp_path / f"part-{rows}.parquet"
-    with duckdb.connect() as connection:
-        connection.execute(
-            f"COPY (SELECT range::VARCHAR AS key FROM range({rows})) TO '{path}' "
-            "(FORMAT PARQUET, ROW_GROUP_SIZE 1024)"
-        )
-    return path.read_bytes()
+    def read(self, uri: str) -> bytes:
+        self.reads += 1
+        self.release.wait(30)
+        raise TimeoutError("released")
 
 
 def backend(uri: str | None, digest: str) -> replay.ReplayBackend:
@@ -103,59 +88,37 @@ def manifest(*rows: int) -> bytes:
     return json.dumps({"format": "seekparquet", "parts": parts}).encode()
 
 
+def digest_of(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
+
+
 def test_a_seekparquet_count_is_taken_only_from_the_manifest_the_digest_names() -> None:
     raw = manifest(3000, 7)
-    store = Store({ROOT + "manifest.json": raw})
-    digest = hashlib.sha256(raw).hexdigest()
+    store = Store({MANIFEST: raw})
 
-    counted = fixture_rows.derive(backend(ROOT + "manifest.json", digest), store)
+    counted = fixture_rows.derive(backend(MANIFEST, digest_of(raw)), store)
     assert (counted.rows, counted.source, counted.verified) == (3007, "seekparquet-manifest", True)
 
     # The object at the URI is not the one the attempt staged: no number at all.
-    moved = fixture_rows.derive(backend(ROOT + "manifest.json", "0" * 64), store)
+    moved = fixture_rows.derive(backend(MANIFEST, "0" * 64), store)
     assert (moved.rows, moved.verified) == (None, False)
     assert "does not hash" in moved.note
-
-
-def test_java_era_parts_are_counted_from_their_footers_and_stay_unverified(
-    tmp_path: Path,
-) -> None:
-    one = parquet(tmp_path, 2500)
-    two = parquet(tmp_path, 3)
-    store = Store(
-        {
-            ROOT + "part-00000.parquet": one,
-            ROOT + "part-00001.parquet": two,
-            # Staging copies part-*.parquet from this directory and nothing else.
-            ROOT + "s3-fast-list-hints.input": b"a\n",
-            ROOT + "nested/part-00002.parquet": parquet(tmp_path, 9),
-        }
-    )
-
-    single = fixture_rows.derive(backend(ROOT + "part-00000.parquet", "b" * 64), store)
-    assert (single.rows, single.source, single.verified) == (2500, "parquet-footers", False)
-    assert "unverified" in single.note
-    multipart = fixture_rows.derive(backend(ROOT + "part-*.parquet", "b" * 64), store)
-    assert (multipart.rows, multipart.verified) == (2503, False)
-    assert "2 part(s)" in multipart.note
-    # Only each part's tail is read, never the part.
-    assert all(uri.endswith(".parquet") for uri in store.reads)
 
 
 @pytest.mark.parametrize(
     ("uri", "store", "note"),
     [
-        pytest.param(ROOT + "manifest.json", Unreachable(), "no credentials", id="unreachable"),
+        pytest.param(MANIFEST, Unreachable(), "no credentials", id="unreachable"),
         pytest.param(
-            ROOT + "part-00000.parquet",
-            Store({ROOT + "part-00000.parquet": b"not parquet at all"}),
-            "Parquet magic",
-            id="not-parquet",
+            ROOT + "part-*.parquet",
+            Unreachable(),
+            "count is derived for SeekParquet fixtures only",
+            id="java-era-parts",
         ),
         pytest.param(None, Unreachable(), "bundled in the server image", id="image-bundled"),
     ],
 )
-def test_a_fixture_the_report_cannot_read_is_unavailable_and_raises_nothing(
+def test_a_fixture_without_a_derivable_count_is_unavailable_and_raises_nothing(
     uri: str | None, store: fixture_rows.Store, note: str
 ) -> None:
     counted = fixture_rows.derive(backend(uri, "c" * 64), store)
@@ -165,28 +128,35 @@ def test_a_fixture_the_report_cannot_read_is_unavailable_and_raises_nothing(
 
 def test_live_s3_has_no_fixture_and_one_fixture_is_read_once() -> None:
     raw = manifest(4)
-    store = Store({ROOT + "manifest.json": raw})
+    store = Store({MANIFEST: raw})
     cache = fixture_rows.FixtureRowCache(store)
-    document = json.loads(replay_document(Path(".")))
-    document["backend"].update(
-        server_implementation="go",
-        fixture_uri=ROOT + "manifest.json",
-        fixture_sha256=hashlib.sha256(raw).hexdigest(),
-    )
-    canonical = replay.parse_document(document).canonical_json()
+    canonical = go_document(Path("."), digest_of(raw))
 
     assert cache.for_replay(None) is None
     first = cache.for_replay(canonical)
     assert first is not None and first.rows == 4
     assert cache.for_replay(canonical) == first
-    assert store.reads == [ROOT + "manifest.json"]
+    assert store.reads == [MANIFEST]
 
 
-def staged_replay(tmp_path: Path) -> str:
-    """The test ledger's replay document, staged from one Java-era part."""
+def go_document(tmp_path: Path, digest: str) -> str:
+    """The test ledger's replay document as a Go case over a staged SeekParquet dataset."""
     document = json.loads(replay_document(tmp_path))
-    document["backend"]["fixture_uri"] = ROOT + "part-00000.parquet"
-    return json.dumps(document, sort_keys=True, separators=(",", ":"))
+    document["backend"].update(
+        server_implementation="go", fixture_uri=MANIFEST, fixture_sha256=digest
+    )
+    return replay.parse_document(document).canonical_json()
+
+
+def replay_ledger(tmp_path: Path, digest: str) -> tuple[Any, Any, Any]:
+    """One replay attempt over the staged dataset (two rows) and one live-S3 attempt."""
+    raw = go_document(tmp_path, digest)
+    con = fixture_ledger(tmp_path)
+    replayed = record(con, tmp_path, tool="alpha", digest="aaaa", replay=raw)
+    write_evidence(replayed, **complete_replay_evidence(raw))
+    live = record(con, tmp_path, tool="alpha", digest="bbbb")
+    write_evidence(live)
+    return con, replayed, live
 
 
 @pytest.mark.parametrize(
@@ -200,17 +170,9 @@ def staged_replay(tmp_path: Path) -> str:
 def test_the_report_and_receipt_show_the_count_and_change_nothing_else(
     tmp_path: Path, fixture_count: int | None, shown: object, delta: str
 ) -> None:
-    raw = staged_replay(tmp_path)
-    con = fixture_ledger(tmp_path)
-    replayed = record(con, tmp_path, tool="alpha", digest="aaaa", replay=raw)
-    write_evidence(replayed, **complete_replay_evidence(raw))
-    live = record(con, tmp_path, tool="alpha", digest="bbbb")
-    write_evidence(live)
-    store: fixture_rows.Store = (
-        Unreachable()
-        if fixture_count is None
-        else Store({ROOT + "part-00000.parquet": parquet(tmp_path, fixture_count)})
-    )
+    raw = manifest(fixture_count or 0)
+    con, replayed, live = replay_ledger(tmp_path, digest_of(raw))
+    store: fixture_rows.Store = Unreachable() if fixture_count is None else Store({MANIFEST: raw})
     db_rows = ledger.attempt_rows(con)
     rows = report.report_rows(db_rows, adapter_root=adapter_root(tmp_path, "alpha"))
     before = [
@@ -222,14 +184,9 @@ def test_the_report_and_receipt_show_the_count_and_change_nothing_else(
     report.attach_fixture_rows(rows, db_rows, cache)
 
     by_id = {row["attempt_id"]: row for row in rows}
-    assert (
-        by_id[replayed.attempt_id]["fixture_rows"],
-        by_id[replayed.attempt_id]["rows_minus_fixture"],
-    ) == (shown, delta)
-    assert (
-        by_id[live.attempt_id]["fixture_rows"],
-        by_id[live.attempt_id]["rows_minus_fixture"],
-    ) == ("-", "-")
+    replay_row, live_row = by_id[replayed.attempt_id], by_id[live.attempt_id]
+    assert (replay_row["fixture_rows"], replay_row["rows_minus_fixture"]) == (shown, delta)
+    assert (live_row["fixture_rows"], live_row["rows_minus_fixture"]) == ("-", "-")
     assert [
         (report.subject_succeeded(row), public_export.publication_status(row)) for row in rows
     ] == before
@@ -242,8 +199,36 @@ def test_the_report_and_receipt_show_the_count_and_change_nothing_else(
     attempts = {a["attempt_id"]: a for a in cast(list[dict[str, Any]], document["attempts"])}
     summary = attempts[replayed.attempt_id]["evidence"]["replay"]["fixture_rows"]
     assert summary["rows"] == fixture_count
-    assert summary["row_count_difference"] == (None if fixture_count is None else 2 - fixture_count)
+    expected = None if fixture_count is None else 2 - fixture_count
+    assert summary["row_count_difference"] == expected
     assert attempts[live.attempt_id]["evidence"]["replay"] is None
+
+
+def test_a_stalled_fixture_read_costs_the_report_one_deadline_and_shows_unavailable(
+    tmp_path: Path,
+) -> None:
+    """A read that never returns is abandoned at the deadline, once per fixture:
+    the report completes, with the column unavailable on every attempt of it."""
+    con, replayed, _live = replay_ledger(tmp_path, "d" * 64)
+    second = record(con, tmp_path, tool="alpha", digest="aaaa", replay=replayed.replay)
+    write_evidence(second, **complete_replay_evidence(str(replayed.replay)))
+    store = Stalled()
+    cache = fixture_rows.FixtureRowCache(store, timeout=0.3)
+    db_rows = ledger.attempt_rows(con)
+    rows = report.report_rows(db_rows, adapter_root=adapter_root(tmp_path, "alpha"))
+    try:
+        started = time.monotonic()
+        report.attach_fixture_rows(rows, db_rows, cache)
+        markdown = report.render_markdown(rows, blocked=[], fixtures=cache.derived())
+        elapsed = time.monotonic() - started
+    finally:
+        store.release.set()
+
+    assert elapsed < 0.3 + 1.0
+    assert store.reads == 1
+    replayed_rows = [row for row in rows if row["attempt_id"] != _live.attempt_id]
+    assert [row["fixture_rows"] for row in replayed_rows] == ["unavailable", "unavailable"]
+    assert "no answer from the fixture within 0.3 s" in markdown
 
 
 def test_rows_built_without_the_count_render_as_before(tmp_path: Path) -> None:
