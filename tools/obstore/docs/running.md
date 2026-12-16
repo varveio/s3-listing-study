@@ -55,8 +55,13 @@ appears. It:
 3. takes its scope from exactly one token, read by hand before argparse sees
    the rest: `--whole-bucket`, or `--prefix=P/` with the literal S3 prefix,
    final `/` included, which it removes before handing the rest to obstore.
-   A missing, doubled, empty or unterminated scope token is a usage error
-   (exit 2) before any request: it never falls back to the whole bucket;
+   It applies the adapter's rule to what remains: a path `object_store`'s
+   parser would leave unchanged (no leading or further trailing `/`, no
+   empty, `.` or `..` segment, no control character), since anything else
+   would be listed as another scope (`//` as the whole bucket, `/a/` or `a//`
+   as `a/`). A missing, doubled, empty, unterminated or rewritable scope is a
+   usage error (exit 2) before any request: the launcher never falls back to
+   the whole bucket, and a test holds its rule equal to the adapter's;
 4. calls `obstore.list(store, prefix, chunk_size=N)` and iterates it
    synchronously, writing each chunk to stdout as it arrives, one JSON object
    per row: `path`, `size`, `e_tag` (null stays null) and `last_modified`

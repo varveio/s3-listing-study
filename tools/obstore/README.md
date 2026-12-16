@@ -118,7 +118,8 @@ Two propositions are recorded `unverified`: behaviour at millions of keys
 
 ### Coverage gaps and benchmark questions
 
-- Nothing has run on AWS S3, on GCP Batch, at scale, or through a retry. The
+- Nothing has run on AWS S3, on GCP Batch or at scale, and retries were not
+  deliberately exercised (none appeared in the observed request totals). The
   emulator and Go replay listings ran under a 2 GiB container limit (the stub
   capture under none); peak memory and how close any run came to the limit
   were not measured, and memory pressure was not deliberately tested. No

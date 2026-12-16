@@ -517,7 +517,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading and captured requests. The adapter accepts only a slash-terminated prefix that this parse leaves unchanged and hands it to the launcher literally, in one token read without argparse; the launcher removes the final slash. In the subject image, prefixes shaped like options or separators (--/, -/, =/, -a/, --help/, --prefix=x/, -1/) each reached the stub server as exactly the prefix asked for.",
+      "qualification": "Source reading and captured requests. The adapter, and the launcher again on its own argv, accept a non-empty prefix only if, after removal of exactly one final slash, it survives Path::parse unchanged; the adapter hands it to the launcher literally, in one token read without argparse, and the launcher removes that slash. In the subject image, prefixes shaped like options or separators (--/, -/, =/, -a/, --help/, --prefix=x/, -1/) each reached the stub server as exactly the prefix asked for.",
       "evidence": [
         {
           "kind": "source",
