@@ -47,9 +47,31 @@ totals from the model, and the model can rank them differently from S3.
 The server and the subject run on one VM, each pinned to its own physical
 cores so they do not share SMT siblings. They do share the boot disk, which
 holds both the fixture the server reads and the output the subject writes,
-and with it the page cache and memory bandwidth. No disk metric is exported.
-A subject that writes a large output competes with the server more than one
-that writes text; the release discloses this as `shared-host-disk`.
+and with it the page cache and memory bandwidth. The 2026-09 release recorded
+no disk metric. A subject that writes a large output competes with the server
+more than one that writes text; the release discloses this as
+`shared-host-disk`.
+
+**Host evidence (from 2026-12, Go attempts).** Beside each ten-second CPU
+sample the worker now records what it can read about the shared VM: IO and
+memory pressure from `/proc/pressure/{io,memory}` (the kernel's `avg10`/`avg60`
+stall percentages and cumulative stall time), the boot disk's cumulative read,
+write and busy counters from `/proc/diskstats`, host `MemTotal` and
+`MemAvailable`, and the subject container's anonymous memory. It reads the same
+set once before the subject starts and once after it ends, and `result.json`
+and the receipt carry a summary: pressure maxima, stall time and bytes read and
+written over the attempt, and server memory. This is evidence, not a gate:
+it feeds no grade and no refusal, and an attempt recorded before it has none.
+What it cannot show: the server container's own memory. The worker runs inside
+the subject container, whose private cgroup namespace shows only that
+container, so the server's `memory.peak` is recorded as `not_visible` (the
+worker looks it up by the server's cpuset and would read it wherever the cgroup
+tree shows it). What stands in for it is an upper bound sampled every ten
+seconds, host memory in use less the subject's anonymous memory, which also
+holds the VM's own processes and kernel and misses a peak between samples.
+Pressure and disk counters are host-wide, so they cannot say whether the
+server or the subject stalled or wrote, and nothing here is exported in a
+release row.
 
 The server itself is pinned per attempt by image digest
 (`replay.server_image_digest` in each row). The current release used several

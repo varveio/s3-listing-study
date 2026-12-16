@@ -93,6 +93,12 @@ def _replay_summary(row: sqlite3.Row, result: Mapping[str, object]) -> dict[str,
     }
     if list_index is not None:
         summary["list_index"] = list_index
+    # Server memory, IO pressure and disk traffic from the worker's host
+    # observations: evidence, not a refusal. An attempt recorded before the
+    # worker took them has none, and its receipt keeps the keys it had.
+    host_resources = replay_contract.host_resource_summary(evidence)
+    if host_resources is not None:
+        summary["host_resources"] = host_resources
     return summary
 
 

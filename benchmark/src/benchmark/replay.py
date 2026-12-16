@@ -11,6 +11,9 @@ from dataclasses import dataclass
 from benchmark.contract import canonical_json
 
 REPLAY_SPEC_VERSION = 3
+# The shape of the worker's host observations in ``replay_evidence.host``.
+# Evidence, not identity: it is no case input and changes no case id.
+HOST_EVIDENCE_VERSION = 1
 REPLAY_ENDPOINT_PORT = 19090
 REPLAY_METRICS_PORT = 19192
 REPLAY_ENDPOINT_URL = f"http://127.0.0.1:{REPLAY_ENDPOINT_PORT}"
@@ -942,6 +945,131 @@ def list_index_summary(config: ReplayConfig, evidence: object) -> dict[str, obje
             "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; "
             "whether a build that ran succeeded is on the server's list_index line "
             "in the job's Cloud Logging"
+        ),
+    }
+
+
+def _host_value(observation: object, path: Sequence[str]) -> object:
+    value = observation
+    for key in path:
+        value = value.get(key) if isinstance(value, Mapping) else None
+    return value
+
+
+def _host_int(observation: object, *path: str) -> int | None:
+    return _nonnegative_int(_host_value(observation, path))
+
+
+def _host_float(observation: object, *path: str) -> float | None:
+    return _finite_nonnegative(_host_value(observation, path))
+
+
+def _maximum(values: Iterable[int | float | None]) -> int | float | None:
+    present = [value for value in values if value is not None]
+    return max(present) if present else None
+
+
+def _growth(first: int | None, last: int | None) -> int | None:
+    """A cumulative counter's change; ``None`` if either end is missing or it fell."""
+    if first is None or last is None or last < first:
+        return None
+    return last - first
+
+
+def host_resource_summary(evidence: object) -> dict[str, object] | None:
+    """What the worker's host observations say about the shared VM, summarised.
+
+    Evidence beside the timing grade, never an input to it or to any refusal.
+    ``None`` for evidence with no ``host`` record -- every attempt from before
+    the worker took one -- so an older attempt reads exactly as it did.
+
+    ``server_memory`` is the server container's own cgroup, when the worker could
+    see it; ``peak_bytes`` is its ``memory.peak`` (a true high-water mark), and
+    ``max_current_bytes`` the largest ``memory.current`` among the ten-second
+    samples. ``memory_outside_subject_max_bytes`` is, at each observation, host
+    memory in use (``MemTotal - MemAvailable``) less the subject container's
+    anonymous memory: an upper bound on the server's anonymous memory that also
+    holds the VM's own processes and kernel, sampled, so a peak between samples
+    is missed. Pressure maxima are the kernel's ``avg10``/``avg60`` stall
+    percentages over every observation; stall and disk byte totals are the
+    cumulative counters' change from the first observation to the last.
+    """
+    if not isinstance(evidence, Mapping):
+        return None
+    host = evidence.get("host")
+    if not isinstance(host, Mapping):
+        return None
+    start, end = host.get("start"), host.get("end")
+    resources = evidence.get("resource_samples")
+    sampled = [
+        sample.get("host")
+        for sample in (resources if isinstance(resources, list) else [])
+        if isinstance(sample, Mapping)
+    ]
+    observations = [
+        observation for observation in (start, *sampled, end) if isinstance(observation, Mapping)
+    ]
+    lookup = host.get("server_cgroup")
+    outside: list[int | None] = []
+    for observation in observations:
+        total = _host_int(observation, "mem_total_kb")
+        available = _host_int(observation, "mem_available_kb")
+        anon = _host_int(observation, "subject_anon_bytes")
+        outside.append(
+            None
+            if total is None or available is None or anon is None
+            else (total - available) * 1024 - anon
+        )
+    pressure: dict[str, object] = {}
+    for resource in ("io", "memory"):
+        summary: dict[str, object] = {}
+        for kind in ("some", "full"):
+            for window in ("avg10", "avg60"):
+                summary[f"{kind}_{window}_max"] = _maximum(
+                    _host_float(observation, "pressure", resource, kind, window)
+                    for observation in observations
+                )
+            summary[f"{kind}_stall_us"] = _growth(
+                _host_int(start, "pressure", resource, kind, "total_us"),
+                _host_int(end, "pressure", resource, kind, "total_us"),
+            )
+        pressure[resource] = summary
+    disks: dict[str, object] = {}
+    start_disks = start.get("disks") if isinstance(start, Mapping) else None
+    end_disks = end.get("disks") if isinstance(end, Mapping) else None
+    if isinstance(start_disks, Mapping) and isinstance(end_disks, Mapping):
+        for name in sorted(set(start_disks) & set(end_disks)):
+            moved: dict[str, int | None] = {}
+            for field, counter in (
+                ("read_bytes", "sectors_read"),
+                ("written_bytes", "sectors_written"),
+            ):
+                sectors = _growth(
+                    _host_int(start_disks, name, counter), _host_int(end_disks, name, counter)
+                )
+                # /proc/diskstats counts 512-byte sectors whatever the device's own.
+                moved[field] = None if sectors is None else sectors * 512
+            disks[str(name)] = moved
+    return {
+        "observations": len(observations),
+        "server_memory": {
+            "cgroup": lookup.get("state") if isinstance(lookup, Mapping) else None,
+            "peak_bytes": _maximum(
+                _host_int(observation, "server_memory", "peak_bytes")
+                for observation in observations
+            ),
+            "max_current_bytes": _maximum(
+                _host_int(observation, "server_memory", "current_bytes")
+                for observation in observations
+            ),
+        },
+        "memory_outside_subject_max_bytes": _maximum(outside),
+        "pressure": pressure,
+        "disks": disks,
+        "provenance": (
+            "worker host observations in replay_evidence.host and each resource sample: "
+            "/proc/meminfo, /proc/pressure/{io,memory}, /proc/diskstats, the subject "
+            "container's cgroup memory.stat, and the server container's cgroup when visible"
         ),
     }
 

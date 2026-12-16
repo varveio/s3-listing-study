@@ -2,28 +2,37 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import math
+import os
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections import deque
+from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TypeVar
 from xml.etree import ElementTree
 
-from benchmark import gcs
+from benchmark import gcs, procs
 from benchmark.contract import canonical_json
 from benchmark.replay import (
+    HOST_EVIDENCE_VERSION,
     REPLAY_ENDPOINT_URL,
     REPLAY_METRICS_URL,
     ReplayConfig,
     allocation_cpu_sets,
+    host_resource_summary,
 )
 from benchmark.replay import format_cpuset as format_cpuset
+
+_T = TypeVar("_T")
 
 REPLAY_READINESS_TIMEOUT_S = 600
 REPLAY_HTTP_TIMEOUT_S = 5.0
@@ -45,6 +54,10 @@ def evidence() -> dict[str, object]:
         "resource_samples": [],
         "after": None,
         "errors": [],
+        # Host-side observations beside the CPU samples: evidence, never a gate.
+        # Older attempts have no such key; readers treat its absence as "not
+        # recorded" (replay.host_resource_summary).
+        "host": None,
     }
 
 
@@ -272,6 +285,268 @@ def _host_memory_and_load(proc_root: Path = Path("/proc")) -> tuple[int, float]:
     return available_kb, load1
 
 
+def parse_cpulist(text: str) -> frozenset[int]:
+    """A kernel CPU list (``cpuset.cpus``: ``0-1,4-5``) as a set; empty text is the empty set."""
+    cpus: set[int] = set()
+    for part in text.strip().split(","):
+        if not part:
+            continue
+        low, separator, high = part.partition("-")
+        start = int(low)
+        end = int(high) if separator else start
+        if end < start:
+            raise ValueError(f"invalid CPU range {part!r}")
+        cpus.update(range(start, end + 1))
+    return frozenset(cpus)
+
+
+def parse_pressure(text: str) -> dict[str, dict[str, float | int]]:
+    """One ``/proc/pressure/<resource>`` file: its ``some`` and ``full`` lines.
+
+    ``avg10``/``avg60``/``avg300`` are the percentage of wall time some (or all)
+    non-idle tasks stalled on the resource over that window; ``total`` is the
+    cumulative stall in microseconds (``Documentation/accounting/psi.rst``).
+    """
+    lines: dict[str, dict[str, float | int]] = {}
+    for line in text.splitlines():
+        kind, *fields = line.split()
+        if kind not in ("some", "full"):
+            raise ValueError(f"unexpected pressure line {line!r}")
+        values = dict(field.split("=", 1) for field in fields)
+        lines[kind] = {
+            "avg10": float(values["avg10"]),
+            "avg60": float(values["avg60"]),
+            "avg300": float(values["avg300"]),
+            "total_us": int(values["total"]),
+        }
+    if "some" not in lines:
+        raise ValueError("pressure file has no 'some' line")
+    return lines
+
+
+DISKSTATS_FIELDS = (
+    "reads",
+    "reads_merged",
+    "sectors_read",
+    "read_ms",
+    "writes",
+    "writes_merged",
+    "sectors_written",
+    "write_ms",
+    "in_flight",
+    "io_ms",
+    "weighted_io_ms",
+)
+"""The first eleven counters after a device name in ``/proc/diskstats``
+(``Documentation/admin-guide/iostats.rst``); a sector there is always 512 bytes."""
+
+
+def parse_diskstats(text: str, devices: Iterable[str]) -> dict[str, dict[str, int]]:
+    """The cumulative counters of each named device in a ``/proc/diskstats`` text."""
+    wanted = set(devices)
+    counters: dict[str, dict[str, int]] = {}
+    for line in text.splitlines():
+        fields = line.split()
+        if len(fields) < 3 + len(DISKSTATS_FIELDS) or fields[2] not in wanted:
+            continue
+        counters[fields[2]] = {
+            name: int(value) for name, value in zip(DISKSTATS_FIELDS, fields[3:], strict=False)
+        }
+    return counters
+
+
+def whole_disks(sys_block: Path = Path("/sys/block")) -> tuple[str, ...]:
+    """Block devices backed by a device: ``/sys/block`` entries with a ``device`` link.
+
+    Loop, RAM, zram and device-mapper entries have none, so a partition or a
+    dm-verity root is never counted twice beside the disk under it. On the
+    Batch VM the one such device is the boot disk the server and subject share.
+    """
+    try:
+        return tuple(
+            sorted(entry.name for entry in sys_block.iterdir() if (entry / "device").exists())
+        )
+    except OSError:
+        return ()
+
+
+def _own_cgroup_membership(proc_root: Path) -> str | None:
+    try:
+        for line in (proc_root / "self" / "cgroup").read_text().splitlines():
+            if line.startswith("0::"):
+                return line.removeprefix("0::")
+    except OSError:
+        return None
+    return None
+
+
+_CGROUP_SEARCH_DEPTH = 4
+
+
+def find_server_cgroup(
+    server_cpus: Iterable[int],
+    *,
+    cgroup_root: Path = Path("/sys/fs/cgroup"),
+    own_cgroup: Path | None = None,
+    proc_root: Path = Path("/proc"),
+) -> dict[str, object]:
+    """Locate the replay server container's cgroup by the cpuset Docker gave it.
+
+    The provider starts the server with ``--cpuset-cpus`` set to the server
+    cpuset, which no other container on the VM has, so a cgroup whose
+    ``cpuset.cpus`` is exactly that set and which carries memory accounting is
+    the server's. Only a cgroup tree that shows sibling containers can contain
+    it: a worker in Docker's default private cgroup namespace sees its own
+    container as ``/sys/fs/cgroup`` and nothing else, and then the server's
+    cgroup is ``not_visible`` -- recorded as such, never guessed.
+    """
+    wanted = frozenset(server_cpus)
+    matches: list[Path] = []
+    for directory, subdirectories, files in os.walk(cgroup_root):
+        path = Path(directory)
+        if len(path.relative_to(cgroup_root).parts) >= _CGROUP_SEARCH_DEPTH:
+            subdirectories.clear()
+        if "cpuset.cpus" not in files or "memory.current" not in files:
+            continue
+        if own_cgroup is not None and path == own_cgroup:
+            continue
+        try:
+            cpus = parse_cpulist((path / "cpuset.cpus").read_text())
+        except (OSError, ValueError):
+            continue
+        if cpus == wanted:
+            matches.append(path)
+    if len(matches) == 1:
+        return {"state": "found", "path": str(matches[0])}
+    if matches:
+        return {"state": "ambiguous", "paths": sorted(map(str, matches))}
+    membership = _own_cgroup_membership(proc_root)
+    reason = f"no cgroup under {cgroup_root} has cpuset.cpus {format_cpuset(wanted)}"
+    if membership == "/":
+        reason += (
+            "; this worker's cgroup namespace is private (its own cgroup is '/'), "
+            "so sibling containers are not visible"
+        )
+    return {
+        "state": "not_visible",
+        "cgroup_root": str(cgroup_root),
+        "own_membership": membership,
+        "reason": reason,
+    }
+
+
+def _cgroup_memory(directory: Path) -> dict[str, int | None]:
+    """``memory.current`` and, where the kernel has it (5.19+), ``memory.peak``."""
+    current = int((directory / "memory.current").read_text())
+    try:
+        peak: int | None = int((directory / "memory.peak").read_text())
+    except FileNotFoundError:
+        peak = None
+    return {"current_bytes": current, "peak_bytes": peak}
+
+
+def _cgroup_anon_bytes(directory: Path) -> int:
+    for line in (directory / "memory.stat").read_text().splitlines():
+        name, _, value = line.partition(" ")
+        if name == "anon":
+            return int(value)
+    raise ValueError(f"{directory / 'memory.stat'} has no anon row")
+
+
+def _meminfo_kb(proc_root: Path) -> dict[str, int]:
+    rows = {}
+    for line in (proc_root / "meminfo").read_text().splitlines():
+        name, _, rest = line.partition(":")
+        if name in ("MemTotal", "MemAvailable"):
+            rows[name] = int(rest.split()[0])
+    if set(rows) != {"MemTotal", "MemAvailable"}:
+        raise ValueError(f"{proc_root / 'meminfo'} lacks MemTotal or MemAvailable")
+    return rows
+
+
+@dataclass(frozen=True)
+class HostProbe:
+    """What the worker can read about the shared VM, fixed when sampling starts.
+
+    Every reading is evidence beside the CPU samples, never a gate: a reading
+    that fails is noted in the observation's own ``errors`` and leaves the
+    replay evidence's ``errors`` (which refuse the attempt) untouched.
+    """
+
+    server_cgroup: Mapping[str, object]
+    own_cgroup: Path | None
+    disks: tuple[str, ...]
+    proc_root: Path = Path("/proc")
+
+    @classmethod
+    def start(
+        cls,
+        server_cpus: Iterable[int],
+        *,
+        proc_root: Path = Path("/proc"),
+        sys_block: Path = Path("/sys/block"),
+        cgroup_root: Path = Path("/sys/fs/cgroup"),
+        own_cgroup: Path | None = None,
+    ) -> HostProbe:
+        own = own_cgroup if own_cgroup is not None else procs.cgroup_v2_directory()
+        return cls(
+            server_cgroup=find_server_cgroup(
+                server_cpus, cgroup_root=cgroup_root, own_cgroup=own, proc_root=proc_root
+            ),
+            own_cgroup=own,
+            disks=whole_disks(sys_block),
+            proc_root=proc_root,
+        )
+
+    def describe(self) -> dict[str, object]:
+        return {
+            "version": HOST_EVIDENCE_VERSION,
+            "server_cgroup": dict(self.server_cgroup),
+            "subject_cgroup": None if self.own_cgroup is None else str(self.own_cgroup),
+            "disk_devices": list(self.disks),
+        }
+
+    def _pressure(self, resource: str) -> dict[str, dict[str, float | int]]:
+        return parse_pressure((self.proc_root / "pressure" / resource).read_text())
+
+    def observe(self) -> dict[str, object]:
+        errors: list[str] = []
+
+        def read(what: str, reader: Callable[[], _T]) -> _T | None:
+            try:
+                return reader()
+            except (OSError, ValueError, KeyError, IndexError) as exc:
+                errors.append(f"{what}: {exc}")
+                return None
+
+        meminfo = read("meminfo", lambda: _meminfo_kb(self.proc_root))
+        server_path = self.server_cgroup.get("path")
+        own = self.own_cgroup
+        observation: dict[str, object] = {
+            "observed_at": datetime.now(UTC).isoformat(),
+            "mem_total_kb": None if meminfo is None else meminfo["MemTotal"],
+            "mem_available_kb": None if meminfo is None else meminfo["MemAvailable"],
+            "subject_anon_bytes": (
+                None if own is None else read("subject cgroup", lambda: _cgroup_anon_bytes(own))
+            ),
+            "server_memory": (
+                read("server cgroup", lambda: _cgroup_memory(Path(server_path)))
+                if self.server_cgroup.get("state") == "found" and isinstance(server_path, str)
+                else None
+            ),
+            "pressure": {
+                resource: read(f"{resource} pressure", functools.partial(self._pressure, resource))
+                for resource in ("io", "memory")
+            },
+            "disks": read(
+                "diskstats",
+                lambda: parse_diskstats((self.proc_root / "diskstats").read_text(), self.disks),
+            ),
+        }
+        observation["errors"] = errors
+        return observation
+
+
 def _resource_sample(
     *,
     server_cpus: set[int],
@@ -323,7 +598,7 @@ def sample_metrics(
     heartbeat_destination: str | None = None,
 ) -> None:
     """Poll outside the subject clock; record raw observations and no verdict."""
-    started = previous_at = time.monotonic()
+    started = time.monotonic()
     allocation = replay.allocation
     server_tuple, subject_tuple = allocation_cpu_sets(allocation, box_vcpus=box_vcpus)
     server_cpus, subject_cpus = set(server_tuple), set(subject_tuple)
@@ -337,6 +612,45 @@ def sample_metrics(
         assert isinstance(errors, list)
         errors.append({"phase": "resource-sample", "error": str(exc)})
         return
+    # Host evidence: the server container's memory where its cgroup is visible,
+    # memory in use outside the subject container, IO and memory pressure, and
+    # the boot disk's counters. Read at the start, in every resource sample and
+    # at the end, so the summary can difference the cumulative counters.
+    host = HostProbe.start(server_cpus)
+    host_record: dict[str, object] = {**host.describe(), "start": host.observe(), "end": None}
+    evidence["host"] = host_record
+    try:
+        _sample_loop(
+            evidence,
+            stop,
+            host,
+            server_cpus=server_cpus,
+            subject_cpus=subject_cpus,
+            previous_server=previous_server,
+            previous_subject=previous_subject,
+            started=started,
+            box_vcpus=box_vcpus,
+            heartbeat_destination=heartbeat_destination,
+        )
+    finally:
+        host_record["end"] = host.observe()
+        host_record["summary"] = host_resource_summary(evidence)
+
+
+def _sample_loop(
+    evidence: dict[str, object],
+    stop: threading.Event,
+    host: HostProbe,
+    *,
+    server_cpus: set[int],
+    subject_cpus: set[int],
+    previous_server: tuple[int, int],
+    previous_subject: tuple[int, int],
+    started: float,
+    box_vcpus: int,
+    heartbeat_destination: str | None,
+) -> None:
+    previous_at = started
     heartbeat_sequence = 0
     next_heartbeat_s = REPLAY_HEARTBEAT_INTERVAL_S
     while not stop.wait(REPLAY_SAMPLE_INTERVAL_S):
@@ -356,6 +670,7 @@ def sample_metrics(
             assert isinstance(errors, list)
             errors.append({"phase": "resource-sample", "error": str(exc)})
             return
+        resource["host"] = host.observe()
         resource_samples = evidence["resource_samples"]
         assert isinstance(resource_samples, list)
         resource_samples.append(resource)
