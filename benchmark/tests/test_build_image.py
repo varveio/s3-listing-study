@@ -75,9 +75,10 @@ def test_dockerfile_is_self_contained_and_checksum_pinned() -> None:
     source = (ROOT / "benchmark/build/Dockerfile").read_text()
     assert "_PARENT" not in source
     assert "SHARED_BASE" not in source
-    assert source.count("ADD --checksum=sha256:") == 11
+    assert source.count("ADD --checksum=sha256:") == 12
     for stage in (
         "aws_cli_install",
+        "daft_install",
         "minio_mc_install",
         "ps3_install",
         "rclone_install",
@@ -109,6 +110,9 @@ def test_toolbox_context_contains_only_runtime_adapters_and_exact_build_inputs()
         # The retired Java Swath capsule is history, not a subject: its adapter
         # stays out of the worker image.
         "tools/swath-java",
+        "!tools/daft/build/",
+        "!tools/daft/build/requirements.txt",
+        "!tools/daft/build/daft_list.py",
         "!tools/s3-fast-list/build/",
         "!tools/s3-fast-list/build/Cargo.lock",
         "!tools/s4cmd/build/",
@@ -120,6 +124,8 @@ def test_toolbox_context_contains_only_runtime_adapters_and_exact_build_inputs()
         "**/*.pyc",
     ]
     required_inputs = {
+        "tools/daft/build/requirements.txt",
+        "tools/daft/build/daft_list.py",
         "tools/s3-fast-list/build/Cargo.lock",
         "tools/s3p/build/package.json",
         "tools/s3p/build/package-lock.json",

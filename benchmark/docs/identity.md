@@ -235,9 +235,9 @@ obviously right within one launch, explicit across launches.
 
 ## The tool and platform slices
 
-The toolbox is one image holding all eleven registered tools, so its digest is the wrong
+The toolbox is one image holding every registered tool, so its digest is the wrong
 granularity: bump rclone, rebuild, and every tool's hash would change — new
-prefixes and lost comparability for ten tools that did not change.
+prefixes and lost comparability for every tool that did not change.
 
 Two digests carry that instead. **Both are defined over stage closures, not
 stage bodies**, because the pinned base of a stage is part of what ran:
@@ -278,7 +278,7 @@ including the `FROM` lines themselves. Following the edge is what picks up
 the `rust` and `node` bases, while including the selected stage's own `FROM`
 line picks up a subject image pinned as the stage's base, as the Java Swath
 stage was. A stage reachable from more than one
-tool — `runtime_base`, which nine of them build on — belongs to the platform,
+tool — `runtime_base`, which most of them build on — belongs to the platform,
 because a change there really does affect all of them.
 
 **In the final stage, `COPY --from=<stage>` attributes itself.** The stage names

@@ -40,6 +40,7 @@ LISTING = "listing"
 ROOT = Path(__file__).parents[2]
 TOOLS = (
     "aws-cli",
+    "daft",
     "minio-mc",
     "ps3",
     "rclone",
@@ -374,6 +375,19 @@ def _s7cmd(mode: str, prefix: str) -> tuple[str, ...]:
     }[mode]
 
 
+def _daft(mode: str, prefix: str) -> tuple[str, ...]:
+    assert mode == "glob-jsonl"
+    return (
+        f"--bucket={BUCKET}",
+        f"--region={REGION}",
+        f"--prefix={prefix}",
+        f"--output={SINK}/listing.jsonl",
+        # No row states one here, so the capsule renders Daft's own declared 8.
+        "--max-connections",
+        "8",
+    )
+
+
 def _swath(mode: str, prefix: str) -> tuple[str, ...]:
     uri = f"s3://{BUCKET}" + (f"/{prefix}" if prefix else "")
     output = {
@@ -401,6 +415,7 @@ def _swath(mode: str, prefix: str) -> tuple[str, ...]:
 
 EXPECTED: dict[str, Callable[[str, str], tuple[str, ...]]] = {
     "aws-cli": _aws,
+    "daft": _daft,
     "minio-mc": _minio,
     "ps3": _ps3,
     "rclone": _rclone,
@@ -414,6 +429,7 @@ EXPECTED: dict[str, Callable[[str, str], tuple[str, ...]]] = {
 }
 FIXED_PREFIXES = {
     "aws-cli": ("/usr/local/bin/aws",),
+    "daft": ("/opt/daft-venv/bin/python", "-I", "/opt/daft/daft_list.py"),
     "minio-mc": ("/usr/bin/mc",),
     "ps3": ("/usr/local/bin/pS3",),
     "rclone": ("/usr/local/bin/rclone",),
@@ -437,6 +453,7 @@ EXPECTED_MODES = {
         "s3-ls-recursive",
         "s3-ls-delimiter",
     },
+    "daft": {"glob-jsonl"},
     "minio-mc": {
         "recursive",
         "recursive-json",
@@ -568,6 +585,19 @@ def test_an_empty_endpoint_is_byte_identical_for_every_capsule_mode(tool: str) -
     ("tool", "mode", "prefix", "argv_fragment", "expected_env"),
     [
         ("aws-cli", "s3api-v2-text", "p/", ("--endpoint-url", ENDPOINT), {}),
+        (
+            "daft",
+            "glob-jsonl",
+            "p/",
+            (f"--endpoint-url={ENDPOINT}",),
+            {
+                "DO_NOT_TRACK": "1",
+                "SCARF_NO_ANALYTICS": "true",
+                "DAFT_ANALYTICS_ENABLED": "0",
+                "DAFT_RUNNER": "native",
+                "DAFT_PROGRESS_BAR": "0",
+            },
+        ),
         (
             "minio-mc",
             "recursive",
@@ -1327,3 +1357,93 @@ def test_swath_declares_one_engine_with_three_sinks() -> None:
         CommandRequest("list-tsv", BUCKET, REGION, tool="swath", signed=True, sink_dir=SINK)
     )
     assert "--anonymous" not in signed
+
+
+def test_daft_renders_one_launcher_argv_and_states_signing_explicitly() -> None:
+    """Unsigned is the default and renders nothing; signed renders ``--signed``,
+    the launcher's cue to pass the credential explicitly, never the SDK chain."""
+    adapter = load_command_adapter(adapter_path("daft"))
+    manifest = adapter.modes["glob-jsonl"]
+    assert manifest.fields == ("key", "size")
+    assert manifest.product == "text"
+    assert manifest.product_channel == "file"
+    assert dict(manifest.artifacts) == {"listing": "listing.jsonl"}
+    assert manifest.axes["concurrency"] == Ceiling(8, "source@aad22b9")
+    assert "heap_percent" not in manifest.axes
+    assert adapter.supports_unsigned and adapter.supports_signed
+    unsigned = adapter.compile(
+        CommandRequest("glob-jsonl", BUCKET, REGION, tool="daft", sink_dir=SINK)
+    )
+    signed = adapter.compile(
+        CommandRequest("glob-jsonl", BUCKET, REGION, tool="daft", signed=True, sink_dir=SINK + "/")
+    )
+    assert "--signed" not in unsigned
+    assert signed == (*unsigned, "--signed")
+    with pytest.raises(CommandAdapterError, match="sink directory"):
+        adapter.compile(CommandRequest("glob-jsonl", BUCKET, REGION, tool="daft"))
+
+
+@pytest.mark.parametrize("prefix", ["-a/", "--help/", "-1/", "--output=/x/", "p x/雪/", "a#b%2F/"])
+def test_daft_spells_a_string_value_as_one_token(prefix: str) -> None:
+    """A prefix that looks like an option stays the value of ``--prefix=``."""
+    adapter = load_command_adapter(adapter_path("daft"))
+    argv = adapter.compile(
+        CommandRequest("glob-jsonl", BUCKET, REGION, prefix, tool="daft", sink_dir=SINK)
+    )
+    assert argv.count(f"--prefix={prefix}") == 1
+    assert sum(token.startswith("--output=") for token in argv) == 1
+
+
+@pytest.mark.parametrize(
+    ("prefix", "reason"),
+    [
+        ("p", "recursive only"),
+        ("p/q", "recursive only"),
+        ("p*/", "glob syntax"),
+        ("p?/", "glob syntax"),
+        ("p[0]/", "glob syntax"),
+        ("p{a,b}/", "glob syntax"),
+        ("/", "starts with '/'"),
+        ("/a/", "starts with '/'"),
+        ("a//b/", "holds '//'"),
+        ("//", "starts with '/'"),
+        ("p\\q/", "glob syntax"),
+    ],
+)
+def test_daft_refuses_a_prefix_its_glob_would_not_list_literally(prefix: str, reason: str) -> None:
+    adapter = load_command_adapter(adapter_path("daft"))
+    with pytest.raises(CommandAdapterError, match=reason):
+        adapter.compile(
+            CommandRequest("glob-jsonl", BUCKET, REGION, prefix, tool="daft", sink_dir=SINK)
+        )
+
+
+@pytest.mark.parametrize("value", [0, -1, 2**32, True, 1.5, "8"])
+def test_daft_refuses_a_width_its_u32_cannot_hold_at_compile_time(value: object) -> None:
+    adapter = load_command_adapter(adapter_path("daft"))
+    with pytest.raises(CommandAdapterError, match="concurrency"):
+        adapter.compile(
+            CommandRequest(
+                "glob-jsonl",
+                BUCKET,
+                REGION,
+                tool="daft",
+                sink_dir=SINK,
+                config={"concurrency": value},
+            )
+        )
+
+
+def test_daft_accepts_the_largest_u32_width() -> None:
+    adapter = load_command_adapter(adapter_path("daft"))
+    argv = adapter.compile(
+        CommandRequest(
+            "glob-jsonl",
+            BUCKET,
+            REGION,
+            tool="daft",
+            sink_dir=SINK,
+            config={"concurrency": 2**32 - 1},
+        )
+    )
+    assert argv[argv.index("--max-connections") + 1] == str(2**32 - 1)

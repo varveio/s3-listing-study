@@ -7,6 +7,9 @@
 !tools/*/adapter/
 !tools/*/adapter/*.py
 tools/swath-java
+!tools/daft/build/
+!tools/daft/build/requirements.txt
+!tools/daft/build/daft_list.py
 !tools/s3-fast-list/build/
 !tools/s3-fast-list/build/Cargo.lock
 !tools/s4cmd/build/
