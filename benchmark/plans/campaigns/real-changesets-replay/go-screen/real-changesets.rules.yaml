@@ -2,7 +2,7 @@
 # transcribing its header.
 rules_version: 1
 plan: real-changesets.yaml
-plan_sha256: d71639ef5630124b8fbf6ef57c20cb45065414092967c2119ca099ae677dcece
+plan_sha256: fc3f0e0da48de686d14d45717c71a68c35f54c19909eaa8701ccaa243d0cd7d2
 # Java-era sorted parts, not a SeekParquet manifest: the audited count
 # (README.md beside this file). No key holds "/": no exclusion.
 staged_count: {rows: 13868442, source: audit, exclusions: []}

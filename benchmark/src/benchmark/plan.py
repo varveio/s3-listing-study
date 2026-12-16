@@ -796,12 +796,14 @@ def late_registration_inventory(
     listed.
     """
     base = (bench_dir().parents[1] if root is None else root).resolve()
-    shared = {"tools.yaml", "instances.yaml", LATE_REGISTRATIONS}
+    shared = {"tools.yaml", "instances.yaml", "spot-rates.yaml", LATE_REGISTRATIONS}
+    # A plan's rules file and a campaign's terms file sit beside plans and are not plans.
+    companions = (".rules.yaml", ".terms.yaml")
     listed: list[tuple[str, str]] = []
     skipped: list[tuple[str, str]] = []
     for path in sorted((base / "benchmark/plans").rglob("*.yaml")):
         relative = path.relative_to(base).as_posix()
-        if path.name in shared or path.is_symlink():
+        if path.name in shared or path.name.endswith(companions) or path.is_symlink():
             continue
         try:
             loaded = Plan.load(path, default_exclusions=())
