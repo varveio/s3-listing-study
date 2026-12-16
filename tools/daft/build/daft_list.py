@@ -73,8 +73,30 @@ the warning the launcher fails on. The launcher sets ``DAFT_LOG=warn`` before
 importing Daft and checks ``get_max_log_level()`` afterwards."""
 
 
+class _EqualsHelpFormatter(argparse.HelpFormatter):
+    """List each option with a value as ``--name=VALUE``, the only accepted spelling."""
+
+    def _format_action_invocation(self, action: argparse.Action) -> str:
+        if not action.option_strings or action.nargs == 0:
+            return super()._format_action_invocation(action)
+        metavar = self._format_args(action, self._get_default_metavar_for_optional(action))
+        return ", ".join(f"{option}={metavar}" for option in action.option_strings)
+
+
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="daft_list", allow_abbrev=False)
+    parser = argparse.ArgumentParser(
+        prog="daft_list",
+        allow_abbrev=False,
+        formatter_class=_EqualsHelpFormatter,
+        usage=(
+            "%(prog)s --bucket=BUCKET --region=REGION --prefix=PREFIX --output=OUTPUT\n"
+            "       --max-connections=N [--endpoint-url=URL] [--signed]"
+        ),
+        epilog=(
+            "Every string option must be spelled --name=VALUE, exactly once; a bare "
+            "--name VALUE is refused."
+        ),
+    )
     parser.add_argument("--bucket", required=True)
     parser.add_argument("--region", required=True)
     parser.add_argument("--prefix", required=True)
