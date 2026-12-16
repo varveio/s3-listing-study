@@ -107,8 +107,9 @@ A not-found from any listing is logged and dropped, and a modeled
 as an empty result without raising (claim `missing-bucket-lists-empty`). A
 prefix with no entries on any listing page is reported the same way when the
 HEAD of its exact key finds nothing, and drains to zero rows with no
-`File not found` warning when that HEAD finds an object (claim
-`empty-prefix-reported-not-found`). The study's launcher turns any such report
+`File not found` warning, only the separate `No matching file found by glob
+paths` warning, when that HEAD finds an object (claim
+`empty-prefix-reported-not-found`). The study's launcher turns any not-found report
 into a failed run ([`running.md`](running.md#the-launcher)).
 
 ## Source-derived risks
@@ -122,8 +123,10 @@ In the order a reader of a listing should weigh them:
    `leading-slash-cycle`). With siblings beside such a prefix the reading
    predicts repeated work and then a fallback, which was not run.
 2. **A missing or misspelt bucket can list as empty** (claim
-   `missing-bucket-lists-empty`); an empty prefix is reported the same way or
-   not at all, depending on its exact-key HEAD (claim
+   `missing-bucket-lists-empty`); an empty prefix is reported the same way
+   when its exact-key HEAD finds nothing, while a successful exact-key HEAD
+   suppresses the `File not found` warning and leaves only the separate
+   `No matching file found by glob paths` warning (claim
    `empty-prefix-reported-not-found`); the caller's own check is what catches
    it.
 3. **A key XML 1.0 cannot carry depends on the endpoint**, since no

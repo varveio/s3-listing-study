@@ -911,7 +911,7 @@
    "scope": "correctness",
    "status": "supported",
    "disposition": "retained",
-   "qualification": "Source reading at the v0.7.26 tag. Observed on LocalStack, single-page listings only: an empty prefix with no object at the exact key drained with no rows and a 'File not found' warning (the launcher exits 4); an empty prefix p/ beside an object p drained with no rows, no 'File not found' warning and the 'No matching file found by glob paths' warning (exit 0). On the replay server the request after the empty page is refused instead (empty-prefix-fails-on-replay).",
+   "qualification": "Source reading at the v0.7.26 tag. That a later page's entries are listed as usual is derived from source and was not observed. Observed on LocalStack: an empty prefix with no object at the exact key drained with no rows and a 'File not found' warning (the launcher exits 4); an empty prefix p/ beside an object p drained with no rows, no 'File not found' warning and the 'No matching file found by glob paths' warning (exit 0). On the replay server the request after the empty page is refused instead (empty-prefix-fails-on-replay).",
    "evidence": [
     {
      "kind": "source",

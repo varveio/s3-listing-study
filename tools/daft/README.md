@@ -76,7 +76,8 @@ Claim IDs resolve in [`data/claims.json`](data/claims.json).
   LocalStack and on the replay server; the study's launcher counts that warning
   and fails the run. A prefix with no entries on any listing page is reported
   the same way unless an object sits at the exact key without the slash, in
-  which case it drains to zero rows with no `File not found` warning.
+  which case it drains to zero rows with no `File not found` warning, only
+  Daft's separate `No matching file found by glob paths` warning.
   [`Errors`](docs/mechanism.md#errors)
   · `missing-bucket-lists-empty`, `notfound-dropped-other-errors-fail`
 
