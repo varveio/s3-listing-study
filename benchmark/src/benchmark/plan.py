@@ -351,16 +351,16 @@ class LateRegistration:
     because the alternative is an ``exclude`` line added to each plan that
     predates the tool, and a plan that has data stays as it ran
     (``docs/methodology.md``, the 2026-12-16 addenda change). It names its
-    plans one by one: a plan it does not name must still run or exclude the
-    tool, so a plan written after the registration cannot omit it silently.
+    plans one by one, each by path and by the SHA-256 of its bytes: a plan it
+    does not name, or names at other bytes, must still run or exclude the tool.
     """
 
     tool: str
     reason: str
-    plans: tuple[str, ...]
-    """Repo-relative paths, as written in the table."""
-    resolved: frozenset[Path]
-    """The same files, resolved, for matching a loaded plan's path."""
+    plans: tuple[tuple[str, str], ...]
+    """(repo-relative path, plan_sha256) pairs, as written in the table."""
+    resolved: Mapping[Path, tuple[str, str]]
+    """The same pairs keyed by the resolved file, for matching a loaded plan."""
 
 
 LATE_REGISTRATIONS = "late-registrations.yaml"
@@ -659,21 +659,32 @@ def load_default_exclusions(path: Path) -> tuple[Exclusion, ...]:
     return _exclusions(_tool_defaults_document(path), path, where="tool defaults")
 
 
+LATE_REGISTRATION_REASON = (
+    "registered after these plans were written; it enters each rung that has run "
+    "through an addendum"
+)
+"""The reason :func:`late_registration_inventory`'s entry carries unless a registrant edits it."""
+
+HEX64 = re.compile(r"[0-9a-f]{64}")
+
+
 def load_late_registrations(
     path: Path | None = None, *, root: Path | None = None
 ) -> tuple[LateRegistration, ...]:
     """Read ``benchmark/plans/late-registrations.yaml``: tools and the plans that predate them.
 
-    Each listed plan is a repo-relative path to a file that exists under
-    ``root`` (the repository by default), so a typo or a moved plan is refused
-    here rather than leaving the tool undeclared somewhere else. An absent file
-    is an empty table: it can only make the roster check stricter.
+    Each listed plan is a canonical repo-relative path to a regular file beneath
+    ``root`` (the repository by default), reached without a symlink, and the
+    SHA-256 of its exact bytes. A plan whose bytes no longer match is refused
+    here, for the whole table, rather than when that plan is next checked: an
+    exempt plan is one that predates the tool, and a changed one no longer is.
+    An absent file is an empty table: it can only make the roster check stricter.
     """
-    base = bench_dir().parents[1] if root is None else root
+    base = (bench_dir().parents[1] if root is None else root).resolve()
     path = bench_dir() / LATE_REGISTRATIONS if path is None else path
     if not path.exists():
         return ()
-    _, doc = _read_yaml_mapping(path, "late registrations")
+    _, doc = _read_yaml_mapping(path, "late registrations", unique_keys=True)
     _reject_unknown(doc, ("spec_version", "late_registrations"), "late registrations", path)
     _require_spec_version(doc, "late registrations", path)
     raw = doc.get("late_registrations")
@@ -691,51 +702,160 @@ def load_late_registrations(
         plans = entry.get("plans")
         if not isinstance(plans, list) or not plans:
             raise PlanError(f"'late_registrations' {tool} in {path} names no plans")
-        resolved: set[Path] = set()
-        for plan in plans:
-            if (
-                not isinstance(plan, str)
-                or not plan.startswith("benchmark/plans/")
-                or Path(plan).as_posix() != plan
-                or ".." in Path(plan).parts
-            ):
+        resolved: dict[Path, tuple[str, str]] = {}
+        for item in plans:
+            plan, digest = _late_plan(item, tool, path)
+            canonical = base / plan
+            target = canonical.resolve()
+            # A symlinked file or directory would let a listed path stand for
+            # another plan, inside benchmark/plans/ or outside it.
+            if target != canonical:
                 raise PlanError(
-                    f"'late_registrations' {tool} in {path}: {plan!r} is not a canonical "
-                    "repo-relative path under benchmark/plans/"
+                    f"'late_registrations' {tool} in {path} names {plan}, which resolves "
+                    f"through a symlink to {target}"
                 )
-            target = (base / plan).resolve()
             if not target.is_file():
                 raise PlanError(
                     f"'late_registrations' {tool} in {path} names {plan}, which does not exist"
                 )
             if target in resolved:
                 raise PlanError(f"'late_registrations' {tool} in {path} names {plan} twice")
-            resolved.add(target)
+            _require_late_digest(
+                tool, plan, digest, hashlib.sha256(target.read_bytes()).hexdigest()
+            )
+            resolved[target] = (plan, digest)
         entries[tool] = LateRegistration(
             tool=tool,
             reason=_string(entry, "reason", "late_registrations", path),
-            plans=tuple(plans),
-            resolved=frozenset(resolved),
+            plans=tuple(resolved.values()),
+            resolved=MappingProxyType(resolved),
         )
     return tuple(entries.values())
+
+
+def _late_plan(item: object, tool: str, path: Path) -> tuple[str, str]:
+    if not isinstance(item, dict):
+        raise PlanError(
+            f"'late_registrations' {tool} in {path}: {item!r} is not a "
+            "{path, plan_sha256} mapping"
+        )
+    _reject_unknown(item, ("path", "plan_sha256"), f"'late_registrations' {tool} plan", path)
+    plan = item.get("path")
+    if (
+        not isinstance(plan, str)
+        or not plan.startswith("benchmark/plans/")
+        or Path(plan).as_posix() != plan
+        or ".." in Path(plan).parts
+    ):
+        raise PlanError(
+            f"'late_registrations' {tool} in {path}: {plan!r} is not a canonical "
+            "repo-relative path under benchmark/plans/"
+        )
+    digest = item.get("plan_sha256")
+    if not isinstance(digest, str) or HEX64.fullmatch(digest) is None:
+        raise PlanError(
+            f"'late_registrations' {tool} in {path}: {plan} has no plan_sha256 of 64 "
+            f"lowercase hex digits ({digest!r})"
+        )
+    return plan, digest
+
+
+def _require_late_digest(tool: str, plan: str, expected: str, actual: str) -> None:
+    if actual != expected:
+        raise PlanError(
+            f"{LATE_REGISTRATIONS} exempts {plan} from {tool} at plan_sha256 {expected}, "
+            f"but its bytes hash to {actual} — a plan that predates a tool keeps its bytes; "
+            "a changed plan must run or exclude the tool itself"
+        )
 
 
 def late_registrations_for(
     plan: Plan, table: Sequence[LateRegistration]
 ) -> tuple[LateRegistration, ...]:
-    """The entries that name this plan's file."""
+    """The entries that name this plan's file, each checked against the bytes it was loaded from."""
     resolved = plan.path.resolve()
-    return tuple(entry for entry in table if resolved in entry.resolved)
+    applicable = []
+    for entry in table:
+        listed = entry.resolved.get(resolved)
+        if listed is not None:
+            _require_late_digest(entry.tool, listed[0], listed[1], plan.digest)
+            applicable.append(entry)
+    return tuple(applicable)
 
 
-def _read_yaml_mapping(path: Path, what: str) -> tuple[bytes, dict[str, Any]]:
+def late_registration_inventory(
+    tool: str, *, root: Path | None = None
+) -> tuple[tuple[tuple[str, str], ...], tuple[tuple[str, str], ...]]:
+    """The plans an entry for ``tool`` lists: every plan that loads here and does not state it.
+
+    Returns ``(path, plan_sha256)`` pairs, and ``(path, reason)`` for each file
+    that does not load for a reason other than a frozen release. The shared
+    exclusions are left out of the load because the one exception to them (the
+    repeatability canary's s4cmd row) is still a plan that predates the tool. A
+    plan that runs or excludes ``tool`` -- an addendum written for it -- is not
+    listed.
+    """
+    base = (bench_dir().parents[1] if root is None else root).resolve()
+    shared = {"tools.yaml", "instances.yaml", LATE_REGISTRATIONS}
+    listed: list[tuple[str, str]] = []
+    skipped: list[tuple[str, str]] = []
+    for path in sorted((base / "benchmark/plans").rglob("*.yaml")):
+        relative = path.relative_to(base).as_posix()
+        if path.name in shared or path.is_symlink():
+            continue
+        try:
+            loaded = Plan.load(path, default_exclusions=())
+        except PlanError as exc:
+            if frozen_binding(path) is None:
+                skipped.append((relative, str(exc)))
+            continue
+        if tool not in loaded.declared():
+            listed.append((relative, loaded.digest))
+    return tuple(listed), tuple(skipped)
+
+
+def render_late_registration(tool: str, plans: Sequence[tuple[str, str]]) -> str:
+    """One ``late_registrations`` list item, indented to sit under the key."""
+    lines = [f"  - tool: {tool}", f"    reason: {LATE_REGISTRATION_REASON}", "    plans:"]
+    for plan, digest in plans:
+        lines += [f"      - path: {plan}", f"        plan_sha256: {digest}"]
+    return "\n".join(lines) + "\n"
+
+
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """``yaml.safe_load``, except that a key repeated in one mapping is an error.
+
+    PyYAML keeps the last of two equal keys, so a repeated field would hide the
+    value a reader of the file sees first.
+    """
+
+
+def _unique_mapping(loader: _UniqueKeyLoader, node: yaml.MappingNode) -> dict[Any, Any]:
+    seen: set[object] = set()
+    for key_node, _ in node.value:
+        key = loader.construct_object(key_node, deep=True)
+        if key in seen:
+            raise yaml.constructor.ConstructorError(
+                None, None, f"repeated key {key!r}", key_node.start_mark
+            )
+        seen.add(key)
+    return loader.construct_mapping(node, deep=True)
+
+
+_UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_mapping)
+
+
+def _read_yaml_mapping(
+    path: Path, what: str, *, unique_keys: bool = False
+) -> tuple[bytes, dict[str, Any]]:
     """The bytes and the mapping they parse to — bytes so a caller can cite them."""
     try:
         raw = path.read_bytes()
     except OSError as exc:
         raise PlanError(f"{what} not readable: {path} ({exc.strerror})") from None
     try:
-        doc = yaml.safe_load(raw.decode("utf-8"))
+        text = raw.decode("utf-8")
+        doc = yaml.load(text, Loader=_UniqueKeyLoader) if unique_keys else yaml.safe_load(text)
     except (UnicodeDecodeError, yaml.YAMLError) as exc:
         raise PlanError(f"{what} is not valid YAML: {path}: {exc}") from None
     if not isinstance(doc, dict):
@@ -1834,10 +1954,11 @@ def check_roster(
     and a plan should be readable and testable without one.
 
     The one other answer is a late registration: a tool registered after this
-    plan was written, named with this plan's path in
-    ``benchmark/plans/late-registrations.yaml`` (the default table). Every
-    entry in the table must name a registered tool, whichever plan is checked,
-    and a plan the table exempts must not also state the tool itself.
+    plan was written, named with this plan's path and the digest of its bytes
+    in ``benchmark/plans/late-registrations.yaml`` (the default table). Every
+    entry in the table must name a registered tool, whichever plan is checked;
+    the plan's own digest must be the one listed; and a plan the table exempts
+    must not also state the tool itself.
     """
     table = load_late_registrations() if late_registrations is None else late_registrations
     stray = sorted({entry.tool for entry in table} - set(registered))

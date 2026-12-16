@@ -49,6 +49,12 @@ def build_parser() -> argparse.ArgumentParser:
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--bucket", help="example plan under benchmark/plans/examples")
     source.add_argument("--path", help="path to a plan file")
+    source.add_argument(
+        "--late-registration",
+        metavar="TOOL",
+        help="print the late-registrations.yaml entry for TOOL: every plan that loads "
+        "at this commit and does not run or exclude it, with its plan_sha256",
+    )
     parser.add_argument(
         "--json", action="store_true", help="emit the resolved cases as JSON instead of a table"
     )
@@ -181,20 +187,34 @@ def _render(
     return "\n".join(lines)
 
 
+def _late_registration_main(tool: str) -> int:
+    """Print one entry to paste under ``late_registrations:``; nothing is written."""
+    plans, skipped = bench.late_registration_inventory(tool)
+    for path, reason in skipped:
+        print(f"resolve-plan: not listed, does not load: {path}: {reason}", file=sys.stderr)
+    if not plans:
+        print(f"resolve-plan: no committed plan predates {tool}", file=sys.stderr)
+        return 1
+    print(bench.render_late_registration(tool, plans), end="")
+    return 0
+
+
 def resolve_plan_main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.late_registration:
+        return _late_registration_main(args.late_registration)
     path = bench.default_path(args.bucket) if args.bucket else Path(args.path)
     try:
         loaded = bench.Plan.load(path)
         table = bench.load_late_registrations()
         if not args.skip_roster:
             bench.check_roster(loaded, registered_tools(), table)
+        late = bench.late_registrations_for(loaded, table)
     except bench.PlanError as exc:
         print(f"resolve-plan: {exc}", file=sys.stderr)
         return 1
 
     rows = _rows(loaded)
-    late = bench.late_registrations_for(loaded, table)
     if args.json:
         print(
             json.dumps(

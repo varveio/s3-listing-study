@@ -1434,25 +1434,17 @@ def _late_table(
     tmp_path: Path, body: str, *, root: Path = ROOT
 ) -> tuple[bench.LateRegistration, ...]:
     path = tmp_path / bench.LATE_REGISTRATIONS
-    path.write_text(f"spec_version: 2\nlate_registrations:\n{textwrap.indent(body, '  ')}")
+    path.write_text(f"spec_version: 2\nlate_registrations:\n{body}")
     return bench.load_late_registrations(path, root=root)
 
 
-def _entry(tool: str, *plans: str) -> str:
-    listed = "".join(f"\n    - {plan}" for plan in plans)
-    return (
-        f"- tool: {tool}\n  reason: registered after these plans were written\n  plans:{listed}\n"
-    )
+def _entry(tool: str, *plans: str, root: Path = ROOT) -> str:
+    """An entry binding each plan to its bytes now, as the helper renders it."""
+    return bench.render_late_registration(tool, [(plan, _sha256(root / plan)) for plan in plans])
 
 
-def _committed_plans() -> list[str]:
-    """Every plan in the tree that loads at HEAD: all but the shared tables and the frozen."""
-    shared = {"tools.yaml", "instances.yaml", bench.LATE_REGISTRATIONS}
-    return sorted(
-        path.relative_to(ROOT).as_posix()
-        for path in bench.bench_dir().rglob("*.yaml")
-        if path.name not in shared and bench.frozen_binding(path) is None
-    )
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "f" * 64
 
 
 def _load_committed(plan: str) -> bench.Plan:
@@ -1466,27 +1458,34 @@ def _load_committed(plan: str) -> bench.Plan:
 
 
 def test_a_tool_registered_later_leaves_every_committed_plan_as_it_is(tmp_path: Path) -> None:
-    """What a pending tool's branch does: one entry, and no plan file touched.
+    """What a pending tool's branch does: one generated entry, and no plan file touched.
 
     Without the entry every committed plan refuses the new roster, so the entry
-    is what passes it; with it, each plan keeps the bytes it is cited by.
+    is what passes it; with it, each plan keeps the bytes it is cited by. The
+    committed table stays in force on both sides of the check.
     """
-    plans = _committed_plans()
+    inventory, skipped = bench.late_registration_inventory(LATE_TOOL)
+    assert skipped == ()
+    plans = [plan for plan, _ in inventory]
     assert {FOURCAST_RUNG, REPEATABILITY} <= set(plans)
     assert any("/go-screen-addendum-" in plan for plan in plans)
     before = {plan: (ROOT / plan).read_bytes() for plan in plans}
     registered = {*TOOLBOX_TOOLS, LATE_TOOL}
-    table = _late_table(tmp_path, _entry(LATE_TOOL, *plans))
+    committed = bench.load_late_registrations()
+    table = (
+        *committed,
+        *_late_table(tmp_path, bench.render_late_registration(LATE_TOOL, inventory)),
+    )
     for plan in plans:
         loaded = _load_committed(plan)
         with pytest.raises(bench.PlanError, match=f"does not mention {LATE_TOOL}"):
-            bench.check_roster(loaded, registered, ())
+            bench.check_roster(loaded, registered, committed)
         bench.check_roster(loaded, registered, table)
     assert {plan: (ROOT / plan).read_bytes() for plan in plans} == before
 
 
 def test_a_late_tool_enters_a_rung_through_an_addendum_and_nowhere_else(tmp_path: Path) -> None:
-    """The rung's plan is exempt; its addendum runs the tool; a later plan must say."""
+    """The rung's plan is exempt at its bytes; its addendum runs the tool; others must say."""
     root = tmp_path / "repo"
     stage = root / "benchmark/plans/campaigns/b-replay"
     adapters = {**CAPSULES, LATE_TOOL: fixture_capsule(LATE_TOOL, unsigned=True, signed=True)}
@@ -1503,7 +1502,8 @@ def test_a_late_tool_enters_a_rung_through_an_addendum_and_nowhere_else(tmp_path
     registered = {"aws-cli", LATE_TOOL}
     rung_path = "benchmark/plans/campaigns/b-replay/go-screen/b.yaml"
     addendum_path = "benchmark/plans/campaigns/b-replay/go-screen-addendum-late/b.yaml"
-    table = _late_table(tmp_path, _entry(LATE_TOOL, rung_path), root=root)
+    entry = _entry(LATE_TOOL, rung_path, root=root)
+    table = _late_table(tmp_path, entry, root=root)
 
     bench.check_roster(rung, registered, table)
     bench.check_roster(addendum, registered, table)
@@ -1511,7 +1511,7 @@ def test_a_late_tool_enters_a_rung_through_an_addendum_and_nowhere_else(tmp_path
         bench.check_roster(later, registered, table)
 
     # A plan the entry names may not also run the tool, or state it a second time.
-    both = _late_table(tmp_path, _entry(LATE_TOOL, rung_path, addendum_path), root=root)
+    both = _late_table(tmp_path, _entry(LATE_TOOL, rung_path, addendum_path, root=root), root=root)
     with pytest.raises(bench.PlanError, match=f"runs {LATE_TOOL}"):
         bench.check_roster(addendum, registered, both)
     restated = load(
@@ -1521,8 +1521,43 @@ def test_a_late_tool_enters_a_rung_through_an_addendum_and_nowhere_else(tmp_path
             extra=f"exclude:\n  - {{tool: {LATE_TOOL}, reason: added to a plan that ran}}\n",
         )
     )
-    with pytest.raises(bench.PlanError, match=f"excludes {LATE_TOOL}"):
+    # Its bytes changed, so the exemption no longer holds, at load and at the check.
+    with pytest.raises(bench.PlanError, match=f"exempts {rung_path} from {LATE_TOOL}"):
         bench.check_roster(restated, registered, table)
+    with pytest.raises(bench.PlanError, match="its bytes hash to"):
+        _late_table(tmp_path, entry, root=root)
+    restamped = _late_table(tmp_path, _entry(LATE_TOOL, rung_path, root=root), root=root)
+    with pytest.raises(bench.PlanError, match=f"excludes {LATE_TOOL}"):
+        bench.check_roster(restated, registered, restamped)
+
+
+def test_a_replaced_exempt_plan_loses_its_exemption(tmp_path: Path) -> None:
+    """One field moved is a different plan, which must state the tool itself."""
+    root = tmp_path / "repo"
+    rung = write(root / "benchmark/plans/campaigns/b-replay/go-screen", ONE_CASE)
+    rung_path = "benchmark/plans/campaigns/b-replay/go-screen/b.yaml"
+    table = _late_table(tmp_path, _entry(LATE_TOOL, rung_path, root=root), root=root)
+    rung.write_text(rung.read_text().replace("timeout_s: 3600", "timeout_s: 3599"))
+    replaced = load(rung)
+    with pytest.raises(bench.PlanError, match=f"at plan_sha256 {table[0].plans[0][1]}"):
+        bench.check_roster(replaced, {"aws-cli", LATE_TOOL}, table)
+
+
+@pytest.mark.parametrize("kind", ("file", "directory"))
+def test_a_listed_path_that_is_a_symlink_is_refused(tmp_path: Path, kind: str) -> None:
+    """Through a link, a listed path would stand for a plan the table does not name."""
+    root = tmp_path / "repo"
+    outside = write(tmp_path / "elsewhere", ONE_CASE)
+    stage = root / "benchmark/plans/campaigns/b-replay"
+    stage.mkdir(parents=True)
+    if kind == "file":
+        (stage / "go-screen").mkdir()
+        (stage / "go-screen/b.yaml").symlink_to(outside)
+    else:
+        (stage / "go-screen").symlink_to(outside.parent, target_is_directory=True)
+    rung_path = "benchmark/plans/campaigns/b-replay/go-screen/b.yaml"
+    with pytest.raises(bench.PlanError, match="through a symlink"):
+        _late_table(tmp_path, _entry(LATE_TOOL, rung_path, root=root), root=root)
 
 
 def test_a_late_registration_naming_an_unregistered_tool_is_refused(tmp_path: Path) -> None:
@@ -1531,6 +1566,9 @@ def test_a_late_registration_naming_an_unregistered_tool_is_refused(tmp_path: Pa
     loaded = load(write(tmp_path, ONE_CASE))
     with pytest.raises(bench.PlanError, match=r"unregistered tool\(s\) obstor"):
         bench.check_roster(loaded, {"aws-cli"}, table)
+
+
+_DIGEST = _sha256(ROOT / FOURCAST_RUNG)
 
 
 @pytest.mark.parametrize(
@@ -1542,8 +1580,17 @@ def test_a_late_registration_naming_an_unregistered_tool_is_refused(tmp_path: Pa
         (_entry(LATE_TOOL, "benchmark/plans/campaigns/*/go-screen/*.yaml"), "not exist"),
         (_entry(LATE_TOOL, FOURCAST_RUNG, FOURCAST_RUNG), "twice"),
         (_entry(LATE_TOOL, FOURCAST_RUNG) + _entry(LATE_TOOL, FOURCAST_RUNG), "twice"),
-        (f"- tool: {LATE_TOOL}\n  reason: r\n  plans: []\n", "names no plans"),
-        (f"- tool: {LATE_TOOL}\n  plans: [{FOURCAST_RUNG}]\n", "reason"),
+        (f"  - tool: {LATE_TOOL}\n    reason: r\n    plans: []\n", "names no plans"),
+        (f"  - tool: {LATE_TOOL}\n    plans: [{{path: {FOURCAST_RUNG}}}]\n", "plan_sha256"),
+        (f"  - tool: {LATE_TOOL}\n    reason: r\n    plans: [{FOURCAST_RUNG}]\n", "mapping"),
+        (_entry(LATE_TOOL, FOURCAST_RUNG).replace(_DIGEST, _DIGEST.upper()), "lowercase"),
+        (_entry(LATE_TOOL, FOURCAST_RUNG).replace(_DIGEST, "f" * 64), "its bytes hash to"),
+        (
+            _entry(LATE_TOOL, FOURCAST_RUNG).replace(
+                f"  - tool: {LATE_TOOL}\n", f"  - tool: {LATE_TOOL}\n    tool: s5cmd\n"
+            ),
+            "repeated key 'tool'",
+        ),
     ),
 )
 def test_a_malformed_late_registration_is_refused(tmp_path: Path, body: str, match: str) -> None:
@@ -1552,9 +1599,17 @@ def test_a_malformed_late_registration_is_refused(tmp_path: Path, body: str, mat
 
 
 def test_the_committed_late_registrations_name_registered_tools() -> None:
-    """The loader checks the plans exist; this holds the tools to the registered set."""
+    """The loader checks paths and bytes; this holds the tools to the registered set."""
     table = bench.load_late_registrations()
     assert {entry.tool for entry in table} <= bench_cli.registered_tools()
+
+
+def test_the_helper_prints_an_entry_the_loader_accepts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert bench_cli.resolve_plan_main(["--late-registration", LATE_TOOL]) == 0
+    (entry,) = _late_table(tmp_path, capsys.readouterr().out)
+    assert entry.plans == bench.late_registration_inventory(LATE_TOOL)[0]
 
 
 def test_a_mode_the_adapter_lacks_is_refused(tmp_path: Path) -> None:
