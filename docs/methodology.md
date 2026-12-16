@@ -405,7 +405,9 @@ endpoint. It is not a general S3 emulator — path-style only, no auth or SigV4
 validation, no `GetObject`/`PutObject`/versions, and listing metadata only. Its
 value here is control: every candidate sees the same immutable fixture, latency
 treatment, backend state, and declared machine allocation without competing for
-a live S3 key-range budget.
+a live S3 key-range budget. (Since 2026-12-16 an uncalibrated functional screen
+may use one allocation per hardware cohort instead; see the screening change
+below.)
 
 The initial cross-tool endpoint observations and reproducer are retained in the
 [`replay-endpoint-compat` receipt](../benchmark/pilots/replay-endpoint-compat/RECEIPT.md).
@@ -437,6 +439,15 @@ screening attempt. Before a replay result can advance or eliminate a candidate:
    control; and
 5. any known protocol divergence affecting that subject's request pattern is
    fixed or makes the attempt ineligible for comparison.
+
+For an uncalibrated functional screen (2026-12-16) these read narrower. An
+observation is taken only from an attempt whose evidence is bound to its result
+(`state.evidence: RESULT_BOUND`) and whose replay evidence is `COMPLETE`. Item
+4's interval samples are kept when the run is long enough to take them; a short
+diagnostic with none still decides function, though it cannot be graded. An
+attempt with no recorded row count has a missing count, which is not a count
+mismatch: a mismatch is a recorded count that differs from the staged count.
+The measurement gate is unchanged.
 
 **CPU-isolation correction, 2026-08-28.** Disjoint logical CPU numbers are not
 enough on an SMT machine. An N4 topology receipt showed that the lower and upper
@@ -547,7 +558,114 @@ S3 stage. Close candidates advance together; the screen is not allowed to
 manufacture a precise podium from differences within its predeclared
 uncertainty or elimination boundary. Every replay number is labeled as
 synthetic throughput against the named replay fixture and latency treatment,
-never as “speed against bucket X.”
+never as “speed against bucket X.” That is the rule for setting a candidate
+aside by timing; setting one aside by function, before calibration, follows the
+2026-12-16 change below.
+
+**Material screening change — 2026-12-16.** A replay attempt may now be an
+**uncalibrated functional screen**: `purpose: diagnostic` under
+`capacity_status: uncalibrated`, one attempt per cell, on a separate hardware
+cohort sized for its tool class (the smallest box that fits) rather than on one
+common allocation. A screen row decides capability, completion, row count,
+memory and budget, and nothing else: it is never used to select or compare by
+wall time, within a cohort or across cohorts. Its timing grade is recorded with
+it; a `PRESSURE_DEGRADED` grade, or a run too short to grade, is not a reason
+to give a screen a larger box. The pressure thresholds above are unchanged, and
+a measurement row still requires everything it did. The screen's plan names,
+before it runs, everything the rules below leave to it.
+
+Advancement rules, fixed before any screen result is read:
+
+1. **Function.** A cell passes when the subject and the worker both exit zero,
+   the worker recorded a row count and no row-count error, the evidence is
+   `RESULT_BOUND` and the replay evidence `COMPLETE`, and the count equals the
+   **staged count**: for a SeekParquet fixture, the row total of its
+   `manifest.json`, less any per-mode exclusion the plan declares (a mode that
+   omits directory markers, or one that prints common prefixes as rows). Three
+   outcomes are unresolved infrastructure, not results about the tool: a Spot
+   preemption; an instrument refusal (replay evidence `REFUSED`, or a failure
+   before the subject started: staging, fixture check or server readiness);
+   and a timeout on an attempt graded `PRESSURE_DEGRADED` or
+   `CAPACITY_FAILED`. An attempt whose evidence is not bound to its result
+   (the report's `MISSING_EVIDENCE`, `RESULT_UNAVAILABLE`, `IDENTITY_MISMATCH`
+   or `RESULT_MISMATCH`) is inconclusive: it does not pass and says nothing
+   about the tool. Either kind uses the cell's one identical replacement
+   attempt, and both attempts stay in the data; a cell with no conclusive
+   attempt after it does not pass and is reported as unresolved. Every other
+   outcome, a bound attempt that fails a check above, is the tool's result.
+2. **Memory.** For each mode the plan declares as accumulating its listing,
+   the next rung's memory is projected as `max_rss_kb × N_next / N_current`
+   and compared with the cell's `container_memory_gb` in KiB. Above the
+   ceiling, no further spend is made on that mode; between 80 % and 100 % of
+   it, the next rung runs once to confirm; below 80 %, the mode advances. No
+   baseline is subtracted (the recorded floor is the worker's, not the
+   subject's; [`model.md`](../benchmark/docs/model.md#a-memory-figure-is-a-figure-of-one-invocation-above-a-floor)).
+   Scaling through zero is a predeclared screening assumption, chosen because
+   it is exact to apply: it gives a larger estimate than a linear model with a
+   positive baseline, but it does not bound the next rung's actual memory.
+3. **Serial chains.** A mode the plan declares a single continuation chain,
+   citing its tool entry, runs only on the first rung. A later rung is
+   projected only from a first-rung attempt that passed rule 1 under injected
+   latency and graded `TIMING_VALID`; a pressure-affected attempt still
+   decides function, but its wall would carry server pressure into every
+   projected page. The projection assumes full 1,000-key pages and one
+   unbroken chain, as the mode's entry documents from source. The attempt must
+   be consistent with that model: `ceil(N / 1000)` worker-page requests (4,082
+   on FourCast, whose last page holds 170 keys), no request of the other two
+   shapes beyond what the plan declares for the mode, no HTTP error, and the
+   staged count. These aggregate counts do not prove page sizes or chain
+   continuity; they only rule out what contradicts the model. The per-page
+   overhead is
+   `h = wall / pages − deadline`, with the rung's worker-page deadline, and a
+   larger rung is stated as `ceil(N_next / 1000) × (deadline_next + h)`. This
+   attributes start-up and exit cost to pages, which over-states `h` slightly.
+   A mode that is also declared accumulating is not projected past a rung
+   rule 2 refuses. Fan-out, hinted and adaptive modes are never extrapolated.
+
+A projected figure is not a run and never becomes a row: `purpose` has no value
+for it and publication has no status for it
+([`model.md`](../benchmark/docs/model.md#not-every-attempt-is-a-measurement),
+[`publishing.md`](../benchmark/docs/publishing.md#publication-status)). It may
+appear only as separately labelled prose in a release report, with the attempt
+ids it was computed from and its assumptions. A mode not run further is
+reported as `not carried further (study decision)`.
+
+Two configurations go forward, one per category: automatic prefix discovery
+and automatic range splitting, with each category's eligible modes named in the
+plan. A configuration is eligible if it completed at least one rung, passed
+rule 1 on every rung it entered (after any permitted replacement), and was not
+stopped by rule 2, rule 3 or the spend ceiling; one that entered no rung is not
+eligible. Among the eligible, preference goes first to a product
+carrying all five contract fields (key, size, etag, mtime, storage class), then
+to the tool's documented default width (the plan names it per tool), then to a
+draw. The draw takes one canonical case id per remaining configuration, the id
+of its first-rung case (FourCast in the 2026-12 campaign), sorts them, and
+applies `random.Random(20261216).choice`. It is per configuration, not per
+tool: each of ps3's two prefix-count settings is a configuration, and its
+documented default is 500. A category with no eligible
+configuration leaves its place empty. Assisted modes (harness-supplied shards or
+cut points) fill neither place; no place is reserved for Swath. A configuration
+is set aside for budget only by rule 2, rule 3 or the spend ceiling, and the
+report lists each one.
+
+Calibration is unchanged: a common allocation and a paired materially
+overprovisioned control before any `calibrated` status. The live-S3 stage then
+runs serialized, one subject at a time, each through terminal settlement before
+the next is dispatched, and stops on any `SlowDown`, an unexplained count
+mismatch, drift, or a budget breach. Every stage of the 2026-12 campaign runs
+on Spot capacity, under a hard ceiling of USD 10 or 46 attempts, whichever
+comes first. A job's cost is Spot compute over its accounting interval, from
+its creation to its terminal state, at its host's Spot rate. Before each
+dispatch, every job already outstanding and the one about to go are each
+reserved their rendered `maxRunDuration` plus a ten-minute provisioning
+allowance at that rate (a subject timeout is not the worst case: an 1,800 s
+timeout renders a 3,005 s `maxRunDuration`). When spent cost plus that reserve
+would exceed USD 10, nothing further is dispatched, and outstanding jobs run to
+their own limits. USD 10 is therefore a limit on dispatch, not a guarantee on
+the final account: queueing and Spot provisioning before a task starts are not
+bounded by `maxRunDuration`, so a job can outlast its reserve, and any overrun
+is reported with the campaign's spend. Replacement attempts count against both
+ceilings.
 
 ### Stage 2 — focused real-S3 validation
 
@@ -620,11 +738,14 @@ what they need to rebuild the run.
    the endpoint, backend binding, campaign configuration, runner, and reporter
    work together without producing a comparison. That diagnostic
    capacity canary receives a committed receipt before its plan is marked
-   `calibrated` and scale spending begins.
+   `calibrated` and measurement spending begins. Since 2026-12-16 an
+   uncalibrated functional screen may run before it.
 6. Run the replay screening and configuration sweeps under their predeclared
-   advancement rules. Freeze the finalists before looking at the S3 validation
-   results.
-7. Run the small real-S3 validation set one subject at a time. Include a nearby
+   advancement rules: since 2026-12-16 the functional screen first, then
+   calibration of the selected configurations, then their replay measurements.
+   Freeze the finalists before looking at the S3 validation results.
+7. Run the small real-S3 validation set one subject at a time, each settled
+   before the next is dispatched (2026-12-16). Include a nearby
    contender wherever the study needs to validate replay's selection rather
    than merely the selected configuration's ability to run on S3. Reconcile
    material disagreements before publishing a conclusion about S3.

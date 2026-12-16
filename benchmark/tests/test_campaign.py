@@ -2398,3 +2398,168 @@ def test_the_go_canary_launches_the_released_go_image_by_digest() -> None:
     )
     assert backend.latency_deadlines_ms is None
     assert all(case.purpose == "canary" for case in plan.cases)
+
+
+GO_SCREEN = (
+    ROOT / "benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml"
+)
+GO_SCREEN_SHARDS = "ac08e1bcaca29450c1ea1b553d5da30760580bc99abce7715755ad6a67bcae54"
+GO_SCREEN_HINTS = "8b67bead165e9e88644f74ddc5c690e0879235cfaf5384d569e51a632a635773"
+SERIAL_BOX = ("n4-highcpu-4", 2, 2, 1, 4)
+WIDE_BOX = ("n4-highcpu-8", 8, 2, 4, 4)
+# (tool, mode, width, the rest of the stated config, signs, box): every cell.
+GO_SCREEN_MATRIX = {
+    ("aws-cli", "s3api-v2-text", None, (), False, SERIAL_BOX),
+    ("minio-mc", "recursive-json", None, (), False, SERIAL_BOX),
+    ("s3kor", "list", None, (), True, SERIAL_BOX),
+    ("rclone", "recursive-fastlist", None, (), False, SERIAL_BOX),
+    ("s5cmd", "recursive-with-dirs", None, (), False, SERIAL_BOX),
+    ("s3-fast-list", "list", None, (), False, SERIAL_BOX),
+    ("ps3", "list", 256, (("prefix_count", 500),), True, WIDE_BOX),
+    ("ps3", "list", 256, (("prefix_count", 5000),), True, WIDE_BOX),
+    ("rclone", "recursive-walk", 8, (), False, WIDE_BOX),
+    ("rclone", "recursive-walk", 64, (), False, WIDE_BOX),
+    ("s7cmd", "recursive-tsv-nosort", 16, (("parallel_depth", 2),), False, WIDE_BOX),
+    ("s7cmd", "recursive-tsv-nosort", 64, (("parallel_depth", 2),), False, WIDE_BOX),
+    ("s3p", "ls-raw", 16, (), True, WIDE_BOX),
+    ("s3p", "ls-raw", 100, (), True, WIDE_BOX),
+    (
+        "s5cmd",
+        "fanout-fixture-with-dirs",
+        64,
+        (("shard_file_sha256", GO_SCREEN_SHARDS),),
+        False,
+        WIDE_BOX,
+    ),
+    (
+        "s5cmd",
+        "fanout-fixture-with-dirs",
+        256,
+        (("shard_file_sha256", GO_SCREEN_SHARDS),),
+        False,
+        WIDE_BOX,
+    ),
+    (
+        "s3-fast-list",
+        "list-hinted-fixture",
+        16,
+        (("hints_file_sha256", GO_SCREEN_HINTS), ("segments", 1000)),
+        False,
+        WIDE_BOX,
+    ),
+    (
+        "s3-fast-list",
+        "list-hinted-fixture",
+        100,
+        (("hints_file_sha256", GO_SCREEN_HINTS), ("segments", 1000)),
+        False,
+        WIDE_BOX,
+    ),
+    ("swath", "list-tsv", 16, (), False, WIDE_BOX),
+    ("swath", "list-tsv", 64, (), False, WIDE_BOX),
+}
+
+
+def _go_screen_cell(case: Case) -> tuple[object, ...]:
+    assert case.replay is not None
+    config = dict(case.config)
+    knobs = tuple(
+        sorted(
+            (k, v) for k, v in config.items() if k not in {"mode", "concurrency", "heap_percent"}
+        )
+    )
+    allocation = case.replay.allocation
+    box = (
+        case.resources.machine_type,
+        case.resources.container_memory_gb,
+        allocation.subject_vcpus,
+        allocation.replay_vcpus,
+        allocation.replay_memory_gb,
+    )
+    return (
+        case.tool,
+        case.mode,
+        config.get("concurrency"),
+        knobs,
+        case.auth_role is not None,
+        box,
+    )
+
+
+def test_the_go_screen_declares_its_twenty_cells_exactly() -> None:
+    """The first-rung screen under the methodology's 2026-12-16 change: the whole
+    tool, mode, width, knob, signing, companion and box matrix, one diagnostic
+    attempt per cell, one Go backend with the release's FourCast deadlines."""
+    plan = Plan.load(GO_SCREEN)
+    cells = [_go_screen_cell(case) for case in plan.cases]
+    assert len(cells) == 20
+    assert set(cells) == GO_SCREEN_MATRIX
+    assert {case.purpose for case in plan.cases} == {"diagnostic"}
+    assert {(case.reps, case.timeout_s) for case in plan.cases} == {(1, 1800)}
+    (backend,) = {case.replay.backend for case in plan.cases if case.replay is not None}
+    assert backend.is_go
+    assert backend.fixture_uri is not None and backend.fixture_uri.endswith(
+        "/seekparquet-eb0e7f5af5a2/manifest.json"
+    )
+    assert backend.fixture_sha256 == (
+        "eb0e7f5af5a2dca9bf1b733572dcb3deef8b6573478021280c0627b6401f6684"
+    )
+    assert dict(backend.latency_deadlines_ms or ()) == {
+        "worker_page": 85,
+        "pivot_probe": 35,
+        "structure_probe": 37,
+    }
+    assert (backend.latency_scale, backend.latency_jitter) == (1.0, "none")
+    for case in plan.cases:
+        assert case.replay is not None and case.replay.capacity_status == "uncalibrated"
+        assert case.replay.allocation.replay_list_index is True
+    assert "s4cmd" not in plan.tools()
+    assert any(e.tool == "s4cmd" and "ListObjects v1" in e.reason for e in plan.exclusions)
+
+
+def test_the_committed_go_screen_renders_every_cell_on_spot(tmp_path: Path) -> None:
+    plan = Plan.load(GO_SCREEN)
+    images = image_set(tmp_path)
+    for case in plan.cases:
+        launch = context(plan, case, images)
+        attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+        request = gcp_batch.render_batch_job(
+            attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
+        )
+        policy = request["allocationPolicy"]["instances"][0]["policy"]
+        assert policy["provisioningModel"] == "SPOT"
+        assert policy["machineType"] == case.resources.machine_type
+        staging = request["taskGroups"][0]["taskSpec"]["runnables"][0]["container"]["commands"][1]
+        for digest in (GO_SCREEN_SHARDS, GO_SCREEN_HINTS):
+            assert (digest in staging) is (digest in dict(case.config).values())
+
+
+def test_a_go_screen_copy_without_its_companion_digests_refuses_the_assisted_cells(
+    tmp_path: Path,
+) -> None:
+    text = GO_SCREEN.read_text(encoding="utf-8")
+    stripped = "\n".join(
+        line
+        for line in text.splitlines()
+        if "shard_file_sha256" not in line and "hints_file_sha256" not in line
+    )
+    copy = tmp_path / "draft" / "go-screen" / GO_SCREEN.name
+    copy.parent.mkdir(parents=True)
+    copy.write_text(stripped + "\n", encoding="utf-8")
+    plan = Plan.load(copy)
+    images = image_set(tmp_path / "images")
+    companions = {
+        "fanout-fixture-with-dirs": "shard_file_sha256",
+        "list-hinted-fixture": "hints_file_sha256",
+    }
+    refused = 0
+    for case in plan.cases:
+        companion = companions.get(case.mode)
+        build = campaign.planned_attempt(case, context(plan, case, images))[2]
+        if companion is None:
+            build(1)
+            continue
+        with pytest.raises(ledger.CampaignError, match=f"requires config.{companion}"):
+            build(1)
+        refused += 1
+    assert refused == 4
