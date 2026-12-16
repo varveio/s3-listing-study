@@ -15,11 +15,15 @@ at render, like every replay plan behind the 2026-09 release.
 [`campaigns/`](campaigns/) holds the capacity, tuning, and measurement plans
 that make up an actual campaign; treatment and stage directories allow one
 bucket to have multiple plans without weakening the filename-to-bucket guard.
-The one campaign plan that renders at HEAD is
-[`campaigns/fourcast-replay/go-screen/`](campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml),
-the first rung of the 2026-12 functional screen on the Go server
+The campaign plans that render at HEAD are the four rungs of the 2026-12
+functional screen on the Go server
 ([`docs/methodology.md`](../../docs/methodology.md), the 2026-12-16 screening
-change); every other one is Java-era and refused.
+change), each in a `go-screen/` directory with its fixture audit beside it:
+[FourCast](campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml),
+[NARA](campaigns/nara-replay/go-screen/nara-1950-census.yaml),
+[flat](campaigns/real-changesets-replay/go-screen/real-changesets.yaml) and
+[NBM](campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml). Every other
+campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.
 
