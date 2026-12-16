@@ -1,0 +1,164 @@
+{
+  "image": "s3study-swath-v0.6.0-install:local",
+  "image_id": "sha256:67df2e4d5d434482b0cc1c1fababb3f0e2b592f4920fef5cecd5b6ab3d041520",
+  "endpoint": "http://127.0.0.1:4599",
+  "bucket": "early-bucket",
+  "t/list-tsv": {
+    "argv": [
+      "/opt/swath/swath",
+      "list",
+      "s3://early-bucket/t/",
+      "--format",
+      "tsv",
+      "-o",
+      "-",
+      "--s3-region",
+      "us-east-1",
+      "--anonymous",
+      "--workers",
+      "64",
+      "--endpoint-url",
+      "http://127.0.0.1:4599",
+      "--report",
+      "/sink/swath-report.json",
+      "--no-progress",
+      "--color",
+      "never"
+    ],
+    "env": {
+      "TMPDIR": "/sink"
+    },
+    "exit_code": 0,
+    "normalize": {
+      "rows": 4,
+      "keys": [
+        "t/a-year-zero",
+        "t/b-year-one",
+        "t/c-year-987",
+        "t/d-recent"
+      ]
+    },
+    "count_rows": 4,
+    "report_outcome": {
+      "status": "written",
+      "complete": true,
+      "stop_reason": "end_of_scope",
+      "unreadable": 0,
+      "class": "ok",
+      "exit_code": 0,
+      "resumable": false
+    },
+    "report_invocation_source": "s3://early-bucket/t/",
+    "sink_files": {
+      "listing.tsv": "f316751033008f22d9cbbb30a6a4d1f3f04c65e7a95776aa493ad22087b6b831",
+      "swath-report.json": "f4d1527165f43cba6653eef9d4aad7c5a8fe90d940eb1e194e13c791c57862db"
+    }
+  },
+  "t/list-tsv-zst": {
+    "argv": [
+      "/opt/swath/swath",
+      "list",
+      "s3://early-bucket/t/",
+      "-o",
+      "/sink/listing.tsv.zst",
+      "--s3-region",
+      "us-east-1",
+      "--anonymous",
+      "--workers",
+      "64",
+      "--endpoint-url",
+      "http://127.0.0.1:4599",
+      "--report",
+      "/sink/swath-report.json",
+      "--no-progress",
+      "--color",
+      "never"
+    ],
+    "env": {
+      "TMPDIR": "/sink"
+    },
+    "exit_code": 0,
+    "normalize": {
+      "rows": 4,
+      "keys": [
+        "t/a-year-zero",
+        "t/b-year-one",
+        "t/c-year-987",
+        "t/d-recent"
+      ]
+    },
+    "count_rows": 4,
+    "report_outcome": {
+      "status": "written",
+      "complete": true,
+      "stop_reason": "end_of_scope",
+      "unreadable": 0,
+      "class": "ok",
+      "exit_code": 0,
+      "resumable": false
+    },
+    "report_invocation_source": "s3://early-bucket/t/",
+    "sink_files": {
+      "listing.tsv.zst": "6d3a1ed8e3776c1f111c9d5971a456f392a1b43ec613220b4773bfcca47d5296",
+      "swath-report.json": "b30647857c63446ea6d53ea2d65f96e5f029d2d7575111460b753ff6c1c17e03"
+    }
+  },
+  "t/list-dataset": {
+    "argv": [
+      "/opt/swath/swath",
+      "list",
+      "s3://early-bucket/t/",
+      "-o",
+      "/sink/listing",
+      "--s3-region",
+      "us-east-1",
+      "--anonymous",
+      "--workers",
+      "64",
+      "--endpoint-url",
+      "http://127.0.0.1:4599",
+      "--report",
+      "/sink/swath-report.json",
+      "--no-progress",
+      "--color",
+      "never"
+    ],
+    "env": {
+      "TMPDIR": "/sink"
+    },
+    "exit_code": 0,
+    "normalize": {
+      "rows": 4,
+      "keys": [
+        "t/a-year-zero",
+        "t/b-year-one",
+        "t/c-year-987",
+        "t/d-recent"
+      ]
+    },
+    "count_rows": 4,
+    "report_outcome": {
+      "status": "committed",
+      "complete": true,
+      "stop_reason": "end_of_scope",
+      "unreadable": 0,
+      "class": "ok",
+      "exit_code": 0,
+      "resumable": false
+    },
+    "report_invocation_source": "s3://early-bucket/t/",
+    "manifest_parts": [
+      "data/part-00000.parquet"
+    ],
+    "sink_files": {
+      "listing/.swath/journal": "1482a23d3669f5593ae3ac6c53e756d519630deba4dbb3cb803d78ac80b86e63",
+      "listing/.swath/lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "listing/.swath/progress.json": "f3b9d31d840fbde6c65da3c06ed1057929abc7c19d195acc6e53420f38a1f249",
+      "listing/cuts.txt": "81bb0879fcefea91cab5118a584782a502a690e7af3116f6f24446e34965ed44",
+      "listing/data/part-00000.parquet": "b6c1831e04c6c151b2e8ee13d17f5c0bc3e09a568ff095f48a7cdea99e065642",
+      "listing/manifest.json": "69b731d566624d7933c845f62bd802593ab1b51b671df88e1bc0fca98a623776",
+      "listing/run.json": "a8015a4e4233adf86984e9b18157e070f6ada6ba24e1ae8257ba34ee23b33e3b",
+      "swath-report.json": "a8015a4e4233adf86984e9b18157e070f6ada6ba24e1ae8257ba34ee23b33e3b"
+    }
+  }
+}

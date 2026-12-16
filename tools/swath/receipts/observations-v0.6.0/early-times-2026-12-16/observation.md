@@ -1,0 +1,45 @@
+# Observation — objects in years 0000, 0001 and 0987
+
+[OBS local adapter run] A preserved observation, not a run receipt and not a
+benchmark. Toolbox-stage image resolved to
+`sha256:67df2e4d5d434482b0cc1c1fababb3f0e2b592f4920fef5cecd5b6ab3d041520`
+(`image_id` in [`summary.json`](summary.json)). No timing claim.
+
+Date (UTC): 2026-12-16.
+
+## Why a fake endpoint
+
+S3 emulators stamp LastModified with their own clock. To see what the release
+binary writes for early years, [`fake_s3.py`](fake_s3.py) answers ListObjectsV2
+on the loopback interface with four objects under `t/` whose LastModified
+values it chooses: `0001-01-01T00:30:00+01:00` (an instant in year 0000 UTC),
+`0001-01-01T00:00:00.000Z`, `0987-01-01T11:11:12.456Z` and
+`2026-12-16T12:00:00.000Z`. Every request it received is in
+[`requests.log`](requests.log).
+
+## What ran
+
+From the repository root, inside its uv environment:
+
+```sh
+python tools/swath/receipts/observations-v0.6.0/early-times-2026-12-16/observe_early_times.py \
+  s3study-swath-v0.6.0-install:local 4599 OUT
+```
+
+The harness's path, as in the other observations: argv and environment
+compiled by the capsule for the prefix `t/`, the subject in the image with the
+sink at `/sink`, then `count_rows` and `normalize_to_path`. Each mode's sink,
+stderr and normalized output are under `<mode>/`.
+
+All three modes exited 0 with a complete report, and both `count_rows` and
+`normalize` returned the four keys. The binary wrote the year-0000 object as
+`0000-12-31T23:30:00.000000Z` in TSV (and as the equivalent Parquet
+microseconds in the dataset); the three normalized outputs are byte-identical
+and carry `0000-12-31T23:30:00Z`, `0001-01-01T00:00:00Z`,
+`0987-01-01T11:11:12Z` and `2026-12-16T12:00:00Z`.
+
+## Limits
+
+An endpoint written for this observation, not S3 or an emulator of it: it
+serves one page of four keys and answers every bucket alike. Nothing here is
+about listing behaviour.
