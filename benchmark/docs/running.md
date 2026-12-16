@@ -30,6 +30,7 @@ group did it. Do not promote a step because a neighbouring step worked.
 | `verify` | no — replay is deliberately outside its content-comparison path |
 | `report` | **yes** — same canary, including bound replay evidence and row counts |
 | receipt export | **yes** — same canary |
+| `decide` | not a provider step; run over the 2026-12 first rung's ledger and evidence, offline |
 
 ## Before you submit
 
@@ -555,6 +556,55 @@ digests, both exit codes, timing/RSS/row counts, replay evidence summary, and an
 existing verification record. It copies no listing product and makes no claim:
 the output is a factual draft for review and commit, with `diagnostic`, `canary`,
 `preparation`, and `measurement` labels left intact.
+
+## Decide what the rules send forward
+
+Not a provider step: it reads the ledger, bound evidence and the files it is
+given, and creates nothing. Run over the 2026-12 first rung's ledger and
+evidence, it reproduced the conclusions the operator had reached by hand.
+
+```sh
+uv run python benchmark/src/benchmark/campaign.py --state campaign.db decide \
+  --plan benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml \
+  --next nara=13540310@86 --next nbm=66400000 \
+  --batch-jobs jobs.json --select --json decision.json
+```
+
+`decide` applies the functional screen's rules
+([`docs/methodology.md`](../../docs/methodology.md), the 2026-12-16 screening
+change) to one or more rungs, given in campaign order with the first rung
+first. What the rules leave to each plan comes from its
+`<bucket>.decisions.yaml` ([plan guide](../plans/README.md#a-screens-declarations-sit-beside-its-plan)).
+It prints the decision as tables and, with `--json`, writes the record:
+
+- **rule 1** per attempt, in the methodology's classes (`pass`, `tool-result`,
+  `unresolved-infrastructure` with its kind, `inconclusive` with the report's
+  evidence state), whether the cell's one identical replacement ran, and the
+  cell's outcome (`pass`, `tool-result`, `unresolved`, `replacement-owed`,
+  `undetermined`);
+- **rule 2** for each declared accumulating mode, toward every `--next` rung;
+- **rule 3** for each declared serial chain on the first rung: the
+  consistency checks, `h`, and the projected wall per `--next` rung that
+  states a worker-page deadline (`NAME=OBJECTS@MS`). These are inputs to
+  separately labelled report prose, with the attempt id and assumptions; a
+  projection is never a row;
+- the **entrants** for the first `--next` rung, per selection category, with
+  the reason each configuration is in or out, and with `--select` the
+  selection among the eligible;
+- the **spend**: spent to date over every row of the ledger, the reserve for
+  outstanding jobs and for a proposed dispatch (`--propose-dry-run` with a
+  `submit --dry-run` render, `--propose-replacement ATTEMPT_ID`), and whether
+  both ceilings hold. Rates come from
+  [`../plans/spot-rates.yaml`](../plans/spot-rates.yaml), which are estimates.
+
+A Spot preemption is visible only in the provider's job record, not in the
+ledger, so pass the Batch job JSON with `--batch-jobs`; it also gives each
+job's exact interval, where the ledger's own (journaled to observed settled)
+over-states by up to one poll interval. `--evidence-dir` reads `result.json`
+from a local mirror first; with `--offline` nothing is read from the cloud,
+and evidence the mirror lacks is `NOT_READ`, so the attempt is undetermined
+rather than called missing. `--as-of` reads the ledger as it stood at a past
+time, which is how a reserve check is reproduced after the fact.
 
 ## Prune
 
