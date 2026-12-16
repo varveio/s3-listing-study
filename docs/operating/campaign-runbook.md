@@ -23,32 +23,65 @@ dispatched before its plan is reviewed and merged.
   `report.py`'s exit 1 in step 7 when the report shows only the bookkeeping
   that step describes; that is reviewed and recorded, and the procedure
   continues. Any other failure of `report.py` is a stop.
-- Every block starts with `set -euo pipefail` and takes what it needs from
-  the private playbook's settings file or from a literal the operator writes
-  in (`<like-this>`); nothing is carried from an earlier block.
+- Every block that is a step starts with `set -euo pipefail` and takes what
+  it needs from the private playbook's settings file or from a literal the
+  operator writes in (`<like-this>`); nothing is carried from an earlier
+  block. The settings file's template below is the one block that is not a
+  step.
 - The ceilings and the rules are enforced by reading the calculators'
   answers, as each step says. The blocks enforce nothing on their own, and
   nothing here makes a skipped step safe.
 
-Account specifics live in the private playbook; its settings file defines
-`SUITE`, `PROJECT`, `REGION` and the `PROVIDER` array of `submit`'s and
-`retry`'s flags (`--provisioning SPOT` and `--image-set "$ST/images.json"`
-among them). The state directory, outside the repository, holds `campaign.db`,
-the image set, renders, provider exports, manifests, calculator outputs and
-receipt drafts.
+Account specifics live in the private playbook. Its settings file, which the
+blocks source, has this shape; the values are the playbook's, and only
+placeholders appear here. It is the one block that is a file, not a step:
+
+```bash
+# <playbook-settings.sh>
+SUITE="<suite>"                       # fixed for the life of the ledger
+PROJECT="<project>"
+REGION="<region>"
+ZONE="<zone>"
+RESULTS_BUCKET="<results bucket>"
+REGISTRY="<registry path>"
+ANON_SA="<anonymous worker service account>"
+AUTH_SA="<authenticated worker service account>"
+SECRET_VERSION="<secret version resource>"
+NETWORK="<network resource>"
+SUBNETWORK="<subnetwork resource>"
+PROVIDER=(--project "$PROJECT" --location "$REGION" --zone "$ZONE" --provisioning SPOT
+  --results-bucket "$RESULTS_BUCKET" --anonymous-worker-sa "$ANON_SA"
+  --authenticated-worker-sa "$AUTH_SA" --secret-resource "$SECRET_VERSION"
+  --network "$NETWORK" --subnetwork "$SUBNETWORK")
+```
+
+`--image-set` is not in it: every `submit` and `retry` names the set it runs.
+The state directory, outside the repository, holds `campaign.db`, one image
+set per revision (`images-<revision>.json`, never overwritten), renders,
+provider exports, manifests, calculator outputs and receipt drafts. The blocks
+call `docker` directly, and `build_image.py` calls it too; on a host where
+docker needs the operator's own invocation (a group wrapper, for instance),
+each such block runs under it, as the private playbook records.
 
 ## Before a rung
 
 Committed and reviewed before any of its data exists: the plan, its
 `<bucket>.rules.yaml` ([plan guide](../../benchmark/plans/README.md#a-screens-declarations-sit-beside-its-plan))
 and, for a new fixture, its audit. An addendum goes in its own stage directory
-beside the rung's plan.
+beside the rung's plan. A plan without its rules file cannot be classified, so
+prove it is there and loads, for every plan about to run:
+
+```bash
+set -euo pipefail
+uv run python -c 'import sys; from pathlib import Path; from benchmark.rules import load_plan_rules
+r = load_plan_rules(Path(sys.argv[1])); print(r.plan.path, r.staged_rows, r.staged_source)' \
+  "<plan.yaml>"
+```
 
 ## 1. Build the toolbox at the submitting revision
 
-From a clean checkout of the revision that will submit. Push the image through
-the registry operation in the private playbook, then emit the image set with
-the pushed digest:
+From a clean checkout of the revision that will submit: build, push, and
+emit the image set for that revision with the pushed digest.
 
 ```bash
 set -euo pipefail
@@ -59,12 +92,26 @@ uv run python benchmark/src/benchmark/build_image.py \
 
 ```bash
 set -euo pipefail
+source "<playbook-settings.sh>"
+REV=$(git rev-parse HEAD)
+docker tag benchmark-toolbox:local "$REGISTRY/benchmark-toolbox:campaign-$REV"
+docker push "$REGISTRY/benchmark-toolbox:campaign-$REV"
+docker inspect --format '{{index .RepoDigests 0}}' "$REGISTRY/benchmark-toolbox:campaign-$REV"
+```
+
+```bash
+set -euo pipefail
 ST="<state-directory>"
 REV=$(git rev-parse HEAD)
+test ! -e "$ST/images-$REV.json"
 uv run python benchmark/src/benchmark/build_image.py \
   --harness-revision "$REV" \
-  --image-set "$ST/images.json" --image-uri "<registry>/benchmark-toolbox@sha256:<digest>"
+  --image-set "$ST/images-$REV.json" --image-uri "<registry>/benchmark-toolbox@sha256:<digest>"
 ```
+
+`<digest>` is the one the push just printed. A group's `retry` must be given
+the image set that group was submitted with (`retry` re-renders the frozen
+request and refuses any other), so every set is kept under its revision.
 
 ## 2. Preflight
 
@@ -79,14 +126,27 @@ uv run python benchmark/src/benchmark/build_image.py \
    are recorded (the flat rung, for one, waits for its fixture's serial-control
    latency cross-check).
 3. The fixture hashes to the plan's `fixture_sha256`, and companions to the
-   rows' companion digests. Keep the manifest for the calculators (a Java-era
-   parts fixture has none; its count is the audit's):
+   rows' companion digests. For a SeekParquet dataset, keep the manifest for
+   the calculators:
 
    ```bash
    set -euo pipefail
    ST="<state-directory>"
    gcloud storage cp "<directory of the plan's fixture_uri>/manifest.json" "$ST/manifests/<rung>.json"
    sha256sum "$ST/manifests/<rung>.json"
+   ```
+
+   A Java-era parts fixture has no manifest: download its parts and let the
+   harness recompute the digest (the command fails unless it is the plan's).
+   Its count is the audit's, and the calculators then run without
+   `--fixture-manifest`:
+
+   ```bash
+   set -euo pipefail
+   ST="<state-directory>"
+   mkdir -p "$ST/fixtures/<rung>"
+   gcloud storage cp "<the plan's fixture_uri>" "$ST/fixtures/<rung>/"
+   uv run python -m benchmark.replay_fixture "$ST/fixtures/<rung>" --expect "<fixture_sha256>"
    ```
 
 4. Render the admitted rows. The selectors are the reviewed plan header's
@@ -101,7 +161,7 @@ uv run python benchmark/src/benchmark/build_image.py \
    test "${#CASES[@]}" -gt 0 || { echo "no admitted row: nothing to dispatch" >&2; exit 1; }
    uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
      --suite "$SUITE" --plan "<plan.yaml>" --group "<group>" "${CASES[@]}" "${PROVIDER[@]}" \
-     --dry-run > "$ST/dryrun-<group>.txt"
+     --image-set "$ST/images-<revision>.json" --dry-run > "$ST/dryrun-<group>.txt"
    tail -n 1 "$ST/dryrun-<group>.txt"
    cut -d' ' -f1 "$ST/dryrun-<group>.txt"
    ```
@@ -109,8 +169,19 @@ uv run python benchmark/src/benchmark/build_image.py \
    Read: the last line announces as many attempts as there are admitted rows,
    and no slot; the listed attempt ids are those rows, tool for tool. Every
    request is on Spot and says `"maxRetryCount":0`, and each signing case
-   carries `"secretVariables"` (search the render for each). Cite the last
-   signed attempt that succeeded as evidence the credential works.
+   carries `"secretVariables"` (search the render for each). Record, as
+   evidence the credential works, the most recent passing attempt of each
+   tool whose rows sign here, from the latest classified group's output:
+
+   ```bash
+   set -euo pipefail
+   ST="<state-directory>"
+   jq -r '.result.attempts[] | select(.class == "pass") | .facts.attempt_id' \
+     "$ST/classify-<latest classified group>.json"
+   ```
+
+   The record is that attempt id and its group for each signing tool (the
+   attempt ids begin with the tool's name).
 
 ## 3. Reserve
 
@@ -120,10 +191,11 @@ first launch there is no ledger and no provider export: skip to 3B.)
 ```bash
 set -euo pipefail
 ST="<state-directory>"; source "<playbook-settings.sh>"
+test ! -e "$ST/status-<group>-<stage>.txt"
 uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" status \
-  > "$ST/status-<group>.txt"
-awk '$1 != "slot"' "$ST/status-<group>.txt" | wc -l                              # attempts used
-awk '$1 != "slot" && $2 != "NOT_CREATED"' "$ST/status-<group>.txt" | wc -l      # before adjustment
+  > "$ST/status-<group>-<stage>.txt"
+awk '$1 != "slot"' "$ST/status-<group>-<stage>.txt" | wc -l                     # attempts used
+awk '$1 != "slot" && $2 != "NOT_CREATED"' "$ST/status-<group>-<stage>.txt" | wc -l  # before adjustment
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 EXPORT="$ST/jobs-$STAMP.json"
 test ! -e "$EXPORT"
@@ -133,6 +205,8 @@ mv "$EXPORT.part" "$EXPORT"
 chmod a-w "$EXPORT"
 ```
 
+`<stage>` names when it ran: `before` ahead of a dispatch, `settled` after
+one (step 5), `replace` ahead of replacements, so no reading overwrites another.
 `status` has no JSON form: each attempt is one line, slots begin with `slot`.
 The first count is **attempts used**. **Jobs created** is the second count
 less every `ACCEPTED` attempt whose job was never created: `status` shows it
@@ -143,15 +217,27 @@ every group (step 6):
 ```bash
 set -euo pipefail
 ST="<state-directory>"
-jq -r '.result.attempts[].facts
-  | select((.ledger_state_detail // "") | startswith("accepted NOT_CREATED")) | .attempt_id' \
-  "$ST"/classify-*.json
+shopt -s nullglob
+OUTPUTS=("$ST"/classify-*.json)
+if (( ${#OUTPUTS[@]} == 0 )); then
+  echo "no classify output yet: zero accepted never-created attempts, if status shows no ACCEPTED row"
+else
+  jq -r '.result.attempts[].facts
+    | select((.ledger_state_detail // "") | startswith("accepted NOT_CREATED")) | .attempt_id' \
+    "${OUTPUTS[@]}"
+fi
 ```
+
+With no classify output yet (a ledger's first use of the calculators), the
+answer is zero when `status` shows no `ACCEPTED` row; if it shows one,
+classify that row's group first.
 
 Then run **exactly one** of:
 
 - **3A, a campaign with a ledger.** `<attempts used>` is the first count just
-  read. Every `jobs-*.json` export is passed:
+  read. Every `jobs-*.json` export is passed. Exports may overlap: `reserve`
+  and `classify` key each job by its full name and count it once, and refuse a
+  job whose records disagree.
 
   ```bash
   set -euo pipefail
@@ -203,7 +289,8 @@ ST="<state-directory>"; source "<playbook-settings.sh>"
 CASES=(--case "<tool>:<LABEL>" --case "<tool>:<LABEL>")
 test "${#CASES[@]}" -gt 0 || { echo "no admitted row: nothing to dispatch" >&2; exit 1; }
 uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
-  --suite "$SUITE" --plan "<plan.yaml>" --group "<group>" "${CASES[@]}" "${PROVIDER[@]}"
+  --suite "$SUITE" --plan "<plan.yaml>" --group "<group>" "${CASES[@]}" "${PROVIDER[@]}" \
+  --image-set "$ST/images-<revision>.json"
 ```
 
 ## 5. Monitor
@@ -211,11 +298,13 @@ uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" subm
 ```bash
 set -euo pipefail
 ST="<state-directory>"
-uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" poll --watch --interval 60
+uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" poll --watch --interval 600
 ```
 
-When every row is settled, run step 3's first block again for a new, read-only
-`jobs-*.json` export: the only record of a Spot preemption, and spend's basis.
+A rung whose cells run for tens of minutes is polled every ten minutes or less
+often. When every row is settled, run step 3's first block again with
+`<stage>` `settled`, for a new, read-only `jobs-*.json` export: the only record
+of a Spot preemption, and spend's basis.
 
 ## 6. Classify, then assemble each cell's outcome
 
@@ -230,7 +319,8 @@ jq -r '.result.attempts[] | [.facts.attempt_id, .class, .kind, .detail] | @tsv' 
   "$ST/classify-<group>.json"
 ```
 
-`classify` reads each `result.json` from its recorded prefix, so an absent
+For a parts fixture, drop `--fixture-manifest`: the count is the rules file's
+audited one. `classify` reads each `result.json` from its recorded prefix, so an absent
 marker is a verified `MISSING_EVIDENCE`; a local mirror (`--evidence-dir`) is
 for offline review and counts an attempt it lacks as `NOT_READ`. The operator
 applies rule 1 across each cell's attempts:
@@ -276,7 +366,8 @@ replacement does not render, none of the proposal is dispatched.
    test "${#REPLACE[@]}" -gt 0 || { echo "no re-submission listed" >&2; exit 1; }
    uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
      --suite "$SUITE" --plan "<plan.yaml>" --group "<group>-r1" "${REPLACE[@]}" --repeat \
-     "${PROVIDER[@]}" --dry-run > "$ST/dryrun-<group>-r1.txt"
+     "${PROVIDER[@]}" --image-set "$ST/images-<revision the group ran>.json" \
+     --dry-run > "$ST/dryrun-<group>-r1.txt"
    cut -d' ' -f1 "$ST/dryrun-<group>-r1.txt"
    ```
 
@@ -320,7 +411,7 @@ replacement does not render, none of the proposal is dispatched.
    set -euo pipefail
    ST="<state-directory>"; source "<playbook-settings.sh>"
    uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" retry \
-     --group "<group>" "${PROVIDER[@]}"
+     --group "<group>" "${PROVIDER[@]}" --image-set "$ST/images-<revision the group ran>.json"
    ```
 
 5. **Re-submit.** Before this block, the same checklist as item 4, and the
@@ -333,7 +424,7 @@ replacement does not render, none of the proposal is dispatched.
    test "${#REPLACE[@]}" -gt 0 || { echo "no re-submission listed" >&2; exit 1; }
    uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
      --suite "$SUITE" --plan "<plan.yaml>" --group "<group>-r1" "${REPLACE[@]}" --repeat \
-     "${PROVIDER[@]}"
+     "${PROVIDER[@]}" --image-set "$ST/images-<revision the group ran>.json"
    ```
 
 Then monitor, export and classify as in steps 5 and 6. A retry stays in the
@@ -372,7 +463,9 @@ class for that attempt (`tool-result`, `unresolved-infrastructure` or
 is accounted for: dispatched and classified, or recorded with the reason it
 was not dispatched.
 Review it, record each objected row with its class in the launch record, and
-continue. Any other exit, a missing or partial report, or a row whose
+continue. The report's `fixture_rows` column reads `unavailable` for a
+Java-era parts fixture; there, `classify`'s `expected_count` against each row
+count is the count check. Any other exit, a missing or partial report, or a row whose
 objection classify does not explain, is a stop.
 
 The receipt is exported privately, never straight into the repository.
@@ -381,8 +474,28 @@ study estate's identifiers in each frozen provider request
 (`attempts[].request`) with placeholders, change nothing else, and record both
 digests, as generated (kept privately) and as committed. Only then does it go
 into `receipts/` through a reviewed pull request, after the plans, rules files
-and audits it cites are on `main`, with a grading extract made as the FourCast
-receipt's was.
+and audits it cites are on `main`, with its grading extract. The extractor reads
+a local copy of every bound `result.json`, so mirror them first (the attempts
+classify found bound), then extract:
+
+```bash
+set -euo pipefail
+ST="<state-directory>"; source "<playbook-settings.sh>"
+mkdir -p "$ST/results/<group>"
+jq -r '.result.attempts[] | select(.facts.evidence == "RESULT_BOUND") | .facts.attempt_id' \
+  "$ST/classify-<group>.json" > "$ST/results/<group>/bound.txt"
+while read -r id; do
+  gcloud storage cp "gs://$RESULTS_BUCKET/$SUITE/<target bucket>/$id/result.json" \
+    "$ST/results/<group>/$id.result.json"
+done < "$ST/results/<group>/bound.txt"
+```
+
+```bash
+set -euo pipefail
+ST="<state-directory>"
+uv run python receipts/fourcast-go-screen-20261216/grading_extract.py --state "$ST/campaign.db" \
+  --group "<group>" --results "$ST/results/<group>" --output "$ST/receipt-<group>/grading.json"
+```
 
 ## 8. Assemble the next rung, then commit it before its data
 
@@ -429,6 +542,24 @@ uv run python benchmark/src/benchmark/campaign.py rules draw \
 
 The selection, with each step's list, is recorded and reviewed like a plan.
 
+### Reading the spend
+
+`reserve` is also how the campaign's spend to date is read, after a wave or at
+any time. It needs a proposal, so give it a zero-second one and read only
+`spent_usd` and `spent_basis` (the probe's own reserve, its allowance, is not
+spend). `<attempts used>` is from a `status` reading in this sitting:
+
+```bash
+set -euo pipefail
+ST="<state-directory>"
+SPENT=(); for f in "$ST"/jobs-*.json; do SPENT+=(--spent-jobs "$f"); done
+uv run python benchmark/src/benchmark/campaign.py rules reserve \
+  --terms benchmark/plans/campaigns/screen-2026-12.terms.yaml \
+  --propose "<machine type>=0" "${SPENT[@]}" --attempts-used "<attempts used>" \
+  > "$ST/spend-<label>.json"
+jq '.result | {spent_usd, spent_basis}' "$ST/spend-<label>.json"
+```
+
 ## What is asked of the owner
 
 - Any change to the methodology or its rules; exceeding a ceiling needs a
@@ -462,7 +593,10 @@ One variable at a time:
 ## What stays a judgement
 
 Decided by the operator or the owner, recorded where the next run can reuse
-it, and checked in review:
+it, and checked in review. One reading to keep in mind: rule 2 scales memory
+by row count, which did not bound a mode whose accumulation follows the
+largest directory (the flat rung's rclone walk), so a low projection is not a
+bound for such a mode.
 
 | Judgement | Recorded in |
 | --- | --- |
