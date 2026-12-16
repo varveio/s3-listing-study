@@ -22,15 +22,17 @@ discarded it; this one does not, because on v0.2.2 output such a line can only
 be a key.
 
 Every physical line is a record; the only line that is not is the empty
-remainder after the final LF. A line that cannot be one of the shapes above is
-refused rather than skipped, in counting and in normalization alike:
-
-- an empty line in either mode. v0.2.2 prints keys through ``aws.ToString``, so
-  an object entry whose key the SDK left unset prints as an empty line where
-  v0.0.37's pointer dereference would have panicked. S3 keys are at least one
-  byte, so an empty line is a malformed response, not an object;
-- in ``list-versions``, a line with no space, an empty version id (``aws.ToString``
-  of an unset ``VersionId``) or an empty key.
+remainder after the final LF. The adapter requires a non-empty key in ``list``,
+and a non-empty version id, one space and a non-empty key in ``list-versions``.
+Any other line is refused rather than skipped, in counting and in normalization
+alike. v0.2.2 prints fields through ``aws.ToString`` (``list.go:185,191`` @
+f6531dc), so a field the SDK left unset prints as an empty string where v0.0.37
+would have panicked on the nil pointer: an entry without ``Key`` is an empty
+``list`` line; in ``list-versions`` an entry without ``VersionId`` is a space and
+the key, one without ``Key`` is the id and a space, and one with neither is a
+lone space. The API model marks these response fields optional, so the adapter
+does not assume they are present; it refuses every one of those shapes. A key
+made only of spaces is non-empty and is kept.
 
 In ``list-versions`` the version id is dropped (contract v2 has no version axis)
 by taking everything after the FIRST space, so a key containing spaces survives
@@ -50,11 +52,13 @@ by one input chunk plus the longest physical line.
 The committed payloads are refused
 ----------------------------------
 s3kor's only committed receipts are v0.0.37 capability probes that failed to
-authenticate, so the stream the corpus selects for them is a Go stack trace.
-``list`` refuses it at the emit boundary (its frames are TAB-indented, and a
-TAB-bearing key is a record no bucket holds); both modes also refuse its blank
-second line. Refusal exits non-zero, which the verifier reports as ERROR: no
-verdict was formed, which is the truth about a stack trace.
+authenticate, so the stream the corpus selects for them is a Go stack trace. Both
+modes refuse it at its blank second line, an empty record, before reaching the
+TAB-indented frames. Those frames could not be carried either: TAB is reserved
+by the five-column framing (a framing limitation, not a rule about which keys S3
+allows). A refusal is a ``normalize.py`` error, which ``verify`` records as a gap
+and reports the group ``INCOMPLETE`` rather than comparing a stack trace as a
+listing.
 """
 
 from __future__ import annotations

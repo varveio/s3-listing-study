@@ -1215,18 +1215,20 @@ def test_s3kor_refuses_the_committed_panic_probes(mode: str, probe: str) -> None
 
     s3kor's only committed receipts are v0.0.37 capability probes that panicked, so
     the stream the corpus selects is a Go stack trace. Every line is read as a
-    record, and the trace's blank second line is an empty key, which no bucket
-    holds; its TAB-indented frames could not be carried either. Both counting and
-    normalization refuse it, which the verifier reports as ERROR: no verdict was
-    formed, which is the truth about a stack trace. In-repo bytes, so this holds
-    with no data directory.
+    record, and both modes refuse the trace at its blank second line, an empty
+    record, before reaching its TAB-indented frames (which the five-column framing
+    could not carry either). Both counting and normalization refuse it; `verify`
+    records a normalize error as a gap and reports the group INCOMPLETE rather than
+    comparing a stack trace as a listing. In-repo bytes, so this holds with no data
+    directory.
     """
     payload = (REPO / probe).read_bytes()
     done = run("s3kor", mode, "", payload)
     assert done.returncode == 1
     assert done.stdout == b""
     assert b"ContractViolation" in done.stderr
-    with pytest.raises(ContractViolation):
+    assert b"line 2" in done.stderr
+    with pytest.raises(ContractViolation, match="line 2"):
         load_adapter(REPO, "s3kor").count_rows(payload, mode)
 
 
@@ -1244,6 +1246,8 @@ def test_s3kor_refuses_the_committed_panic_probes(mode: str, probe: str) -> None
             [b"Using custom endpoint [literal-key] on region [still-a-key]", b"z"],
         ),
         ("list", b"unterminated", [b"unterminated"]),
+        ("list", b" \n   \n", [b" ", b"   "]),
+        ("list-versions", b"null  \nv2    \n", [b" ", b"   "]),
         (
             "list-versions",
             b"v1 a key with spaces\nv2 a key with spaces\n",
