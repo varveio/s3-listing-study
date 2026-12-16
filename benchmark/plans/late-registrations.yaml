@@ -1,0 +1,59 @@
+# Tools registered after a plan was written, and the plans they are not part of.
+#
+# Every plan must run or exclude every registered tool. A plan that predates a
+# tool cannot say anything about it without an edit, and a plan that has data
+# stays as it ran (docs/methodology.md, the 2026-12-16 addenda change), so
+# registering a tool adds one entry here instead of an `exclude` line in every
+# existing plan. The tool enters a rung that has run through an addendum plan
+# in a stage directory beside the rung's plan, which runs it and is not listed.
+#
+# Each entry names the tool, why, and every plan that predates it, by
+# repo-relative path and by the SHA-256 of its exact bytes. A plan not listed,
+# or listed at other bytes, must still run or exclude the tool. A listed plan
+# whose bytes have changed, that resolves through a symlink, or that also runs
+# or excludes the tool is refused, as is an entry naming an unregistered tool,
+# a file that does not exist, or a key twice. Generate an entry, never write
+# one by hand:
+#
+#   uv run python -m benchmark.plan_cli --late-registration <tool>
+#
+# which prints, for the current commit:
+#
+#   - tool: obstore
+#     reason: registered after these plans were written; it enters each rung that has run through an addendum
+#     plans:
+#       - path: benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml
+#         plan_sha256: <64 lowercase hex>
+#
+# Read by benchmark.plan.load_late_registrations; benchmark/plans/README.md has the rule.
+
+spec_version: 2
+
+late_registrations:
+  - tool: obstore
+    reason: registered after these plans were written; it enters each rung that has run through an addendum
+    plans:
+      - path: benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml
+        plan_sha256: 6f01d6e891cab4396cb911d30d8ed299fb26eb7594a1c8a5192789cb531b9d5d
+      - path: benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml
+        plan_sha256: be9f8e4ace9f765ee4d37c23f563015e0750dfc90ee43ec7b8effa12a8af090d
+      - path: benchmark/plans/campaigns/fourcast-replay/tune-no-latency/noaa-nws-fourcastnetgfs-pds.yaml
+        plan_sha256: 6971e3047ecca0069cfffed16a6bc04d5c288c42164b9b190c5af30a55c85152
+      - path: benchmark/plans/campaigns/nara-replay/go-screen/nara-1950-census.yaml
+        plan_sha256: 7b1c7f5145e3151d62ffea2088fe131fde56dbd550fa968f430d8d0035ee5ce2
+      - path: benchmark/plans/campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml
+        plan_sha256: 6ddc2031521148cfabb8401cb9d8d8e8276ce3522ba7748db97a7a209c6dfec2
+      - path: benchmark/plans/campaigns/real-changesets-replay/go-screen/real-changesets.yaml
+        plan_sha256: fc3f0e0da48de686d14d45717c71a68c35f54c19909eaa8701ccaa243d0cd7d2
+      - path: benchmark/plans/canaries/go-replay/noaa-nws-fourcastnetgfs-pds.yaml
+        plan_sha256: 5be76a36b359546d2d0dc6b679ddc03d9ccc7d53ae10b1fdd5298af4eb6af5d4
+      - path: benchmark/plans/canaries/noaa-ghcn-pds.yaml
+        plan_sha256: 2e2d4c3e5e68756fe60fe83c6d5ef80b90e8539c3bc00b0f95a66eb16580180d
+      - path: benchmark/plans/canaries/runner-replay-canary.yaml
+        plan_sha256: 3f63d4ae4d60c82e8dd318de0c5786d39f214ecdac5992bf8a7f4dac1517e951
+      - path: benchmark/plans/examples/noaa-ghcn-pds.yaml
+        plan_sha256: d568b4a5efd212c2e10d375f201f5c30cf23858b7ca19da998898db805fc7aab
+      - path: benchmark/plans/examples/noaa-rtma-pds.yaml
+        plan_sha256: 71f721464afbd911ad81cf055f55878ea865826cf092cc2e96f3c41c497acf9b
+      - path: benchmark/plans/examples/repeatability/noaa-nws-rtofs-pds.yaml
+        plan_sha256: 9a5ca8273adfc76d81fee5b29de7af79cb5765e3731c37fc1313d53bc824b02f

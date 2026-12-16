@@ -235,7 +235,7 @@ obviously right within one launch, explicit across launches.
 
 ## The tool and platform slices
 
-The toolbox is one image holding all twelve registered tools, so its digest is the wrong
+The toolbox is one image holding all thirteen registered tools, so its digest is the wrong
 granularity: bump rclone, rebuild, and every tool's hash would change — new
 prefixes and lost comparability for ten tools that did not change.
 

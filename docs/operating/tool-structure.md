@@ -11,7 +11,8 @@ migration wave completed 2026-07-20, and Swath's Java capsule was written
 directly in this shape and carries no migration stratum. That capsule is now a
 retired record at `tools/swath-java/` (see [Lifecycle](#lifecycle)); the Go
 capsule that replaces it at `tools/swath/` is born canonical, and DataChain's
-(`tools/datachain/`, 2026-12-16) is too, which makes twelve runnable tools. The migration stratum described
+(`tools/datachain/`, 2026-12-16) is too, as is obstore's (`tools/obstore/`),
+which makes thirteen runnable tools. The migration stratum described
 below therefore exists **where present**, not on every capsule: a born-canonical
 capsule has no frozen pre-restructure page, no conservation audit, and no
 `legacy_origins` on any claim. A tool's current README must describe the files

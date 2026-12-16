@@ -1,0 +1,103 @@
+# Addendum to the FourCast rung of the 2026-12 functional screen: obstore,
+# registered after the rung ran. NOT YET RUN. The rung's own plan
+# (../go-screen/) has run and is not edited; this cell enters the rung the way
+# the methodology's 2026-12-16 addenda change sets out: the 4,081,170-row
+# FourCast fixture on the Go replay server (Swath v0.6.0's swath-replay), with
+# the same deadlines, timeout, Spot capacity, single attempt and purpose as
+# ../go-screen/, whose README audits the fixture. Every
+# row is an uncalibrated functional screen under the methodology's 2026-12-16
+# screening change (docs/methodology.md, Stage 1): it decides capability,
+# completion, count, memory and budget, never selection or comparison by wall
+# time. Every other registered tool is excluded here: the ten that ran in the
+# rung's own plan, and s4cmd, which did not run there either.
+#
+# Cohort: serial. n4-highcpu-4, subject 2 vCPU / 2 GiB, replay 1 vCPU / 4 GiB,
+# 1 vCPU and 2 GiB left to the host, as go-screen's serial rows. Whether the
+# split fits the workload is unverified. Rows on different cohorts are never
+# compared, and the cohort is not a calibrated allocation.
+#
+# What the screening rules leave to the plan, declared before any result:
+#
+# Staged count (rule 1): 4,081,170, the row total of the fixture's
+# manifest.json. No per-mode exclusion: a query over the fixture's one part
+# found no key beginning or ending in "/", containing "//", with a "." or ".."
+# segment, or holding a control character, so obstore's path parser rewrites
+# or refuses none of its keys (claims path-parse-strips-slashes and
+# bad-key-ends-listing, and the fourcast-keys observation, under
+# tools/obstore/). The cell must count 4,081,170.
+#
+# Accumulating modes (rule 2): none. stream-jsonl writes each chunk as it
+# arrives and holds about one page (claim streaming-holds-about-one-page).
+#
+# Single continuation chain (rule 3), with no request of the other two shapes
+# declared:
+#   obstore stream-jsonl        list-is-one-serial-chain
+# Locally against this server image each completed listing reached the server
+# as ceil(N/1000) requests in all, every one a 2xx worker page (claim
+# replay-pages-only). On FourCast it must show 4,082
+# worker-page requests, no pivot or structure probe, and no HTTP error.
+#
+# Selection category: serial, in neither category. Documented default width:
+# none; obstore has no width or concurrency setting, so there is one cell for
+# the one mode. chunk_size is left at obstore's default (50), which the adapter
+# renders. Product: key, size, etag and mtime; no five-field mode.
+#
+# Signing: obstore can list unsigned, so the cell lists unsigned under the
+# plan's role (the resolver's rule for a subject that can do either).
+spec_version: 3
+
+bucket: noaa-nws-fourcastnetgfs-pds
+region: us-east-1
+auth_role: public-read
+
+replay:
+  capacity_status: uncalibrated
+  server_implementation: go
+  # ghcr.io/varveio/swath-replay:0.6.0 (multi-platform index), swath v0.6.0.
+  server_image_uri: ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d
+  fixture_uri: gs://s3-listing-study-results-29c02004/fixtures/noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2/manifest.json
+  fixture_sha256: eb0e7f5af5a2dca9bf1b733572dcb3deef8b6573478021280c0627b6401f6684
+  serving_mode: sorted
+  # The release's FourCast deadlines (docs/instrument.md).
+  latency_model:
+    deadlines_ms:
+      worker_page: 85
+      pivot_probe: 35
+      structure_probe: 37
+    scale: 1.0
+    jitter: none
+
+defaults:
+  reps: 1
+  timeout_s: 1800
+  # The serial cohort, n4-highcpu-4.
+  vcpus: 4
+  memory_gb: 8
+  subject_vcpus: 2
+  container_memory_gb: 2
+  replay_vcpus: 1
+  replay_memory_gb: 4
+  replay_parquet_connections: 64
+  replay_max_concurrent_requests: 4096
+  replay_prefetch: true
+  replay_prefetch_max_windows: 192  # the Go server's own default, stated
+  replay_heap_percent: 75
+  replay_list_index: true
+
+tools:
+  obstore:
+    cases:
+      - {mode: stream-jsonl, purpose: diagnostic}
+
+exclude:
+  - {tool: aws-cli, reason: "ran in the rung's own plan"}
+  - {tool: minio-mc, reason: "ran in the rung's own plan"}
+  - {tool: ps3, reason: "ran in the rung's own plan"}
+  - {tool: rclone, reason: "ran in the rung's own plan"}
+  - {tool: s3-fast-list, reason: "ran in the rung's own plan"}
+  - {tool: s3kor, reason: "ran in the rung's own plan"}
+  - {tool: s3p, reason: "ran in the rung's own plan"}
+  - {tool: s5cmd, reason: "ran in the rung's own plan"}
+  - {tool: s7cmd, reason: "ran in the rung's own plan"}
+  - {tool: swath, reason: "ran in the rung's own plan"}
+  - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}

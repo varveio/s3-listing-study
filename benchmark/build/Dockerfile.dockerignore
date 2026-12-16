@@ -9,6 +9,9 @@
 tools/swath-java
 !tools/s3-fast-list/build/
 !tools/s3-fast-list/build/Cargo.lock
+!tools/obstore/build/
+!tools/obstore/build/requirements.txt
+!tools/obstore/build/obstore_list.py
 !tools/s4cmd/build/
 !tools/s4cmd/build/requirements.txt
 !tools/s3p/build/

@@ -96,7 +96,7 @@ A **row** — one entry in a tool's `cases` — states what one case *is*: `mode
 
 A **layer** — `defaults`, or a tool's own body — states what every case under it
 *inherits*: `signed` and the allocation again, plus the schedule (`reps`,
-`timeout_s`). Never `mode`: twelve registered tools have twelve mode vocabularies, so
+`timeout_s`). Never `mode`: thirteen registered tools have thirteen mode vocabularies, so
 nothing above a row has a mode to state. A tool body is therefore `defaults`
 plus `cases`.
 
@@ -375,7 +375,7 @@ refused duplicate.
 ### Signing is the capsule's fact, not the plan's preference
 
 Whether a request is signed says nothing about whether the bucket is private —
-every target here is public. It is a fact about the subject: four of the twelve
+every target here is public. It is a fact about the subject: four of the thirteen
 registered tools have no unsigned request path, and one (minio-mc) resolves credentials
 from a static alias and cannot carry a per-request one. So each capsule declares
 what it can issue, and the plan does not get to overrule it:
@@ -513,7 +513,7 @@ How much of that a managed runtime may use as heap is set once, in
 [`tools.yaml`](tools.yaml) beside the policies it configures — **not** in a
 plan. Only s3p's V8 is told today (the retired Java Swath's JVM was the other);
 the Go, Rust and Python tools have no such ceiling, so a per-bucket setting
-would be a knob eleven cases in twelve ignore and every plan restates. It matters at all because both runtimes default
+would be a knob twelve cases in thirteen ignore and every plan restates. It matters at all because both runtimes default
 to a *fraction* of the memory they can see, so leaving them alone would make the
 runtime own heuristic the independent variable rather than the memory the case
 asked for.
@@ -524,6 +524,50 @@ with a reason. A tool retired from every future benchmark belongs in the shared
 plan may still exclude an active tool for a plan-specific reason. A tool that is
 simply absent from both layers is a validation error — registering a subject and
 forgetting a bucket should not look like a decision to skip it.
+
+A tool registered after a plan was written is the one exception, because that
+plan cannot mention it without an edit, and a plan with data stays as it ran.
+Registering a tool therefore adds one entry to
+[`late-registrations.yaml`](late-registrations.yaml) naming the tool, a reason,
+and every plan that predates it, each by path and by the SHA-256 of its exact
+bytes (the `plan_sha256` the plan's rows would carry). The entry is generated,
+not written by hand:
+
+```
+uv run python -m benchmark.plan_cli --late-registration obstore
+```
+
+prints, for the current commit, one item to paste under `late_registrations:`
+(replacing the `[]` for the first one):
+
+```yaml
+  - tool: obstore
+    reason: registered after these plans were written; it enters each rung that has run through an addendum
+    plans:
+      - path: benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml
+        plan_sha256: 6f01d6e891cab4396cb911d30d8ed299fb26eb7594a1c8a5192789cb531b9d5d
+      - ...
+```
+
+The list is every plan that loads at the registering commit and does not run
+or exclude the tool. A plan bound to a frozen release is refused at load and is
+not listed; an addendum written in the registering commit runs the tool, so it
+is not listed either. Alongside the entry, the registering change adds one
+addendum plan (`go-screen-addendum-<tool>/`, above) for each rung that has run
+and that the tool enters. It never edits an existing plan.
+
+What the check then guarantees: an exemption covers exactly the files it lists,
+at exactly the bytes it lists. Any other plan, whether new or a listed one whose
+bytes have changed, must run or exclude the tool itself. A listed plan whose
+bytes change is refused by every roster check until its entry is regenerated,
+so an exempt plan that has run keeps its bytes mechanically, not only by
+convention. `check_roster` also refuses a listed plan that runs or excludes the
+tool, an entry for an unregistered tool, a path that does not exist or is
+reached through a symlink, and a key written twice. What it cannot tell is
+whether a plan listed in the same change that adds it truly predates the tool:
+that is the reviewer's to see in the diff. `resolve-plan` prints each exemption
+that applies, beside the plan's exclusions. Nothing else reads the table: no
+case id, image set, receipt or release row hashes it.
 
 ## A row has a label; identity is minted at submit
 
@@ -559,8 +603,8 @@ gs://<results-bucket>/<suite>/<target-bucket>/<tool>.<hash>.s<attempt>/
   native/listing.txt   -- the product, named for what is in it
 ```
 
-**The product is a file the mode declares, and stdout is a log.** Nine of the
-twelve registered subjects only print, so the worker lands fd 1 in the declared
+**The product is a file the mode declares, and stdout is a log.** Ten of the
+thirteen registered subjects only print, so the worker lands fd 1 in the declared
 file and there is no separate stdout capture at all — those bytes *are* the
 product. The three with an output of their own (`s3-fast-list`, `swath` in its
 file and dataset modes, and `datachain`'s catalog in `read-storage-snapshot`;

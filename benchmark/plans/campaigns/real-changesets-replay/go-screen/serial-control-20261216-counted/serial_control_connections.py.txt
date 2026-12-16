@@ -1,0 +1,124 @@
+"""Same-bucket serial control (the 2026-09-02 method), counting every TCP connection.
+
+Unsigned ListObjectsV2, max-keys=1000, one request at a time over one persistent
+keep-alive HTTPS connection to the regional virtual-hosted endpoint; five warm-up
+pages, then N timed pages; each timed from request sent to last byte (and to
+first byte). The connection class counts every connect() it performs, including
+the silent reconnect http.client makes after a server closes an idle connection,
+and every request records the running count and its socket's local port.
+
+usage: python3 -I serial_control_connections.py BUCKET REGION N
+"""
+
+import datetime
+import http.client
+import json
+import re
+import statistics
+import sys
+import time
+import urllib.parse
+
+
+class CountingHTTPSConnection(http.client.HTTPSConnection):
+    opened = 0
+
+    def connect(self) -> None:
+        super().connect()
+        CountingHTTPSConnection.opened += 1
+
+
+def now() -> str:
+    return datetime.datetime.now(datetime.UTC).isoformat()
+
+
+def quantile(values: list[float], p: int) -> float:
+    return statistics.quantiles(values, n=100)[p - 1]
+
+
+def main() -> None:
+    bucket, region, n = sys.argv[1], sys.argv[2], int(sys.argv[3])
+    host = f"{bucket}.s3.{region}.amazonaws.com"
+    conn = CountingHTTPSConnection(host, timeout=60)
+    token = None
+    pages = []
+    exception_retries = 0
+    statuses: dict[int, int] = {}
+    started = now()
+    for i in range(n + 5):
+        path = "/?list-type=2&max-keys=1000"
+        if token:
+            path += f"&continuation-token={urllib.parse.quote(token)}"
+        sent_at = now()
+        opened_before = CountingHTTPSConnection.opened
+        t0 = time.perf_counter()
+        try:
+            conn.request("GET", path, headers={"Connection": "keep-alive"})
+            response = conn.getresponse()
+        except (http.client.HTTPException, OSError):
+            conn.close()
+            conn = CountingHTTPSConnection(host, timeout=60)
+            exception_retries += 1
+            t0 = time.perf_counter()
+            conn.request("GET", path, headers={"Connection": "keep-alive"})
+            response = conn.getresponse()
+        local_port = conn.sock.getsockname()[1] if conn.sock is not None else None
+        first = response.read(1)
+        t1 = time.perf_counter()
+        rest = response.read()
+        t2 = time.perf_counter()
+        statuses[response.status] = statuses.get(response.status, 0) + 1
+        assert response.status == 200, response.status
+        data = (first + rest).decode()
+        match = re.search(r"<NextContinuationToken>([^<]+)</NextContinuationToken>", data)
+        token = match.group(1).replace("&amp;", "&") if match else None
+        keys = int(re.search(r"<KeyCount>(\d+)</KeyCount>", data).group(1))
+        pages.append(
+            {
+                "i": i,
+                "warmup": i < 5,
+                "sent_at": sent_at,
+                "total_ms": round((t2 - t0) * 1000, 2),
+                "ttfb_ms": round((t1 - t0) * 1000, 2),
+                "keys": keys,
+                "bytes": len(data),
+                "connections_opened": CountingHTTPSConnection.opened,
+                "new_connection": CountingHTTPSConnection.opened > opened_before,
+                "local_port": local_port,
+                "will_close": response.will_close,
+            }
+        )
+        if not token:
+            break
+    ended = now()
+    timed = [p for p in pages if not p["warmup"]]
+    body = [p["total_ms"] for p in timed]
+    reused = [p["total_ms"] for p in timed if not p["new_connection"]]
+    summary = {
+        "bucket": bucket,
+        "region": region,
+        "endpoint": host,
+        "started": started,
+        "ended": ended,
+        "pages_timed": len(timed),
+        "keys_timed": sum(p["keys"] for p in timed),
+        "connections_opened": CountingHTTPSConnection.opened,
+        "distinct_local_ports": len({p["local_port"] for p in pages}),
+        "exception_retries": exception_retries,
+        "statuses": statuses,
+        "ttfb_p50": round(statistics.median(p["ttfb_ms"] for p in timed), 1),
+        "body_p50": round(statistics.median(body), 1),
+        "body_mean": round(statistics.mean(body), 1),
+        "body_p90": round(quantile(body, 90), 1),
+        "body_p99": round(quantile(body, 99), 1),
+        "body_min": round(min(body), 1),
+        "body_max": round(max(body), 1),
+        "timed_on_reused_connection": len(reused),
+        "body_p50_reused_only": round(statistics.median(reused), 1) if reused else None,
+        "client": f"python {sys.version.split()[0]} http.client",
+    }
+    print(json.dumps({"summary": summary, "pages": pages}))
+
+
+if __name__ == "__main__":
+    main()

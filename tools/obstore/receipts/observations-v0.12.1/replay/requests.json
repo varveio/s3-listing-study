@@ -1,0 +1,1042 @@
+{
+  "unsigned": {
+    "argv": [
+      "/opt/obstore-venv/bin/python",
+      "-I",
+      "/opt/obstore/obstore_list.py",
+      "--mode",
+      "stream",
+      "--bucket",
+      "capture-bucket",
+      "--region",
+      "us-east-1",
+      "--whole-bucket",
+      "--endpoint",
+      "http://127.0.0.1:47193",
+      "--unsigned",
+      "--chunk-size",
+      "50"
+    ],
+    "exit_code": 0,
+    "stdout_lines": [
+      "{\"path\": \"a\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+      "{\"path\": \"b\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+      "{\"path\": \"c\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}"
+    ],
+    "stderr": "obstore_list: stream ended after 3 rows\n",
+    "requests": [
+      {
+        "method": "GET",
+        "target": "/capture-bucket?list-type=2",
+        "query": {
+          "list-type": [
+            "2"
+          ]
+        },
+        "header_names": [
+          "accept",
+          "host",
+          "user-agent"
+        ],
+        "authorization_present": false
+      },
+      {
+        "method": "GET",
+        "target": "/capture-bucket?continuation-token=token-1&list-type=2",
+        "query": {
+          "continuation-token": [
+            "token-1"
+          ],
+          "list-type": [
+            "2"
+          ]
+        },
+        "header_names": [
+          "accept",
+          "host",
+          "user-agent"
+        ],
+        "authorization_present": false
+      }
+    ]
+  },
+  "signed-dummy-credential": {
+    "argv": [
+      "/opt/obstore-venv/bin/python",
+      "-I",
+      "/opt/obstore/obstore_list.py",
+      "--mode",
+      "stream",
+      "--bucket",
+      "capture-bucket",
+      "--region",
+      "us-east-1",
+      "--whole-bucket",
+      "--endpoint",
+      "http://127.0.0.1:47193",
+      "--signed",
+      "--chunk-size",
+      "50"
+    ],
+    "exit_code": 0,
+    "stdout_lines": [
+      "{\"path\": \"a\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+      "{\"path\": \"b\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+      "{\"path\": \"c\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}"
+    ],
+    "stderr": "obstore_list: stream ended after 3 rows\n",
+    "requests": [
+      {
+        "method": "GET",
+        "target": "/capture-bucket?list-type=2",
+        "query": {
+          "list-type": [
+            "2"
+          ]
+        },
+        "header_names": [
+          "accept",
+          "authorization",
+          "host",
+          "user-agent",
+          "x-amz-content-sha256",
+          "x-amz-date"
+        ],
+        "authorization_present": true
+      },
+      {
+        "method": "GET",
+        "target": "/capture-bucket?continuation-token=token-1&list-type=2",
+        "query": {
+          "continuation-token": [
+            "token-1"
+          ],
+          "list-type": [
+            "2"
+          ]
+        },
+        "header_names": [
+          "accept",
+          "authorization",
+          "host",
+          "user-agent",
+          "x-amz-content-sha256",
+          "x-amz-date"
+        ],
+        "authorization_present": true
+      }
+    ]
+  },
+  "unsigned-prefix": {
+    "argv": [
+      "/opt/obstore-venv/bin/python",
+      "-I",
+      "/opt/obstore/obstore_list.py",
+      "--mode",
+      "stream",
+      "--bucket",
+      "capture-bucket",
+      "--region",
+      "us-east-1",
+      "--prefix=dir/sub/",
+      "--endpoint",
+      "http://127.0.0.1:47193",
+      "--unsigned",
+      "--chunk-size",
+      "50"
+    ],
+    "exit_code": 0,
+    "stdout_lines": [
+      "{\"path\": \"dir/sub/a\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+      "{\"path\": \"dir/sub/b\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+      "{\"path\": \"dir/sub/c\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}"
+    ],
+    "stderr": "obstore_list: stream ended after 3 rows\n",
+    "requests": [
+      {
+        "method": "GET",
+        "target": "/capture-bucket?list-type=2&prefix=dir%2Fsub%2F",
+        "query": {
+          "list-type": [
+            "2"
+          ],
+          "prefix": [
+            "dir/sub/"
+          ]
+        },
+        "header_names": [
+          "accept",
+          "host",
+          "user-agent"
+        ],
+        "authorization_present": false
+      },
+      {
+        "method": "GET",
+        "target": "/capture-bucket?continuation-token=token-1&list-type=2&prefix=dir%2Fsub%2F",
+        "query": {
+          "continuation-token": [
+            "token-1"
+          ],
+          "list-type": [
+            "2"
+          ],
+          "prefix": [
+            "dir/sub/"
+          ]
+        },
+        "header_names": [
+          "accept",
+          "host",
+          "user-agent"
+        ],
+        "authorization_present": false
+      }
+    ]
+  },
+  "prefix-spellings": {
+    "": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--whole-bucket",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50"
+      ],
+      "exit_code": 0,
+      "stdout_lines": [
+        "{\"path\": \"a\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+        "{\"path\": \"b\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+        "{\"path\": \"c\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}"
+      ],
+      "stderr": "obstore_list: stream ended after 3 rows\n",
+      "requests": [
+        {
+          "method": "GET",
+          "target": "/capture-bucket?list-type=2",
+          "query": {
+            "list-type": [
+              "2"
+            ]
+          },
+          "header_names": [
+            "accept",
+            "host",
+            "user-agent"
+          ],
+          "authorization_present": false
+        },
+        {
+          "method": "GET",
+          "target": "/capture-bucket?continuation-token=token-1&list-type=2",
+          "query": {
+            "continuation-token": [
+              "token-1"
+            ],
+            "list-type": [
+              "2"
+            ]
+          },
+          "header_names": [
+            "accept",
+            "host",
+            "user-agent"
+          ],
+          "authorization_present": false
+        }
+      ]
+    },
+    "--/": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--prefix=--/",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50"
+      ],
+      "exit_code": 0,
+      "stdout_lines": [
+        "{\"path\": \"--/a\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+        "{\"path\": \"--/b\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+        "{\"path\": \"--/c\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}"
+      ],
+      "stderr": "obstore_list: stream ended after 3 rows\n",
+      "requests": [
+        {
+          "method": "GET",
+          "target": "/capture-bucket?list-type=2&prefix=--%2F",
+          "query": {
+            "list-type": [
+              "2"
+            ],
+            "prefix": [
+              "--/"
+            ]
+          },
+          "header_names": [
+            "accept",
+            "host",
+            "user-agent"
+          ],
+          "authorization_present": false
+        },
+        {
+          "method": "GET",
+          "target": "/capture-bucket?continuation-token=token-1&list-type=2&prefix=--%2F",
+          "query": {
+            "continuation-token": [
+              "token-1"
+            ],
+            "list-type": [
+              "2"
+            ],
+            "prefix": [
+              "--/"
+            ]
+          },
+          "header_names": [
+            "accept",
+            "host",
+            "user-agent"
+          ],
+          "authorization_present": false
+        }
+      ]
+    },
+    "--": {
+      "adapter_refused": "obstore: could not compile command: obstore lists by whole path segment: a prefix must end in '/' and, without that '/', be a path obstore parses unchanged (no leading '/', no empty, '.' or '..' segment, no control character); got: '--'"
+    },
+    "-/": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--prefix=-/",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50"
+      ],
+      "exit_code": 0,
+      "stdout_lines": [
+        "{\"path\": \"-/a\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+        "{\"path\": \"-/b\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+        "{\"path\": \"-/c\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}"
+      ],
+      "stderr": "obstore_list: stream ended after 3 rows\n",
+      "requests": [
+        {
+          "method": "GET",
+          "target": "/capture-bucket?list-type=2&prefix=-%2F",
+          "query": {
+            "list-type": [
+              "2"
+            ],
+            "prefix": [
+              "-/"
+            ]
+          },
+          "header_names": [
+            "accept",
+            "host",
+            "user-agent"
+          ],
+          "authorization_present": false
+        },
+        {
+          "method": "GET",
+          "target": "/capture-bucket?continuation-token=token-1&list-type=2&prefix=-%2F",
+          "query": {
+            "continuation-token": [
+              "token-1"
+            ],
+            "list-type": [
+              "2"
+            ],
+            "prefix": [
+              "-/"
+            ]
+          },
+          "header_names": [
+            "accept",
+            "host",
+            "user-agent"
+          ],
+          "authorization_present": false
+        }
+      ]
+    },
+    "=/": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--prefix==/",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50"
+      ],
+      "exit_code": 0,
+      "stdout_lines": [
+        "{\"path\": \"=/a\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+        "{\"path\": \"=/b\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+        "{\"path\": \"=/c\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}"
+      ],
+      "stderr": "obstore_list: stream ended after 3 rows\n",
+      "requests": [
+        {
+          "method": "GET",
+          "target": "/capture-bucket?list-type=2&prefix=%3D%2F",
+          "query": {
+            "list-type": [
+              "2"
+            ],
+            "prefix": [
+              "=/"
+            ]
+          },
+          "header_names": [
+            "accept",
+            "host",
+            "user-agent"
+          ],
+          "authorization_present": false
+        },
+        {
+          "method": "GET",
+          "target": "/capture-bucket?continuation-token=token-1&list-type=2&prefix=%3D%2F",
+          "query": {
+            "continuation-token": [
+              "token-1"
+            ],
+            "list-type": [
+              "2"
+            ],
+            "prefix": [
+              "=/"
+            ]
+          },
+          "header_names": [
+            "accept",
+            "host",
+            "user-agent"
+          ],
+          "authorization_present": false
+        }
+      ]
+    },
+    "-a/": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--prefix=-a/",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50"
+      ],
+      "exit_code": 0,
+      "stdout_lines": [
+        "{\"path\": \"-a/a\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+        "{\"path\": \"-a/b\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+        "{\"path\": \"-a/c\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}"
+      ],
+      "stderr": "obstore_list: stream ended after 3 rows\n",
+      "requests": [
+        {
+          "method": "GET",
+          "target": "/capture-bucket?list-type=2&prefix=-a%2F",
+          "query": {
+            "list-type": [
+              "2"
+            ],
+            "prefix": [
+              "-a/"
+            ]
+          },
+          "header_names": [
+            "accept",
+            "host",
+            "user-agent"
+          ],
+          "authorization_present": false
+        },
+        {
+          "method": "GET",
+          "target": "/capture-bucket?continuation-token=token-1&list-type=2&prefix=-a%2F",
+          "query": {
+            "continuation-token": [
+              "token-1"
+            ],
+            "list-type": [
+              "2"
+            ],
+            "prefix": [
+              "-a/"
+            ]
+          },
+          "header_names": [
+            "accept",
+            "host",
+            "user-agent"
+          ],
+          "authorization_present": false
+        }
+      ]
+    },
+    "--help/": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--prefix=--help/",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50"
+      ],
+      "exit_code": 0,
+      "stdout_lines": [
+        "{\"path\": \"--help/a\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+        "{\"path\": \"--help/b\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+        "{\"path\": \"--help/c\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}"
+      ],
+      "stderr": "obstore_list: stream ended after 3 rows\n",
+      "requests": [
+        {
+          "method": "GET",
+          "target": "/capture-bucket?list-type=2&prefix=--help%2F",
+          "query": {
+            "list-type": [
+              "2"
+            ],
+            "prefix": [
+              "--help/"
+            ]
+          },
+          "header_names": [
+            "accept",
+            "host",
+            "user-agent"
+          ],
+          "authorization_present": false
+        },
+        {
+          "method": "GET",
+          "target": "/capture-bucket?continuation-token=token-1&list-type=2&prefix=--help%2F",
+          "query": {
+            "continuation-token": [
+              "token-1"
+            ],
+            "list-type": [
+              "2"
+            ],
+            "prefix": [
+              "--help/"
+            ]
+          },
+          "header_names": [
+            "accept",
+            "host",
+            "user-agent"
+          ],
+          "authorization_present": false
+        }
+      ]
+    },
+    "--prefix=x/": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--prefix=--prefix=x/",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50"
+      ],
+      "exit_code": 0,
+      "stdout_lines": [
+        "{\"path\": \"--prefix=x/a\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+        "{\"path\": \"--prefix=x/b\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+        "{\"path\": \"--prefix=x/c\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}"
+      ],
+      "stderr": "obstore_list: stream ended after 3 rows\n",
+      "requests": [
+        {
+          "method": "GET",
+          "target": "/capture-bucket?list-type=2&prefix=--prefix%3Dx%2F",
+          "query": {
+            "list-type": [
+              "2"
+            ],
+            "prefix": [
+              "--prefix=x/"
+            ]
+          },
+          "header_names": [
+            "accept",
+            "host",
+            "user-agent"
+          ],
+          "authorization_present": false
+        },
+        {
+          "method": "GET",
+          "target": "/capture-bucket?continuation-token=token-1&list-type=2&prefix=--prefix%3Dx%2F",
+          "query": {
+            "continuation-token": [
+              "token-1"
+            ],
+            "list-type": [
+              "2"
+            ],
+            "prefix": [
+              "--prefix=x/"
+            ]
+          },
+          "header_names": [
+            "accept",
+            "host",
+            "user-agent"
+          ],
+          "authorization_present": false
+        }
+      ]
+    },
+    "-1/": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--prefix=-1/",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50"
+      ],
+      "exit_code": 0,
+      "stdout_lines": [
+        "{\"path\": \"-1/a\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+        "{\"path\": \"-1/b\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+        "{\"path\": \"-1/c\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}"
+      ],
+      "stderr": "obstore_list: stream ended after 3 rows\n",
+      "requests": [
+        {
+          "method": "GET",
+          "target": "/capture-bucket?list-type=2&prefix=-1%2F",
+          "query": {
+            "list-type": [
+              "2"
+            ],
+            "prefix": [
+              "-1/"
+            ]
+          },
+          "header_names": [
+            "accept",
+            "host",
+            "user-agent"
+          ],
+          "authorization_present": false
+        },
+        {
+          "method": "GET",
+          "target": "/capture-bucket?continuation-token=token-1&list-type=2&prefix=-1%2F",
+          "query": {
+            "continuation-token": [
+              "token-1"
+            ],
+            "list-type": [
+              "2"
+            ],
+            "prefix": [
+              "-1/"
+            ]
+          },
+          "header_names": [
+            "accept",
+            "host",
+            "user-agent"
+          ],
+          "authorization_present": false
+        }
+      ]
+    }
+  },
+  "launcher-refusals": {
+    "no-scope-token": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: exactly one of --whole-bucket or --prefix=PREFIX/ is required; got 0\n",
+      "requests": []
+    },
+    "prefix-without-final-slash": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=--"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got '--'\n",
+      "requests": []
+    },
+    "empty-prefix": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix="
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got ''\n",
+      "requests": []
+    },
+    "prefix-of-only-a-slash": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=/"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got '/'\n",
+      "requests": []
+    },
+    "two-scope-tokens": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--whole-bucket",
+        "--prefix=a/"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: exactly one of --whole-bucket or --prefix=PREFIX/ is required; got 2\n",
+      "requests": []
+    },
+    "double-slash-only": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=//"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got '//'\n",
+      "requests": []
+    },
+    "further-trailing-slash": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=a//"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got 'a//'\n",
+      "requests": []
+    },
+    "leading-slash": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=/a/"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got '/a/'\n",
+      "requests": []
+    },
+    "leading-and-further-trailing-slash": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=/a//"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got '/a//'\n",
+      "requests": []
+    },
+    "empty-interior-segment": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=a//b/"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got 'a//b/'\n",
+      "requests": []
+    },
+    "dot-segment": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=a/./"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got 'a/./'\n",
+      "requests": []
+    },
+    "dotdot-segment": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=a/../"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got 'a/../'\n",
+      "requests": []
+    },
+    "control-0x01": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=a\u0001/"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got 'a\\x01/'\n",
+      "requests": []
+    },
+    "control-0x7f": {
+      "argv": [
+        "/opt/obstore-venv/bin/python",
+        "-I",
+        "/opt/obstore/obstore_list.py",
+        "--mode",
+        "stream",
+        "--bucket",
+        "capture-bucket",
+        "--region",
+        "us-east-1",
+        "--endpoint",
+        "http://127.0.0.1:47193",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+        "--prefix=a\u007f/"
+      ],
+      "exit_code": 2,
+      "stderr": "usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION\n                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size\n                    CHUNK_SIZE\nobstore_list: error: a prefix must end in '/' and, without exactly that one '/', be a path object_store parses unchanged (no leading or further trailing '/', no empty, '.' or '..' segment, no control character); got 'a\\x7f/'\n",
+      "requests": []
+    }
+  }
+}
