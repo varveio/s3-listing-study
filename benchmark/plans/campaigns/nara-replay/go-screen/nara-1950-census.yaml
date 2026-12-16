@@ -7,7 +7,7 @@
 # 2026-12-16 screening change (docs/methodology.md, Stage 1). The entrants are
 # what the rules leave after the FourCast rung, whose record is
 # receipts/fourcast-go-screen-20261216/ (receipt.json sha256 225162f9...;
-# grades and per-shape counts in its grading.json, sha256 2d2a55f6...); the
+# grades and per-shape counts in its grading.json, sha256 2c6b2a4f...); the
 # attempt ids below are that receipt's:
 # - in: the selection-category configurations that passed rule 1 there (both
 #   exits 0, row_count 4,081,170, replay evidence COMPLETE) and that rules 2
@@ -28,14 +28,17 @@
 #   bound evidence (MISSING_EVIDENCE in the receipt's grading.json), which rule 1
 #   treats as inconclusive; its one replacement (ps3.0b5e4e28d5ae.s2) timed out
 #   at 1,800 s (exit 124, no row count) and is graded PRESSURE_DEGRADED in
-#   grading.json (502,486 worker pages, 32,216 overruns), so it is unresolved
+#   grading.json (502,486 worker pages, 32,216 overruns; status classes
+#   502,468 2xx and 1 4xx), so it is unresolved
 #   infrastructure: it did not pass rule 1 and completed no rung. The six serial
 #   chains: rule 3 retires them after the first rung. grading.json records each
 #   of them (aws-cli.33f3194f1d58.s1, minio-mc.188f3ca76fb1.s1,
 #   s3kor.e51a39b221c9.s1, rclone.31f17338721a.s1, s5cmd.0e182c90f9cf.s1,
 #   s3-fast-list.a0096d44a5ba.s1) as TIMING_VALID with 4,082 worker-page
-#   requests, no request of another shape and no HTTP error, consistent with a
-#   single chain. s3-fast-list list is also stopped by rule 2
+#   requests, no request of another shape, and no HTTP error: each one's
+#   status-class counter in grading.json (http_status_classes) shows 4,082 2xx
+#   responses and no other class, and its 5xx counter (http_errors) is 0. That
+#   is consistent with a single chain. s3-fast-list list is also stopped by rule 2
 #   (795,224 KiB x 13,540,310 / 4,081,170 = 2,638,356 KiB, 125.8 % of its
 #   2 GiB ceiling, s3-fast-list.a0096d44a5ba.s1), so it is not projected. The
 #   assisted modes, s5cmd fanout-fixture-with-dirs and s3-fast-list

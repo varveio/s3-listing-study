@@ -5,7 +5,8 @@ but not the derived replay timing grade or its inputs. This script derives them
 with the harness's own code: `benchmark.report.report_rows` over the ledger's
 attempt rows (evidence state, replay state, timing grade and its per-shape and
 resource inputs, exits, row count, wall, peak RSS) and
-`benchmark.replay.list_index_summary` (the listing-index outcome). The only
+`benchmark.replay.list_index_summary` (the listing-index outcome), and the
+server's HTTP counters through `benchmark.replay._meter_delta`. The only
 substitution is where `result.json` is read from: the local copy named
 `<attempt_id>.result.json` instead of the attempt's result prefix. Each copy's
 sha256 is recorded so it can be checked against the receipt's `result_sha256`.
@@ -30,33 +31,54 @@ from benchmark import replay, report
 from benchmark.ledger import attempt_rows, ledger
 
 ERROR_METER = "swath.replay.http.errors"
+"""The Go server's 5xx counter: one untagged meter, no status class."""
 REQUEST_METER = "swath.replay.http.requests"
+STATUS_METER = "swath.replay.protocol.http.requests"
+"""A different meter: every answered request, tagged by protocol and status_class."""
 
 
 def _local_result(results: Path, attempt_id: str) -> Path:
     return results / f"{attempt_id}.result.json"
 
 
-def _meters(observation: object) -> list[Mapping[str, Any]]:
+def _tag_sets(observation: object, name: str) -> set[str]:
+    """The tag sets one counter carries in a scrape; values are read by the harness."""
     metrics = observation.get("metrics") if isinstance(observation, Mapping) else None
     meters = metrics.get("meters") if isinstance(metrics, Mapping) else None
-    return [m for m in meters if isinstance(m, Mapping)] if isinstance(meters, list) else []
+    if not isinstance(meters, list):
+        return set()
+    return {
+        json.dumps(meter.get("tags") or {}, sort_keys=True)
+        for meter in meters
+        if isinstance(meter, Mapping)
+        and meter.get("name") == name
+        and meter.get("type") == "counter"
+    }
 
 
 def _counter_deltas(evidence: Mapping[str, Any], name: str) -> list[dict[str, Any]]:
-    """Every tag set of one counter, as after minus before over the subject run."""
+    """Every tag set of one counter, as after minus before over the subject run.
 
-    def by_tags(observation: object) -> dict[str, float]:
-        values: dict[str, float] = {}
-        for meter in _meters(observation):
-            if meter.get("name") == name and isinstance(meter.get("count"), (int, float)):
-                values[json.dumps(meter.get("tags") or {}, sort_keys=True)] = float(meter["count"])
-        return values
-
-    before, after = by_tags(evidence.get("before")), by_tags(evidence.get("after"))
+    Each delta comes from the harness's own accessor (`replay._meter_delta`),
+    the one the timing gate reads; a tag set first published during the run
+    counts from zero, and a malformed or duplicated meter reads as None.
+    """
+    before, after = evidence.get("before"), evidence.get("after")
+    tag_sets = sorted(_tag_sets(before, name) | _tag_sets(after, name))
     return [
-        {"tags": json.loads(tags), "delta": value - before.get(tags, 0.0)}
-        for tags, value in sorted(after.items())
+        {
+            "tags": json.loads(tags),
+            "delta": replay._meter_delta(
+                before,
+                after,
+                name=name,
+                kind="counter",
+                tags=json.loads(tags),
+                field="count",
+                absent_is_zero=True,
+            ),
+        }
+        for tags in tag_sets
     ]
 
 
@@ -106,6 +128,7 @@ def extract(state: str, group: str, results: Path) -> dict[str, Any]:
             "max_rss_kb": row["max_rss_kb"],
             "http_requests": None,
             "http_errors": None,
+            "http_status_classes": None,
             "list_index": None,
         }
         if path.is_file() and db_row["replay"] is not None:
@@ -115,6 +138,7 @@ def extract(state: str, group: str, results: Path) -> dict[str, Any]:
             if isinstance(evidence, Mapping):
                 entry["http_requests"] = _counter_deltas(evidence, REQUEST_METER)
                 entry["http_errors"] = _counter_deltas(evidence, ERROR_METER)
+                entry["http_status_classes"] = _counter_deltas(evidence, STATUS_METER)
                 summary = replay.list_index_summary(config, evidence)
                 entry["list_index"] = (
                     None
