@@ -104,3 +104,19 @@ keys were made objects on purpose ([`../localstack/observation.md`](../localstac
 How many HEADs a FourCast-sized run would send, and how many would name an
 object, is not known. The `400`, `404` and `fixture` answers came from the
 proxy, not from any server the study uses.
+
+## Correction (2026-12-16)
+
+The text above is kept as written; the retained records support less than two
+of its sentences.
+
+- "The splits were already queued when the HEADs were refused, so the split
+  behaviour itself was unchanged." The source guarantees only that each
+  donated range is queued before its own HEAD is sent. The proxy logs
+  ([`adaptive/proxy.jsonl`](adaptive/proxy.jsonl)) show the first 405 before
+  later listing pages, and they do not show what splitting the run would
+  have done had the HEADs been answered.
+- "the split keys were made objects on purpose": three of them were. `o`,
+  `i` and `f` were planted as objects ([`../localstack/populate.py`](../localstack/populate.py));
+  `x`, the fourth split key in the `fixture` run, was not, and its HEAD was
+  answered 404 ([`adaptive-head-fixture/proxy.jsonl`](adaptive-head-fixture/proxy.jsonl)).

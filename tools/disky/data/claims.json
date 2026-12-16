@@ -5,11 +5,11 @@
   "claims": [
     {
       "id": "no-release-commit-pin",
-      "statement": "The lister has no release: no GitHub release, wheel or image carries the present bulk-list, and pyproject.toml's version 0.1.0 is not a published version, so the subject is pinned by commit.",
+      "statement": "The repository lists no GitHub release, and the disk-tree packages on PyPI (0.0.1 and 0.0.2, 2023) predate the present bulk-list; pyproject.toml's version 0.1.0 is not a published version, so the subject is pinned by commit.",
       "scope": "structure",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Release absence from the entry's research (GitHub releases and PyPI checked on 2026-12-16, research/report.md); the version string from source. The commit pin is an exception to the released-version rule the current release follows.",
+      "qualification": "From the entry's research, which checked GitHub releases and PyPI on 2026-12-16 (research/report.md), and from source for the version string; no other distribution channel, such as a container registry, was checked. The commit pin is an exception to the released-version rule the current release follows.",
       "evidence": [
         {
           "kind": "source",
@@ -97,11 +97,11 @@
     },
     {
       "id": "adaptive-request-shapes",
-      "statement": "The adaptive S3 path sends two kinds of request: ListObjectsV2 through boto3's paginator, with an optional Prefix, an optional StartAfter, continuation tokens and no delimiter or MaxKeys; and HeadObject on the start key of a range whose start is not empty.",
+      "statement": "disky's adaptive S3 path issues two kinds of request of its own: ListObjectsV2 through boto3's paginator, with an optional Prefix, an optional StartAfter, continuation tokens and no delimiter or MaxKeys; and HeadObject on the start key of a range whose start is not empty.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading, and in every local observation the only operations sent were ListObjectsV2 and HeadObject, apart from the bucket HEADs botocore added after an emulated 400 (claim botocore-head-bucket-after-400). Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "qualification": "Source reading. botocore can send requests of its own beside these, such as its retries and the bucket HEADs it sent after an emulated 400 (claim botocore-head-bucket-after-400). In every local observation the operations recorded were ListObjectsV2 and HeadObject, apart from those bucket HEADs. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
       "evidence": [
         {
           "kind": "source",
@@ -187,11 +187,11 @@
     },
     {
       "id": "head-refusal-fails-the-run",
-      "statement": "When a HeadObject is answered with anything other than 200, 404 or NoSuchKey, the range that sent it fails without retry or requeue, the run exits non-zero and writes no _SUCCESS.json, and the shards already written stay on disk.",
+      "statement": "When botocore raises an error for a HeadObject, after its own retries, with a code other than 404 or NoSuchKey, disky does not retry or requeue the range: the range fails, the run exits non-zero and writes no _SUCCESS.json, and the shards already written stay on disk.",
       "scope": "runtime",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading. Observed locally for answers of 405 (the replay server's own) and 400 (emulated by a proxy): exit 1, shards without a marker. The splits had already been queued when the HEADs were refused. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "qualification": "Source reading; botocore's retry mode decides which answers it retries before raising (claim retries-per-thread-client). Observed locally for answers of 405 (the replay server's own) and 400 (emulated by a proxy): each refused HEAD appears once in the proxy log, and each run exited 1 leaving shards without a marker. Each donated range was queued before its own HEAD was sent, as the source requires; the logs do not show how the refusals interleaved with later listing pages beyond their order. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
       "evidence": [
         {
           "kind": "source",
@@ -245,7 +245,7 @@
     },
     {
       "id": "replay-server-answers-head-405",
-      "statement": "The study's replay server, swath-replay v0.6.0 at the digest the harness allows, answers HeadObject on an object key with 405 Method Not Allowed, so disky's adaptive mode cannot complete a listing there once it splits, and its serial mode cannot list a prefix there.",
+      "statement": "The study's replay server, swath-replay v0.6.0 at the digest the harness allows, answers HeadObject on an object key with 405 Method Not Allowed, so a disky run cannot finish there once a range with a non-empty start needs its HEAD: an adaptive run that splits, and a run of either mode with a prefix.",
       "scope": "compatibility",
       "status": "supported",
       "disposition": "retained",
@@ -359,7 +359,7 @@
     },
     {
       "id": "donation-rule",
-      "statement": "A thread donates the upper part of its remaining range when, after a non-empty page that does not cross its end, at least two pages have passed since the range began or since its last donation, it has kept a key, and another thread is waiting for a range; it keeps its paginator for the lower part and queues the upper part for any thread in any process.",
+      "statement": "A thread can donate the upper part of its remaining range when, after a non-empty page that does not cross its end, at least two pages have passed since the range began or since its last donation, it has kept a key, another thread is waiting for a range, and a split key strictly between its last key and its end exists; the midpoint rules decline one when the character at the split position is outside the digit and ASCII-letter classes or at a class edge. It keeps its paginator for the lower part and queues the upper part for any thread in any process. -P times -w is the most ranges listed at once; with -P 1 the threads run in the command's own process.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -379,6 +379,14 @@
           "repository": "https://github.com/Open-Athena/disky",
           "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
           "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "184-192"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
           "lines": "242-258"
         },
         {
@@ -388,6 +396,14 @@
           "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
           "path": "src/disk_tree/find/bulk_adaptive.py",
           "lines": "272-309"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "454-462"
         }
       ]
     },
@@ -427,7 +443,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading. Locally, a whole bucket whose first key starts with a space and whose bulk lies under data/ split at the one-character keys o, i, f and x, leaving 6,016 of 6,031 objects in the first range; that is one small bucket and says nothing about balance at scale. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "qualification": "Source reading. Locally, a whole bucket whose first key starts with a space and whose bulk lies under data/ split at the one-character keys o, i, f and x, leaving 6,016 of 6,031 objects in the first range; o, i and f were planted as objects, x was not and its HEAD found nothing; that is one small bucket and says nothing about balance at scale. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
       "evidence": [
         {
           "kind": "source",
@@ -467,11 +483,11 @@
     },
     {
       "id": "serial-mode-sends-no-head",
-      "statement": "At -P 1 -w 1 a cold whole-bucket run never donates, because its one thread is not counted idle while it holds the range, so it sends no HeadObject and lists the bucket as one ListObjectsV2 continuation chain.",
+      "statement": "At -P 1 -w 1 a run never donates, because its one thread is not counted idle while it holds the range; a cold whole-bucket run therefore sends no HeadObject and lists the bucket as one ListObjectsV2 continuation chain, while a prefixed run still sends one HeadObject on its seed key.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading. Observed locally on LocalStack and on the replay server: seven ListObjectsV2 requests and no HEAD for 6,031 objects, one recorded range, exit 0, every key listed. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "qualification": "Source reading. Observed locally, whole bucket, on LocalStack and on the replay server: seven ListObjectsV2 requests and no HEAD for 6,031 objects, one recorded range, exit 0, every key listed. With the prefix --help/ on LocalStack the seed HEAD was answered 404 and the run listed its key; with folder/ on the replay server it was answered 405 and the run exited 1. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
       "evidence": [
         {
           "kind": "source",
@@ -488,6 +504,14 @@
           "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
           "path": "src/disk_tree/find/bulk_adaptive.py",
           "lines": "298"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "428-434"
         },
         {
           "kind": "observation",
@@ -643,7 +667,7 @@
     },
     {
       "id": "retries-per-thread-client",
-      "statement": "Each thread's boto3 client uses botocore's adaptive retry mode with max_attempts 10 (DT_S3_MAX_ATTEMPTS overrides it); disky adds no retry layer above it, and a range whose request still fails is not retried.",
+      "statement": "Each thread's boto3 client uses botocore's adaptive retry mode with max_attempts 10 (DT_S3_MAX_ATTEMPTS overrides it), so botocore retries a request it classes as retryable, HeadObject included; disky adds no retry layer above it, and a range whose request botocore finally raises on is not retried or requeued.",
       "scope": "runtime",
       "status": "supported",
       "disposition": "retained",
@@ -733,7 +757,7 @@
     },
     {
       "id": "shard-buffer-bounds-memory",
-      "statement": "Rows are handed from each thread in frames of at least 200,000 rows through a queue of at most -w frames, and each process writes a shard once it holds at least 1,000,000 rows, so a process can hold about a million rows before writing.",
+      "statement": "Each thread hands its rows on once it holds at least 200,000, and hands on whatever remains when a range ends, through a queue of at most -w frames; each process writes a shard once it holds at least 1,000,000 rows and a final partial shard at the end, and a process that emits no rows writes no shard. A process can hold about a million rows before writing.",
       "scope": "performance",
       "status": "supported",
       "disposition": "retained",
@@ -753,7 +777,23 @@
           "repository": "https://github.com/Open-Athena/disky",
           "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
           "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "267-271"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
           "lines": "285-288"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "313"
         },
         {
           "kind": "source",
@@ -823,7 +863,7 @@
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading; the local adaptive runs wrote one shard per process. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "qualification": "Source reading. In the local adaptive runs each process that emitted rows wrote one shard; in adaptive-prefix-folder one process emitted none and wrote none. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
       "evidence": [
         {
           "kind": "source",
@@ -943,12 +983,20 @@
     },
     {
       "id": "planned-mode-other-family",
-      "statement": "Without -a, bulk-list runs a planned mode: a two-level delimiter listing discovers folders, optionally cut by a prior listing's weights, and packs them across processes; it is prefix discovery, not range splitting.",
+      "statement": "Without -a, bulk-list runs a planned mode: a two-level delimiter listing discovers folders and packs them across processes; with a prior listing's weights (-W) it can first cut a hot folder into name ranges at boundaries precomputed from a sample of that listing. It divides the work before listing starts and never donates a range at run time, unlike the adaptive mode.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
       "qualification": "Source reading at the pinned commit; mechanism only, no run observed it. The study does not run the planned mode.",
       "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk.py",
+          "lines": "205-255"
+        },
         {
           "kind": "source",
           "subject": "upstream",

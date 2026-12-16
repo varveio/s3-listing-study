@@ -26,16 +26,18 @@ an S3-compatible endpoint, `DT_S3_ADDRESSING_STYLE` the addressing style and
 **The HEAD.** S3's `StartAfter` excludes its key, and disky's ranges include
 their start, so before listing a range that starts at a non-empty key it asks
 for that key with `HeadObject`. A 200 answer becomes a one-row page built from
-the HEAD response; `404` or `NoSuchKey` means absent; any other answer is
-raised. The range then lists after the key (claim
+the HEAD response; an error coded `404` or `NoSuchKey` means absent; any
+other error botocore raises, after its own retries, is raised on. The range
+then lists after the key (claim
 `head-on-nonempty-range-start`). That HEAD is sent for every donated range, a
 prefixed run's seed range and each warm seed with a non-empty start (claim
 `head-on-every-donated-range`).
 
 Three consequences follow, each observed locally on a 6,031-object bucket:
 
-- an answer other than 200, 404 or `NoSuchKey` fails the range and the run,
-  which exits non-zero without `_SUCCESS.json` (claim
+- a final error other than 404 or `NoSuchKey` fails the range, which disky
+  does not retry or requeue, and the run, which exits non-zero without
+  `_SUCCESS.json` (claim
   `head-refusal-fails-the-run`); the study's replay server answers HEAD with
   405 (claim `replay-server-answers-head-405`);
 - a 404 for a key that exists makes disky omit that object and still finish
@@ -52,11 +54,13 @@ one (claim `prefix-made-a-folder`).
 
 `-P` processes, started with `spawn`, each run `-w` threads, and each thread
 pulls ranges from one shared queue. A thread lists its range with one
-paginator and, after a non-empty page that does not cross its end, donates
-when two pages have passed since the range began or since its last donation,
-it has kept a key, and another thread is waiting: it queues the upper part of
-what remains and keeps its paginator for the lower part (claim
-`donation-rule`). The one-row HEAD page counts as a page toward that gate
+paginator and, after a non-empty page that does not cross its end, can
+donate when two pages have passed since the range began or since its last
+donation, it has kept a key, another thread is waiting, and a split key fits
+strictly between its last key and its end: it queues the upper part of what
+remains and keeps its paginator for the lower part (claim `donation-rule`).
+`-P` × `-w` is the most ranges listed at once; with `-P 1` the threads run in
+the command's own process. The one-row HEAD page counts as a page toward that gate
 (claim `head-page-counts-toward-split-gate`). The idle count is read under a
 lock, but the donation reserves nothing, so several owners can donate for one
 idle thread.
@@ -89,15 +93,17 @@ timed nothing (claim `throughput-unverified`).
 
 ## Buffers and memory
 
-Each thread hands rows on in frames of at least 200,000 through a queue of at
-most `-w` frames, and each process writes a shard once it holds at least
-1,000,000 rows (claim `shard-buffer-bounds-memory`). The run then reads every
+Each thread hands its rows on once it holds at least 200,000, and hands on
+the rest when a range ends, through a queue of at most `-w` frames; each
+process writes a shard once it holds at least 1,000,000 rows and a final
+partial shard at the end, and a process that emits no rows writes no shard
+(claim `shard-buffer-bounds-memory`). The run then reads every
 shard back through DuckDB for its duplicate check. How peak memory grows with
 the listing, `-P` and `-w` is unknown (claim `memory-scaling-unverified`).
 
 ## Output
 
-Each process writes `shard-<process>-<n>.parquet`; the parent writes
+Each process that emits rows writes `shard-<process>-<n>.parquet`; the parent writes
 `_SUCCESS.json` last, with the bucket, the prefix as given, the object count
 and every finished range as `[start, end, rows]`; an empty listing gets one
 empty shard (claim `output-shards-and-marker`). The listing is piecewise
@@ -110,8 +116,10 @@ or none, is 0 (claim `storage-class-lossy`).
 ## Failure, checks and restarts
 
 Each thread's boto3 client retries with botocore's adaptive mode, 10 retries
-by default; a request that still fails ends its range, which is not retried or
-requeued, and the run exits non-zero (claim `retries-per-thread-client`).
+by default, for the requests botocore classes as retryable, `HeadObject`
+included. A request botocore finally raises on ends its range, which disky
+does not retry or requeue, and the run exits non-zero (claim
+`retries-per-thread-client`).
 Before writing the marker every run compares the row count with the distinct
 key count and fails on a mismatch (claim `duplicate-check-closes-every-run`).
 Nothing detects a missing key (claim `no-omission-check`). There is no resume;

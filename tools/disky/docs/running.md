@@ -56,12 +56,15 @@ DuckDB had to spill there. The subject writes nothing else outside its sink.
 Both write a `parquet` product on the `dataset` channel, the directory
 `SINK/listing`, and declare four fields: key, size, etag, mtime.
 
-`adaptive` is the subject: disky as its users run it. `serial` is the same
-command held to one process and one thread, a configuration nobody would choose
-for a large bucket. It exists because it is the only configuration the study's
-replay instrument can serve at this pin (next section): it is a functional
-check of the build and the normaliser on that instrument, capped at
-`diagnostic`, in no plan, and not a way of screening or ranking disky.
+`adaptive` is the subject: disky's adaptive range splitting. `serial` is the
+same command at one process and one thread, which disables donation: the one
+thread is never idle, so it never splits, and a cold whole-bucket run sends no
+`HeadObject`. It exists because that is the one configuration of the pinned
+command the study's replay instrument can serve (next section); it is a
+functional check of the build and the normaliser on that instrument, capped
+at `diagnostic`, in no plan, and not a way of screening or ranking disky. The
+adapter compiles `-P 1 -w 1` only under `serial`, and refuses `serial` with
+any other width.
 
 - **Width.** `concurrency` is `-P`, the knob upstream says to scale with
   cores. Its default is `os.cpu_count()`, the host's processors, which is not
@@ -95,20 +98,26 @@ check of the build and the normaliser on that instrument, capped at
 
 ## The replay instrument and the HEAD
 
-disky's adaptive mode cannot run on the study's replay instrument. The replay
-server serves `ListObjectsV2` only and answers `HeadObject` with 405, and the
-adaptive mode sends a `HeadObject` on the start key of every range it splits
-off. This is a limit of the study's instrument, not a defect of the tool: S3
-serves `HeadObject`, and disky uses it as S3 documents it.
+The replay server serves `ListObjectsV2` only and answers `HeadObject` with
+405. disky sends a `HeadObject` on the start key of any range that does not
+start empty: every range it splits off, and a prefixed run's seed. So a run
+cannot finish on this instrument once such a range is taken, which for the
+adaptive mode means as soon as it splits. A run that never splits, such as a
+small bucket or one whose split keys are declined, would not send one. This is
+a limit of the study's instrument, not a defect of the tool: S3 serves
+`HeadObject`, and disky uses it as S3 documents it.
 
 Observed against the pinned Go replay server
 ([`../receipts/observations-1e0b516/replay/observation.md`](../receipts/observations-1e0b516/replay/observation.md)):
 
-- `serial` lists correctly there: only `ListObjectsV2`, every request a
-  `worker_page`, no error, every key (claim `serial-mode-sends-no-head`).
+- `serial` over the whole bucket listed correctly there: only
+  `ListObjectsV2`, every request a `worker_page`, no error, every key. With
+  the prefix `folder/` it sent its seed `HeadObject`, was answered 405 and
+  exited 1 (claim `serial-mode-sends-no-head`).
 - `adaptive` splits, the recipients' HEADs are answered 405, and the run exits
   1 without a marker (claims `head-refusal-fails-the-run`,
-  `replay-server-answers-head-405`). Making the server answer 404 instead
+  `replay-server-answers-head-405`). Each donated range was queued before
+  its own HEAD was sent. Making the server answer 404 instead
   would let runs finish while losing every object whose key is a split key
   (claim `false-404-omits-split-key-object`).
 - What the server would need to answer for `adaptive` to run unmodified:
@@ -119,11 +128,25 @@ Observed against the pinned Go replay server
 The study's decision: `adaptive` runs on live S3 only, under the
 methodology's rule for subjects the instrument cannot serve
 ([`docs/methodology.md`](../../../docs/methodology.md), "Live-only subjects —
-2026-12-16"). The server is unchanged and disky is not patched. On live S3 the
-HEAD needs `s3:GetObject` as well as `s3:ListBucket`
-[DOC HeadObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html);
-whether the study's signing credential holds it on a public bucket is
-unverified until the first live run.
+2026-12-16"). The server is unchanged and disky is not patched.
+
+**Access on live S3.** The two permissions do different jobs
+[DOC HeadObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html).
+`s3:ListBucket` covers the listing, and it also decides what a `HeadObject` on
+an absent key returns: 404 with it, 403 without it. A 404 is what disky reads
+as "absent"; a 403 fails the run. `s3:GetObject` covers a `HeadObject` on an
+object that exists, which disky sends whenever a split key or prefix seed
+names an object. The study's signing credential is described as list-only
+([`tools/README.md`](../../README.md)), and when a principal from another
+account signs, AWS evaluates its own identity policy as well as the bucket's,
+so a public bucket policy alone may not grant it `s3:GetObject`. The
+methodology therefore requires an effective-access check before the first live
+dispatch: a harness job that receives the signing credential through its secret
+reference, like every signed case, and shows a signed listing, a 200 on an
+existing object, a 404 on an absent key, and the same listing to the unsigned
+reference. Nobody fetches, reads or hand-uses the credential. No such job
+exists in the harness yet; the live cells are not dispatched until one has
+passed.
 
 ## What the normaliser accepts and refuses
 
@@ -207,12 +230,18 @@ cell.
 [`fourcast-live-only/`](../../../benchmark/plans/campaigns/fourcast-live-only/noaa-nws-fourcastnetgfs-pds.yaml)
 runs `adaptive` on the live FourCast bucket, `noaa-nws-fourcastnetgfs-pds`,
 signed, on an 8-vCPU Spot box with an 8 GiB container ceiling: once at `-P 8`,
-which is `os.cpu_count()` on that box and so disky's documented default
-there, and once at `-P 2`, both at `-w 3`. Each is a diagnostic, serialized
-with every other live subject. Its correctness check is cardinality agreement
-with an aws-cli `s3api-v2-text` reference listing run in the same plan just
-before and just after it, never concurrently; the plan's header gives the
-order. The rows are never compared by wall with replay rows.
+which is what `os.cpu_count()`, disky's documented default, returns on a host
+reporting eight processors, and once at `-P 2`, both at `-w 3`. The stated 8
+is recorded in the argv; the run's own `os.cpu_count()` is not. Each cell is a
+diagnostic, serialized with every other live subject. One aws-cli
+`s3api-v2-text` reference bracket surrounds both arms: reference, `-P 8`,
+`-P 2`, reference. The plan cannot enforce that order: the operator submits
+one case at a time with `--case`, waits for each to settle before the next,
+and submits the final reference with `--repeat`; the plan's header gives the
+commands. The correctness rule is the methodology's: both references and each
+disky row must be settled, bound and successful with an accepted count, and a
+missing, failed or disagreeing reference leaves the disky rows unresolved. The
+rows are never compared by wall with replay rows.
 
 ## Not run
 

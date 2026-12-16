@@ -50,3 +50,8 @@ build the wheel and are not installed. The full toolbox image, which copies
 `/opt/disky-python` and `/opt/disky-venv` from this stage, is built by
 `benchmark/src/benchmark/build_image.py` from a clean commit; that build is
 recorded separately in [`../../../docs/running.md`](../../../docs/running.md).
+
+## Correction (2026-12-16)
+
+The cross-reference above is wrong: `docs/running.md` records no full toolbox
+build. This observation covers the `disky_install` stage only.
