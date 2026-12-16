@@ -637,8 +637,10 @@ it, and checked in review. One reading to keep in mind: rule 2 scales memory
 by total row count, so it cannot bound a mode whose accumulation follows the
 largest directory rather than the total; a low projection is not a bound for
 such a mode. The methodology says as much (through-zero scaling "does not
-bound the next rung's actual memory"), and the flat rung's record, once it is
-committed, is expected to show a case.
+bound the next rung's actual memory") and records the case in its dated note
+on rule 2's limit: the flat rung's
+[record](../../receipts/real-changesets-go-screen-20261216/RUNG.md) has a mode
+projected at 2.3 % of its ceiling that peaked at 99.8 % of it.
 
 | Judgement | Recorded in |
 | --- | --- |
