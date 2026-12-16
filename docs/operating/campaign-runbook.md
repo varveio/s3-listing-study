@@ -106,16 +106,20 @@ Each check must pass before the reserve is computed or anything is submitted.
   Keep the render: the reserve reads it whole.
 
   ```bash
+  rm -f "$ST/dryrun-$GROUP.txt"   # only a render that succeeded is kept
   if (( ADMITTED == 0 )); then
     echo "no admitted row: nothing to dispatch" >&2
-  else
-    uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
+  elif uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
       --suite "$SUITE" --plan "$PLAN" --group "$GROUP" "${CASES[@]}" "${PROVIDER[@]}" \
-      --dry-run > "$ST/dryrun-$GROUP.txt"
+      --dry-run > "$ST/dryrun-$GROUP.txt.part"; then
+    mv "$ST/dryrun-$GROUP.txt.part" "$ST/dryrun-$GROUP.txt"
     tail -n 1 "$ST/dryrun-$GROUP.txt"   # must announce $ADMITTED attempt(s) and 0 slot(s)
     grep -v '^campaign: ' "$ST/dryrun-$GROUP.txt" | cut -d' ' -f1   # the rendered attempts
     grep -c '"provisioningModel":"SPOT"' "$ST/dryrun-$GROUP.txt"
     grep -o '"secretVariables"' "$ST/dryrun-$GROUP.txt" | wc -l
+  else
+    rm -f "$ST/dryrun-$GROUP.txt.part"
+    echo "the dry run failed: nothing to dispatch" >&2
   fi
   ```
 
@@ -145,16 +149,23 @@ Each check must pass before the reserve is computed or anything is submitted.
 ### 3. Reserve
 
 ```bash
-uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" status \
-  > "$ST/status-now.txt" && USED=$(grep -vc '^slot ' "$ST/status-now.txt")
-SPENT=(); for f in "$ST"/jobs-*.json; do SPENT+=(--spent-jobs "$f"); done
-uv run python benchmark/src/benchmark/campaign.py rules reserve --terms "$TERMS" \
-  --render "$ST/dryrun-$GROUP.txt" "${SPENT[@]}" --attempts-used "$USED"
+rm -f "$ST/reserve-$GROUP.json"   # only a reserve computed now is read by step 4
+unset USED
+if uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" status \
+    > "$ST/status-now.txt"; then
+  USED=$(grep -vc '^slot ' "$ST/status-now.txt") || true   # grep -c exits 1 on a zero count
+  SPENT=(); for f in "$ST"/jobs-*.json; do SPENT+=(--spent-jobs "$f"); done
+  uv run python benchmark/src/benchmark/campaign.py rules reserve --terms "$TERMS" \
+    --render "$ST/dryrun-$GROUP.txt" "${SPENT[@]}" --attempts-used "${USED:?no attempt count}" \
+    > "$ST/reserve-$GROUP.json.part" && mv "$ST/reserve-$GROUP.json.part" "$ST/reserve-$GROUP.json"
+else
+  echo "status failed: no attempt count, so no reserve and no dispatch" >&2
+fi
 ```
 
 The operator supplies what the reserve cannot know. Attempts used is every
-attempt row of the ledger; if `status` fails, `USED` stays unset and the
-reserve refuses to run rather than count zero. Spend to date is every settled
+attempt row of the ledger, counted only from a `status` run that succeeded in
+this block; otherwise there is no reserve file, and step 4 does not submit. Spend to date is every settled
 job of the campaign, priced exactly from every provider export; the reserve
 names how many jobs it priced, which must equal the attempt rows the
 provider created (every row of `status` except those never created), and a
@@ -168,16 +179,28 @@ the owner decides what the ceiling sets aside.
 Before a campaign's first launch there is no ledger and nothing spent:
 
 ```bash
-uv run python benchmark/src/benchmark/campaign.py rules reserve --terms "$TERMS" \
-  --render "$ST/dryrun-$GROUP.txt" --spent-usd 0 --attempts-used 0
+rm -f "$ST/reserve-$GROUP.json"
+if [ ! -e "$ST/campaign.db" ]; then
+  uv run python benchmark/src/benchmark/campaign.py rules reserve --terms "$TERMS" \
+    --render "$ST/dryrun-$GROUP.txt" --spent-usd 0 --attempts-used 0 \
+    > "$ST/reserve-$GROUP.json.part" && mv "$ST/reserve-$GROUP.json.part" "$ST/reserve-$GROUP.json"
+else
+  echo "a ledger exists: this is not a first launch" >&2
+fi
 ```
 
 ### 4. Submit
 
+Only after a successful render of the admitted rows and a reserve computed
+from it that fits:
+
 ```bash
-if (( ADMITTED > 0 )); then
+if (( ADMITTED > 0 )) && [ -s "$ST/dryrun-$GROUP.txt" ] \
+    && jq -e '.result.fits == true' "$ST/reserve-$GROUP.json" > /dev/null; then
   uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
     --suite "$SUITE" --plan "$PLAN" --group "$GROUP" "${CASES[@]}" "${PROVIDER[@]}"
+else
+  echo "not submitted: no admitted row, no render, or no reserve that fits" >&2
 fi
 ```
 
@@ -185,14 +208,22 @@ fi
 
 ```bash
 uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" poll --watch --interval 60
-EXPORT="$ST/jobs-$(date -u +%Y%m%dT%H%M%SZ).json"
-gcloud batch jobs list --project "$PROJECT" --location "$REGION" \
-  --filter "labels.suite=$SUITE" --format json > "$EXPORT" && chmod a-w "$EXPORT"
+TMP=$(mktemp "$ST/.jobs-export-XXXXXX")
+if gcloud batch jobs list --project "$PROJECT" --location "$REGION" \
+    --filter "labels.suite=$SUITE" --format json > "$TMP"; then
+  EXPORT=$(mktemp --suffix=.json "$ST/jobs-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
+  mv "$TMP" "$EXPORT" && chmod a-w "$EXPORT"
+else
+  rm -f "$TMP"
+  echo "the export failed: nothing published" >&2
+fi
 BATCH=(); for f in "$ST"/jobs-*.json; do BATCH+=(--batch-jobs "$f"); done
 ```
 
 The job records are the only record of a Spot preemption and the basis of
-spend. Every export gets its own name and is never overwritten: a job that
+spend. An export is collected under a temporary name and published as a
+uniquely named, read-only `jobs-*.json` only once the collection succeeded; it
+is never overwritten: a job that
 ages out of the provider's list stays in an earlier file, and every export is
 passed to `classify` (`BATCH`) and to the reserve (`SPENT`).
 
@@ -235,40 +266,86 @@ To replace, in this order:
      accept-failure --attempt ATTEMPT_ID
    ```
 
-2. **Reserve every replacement together**, in one reserve call: the retries
-   with one `--propose MACHINE=MAX_RUN_SECONDS` each (the first attempt's
-   frozen `maxRunDuration`), plus the re-submissions' render from item 4's dry
-   run.
-3. **Retry** the `FAILED` first attempts:
-
-   ```bash
-   uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" retry \
-     --group "$GROUP" "${PROVIDER[@]}"
-   ```
-
-4. **Re-submit** every first attempt owed a replacement that `retry` does
-   not sweep: one settled `SUCCEEDED` (a timeout under instrument pressure, an
-   unbound result) or `CANCELLED` (unbound evidence). All of them go in one new
-   group, with one array of their exact selectors, guarded like `CASES`, dry
-   run first. Its rendered case ids must be the first attempts' (the case id hashes
-   the whole treatment), and its requests must match the first attempts'
-   frozen requests apart from each attempt's own identifiers. A later round
-   takes a new group name; a group name is used once per ledger.
+2. **Render the re-submissions.** Every first attempt owed a replacement that
+   `retry` does not sweep, one settled `SUCCEEDED` (a timeout under
+   instrument pressure, an unbound result) or `CANCELLED` (unbound evidence),
+   goes in one new group, with one array of its exact selectors, guarded like
+   `CASES`. A later round takes a new group name; a group name is used once
+   per ledger. `FIRST` lists the first attempts' case ids:
 
    ```bash
    REPLACE=(--case "TOOL:LABEL")
-   if (( ${#REPLACE[@]} > 0 )); then
-     uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
-       --suite "$SUITE" --plan "$PLAN" --group "$GROUP-r1" "${REPLACE[@]}" --repeat \
-       "${PROVIDER[@]}" --dry-run > "$ST/dryrun-$GROUP-r1.txt"
-     # Reserve (item 2), compare case ids and requests, then submit:
-     uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
-       --suite "$SUITE" --plan "$PLAN" --group "$GROUP-r1" "${REPLACE[@]}" --repeat \
-       "${PROVIDER[@]}"
+   FIRST=(TOOL.CASEHASH)
+   rm -f "$ST/dryrun-$GROUP-r1.txt"
+   if (( ${#REPLACE[@]} > 0 )) && uv run python benchmark/src/benchmark/campaign.py \
+       --state "$ST/campaign.db" submit --suite "$SUITE" --plan "$PLAN" --group "$GROUP-r1" \
+       "${REPLACE[@]}" --repeat "${PROVIDER[@]}" --dry-run > "$ST/dryrun-$GROUP-r1.txt.part"; then
+     mv "$ST/dryrun-$GROUP-r1.txt.part" "$ST/dryrun-$GROUP-r1.txt"
+     diff <(printf '%s\n' "${FIRST[@]}" | sort) \
+       <(grep -v '^campaign: ' "$ST/dryrun-$GROUP-r1.txt" | cut -d' ' -f1 | sed 's/\.s[0-9]*$//' | sort) \
+       && echo "the rendered case ids are the first attempts'"
+   else
+     rm -f "$ST/dryrun-$GROUP-r1.txt.part"
+     echo "no re-submission rendered" >&2
    fi
    ```
 
-5. **Monitor, export the job records again, and classify the replacement
+   The rendered case ids must be the first attempts' (the case id hashes the
+   whole treatment), and each rendered request must match its first attempt's
+   frozen request apart from the attempt's own identifiers. Only when both
+   hold does the operator set `REQUESTS_MATCH=yes`.
+
+3. **Reserve every replacement together**, in one call: the retries with one
+   `--propose MACHINE=MAX_RUN_SECONDS` each (the first attempt's frozen
+   `maxRunDuration`), and the re-submissions' render when there is one.
+
+   ```bash
+   RETRIES=(--propose n4-highcpu-8=3005)   # one per FAILED first attempt retry sweeps
+   PROPOSAL=("${RETRIES[@]}")
+   [ -s "$ST/dryrun-$GROUP-r1.txt" ] && PROPOSAL+=(--render "$ST/dryrun-$GROUP-r1.txt")
+   rm -f "$ST/reserve-$GROUP-r1.json"
+   unset USED
+   if uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" status \
+       > "$ST/status-now.txt"; then
+     USED=$(grep -vc '^slot ' "$ST/status-now.txt") || true
+     SPENT=(); for f in "$ST"/jobs-*.json; do SPENT+=(--spent-jobs "$f"); done
+     uv run python benchmark/src/benchmark/campaign.py rules reserve --terms "$TERMS" \
+       "${PROPOSAL[@]}" "${SPENT[@]}" --attempts-used "${USED:?no attempt count}" \
+       > "$ST/reserve-$GROUP-r1.json.part" \
+       && mv "$ST/reserve-$GROUP-r1.json.part" "$ST/reserve-$GROUP-r1.json"
+   else
+     echo "status failed: no reserve, no replacement" >&2
+   fi
+   ```
+
+4. **Retry** the `FAILED` first attempts, only under a reserve that fits:
+
+   ```bash
+   if (( ${#RETRIES[@]} > 0 )) \
+       && jq -e '.result.fits == true' "$ST/reserve-$GROUP-r1.json" > /dev/null; then
+     uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" retry \
+       --group "$GROUP" "${PROVIDER[@]}"
+   else
+     echo "not retried: nothing to retry, or no reserve that fits" >&2
+   fi
+   ```
+
+5. **Re-submit**, only after the render, the comparison and a reserve that
+   fits:
+
+   ```bash
+   if (( ${#REPLACE[@]} > 0 )) && [ -s "$ST/dryrun-$GROUP-r1.txt" ] \
+       && [ "${REQUESTS_MATCH:-no}" = yes ] \
+       && jq -e '.result.fits == true' "$ST/reserve-$GROUP-r1.json" > /dev/null; then
+     uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
+       --suite "$SUITE" --plan "$PLAN" --group "$GROUP-r1" "${REPLACE[@]}" --repeat \
+       "${PROVIDER[@]}"
+   else
+     echo "not re-submitted: no render, no comparison, or no reserve that fits" >&2
+   fi
+   ```
+
+6. **Monitor, export the job records again, and classify the replacement
    group** the same way, then reassemble the affected cells.
 
 ### 7. Report and receipt
