@@ -173,7 +173,7 @@ this table exists to prevent.
 ## Signing is declared, never assumed
 
 Whether a request is signed is a fact about the subject, not a plan's
-preference. Five of the twelve registered tools have no unsigned request path. So the
+preference. Several registered tools have no unsigned request path. So the
 capsule declares what it can issue, and the resolver obeys:
 
 - no unsigned path → the case signs;
@@ -341,7 +341,7 @@ exactly the tuning asymmetry that rule prevents. The translation is tool
 knowledge the harness has no business holding — that s3p is V8 (and the
 retired Java Swath was a JVM) is a fact about those tools and nothing else.
 
-Neither is a plan's business. Eleven of the twelve registered tools have no heap to size, so a
+Neither is a plan's business. Every registered tool but s3p has no heap to size, so a
 per-bucket heap knob would be one most cases ignored and every plan restated;
 the Go, Rust and Python tools take what they take.
 
@@ -495,7 +495,7 @@ gzip applied to already-compressed columnar data, under a name that called it a
 log. `output_target` has been a hashed field of every measurement identity,
 fixed at `"file"`, the whole time.
 
-Only three of the twelve registered subjects can write a listing to a path
+Only some registered subjects can write a listing to a path
 (s3-fast-list, swath outside its `list-tsv` mode, and disky), so
 `product_channel` says which mechanism this mode uses:
 

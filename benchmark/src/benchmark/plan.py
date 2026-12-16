@@ -46,8 +46,8 @@ Sweeping the ceiling therefore holds the machine, its cores and its neighbours
 still, and reaches sizes no machine type sells. A managed runtime is additionally
 told what share of that it may use as heap, because a JVM and V8 both default to
 a fraction of what they can see; that share lives in
-``benchmark/plans/tools.yaml`` rather than in a plan, since it configures one tool out of
-twelve and every plan would otherwise restate a figure most cases ignore. The
+``benchmark/plans/tools.yaml`` rather than in a plan, since it configures only the registered
+tools with a managed runtime and every plan would otherwise restate a figure most cases ignore. The
 capsule turns the share into whatever variable its runtime reads.
 
 **A row may also say what its attempts are for.** ``purpose`` demotes a case out
@@ -163,7 +163,7 @@ RESOURCE_FIELDS = (*BOX_FIELDS, *PROCESS_FIELDS)
 SCHEDULE_FIELDS = ("reps", "timeout_s")
 
 # Whether the request is signed is a fact about the subject, not a plan's
-# preference: five of the twelve tools have no unsigned path and one can only
+# preference: several registered tools have no unsigned path and one can only
 # list anonymously, so each capsule declares what it can issue and the plan
 # supplies the role to sign *with* when signing is required. A role is an
 # identity — a signing case runs as the service account that may read the
@@ -219,8 +219,8 @@ ROW_CONFIG = "config"
 # the failures are the finding, so `retry` leaves them alone.
 STATISTICS = ("timing", "rate")
 
-# What a layer may state: what every case under it inherits. No `mode` — twelve
-# tools have twelve mode vocabularies, so nothing above a row has one to state.
+# What a layer may state: what every case under it inherits. No `mode` — each
+# registered tool has its own mode vocabulary, so nothing above a row has one to state.
 # `signed` is here as well as in a row, for a roster swept as one stratum.
 LAYER_FIELDS = (
     "signed",
@@ -548,7 +548,7 @@ def default_path(bucket: str) -> Path:
 class HeapConfig:
     """The share of the visible ceiling a managed runtime may use as heap.
 
-    Not part of a plan: eleven of the twelve tools have no heap to size, so a
+    Not part of a plan: every registered tool but s3p has no heap to size, so a
     per-bucket setting would be a knob most cases ignore and every plan restates.
     The share travels to the capsule, which owns the translation into whatever
     variable its runtime reads (`capsule-contract.md` § *The ceiling, and the

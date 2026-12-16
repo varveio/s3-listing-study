@@ -10,8 +10,8 @@ Every runnable tool implements this contract: ten were converted in the
 migration wave completed 2026-07-20, and Swath's Java capsule was written
 directly in this shape and carries no migration stratum. That capsule is now a
 retired record at `tools/swath-java/` (see [Lifecycle](#lifecycle)); the Go
-capsule that replaces it at `tools/swath/` is born canonical, which made eleven
-runnable tools; disky, at `tools/disky/`, born canonical too, makes twelve. The migration stratum described
+capsule that replaces it at `tools/swath/` is born canonical, as is every runnable
+tool onboarded after it. The migration stratum described
 below therefore exists **where present**, not on every capsule: a born-canonical
 capsule has no frozen pre-restructure page, no conservation audit, and no
 `legacy_origins` on any claim. A tool's current README must describe the files
