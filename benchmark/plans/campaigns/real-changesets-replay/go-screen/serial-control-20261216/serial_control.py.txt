@@ -1,0 +1,65 @@
+"""Same-bucket serial control (the 2026-09-02 method),
+extended to keep every page's latency and wall-clock time.
+
+Unsigned ListObjectsV2, max-keys=1000, one request at a time over one persistent keep-alive HTTPS
+connection to the regional virtual-hosted endpoint; five warm-up pages, then N timed pages; time from
+request sent to last byte (also time to first byte).
+usage: python3 -I serial_control.py BUCKET REGION N
+"""
+import datetime
+import http.client
+import json
+import re
+import statistics
+import sys
+import time
+import urllib.parse
+
+bucket, region, n = sys.argv[1], sys.argv[2], int(sys.argv[3])
+host = f"{bucket}.s3.{region}.amazonaws.com"
+conn = http.client.HTTPSConnection(host, timeout=60)
+tok = None
+pages = []
+reconnects = 0
+statuses = {}
+started = datetime.datetime.now(datetime.timezone.utc).isoformat()
+for i in range(n + 5):
+    path = "/?list-type=2&max-keys=1000" + (f"&continuation-token={urllib.parse.quote(tok)}" if tok else "")
+    sent_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    t0 = time.perf_counter()
+    try:
+        conn.request("GET", path, headers={"Connection": "keep-alive"})
+        r = conn.getresponse()
+    except (http.client.HTTPException, OSError):
+        conn.close()
+        conn = http.client.HTTPSConnection(host, timeout=60)
+        reconnects += 1
+        t0 = time.perf_counter()
+        conn.request("GET", path)
+        r = conn.getresponse()
+    first = r.read(1)
+    t1 = time.perf_counter()
+    rest = r.read()
+    t2 = time.perf_counter()
+    statuses[r.status] = statuses.get(r.status, 0) + 1
+    assert r.status == 200, r.status
+    data = (first + rest).decode()
+    m = re.search(r"<NextContinuationToken>([^<]+)</NextContinuationToken>", data)
+    tok = m.group(1).replace("&amp;", "&") if m else None
+    kc = int(re.search(r"<KeyCount>(\d+)</KeyCount>", data).group(1))
+    pages.append({"i": i, "warmup": i < 5, "sent_at": sent_at, "total_ms": round((t2 - t0) * 1000, 2),
+                  "ttfb_ms": round((t1 - t0) * 1000, 2), "keys": kc, "bytes": len(data)})
+    if not tok:
+        break
+ended = datetime.datetime.now(datetime.timezone.utc).isoformat()
+timed = [p for p in pages if not p["warmup"]]
+body = [p["total_ms"] for p in timed]
+ttfb = [p["ttfb_ms"] for p in timed]
+q = lambda a, p: statistics.quantiles(a, n=100)[p - 1]
+summary = {"bucket": bucket, "region": region, "endpoint": host, "started": started, "ended": ended,
+           "pages_timed": len(timed), "keys_timed": sum(p["keys"] for p in timed), "reconnects": reconnects,
+           "statuses": statuses, "ttfb_p50": round(q(ttfb, 50), 1), "body_p50": round(statistics.median(body), 1),
+           "body_p90": round(q(body, 90), 1), "body_p99": round(q(body, 99), 1),
+           "body_mean": round(statistics.mean(body), 1), "body_min": round(min(body), 1),
+           "body_max": round(max(body), 1), "client": f"python {sys.version.split()[0]} http.client"}
+print(json.dumps({"summary": summary, "pages": pages}))
