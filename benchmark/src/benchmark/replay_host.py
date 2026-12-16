@@ -38,12 +38,11 @@ from benchmark.replay import (
 _T = TypeVar("_T")
 
 HOST_SAMPLE_INTERVAL_S = 10.0
-# Bounded waits, outside the subject clock: discovery before timing starts,
-# the final observation after the ``after`` scrape. Past either, the worker
-# goes on and the record says what it lacks.
-HOST_DISCOVERY_TIMEOUT_S = 5.0
+# The one bounded wait, outside the subject clock and after the ``after``
+# scrape: for the final observation. Past it, the worker goes on and the record
+# says what it lacks. Nothing waits for discovery.
 HOST_FINISH_TIMEOUT_S = 2.0
-_CGROUP_SEARCH_DEPTH = 4
+_CGROUP_SEARCH_DEPTH = 8
 
 HOST_CGROUP_ROOTS = (Path(HOST_CGROUP_MOUNT), Path("/sys/fs/cgroup"))
 """Where the server's cgroup is looked for, in order: the host tree the provider
@@ -186,6 +185,11 @@ def server_limits(allocation: ReplayAllocation, box_vcpus: int) -> ServerLimits:
     )
 
 
+def _cpus_of(path: Path) -> frozenset[int]:
+    """A cgroup's effective CPUs (its own ``cpuset.cpus`` may be empty: inherited)."""
+    return parse_cpulist((path / "cpuset.cpus.effective").read_text())
+
+
 def find_server_cgroup(
     limits: ServerLimits,
     *,
@@ -198,23 +202,30 @@ def find_server_cgroup(
     The first of ``cgroup_roots`` that exists is searched to a fixed depth. A
     candidate is a leaf cgroup (no child cgroups: a slice is a parent, never a
     container) whose ``cpuset.cpus`` is exactly the server cpuset, which no
-    other container on the VM is given. The worker's own cgroup is excluded by
-    filesystem identity (device and inode), so its alias under a host mount is
-    excluded too. A candidate is then corroborated against the rendered limits:
-    ``cpuset.cpus.effective``, ``memory.max`` and a zero ``memory.swap.max``.
+    other container on the VM is given. Whether a cgroup has children is read
+    before the depth limit prunes them, and a pruned cgroup whose effective
+    CPUs include the server's could hide the server below it, so such a
+    truncation makes the search ``incomplete``. The worker's own cgroup is
+    excluded by filesystem identity (device and inode), so its alias under a
+    host mount is excluded too. A candidate is then corroborated against the
+    rendered limits: ``cpuset.cpus.effective``, ``memory.max`` and a zero
+    ``memory.swap.max``.
 
     The server publishes no container identity (v0.6.0 ``/runtime-attestation``
     reports its own namespace's ``/sys/fs/cgroup``, cpuset and limits, and no
     id), so a match is at best ``unverified``, with what was corroborated.
-    Otherwise the state is ``ambiguous`` (several), ``incomplete`` (a candidate
-    or directory could not be read, so a single match proves nothing) or
-    ``not_visible`` (no tree, or nothing matched). Never a guess.
+    Otherwise the state is ``ambiguous`` (several), ``incomplete`` (something
+    that could be the server could not be read or was beyond the depth) or
+    ``not_visible`` (no tree, nothing matched, or the match lacks the limits).
+    Never a guess. ``reason_code`` (and ``failed_checks``) are path-free and
+    are what a summary publishes; ``reason`` and paths stay in the raw record.
     """
     roots = [root for root in cgroup_roots if root.is_dir()]
     absent = [str(root) for root in cgroup_roots if not root.is_dir()]
     if not roots:
         return {
             "state": "not_visible",
+            "reason_code": "no_cgroup_tree",
             "cgroup_root": None,
             "reason": "no cgroup tree at " + ", ".join(map(str, cgroup_roots)),
         }
@@ -227,6 +238,7 @@ def find_server_cgroup(
         except OSError:
             own_identity = None
     unreadable: list[str] = []
+    truncated: list[str] = []
     candidates: list[Path] = []
 
     def walk_error(exc: OSError) -> None:
@@ -234,8 +246,14 @@ def find_server_cgroup(
 
     for directory, subdirectories, files in os.walk(cgroup_root, onerror=walk_error):
         path = Path(directory)
-        if len(path.relative_to(cgroup_root).parts) >= _CGROUP_SEARCH_DEPTH:
+        has_children = bool(subdirectories)
+        if len(path.relative_to(cgroup_root).parts) >= _CGROUP_SEARCH_DEPTH and has_children:
             subdirectories.clear()
+            try:
+                if limits.cpus <= _cpus_of(path):
+                    truncated.append(str(path))
+            except (OSError, ValueError):
+                truncated.append(str(path))
         if "cpuset.cpus" not in files or "memory.current" not in files:
             continue
         try:
@@ -246,7 +264,7 @@ def find_server_cgroup(
             continue
         if cpus != limits.cpus or (stat.st_dev, stat.st_ino) == own_identity:
             continue
-        if subdirectories:
+        if has_children:
             # A parent cgroup carries its children's charge; never a container.
             continue
         candidates.append(path)
@@ -254,37 +272,49 @@ def find_server_cgroup(
         "cgroup_root": str(cgroup_root),
         "search_depth": _CGROUP_SEARCH_DEPTH,
     }
-    if unreadable:
+    if unreadable or truncated:
         return {
             **base,
             "state": "incomplete",
-            "reason": f"{len(unreadable)} cgroup(s) under {cgroup_root} could not be read",
+            "reason_code": "unreadable_cgroups" if unreadable else "search_truncated",
+            "reason": (
+                f"{len(unreadable)} cgroup(s) under {cgroup_root} could not be read; "
+                f"{len(truncated)} cgroup(s) that could hold the server cpuset have "
+                f"children beyond depth {_CGROUP_SEARCH_DEPTH}"
+            ),
             "unreadable": sorted(unreadable)[:5],
+            "truncated": sorted(truncated)[:5],
         }
     if len(candidates) > 1:
-        return {**base, "state": "ambiguous", "paths": sorted(map(str, candidates))}
+        return {
+            **base,
+            "state": "ambiguous",
+            "reason_code": "several_matches",
+            "paths": sorted(map(str, candidates)),
+        }
     if not candidates:
         reason = f"no leaf cgroup under {cgroup_root} has cpuset.cpus {format_cpuset(limits.cpus)}"
+        code = "no_match"
         if absent:
             reason += f"; no host cgroup tree is mounted at {', '.join(absent)}"
+            code = "no_host_mount"
         if _own_cgroup_membership(proc_root) == "/" and cgroup_root == cgroup_roots[-1]:
             reason += (
                 "; this worker's cgroup namespace is private (its own cgroup is '/'), "
                 "so sibling containers are not visible"
             )
-        return {**base, "state": "not_visible", "reason": reason}
+        return {**base, "state": "not_visible", "reason_code": code, "reason": reason}
     path = candidates[0]
     checks: dict[str, object] = {}
     try:
-        checks["cpuset_cpus_effective"] = (
-            parse_cpulist((path / "cpuset.cpus.effective").read_text()) == limits.cpus
-        )
+        checks["cpuset_cpus_effective"] = _cpus_of(path) == limits.cpus
         checks["memory_max"] = _read_limit(path / "memory.max") == limits.memory_bytes
         checks["memory_swap_max_zero"] = _read_limit(path / "memory.swap.max") == 0
     except (OSError, ValueError) as exc:
         return {
             **base,
             "state": "incomplete",
+            "reason_code": "limits_unreadable",
             "reason": f"the one candidate's limits could not be read: {exc}",
             "path": str(path),
         }
@@ -293,6 +323,8 @@ def find_server_cgroup(
         return {
             **base,
             "state": "not_visible",
+            "reason_code": "limits_mismatch",
+            "failed_checks": failed,
             "reason": "the one cpuset match lacks the server's limits: " + ", ".join(failed),
             "path": str(path),
         }
@@ -429,12 +461,15 @@ class HostProbe:
 class HostCollector:
     """Host evidence on its own thread, handed over once, never touching grading state.
 
-    ``start`` launches discovery and the first observation; ``wait_ready``
-    lets the worker hold timing for at most a bound until they finish;
-    ``finish`` stops the thread, waits at most a bound for the last
-    observation, and returns a private copy. Anything the thread does after
-    that is discarded. No exception, stall or value from here can reach the
-    replay evidence the grade reads.
+    ``start`` launches discovery and the first observation in the background,
+    as early as the worker can; nothing ever waits for them. ``mark_launch``
+    is called at the subject's launch and only latches whether they had
+    finished: a first observation that lands after launch is kept as
+    ``late_start`` and is no interval baseline, so every delta is withheld and
+    the record says so. ``finish`` stops the thread, waits at most a bound for
+    the last observation, and returns a private copy; anything later is
+    discarded. No exception, stall or value from here reaches the replay
+    evidence the grade reads, or moves the subject's launch.
     """
 
     def __init__(
@@ -449,16 +484,19 @@ class HostCollector:
         self._probe_factory = probe_factory
         self._lock = threading.Lock()
         self._stop = threading.Event()
-        self._ready = threading.Event()
         self._closed = False
+        self._launched = False
         self._started = time.monotonic()
         self._record: dict[str, object] = {
             "version": HOST_EVIDENCE_VERSION,
             "server_cgroup": None,
+            "discovery": {"state": "running", "seconds": None},
+            "launch": None,
             "start": None,
             "samples": [],
             "end": None,
             "errors": [],
+            "incomplete": [],
         }
         self._thread = threading.Thread(target=self._run, name="replay-host", daemon=True)
 
@@ -467,11 +505,34 @@ class HostCollector:
             self._thread.start()
         except Exception as exc:
             self._note(f"start: {type(exc).__name__}: {exc}")
-            self._ready.set()
         return self
 
-    def wait_ready(self, timeout: float) -> bool:
-        return self._ready.wait(timeout)
+    def mark_launch(self) -> None:
+        """Latch, at the subject's launch, whether discovery had finished. Never blocks
+        on host collection: the lock is only ever held for in-memory updates."""
+        elapsed = round(time.monotonic() - self._started, 3)
+
+        def latch(record: dict[str, object]) -> None:
+            discovery = record["discovery"]
+            assert isinstance(discovery, dict)
+            done = discovery["state"] == "complete"
+            record["launch"] = {"elapsed_s": elapsed, "discovery_complete": done}
+            if discovery["state"] == "running":
+                discovery["state"] = "timeout_at_launch"
+                self._incomplete(
+                    record, "discovery had not finished at launch; no interval baseline"
+                )
+
+        with self._lock:
+            self._launched = True
+            if not self._closed:
+                latch(self._record)
+
+    @staticmethod
+    def _incomplete(record: dict[str, object], reason: str) -> None:
+        incomplete = record["incomplete"]
+        assert isinstance(incomplete, list)
+        incomplete.append(reason)
 
     def _update(self, apply: Callable[[dict[str, object]], None]) -> bool:
         with self._lock:
@@ -498,13 +559,32 @@ class HostCollector:
             probe = self._probe_factory(self._limits())
             described = probe.describe()
             first = self._observe(probe)
-            if not self._update(lambda record: record.update(described, start=first)):
-                return
         except Exception as exc:
+            seconds = round(time.monotonic() - self._started, 3)
+
+            def failed(record: dict[str, object]) -> None:
+                record["discovery"] = {"state": "failed", "seconds": seconds}
+
+            self._update(failed)
             self._note(f"discovery: {type(exc).__name__}: {exc}")
             return
-        finally:
-            self._ready.set()
+        seconds = round(time.monotonic() - self._started, 3)
+
+        def store(record: dict[str, object]) -> None:
+            record.update(described)
+            discovery = record["discovery"]
+            assert isinstance(discovery, dict)
+            discovery["seconds"] = seconds
+            if self._launched:
+                # Finished after the subject launched: not an interval endpoint.
+                discovery["finished_after_launch"] = True
+                record["late_start"] = first
+            else:
+                discovery["state"] = "complete"
+                record["start"] = first
+
+        if not self._update(store):
+            return
         try:
             while not self._stop.wait(HOST_SAMPLE_INTERVAL_S):
                 observation = self._observe(probe)
@@ -521,6 +601,10 @@ class HostCollector:
         except Exception as exc:
             self._note(f"sample: {type(exc).__name__}: {exc}")
 
+    def stop(self) -> None:
+        """Stop collecting without a hand-over (the attempt ended before launch)."""
+        self._stop.set()
+
     def finish(self, timeout: float) -> dict[str, object]:
         """Stop, wait at most ``timeout``, and return what was collected; never raises."""
         try:
@@ -530,12 +614,13 @@ class HostCollector:
                 self._closed = True
                 record = copy.deepcopy(self._record)
             if self._thread.is_alive():
-                incomplete = record.setdefault("incomplete", [])
-                assert isinstance(incomplete, list)
-                incomplete.append(
+                self._incomplete(
+                    record,
                     f"host collection did not finish within {timeout:g} s; "
-                    "later observations are discarded"
+                    "later observations are discarded",
                 )
+            if record["end"] is None:
+                self._incomplete(record, "no end observation; no interval endpoint")
             record["summary"] = host_resource_summary({"host": record})
             canonical_json(record)
             return record

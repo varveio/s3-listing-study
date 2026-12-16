@@ -7,6 +7,7 @@ import os
 import signal
 import sys
 import threading
+import time
 import tomllib
 from pathlib import Path
 from typing import Any, NoReturn
@@ -756,9 +757,17 @@ def test_replay_flags_are_paired_canonical_and_reach_the_capsule() -> None:
 
 
 def _fake_replay_worker(
-    monkeypatch: pytest.MonkeyPatch, events: list[str], compiled: list[dict[str, object]]
+    monkeypatch: pytest.MonkeyPatch,
+    events: list[str],
+    compiled: list[dict[str, object]],
+    times: dict[str, float] | None = None,
 ) -> None:
-    """A replay worker whose server, CPU counters and upload are stand-ins."""
+    """A replay worker whose server, CPU counters and upload are stand-ins.
+
+    ``times`` gets the monotonic time each phase (``before``, ``timer``, ...)
+    first happened, for launch-boundary checks.
+    """
+    times = {} if times is None else times
 
     def compile_subject(*_args: object, **kwargs: object) -> tuple[tuple[str, ...], dict[str, str]]:
         compiled.append(kwargs)
@@ -768,6 +777,7 @@ def _fake_replay_worker(
 
     def replay_ready() -> dict[str, object]:
         events.append("ready")
+        times.setdefault("ready", time.monotonic())
         return {"state": "ready", "wait_ms": 1, "attempts": 1, "last_error": None}
 
     monkeypatch.setattr(replay_runtime, "wait_for_replay", replay_ready)
@@ -776,6 +786,7 @@ def _fake_replay_worker(
         evidence: dict[str, object], phase: str, *, elapsed_s: float | None = None
     ) -> dict[str, object]:
         events.append(phase)
+        times.setdefault(phase, time.monotonic())
         requests = 3 if phase == "before" else 4
         result: dict[str, object] = {
             "observed_at": "2026-08-20T00:00:00+00:00",
@@ -826,6 +837,7 @@ def _fake_replay_worker(
         stdout_path: Path | None = None,
     ) -> dict[str, object]:
         events.append("timer")
+        times.setdefault("timer", time.monotonic())
         return real_run_tool(
             argv,
             attempt_dir,
@@ -882,35 +894,42 @@ class _NoHost:
     def start(self) -> _NoHost:
         return self
 
-    def wait_ready(self, _timeout: float) -> bool:
-        return True
+    def mark_launch(self) -> None:
+        pass
+
+    def stop(self) -> None:
+        pass
 
     def finish(self, _timeout: float) -> None:
         return None
 
 
-@pytest.mark.parametrize("fault", ["discovery-raises", "observe-raises", "observe-stalls"])
+@pytest.mark.parametrize(
+    "fault", ["discovery-raises", "discovery-stalls", "observe-raises", "observe-stalls"]
+)
 def test_host_collection_faults_leave_the_graded_evidence_as_without_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
 ) -> None:
-    """Optional host evidence cannot reach the grading path: an exception or a
-    stall in it leaves `errors`, the after scrape, the refusals and the grade
+    """Optional host evidence cannot reach the grading path or move the launch:
+    an exception or a stall in it leaves `errors`, the after scrape, the
+    refusals, the grade and the subject's launch after the before scrape
     exactly as a worker with no host collection at all."""
-    _fake_replay_worker(monkeypatch, [], [])
     monkeypatch.setattr(replay_host, "HOST_SAMPLE_INTERVAL_S", 0.005)
-    monkeypatch.setattr(replay_host, "HOST_DISCOVERY_TIMEOUT_S", 0.2)
     monkeypatch.setattr(replay_host, "HOST_FINISH_TIMEOUT_S", 0.2)
 
-    def run(directory: Path) -> dict[str, Any]:
+    def run(directory: Path) -> tuple[dict[str, Any], float]:
+        times: dict[str, float] = {}
+        _fake_replay_worker(monkeypatch, [], [], times)
         directory.mkdir()
         argv = basic_worker_argv(directory, replay=True)
         argv[argv.index("--purpose") + 1] = "diagnostic"
         assert measure.main(argv) == 0
-        return dict(json.loads((directory / "attempt/result.json").read_text()))
+        result = json.loads((directory / "attempt/result.json").read_text())
+        return dict(result["replay_evidence"]), times["timer"] - times["before"]
 
     with monkeypatch.context() as patched:
         patched.setattr(replay_host, "HostCollector", _NoHost)
-        baseline = run(tmp_path / "baseline")["replay_evidence"]
+        baseline, baseline_launch = run(tmp_path / "baseline")
 
     gate = threading.Event()
 
@@ -923,15 +942,20 @@ def test_host_collection_faults_leave_the_graded_evidence_as_without_it(
 
     if fault == "discovery-raises":
         monkeypatch.setattr(replay_host, "find_server_cgroup", raises)
+    elif fault == "discovery-stalls":
+        monkeypatch.setattr(replay_host, "find_server_cgroup", stalls)
     elif fault == "observe-raises":
         monkeypatch.setattr(replay_host.HostProbe, "observe", raises)
     else:
         monkeypatch.setattr(replay_host.HostProbe, "observe", stalls)
     try:
-        faulty = run(tmp_path / "faulty")["replay_evidence"]
+        faulty, faulty_launch = run(tmp_path / "faulty")
     finally:
         gate.set()
 
+    # Nothing waits for discovery: the launch follows the before scrape as
+    # promptly with a stalled or failed host collection as with none.
+    assert baseline_launch < 0.5 and faulty_launch < 0.5, (baseline_launch, faulty_launch)
     config = replay.parse_document(replay_document())
     assert faulty["errors"] == baseline["errors"] == []
     assert faulty["after"] is not None and baseline["after"] is not None

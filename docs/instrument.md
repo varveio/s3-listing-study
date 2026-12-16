@@ -53,19 +53,37 @@ more than one that writes text; the release discloses this as
 `shared-host-disk`.
 
 **Host evidence (from 2026-12, Go attempts).** The worker also records what
-it can read about the shared VM, every ten seconds and once before and after
-the subject: IO and memory pressure from `/proc/pressure/{io,memory}` (the
-kernel's `avg10`/`avg60` stall percentages and cumulative stall time), the
-cumulative counters of each device-backed disk in `/proc/diskstats` with its
-`major:minor` (on the Batch VM, the one boot disk), host `MemTotal` and
+it can read about the shared VM: IO and memory pressure from
+`/proc/pressure/{io,memory}` (the kernel's `avg10`/`avg60` stall percentages
+and cumulative stall time), the cumulative counters of each device-backed disk
+in `/proc/diskstats` with its `major:minor` (expected to be the one boot disk
+on the Batch VM, pending a Batch run that confirms it), host `MemTotal` and
 `MemAvailable`, and the subject container's anonymous memory. `result.json`
 and the receipt carry a summary: pressure maxima, stall time and bytes read and
-written over the attempt (`null` where a counter fell or a disk changed
-identity in between), and server memory. This is evidence, not a gate. It runs
-on its own thread with its own record and errors, after and apart from
-everything the grade reads; a reading that fails, stalls or returns nonsense
-costs that record (marked `incomplete` or `discarded`), never the attempt's
-evidence, grade or refusals. An attempt recorded before it has none.
+written, and server memory. This is evidence, not a gate.
+
+*When it reads.* Collection starts on its own thread when the worker begins
+the replay phase, before the readiness wait, so its first reading (the
+interval's start) normally precedes readiness, the warm-up and the `before`
+scrape. Nothing waits for it. At the subject's launch the worker only latches
+whether that first reading had finished (`host.launch`, with the discovery
+time in `host.discovery.seconds`); if it had not, the reading is kept as
+`late_start` when it lands, it is no interval endpoint, and every interval
+total is withheld. Readings follow every ten seconds; the last one (the
+interval's end) is taken after the `after` scrape, with the only bounded wait,
+two seconds, whose time falls in `postprocessing_seconds.replay_evidence_finalize`.
+So the interval spans readiness, warm-up and both graded scrapes as well as the
+subject, and totals are `null` where a counter fell or a disk changed identity
+in between.
+
+*What a failure costs.* The thread keeps its own record, and nothing from it
+reaches the attempt's evidence, grade or refusals, or moves the launch. A
+reading that fails is a local error in the record's own `errors` (or in that
+observation's). A discovery that had not finished at launch, a final reading
+that missed its bound, or a missing end marks the record `incomplete` with the
+reason, and later readings are discarded. A record that cannot be serialised
+is replaced by one marked `discarded`. An attempt recorded before any of this
+has no host record at all.
 
 **Server memory** needs the host's cgroup tree, which the worker cannot see:
 it runs inside the subject container, whose private cgroup namespace shows only
@@ -80,9 +98,13 @@ looks there for one leaf cgroup holding exactly the server's cpuset, excludes
 its own cgroup by inode, and checks the candidate's effective cpuset,
 `memory.max` and `memory.swap.max` against the rendered server limits. The
 server publishes no container id, so even a corroborated match is recorded as
-`unverified`, with what was checked; several are `ambiguous`, an unreadable
-candidate makes the search `incomplete`, and no mount or no match is
-`not_visible`, each with its reason. From a match it records `memory.current`
+`unverified`, with what was checked; several are `ambiguous`; an unreadable
+candidate, or a cgroup at the search's depth limit whose children could hold
+the server, makes the search `incomplete`; and no mount, no match or a match
+without the server's limits is `not_visible`. The raw record keeps paths and
+reasons; the summary in `result.json` and the receipt publishes only a reason
+code, or for a match a shortened Docker id (a digest for any other scope name)
+and the checks it passed. From a match it records `memory.current`
 every ten seconds, `memory.peak` and the `memory.events` OOM counts. The peak
 is the server cgroup's lifetime high-water charge, from fixture load and
 warm-up on, and includes page cache and kernel memory charged to it, so it is

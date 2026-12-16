@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import itertools
 import json
 import math
@@ -864,10 +865,14 @@ def list_index_summary(config: ReplayConfig, evidence: object) -> dict[str, obje
     from startup and read as deltas over the subject run. ``None`` for the Java
     server, which has no listing index.
 
-    The build timer records a failed build as well as a completed one, so the
-    meters can show that a build ran but not that it succeeded: that is the
-    server's ``list_index`` stderr line, which reaches the job's Cloud Logging
-    and not the worker. ``reasons`` lists only contradictions the meters prove.
+    The build timer records a failed build as well as a completed one, but a
+    failed build clears its retained gauges (seekparquet go v0.5.0
+    ``BuildListIndex``), so positive indexed groups, entries or bytes, or a skip
+    taken through the index, prove the build succeeded (``index_in_use``). All
+    zeros after a build are inconclusive (``build_ran``): built empty or failed
+    is on the server's ``list_index`` stderr line, which reaches the job's Cloud
+    Logging and not the worker. ``reasons`` lists only contradictions the
+    meters prove.
     """
     if not config.backend.is_go:
         return None
@@ -1005,13 +1010,60 @@ def _series_growth(values: Sequence[int | None]) -> int | None:
     return present[-1] - present[0]
 
 
-def _sanitized_cgroup(path: object, root: object) -> str | None:
-    """A cgroup path for a receipt: relative to the tree searched, container ids cut to 12."""
+_DOCKER_SCOPE = re.compile(r"docker-([0-9a-f]{64})\.scope")
+_REASON_CODES = frozenset(
+    {
+        "no_cgroup_tree",
+        "no_host_mount",
+        "no_match",
+        "limits_mismatch",
+        "limits_unreadable",
+        "unreadable_cgroups",
+        "search_truncated",
+        "several_matches",
+    }
+)
+_HOST_CHECKS = frozenset({"cpuset_cpus_effective", "memory_max", "memory_swap_max_zero"})
+
+
+def _opaque_cgroup(path: object) -> str | None:
+    """A path-free name for a matched cgroup: a Docker scope's id cut to 12, else a digest.
+
+    The raw path stays in the restricted evidence record; nothing a summary
+    publishes names the host's other scopes or its layout.
+    """
     if not isinstance(path, str):
         return None
-    if isinstance(root, str) and path.startswith(root):
-        path = path.removeprefix(root).lstrip("/")
-    return re.sub(r"[0-9a-f]{64}", lambda match: match.group(0)[:12], path)
+    match = _DOCKER_SCOPE.fullmatch(path.rsplit("/", 1)[-1])
+    if match is not None:
+        return f"docker-{match.group(1)[:12]}"
+    return "cgroup-" + hashlib.sha256(path.encode()).hexdigest()[:12]
+
+
+def _lookup_source(lookup: object) -> dict[str, object] | None:
+    """The server cgroup lookup as a summary may publish it: codes and ids, no text or paths."""
+    if not isinstance(lookup, Mapping):
+        return None
+    state = lookup.get("state")
+    if state == "unverified":
+        checks = lookup.get("corroborated")
+        return {
+            "match": _opaque_cgroup(lookup.get("path")),
+            "corroborated": sorted(
+                check
+                for check in (checks if isinstance(checks, list) else [])
+                if check in _HOST_CHECKS
+            ),
+        }
+    code = lookup.get("reason_code")
+    source: dict[str, object] = {"reason_code": code if code in _REASON_CODES else "unknown"}
+    failed = lookup.get("failed_checks")
+    if isinstance(failed, list):
+        source["failed_checks"] = sorted(check for check in failed if check in _HOST_CHECKS)
+    paths = lookup.get("paths")
+    if state == "ambiguous" and isinstance(paths, list):
+        source["candidates"] = len(paths)
+    return source
 
 
 def host_resource_summary(evidence: object) -> dict[str, object] | None:
@@ -1022,8 +1074,10 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
     the worker took one -- so an older attempt reads exactly as it did.
 
     ``server_memory`` comes from the server container's cgroup when one was
-    matched (``cgroup`` is the match state, ``source`` the matched cgroup with
-    its container id shortened, or why none was). ``peak_bytes`` is the largest
+    matched (``cgroup`` is the match state; ``source`` is path-free: an opaque
+    match id and the checks it passed, or a reason code). Interval totals need
+    a ``start`` taken before launch and an ``end``; a late start or a missing
+    end withholds them and ``incomplete`` says why. ``peak_bytes`` is the largest
     ``memory.peak`` read: the cgroup's lifetime high-water charge, from fixture
     load and warm-up on, including page cache and kernel memory charged to it --
     not a minimum safe limit. ``peak_coverage`` says whether the last read
@@ -1104,14 +1158,7 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
                 moved[field] = None if sectors is None else sectors * 512
             disks[name] = moved
     state = lookup.get("state") if isinstance(lookup, Mapping) else None
-    root = lookup.get("cgroup_root") if isinstance(lookup, Mapping) else None
-    if state == "unverified" and isinstance(lookup, Mapping):
-        source: object = _sanitized_cgroup(lookup.get("path"), root)
-    elif state == "ambiguous" and isinstance(lookup, Mapping):
-        paths = lookup.get("paths")
-        source = f"{len(paths) if isinstance(paths, list) else 'several'} candidate cgroups"
-    else:
-        source = lookup.get("reason") if isinstance(lookup, Mapping) else None
+    source = _lookup_source(lookup)
     peaks = [_host_int(item, "server_memory", "peak_bytes") for item in series]
     if state != "unverified" or not any(value is not None for value in peaks):
         coverage = None

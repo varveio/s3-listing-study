@@ -1302,9 +1302,16 @@ def _replay_phase(
     if replay_evidence is None:
         return None, lambda: None
     assert replay_config is not None
+    # Optional host evidence, on its own thread and its own record, started as
+    # early as the worker can. Nothing waits for it: at launch the worker only
+    # latches whether its discovery had finished (`mark_launch`).
+    host = replay_host.HostCollector(
+        functools.partial(replay_host.server_limits, replay_config.allocation, box_vcpus)
+    ).start()
     readiness = replay_runtime.wait_for_replay()
     replay_evidence["readiness"] = readiness
     if readiness.get("state") != "ready":
+        host.stop()
         errors = replay_evidence["errors"]
         assert isinstance(errors, list)
         errors.append(
@@ -1323,18 +1330,12 @@ def _replay_phase(
         replay_evidence["warmup"] = replay_runtime.warm_up(replay_config, bucket)
     replay_evidence["before"] = replay_runtime.scrape_metrics(replay_evidence, "before")
     if replay_evidence["before"] is None:
+        host.stop()
         return (
             publish_failure(exit_code=EXIT_REPLAY_EVIDENCE_FAILED, setup=None, started_at=None),
             lambda: None,
         )
-
-    # Optional host evidence, on its own thread and its own record. Discovery
-    # gets a bounded wait so it is done before timing starts; past the bound
-    # the attempt goes on and the record says what it lacks.
-    host = replay_host.HostCollector(
-        functools.partial(replay_host.server_limits, replay_config.allocation, box_vcpus)
-    ).start()
-    host.wait_ready(replay_host.HOST_DISCOVERY_TIMEOUT_S)
+    host.mark_launch()
 
     sampler_stop = threading.Event()
     sampler_thread = threading.Thread(

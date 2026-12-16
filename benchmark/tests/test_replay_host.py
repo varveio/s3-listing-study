@@ -127,7 +127,8 @@ def test_the_server_cgroup_is_matched_corroborated_and_still_called_unverified(
 
 
 @pytest.mark.parametrize(
-    "variant", ["no-server", "parent", "subject-alias", "ambiguous", "unreadable", "limits"]
+    "variant",
+    ["no-server", "parent", "deep-parent", "subject-alias", "ambiguous", "unreadable", "limits"],
 )
 def test_a_cpuset_alone_never_names_the_server(tmp_path: Path, variant: str) -> None:
     mount, server, own = _layout(tmp_path)
@@ -156,6 +157,13 @@ def test_a_cpuset_alone_never_names_the_server(tmp_path: Path, variant: str) -> 
         _cgroup(mount / "system.slice" / "docker-d.scope", "7")
         # A candidate that cannot be read could be the server: no match is proved.
         (mount / "system.slice" / "docker-d.scope" / "cpuset.cpus").chmod(0)
+        expected = "incomplete"
+    elif variant == "deep-parent":
+        # At the depth limit, a cgroup with children that could hold the server's
+        # cpuset: never a leaf, and the search below it was cut, so incomplete.
+        deep = mount.joinpath(*(f"level{depth}" for depth in range(8)))
+        _cgroup(deep, "0-1,4-5")
+        _cgroup(deep / "child.scope", "0-1,4-5")
         expected = "incomplete"
     elif variant == "limits":
         (server / "memory.swap.max").write_text("max\n")
@@ -257,7 +265,8 @@ def test_the_summary_claims_only_what_the_observations_read() -> None:
     assert summary["server_memory"] == {
         "cgroup": "unverified",
         # Relative to the mount, container id cut to twelve characters.
-        "source": "system.slice/docker-" + "a" * 12 + ".scope",
+        # Path-free: a Docker scope's id cut to twelve, nothing of the layout.
+        "source": {"match": "docker-" + "a" * 12, "corroborated": []},
         "peak_bytes": 800,
         "peak_coverage": "complete",
         "max_current_bytes": 800,
@@ -326,7 +335,8 @@ def test_a_failing_or_stalled_host_reading_costs_only_its_own_record(
         return probe
 
     collector = replay_host.HostCollector(lambda: LIMITS, probe_factory=factory).start()  # type: ignore[arg-type]
-    assert collector.wait_ready(1.0)
+    time.sleep(0.05)
+    collector.mark_launch()
     time.sleep(0.05)
     started = time.monotonic()
     record = collector.finish(0.2)
@@ -345,3 +355,54 @@ def test_a_failing_or_stalled_host_reading_costs_only_its_own_record(
     else:
         errors = record["errors"]
         assert isinstance(errors, list) and any("injected" in str(e) for e in errors)
+
+
+def test_discovery_that_finishes_after_launch_is_no_interval_baseline() -> None:
+    """A first reading that lands after the subject launched (here, during
+    finalisation) is kept as late_start, the record says so, and no interval
+    total is computed from it."""
+    gate = threading.Event()
+
+    class Slow(_Probe):
+        def observe(self) -> dict[str, object]:
+            if self.calls == 0:
+                gate.wait(5)
+            self.calls += 1
+            return {
+                "disks": {"nvme0n1": {"device": "259:0", "sectors_read": 10 * self.calls}},
+                "errors": [],
+            }
+
+    probe = Slow("ok", gate)
+    collector = replay_host.HostCollector(
+        lambda: LIMITS,
+        probe_factory=lambda _limits: probe,  # type: ignore[arg-type,return-value]
+    ).start()
+    collector.mark_launch()
+    gate.set()
+    time.sleep(0.05)
+    record = collector.finish(1.0)
+    assert record["start"] is None and record["late_start"] is not None
+    discovery = record["discovery"]
+    assert isinstance(discovery, dict)
+    assert discovery["state"] == "timeout_at_launch" and discovery["finished_after_launch"]
+    incomplete = record["incomplete"]
+    assert isinstance(incomplete, list)
+    assert any("discovery had not finished at launch" in str(item) for item in incomplete)
+    summary = record["summary"]
+    assert isinstance(summary, dict) and summary["disks"] == {}
+
+
+def test_a_failed_limit_read_publishes_a_code_not_a_path(tmp_path: Path) -> None:
+    mount, server, own = _layout(tmp_path)
+    (server / "memory.swap.max").unlink()
+    lookup = replay_host.find_server_cgroup(
+        LIMITS, cgroup_roots=(mount, own), own_cgroup=own, proc_root=_proc(tmp_path)
+    )
+    assert lookup["state"] == "incomplete" and str(server) in str(lookup["reason"])
+    summary = replay.host_resource_summary({"host": {"server_cgroup": lookup}})
+    assert summary is not None
+    memory = summary["server_memory"]
+    assert isinstance(memory, dict) and memory["source"] == {"reason_code": "limits_unreadable"}
+    published = json.dumps(summary)
+    assert str(tmp_path) not in published and "a" * 64 not in published
