@@ -154,6 +154,11 @@ func TestTheScannerRefusesFormsTheServerNeverWrites(t *testing.T) {
 		"text beside an element":    strings.Replace(root, "<CommonPrefixes><Prefix>d07/", "<CommonPrefixes>x<Prefix>d07/", 1),
 		"a processing instruction":  strings.Replace(root, "<KeyCount>", "<?pi x?><KeyCount>", 1),
 		"whitespace after the root": root + "\n",
+		"an element the server does not write": strings.Replace(root, "<CommonPrefixes><Prefix>d07/</Prefix>",
+			"<CommonPrefixes><Prefix>d07/</Prefix><Foo>x</Foo>", 1),
+		"a Prefix under Contents": strings.Replace(root, "<Key>pct%252Fname</Key>",
+			"<Key>pct%252Fname</Key><Prefix>x</Prefix>", 1),
+		"a malformed entity in Name": strings.Replace(root, "<Name>probe-demo</Name>", "<Name>probe&demo</Name>", 1),
 	}
 	for name, body := range mutations {
 		if body == root {
@@ -179,6 +184,30 @@ func mustParse(t *testing.T, body string) listing {
 		t.Fatal(err)
 	}
 	return got
+}
+
+// A key must be in the renderer's canonical url encoding: anything else is a
+// protocol error before it reaches the decoder, including forms a conforming
+// XML reader would decode into a different key.
+func TestKeysOutsideTheServersURLEncodingAreRefused(t *testing.T) {
+	page := string(testdata(t, "page-escaped.xml"))
+	mutations := map[string]string{
+		"a raw CR":                 strings.Replace(page, "top+level+object.txt", "top\rlevel+object.txt", 1),
+		"a raw space":              strings.Replace(page, "top+level+object.txt", "top level+object.txt", 1),
+		"lower-case hex":           strings.Replace(page, "plus%2Bsign/a+b.txt", "plus%2bsign/a+b.txt", 1),
+		"an escaped plain byte":    strings.Replace(page, "top+level+object.txt", "%74op+level+object.txt", 1),
+		"a truncated escape":       strings.Replace(page, "pct%252Fname", "pct%2", 1),
+		"an entity in a key":       strings.Replace(page, "plus%2Bsign/a+b.txt", "plus&amp;sign", 1),
+		"a raw control in an ETag": strings.Replace(page, "&quot;0000000000000000000000000000c355", "&quot;\x01", 1),
+	}
+	for name, body := range mutations {
+		if body == page {
+			t.Fatalf("%s: the mutation did not apply", name)
+		}
+		if got, err := parseListing([]byte(body)); err == nil {
+			t.Errorf("%s: parsed as %+v", name, got)
+		}
+	}
 }
 
 // Every corruption here keeps the count, the first and the last entry, so
@@ -478,7 +507,11 @@ func TestFramingOtherThanTheServersIsAProtocolError(t *testing.T) {
 		"length and chunked": "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nTransfer-Encoding: chunked\r\n\r\n" +
 			fmt.Sprintf("%x\r\n%s\r\n0\r\n\r\n", len(body), body),
 		"bytes after the body": good + "EXTRA",
-		"no length":            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + fmt.Sprintf("%x\r\n%s\r\n0\r\n\r\n", len(body), body),
+		"a bare LF between headers": fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Length: %d\nTransfer-Encoding: chunked\r\n\r\n%s",
+			len(body), body),
+		"a folded header":               fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Length: %d\r\nX-A: b\r\n c\r\n\r\n%s", len(body), body),
+		"a header block ended by LF LF": fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Length: %d\n\n%s", len(body), body),
+		"no length":                     "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + fmt.Sprintf("%x\r\n%s\r\n0\r\n\r\n", len(body), body),
 	}
 	if r := newProber(t, rawServer(t, good), testDesign()).do(0, pivot); !r.Match {
 		t.Fatalf("the server's own framing: %+v", r)
@@ -489,6 +522,55 @@ func TestFramingOtherThanTheServersIsAProtocolError(t *testing.T) {
 		if r.ErrorKind != "protocol" || r.Match || p.conns[0] != nil {
 			t.Errorf("%s: %+v", name, r)
 		}
+	}
+}
+
+// Bytes that arrive after a complete answer, once the probe has read it, are
+// found before the connection is reused and when the stage closes it.
+func TestLateUnsolicitedBytesAreFoundBeforeReuseAndAtClose(t *testing.T) {
+	body := string(testdata(t, "pivot.xml"))
+	listed, _ := parseListing([]byte(body))
+	pivot := planRequest{ID: "q", Shape: "pivot_probe", StartAfter: "x", MaxKeys: 1, Expect: asExpectation(listed)}
+	good := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%s", len(body), body)
+	late := func(t *testing.T) string {
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = listener.Close() })
+		go func() {
+			c, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			defer c.Close()
+			br := bufio.NewReader(c)
+			for {
+				if _, err := http.ReadRequest(br); err != nil {
+					return
+				}
+				_, _ = io.WriteString(c, good)
+				time.Sleep(20 * time.Millisecond)
+				_, _ = io.WriteString(c, "EXTRA")
+			}
+		}()
+		return "http://" + listener.Addr().String()
+	}
+	p := newProber(t, late(t), testDesign())
+	if r := p.do(0, pivot); !r.Match {
+		t.Fatalf("first answer: %+v", r)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if r := p.do(0, pivot); r.ErrorKind != "protocol" || !strings.Contains(r.Error, "idle connection") || p.conns[0] != nil {
+		t.Errorf("reuse after unsolicited bytes: %+v", r)
+	}
+	q := newProber(t, late(t), testDesign())
+	if r := q.do(0, pivot); !r.Match {
+		t.Fatalf("first answer: %+v", r)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if found := q.closeAll(); found != 1 {
+		t.Errorf("stage close found %d connections with unsolicited bytes, want 1", found)
 	}
 }
 

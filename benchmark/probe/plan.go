@@ -347,27 +347,57 @@ func (d entryDigest) hex() string { return hex.EncodeToString(d.h.Sum(nil)) }
 // The frozen v0.6.0 renderer's fixed prolog and root (internal/replay/s3
 // xml.go xmlDecl and listOpen). Every element it writes is <Name>text</Name>
 // or <Name> children </Name>, with no whitespace, attributes, comments, CDATA
-// or processing instructions anywhere after the prolog.
+// or processing instructions anywhere after the prolog, and only these
+// elements under these parents (xml.go RenderList and contents; "" is the
+// root). Contents, CommonPrefixes and Owner hold elements, every other one
+// text.
+var elements = map[string]map[string]bool{
+	"": set("Name", "Prefix", "ContinuationToken", "StartAfter", "NextContinuationToken",
+		"KeyCount", "MaxKeys", "Delimiter", "EncodingType", "IsTruncated", "Contents", "CommonPrefixes"),
+	"Contents": set("Key", "LastModified", "ETag", "ChecksumAlgorithm", "ChecksumType", "Size",
+		"Owner", "StorageClass"),
+	"CommonPrefixes": set("Prefix"),
+	"Owner":          set("ID", "DisplayName"),
+}
+
+func set(names ...string) map[string]bool {
+	m := map[string]bool{}
+	for _, n := range names {
+		m[n] = true
+	}
+	return m
+}
+
 const (
 	xmlProlog = `<?xml version="1.0" encoding="UTF-8"?>` + "\n"
 	listOpen  = `<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">`
 	listClose = "</ListBucketResult>"
 )
 
-// parseListing reads a ListObjectsV2 body in one pass. It accepts exactly the
-// forms the frozen server's renderer emits and refuses anything else as a
-// protocol error, rather than interpret XML the server never writes: the
-// fixed prolog and root, then only <Name> and </Name> tags with a name of
-// letters, properly nested, with text only directly inside a leaf element.
-// A comment, CDATA section, processing instruction, entity in a key, tag
-// whitespace or attribute, self-closing tag, or text beside an element is
-// refused. On top of that grammar it requires exactly one KeyCount,
-// IsTruncated and EncodingType=url under the root, a NextContinuationToken
-// exactly when the page is truncated, and exactly one Key or Prefix in each
-// Contents or CommonPrefixes. It does not check that a key's
-// percent-encoding is canonical (a key escaped differently but decoding alike
-// is accepted). main_test.go checks it against encoding/xml on real answers
-// and against mutations encoding/xml would read differently.
+// parseListing reads a ListObjectsV2 body in one pass and refuses, as a
+// protocol error, anything outside what it validates:
+//
+//   - the fixed prolog and root, then only <Name> and </Name> tags of
+//     letters, properly nested, each element one the renderer writes under
+//     its parent (elements), with text only directly inside a leaf element;
+//     so no comment, CDATA, processing instruction, attribute, whitespace in
+//     a tag, self-closing tag, or text beside an element;
+//   - every key and common prefix in the renderer's encoding-type=url
+//     grammar exactly (output.go urlPlain and AppendPercentEncoded): A-Z a-z
+//     0-9 - _ . / * as themselves, '+' for a space, and %XX with upper-case
+//     hex for any other byte, so the encoding is canonical and no raw byte,
+//     entity or line break reaches the decoder;
+//   - other leaf text as the renderer escapes it (output.go XMLEntity): the
+//     five named entities, &#x..; for the other C0 controls, and no raw C0
+//     control but TAB, LF and CR;
+//   - exactly one KeyCount, IsTruncated and EncodingType=url under the root,
+//     a NextContinuationToken exactly when the page is truncated, and
+//     exactly one Key or Prefix in each Contents or CommonPrefixes.
+//
+// It does not interpret the values of elements it does not check (an ETag, a
+// timestamp), and it is not a general XML parser. main_test.go checks it
+// against encoding/xml on real answers and against mutations a conforming
+// parser would read differently.
 //
 // Objects and common prefixes are one sequence in S3's byte order, so first
 // and last are the smallest and largest of either kind.
@@ -416,8 +446,18 @@ func parseListing(body []byte) (listing, error) {
 		if len(content) > 0 && !leaf {
 			return listing{}, fmt.Errorf("text outside a leaf element before %q", tag)
 		}
+		if err := checkText(content); err != nil {
+			return listing{}, err
+		}
 		i, textStart = gt+1, gt+1
 		if !closing {
+			parent := ""
+			if len(stack) > 0 {
+				parent = stack[len(stack)-1]
+			}
+			if !elements[parent][string(name)] {
+				return listing{}, fmt.Errorf("<%s> where the server writes no such element", name)
+			}
 			stack = append(stack, string(name))
 			lastOpen = string(name)
 			switch {
@@ -463,8 +503,8 @@ func parseListing(body []byte) (listing, error) {
 				out.Prefixes++
 			}
 		case len(stack) == 1 && ((string(name) == "Key" && stack[0] == "Contents") || (string(name) == "Prefix" && stack[0] == "CommonPrefixes")):
-			if bytes.ContainsAny(content, "&") {
-				return listing{}, fmt.Errorf("entity in a url-encoded %s", name)
+			if err := checkURLEncoded(content); err != nil {
+				return listing{}, fmt.Errorf("%s: %w", name, err)
 			}
 			value = string(content)
 			values++
@@ -503,6 +543,75 @@ func parseListing(body []byte) (listing, error) {
 	}
 	out.ObjectsSHA256, out.PrefixesSHA256 = digests["Contents"].hex(), digests["CommonPrefixes"].hex()
 	return out, nil
+}
+
+// checkURLEncoded refuses anything but the renderer's canonical
+// encoding-type=url grammar.
+func checkURLEncoded(b []byte) error {
+	for i := 0; i < len(b); i++ {
+		c := b[i]
+		switch {
+		case 'A' <= c && c <= 'Z', 'a' <= c && c <= 'z', '0' <= c && c <= '9',
+			c == '-', c == '_', c == '.', c == '/', c == '*', c == '+':
+		case c == '%' && i+2 < len(b) && isUpperHex(b[i+1]) && isUpperHex(b[i+2]):
+			v := unhex(b[i+1])<<4 | unhex(b[i+2])
+			if plainURL(v) || v == ' ' {
+				return fmt.Errorf("%%%c%c escapes a byte the server writes as itself", b[i+1], b[i+2])
+			}
+			i += 2
+		default:
+			return fmt.Errorf("byte %q is not in the server's url encoding", c)
+		}
+	}
+	return nil
+}
+
+func plainURL(c byte) bool {
+	return 'A' <= c && c <= 'Z' || 'a' <= c && c <= 'z' || '0' <= c && c <= '9' ||
+		c == '-' || c == '_' || c == '.' || c == '/' || c == '*'
+}
+
+func isUpperHex(c byte) bool { return '0' <= c && c <= '9' || 'A' <= c && c <= 'F' }
+
+func unhex(c byte) byte {
+	if c <= '9' {
+		return c - '0'
+	}
+	return c - 'A' + 10
+}
+
+// checkText refuses leaf text the renderer could not have written: a raw C0
+// control but TAB, LF and CR, or an '&' that does not open one of its
+// entities.
+func checkText(b []byte) error {
+	for i := 0; i < len(b); i++ {
+		c := b[i]
+		switch {
+		case c < 0x20 && c != '\t' && c != '\n' && c != '\r':
+			return fmt.Errorf("raw control byte %#x in text", c)
+		case c == '&':
+			end := bytes.IndexByte(b[i:], ';')
+			if end < 0 || !validEntity(string(b[i:i+end+1])) {
+				return errors.New("an entity the server does not write")
+			}
+			i += end
+		}
+	}
+	return nil
+}
+
+func validEntity(e string) bool {
+	switch e {
+	case "&amp;", "&lt;", "&gt;", "&quot;", "&apos;":
+		return true
+	}
+	hex, ok := strings.CutPrefix(e, "&#x")
+	hex, ok2 := strings.CutSuffix(hex, ";")
+	if !ok || !ok2 || hex == "" || len(hex) > 2 || (len(hex) == 2 && hex[0] == '0') {
+		return false
+	}
+	v, err := strconv.ParseUint(hex, 16, 8)
+	return err == nil && strings.ToLower(hex) == hex && v < 0x20 && v != '\t' && v != '\n' && v != '\r'
 }
 
 // mismatch names every field of got that differs from want, or is empty.

@@ -173,10 +173,17 @@ func (p *prober) closeConn(worker int) {
 	}
 }
 
-func (p *prober) closeAll() {
-	for w := range p.conns {
+// closeAll closes every worker's connection at the end of a stage and
+// returns how many held bytes no request asked for.
+func (p *prober) closeAll() int {
+	found := 0
+	for w, c := range p.conns {
+		if c != nil && unsolicited(c) {
+			found++
+		}
 		p.closeConn(w)
 	}
+	return found
 }
 
 // do sends one planned request on the worker's connection and reads its
@@ -200,6 +207,9 @@ func (p *prober) do(worker int, req planRequest) *record {
 	r.SendNs = p.now()
 	deadline := time.Now().Add(p.o.timeout)
 	c := p.conns[worker]
+	if c != nil && unsolicited(c) {
+		return fail("protocol", errors.New("bytes arrived on the idle connection before this request"))
+	}
 	if c == nil {
 		r.NewConnection = true
 		dialer := p.dialer
@@ -271,9 +281,10 @@ func checkFraming(br *bufio.Reader) error {
 	var head []byte
 	for {
 		// Only what has arrived: peeking further would wait for bytes a
-		// short answer never sends.
+		// short answer never sends. The block ends at the first empty line,
+		// however it is terminated; a bare LF anywhere in it is refused below.
 		peeked, _ := br.Peek(br.Buffered())
-		if end := bytes.Index(peeked, []byte("\r\n\r\n")); end >= 0 {
+		if end := headerEnd(peeked); end >= 0 {
 			head = peeked[:end]
 			break
 		}
@@ -284,8 +295,19 @@ func checkFraming(br *bufio.Reader) error {
 			return fmt.Errorf("the header block ended early: %w", err)
 		}
 	}
+	for i, c := range head {
+		if (c == '\n' && (i == 0 || head[i-1] != '\r')) || (c == '\r' && (i+1 == len(head) || head[i+1] != '\n')) {
+			return errors.New("a bare CR or LF in the header block")
+		}
+	}
+	if !bytes.HasSuffix(head, []byte("\r\n\r\n")) {
+		return errors.New("a header block not ended by CRLF CRLF")
+	}
 	lengths := 0
-	for _, line := range bytes.Split(head, []byte("\r\n"))[1:] {
+	for _, line := range bytes.Split(bytes.TrimSuffix(head, []byte("\r\n\r\n")), []byte("\r\n"))[1:] {
+		if len(line) > 0 && (line[0] == ' ' || line[0] == '\t') {
+			return errors.New("a folded header line")
+		}
 		name, _, _ := bytes.Cut(line, []byte(":"))
 		switch strings.ToLower(string(bytes.TrimSpace(name))) {
 		case "content-length":
@@ -298,6 +320,50 @@ func checkFraming(br *bufio.Reader) error {
 		return fmt.Errorf("%d Content-Length headers", lengths)
 	}
 	return nil
+}
+
+// headerEnd is the length of the header block through its terminating empty
+// line, or -1 while none has arrived: the first LF followed by CRLF or LF.
+func headerEnd(b []byte) int {
+	for i := 0; i < len(b); i++ {
+		if b[i] != '\n' {
+			continue
+		}
+		if i+1 < len(b) && b[i+1] == '\n' {
+			return i + 2
+		}
+		if i+2 < len(b) && b[i+1] == '\r' && b[i+2] == '\n' {
+			return i + 3
+		}
+	}
+	return -1
+}
+
+// unsolicited reports whether bytes have arrived on an idle connection that
+// no request asked for: what is buffered, or what a non-blocking peek at the
+// socket finds (MSG_PEEK|MSG_DONTWAIT, so nothing is consumed and nothing
+// waits). It can only see bytes that have already arrived; a persistent
+// connection cannot prove that none will.
+func unsolicited(c *conn) bool {
+	if c.br.Buffered() > 0 {
+		return true
+	}
+	sc, ok := c.c.(syscall.Conn)
+	if !ok {
+		return false
+	}
+	raw, err := sc.SyscallConn()
+	if err != nil {
+		return false
+	}
+	found := false
+	_ = raw.Read(func(fd uintptr) bool {
+		var b [1]byte
+		n, _, err := syscall.Recvfrom(int(fd), b[:], syscall.MSG_PEEK|syscall.MSG_DONTWAIT)
+		found = err == nil && n > 0
+		return true
+	})
+	return found
 }
 
 func errorKind(err error, otherwise string) string {
@@ -469,10 +535,13 @@ type stageSummary struct {
 	// Run is every request of the measured run, those sent after the window
 	// included: what the server's meters between the boundaries saw. Sent is
 	// its count per shape.
-	Run     *shapeStats    `json:"run"`
-	Sent    map[string]int `json:"sent"`
-	AtStart *boundary      `json:"at_start"`
-	AtEnd   *boundary      `json:"at_end"`
+	Run  *shapeStats    `json:"run"`
+	Sent map[string]int `json:"sent"`
+	// UnsolicitedAtClose is how many connections held bytes no request asked
+	// for when the stage closed them.
+	UnsolicitedAtClose int       `json:"unsolicited_at_close"`
+	AtStart            *boundary `json:"at_start"`
+	AtEnd              *boundary `json:"at_end"`
 }
 
 // nearestRank is the p-th percentile of sorted values by nearest rank.
@@ -588,7 +657,7 @@ func (p *prober) runStage(phase phaseDesign, load string, seq *sequence) *stageS
 	measured := p.drive(phase.Name, load, "measured", workers, stagger, sum.StopNs, seq)
 	sum.DrainedNs = p.now()
 	sum.AtEnd = p.boundary(false)
-	p.closeAll()
+	sum.UnsolicitedAtClose = p.closeAll()
 	sum.AchievedMean = meanConcurrency(measured, sum.StartNs, sum.StopNs)
 	var kept []*record
 	byShape := map[string][]*record{}
