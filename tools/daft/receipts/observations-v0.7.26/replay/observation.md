@@ -98,8 +98,8 @@ ICMPv6 (types 133 and 135, neighbour discovery, and 143, multicast listener
 reports) from a link-local or the unspecified address to a multicast address.
 No DNS question appeared over IPv4 or IPv6. The control capture held 16
 packets, all UDP to Docker's resolver at 127.0.0.11, carrying A and AAAA
-questions for `daft.gateway.scarf.sh` and `osstelemetry.io`, which failed on
-this network; the control process exited 0. So the capture method sees Daft's
+questions for `daft.gateway.scarf.sh` and `osstelemetry.io`; the control
+process exited 0. So the capture method sees Daft's
 telemetry when it is attempted, and in the cases the capture covers the
 adapter's runs attempted none.
 
