@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from benchmark import contract
+from benchmark import fixture_rows as fixture_counts
 from benchmark import replay as replay_contract
 from benchmark.ledger import (
     STATE_FILENAME,
@@ -49,7 +50,24 @@ def _digest(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def _replay_summary(row: sqlite3.Row, result: Mapping[str, object]) -> dict[str, object] | None:
+def _fixture_block(
+    row: sqlite3.Row, result: Mapping[str, object], fixtures: fixture_counts.FixtureRowCache
+) -> dict[str, object]:
+    """What the staged fixture serves beside the attempt's count: information, no verdict."""
+    fixture = fixtures.for_replay(str(row["replay"]))
+    assert fixture is not None
+    return {
+        "rows": fixture.rows,
+        "row_count_difference": fixture_counts.difference(result.get("row_count"), fixture),
+        "source": fixture.source,
+        "verified": fixture.verified,
+        "note": fixture.note,
+    }
+
+
+def _replay_summary(
+    row: sqlite3.Row, result: Mapping[str, object], fixtures: fixture_counts.FixtureRowCache
+) -> dict[str, object] | None:
     if row["replay"] is None:
         return None
     evidence = result.get("replay_evidence")
@@ -64,6 +82,7 @@ def _replay_summary(row: sqlite3.Row, result: Mapping[str, object]) -> dict[str,
         refused: dict[str, object] = {"state": "REFUSED", "refusals": list(refusals)}
         if list_index is not None:
             refused["list_index"] = list_index
+        refused["fixture_rows"] = _fixture_block(row, result, fixtures)
         return refused
     samples = evidence.get("samples")
     resources = evidence.get("resource_samples")
@@ -99,6 +118,7 @@ def _replay_summary(row: sqlite3.Row, result: Mapping[str, object]) -> dict[str,
     host_resources = replay_contract.host_resource_summary(evidence)
     if host_resources is not None:
         summary["host_resources"] = host_resources
+    summary["fixture_rows"] = _fixture_block(row, result, fixtures)
     return summary
 
 
@@ -134,7 +154,7 @@ def _verification_summary(
     return summary
 
 
-def _evidence(row: sqlite3.Row) -> dict[str, object]:
+def _evidence(row: sqlite3.Row, fixtures: fixture_counts.FixtureRowCache) -> dict[str, object]:
     loaded = load_json_at(str(row["result_prefix"]), "result.json")
     if loaded is None:
         result_uri = f"{str(row['result_prefix']).rstrip('/')}/result.json"
@@ -151,14 +171,20 @@ def _evidence(row: sqlite3.Row) -> dict[str, object]:
         "result_sha256": result_sha256,
         "result": {field: result.get(field) for field in RESULT_FIELDS},
         "argv": result.get("argv"),
-        "replay": _replay_summary(row, result),
+        "replay": _replay_summary(row, result, fixtures),
         "verification": _verification_summary(
             row, result_sha256, load_json_at(str(row["result_prefix"]), "verify.json")
         ),
     }
 
 
-def build_receipt(con: sqlite3.Connection, group_id: str) -> dict[str, object]:
+def build_receipt(
+    con: sqlite3.Connection,
+    group_id: str,
+    *,
+    fixtures: fixture_counts.FixtureRowCache | None = None,
+) -> dict[str, object]:
+    fixtures = fixture_counts.FixtureRowCache() if fixtures is None else fixtures
     rows = attempt_rows(con, group_id=group_id)
     slots = pending_rows(con, group_id=group_id)
     if not rows and not slots:
@@ -192,7 +218,7 @@ def build_receipt(con: sqlite3.Connection, group_id: str) -> dict[str, object]:
                 "settled_at": row["settled_at"],
                 "result_prefix": row["result_prefix"],
                 "request": json.loads(row["request_json"]),
-                "evidence": _evidence(row),
+                "evidence": _evidence(row, fixtures),
             }
         )
     meta = con.execute("SELECT suite, schema_version, created_at FROM meta WHERE id=1").fetchone()

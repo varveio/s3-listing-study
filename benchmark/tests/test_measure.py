@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import signal
+import subprocess
 import sys
 import threading
 import time
@@ -101,7 +102,42 @@ def replay_document() -> dict[str, object]:
     }
 
 
-def basic_worker_argv(tmp_path: Path, *, replay: bool = False) -> list[str]:
+GO_REPLAY_BUCKET = "runner-replay-canary"
+
+
+def go_replay_document() -> dict[str, object]:
+    """The Go case the golden v0.6.0 scrape's server was started for (its provenance):
+    the approved image over a staged SeekParquet dataset, shape latency 40/20/30 ms,
+    64 concurrent requests and the listing index at its 64 MiB default budget."""
+    document = replay_document()
+    backend = document["backend"]
+    allocation = document["allocation"]
+    assert isinstance(backend, dict) and isinstance(allocation, dict)
+    approved = next(iter(replay.APPROVED_GO_REPLAY_IMAGES))
+    backend.update(
+        server_image_uri=f"ghcr.io/varveio/swath-replay@{approved}",
+        server_implementation="go",
+        fixture_uri=f"gs://fixtures/{GO_REPLAY_BUCKET}/sorted/manifest.json",
+        latency_model={
+            "deadlines_ms": {"worker_page": 40, "pivot_probe": 20, "structure_probe": 30},
+            "scale": 1.0,
+            "jitter": "none",
+        },
+    )
+    allocation.update(
+        replay_max_concurrent_requests=64,
+        replay_list_index=True,
+        replay_list_index_max_bytes=67108864,
+    )
+    return document
+
+
+def basic_worker_argv(
+    tmp_path: Path, *, replay: bool = False, replay_doc: dict[str, object] | None = None
+) -> list[str]:
+    replay = replay or replay_doc is not None
+    backend = (replay_doc or {}).get("backend")
+    go = isinstance(backend, dict) and backend.get("server_implementation") == "go"
     metadata = image_metadata()
     tools = metadata["tools"]
     assert isinstance(tools, dict)
@@ -117,7 +153,8 @@ def basic_worker_argv(tmp_path: Path, *, replay: bool = False) -> list[str]:
         "--purpose",
         "measurement",
         "--bucket",
-        "bucket",
+        # A Go scrape states its bucket, and the worker refuses one that is not the case's.
+        GO_REPLAY_BUCKET if go else "bucket",
         "--region",
         "region",
         "--output",
@@ -170,7 +207,8 @@ def basic_worker_argv(tmp_path: Path, *, replay: bool = False) -> list[str]:
         str(metadata_path),
     ]
     if replay:
-        raw = json.dumps(replay_document(), sort_keys=True, separators=(",", ":"))
+        document = replay_document() if replay_doc is None else replay_doc
+        raw = json.dumps(document, sort_keys=True, separators=(",", ":"))
         argv.extend(["--endpoint-url", measure.REPLAY_ENDPOINT_URL, "--replay-config", raw])
     return argv
 
@@ -311,36 +349,51 @@ def test_a_workers_own_balloon_does_not_become_the_next_subjects_peak(tmp_path: 
     every later subject's measurement: 300 MB touched and freed here makes
     ``python -c pass`` report 318 MB without the pre-fork reset. Linux
     semantics; this suite is Linux-only.
+
+    The worker is a fresh interpreter importing only ``benchmark.measure``, as
+    the real worker does, so its floor is the worker's (about 57 MB measured
+    on Linux x86-64), not this suite's.
     """
-
-    def lean_exec(name: str) -> dict[str, object]:
-        directory = tmp_path / name
-        directory.mkdir()
-        return measure.run_tool(
-            (sys.executable, "-c", "pass"),
-            directory,
-            timeout=60,
-            term_grace=0.1,
-            env=dict(os.environ),
-        )
-
     # Probed against the kernel directly rather than read off the recorded
     # flag: a worker that stopped resetting must fail this test, not skip it.
     if not procs.reset_self_peak_rss():
         pytest.skip("this kernel refuses the clear_refs peak reset")
 
-    before = lean_exec("before")
+    worker = """
+import json, os, sys
+from pathlib import Path
+import benchmark.measure as measure
+
+def lean_exec(name):
+    directory = Path(sys.argv[1]) / name
+    directory.mkdir()
+    return measure.run_tool(
+        (sys.executable, "-c", "pass"), directory, timeout=60, term_grace=0.1,
+        env=dict(os.environ),
+    )
+
+before = lean_exec("before")
+# Written to, not merely allocated, and then released: the worker's live
+# footprint returns to lean while its high-water mark stays fat.
+balloon = bytearray(300_000 * 1024)
+balloon[::4096] = b"x" * (len(balloon) // 4096)
+del balloon
+after = lean_exec("after")
+print(json.dumps({"before": before, "after": after}, default=str))
+"""
+    completed = subprocess.run(
+        (sys.executable, "-c", worker, str(tmp_path)),
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=True,
+    )
+    runs = json.loads(completed.stdout.splitlines()[-1])
+    before, after = runs["before"], runs["after"]
     baseline = before["max_rss_kb"]
     assert isinstance(baseline, int)
     assert before["max_rss_floor_reset"] is True
 
-    # Written to, not merely allocated, and then released: the worker's live
-    # footprint returns to lean while its high-water mark stays fat.
-    balloon = bytearray(300_000 * 1024)
-    balloon[::4096] = b"x" * (len(balloon) // 4096)
-    del balloon
-
-    after = lean_exec("after")
     peak = after["max_rss_kb"]
     assert isinstance(peak, int)
     # The claim: a balloon this worker has already freed did not follow it into
@@ -349,7 +402,7 @@ def test_a_workers_own_balloon_does_not_become_the_next_subjects_peak(tmp_path: 
 
     floor = after["max_rss_floor_kb"]
     assert isinstance(floor, int)
-    assert 0 < floor < 200_000
+    assert 0 < floor < 150_000
 
 
 def test_a_refused_peak_reset_is_recorded_rather_than_assumed(
@@ -884,11 +937,14 @@ GO_GOLDEN = Path(__file__).parent / "golden" / "go-replay-v0.6.0-metrics.json"
 def test_host_activation_never_holds_the_worker_or_reaches_the_tool(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, activation: str
 ) -> None:
-    """With the signal set, the mount check runs on the collector's thread: a
-    denied or stalled mount table delays neither readiness, sampling, launch
-    nor publication, and the grade over the golden v0.6.0 scrape stays
-    TIMING_VALID. Without the signal nothing new happens at all. The signal
-    is the worker's only: the tool's environment never carries it."""
+    """With the signal set, the mount check runs on the collector's own
+    ``replay-host`` thread: a denied or stalled mount table delays neither
+    readiness, sampling nor launch, and holds publication no longer than the
+    documented bound on the final host reading (``HOST_FINISH_TIMEOUT_S``,
+    after the ``after`` scrape). The grade over the golden v0.6.0 scrape, read
+    under the Go configuration that scrape was taken for, stays TIMING_VALID.
+    Without the signal nothing new happens at all. The signal is the worker's
+    only: the tool's environment never carries it."""
     golden = json.loads(GO_GOLDEN.read_text())
     times: dict[str, float] = {}
     subject_envs: list[dict[str, str]] = []
@@ -905,18 +961,38 @@ def test_host_activation_never_holds_the_worker_or_reaches_the_tool(
 
     monkeypatch.setattr(replay_runtime, "scrape_metrics", scrape)
     gate = threading.Event()
+    readers: list[str] = []
 
     class Table:
         def read_bytes(self) -> bytes:
+            readers.append(threading.current_thread().name)
             if activation == "denied":
                 raise PermissionError("injected denial")
             gate.wait(10)
             return b""
 
     monkeypatch.setattr(replay_host, "MOUNTINFO", Table())
-    if activation != "off":
+    real_start = replay_host.HostCollector.start
+
+    def start(collector: replay_host.HostCollector) -> replay_host.HostCollector:
+        times.setdefault("activation", time.monotonic())
+        return real_start(collector)
+
+    monkeypatch.setattr(replay_host.HostCollector, "start", start)
+    real_write = measure.write_result_atomic
+
+    def write(path: Path, result: dict[str, object]) -> None:
+        times.setdefault("published", time.monotonic())
+        real_write(path, result)
+
+    monkeypatch.setattr(measure, "write_result_atomic", write)
+    if activation == "off":
+        # Explicitly absent, so an ambient variable cannot switch collection on.
+        monkeypatch.delenv(replay.HOST_EVIDENCE_ENV, raising=False)
+    else:
         monkeypatch.setenv(replay.HOST_EVIDENCE_ENV, "1")
-    argv = basic_worker_argv(tmp_path, replay=True)
+    document = go_replay_document()
+    argv = basic_worker_argv(tmp_path, replay_doc=document)
     argv[argv.index("--purpose") + 1] = "diagnostic"
     try:
         assert measure.main(argv) == 0
@@ -927,14 +1003,27 @@ def test_host_activation_never_holds_the_worker_or_reaches_the_tool(
     evidence = result["replay_evidence"]
     assert evidence["errors"] == [] and evidence["after"] is not None
     assert len(evidence["resource_samples"]) >= 5
-    config = replay.parse_document(replay_document())
-    assert replay.replay_refusals(config, evidence, purpose="diagnostic") == ()
-    assert replay.replay_timing_assessment(config, evidence)["state"] == replay.TIMING_VALID
+    config = replay.parse_document(document)
+    assert config.backend.is_go
+    assert (
+        replay.replay_refusals(config, evidence, purpose="diagnostic", bucket=GO_REPLAY_BUCKET)
+        == ()
+    )
+    assert (
+        replay.replay_timing_assessment(config, evidence, bucket=GO_REPLAY_BUCKET)["state"]
+        == replay.TIMING_VALID
+    )
     assert times["timer"] - times["before"] < 0.5
+    # Publication waits at most the final reading's bound after the `after` scrape.
+    assert times["published"] - times["after"] < replay_host.HOST_FINISH_TIMEOUT_S + 1.0
     assert all(replay.HOST_EVIDENCE_ENV not in env for env in subject_envs) and subject_envs
     if activation == "off":
-        assert "host" not in evidence
+        assert "host" not in evidence and "activation" not in times and readers == []
     else:
+        # Readiness follows activation at once: nothing on the worker's own
+        # thread waits for the mount table, which only the collector reads.
+        assert times["ready"] - times["activation"] < 0.5
+        assert readers == ["replay-host"]
         host = evidence["host"]
         assert host["start"] is None and host["incomplete"]
         if activation == "denied":

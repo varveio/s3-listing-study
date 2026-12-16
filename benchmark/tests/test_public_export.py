@@ -672,6 +672,46 @@ def test_the_published_swath_rows_resolve_to_the_retired_capsule_by_slice() -> N
     )
 
 
+# What a public row of a clean, counted listing records about its outcome.
+CLEAN_OUTCOME = {"subject_exit_code": 0, "worker_exit_code": 0, "timed_out": False, "row_count": 2}
+
+
+@pytest.mark.parametrize(
+    ("outcome", "chosen"),
+    [
+        pytest.param({}, "alpha.fast.s1", id="clean"),
+        pytest.param({"subject_exit_code": 1, "row_count": None}, "alpha.slow.s1", id="crashed"),
+        pytest.param(
+            {"timed_out": True, "subject_exit_code": 124, "row_count": None},
+            "alpha.slow.s1",
+            id="timed-out",
+        ),
+        pytest.param({"worker_exit_code": 11, "row_count": None}, "alpha.slow.s1", id="uncounted"),
+        pytest.param({"row_count": None}, "alpha.slow.s1", id="count-missing"),
+    ],
+)
+def test_best_successful_reads_the_worker_record_not_the_provider_state(
+    monkeypatch: pytest.MonkeyPatch, outcome: dict[str, object], chosen: str
+) -> None:
+    """A worker publishes a crashed or timed-out subject and exits 0, so a job the
+    provider calls SUCCEEDED can hold a failed listing; that run is never the
+    fastest successful one, however short its wall clock."""
+    monkeypatch.setattr(contract, "registered_tool_slice", lambda tool: "e" * 64)
+
+    def row(attempt: str, wall: float, changes: dict[str, object]) -> dict[str, Any]:
+        return {
+            "attempt_id": attempt,
+            "tool": {"name": "alpha", "tool_slice_sha256": "e" * 64},
+            "state": {"provider": "SUCCEEDED"},
+            "classification": {"purpose": "diagnostic", "publication_status": "diagnostic"},
+            "outcome": {**CLEAN_OUTCOME, "wall_seconds": wall, **changes},
+        }
+
+    chart = {"id": "c", "select": {"pick": "best-successful-wall-per-tool"}}
+    rows = [row("alpha.fast.s1", 1.0, outcome), row("alpha.slow.s1", 9.0, {})]
+    assert [r["attempt_id"] for r in public_render.select(chart, rows, {})] == [chosen]
+
+
 def test_chart_selection_does_not_cross_implementations(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -680,8 +720,8 @@ def test_chart_selection_does_not_cross_implementations(
             "attempt_id": attempt,
             "tool": {"name": "swath", "tool_slice_sha256": tool_slice},
             "state": {"provider": "SUCCEEDED"},
-            "classification": {"publication_status": "diagnostic"},
-            "outcome": {"wall_seconds": wall},
+            "classification": {"purpose": "diagnostic", "publication_status": "diagnostic"},
+            "outcome": {**CLEAN_OUTCOME, "wall_seconds": wall},
         }
 
     java = row("swath.java.s1", JAVA_SLICE, 10.0)
@@ -948,6 +988,7 @@ def test_an_unclassified_success_is_an_attempt_but_not_a_successful_timing() -> 
         "evidence_state": "RESULT_BOUND",
         "exit": 0,
         "worker_exit": 0,
+        "worker_refusal": None,
         "replay_state": "-",
         "row_count": 4,
         "wall_seconds": 1.5,
@@ -1179,8 +1220,8 @@ def test_the_registered_swath_build_is_the_current_implementation(tmp_path: Path
             "attempt_id": attempt,
             "tool": {"name": "swath", "tool_slice_sha256": tool_slice},
             "state": {"provider": "SUCCEEDED"},
-            "classification": {"publication_status": "diagnostic"},
-            "outcome": {"wall_seconds": 1.0},
+            "classification": {"purpose": "diagnostic", "publication_status": "diagnostic"},
+            "outcome": {**CLEAN_OUTCOME, "wall_seconds": 1.0},
         }
 
     chart = {"id": "c", "select": {"pick": "best-successful-wall-per-tool"}}

@@ -622,7 +622,8 @@ def render_batch_job(
     }
     if attempt.secret_resource is not None:
         # One variable, whose payload the worker parses. A case that lists
-        # unsigned has no environment block at all.
+        # unsigned carries no credential secret (an opted-in replay subject
+        # still has an environment block, for the host-evidence signal below).
         credential = {"secretVariables": {CREDENTIAL_ENV_VAR: attempt.secret_resource}}
         if replay is None:
             # Preserve the settled one-runnable request document byte-for-byte.
