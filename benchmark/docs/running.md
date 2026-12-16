@@ -24,7 +24,7 @@ group did it. Do not promote a step because a neighbouring step worked.
 | Step | Exercised against real Batch? |
 | --- | --- |
 | Toolbox build + eleven-executable check | **yes** — the `benchmark-toolbox` workflow, Docker |
-| `submit` | **yes** — historical bounded three-tool bundled-fixture replay canary; current staged-fixture plan no |
+| `submit` | **yes** — historical bounded three-tool bundled-fixture replay canary on the Java server; the Go launch path no (its canary, `plans/canaries/go-replay/`, has not run) |
 | `poll` / `status` | **yes** — same canary |
 | `retry` / `cancel` / `accept-failure` | no |
 | `verify` | no — replay is deliberately outside its content-comparison path |
@@ -74,7 +74,11 @@ tool enforces for you; a missing item surfaces as a provider error mid-campaign.
    `HEAD`, exactly as for the build. Shape is in
    [`../README.md`](../README.md) § *Campaign image set*.
 5. **Replay fixture identity pinned.** The replay server image and fixture digest
-   in the plan bind what is served. A staged `fixture_uri` also requires that
+   in the plan bind what is served. The server is the Go `swath-replay`
+   (`replay.server_implementation: go`, image pinned by digest); a replay plan
+   that does not state it is Java-era and is refused at render, naming the
+   `release/2026-09-scale-diagnostics` tag to run it from. A Go case always stages its
+   fixture. A staged `fixture_uri` also requires that
    digest; staging recomputes it before the server starts. No correctness
    manifest is generated or bound. The worker counts rows inside the container
    after timing, retains logs, computes its final completion code, and publishes
@@ -156,8 +160,9 @@ large GCP benchmark reports remain row-count-only.
 ## Submit
 
 `VERIFIED: yes` — `replay-canary-current-20260826`, for the historical
-bundled-fixture replay canary with three independent case rows. The current
-staged-fixture plan, real-S3, and dependency-slot submission remain unverified.
+bundled-fixture replay canary with three independent case rows, on the Java
+replay server. The Go replay launch path, the current staged-fixture plan,
+real-S3, and dependency-slot submission remain unverified.
 
 ```sh
 uv run python benchmark/src/benchmark/campaign.py submit \

@@ -1714,7 +1714,7 @@ def main(argv: list[str] | None = None) -> int:
     replay_refusals: tuple[str, ...] = ()
     if replay_config is not None:
         replay_refusals = replay.replay_refusals(
-            replay_config, replay_evidence, purpose=args.purpose
+            replay_config, replay_evidence, purpose=args.purpose, bucket=args.bucket
         )
         if replay_refusals:
             completion = EXIT_REPLAY_EVIDENCE_FAILED

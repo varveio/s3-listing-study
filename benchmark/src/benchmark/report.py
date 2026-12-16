@@ -220,10 +220,13 @@ def row_for(row: sqlite3.Row, *, adapter_root: str) -> dict[str, Any]:
         try:
             replay_config = replay_contract.parse_document(str(row["replay"]))
             replay_refusals = replay_contract.replay_refusals(
-                replay_config, replay_evidence, purpose=str(row["purpose"])
+                replay_config,
+                replay_evidence,
+                purpose=str(row["purpose"]),
+                bucket=str(row["target_bucket"]),
             )
             replay_timing_detail = replay_contract.replay_timing_assessment(
-                replay_config, replay_evidence
+                replay_config, replay_evidence, bucket=str(row["target_bucket"])
             )
             replay_timing = str(replay_timing_detail["state"])
         except replay_contract.ReplayError:

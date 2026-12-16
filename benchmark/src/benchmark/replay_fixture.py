@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import sys
 from pathlib import Path
 
 import duckdb
 
-from benchmark.replay import ReplayError
+from benchmark import seekparquet_check
+from benchmark.replay import SEEKPARQUET_MANIFEST_NAME, ReplayError
 
 DUCKDB_WRITER_VERSION = "1.5.5"
 
@@ -29,6 +31,24 @@ def fixture_manifest(directory: Path) -> tuple[str, tuple[str, ...]]:
         raise ReplayError(f"{directory} has no immediate *.parquet fixture files")
     rows = tuple(f"{path.name}\t{path.stat().st_size}\t{_sha256_file(path)}\n" for path in paths)
     return hashlib.sha256("".join(rows).encode()).hexdigest(), rows
+
+
+def seekparquet_identity(directory: Path) -> str:
+    """Return a SeekParquet dataset's ``fixture_sha256``: the SHA-256 of its ``manifest.json``.
+
+    The manifest names every part's path, size and SHA-256, so the digest of its
+    bytes identifies the dataset. The dataset is checked by the same code job
+    staging runs (``benchmark.seekparquet_check``), so a digest is never printed
+    for a dataset that would fail to stage: a refreshed or sliced manifest, a
+    part outside ``data/<name>.parquet``, a symlink, or a part that does not
+    match its entry is refused.
+    """
+    try:
+        digest, _parts = seekparquet_check.verify_dataset(str(directory))
+    except seekparquet_check.ManifestError as exc:
+        raise ReplayError(str(exc)) from None
+    # The digest of the very bytes that were checked, not of a second read.
+    return digest
 
 
 def generate_parquet(query_path: Path, output_path: Path) -> None:
@@ -53,7 +73,8 @@ def generate_parquet(query_path: Path, output_path: Path) -> None:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Hash immediate *.parquet children using the replay staging-manifest contract."
+            "Hash immediate *.parquet children using the replay staging-manifest contract, "
+            "or identify a SeekParquet dataset by its manifest.json."
         )
     )
     parser.add_argument("directory", type=Path)
@@ -76,8 +97,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.generate_query is not None:
             generate_parquet(args.generate_query, args.directory / "part-00000.parquet")
-        digest, rows = fixture_manifest(args.directory)
-    except (OSError, ReplayError, duckdb.Error) as exc:
+        rows: tuple[str, ...] = ()
+        if (args.directory / SEEKPARQUET_MANIFEST_NAME).is_file():
+            digest = seekparquet_identity(args.directory)
+        else:
+            digest, rows = fixture_manifest(args.directory)
+    except (OSError, ReplayError, json.JSONDecodeError, duckdb.Error) as exc:
         print(f"replay-fixture: {exc}", file=sys.stderr)
         return 1
     if args.expect is not None and digest != args.expect:
