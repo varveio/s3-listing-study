@@ -290,8 +290,9 @@ deterministic attempt prefix. Raw listing products are omitted by default; pass
 `campaign submit --retain-products` when manual content investigation or
 verification needs them. A subject's own run report inside its output tree
 (`measure.RUN_REPORT_NAMES`) is kept on every attempt regardless, at its
-native-relative path, and `native_manifest` binds it. The retired Java Swath's
-`_swath_summary.json` was the only one; no registered subject names one today.
+native-relative path, and `native_manifest` binds it. Today that is Swath's
+`swath-report.json`, which its capsule asks for in every mode; the retired Java
+Swath's `_swath_summary.json` was the earlier one.
 
 ### Replay reporting is row-count-only
 

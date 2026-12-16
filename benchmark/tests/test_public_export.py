@@ -714,7 +714,8 @@ def test_no_attempt_of_a_retired_or_unknown_implementation_is_journaled(
     with pytest.raises(ledger.CampaignError, match="neither a recorded slice"):
         record(con, tmp_path, tool="alpha", digest="bbbb")
     assert ledger.attempt_rows(con) == []
-    # Swath itself, between implementations: no slice is current.
+    # Swath itself: a slice that is neither a Java build's nor the registered
+    # Go build's is refused.
     monkeypatch.undo()
     with pytest.raises(ledger.CampaignError, match="swath"):
         record(con, tmp_path, tool="swath", digest="cccc")
@@ -1112,3 +1113,78 @@ def test_a_chart_symlink_is_seen_through_a_dotdot_output_spelling(tmp_path: Path
     with pytest.raises(public_render.RenderError, match="is a symlink"):
         public_export.render_release(release, spelled, chart_spec=charts_at(tmp_path))
     assert sorted(path.name for path in target.iterdir()) == ["charts"]
+
+
+def test_the_registered_swath_build_is_the_current_implementation(tmp_path: Path) -> None:
+    """With Swath (Go) v0.6.0 registered, the slice the harness computes for it is
+    the current implementation everywhere a row is routed, and a Java slice still
+    routes to the retired record. The slice is computed, never a literal: it
+    changes with any change to the capsule's build facts or toolbox lines."""
+    go = contract.registered_tool_slice("swath")
+    assert go is not None and re.fullmatch(r"[0-9a-f]{64}", go)
+    assert go not in contract.RETIRED_CAPSULES["swath-java"].tool_slices
+    assert contract.implementation("swath", go) == "tools/swath/"
+    assert contract.implementation("swath", JAVA_SLICE) == "tools/swath-java/"
+    with pytest.raises(contract.LineageError):
+        contract.implementation("swath", "f" * 64)
+
+    # The journal takes the Go build's attempt and refuses a Java build's.
+    con = fixture_ledger(tmp_path)
+    record(con, tmp_path, tool="swath", digest="go", mode="list-tsv", tool_slice=go)
+    with pytest.raises(ledger.CampaignError, match="tools/swath-java/"):
+        record(con, tmp_path, tool="swath", digest="java", mode="list-tsv", tool_slice=JAVA_SLICE)
+    [row] = ledger.attempt_rows(con)
+    assert row["tool_slice_sha256"] == go
+
+    # The report classifies it through the capsule at tools/swath/.
+    assert report.stratum_for(row, str(REPO_ROOT / "tools")) == (
+        "text",
+        "key,size,etag,mtime,storage_class",
+    )
+
+    # The exporter publishes it under the current capsule path.
+    (tmp_path / "export").mkdir()
+    exported = fixture_ledger(tmp_path / "export")
+    write_evidence(record(exported, tmp_path, tool="swath", digest="gox", tool_slice=go))
+    release = build(exported, adapter_root(tmp_path / "export", "swath"))
+    assert [r["tool"]["name"] for r in release.rows] == ["swath"]
+    assert release.subjects["swath"]["capsule_path"] == "tools/swath/"
+
+    # Verification does not stop it at the identity rung.
+    subject = verify.Subject(
+        attempt_id="swath.go.s1",
+        case_id="swath.go",
+        tool="swath",
+        mode="list-tsv",
+        purpose="measurement",
+        statistic="timing",
+        state="SUCCEEDED",
+        target_bucket="b",
+        target_prefix="",
+        result_prefix=str(tmp_path / "nowhere"),
+        config={},
+        replay=None,
+        result_binding={},
+        tool_slice_sha256=go,
+    )
+    prepared, gap = verify.prepare_subject(
+        subject, adapter_root=str(REPO_ROOT / "tools"), work_dir=tmp_path
+    )
+    assert prepared is None
+    assert gap is not None and gap["reason"] == "missing-evidence"
+
+    # Chart selection takes Go rows alone and refuses to mix them with Java rows.
+    def chart_row(attempt: str, tool_slice: str) -> dict[str, Any]:
+        return {
+            "attempt_id": attempt,
+            "tool": {"name": "swath", "tool_slice_sha256": tool_slice},
+            "state": {"provider": "SUCCEEDED"},
+            "classification": {"publication_status": "diagnostic"},
+            "outcome": {"wall_seconds": 1.0},
+        }
+
+    chart = {"id": "c", "select": {"pick": "best-successful-wall-per-tool"}}
+    current = chart_row("swath.go.s1", go)
+    assert public_render.select(chart, [current], {}) == [current]
+    with pytest.raises(public_render.RenderError, match="more than one implementation"):
+        public_render.select(chart, [chart_row("swath.java.s1", JAVA_SLICE), current], {})

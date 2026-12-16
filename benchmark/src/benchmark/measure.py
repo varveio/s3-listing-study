@@ -1002,15 +1002,16 @@ def native_inventory(native_root: Path) -> dict[str, int]:
     }
 
 
-RUN_REPORT_NAMES: frozenset[str] = frozenset()
+RUN_REPORT_NAMES: frozenset[str] = frozenset({"swath-report.json"})
 """Files a subject writes into its output tree that report on the run rather
 than form its product. They are kept on every attempt, retained products or
 not: a report the size of a log is evidence about the run, and dropping it with
 the dataset left every live-S3 row without a listing-phase figure.
 
-Empty while no registered subject writes one. The retired Java Swath capsule's
-``_swath_summary.json`` was the only entry; a capsule that writes a run report
-names it here when it joins the roster."""
+``swath-report.json`` is the run report the Swath (Go) capsule asks for in
+every mode with ``--report``, at the sink root; its row count depends on it.
+The retired Java Swath capsule's ``_swath_summary.json`` was the earlier
+entry, and a report of that name is no longer kept."""
 
 
 def run_report_files(native_root: Path) -> list[Path]:

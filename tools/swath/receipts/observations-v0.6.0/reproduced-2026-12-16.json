@@ -1,0 +1,46 @@
+{
+  "image": "s3study-swath-v0.6.0-install:local",
+  "image_id": "sha256:3052164804dfbf1b8281bad3efaa8ab37e5a4f8b14d0047fb5c8caa5ad5d1a17",
+  "endpoint": "http://127.0.0.1:4566",
+  "commands": [
+    [
+      "tools/swath/receipts/observations-v0.6.0/adapter-modes/populate.py",
+      "http://127.0.0.1:4566",
+      "swath-adapter-fixture",
+      "keys.jsonl"
+    ],
+    [
+      "tools/swath/receipts/observations-v0.6.0/adapter-modes/observe.py",
+      "s3study-swath-v0.6.0-install:local",
+      "http://127.0.0.1:4566",
+      "swath-adapter-fixture",
+      "keys.jsonl",
+      "adapter-modes"
+    ],
+    [
+      "tools/swath/receipts/observations-v0.6.0/prefix-scopes-2026-12-16/observe_prefixes.py",
+      "s3study-swath-v0.6.0-install:local",
+      "http://127.0.0.1:4566",
+      "swath-adapter-fixture",
+      "keys.jsonl",
+      "prefix-scopes"
+    ]
+  ],
+  "keys_sha256": "df0ee994c38c9185473c7584278498ef335912cba70400c37ad9e6f4b417aa5f",
+  "committed_keys_sha256": "df0ee994c38c9185473c7584278498ef335912cba70400c37ad9e6f4b417aa5f",
+  "keys_identical": true,
+  "adapter-modes": {
+    "list-tsv": "same outcome",
+    "list-tsv-zst": "same outcome",
+    "list-dataset": "same outcome",
+    "closed-early": "same outcome"
+  },
+  "prefix-scopes": {
+    "empty/list-tsv": "same outcome",
+    "empty/list-tsv-zst": "same outcome",
+    "empty/list-dataset": "same outcome",
+    "keys/list-tsv": "same outcome",
+    "keys/list-tsv-zst": "same outcome",
+    "keys/list-dataset": "same outcome"
+  }
+}

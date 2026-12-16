@@ -1,0 +1,70 @@
+{
+  "format": "seekparquet",
+  "format_version": 0,
+  "draft_revision": 1,
+  "schema_id": "swath/s3-objects/v1",
+  "parts": [
+    {
+      "path": "data/part-00000.parquet",
+      "rows": 100,
+      "bytes": 4538,
+      "min_key_base64": "bWFueS8wMDAw",
+      "max_key_base64": "bWFueS8wMDk5",
+      "sha256": "412edf4c8fa5e9de0e774e91dc61f714f8babce7fbc300985d8549271bbf7fef"
+    },
+    {
+      "path": "data/part-00001.parquet",
+      "rows": 100,
+      "bytes": 4426,
+      "min_key_base64": "bWFueS8wMTAw",
+      "max_key_base64": "bWFueS8wMTk5",
+      "sha256": "0872092a34ac4d04fefaf727f72ce29f6780c58d1d88ef153cf4b6e0ec649e09"
+    },
+    {
+      "path": "data/part-00002.parquet",
+      "rows": 50,
+      "bytes": 3555,
+      "min_key_base64": "bWFueS8wMjAw",
+      "max_key_base64": "bWFueS8wMjQ5",
+      "sha256": "43059310ea2e443a88649118b2d3438477bb30696f5a470303bfdec6663a70ca"
+    }
+  ],
+  "extensions": {
+    "swath": {
+      "version": 1,
+      "published_at": "2026-12-16T14:45:43.712349Z",
+      "source": {
+        "kind": "s3",
+        "uri": "s3://swath-edge-fixture/many/",
+        "container": "swath-edge-fixture"
+      },
+      "scope": {
+        "kind": "prefix",
+        "prefix": "many/"
+      },
+      "coverage": {
+        "complete": true,
+        "stop_reason": "end_of_scope",
+        "unreadable": 0,
+        "exclusions": [],
+        "filters": [],
+        "listing_started_at": "2026-12-16T14:45:43.668271Z",
+        "listing_finished_at": "2026-12-16T14:45:43.706174Z",
+        "unread_recorded": true
+      },
+      "collected": {
+        "columns": []
+      },
+      "committed_object_bytes": 2250,
+      "written_by": {
+        "tool": "swath",
+        "version": "0.6.0",
+        "revision": "4428c7ce12e173acc46a7c6965e776a58f4f7c70"
+      }
+    }
+  },
+  "key": {
+    "column": "key",
+    "unique": true
+  }
+}

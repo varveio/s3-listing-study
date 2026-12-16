@@ -174,18 +174,17 @@ def test_the_committed_plan_loads() -> None:
     loaded = bench.Plan.load(bench.default_path("noaa-ghcn-pds"))
     assert loaded.bucket == "noaa-ghcn-pds"
     assert loaded.region == "us-east-1"
-    # Nine of the ten registered tools; s4cmd is the shared owner exclusion.
-    # Swath is absent while its capsule is between implementations.
-    assert len(loaded.tools()) == 9
-    # Eight bare tools, plus s3-fast-list's two rows.
-    assert len(loaded.cases) == 10
+    # Ten of the eleven registered tools; s4cmd is the shared owner exclusion.
+    assert len(loaded.tools()) == 10
+    # Nine bare tools, plus s3-fast-list's two rows.
+    assert len(loaded.cases) == 11
     assert loaded.exclusions == (
         bench.Exclusion(
             tool="s4cmd",
             reason="owner decision — excluded from comparative and replay runs",
         ),
     )
-    assert "swath" not in loaded.tools()
+    assert loaded.cases_for("swath")[0].mode == "list-tsv"
     # 75% of what the case lets the process see, carried on every case.
     assert {c.heap_percent for c in loaded.cases} == {75}
 
@@ -200,7 +199,7 @@ def test_the_repeatability_canary_keeps_the_full_roster() -> None:
     )
     loaded = bench.Plan.load(path, default_exclusions=exclusions)
     bench.check_roster(loaded, bench_cli.registered_tools())
-    assert len(loaded.cases) == 10
+    assert len(loaded.cases) == 11
     assert all(case.reps == 1 and case.purpose == "canary" for case in loaded.cases)
 
 
@@ -691,10 +690,10 @@ def test_duplicate_values_on_an_independent_axis_are_refused_as_one_case(
 
 
 @pytest.mark.parametrize("bucket", ["noaa-rtma-pds"])
-def test_large_bucket_campaign_plans_resolve_ten_cases(bucket: str) -> None:
+def test_large_bucket_campaign_plans_resolve_eleven_cases(bucket: str) -> None:
     loaded = bench.Plan.load(bench.default_path(bucket))
-    assert len(loaded.cases) == 10
-    assert not loaded.cases_for("swath")
+    assert len(loaded.cases) == 11
+    assert [case.mode for case in loaded.cases_for("swath")] == ["list-tsv"]
 
 
 # ── the container ceiling and the heap ───────────────────────────────────────
@@ -1439,7 +1438,7 @@ def test_a_mode_the_adapter_lacks_is_refused(tmp_path: Path) -> None:
 def test_resolve_plan_expands_the_committed_plan(capsys: pytest.CaptureFixture[str]) -> None:
     assert bench_cli.resolve_plan_main(["--bucket", "noaa-ghcn-pds"]) == 0
     out = capsys.readouterr().out
-    assert "10 cases, 10 attempts" in out
+    assert "11 cases, 11 attempts" in out
     assert "list-hinted.segments-16" in out
 
 
@@ -1448,7 +1447,7 @@ def test_resolve_plan_emits_machine_readable_cases(
 ) -> None:
     assert bench_cli.resolve_plan_main(["--bucket", "noaa-ghcn-pds", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
-    assert len(payload["cases"]) == 10
+    assert len(payload["cases"]) == 11
     # The plan digest travels with the resolution so a submission can cite the
     # exact bytes it expanded.
     assert len(payload["plan_sha256"]) == 64
@@ -1465,10 +1464,12 @@ def test_resolve_plan_reports_a_bad_plan_without_a_traceback(
 def test_every_registered_tool_is_discoverable() -> None:
     """The roster check is only as good as the set it compares against.
 
-    Ten while Swath is between implementations: the retired Java capsule keeps
-    its build declaration as a record and is excluded by name.
+    Eleven, with Swath's Go capsule at ``tools/swath/``; the retired Java
+    capsule keeps its build declaration as a record and is excluded by name.
     """
     assert bench_cli.registered_tools() == set(TOOLBOX_TOOLS)
+    assert len(bench_cli.registered_tools()) == 11
+    assert "swath" in bench_cli.registered_tools()
     assert "swath-java" not in bench_cli.registered_tools()
 
 

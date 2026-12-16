@@ -25,9 +25,15 @@ from google.cloud import batch_v1
 
 from benchmark import adapters, batch_client, campaign, gcs, identity, ledger, measure, report
 from benchmark import plan as bench
-from benchmark.contract import CREDENTIAL_ENV_VAR, TOOLBOX_TOOLS
+from benchmark.contract import (
+    CREDENTIAL_ENV_VAR,
+    RETIRED_CAPSULES,
+    TOOLBOX_TOOLS,
+    registered_tool_slice,
+)
 from benchmark.drivers import gcp_batch
 from benchmark.plan import Case, Plan
+from benchmark.runtime.build_selection import load_registered_selection
 from benchmark.runtime.command_adapter import HEAP_PERCENT
 
 ROOT = Path(__file__).parents[2]
@@ -43,6 +49,22 @@ SUITE = "s3-listing-study"
 
 
 def tool_image(tool: str) -> dict[str, str]:
+    """A synthetic image entry; a reused id (swath) carries its registered build,
+    which the campaign preflight requires of it, computed rather than pinned."""
+    if tool in {record.tool for record in RETIRED_CAPSULES.values()}:
+        registered = load_registered_selection(ROOT, tool)
+        slice_ = registered_tool_slice(tool)
+        assert slice_ is not None
+        return {
+            **_synthetic_image(tool),
+            "tool_build_sha256": registered.tool_build_sha256,
+            "adapter_bundle_sha256": registered.adapter_bundle_sha256,
+            "tool_slice_sha256": slice_,
+        }
+    return _synthetic_image(tool)
+
+
+def _synthetic_image(tool: str) -> dict[str, str]:
     return {
         "tool_version": "1.0",
         "tool_build_sha256": "b" * 64,

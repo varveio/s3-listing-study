@@ -51,9 +51,9 @@ tool's full supported tuning surface through `CONFIG_KEYS`, validate those
 values, and translate them into argv or functional environment. The retired
 Java Swath capsule used this capacity more deeply than the other subjects; the
 mechanism is not Swath-specific, and another tool adds an argument without
-adding a runner branch. (Examples on this page that name `swath` describe that
-Java capsule, now the record at `tools/swath-java/`; it is not a registered
-subject.)
+adding a runner branch. (Examples on this page that name `swath` describe the
+registered Go implementation at `tools/swath/`; those about the retired Java
+capsule, the record at `tools/swath-java/`, say so.)
 
 Opaque does not mean unrecorded shell text. A plan supplies typed JSON values,
 the capsule compiles argv, and both inputs and result argv remain bound evidence.
@@ -76,7 +76,7 @@ and a capsule could be altered without anything noticing.
 | `SUPPORTS_SIGNED` | no, defaults true | False only where the *harness* cannot yet deliver a credential this subject would accept |
 | `CONFIG_KEYS` | no, defaults empty | The tool-specific config keys this capsule accepts; anything else is refused |
 | `FUNCTIONAL_ENV` | no, defaults empty | Non-secret environment the subject structurally needs |
-| `build_env(request)` | no, defaults to `FUNCTIONAL_ENV` | Environment derived from the request — heap flags, and nothing else so far |
+| `build_env(request)` | no, defaults to `FUNCTIONAL_ENV` | Environment derived from the request — heap flags, and swath's `TMPDIR` on the sink |
 | `REQUIRES` | no, defaults empty | The chain of this capsule's own modes that must run before a mode, in order, each naming the artifact taken from it |
 | `VALIDATE_ARTIFACT` | no, defaults empty | Per producing mode, the check that refuses an artifact that is structurally useless before anything consumes it |
 
@@ -112,8 +112,9 @@ what it actually ran at.
 
 **Per mode, not per capsule**, because the truth differs within one tool:
 rclone's `--checkers` is live on its walk mode and inert on its flat one;
-s7cmd's `--no-sort` reaches one of five recursive modes; swath's Parquet modes
-write a directory sink while its TSV mode streams to stdout.
+s7cmd's `--no-sort` reaches one of five recursive modes; swath's `list-tsv`
+streams to stdout while its `list-tsv-zst` and `list-dataset` modes write to a
+path.
 
 | Field | What it is for |
 | --- | --- |
@@ -142,7 +143,7 @@ identifies the axis and explicitly not the semantics — `-c`, `--checkers` and
 | absent | This tool has no such knob | minio-mc concurrency |
 | `Fixed(v)` | Real, effective, and not settable | ps3 at 256 |
 | `Default(v)` | Settable; this is what it runs at unsilenced | s4cmd `-c` |
-| `Ceiling(v, provenance)` | Settable; the subject's own limit when unsilenced, and the effective width is lower and data-dependent | swath's 64 with an AIMD start at `min(4,N)`; s5cmd's `min(numworkers, shards)` |
+| `Ceiling(v, provenance)` | Settable; the subject's own limit when unsilenced, and the effective width may be lower and is data-dependent | swath's 64, under an adaptive limit that throttling can lower; s5cmd's `min(numworkers, shards)` |
 | `Stated()` | Settable, and the capsule has no value of its own: the plan must state it | s3-fast-list `segments` |
 | `Inert` | Flag accepted, no effect **on this mode** | rclone `--checkers` on flat `ListR` |
 
@@ -172,7 +173,7 @@ this table exists to prevent.
 ## Signing is declared, never assumed
 
 Whether a request is signed is a fact about the subject, not a plan's
-preference. Four of the ten registered tools have no unsigned request path. So the
+preference. Four of the eleven registered tools have no unsigned request path. So the
 capsule declares what it can issue, and the resolver obeys:
 
 - no unsigned path → the case signs;
@@ -200,9 +201,9 @@ ran unsigned, because four capsules pinned `--no-sign-request` in argv and never
 read the stratum at all.
 
 The harness passes a derived `signed` boolean — `auth_role is not None` —
-because signing is also an argv decision inside five registered capsules:
+because signing is also an argv decision inside six registered capsules:
 `--no-sign-request` in aws-cli, s5cmd and s3-fast-list, `--target-no-sign-request`
-in s7cmd, and a branch in rclone (the retired Java Swath capsule was a sixth). *Which* identity signs stays the harness's business and
+in s7cmd, `--anonymous` in swath, and a branch in rclone. *Which* identity signs stays the harness's business and
 never reaches the subject.
 
 ## A custom endpoint is a request, not a global redirect
@@ -311,7 +312,8 @@ read:
   construction, not an unknown.
 - **Fixed or settable.** ps3 pins it at `Fixed(256)` on `list`; rclone,
   s3-fast-list, s5cmd and s7cmd make it settable on some modes and inert or
-  absent on the rest; s3p and s4cmd make it settable on every mode.
+  absent on the rest; s3p and s4cmd make it settable on every mode, and swath
+  declares it on every mode as a `Ceiling` of its own default, 64.
 - **Unknown effective width.** A mode with no axis that is not documented as
   serial lists at whatever its own default is, and even a declared ceiling or
   default says what was asked, not what the run achieved. The study does not
@@ -339,7 +341,7 @@ exactly the tuning asymmetry that rule prevents. The translation is tool
 knowledge the harness has no business holding — that s3p is V8 (and the
 retired Java Swath was a JVM) is a fact about those tools and nothing else.
 
-Neither is a plan's business. Nine of the ten registered tools have no heap to size, so a
+Neither is a plan's business. Ten of the eleven registered tools have no heap to size, so a
 per-bucket heap knob would be one most cases ignored and every plan restated;
 the Go, Rust and Python tools take what they take.
 
@@ -347,14 +349,14 @@ So `CommandRequest` carries `visible_memory_gb` — the container ceiling, or th
 whole box when there is none — and `heap_percent`. A capsule turns them into
 whatever its runtime needs. Because heap flags arrive as environment rather than
 argv, a capsule exports `build_env(request)`; the loader defaults it to
-returning `FUNCTIONAL_ENV`, so the nine capsules with no managed runtime declare
-nothing.
+returning `FUNCTIONAL_ENV`, so the ten capsules with no managed runtime declare
+no heap environment (swath's `build_env` sets only `TMPDIR`).
 
-Identity follows the same split. The share is not a global hash input — nine
+Identity follows the same split. The share is not a global hash input — ten
 subjects cannot feel it, and re-identifying their cases over a number they
-ignore would be over-invalidation with no measurement behind it. But for the two
-subjects that *can* feel it, changing the share changes the measurement, so it
-must change their identity. The mechanism is the axis machinery that already
+ignore would be over-invalidation with no measurement behind it. But for the
+one subject that *can* feel it, s3p (the retired Java Swath was a second),
+changing the share changes the measurement, so it must change its identity. The mechanism is the axis machinery that already
 exists: a managed-runtime capsule declares `heap_percent` as a `Fixed` axis
 carrying the constant, and the loader merges it into that capsule's `config`
 before hashing, exactly as it merges a declared default. The loader refuses a
@@ -493,15 +495,15 @@ gzip applied to already-compressed columnar data, under a name that called it a
 log. `output_target` has been a hashed field of every measurement identity,
 fixed at `"file"`, the whole time.
 
-Only one of the ten registered subjects can write a listing to a path (the
-retired Java Swath was the second), so
+Only two of the eleven registered subjects can write a listing to a path
+(s3-fast-list, and swath outside its `list-tsv` mode), so
 `product_channel` says which mechanism this mode uses:
 
 | Channel | Who writes it | Subjects |
 | --- | --- | --- |
-| `stdout` | the worker redirects fd 1 into the declared path | the nine that only print — `aws-cli`, `s5cmd`, `rclone`, `minio-mc`, `s7cmd`, `s3kor`, `s3p`, `ps3`, `s4cmd` (and the retired Java Swath's streaming modes: `recursive-tsv`, `recursive-jsonl`, `recursive-table`, `seed-none`) |
-| `file` | the capsule points the tool's own flag there | `s3-fast-list` (`--output-parquet-file`) |
-| `dataset` | the same, except what it writes is a directory of parts | none registered now; the retired Java Swath's directory modes (`-o`): `recursive-tsv-dataset`, `recursive-tsv-zstd`, `recursive-parquet`, `recursive-parquet-sorted` |
+| `stdout` | the worker redirects fd 1 into the declared path | the nine that only print — `aws-cli`, `s5cmd`, `rclone`, `minio-mc`, `s7cmd`, `s3kor`, `s3p`, `ps3`, `s4cmd` — plus swath's `list-tsv` (and the retired Java Swath's streaming modes: `recursive-tsv`, `recursive-jsonl`, `recursive-table`, `seed-none`) |
+| `file` | the capsule points the tool's own flag there | `s3-fast-list` (`--output-parquet-file`); swath's `list-tsv-zst` (`-o`) |
+| `dataset` | the same, except what it writes is a directory of parts | swath's `list-dataset` (`-o`); earlier, the retired Java Swath's directory modes (`-o`): `recursive-tsv-dataset`, `recursive-tsv-zstd`, `recursive-parquet`, `recursive-parquet-sorted` |
 
 `aws-cli`'s `--output` is the *format* selector (`text`/`json`/`yaml-stream`),
 not a destination, which is why it sits in the first row.

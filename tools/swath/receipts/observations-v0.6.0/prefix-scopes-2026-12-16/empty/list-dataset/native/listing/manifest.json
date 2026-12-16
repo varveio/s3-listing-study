@@ -1,0 +1,45 @@
+{
+  "format": "seekparquet",
+  "format_version": 0,
+  "draft_revision": 1,
+  "schema_id": "swath/s3-objects/v1",
+  "parts": [],
+  "extensions": {
+    "swath": {
+      "version": 1,
+      "published_at": "2026-12-16T14:45:35.446657Z",
+      "source": {
+        "kind": "s3",
+        "uri": "s3://swath-adapter-fixture/nothing-here/",
+        "container": "swath-adapter-fixture"
+      },
+      "scope": {
+        "kind": "prefix",
+        "prefix": "nothing-here/"
+      },
+      "coverage": {
+        "complete": true,
+        "stop_reason": "end_of_scope",
+        "unreadable": 0,
+        "exclusions": [],
+        "filters": [],
+        "listing_started_at": "2026-12-16T14:45:35.432482Z",
+        "listing_finished_at": "2026-12-16T14:45:35.445375Z",
+        "unread_recorded": true
+      },
+      "collected": {
+        "columns": []
+      },
+      "committed_object_bytes": 0,
+      "written_by": {
+        "tool": "swath",
+        "version": "0.6.0",
+        "revision": "4428c7ce12e173acc46a7c6965e776a58f4f7c70"
+      }
+    }
+  },
+  "key": {
+    "column": "key",
+    "unique": true
+  }
+}
