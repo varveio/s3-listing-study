@@ -1790,6 +1790,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     prune = sub.add_parser("prune")
     prune.add_argument("--group", required=True)
     prune.set_defaults(func=cmd_prune)
+
+    from benchmark import rules
+
+    rules_parser = sub.add_parser(
+        "rules",
+        help="stateless calculators for the screening rules: classify, project-memory, "
+        "project-serial, draw, reserve; they read, and dispatch nothing",
+    )
+    rules.add_arguments(rules_parser)
+    rules_parser.set_defaults(func=rules.cmd_rules)
     return parser.parse_args(argv)
 
 

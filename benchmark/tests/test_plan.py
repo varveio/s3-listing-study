@@ -1657,12 +1657,14 @@ def test_resolve_plan_reports_a_bad_plan_without_a_traceback(
 def test_every_registered_tool_is_discoverable() -> None:
     """The roster check is only as good as the set it compares against.
 
-    Thirteen, with Swath's Go capsule at ``tools/swath/``, obstore and
-    DataChain; the retired Java capsule keeps its build declaration as a
+    Fourteen, with Swath's Go capsule at ``tools/swath/``, obstore, Daft at
+    ``tools/daft/`` and DataChain; the retired Java capsule keeps its build declaration as a
     record and is excluded by name.
     """
     assert bench_cli.registered_tools() == set(TOOLBOX_TOOLS)
-    assert len(bench_cli.registered_tools()) == 13
+    assert len(bench_cli.registered_tools()) == 14
+    assert "daft" in bench_cli.registered_tools()
+    assert "datachain" in bench_cli.registered_tools()
     assert "swath" in bench_cli.registered_tools()
     assert "swath-java" not in bench_cli.registered_tools()
 
@@ -1673,3 +1675,19 @@ def test_the_frozen_release_tag_and_the_java_replay_refusal_name_one_tag() -> No
 
     assert bench.frozen_releases()[FROZEN_RELEASE].tag == gcp_batch.JAVA_REPLAY_RELEASE_TAG
     assert FROZEN_TAG == gcp_batch.JAVA_REPLAY_RELEASE_TAG
+
+
+@pytest.mark.parametrize("bucket", ["public.rules", "public.terms", "spot-rates"])
+def test_the_inventory_lists_a_plan_named_like_a_companion_file(
+    tmp_path: Path, bucket: str
+) -> None:
+    """A rules, terms or rates file beside plans is not a plan; a plan with such a name is one."""
+    stage = tmp_path / "benchmark/plans/stage"
+    stage.mkdir(parents=True)
+    plan = (ROOT / REPEATABILITY).read_text().replace("noaa-nws-rtofs-pds", bucket)
+    (stage / f"{bucket}.yaml").write_text(plan)
+    (stage / "other.rules.yaml").write_text("plan_sha256: abc\n")
+    (stage / "screen.terms.yaml").write_text("ceiling_usd: '25'\n")
+    listed, skipped = bench.late_registration_inventory(LATE_TOOL, root=tmp_path)
+    assert [path for path, _ in listed] == [f"benchmark/plans/stage/{bucket}.yaml"]
+    assert skipped == ()

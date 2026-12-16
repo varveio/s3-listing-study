@@ -25,6 +25,18 @@ RUN /usr/bin/python3 -m zipfile -e /tmp/aws.zip /tmp/aws \
     && chmod 0755 /tmp/aws/aws/install /tmp/aws/aws/dist/aws /tmp/aws/aws/dist/aws_completer \
     && /tmp/aws/aws/install --install-dir /opt/aws-cli --bin-dir /usr/local/bin
 
+FROM runtime_base AS daft_install
+ADD --checksum=sha256:c4e47f5c2bd4d24183c79bee2d8ce340bed0478c6095cd493325d476c02cb01c \
+    https://files.pythonhosted.org/packages/51/b3/b569a3806e64b23d1377adabb7520f0ee91f74cced28f3f244a29eac2cf9/daft-0.7.26-cp310-abi3-manylinux_2_24_x86_64.whl \
+    /tmp/daft/daft-0.7.26-cp310-abi3-manylinux_2_24_x86_64.whl
+COPY tools/daft/build/requirements.txt /tmp/daft-requirements.txt
+COPY tools/daft/build/daft_list.py /opt/daft/daft_list.py
+RUN /usr/bin/python3 -m venv /opt/daft-venv \
+    && /opt/daft-venv/bin/python -m pip install --no-cache-dir \
+      --require-hashes --no-deps -r /tmp/daft-requirements.txt \
+    && /opt/daft-venv/bin/python -I -c \
+      'import importlib.metadata as m; assert m.version("daft") == "0.7.26", m.version("daft")'
+
 # dl.min.io answers 410 Gone for this release (2026-12-16); the GitHub release
 # asset is the same file, verified by the same checksum. See tools/minio-mc.
 FROM runtime_base AS minio_mc_install
@@ -143,6 +155,8 @@ RUN /usr/bin/python3 -m venv /opt/datachain-venv \
 # Only subject runtime binaries and closures cross into the final toolbox.
 FROM runtime_base AS toolbox
 COPY --from=aws_cli_install /opt/aws-cli/ /opt/aws-cli/
+COPY --from=daft_install /opt/daft-venv/ /opt/daft-venv/
+COPY --from=daft_install /opt/daft/ /opt/daft/
 COPY --from=minio_mc_install /usr/bin/mc /usr/bin/mc
 COPY --from=obstore_install /opt/obstore-venv/ /opt/obstore-venv/
 COPY --from=obstore_install /opt/obstore/ /opt/obstore/

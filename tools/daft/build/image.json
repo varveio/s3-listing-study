@@ -1,0 +1,15 @@
+{
+  "tool": "daft",
+  "tool_version": "0.7.26",
+  "tool_build_sha256": "8c9a97e0b8d138d4bf2eb33a73d407a5e3ed386d2159625269a3010438902caf",
+  "tool_artifact": {"kind":"release-archive","locator":"https://files.pythonhosted.org/packages/51/b3/b569a3806e64b23d1377adabb7520f0ee91f74cced28f3f244a29eac2cf9/daft-0.7.26-cp310-abi3-manylinux_2_24_x86_64.whl","sha256":"c4e47f5c2bd4d24183c79bee2d8ce340bed0478c6095cd493325d476c02cb01c"},
+  "subject_workdir": "/opt/daft",
+  "executable": [
+    "/opt/daft-venv/bin/python",
+    "-I",
+    "/opt/daft/daft_list.py"
+  ],
+  "command": "adapter/command.py",
+  "normalizer": "adapter/normalize.py",
+  "adapter_bundle_sha256": "bffbd4afc38c562a68492aa4186719cd18744c4d41545e9d33d61ed7455e2b6a"
+}

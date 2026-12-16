@@ -56,6 +56,7 @@ dominant directory, because pagination inside a directory is still serial.
 | [`rclone`](rclone/) | A per-directory walk that fans directories across `--checkers` workers, or a flat single-sweep chain | Completed 143M in 667.0 s at c64, nine rows short of the fixture count. The walk was killed at the 8 GiB limit on the flat 13.9M fixture and completed at 16 GiB with 7.7 GiB resident; its flat single-sweep mode did the same cell in 72 MiB. |
 | [`s7cmd`](s7cmd/) | Parallel prefix discovery, then sequential pagination per leaf (the s3ls-rs engine) | Count matched at 13.5M in 601.0 s. Returned no count at 66.4M and reached the 7,200 s cap on the skewed 143M fixture; on the flat fixture it drained the whole bucket serially in 1,289.5 s. |
 | [`s4cmd`](s4cmd/) | Client-side `delimiter=/` recursion over the legacy v1 API | No attempt: the replay server serves `ListObjectsV2` only, and s4cmd needs credentials on live S3. |
+| [`Daft`](daft/) (v0.7.26) | `daft.from_glob_path`: a per-directory `delimiter=/` walk, each directory in its own task, that falls back to one flat serial chain for a subtree with too many sub-directories; key and size only, marker objects filtered | No rows: not in the study when the release ran. Groundwork only: a source reading of the v0.7.26 tag and local observations of the released wheel against an emulator and the Go replay server. |
 
 ### Speculative range splitting
 
@@ -87,7 +88,6 @@ Source-only research entries, not runnable capsules, with no study run records o
 
 | candidate | pinned source | what it is | entry |
 | --- | --- | --- | --- |
-| Daft | v0.7.26 (`aad22b9`), latest stable on 2026-12-16 | `daft.from_glob_path` metadata DataFrame: a per-directory delimiter walk that falls back to one flat serial chain on wide directories; key and size only, marker objects filtered | [daft/](daft/) |
 | disky | `Open-Athena/disky` branch `cloud` @ `1e0b516a5` (no release) | `disk-tree bulk-list -a`: adaptive range splitting with a `HeadObject` on each non-empty range start; Parquet output | [`disky/`](disky/) |
 
 ### Not run, kept for context

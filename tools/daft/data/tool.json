@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../schemas/tool.schema.json",
+  "schema_version": 1,
+  "slug": "daft",
+  "display_name": "Daft",
+  "entry_type": "runnable_lister",
+  "upstream": { "repository": "https://github.com/Eventual-Inc/Daft" },
+  "language": "Rust and Python",
+  "license": "Apache-2.0",
+  "tested": {
+    "variant": "upstream",
+    "repository": "https://github.com/Eventual-Inc/Daft",
+    "version": {
+      "value": "0.7.26",
+      "provenance": { "kind": "observation", "reference": "../receipts/observations-v0.7.26/build/summary.json" }
+    },
+    "revision": {
+      "value": "aad22b926e340b09449b4bcc61d95d9964473d31",
+      "provenance": { "kind": "observation", "reference": "../receipts/observations-v0.7.26/build/observation.md" }
+    }
+  },
+  "study": {
+    "groundwork_status": "in-progress",
+    "smoke_execution_status": "not-run",
+    "verification_status": "not-attempted",
+    "auth_status": "anonymous",
+    "benchmark_eligibility": "undecided"
+  },
+  "evidence_roots": ["../receipts/observations-v0.7.26"]
+}

@@ -1,0 +1,12 @@
+# The 2026-12 functional replay screen's terms, as `campaign.py rules draw`
+# and `rules reserve` read them. They are docs/methodology.md's: the draw seed
+# of the 2026-12-16 screening change, and the ceilings and allowance as the
+# "Screening addenda and ceiling — 2026-12-16" change sets them. A change here
+# needs a dated methodology change first; benchmark/tests/test_rules.py checks
+# the two agree.
+terms_version: 1
+name: screen-2026-12
+draw_seed: 20261216            # random.Random(20261216).choice
+ceiling_usd: 25
+ceiling_attempts: 100
+provisioning_allowance_s: 600  # the reserve's ten-minute allowance

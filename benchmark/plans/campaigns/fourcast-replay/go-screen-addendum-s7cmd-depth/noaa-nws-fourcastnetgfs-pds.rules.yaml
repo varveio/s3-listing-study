@@ -1,0 +1,6 @@
+# What `campaign.py rules` reads for the FourCast addendum plan beside it,
+# transcribing its header: the rung's fixture and staged count.
+rules_version: 1
+plan: noaa-nws-fourcastnetgfs-pds.yaml
+plan_sha256: be9f8e4ace9f765ee4d37c23f563015e0750dfc90ee43ec7b8effa12a8af090d
+staged_count: {rows: 4081170, source: manifest, exclusions: []}

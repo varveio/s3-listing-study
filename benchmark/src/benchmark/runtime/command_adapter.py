@@ -2,7 +2,7 @@
 
 The Python contract in ``benchmark/docs/capsule-contract.md``: what a capsule's
 ``adapter/command.py`` declares, and what the loader refuses. A capsule imports
-its declaration vocabulary from here, so the harness side and the eleven capsule
+its declaration vocabulary from here, so the harness side and the capsule
 sides cannot drift apart into two spellings of the same fact.
 """
 
@@ -31,7 +31,7 @@ HEAP_PERCENT = 75
 """The share of the visible memory ceiling a managed runtime may take as heap.
 
 A methodology decision under the comparable-setup-effort rule, so it is stated
-once here rather than in eleven capsules that would each drift to their own
+once here rather than in every capsule, each drifting to its own
 number. The *translation* — which variable, which syntax — stays the capsule's:
 s3p renders it into a V8 flag (the retired Java Swath capsule rendered
 ``-XX:MaxRAMPercentage``), and the other ten have no heap to size. A capsule

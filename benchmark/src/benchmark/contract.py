@@ -55,6 +55,7 @@ TOOL_IMAGE_FIELDS = frozenset(
 TOOLBOX_TOOLS = frozenset(
     {
         "aws-cli",
+        "daft",
         "datachain",
         "minio-mc",
         "obstore",

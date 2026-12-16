@@ -15,6 +15,10 @@ benchmark README, then work from
 [`../../benchmark/docs/running.md`](../../benchmark/docs/running.md) — the
 campaign runbook, whose per-step markers distinguish the committed bounded
 replay canary from the still-unverified recovery, verification, real-S3, and
-staged-fixture paths. [`artifact-availability.md`](artifact-availability.md) records
+staged-fixture paths. A screening campaign is run rung by rung from
+[`campaign-runbook.md`](campaign-runbook.md): the loop as the 2026-12 campaign
+ran it, with the rule calculators (`campaign.py rules`) and what the operator
+assembles from them, what is asked of the owner, and what stays a judgement.
+[`artifact-availability.md`](artifact-availability.md) records
 which historical capsule artifacts remain retrievable; those old receipts are
 evidence and are never rewritten to match the current harness.

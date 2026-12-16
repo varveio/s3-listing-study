@@ -30,6 +30,7 @@ group did it. Do not promote a step because a neighbouring step worked.
 | `verify` | no — replay is deliberately outside its content-comparison path |
 | `report` | **yes** — same canary, including bound replay evidence and row counts |
 | receipt export | **yes** — same canary |
+| `rules` | not a provider step; run over the 2026-12 campaign's ledger after its first rung, with provider records |
 
 ## Before you submit
 
@@ -555,6 +556,75 @@ digests, both exit codes, timing/RSS/row counts, replay evidence summary, and an
 existing verification record. It copies no listing product and makes no claim:
 the output is a factual draft for review and commit, with `diagnostic`, `canary`,
 `preparation`, and `measurement` labels left intact.
+
+## Screening-rule calculators
+
+Not a provider step: each reads what it is given and creates nothing. Run over
+the 2026-12 campaign's ledger after its first rung, with every job's provider
+record, they reproduced the classes, projections and reserves the operator had
+computed by hand for that rung.
+
+`campaign.py rules` applies the arithmetic and the per-attempt classification
+of the functional screen's rules ([`docs/methodology.md`](../../docs/methodology.md),
+the 2026-12-16 screening change, its addenda change and its clarification for
+mechanical application). Each subcommand takes explicit inputs, prints one JSON
+document with those inputs echoed beside the result, and says `undetermined`,
+with the reason, where evidence is missing. None reads a campaign's history to
+decide anything: which cells are owed a replacement, which configurations
+enter the next rung, what is selected and what has been spent are assembled by
+the operator and checked when the next plan is reviewed
+([`campaign-runbook.md`](../../docs/operating/campaign-runbook.md)).
+
+```sh
+uv run python benchmark/src/benchmark/campaign.py --state campaign.db rules classify \
+  --plan PLAN --group GROUP --batch-jobs jobs.json --fixture-manifest manifest.json
+uv run python benchmark/src/benchmark/campaign.py --state campaign.db rules project-memory \
+  --plan PLAN --attempt ATTEMPT_ID --target nara=13540310
+uv run python benchmark/src/benchmark/campaign.py --state campaign.db rules project-serial \
+  --plan PLAN --attempt ATTEMPT_ID --target nara=13540310@86
+uv run python benchmark/src/benchmark/campaign.py rules draw \
+  --terms benchmark/plans/campaigns/screen-2026-12.terms.yaml CASE_ID CASE_ID
+uv run python benchmark/src/benchmark/campaign.py rules reserve \
+  --terms benchmark/plans/campaigns/screen-2026-12.terms.yaml \
+  --render dryrun.txt --spent-jobs jobs.json --attempts-used 21
+```
+
+- **`classify`** gives each attempt (`--attempt`, repeatable, or every attempt of
+  one `--group`) its rule-1 class: `pass`, `tool-result`,
+  `unresolved-infrastructure` with its kind (`spot-preemption`,
+  `instrument-refusal`, `timeout-under-instrument-pressure`), or `inconclusive`
+  with the report's evidence state, and the facts it rests on: both exits, the
+  count against the staged count less any declared exclusion, the evidence and
+  replay states, the grade, the timeout, the provider's state and the recorded
+  provisioning model. It refuses an attempt that is not a case of the plan by
+  its full identity. It does not say whether a replacement is owed.
+- **`project-memory`** is rule 2 for one attempt of a mode the plan's rules
+  file declares accumulating: `max_rss_kb × N_next / N_current` against the
+  ceiling in KiB, for each `--target NAME=N`, with its band and the comparison
+  made on exact rationals.
+- **`project-serial`** is rule 3 for one attempt of a declared serial mode: the
+  consistency checks, `h`, and the projected wall for each
+  `--target NAME=N@DEADLINE_MS`, as report-prose inputs with the attempt id and
+  assumptions. A projection is never a row. A mode also declared accumulating
+  is withheld from the first size rule 2 refuses up.
+- **`draw`** sorts the case ids it is given and applies
+  `random.Random(seed).choice` with the terms file's seed.
+- **`reserve`** adds spend to date (`--spent-usd`, or `--spent-jobs` to price
+  settled provider records exactly, creation to terminal transition), each
+  `--outstanding MACHINE=MAX_RUN_SECONDS` and each proposed job (a whole
+  Spot-only `--render`, or `--propose MACHINE=MAX_RUN_SECONDS` for a retry,
+  which renders no dry run), each reserved its `maxRunDuration` and the
+  allowance at the Spot rate, and compares the sum and `--attempts-used` plus
+  the proposal with both ceilings in exact arithmetic. Rates come from
+  [`../plans/spot-rates.yaml`](../plans/spot-rates.yaml), which are estimates.
+
+Evidence is read from each attempt's recorded prefix, where an absent marker is
+`MISSING_EVIDENCE`; with `--evidence-dir` only that mirror is read, and an
+attempt absent from it is `NOT_READ`. A Spot preemption is visible only in the
+provider's job record (`--batch-jobs`). A plan is loaded with its rules file
+(`<bucket>.rules.yaml`, [plan guide](../plans/README.md#a-screens-declarations-sit-beside-its-plan))
+and without today's roster check, so a plan that ran before a tool was
+registered still loads.
 
 ## Prune
 

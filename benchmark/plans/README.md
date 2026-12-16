@@ -29,8 +29,10 @@ a rung after it has run goes in an addendum plan in its own stage directory
 beside the rung's plan (`go-screen-addendum-<what>/`), so the plan that has
 data keeps its bytes and its case ids; the first is
 [`fourcast-replay/go-screen-addendum-s7cmd-depth/`](campaigns/fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml),
-and a tool registered after a rung ran enters it the same way, as DataChain does
-in [`fourcast-replay/go-screen-addendum-datachain/`](campaigns/fourcast-replay/go-screen-addendum-datachain/noaa-nws-fourcastnetgfs-pds.yaml).
+and a tool registered after a rung was written enters the same way, as Daft does in
+[`fourcast-replay/go-screen-addendum-daft/`](campaigns/fourcast-replay/go-screen-addendum-daft/noaa-nws-fourcastnetgfs-pds.yaml)
+and DataChain in
+[`fourcast-replay/go-screen-addendum-datachain/`](campaigns/fourcast-replay/go-screen-addendum-datachain/noaa-nws-fourcastnetgfs-pds.yaml).
 Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.
@@ -64,6 +66,33 @@ fresh Batch VM with one task. The plan schema retains `reps` as an explicit
 schedule field, but published campaigns do not raise it without a dated
 methodology change. There are no cold/warm arms.
 
+## A screen's declarations sit beside its plan
+
+The screening rules ([`docs/methodology.md`](../../docs/methodology.md), the
+2026-12-16 screening and addenda changes) leave a rung's plan to name, before
+it runs, its staged count and any per-mode exclusion, which modes accumulate
+their listing, and which are single continuation chains. A plan states them in
+its header for a reader, and in `<bucket>.rules.yaml` beside it for the
+[rule calculators](../docs/running.md#screening-rule-calculators): the staged
+count (the manifest's total for a SeekParquet fixture, which the calculators
+re-read; the audited count otherwise) with its exclusions, the accumulating
+modes, and the serial modes with the claims they cite. Nothing else is in it.
+
+A rules file is not a plan and nothing loads it as one; no plan carries a key
+for it, so writing it moves no case identity. Its `plan_sha256` binds it to the
+plan bytes it was written against, and the calculators refuse it once the plan
+changes, until the two are reviewed together again. The FourCast rung's file
+was written after that rung ran, as a transcription of the header committed
+before it; every later one is written and reviewed with its plan, before its
+data.
+
+The campaign's own terms (the draw seed, the two ceilings and the provisioning
+allowance) are in
+[`campaigns/screen-2026-12.terms.yaml`](campaigns/screen-2026-12.terms.yaml),
+which a test checks against the methodology's dated ceiling change.
+[`spot-rates.yaml`](spot-rates.yaml) holds the hourly Spot rates the reserve
+calculator prices with: dated estimates, overridden per run with `--spot-rate`.
+
 ## Most tools just run
 
 A tool that runs once, at its usual mode, on the plan's own allocation says
@@ -96,7 +125,7 @@ A **row** — one entry in a tool's `cases` — states what one case *is*: `mode
 
 A **layer** — `defaults`, or a tool's own body — states what every case under it
 *inherits*: `signed` and the allocation again, plus the schedule (`reps`,
-`timeout_s`). Never `mode`: thirteen registered tools have thirteen mode vocabularies, so
+`timeout_s`). Never `mode`: each registered tool has its own mode vocabulary, so
 nothing above a row has a mode to state. A tool body is therefore `defaults`
 plus `cases`.
 
@@ -375,7 +404,7 @@ refused duplicate.
 ### Signing is the capsule's fact, not the plan's preference
 
 Whether a request is signed says nothing about whether the bucket is private —
-every target here is public. It is a fact about the subject: four of the thirteen
+every target here is public. It is a fact about the subject: four of the
 registered tools have no unsigned request path, and one (minio-mc) resolves credentials
 from a static alias and cannot carry a per-request one. So each capsule declares
 what it can issue, and the plan does not get to overrule it:
@@ -513,7 +542,7 @@ How much of that a managed runtime may use as heap is set once, in
 [`tools.yaml`](tools.yaml) beside the policies it configures — **not** in a
 plan. Only s3p's V8 is told today (the retired Java Swath's JVM was the other);
 the Go, Rust and Python tools have no such ceiling, so a per-bucket setting
-would be a knob twelve cases in thirteen ignore and every plan restates. It matters at all because both runtimes default
+would be a knob most cases ignore and every plan restates. It matters at all because both runtimes default
 to a *fraction* of the memory they can see, so leaving them alone would make the
 runtime own heuristic the independent variable rather than the memory the case
 asked for.
@@ -603,12 +632,13 @@ gs://<results-bucket>/<suite>/<target-bucket>/<tool>.<hash>.s<attempt>/
   native/listing.txt   -- the product, named for what is in it
 ```
 
-**The product is a file the mode declares, and stdout is a log.** Ten of the
-thirteen registered subjects only print, so the worker lands fd 1 in the declared
+**The product is a file the mode declares, and stdout is a log.** Most of the
+registered subjects only print, so the worker lands fd 1 in the declared
 file and there is no separate stdout capture at all — those bytes *are* the
-product. The three with an output of their own (`s3-fast-list`, `swath` in its
-file and dataset modes, and `datachain`'s catalog in `read-storage-snapshot`;
-`swath list-tsv` and `datachain list-storage-tsv` print) are pointed at the
+product. Those with an output of their own (`s3-fast-list`, daft's launcher,
+`swath` in its file and dataset modes, and `datachain`'s catalog in
+`read-storage-snapshot`; `swath list-tsv` and `datachain list-storage-tsv`
+print) are pointed at the
 same path by their capsule, and their stdout uploads beside it as the log it is. `result.json` records which channel applied, so no reader infers it
 from which files happen to be there —
 [`../docs/model.md`](../docs/model.md) § *What an attempt publishes* has the

@@ -2,7 +2,7 @@
 # transcribing its header: the rung's fixture and staged count.
 rules_version: 1
 plan: noaa-nws-fourcastnetgfs-pds.yaml
-plan_sha256: 50ac46fd29ee84d1b72f5d1641bc2c4bbf271d2a065b2000b88e4be2163382c6
+plan_sha256: dcf529869174390c318919d4e28d703bb2972c7da7f9b00617d9407b45098faf
 
 # Rule 1: the manifest's row total (re-read from the manifest). DataChain drops
 # keys ending or starting in "/" (claim drops-slash-keys); the fixture holds

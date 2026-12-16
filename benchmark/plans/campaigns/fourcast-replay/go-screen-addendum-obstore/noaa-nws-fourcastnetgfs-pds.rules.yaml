@@ -1,0 +1,11 @@
+# What `campaign.py rules` reads for the FourCast addendum plan beside it,
+# transcribing its header: the rung's fixture and staged count, and the one
+# serial mode it runs.
+rules_version: 1
+plan: noaa-nws-fourcastnetgfs-pds.yaml
+plan_sha256: 4612a84a30de5c39afa9b184b6e4535b9b08bb5dcf3ba682e04e201de7c96526
+staged_count: {rows: 4081170, source: manifest, exclusions: []}
+
+# Rule 3: a single continuation chain, citing tools/obstore/data/claims.json.
+serial:
+  - {tool: obstore, mode: stream-jsonl, claims: [list-is-one-serial-chain]}
