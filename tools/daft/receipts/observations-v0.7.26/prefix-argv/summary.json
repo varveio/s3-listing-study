@@ -1,0 +1,841 @@
+{
+  "image": "s3study-daft-0.7.26-install:local",
+  "bucket": "stub-bucket",
+  "p00": {
+    "argv": [
+      "/opt/daft-venv/bin/python",
+      "-I",
+      "/opt/daft/daft_list.py",
+      "--bucket=stub-bucket",
+      "--region=us-east-1",
+      "--prefix=",
+      "--output=/sink/listing.jsonl",
+      "--max-connections",
+      "8",
+      "--endpoint-url=http://127.0.0.1:42279"
+    ],
+    "env": {
+      "DO_NOT_TRACK": "1",
+      "SCARF_NO_ANALYTICS": "true",
+      "DAFT_ANALYTICS_ENABLED": "0",
+      "DAFT_RUNNER": "native",
+      "DAFT_PROGRESS_BAR": "0"
+    },
+    "credentials_passed": [],
+    "inherited_env": {},
+    "exit_code": 0,
+    "timed_out": false,
+    "timeout_s": 60,
+    "container_wall_s": 0.721,
+    "product_present": true,
+    "product_lines": 0,
+    "home_files": [],
+    "tmp_files": [],
+    "stderr_daft_list": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.122, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 0, \"seconds\": 0.144}"
+    ],
+    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prefix": "",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/stub-bucket/",
+        "query": {
+          "list-type": [
+            "2"
+          ],
+          "delimiter": [
+            "/"
+          ],
+          "max-keys": [
+            "1000"
+          ],
+          "prefix": [
+            ""
+          ]
+        }
+      }
+    ],
+    "first_listing_prefix": "",
+    "first_listing_delimiter": "/",
+    "prefix_reached_the_wire_unchanged": true
+  },
+  "p01": {
+    "argv": [
+      "/opt/daft-venv/bin/python",
+      "-I",
+      "/opt/daft/daft_list.py",
+      "--bucket=stub-bucket",
+      "--region=us-east-1",
+      "--prefix=--/",
+      "--output=/sink/listing.jsonl",
+      "--max-connections",
+      "8",
+      "--endpoint-url=http://127.0.0.1:42279"
+    ],
+    "env": {
+      "DO_NOT_TRACK": "1",
+      "SCARF_NO_ANALYTICS": "true",
+      "DAFT_ANALYTICS_ENABLED": "0",
+      "DAFT_RUNNER": "native",
+      "DAFT_PROGRESS_BAR": "0"
+    },
+    "credentials_passed": [],
+    "inherited_env": {},
+    "exit_code": 4,
+    "timed_out": false,
+    "timeout_s": 60,
+    "container_wall_s": 0.62,
+    "product_present": true,
+    "product_lines": 0,
+    "home_files": [],
+    "tmp_files": [],
+    "stderr_daft_list": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.121, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/--/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.143}",
+      "daft_list: Daft reported 1 listing(s) not found (first: 's3://stub-bucket/--'); the listing is not a complete result"
+    ],
+    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prefix": "--/",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/stub-bucket/",
+        "query": {
+          "list-type": [
+            "2"
+          ],
+          "delimiter": [
+            "/"
+          ],
+          "max-keys": [
+            "1000"
+          ],
+          "prefix": [
+            "--/"
+          ]
+        }
+      },
+      {
+        "method": "HEAD",
+        "path": "/stub-bucket/--",
+        "query": {}
+      }
+    ],
+    "first_listing_prefix": "--/",
+    "first_listing_delimiter": "/",
+    "prefix_reached_the_wire_unchanged": true
+  },
+  "p02": {
+    "prefix": "--",
+    "refused_by_adapter": "daft: could not compile command: daft lists a prefix as the glob '<prefix>**', which is recursive only for an empty prefix or one ending in '/': '--'"
+  },
+  "p03": {
+    "argv": [
+      "/opt/daft-venv/bin/python",
+      "-I",
+      "/opt/daft/daft_list.py",
+      "--bucket=stub-bucket",
+      "--region=us-east-1",
+      "--prefix=-/",
+      "--output=/sink/listing.jsonl",
+      "--max-connections",
+      "8",
+      "--endpoint-url=http://127.0.0.1:42279"
+    ],
+    "env": {
+      "DO_NOT_TRACK": "1",
+      "SCARF_NO_ANALYTICS": "true",
+      "DAFT_ANALYTICS_ENABLED": "0",
+      "DAFT_RUNNER": "native",
+      "DAFT_PROGRESS_BAR": "0"
+    },
+    "credentials_passed": [],
+    "inherited_env": {},
+    "exit_code": 4,
+    "timed_out": false,
+    "timeout_s": 60,
+    "container_wall_s": 0.574,
+    "product_present": true,
+    "product_lines": 0,
+    "home_files": [],
+    "tmp_files": [],
+    "stderr_daft_list": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.123, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/-/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.145}",
+      "daft_list: Daft reported 1 listing(s) not found (first: 's3://stub-bucket/-'); the listing is not a complete result"
+    ],
+    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prefix": "-/",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/stub-bucket/",
+        "query": {
+          "list-type": [
+            "2"
+          ],
+          "delimiter": [
+            "/"
+          ],
+          "max-keys": [
+            "1000"
+          ],
+          "prefix": [
+            "-/"
+          ]
+        }
+      },
+      {
+        "method": "HEAD",
+        "path": "/stub-bucket/-",
+        "query": {}
+      }
+    ],
+    "first_listing_prefix": "-/",
+    "first_listing_delimiter": "/",
+    "prefix_reached_the_wire_unchanged": true
+  },
+  "p04": {
+    "argv": [
+      "/opt/daft-venv/bin/python",
+      "-I",
+      "/opt/daft/daft_list.py",
+      "--bucket=stub-bucket",
+      "--region=us-east-1",
+      "--prefix=-a/",
+      "--output=/sink/listing.jsonl",
+      "--max-connections",
+      "8",
+      "--endpoint-url=http://127.0.0.1:42279"
+    ],
+    "env": {
+      "DO_NOT_TRACK": "1",
+      "SCARF_NO_ANALYTICS": "true",
+      "DAFT_ANALYTICS_ENABLED": "0",
+      "DAFT_RUNNER": "native",
+      "DAFT_PROGRESS_BAR": "0"
+    },
+    "credentials_passed": [],
+    "inherited_env": {},
+    "exit_code": 4,
+    "timed_out": false,
+    "timeout_s": 60,
+    "container_wall_s": 0.622,
+    "product_present": true,
+    "product_lines": 0,
+    "home_files": [],
+    "tmp_files": [],
+    "stderr_daft_list": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.124, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/-a/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.145}",
+      "daft_list: Daft reported 1 listing(s) not found (first: 's3://stub-bucket/-a'); the listing is not a complete result"
+    ],
+    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prefix": "-a/",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/stub-bucket/",
+        "query": {
+          "list-type": [
+            "2"
+          ],
+          "delimiter": [
+            "/"
+          ],
+          "max-keys": [
+            "1000"
+          ],
+          "prefix": [
+            "-a/"
+          ]
+        }
+      },
+      {
+        "method": "HEAD",
+        "path": "/stub-bucket/-a",
+        "query": {}
+      }
+    ],
+    "first_listing_prefix": "-a/",
+    "first_listing_delimiter": "/",
+    "prefix_reached_the_wire_unchanged": true
+  },
+  "p05": {
+    "argv": [
+      "/opt/daft-venv/bin/python",
+      "-I",
+      "/opt/daft/daft_list.py",
+      "--bucket=stub-bucket",
+      "--region=us-east-1",
+      "--prefix=--help/",
+      "--output=/sink/listing.jsonl",
+      "--max-connections",
+      "8",
+      "--endpoint-url=http://127.0.0.1:42279"
+    ],
+    "env": {
+      "DO_NOT_TRACK": "1",
+      "SCARF_NO_ANALYTICS": "true",
+      "DAFT_ANALYTICS_ENABLED": "0",
+      "DAFT_RUNNER": "native",
+      "DAFT_PROGRESS_BAR": "0"
+    },
+    "credentials_passed": [],
+    "inherited_env": {},
+    "exit_code": 4,
+    "timed_out": false,
+    "timeout_s": 60,
+    "container_wall_s": 0.572,
+    "product_present": true,
+    "product_lines": 0,
+    "home_files": [],
+    "tmp_files": [],
+    "stderr_daft_list": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.127, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/--help/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.147}",
+      "daft_list: Daft reported 1 listing(s) not found (first: 's3://stub-bucket/--help'); the listing is not a complete result"
+    ],
+    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prefix": "--help/",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/stub-bucket/",
+        "query": {
+          "list-type": [
+            "2"
+          ],
+          "delimiter": [
+            "/"
+          ],
+          "max-keys": [
+            "1000"
+          ],
+          "prefix": [
+            "--help/"
+          ]
+        }
+      },
+      {
+        "method": "HEAD",
+        "path": "/stub-bucket/--help",
+        "query": {}
+      }
+    ],
+    "first_listing_prefix": "--help/",
+    "first_listing_delimiter": "/",
+    "prefix_reached_the_wire_unchanged": true
+  },
+  "p06": {
+    "argv": [
+      "/opt/daft-venv/bin/python",
+      "-I",
+      "/opt/daft/daft_list.py",
+      "--bucket=stub-bucket",
+      "--region=us-east-1",
+      "--prefix=--prefix=x/",
+      "--output=/sink/listing.jsonl",
+      "--max-connections",
+      "8",
+      "--endpoint-url=http://127.0.0.1:42279"
+    ],
+    "env": {
+      "DO_NOT_TRACK": "1",
+      "SCARF_NO_ANALYTICS": "true",
+      "DAFT_ANALYTICS_ENABLED": "0",
+      "DAFT_RUNNER": "native",
+      "DAFT_PROGRESS_BAR": "0"
+    },
+    "credentials_passed": [],
+    "inherited_env": {},
+    "exit_code": 4,
+    "timed_out": false,
+    "timeout_s": 60,
+    "container_wall_s": 0.565,
+    "product_present": true,
+    "product_lines": 0,
+    "home_files": [],
+    "tmp_files": [],
+    "stderr_daft_list": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.124, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/--prefix=x/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.144}",
+      "daft_list: Daft reported 1 listing(s) not found (first: 's3://stub-bucket/--prefix=x'); the listing is not a complete result"
+    ],
+    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prefix": "--prefix=x/",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/stub-bucket/",
+        "query": {
+          "list-type": [
+            "2"
+          ],
+          "delimiter": [
+            "/"
+          ],
+          "max-keys": [
+            "1000"
+          ],
+          "prefix": [
+            "--prefix=x/"
+          ]
+        }
+      },
+      {
+        "method": "HEAD",
+        "path": "/stub-bucket/--prefix%3Dx",
+        "query": {}
+      }
+    ],
+    "first_listing_prefix": "--prefix=x/",
+    "first_listing_delimiter": "/",
+    "prefix_reached_the_wire_unchanged": true
+  },
+  "p07": {
+    "argv": [
+      "/opt/daft-venv/bin/python",
+      "-I",
+      "/opt/daft/daft_list.py",
+      "--bucket=stub-bucket",
+      "--region=us-east-1",
+      "--prefix==/",
+      "--output=/sink/listing.jsonl",
+      "--max-connections",
+      "8",
+      "--endpoint-url=http://127.0.0.1:42279"
+    ],
+    "env": {
+      "DO_NOT_TRACK": "1",
+      "SCARF_NO_ANALYTICS": "true",
+      "DAFT_ANALYTICS_ENABLED": "0",
+      "DAFT_RUNNER": "native",
+      "DAFT_PROGRESS_BAR": "0"
+    },
+    "credentials_passed": [],
+    "inherited_env": {},
+    "exit_code": 4,
+    "timed_out": false,
+    "timeout_s": 60,
+    "container_wall_s": 0.638,
+    "product_present": true,
+    "product_lines": 0,
+    "home_files": [],
+    "tmp_files": [],
+    "stderr_daft_list": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.122, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/=/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.166}",
+      "daft_list: Daft reported 1 listing(s) not found (first: 's3://stub-bucket/='); the listing is not a complete result"
+    ],
+    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prefix": "=/",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/stub-bucket/",
+        "query": {
+          "list-type": [
+            "2"
+          ],
+          "delimiter": [
+            "/"
+          ],
+          "max-keys": [
+            "1000"
+          ],
+          "prefix": [
+            "=/"
+          ]
+        }
+      },
+      {
+        "method": "HEAD",
+        "path": "/stub-bucket/%3D",
+        "query": {}
+      }
+    ],
+    "first_listing_prefix": "=/",
+    "first_listing_delimiter": "/",
+    "prefix_reached_the_wire_unchanged": true
+  },
+  "p08": {
+    "argv": [
+      "/opt/daft-venv/bin/python",
+      "-I",
+      "/opt/daft/daft_list.py",
+      "--bucket=stub-bucket",
+      "--region=us-east-1",
+      "--prefix=-1/",
+      "--output=/sink/listing.jsonl",
+      "--max-connections",
+      "8",
+      "--endpoint-url=http://127.0.0.1:42279"
+    ],
+    "env": {
+      "DO_NOT_TRACK": "1",
+      "SCARF_NO_ANALYTICS": "true",
+      "DAFT_ANALYTICS_ENABLED": "0",
+      "DAFT_RUNNER": "native",
+      "DAFT_PROGRESS_BAR": "0"
+    },
+    "credentials_passed": [],
+    "inherited_env": {},
+    "exit_code": 4,
+    "timed_out": false,
+    "timeout_s": 60,
+    "container_wall_s": 0.57,
+    "product_present": true,
+    "product_lines": 0,
+    "home_files": [],
+    "tmp_files": [],
+    "stderr_daft_list": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.12, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/-1/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.145}",
+      "daft_list: Daft reported 1 listing(s) not found (first: 's3://stub-bucket/-1'); the listing is not a complete result"
+    ],
+    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prefix": "-1/",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/stub-bucket/",
+        "query": {
+          "list-type": [
+            "2"
+          ],
+          "delimiter": [
+            "/"
+          ],
+          "max-keys": [
+            "1000"
+          ],
+          "prefix": [
+            "-1/"
+          ]
+        }
+      },
+      {
+        "method": "HEAD",
+        "path": "/stub-bucket/-1",
+        "query": {}
+      }
+    ],
+    "first_listing_prefix": "-1/",
+    "first_listing_delimiter": "/",
+    "prefix_reached_the_wire_unchanged": true
+  },
+  "p09": {
+    "argv": [
+      "/opt/daft-venv/bin/python",
+      "-I",
+      "/opt/daft/daft_list.py",
+      "--bucket=stub-bucket",
+      "--region=us-east-1",
+      "--prefix=--output=/x/",
+      "--output=/sink/listing.jsonl",
+      "--max-connections",
+      "8",
+      "--endpoint-url=http://127.0.0.1:42279"
+    ],
+    "env": {
+      "DO_NOT_TRACK": "1",
+      "SCARF_NO_ANALYTICS": "true",
+      "DAFT_ANALYTICS_ENABLED": "0",
+      "DAFT_RUNNER": "native",
+      "DAFT_PROGRESS_BAR": "0"
+    },
+    "credentials_passed": [],
+    "inherited_env": {},
+    "exit_code": 4,
+    "timed_out": false,
+    "timeout_s": 60,
+    "container_wall_s": 0.622,
+    "product_present": true,
+    "product_lines": 0,
+    "home_files": [],
+    "tmp_files": [],
+    "stderr_daft_list": [
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.129, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/--output=/x/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.161}",
+      "daft_list: Daft reported 1 listing(s) not found (first: 's3://stub-bucket/--output=/x'); the listing is not a complete result"
+    ],
+    "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prefix": "--output=/x/",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/stub-bucket/",
+        "query": {
+          "list-type": [
+            "2"
+          ],
+          "delimiter": [
+            "/"
+          ],
+          "max-keys": [
+            "1000"
+          ],
+          "prefix": [
+            "--output=/x/"
+          ]
+        }
+      },
+      {
+        "method": "HEAD",
+        "path": "/stub-bucket/--output%3D/x",
+        "query": {}
+      }
+    ],
+    "first_listing_prefix": "--output=/x/",
+    "first_listing_delimiter": "/",
+    "prefix_reached_the_wire_unchanged": true
+  },
+  "p10": {
+    "prefix": "/",
+    "refused_by_adapter": "daft: could not compile command: daft prefix starts with '/' or holds '//', which Daft's glob drops as empty fragments (src/daft-io/src/object_store_glob.rs:189-205 @aad22b9), listing another prefix: '/'"
+  },
+  "p11": {
+    "prefix": "/a/",
+    "refused_by_adapter": "daft: could not compile command: daft prefix starts with '/' or holds '//', which Daft's glob drops as empty fragments (src/daft-io/src/object_store_glob.rs:189-205 @aad22b9), listing another prefix: '/a/'"
+  },
+  "p12": {
+    "prefix": "a//b/",
+    "refused_by_adapter": "daft: could not compile command: daft prefix starts with '/' or holds '//', which Daft's glob drops as empty fragments (src/daft-io/src/object_store_glob.rs:189-205 @aad22b9), listing another prefix: 'a//b/'"
+  },
+  "raw-leading-slash": {
+    "argv": [
+      "/opt/daft-venv/bin/python",
+      "-I",
+      "/opt/daft/daft_list.py",
+      "--bucket=stub-bucket",
+      "--region=us-east-1",
+      "--prefix=/a/",
+      "--output=/sink/listing.jsonl",
+      "--max-connections",
+      "8",
+      "--endpoint-url=http://127.0.0.1:42279"
+    ],
+    "env": {
+      "DO_NOT_TRACK": "1",
+      "SCARF_NO_ANALYTICS": "true",
+      "DAFT_ANALYTICS_ENABLED": "0",
+      "DAFT_RUNNER": "native",
+      "DAFT_PROGRESS_BAR": "0"
+    },
+    "credentials_passed": [],
+    "inherited_env": {},
+    "exit_code": 2,
+    "timed_out": false,
+    "timeout_s": 60,
+    "container_wall_s": 0.319,
+    "product_present": false,
+    "product_lines": null,
+    "home_files": [],
+    "tmp_files": [],
+    "stderr_daft_list": [
+      "daft_list: prefix starts with '/' or holds '//', which Daft's glob drops as empty fragments, listing another prefix: '/a/'"
+    ],
+    "prefix_tokens": [
+      "--prefix=/a/"
+    ],
+    "requests": []
+  },
+  "raw-repeated-slash": {
+    "argv": [
+      "/opt/daft-venv/bin/python",
+      "-I",
+      "/opt/daft/daft_list.py",
+      "--bucket=stub-bucket",
+      "--region=us-east-1",
+      "--prefix=a//b/",
+      "--output=/sink/listing.jsonl",
+      "--max-connections",
+      "8",
+      "--endpoint-url=http://127.0.0.1:42279"
+    ],
+    "env": {
+      "DO_NOT_TRACK": "1",
+      "SCARF_NO_ANALYTICS": "true",
+      "DAFT_ANALYTICS_ENABLED": "0",
+      "DAFT_RUNNER": "native",
+      "DAFT_PROGRESS_BAR": "0"
+    },
+    "credentials_passed": [],
+    "inherited_env": {},
+    "exit_code": 2,
+    "timed_out": false,
+    "timeout_s": 60,
+    "container_wall_s": 0.316,
+    "product_present": false,
+    "product_lines": null,
+    "home_files": [],
+    "tmp_files": [],
+    "stderr_daft_list": [
+      "daft_list: prefix starts with '/' or holds '//', which Daft's glob drops as empty fragments, listing another prefix: 'a//b/'"
+    ],
+    "prefix_tokens": [
+      "--prefix=a//b/"
+    ],
+    "requests": []
+  },
+  "raw-root-slash": {
+    "argv": [
+      "/opt/daft-venv/bin/python",
+      "-I",
+      "/opt/daft/daft_list.py",
+      "--bucket=stub-bucket",
+      "--region=us-east-1",
+      "--prefix=/",
+      "--output=/sink/listing.jsonl",
+      "--max-connections",
+      "8",
+      "--endpoint-url=http://127.0.0.1:42279"
+    ],
+    "env": {
+      "DO_NOT_TRACK": "1",
+      "SCARF_NO_ANALYTICS": "true",
+      "DAFT_ANALYTICS_ENABLED": "0",
+      "DAFT_RUNNER": "native",
+      "DAFT_PROGRESS_BAR": "0"
+    },
+    "credentials_passed": [],
+    "inherited_env": {},
+    "exit_code": 2,
+    "timed_out": false,
+    "timeout_s": 60,
+    "container_wall_s": 0.315,
+    "product_present": false,
+    "product_lines": null,
+    "home_files": [],
+    "tmp_files": [],
+    "stderr_daft_list": [
+      "daft_list: prefix starts with '/' or holds '//', which Daft's glob drops as empty fragments, listing another prefix: '/'"
+    ],
+    "prefix_tokens": [
+      "--prefix=/"
+    ],
+    "requests": []
+  },
+  "raw-bare-then-equals": {
+    "argv": [
+      "/opt/daft-venv/bin/python",
+      "-I",
+      "/opt/daft/daft_list.py",
+      "--bucket=stub-bucket",
+      "--region=us-east-1",
+      "--prefix",
+      "p/",
+      "--prefix=",
+      "--output=/sink/listing.jsonl",
+      "--max-connections",
+      "8",
+      "--endpoint-url=http://127.0.0.1:42279"
+    ],
+    "env": {
+      "DO_NOT_TRACK": "1",
+      "SCARF_NO_ANALYTICS": "true",
+      "DAFT_ANALYTICS_ENABLED": "0",
+      "DAFT_RUNNER": "native",
+      "DAFT_PROGRESS_BAR": "0"
+    },
+    "credentials_passed": [],
+    "inherited_env": {},
+    "exit_code": 2,
+    "timed_out": false,
+    "timeout_s": 60,
+    "container_wall_s": 0.314,
+    "product_present": false,
+    "product_lines": null,
+    "home_files": [],
+    "tmp_files": [],
+    "stderr_daft_list": [
+      "daft_list: string options must be spelled --name=VALUE; got bare ['--prefix']"
+    ],
+    "prefix_tokens": [
+      "--prefix",
+      "p/",
+      "--prefix="
+    ],
+    "requests": []
+  },
+  "raw-equals-then-bare": {
+    "argv": [
+      "/opt/daft-venv/bin/python",
+      "-I",
+      "/opt/daft/daft_list.py",
+      "--bucket=stub-bucket",
+      "--region=us-east-1",
+      "--prefix=",
+      "--prefix",
+      "p/",
+      "--output=/sink/listing.jsonl",
+      "--max-connections",
+      "8",
+      "--endpoint-url=http://127.0.0.1:42279"
+    ],
+    "env": {
+      "DO_NOT_TRACK": "1",
+      "SCARF_NO_ANALYTICS": "true",
+      "DAFT_ANALYTICS_ENABLED": "0",
+      "DAFT_RUNNER": "native",
+      "DAFT_PROGRESS_BAR": "0"
+    },
+    "credentials_passed": [],
+    "inherited_env": {},
+    "exit_code": 2,
+    "timed_out": false,
+    "timeout_s": 60,
+    "container_wall_s": 0.265,
+    "product_present": false,
+    "product_lines": null,
+    "home_files": [],
+    "tmp_files": [],
+    "stderr_daft_list": [
+      "daft_list: string options must be spelled --name=VALUE; got bare ['--prefix']"
+    ],
+    "prefix_tokens": [
+      "--prefix=",
+      "--prefix",
+      "p/"
+    ],
+    "requests": []
+  },
+  "raw-no-prefix": {
+    "argv": [
+      "/opt/daft-venv/bin/python",
+      "-I",
+      "/opt/daft/daft_list.py",
+      "--bucket=stub-bucket",
+      "--region=us-east-1",
+      "--output=/sink/listing.jsonl",
+      "--max-connections",
+      "8",
+      "--endpoint-url=http://127.0.0.1:42279"
+    ],
+    "env": {
+      "DO_NOT_TRACK": "1",
+      "SCARF_NO_ANALYTICS": "true",
+      "DAFT_ANALYTICS_ENABLED": "0",
+      "DAFT_RUNNER": "native",
+      "DAFT_PROGRESS_BAR": "0"
+    },
+    "credentials_passed": [],
+    "inherited_env": {},
+    "exit_code": 2,
+    "timed_out": false,
+    "timeout_s": 60,
+    "container_wall_s": 0.419,
+    "product_present": false,
+    "product_lines": null,
+    "home_files": [],
+    "tmp_files": [],
+    "stderr_daft_list": [
+      "daft_list: error: the following arguments are required: --prefix"
+    ],
+    "prefix_tokens": [],
+    "requests": []
+  }
+}

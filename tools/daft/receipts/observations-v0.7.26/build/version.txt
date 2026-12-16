@@ -1,0 +1,8 @@
+daft 0.7.26 build_type release
+python 3.11.2
+runner native NativeRunner
+daft 0.7.26
+pyarrow 25.0.1
+tqdm 4.67.3
+packaging 26.4
+typing_extensions 4.16.0

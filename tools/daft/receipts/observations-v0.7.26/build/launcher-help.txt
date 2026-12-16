@@ -1,0 +1,13 @@
+usage: daft_list [-h] --bucket BUCKET --region REGION --prefix PREFIX --output
+                 OUTPUT --max-connections MAX_CONNECTIONS
+                 [--endpoint-url ENDPOINT_URL] [--signed]
+
+options:
+  -h, --help            show this help message and exit
+  --bucket BUCKET
+  --region REGION
+  --prefix PREFIX
+  --output OUTPUT
+  --max-connections MAX_CONNECTIONS
+  --endpoint-url ENDPOINT_URL
+  --signed
