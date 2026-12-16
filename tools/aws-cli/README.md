@@ -92,8 +92,9 @@ resolve in [`data/claims.json`](data/claims.json).
   · `both-surfaces-paginate-listobjectsv2`, `serial-single-thread-one-probe`
 
 - **Resume is a manual chunking primitive, not crash-safe.** `--max-items` →
-  `NextToken` → `--starting-token` returned every key once by count, but nothing persists the
-  token, so a killed unbounded run has nothing to resume from. No process was
+  `NextToken` → `--starting-token` probe on 2.36.1 returned 2,549 distinct keys
+  across its two legs, matching the prefix's registered count (a count, not a
+  key-by-key check), but nothing persists the token, so a killed unbounded run has nothing to resume from. No process was
   killed in the probe.
   [`Pagination and continuation`](docs/mechanism.md#pagination-and-continuation-resume)
   · `resume-primitive-round-trips`, `resume-token-not-persisted`

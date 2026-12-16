@@ -160,7 +160,7 @@ configuration-error path, not a listing behaviour.
 | `regions.py` | identical | — |
 | `endpoint_provider.py` | changed | rule sets accept a `serviceId` field |
 | `data/s3/2006-03-01/endpoint-rule-set-1.json` | identical | — |
-| `data/endpoints.json`, `data/partitions.json` | changed | new regions and partitions |
+| `data/endpoints.json`, `data/partitions.json` | changed | no new partition; `aws` gains region `me-west-1` (partitions.json) and `sa-west-1` (both files), endpoints.json adds service entries in every partition and changes the `aws` partition's `s3` entry; the S3 endpoint rule set, not this legacy data, resolves the listing endpoint |
 | `session.py`, `hooks.py`, `handlers.py`, `response.py`, `parsers.py`, `paginate.py` | identical | — |
 | `config.py`, `configprovider.py`, `serialize.py`, `utils.py`, `useragent.py`, `compat.py` | changed | read above; only the `configprovider.py` retry defaults touch listing behaviour |
 
