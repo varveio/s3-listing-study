@@ -15,9 +15,12 @@ REPLAY_SPEC_VERSION = 3
 # Evidence, not identity: it is no case input and changes no case id.
 HOST_EVIDENCE_VERSION = 1
 # The host's cgroup tree, bind-mounted read-only into a replay attempt's subject
-# container at a path no tool uses. The subject's own /sys/fs/cgroup (its
-# private cgroup namespace) is untouched; this view only lets the worker read
-# the server container's memory counters, which that namespace hides.
+# container at a path no tool uses, when the operator asks for it
+# (``--replay-host-cgroup-mount``; off by default). The subject's own
+# /sys/fs/cgroup (its private cgroup namespace) is untouched; the mount lets the
+# worker read the server container's memory counters, which that namespace
+# hides, and shows the subject the host's whole cgroup hierarchy and resource
+# configuration, read-only.
 HOST_CGROUP_MOUNT = "/run/s3ls-host-cgroup"
 HOST_CGROUP_VOLUME = f"--volume=/sys/fs/cgroup:{HOST_CGROUP_MOUNT}:ro"
 REPLAY_ENDPOINT_PORT = 19090

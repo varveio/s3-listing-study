@@ -12,7 +12,7 @@ import sqlite3
 import sys
 import time
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from google.api_core.exceptions import GoogleAPIError
@@ -95,6 +95,11 @@ class BatchOptions:
     term_grace: float = 5.0
     retain_products: bool = False
     boot_disk_size_gb: int = 100
+    # Mount the host cgroup tree read-only into a replay subject, so the worker
+    # can read the server container's memory (`replay.HOST_CGROUP_VOLUME`).
+    # Off until a Batch canary shows the bind is accepted; the rendered request
+    # records the choice and a retry reads it back from there.
+    replay_host_cgroup_mount: bool = False
 
     def service_account_for(self, auth_role: str | None) -> str:
         if auth_role is None:
@@ -194,6 +199,23 @@ def _subject_commands(document: Mapping[str, Any]) -> list[Any]:
     if len(candidates) != 1:
         raise ValueError
     return candidates[0]
+
+
+def request_host_cgroup_mount(document: Mapping[str, Any]) -> bool:
+    """Whether a frozen request mounted the host cgroup tree into its subject.
+
+    Read back so a retry keeps the launch's choice, whatever today's flag says.
+    """
+    try:
+        runnables = document["taskGroups"][0]["taskSpec"]["runnables"]
+        return any(
+            "--attempt-id" in runnable["container"]["commands"]
+            and replay_contract.HOST_CGROUP_VOLUME
+            in shlex.split(str(runnable["container"].get("options", "")))
+            for runnable in runnables
+        )
+    except (IndexError, KeyError, TypeError, ValueError):
+        raise CampaignError("recorded provider request cannot be read back") from None
 
 
 def request_max_run_duration(document: Mapping[str, Any]) -> str:
@@ -529,10 +551,10 @@ def render_batch_job(
             for part in (
                 _runnable_options(summary.subject_cpuset, container_memory),
                 output_volume,
-                # The host cgroup tree, read-only and beside the subject's own
-                # /sys/fs/cgroup, so the worker can read the server container's
-                # memory counters (replay_runtime.HostProbe).
-                replay_contract.HOST_CGROUP_VOLUME,
+                # Opt-in: the host cgroup tree, read-only and beside the subject's
+                # own /sys/fs/cgroup, so the worker can read the server
+                # container's memory counters (replay_host.HostProbe).
+                replay_contract.HOST_CGROUP_VOLUME if options.replay_host_cgroup_mount else "",
                 shlex.join(_subject_ulimit(attempt.tool)),
             )
             if part
@@ -713,7 +735,7 @@ def retry_attempt(
             attempt,
             image,
             suite=suite,
-            options=options,
+            options=replace(options, replay_host_cgroup_mount=request_host_cgroup_mount(frozen)),
             # Read back rather than re-resolved: a retry re-runs the attempt that
             # was recorded, over the same bytes it consumed — and under the
             # deadline it was launched with, so widening the slack does not turn
@@ -813,6 +835,7 @@ def _options(args: argparse.Namespace) -> BatchOptions:
         aws_credential_secret=args.secret_resource,
         retain_products=getattr(args, "retain_products", False),
         boot_disk_size_gb=getattr(args, "boot_disk_gb", 100),
+        replay_host_cgroup_mount=getattr(args, "replay_host_cgroup_mount", False),
     )
 
 

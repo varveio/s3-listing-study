@@ -1685,6 +1685,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             help="upload native listing products; off by default, while logs, "
             "result.json and the subject's run reports under native/ remain",
         )
+        p.add_argument(
+            "--replay-host-cgroup-mount",
+            action="store_true",
+            help="mount the host cgroup tree read-only into each replay subject so the "
+            "worker can read the server container's memory; off by default, recorded in "
+            "the frozen request (a retry keeps the launch's choice), not case identity",
+        )
 
     submit = sub.add_parser("submit")
     provider(submit, required=False)

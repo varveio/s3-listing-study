@@ -275,25 +275,18 @@ def test_replay_case_slot_attempt_and_request_keep_one_canonical_document(
         "--replay-config",
         expected,
     ]
-    # The subject alone carries the host cgroup tree, read-only, beside its own
-    # /sys/fs/cgroup; the server and the staging and chown runnables do not.
     assert subject["container"]["options"] == (
         "--network host --cpuset-cpus=2,6 --memory=6g --memory-swap=6g "
-        "--volume=/mnt/stateful_partition/attempt:/tmp/attempt "
-        "--volume=/sys/fs/cgroup:/run/s3ls-host-cgroup:ro"
+        "--volume=/mnt/stateful_partition/attempt:/tmp/attempt"
     )
-    assert all(
-        "/sys/fs/cgroup" not in runnable["container"].get("options", "")
-        for runnable in (stage, initializer, server)
-    )
+    assert gcp_batch.request_host_cgroup_mount(request) is False
     uncapped = replace(attempt, container_memory_gb=None)
     uncapped_request = gcp_batch.render_batch_job(
         uncapped, images.image_for(case.tool), suite=SUITE, options=launch.options
     )
     uncapped_subject = uncapped_request["taskGroups"][0]["taskSpec"]["runnables"][-1]
     assert uncapped_subject["container"]["options"] == (
-        "--network host --cpuset-cpus=2,6 --volume=/mnt/stateful_partition/attempt:/tmp/attempt "
-        "--volume=/sys/fs/cgroup:/run/s3ls-host-cgroup:ro"
+        "--network host --cpuset-cpus=2,6 --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
     )
     uncapped_commands = uncapped_subject["container"]["commands"]
     assert uncapped_commands[uncapped_commands.index("--container-memory-gb") + 1] == "none"
@@ -2110,6 +2103,52 @@ def _respelled_replay(attempt: ledger.Attempt, **allocation: object) -> ledger.A
     document = json.loads(attempt.replay or "null")
     document["allocation"].update(allocation)
     return replace(attempt, replay=json.dumps(document, sort_keys=True, separators=(",", ":")))
+
+
+def test_the_host_cgroup_mount_is_opt_in_and_a_retry_keeps_the_launch_choice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Off by default; on, only the replay subject gains the read-only bind, the
+    case id is the one it would have had, and a retry reads the choice back from
+    the frozen request rather than from today's flag, both ways."""
+    monkeypatch.setattr(batch_client, "ensure_job", lambda *a, **k: ("SUBMITTED", None))
+    plan = Plan.load(REPLAY_CANARY)
+    case = plan.cases[0]
+    images = image_set(tmp_path)
+    attempts = {}
+    for choice in (False, True):
+        con = ledger.open_ledger(str(tmp_path / f"campaign-{choice}.db"), suite=SUITE)
+        launch = context(plan, case, images, replay_host_cgroup_mount=choice)
+        attempt = campaign.submit_case(con, case, launch)
+        row = con.execute(
+            "SELECT * FROM attempts WHERE attempt_id=?", (attempt.attempt_id,)
+        ).fetchone()
+        request = json.loads(row["request_json"])
+        stage, initializer, server, subject = request["taskGroups"][0]["taskSpec"]["runnables"]
+        mounted = "--volume=/sys/fs/cgroup:/run/s3ls-host-cgroup:ro"
+        assert (mounted in subject["container"]["options"]) is choice
+        assert gcp_batch.request_host_cgroup_mount(request) is choice
+        assert all(
+            "/sys/fs/cgroup" not in runnable["container"].get("options", "")
+            for runnable in (stage, initializer, server)
+        )
+        attempts[choice] = attempt
+        # A retry under the opposite flag still renders the frozen choice.
+        ledger.set_state(con, attempt.attempt_id, "FAILED", "settled failure")
+        retried = gcp_batch.retry_attempt(
+            con,
+            row,
+            suite=SUITE,
+            image_set=images,
+            results_bucket="results",
+            options=options(replay_host_cgroup_mount=not choice),
+        )
+        stored = con.execute(
+            "SELECT request_json FROM attempts WHERE attempt_id=?", (retried.attempt_id,)
+        ).fetchone()[0]
+        assert gcp_batch.request_host_cgroup_mount(json.loads(stored)) is choice
+    assert attempts[True].case_id == attempts[False].case_id
+    assert attempts[True].attempt_id == attempts[False].attempt_id
 
 
 @pytest.mark.parametrize("prefetch,window_rows", [(True, "12500"), (False, "0")])
