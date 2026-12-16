@@ -533,7 +533,7 @@
     },
     {
       "id": "smoke-modes-all-pass",
-      "statement": "All twelve exercised s7cmd ls smoke mode/scope runs against noaa-normals-pds exited zero and the verifier returned PASS.",
+      "statement": "All twelve exercised s7cmd v1.5.0 ls smoke mode/scope runs against noaa-normals-pds exited zero and the verifier returned PASS.",
       "scope": "correctness",
       "status": "confirmed",
       "disposition": "retained",
@@ -762,7 +762,7 @@
     },
     {
       "id": "no-container-image-found-check-incomplete",
-      "statement": "No upstream container-image channel was found (Docker Hub returned 404), but the check is incomplete: GitHub Packages and GHCR could not be enumerated, so this is not a confirmed universal negative; the smoke image was built from s7cmd's own Dockerfile instead.",
+      "statement": "No upstream container-image channel was found (Docker Hub returned 404), but the check is incomplete: GitHub Packages and GHCR could not be enumerated, so this is not a confirmed universal negative; the v1.5.0 smoke image was built from s7cmd's own Dockerfile instead, and the v1.11.0 recipe installs the official release archive.",
       "scope": "operability",
       "status": "supported",
       "disposition": "corrected",
@@ -832,7 +832,7 @@
     },
     {
       "id": "full-bucket-took-204-page-fetches",
-      "statement": "The full-bucket recursive smoke run recorded 204 counted page fetches against an approximately 149-page sequential floor (148,917 keys divided by 1000 max_keys).",
+      "statement": "The s7cmd v1.5.0 full-bucket recursive smoke run recorded 204 counted page fetches against an approximately 149-page sequential floor (148,917 keys divided by 1000 max_keys).",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
@@ -858,7 +858,7 @@
     },
     {
       "id": "page-fetch-counts-track-prefix-shape",
-      "statement": "Counted page fetches vary with prefix scope across individual smoke runs: a depth-3 leaf prefix of 9,839 keys recorded 10 page fetches, a shallower prefix of 15,625 keys recorded 19, and the shallow and --max-depth 1 root listings each recorded exactly one API call.",
+      "statement": "Counted page fetches vary with prefix scope across individual s7cmd v1.5.0 smoke runs: a depth-3 leaf prefix of 9,839 keys recorded 10 page fetches, a shallower prefix of 15,625 keys recorded 19, and the shallow and --max-depth 1 root listings each recorded exactly one API call.",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
@@ -1227,7 +1227,7 @@
     },
     {
       "id": "max-depth-one-emits-pre-one-call",
-      "statement": "At the bucket root, --max-depth 1 makes exactly one API call and emits PRE rows at the boundary without recursing.",
+      "statement": "In s7cmd v1.5.0, at the bucket root, --max-depth 1 makes exactly one API call and emits PRE rows at the boundary without recursing.",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
@@ -1384,7 +1384,7 @@
     },
     {
       "id": "smoke-never-crossed-sort-threshold",
-      "statement": "The smoke run logged parallel_sort_threshold=1000000 with entry counts far below it, so the parallel-sort switch was never exercised.",
+      "statement": "The s7cmd v1.5.0 smoke run logged parallel_sort_threshold=1000000 with entry counts far below it, so the parallel-sort switch was never exercised.",
       "scope": "runtime",
       "status": "supported",
       "disposition": "retained",
@@ -1492,7 +1492,7 @@
     },
     {
       "id": "bucket-listing-blocked-anonymously",
-      "statement": "s7cmd ls with no target calls ListBuckets; anonymously S3 returns a 307 redirect and the tool exits 1, so bucket listing is blocked rather than silently skipped.",
+      "statement": "s7cmd v1.5.0 ls with no target calls ListBuckets; anonymously S3 returns a 307 redirect and the tool exits 1, so bucket listing is blocked rather than silently skipped.",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
@@ -1612,7 +1612,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Stalled-stream protection is on by default. s3ls-rs sets no operation, connect, or read timeout unless the user passes one, and then sets only the given fields; what the AWS SDK uses for the unset fields was not read. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
+      "qualification": "Stalled-stream protection is on by default. s3ls-rs sets no operation, connect, or read timeout unless the user passes one, and then sets only the given fields; the SDK applies a 3.1 s connect timeout by default at both subjects. The SDK beneath this configuration moved (aws-sdk-s3 1.137.0 to 1.163.0, BehaviorVersion::latest() from v2026_01_12 to v2026_11_17), which plausibly brings the Retry Behavior 2.1 spec under s3ls-rs's explicit attempts and backoff; that layering was not traced (research/v1.11.0/report.md, Dependencies on the request path). Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
       "legacy_origins": [
         "B15"
       ],
@@ -1640,6 +1640,10 @@
           "commit": "b745ccf",
           "path": "src/config/args/mod.rs",
           "lines": "27-28,545-551"
+        },
+        {
+          "kind": "documentation",
+          "path": "../research/v1.11.0/report.md"
         }
       ]
     },
@@ -1764,7 +1768,7 @@
     },
     {
       "id": "full-bucket-smoke-peak-rss",
-      "statement": "The full-bucket recursive smoke run sampled a 120.8 MB peak RSS at 148,917 keys.",
+      "statement": "The s7cmd v1.5.0 full-bucket recursive smoke run sampled a 120.8 MB peak RSS at 148,917 keys.",
       "scope": "performance",
       "status": "confirmed",
       "disposition": "retained",

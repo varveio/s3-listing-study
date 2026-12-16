@@ -40,7 +40,7 @@ the MSRV moves in the release notes (1.94.1 → 1.99.0 → 1.100.0) do not touch
 
 ## Bounded delta or full re-derivation
 
-The brief was a full re-derivation, and the listing path was read in full at the new tags before
+The move was planned as a full re-derivation, and the listing path was read in full at the new tags before
 any comparison (the section below). The old/new comparison was then made as a cross-check, and it
 is worth stating what it found, because the shape of the change is not what the line counts
 suggest:
@@ -186,6 +186,293 @@ Consequences that follow from the code, none observed here:
 - Children of a level are spawned only after the whole level has been paginated, so a level with
   very many common prefixes is fully enumerated, and held in memory, before any of them starts.
 
+### The control flow, quoted
+
+The permit handling, the split and cancellation are the parts of this engine a reader is most
+likely to get wrong from a summary, so the code is quoted verbatim below (comments are upstream's).
+Reading it in order:
+
+- One semaphore of `max(--max-parallel-listings, 1)` permits is the only concurrency gate. The root
+  task takes a permit in `list_dispatch` and passes it into `list_with_parallel`.
+- In a discovery-level task the permit moves into `current_permit` and is held across every
+  `fetch_page_unless_cancelled` and every `send_listed_entries` of that level's delimiter
+  pagination; it is dropped by `drop(current_permit.take())` only after the last page.
+- Only then are children spawned, one per collected sub-prefix, each acquiring its own permit
+  inside its task before calling `list_with_parallel` one level deeper. The parent holds no permit
+  while it awaits `join_next`, so a parent never waits on children while holding a permit.
+- A leaf task (`depth > max_parallel_listing_max_depth`) at 1.4.3 awaits `list_sequential` and
+  drops its permit afterwards; at 1.0.3 it dropped the permit first and then awaited the scan.
+  `list_sequential` acquires no permit itself, so at 1.0.3 a leaf scan ran with no permit at all.
+- With `--max-depth` set, the early return at `depth >= max_depth` releases the permit it was
+  given on return; the boundary emission at `depth + 1 >= max_depth` runs after the level's permit
+  has already been released.
+- Every page fetch is a `tokio::select!` between the request and `cancellation_token.cancelled()`,
+  `biased` toward the request; a cancelled fetch returns `Ok(None)`, and every caller treats
+  `None` as "stop, successfully". The pipeline's result is then overridden by s7cmd's SIGINT
+  check, so a Ctrl+C run exits 130 even though the engine returned `Ok(())`.
+- A child that returns `Err` cancels the token and the parent returns that error at once; the
+  sibling tasks still in the dropped `JoinSet` are aborted when it is dropped, and those already
+  paging see the cancelled token at their next check.
+
+**Dispatch** [SRC src/storage/s3/mod.rs:447-466 @ b745ccf]:
+
+```rust
+        let use_parallel = self.max_parallel_listings > 1
+            && self.delimiter.is_none() // recursive mode
+            && (!self.is_express_onezone_storage()
+                || self.allow_parallel_listings_in_express_one_zone);
+
+        if use_parallel {
+            debug!(
+                bucket = %self.bucket,
+                max_parallel = self.max_parallel_listings,
+                max_depth = self.max_parallel_listing_max_depth,
+                "Using parallel listing"
+            );
+            let permit = self
+                .listing_worker_semaphore
+                .clone()
+                .acquire_owned()
+                .await
+                .expect("listing semaphore closed unexpectedly");
+            self.list_with_parallel(mode, sender, max_keys, self.prefix.clone(), 0, permit)
+                .await
+```
+
+**Semaphore size** [SRC src/storage/s3/mod.rs:838 @ b745ccf]:
+
+```rust
+        let semaphore_size = max_parallel_listings.max(1) as usize;
+```
+
+**Leaf branch, s3ls-rs 1.4.3** [SRC src/storage/s3/mod.rs:620-634 @ b745ccf]:
+
+```rust
+            // Beyond max parallel depth: switch to sequential with no
+            // delimiter. Hold `permit` across the entire sequential scan so
+            // this leaf listing counts against `max_parallel_listings`.
+            // Releasing it before the scan (as this once did) let an unbounded
+            // number of leaf scans run concurrently, ignoring the concurrency
+            // limit. This cannot deadlock: `list_sequential` never acquires
+            // another permit, and every parent task releases its own permit
+            // before awaiting its children.
+            if depth > self.max_parallel_listing_max_depth {
+                let result = self
+                    .list_sequential(mode, sender, max_keys, prefix, None)
+                    .await;
+                drop(permit);
+                return result;
+            }
+```
+
+**Leaf branch, s3ls-rs 1.0.3** [SRC src/storage/s3/mod.rs:580-586 @ bf42067]:
+
+```rust
+            // Beyond max parallel depth: switch to sequential with no delimiter
+            if depth > self.max_parallel_listing_max_depth {
+                drop(permit);
+                return self
+                    .list_sequential(mode, sender, max_keys, prefix, None)
+                    .await;
+            }
+```
+
+**Discovery level: the permit is held through the delimiter pagination** [SRC src/storage/s3/mod.rs:636-675 @ b745ccf] (the rest of the truncation check, lines 676–723, advances the continuation token or version markers and bails on a missing or repeated one; it is quoted in part under the sequential path above):
+
+```rust
+            let mut current_permit = Some(permit);
+
+            // Paginate at this level with "/" delimiter to discover sub-prefixes
+            let mut continuation_token: Option<String> = None;
+            let mut key_marker: Option<String> = None;
+            let mut version_id_marker: Option<String> = None;
+            let mut all_sub_prefixes: Vec<String> = Vec::new();
+
+            loop {
+                if self.cancellation_token.is_cancelled() {
+                    return Ok(());
+                }
+
+                if self.acquire_rate_limit().await {
+                    return Ok(());
+                }
+                let Some(page) = self
+                    .fetch_page_unless_cancelled(
+                        mode,
+                        max_keys,
+                        prefix.as_deref(),
+                        Some("/"),
+                        continuation_token.as_deref(),
+                        key_marker.as_deref(),
+                        version_id_marker.as_deref(),
+                    )
+                    .await?
+                else {
+                    return Ok(());
+                };
+
+                // Send objects at this level
+                if self.send_listed_entries(page.objects, sender, None).await? {
+                    return Ok(());
+                }
+
+                // Collect sub-prefixes
+                all_sub_prefixes.extend(page.sub_prefixes);
+
+                if page.is_truncated {
+```
+
+**Release, then spawn and await the children** [SRC src/storage/s3/mod.rs:725-795 @ b745ccf]:
+
+```rust
+            // Release permit before spawning sub-tasks
+            drop(current_permit.take());
+
+            // At max_depth boundary: emit sub-prefixes as CommonPrefix entries
+            // instead of recursing into them, mimicking non-recursive listing.
+            // Send directly to avoid depth filtering in send_listed_entries.
+            if let Some(max_depth) = self.max_depth
+                && depth + 1 >= max_depth
+                && !all_sub_prefixes.is_empty()
+            {
+                for sub_prefix in all_sub_prefixes {
+                    if self.cancellation_token.is_cancelled() {
+                        return Ok(());
+                    }
+                    if sender
+                        .send(ListEntry::CommonPrefix(sub_prefix))
+                        .await
+                        .is_err()
+                    {
+                        return Ok(());
+                    }
+                }
+                return Ok(());
+            }
+
+            // Spawn sub-tasks for each sub-prefix
+            if !all_sub_prefixes.is_empty() {
+                let mut join_set = JoinSet::new();
+
+                for sub_prefix in all_sub_prefixes {
+                    let engine = self.clone();
+                    let sender = sender.clone();
+                    let next_depth = depth + 1;
+                    let sem = self.listing_worker_semaphore.clone();
+
+                    join_set.spawn(async move {
+                        let sub_permit = sem
+                            .acquire_owned()
+                            .await
+                            .expect("listing semaphore closed unexpectedly");
+                        engine
+                            .list_with_parallel(
+                                mode,
+                                &sender,
+                                max_keys,
+                                Some(sub_prefix),
+                                next_depth,
+                                sub_permit,
+                            )
+                            .await
+                    });
+                }
+
+                while let Some(result) = join_set.join_next().await {
+                    match result {
+                        Ok(Ok(())) => {}
+                        Ok(Err(e)) => {
+                            self.cancellation_token.cancel();
+                            return Err(e);
+                        }
+                        Err(join_err) => {
+                            self.cancellation_token.cancel();
+                            return Err(anyhow::anyhow!("Listing sub-task panicked: {}", join_err));
+                        }
+                    }
+                }
+            }
+
+            Ok(())
+        })
+    }
+```
+
+**Page fetch raced against cancellation** [SRC src/storage/s3/mod.rs:341-354 @ b745ccf]:
+
+```rust
+        self.api_call_counter.fetch_add(1, Ordering::Relaxed);
+        tokio::select! {
+            biased;
+            page = self.fetcher.fetch_page(
+                mode,
+                max_keys,
+                prefix,
+                delimiter,
+                continuation_token,
+                key_marker,
+                version_id_marker,
+            ) => page.map(Some),
+            _ = self.cancellation_token.cancelled() => Ok(None),
+        }
+```
+
+**Sorted aggregation on cancellation** [SRC src/aggregate.rs:76-87 @ b745ccf]:
+
+```rust
+    async fn run_aggregate(&mut self) -> Result<()> {
+        let mut entries = Vec::new();
+        while let Some(entry) = self.rx.recv().await {
+            if self.config.cancellation_token.is_cancelled() {
+                return Ok(());
+            }
+            entries.push(entry);
+        }
+
+        if self.config.cancellation_token.is_cancelled() {
+            return Ok(());
+        }
+```
+
+**Exit-code order in s7cmd** [SRC src/ls_bin/mod.rs:71-104 @ 1cb6a67]:
+
+```rust
+    let result = pipeline.run().await;
+
+    // Ctrl+C takes precedence over whatever the pipeline returned: once
+    // SIGINT is received the run is "interrupted", even if the shutdown
+    // also surfaced an error. Returned (not process::exit as upstream
+    // does) so batch-run survives and buckets the line as skipped.
+    if ctrl_c_handler::is_ctrl_c_received() {
+        let duration_sec = format!("{:.3}", start_time.elapsed().as_secs_f32());
+        debug!(duration_sec = duration_sec, "listing cancelled by user.");
+        return Ok(SIGINT_EXIT_CODE);
+    }
+
+    match result {
+        Ok(()) => {
+            let duration_sec = format!("{:.3}", start_time.elapsed().as_secs_f32());
+            debug!(duration_sec = duration_sec, "s7cmd ls has been completed.");
+            Ok(0)
+        }
+        Err(e) => {
+            // Broken pipe is expected when piped to head/tail — exit silently.
+            if let Some(io_err) = e.downcast_ref::<std::io::Error>()
+                && io_err.kind() == std::io::ErrorKind::BrokenPipe
+            {
+                return Ok(0);
+            }
+            let duration_sec = format!("{:.3}", start_time.elapsed().as_secs_f32());
+            if is_cancelled_error(&e) {
+                debug!("listing cancelled by user.");
+                return Ok(0);
+            }
+            let code = exit_code_from_error(&e);
+            error!(duration_sec = duration_sec, "s7cmd ls failed.");
+            error!("{}", e);
+            Ok(code)
+```
+
 ### Retries, timeouts, signing
 
 The SDK client is built from `aws_config::defaults(BehaviorVersion::latest())` with stalled-stream
@@ -197,10 +484,10 @@ optional `--target-endpoint-url` [SRC src/storage/s3/client_builder.rs:32-59,128
 `no_credentials()` [SRC src/storage/s3/client_builder.rs:120-123 @ b745ccf]. s3ls-rs sets a
 timeout configuration only when at least one of the four `--*-timeout-milliseconds` options is
 given, and then sets only the given fields on the S3 client builder
-[SRC src/storage/s3/client_builder.rs:23-25,164-191 @ b745ccf]; what the SDK uses for the unset
-fields in that case, and with no option at all, is the SDK's behaviour and was not read here.
-Retries happen inside the SDK; the engine itself does not retry a failed page, and one failed page
-fails the run.
+[SRC src/storage/s3/client_builder.rs:23-25,164-191 @ b745ccf]. The SDK's own defaults under it
+moved between the two subjects; see
+[Dependencies on the request path](#dependencies-on-the-request-path). Retries happen inside the
+SDK; the engine itself does not retry a failed page, and one failed page fails the run.
 
 ### Interruption
 
@@ -279,11 +566,64 @@ Comparison of the non-test code on the listing path, `v1.0.3..v1.4.3` (s3ls-rs) 
    [SRC src/config/args/mod.rs:36-56 @ b745ccf].
 7. **`s7cmd ls --version` removed** (s7cmd 1.10.0) [SRC src/cli.rs:486-491 @ 1cb6a67].
 
-Unchanged across the two subjects, by the same comparison: the dispatch rule, the parallel walk's
-shape and defaults (64 permits, depth 2, queue 200,000, sort threshold 1,000,000, 10 attempts,
-100 ms backoff, `max-keys` 1,000), the request shape, pagination and its two loop guards, the
-sorted/streaming split, every formatter, and control-character escaping. The AWS SDK moved from
-`aws-sdk-s3` 1.137.0 to 1.163.0 (s3ls-rs `Cargo.toml`); the SDK's own changes were not read.
+Unchanged across the two subjects **in s3ls-rs's and s7cmd's own code**, by the same comparison:
+the dispatch rule, the parallel walk's shape and defaults (64 permits, depth 2, queue 200,000, sort
+threshold 1,000,000, 10 attempts, 100 ms initial backoff, `max-keys` 1,000), the request builder
+calls, pagination and its two loop guards, the sorted/streaming split, every formatter, and
+control-character escaping. That is not a statement that request issuance is unchanged: the AWS
+SDK and HTTP stack beneath those calls moved, and the next section says what that changes and
+what is left unread.
+
+## Dependencies on the request path
+
+Versions resolved in each s7cmd lock file (`Cargo.lock` at `d589df7` and at `1cb6a67`):
+
+| Crate | s7cmd v1.5.0 | s7cmd v1.11.0 |
+| --- | --- | --- |
+| `aws-config` | 1.8.18 | 1.13.4 |
+| `aws-sdk-s3` | 1.137.0 | 1.163.0 |
+| `aws-smithy-runtime` | 1.11.3 | 1.16.4 |
+| `aws-smithy-runtime-api` | 1.12.3 | 1.22.1 |
+| `aws-smithy-http-client` | 1.1.13 | 1.5.3 |
+| `aws-smithy-types` | 1.5.0 | 1.9.5 |
+| `aws-runtime` | 1.7.5 | 1.10.4 |
+| `aws-sigv4` | 1.4.5 | 1.6.6 |
+| `hyper` / `hyper-util` | 1.10.1 / 0.1.20 | 1.13.0 / 0.1.21 |
+| `h2` | 0.4.15 | 0.4.21 |
+| `rustls` | 0.23.41 | 0.23.48 |
+| `tokio` | 1.52.3 | 1.54.1 |
+
+The one change read on the list path is the SDK **behavior version**, because s3ls-rs asks for
+`BehaviorVersion::latest()` [SRC src/storage/s3/client_builder.rs:36-46 @ b745ccf], and what
+"latest" means moved with the crate (crates.io sources of `aws-smithy-runtime-api` and
+`aws-smithy-runtime`, read on 2026-12-16; not git anchors, so not machine-checked here):
+
+- `aws-smithy-runtime-api` 1.12.3, `src/client/behavior_version.rs:39-41`: `latest()` returns
+  `v2026_01_12` — "enables retries by default for AWS SDK clients … sets a 3.1 second connect
+  timeout for all clients".
+- `aws-smithy-runtime-api` 1.22.1, `src/client/behavior_version.rs:41-43`: `latest()` returns
+  `v2026_11_17`, which adds a default read timeout bounding dispatch to response headers — "5
+  minutes generally … and no timeout at all for services where any bound would break normal
+  usage … so S3 applies none" — on top of `v2026_11_10`, which "updates retry behavior per the
+  Retry Behavior 2.1 spec": 50 ms base backoff for non-throttling errors, retry token costs 14/5,
+  no connection poisoning on HTTP 5xx, and a bounded `x-amz-retry-after`.
+- `aws-smithy-runtime` 1.16.4, `src/client/defaults.rs:38,264-281,338-345`: the 3.1 s
+  `DEFAULT_CONNECT_TIMEOUT` is applied to every client at `v2026_01_12` or later (so at both
+  subjects; `aws-smithy-runtime` 1.11.3 carries the same constant at line 38), and the default
+  retry configuration gains `RetrySpec::v2_1()` and `ReconnectMode::ReuseAllConnections` at
+  `v2026_11_10` or later.
+- `aws-smithy-types` 1.9.5, `src/retry.rs:584-592`: a `RetryConfig` whose `retry_spec` (or `reconnect_mode`) is unset
+  takes it from a lower configuration layer. s3ls-rs's own `RetryConfig::standard()` leaves it
+  unset, so the v1.11.0 client plausibly runs the Retry Behavior 2.1 spec under s3ls-rs's explicit
+  10 attempts and 100 ms initial backoff. The layer order that would make that certain was not
+  traced.
+
+Consequences, all from source and none observed: the connect-timeout default the adapter's
+`--connect-timeout-milliseconds 15000` works around is the same 3.1 s at both subjects; S3 list
+requests get no new read timeout; the retry behaviour under errors and throttling probably differs
+(backoff base, token-bucket costs, reconnect on 5xx), which bears on any comparison of error-path
+behaviour between the v1.5.0 rows and a v1.11.0 re-run. Not read: the rest of the SDK and HTTP
+stack changes in the table — connection pooling, HTTP/2 use, TLS, signing, response parsing.
 
 ## Image identity, observed directly
 
@@ -377,7 +717,9 @@ Per-claim outcome (status and disposition after the retarget; "moved" = statemen
 | `rate-limit-floor-and-refill` | supported | retained → **contradicted** | moved: refill sustains the exact rate since 1.1.0 |
 | `dependency-inventory` | supported | retained | moved: `chrono` → `time`; SDK 1.137.0 → 1.163.0 |
 | the remaining mechanism and output claims | unchanged | unchanged | re-read at `b745ccf`, `b745ccf` anchors added beside `bf42067` |
-| 7 confirmed claims on v1.5.0 receipts | confirmed | unchanged | qualification names the v1.5.0 subject; receipts untouched |
+| 7 confirmed claims on v1.5.0 receipts | confirmed | unchanged | moved: statement and qualification name the v1.5.0 subject; receipts untouched |
+| `smoke-never-crossed-sort-threshold`, `no-container-image-found-check-incomplete` | supported | unchanged | moved: the run or image they describe is named as v1.5.0 |
+| `retry-uses-sdk-standard` | supported | retained | qualification: SDK connect-timeout default read; behavior-version move noted |
 | identity, documentation and unverified claims | unchanged | unchanged | qualification notes where the v1.11.0 fact was or was not re-checked |
 
 `no-crash-resume` is `corrected` rather than `contradicted` because its core proposition — one
@@ -386,9 +728,19 @@ shot, no persisted state, no resume — holds at both subjects; only its exit-co
 `contradicted`.
 
 `tool.json`: the tested version is 1.11.0 (provenance: the image observation), the revision is
-`1cb6a67…` (this record), `verification_status` moves from `passed` to `not-attempted` because no
-verifier has run against v1.11.0 (the twelve PASSes are v1.5.0 facts and stay in
-`smoke-modes-all-pass`), and the observation directory joins the evidence roots.
+`1cb6a67…` (this record), `smoke_execution_status` moves from `ran` to `not-run` and
+`verification_status` from `passed` to `not-attempted`, because no harness smoke and no verifier
+has run against v1.11.0 — the direct observations support claims but are not smoke, and the
+twelve v1.5.0 runs and their PASSes stay where they are, in `smoke-modes-all-pass` and the
+README's groundwork layer — and the observation directory joins the evidence roots.
+
+Every `confirmed` claim rests on a v1.5.0 receipt, and each now names v1.5.0 in its statement, not
+only its qualification, so none can be read as a confirmation of v1.11.0. Every proposition about
+v1.11.0 is `supported` at most until a committed run record of v1.11.0 exists. Claims that
+describe how the study installed or ran the tool were checked against the new recipe: the build
+and smoke-image claims (`builds-from-own-dockerfile`, `no-container-image-found-check-incomplete`,
+`smoke-modes-all-pass`) are scoped to v1.5.0, and the v1.11.0 install path is stated in
+`version-is-1-5-0` and `repo-is-canonical`.
 
 ## Cross-check against PR #33
 

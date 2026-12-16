@@ -70,7 +70,10 @@ deep leaf scans were not bounded by the configured width (claim `parallel-path-a
 `corrected`). What that means for reading the historical rows is in
 [`docs/open-questions.md`](../../../docs/open-questions.md#s7cmd-historical-deep-leaf-concurrency):
 in short, a configured 64 in a v1.5.0 row is not proof that deep-leaf width stayed at 64, and no
-count, timing or memory conclusion follows from the source alone.
+count, timing or memory conclusion follows from the source alone. Both leaf branches, the
+discovery level's permit handling, the child spawn and the cancellation race are quoted verbatim
+in [the derivation](../research/v1.11.0/report.md#the-control-flow-quoted)
+[SRC src/storage/s3/mod.rs:620-634,725-776 @ b745ccf] [SRC src/storage/s3/mod.rs:580-586 @ bf42067].
 
 So the keyspace is divided by **common-prefix recursion to a fixed depth, then a flat serial drain
 of each leaf** — not bisection and not cut points. A bucket with no `/` hierarchy finds no
@@ -111,9 +114,16 @@ The engine has no retry loop of its own: it configures the AWS SDK's standard re
 that still fails after the SDK's retries fails the run (claim `retry-uses-sdk-standard`).
 Stalled-stream protection is on unless `--disable-stalled-stream-protection`. s3ls-rs sets a
 timeout configuration only when at least one `--*-timeout-milliseconds` option is given, and then
-only the fields given; what the SDK uses for the others is the SDK's behaviour and has not been
-read here. Every adapter mode passes `--connect-timeout-milliseconds 15000` for that reason (see
-[`running.md`](running.md#adapter-and-harness-contract)).
+only the fields given. Under that sits the SDK's own default, selected by
+`BehaviorVersion::latest()`: a 3.1 s connect timeout at both subjects, which is why every adapter
+mode passes `--connect-timeout-milliseconds 15000` (see
+[`running.md`](running.md#adapter-and-harness-contract)). "Latest" itself moved between them —
+`v2026_01_12` under s7cmd v1.5.0, `v2026_11_17` under v1.11.0 — bringing a default read timeout
+that S3 does not apply and the SDK's Retry Behavior 2.1 defaults (shorter base backoff for
+non-throttling errors, different retry-token costs, HTTP 5xx no longer poisoning the connection), which plausibly
+apply beneath s3ls-rs's explicit attempts and backoff. Read from the SDK crate sources, not traced
+end to end, and not observed
+([derivation](../research/v1.11.0/report.md#dependencies-on-the-request-path)).
 
 Exit codes are decided in s7cmd, not in the engine's pipeline
 [SRC src/ls_bin/mod.rs:74-104 @ 1cb6a67] [SRC src/dispatch.rs:58-72,434-438 @ 1cb6a67]:

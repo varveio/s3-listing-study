@@ -50,8 +50,9 @@ sets it.
 
 The fixed connect timeout is harness headroom, not a tuning axis: two 2-vCPU, 64-wide runs lost
 their whole listing to a connect timeout of about 3.1 s, which no retry covered (recorded in the
-adapter's comment). That 3.1 s figure is the SDK's default as those runs met it; this study has
-not read it from the SDK source.
+adapter's comment). 3.1 s is the AWS SDK's default connect timeout at both subjects' behavior
+versions, read from the SDK crate source
+([derivation](../research/v1.11.0/report.md#dependencies-on-the-request-path)).
 
 What the concurrency number means depends on the engine (claim `parallel-path-algorithm`): at
 s3ls-rs 1.4.3 it bounds every list request in flight; at 1.0.3, the engine behind every v1.5.0
@@ -80,8 +81,9 @@ normalizer [OBS ../receipts/observations-v1.11.0/adapter-modes/observation.md]:
 | `bucket-list` | 1 | — | anonymous `ListBuckets` answered 307, as at v1.5.0 |
 
 This is an observation: no attempt record, no verifier verdict, one prefix, and count plus
-cross-mode agreement cannot detect a substituted key. `tool.json` records verification as not
-attempted for v1.11.0. Nothing at scale, no signed run, no replay-endpoint run and no interruption
+cross-mode agreement cannot detect a substituted key, and it is not harness smoke: `tool.json`
+records smoke as not run and verification as not attempted for v1.11.0, and the v1.5.0 smoke
+history is in [Smoked modes](#smoked-modes). Nothing at scale, no signed run, no replay-endpoint run and no interruption
 has been made at v1.11.0.
 
 ## Groundwork build (v1.5.0)
