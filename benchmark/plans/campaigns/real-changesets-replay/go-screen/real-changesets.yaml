@@ -4,9 +4,16 @@
 # the count below are in README.md beside this file.
 #
 # Every row is an uncalibrated functional screen under the methodology's
-# 2026-12-16 screening change (docs/methodology.md, Stage 1). The cells are the
-# nine NARA cells (campaigns/nara-replay/go-screen/), and every one is
-# CONDITIONAL: a cell is dispatched only if the same configuration's NARA
+# 2026-12-16 screening change (docs/methodology.md, Stage 1). The cells are
+# seven of the NARA configurations (campaigns/nara-replay/go-screen/). A flat
+# namespace gives a prefix walker no prefix to fan out over, so neither its
+# width nor s7cmd's discovery depth can change what it does here; the
+# prefix-discovery tools therefore run only at their documented defaults
+# (rclone walk c8, s7cmd c64 depth 2, ps3 prefix-count 500), while the range
+# tools keep both widths. The methodology does not require every eligible
+# configuration to enter every rung: eligibility asks only that a
+# configuration completed at least one rung and passed rule 1 on every rung it
+# entered. Every cell is CONDITIONAL: a cell is dispatched only if the same configuration's NARA
 # attempt passed rule 1 (after any permitted replacement) and, for a mode
 # declared accumulating, rule 2 applied to that NARA attempt projects this rung
 # below its ceiling, or in the 80-100 % band, where the cell runs once to
@@ -82,10 +89,8 @@ tools:
   rclone:
     cases:
       - {mode: recursive-walk, concurrency: 8, purpose: diagnostic}
-      - {mode: recursive-walk, concurrency: 64, purpose: diagnostic}
   s7cmd:
     cases:
-      - {mode: recursive-tsv-nosort, concurrency: 16, config: {parallel_depth: 2}, purpose: diagnostic}
       - {mode: recursive-tsv-nosort, concurrency: 64, config: {parallel_depth: 2}, purpose: diagnostic}
   ps3:
     cases:

@@ -2580,20 +2580,33 @@ _RUNG_CELLS = {
     ("swath", "list-tsv", 16, (), False, WIDE_BOX),
     ("swath", "list-tsv", 64, (), False, WIDE_BOX),
 }
+_DEPTH4_C64 = ("s7cmd", "recursive-tsv-nosort", 64, (("parallel_depth", 4),), False, WIDE_BOX)
+# On a flat namespace the prefix-discovery tools run only at their defaults.
+_FLAT_CELLS = _RUNG_CELLS - {
+    ("rclone", "recursive-walk", 64, (), False, WIDE_BOX),
+    ("s7cmd", "recursive-tsv-nosort", 16, _DEPTH2, False, WIDE_BOX),
+}
 GO_SCREEN_RUNGS = {
+    "fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml": (
+        "eb0e7f5af5a2dca9bf1b733572dcb3deef8b6573478021280c0627b6401f6684",
+        "/noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2/manifest.json",
+        {"worker_page": 85, "pivot_probe": 35, "structure_probe": 37},
+        1800,
+        {_DEPTH4_C64},
+    ),
     "nara-replay/go-screen/nara-1950-census.yaml": (
         "6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0",
         "/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json",
         {"worker_page": 86, "pivot_probe": 44, "structure_probe": 50},
         1800,
-        _RUNG_CELLS,
+        _RUNG_CELLS | {_DEPTH4_C64},
     ),
     "real-changesets-replay/go-screen/real-changesets.yaml": (
         "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd",
         "/real-changesets/current-2908fdf/part-*.parquet",
         {"worker_page": 122, "pivot_probe": 88, "structure_probe": 88},
         5400,
-        _RUNG_CELLS,
+        _FLAT_CELLS,
     ),
     "nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml": (
         "de7e0487fe7237590b421299853ff7f88f27a006f5d8528ece23f3be26a2624a",

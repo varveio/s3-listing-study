@@ -22,8 +22,12 @@ change), each in a `go-screen/` directory with its fixture audit beside it:
 [FourCast](campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml),
 [NARA](campaigns/nara-replay/go-screen/nara-1950-census.yaml),
 [flat](campaigns/real-changesets-replay/go-screen/real-changesets.yaml) and
-[NBM](campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml). Every other
-campaign plan is Java-era and refused.
+[NBM](campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml). A cell added to
+a rung after it has run goes in an addendum plan in its own stage directory
+beside the rung's plan (`go-screen-addendum-<what>/`), so the plan that has
+data keeps its bytes and its case ids; the first is
+[`fourcast-replay/go-screen-addendum-s7cmd-depth/`](campaigns/fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml).
+Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.
 

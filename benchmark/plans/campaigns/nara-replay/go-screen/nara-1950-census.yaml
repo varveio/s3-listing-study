@@ -11,8 +11,11 @@
 #   on FourCast and that rules 2 and 3 do not stop. Prefix discovery: rclone
 #   recursive-walk c8 and c64 (rule 2 projects 5 % and 14 % of the 8 GiB
 #   ceiling here), s7cmd recursive-tsv-nosort depth 2 c16 and c64, ps3 list
-#   prefix-count 500. Range splitting: s3p ls-raw c16 and c100, swath list-tsv
-#   c16 and c64.
+#   prefix-count 500, and s7cmd recursive-tsv-nosort depth 4 c64, the
+#   discovery-depth configuration the 2026-12-16 addenda change declares
+#   (campaigns/fourcast-replay/go-screen-addendum-s7cmd-depth/); it advances
+#   here only if its FourCast addendum attempt passes rule 1. Range splitting:
+#   s3p ls-raw c16 and c100, swath list-tsv c16 and c64.
 # - out: ps3 prefix-count 5000 (unresolved on FourCast: a Spot preemption, then
 #   a timeout graded PRESSURE_DEGRADED, so it completed no rung); the six
 #   serial chains (rule 3 retires them after the first rung; five are projected
@@ -87,6 +90,8 @@ tools:
     cases:
       - {mode: recursive-tsv-nosort, concurrency: 16, config: {parallel_depth: 2}, purpose: diagnostic}
       - {mode: recursive-tsv-nosort, concurrency: 64, config: {parallel_depth: 2}, purpose: diagnostic}
+      # Conditional on its FourCast addendum attempt passing rule 1.
+      - {mode: recursive-tsv-nosort, concurrency: 64, config: {parallel_depth: 4}, purpose: diagnostic}
   ps3:
     cases:
       - {mode: list, config: {prefix_count: 500}, purpose: diagnostic}
