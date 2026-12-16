@@ -406,13 +406,39 @@ Swath, its replay server or its benchmark tools. What it assumes about the
 server comes from the v0.6.0 source and documentation, cited where it is used,
 and is restated rather than imported.
 
+### What the probe is trusted to get right
+
+The probe qualifies the study's own replay server, the pinned v0.6.0 image,
+under load. Inside that boundary it must be right about:
+
+- **everything that server can send**, and every way it can misbehave under
+  load or with a wrong fixture: a wrong, missing, reordered, duplicated or
+  truncated entry, an error status, an early or late answer, a closed or
+  reset connection, a malformed or contradictory framing of its answer, bytes
+  no request asked for;
+- **every summary the probe binary itself can write**, including from an
+  interrupted, saturated or partial run: acceptance reads it into verdicts and
+  never raises;
+- **mistaken inputs the harness produces**: a plan for another fixture, layout
+  or deadlines, a probe image the repository's own `build-image` built on
+  another toolbox or at another revision, a case whose timeout the run does
+  not fit.
+
+It is **not** a defence against a hand-edited summary, a forged image
+document, or an adversarial HTTP peer. The summary checks that totals add up
+and latency statistics are ordered, and the image-document checks, catch
+accidents, not forgery. Inspecting the image in its registry at render time
+is outside the boundary too: the document comes from `build-image`, and the
+worker's check of the toolbox metadata embedded in the image it runs in is
+the guard against a mismatched build.
+
 ### The plan
 
 Every request the probe sends, and the answer it must get, is fixed in
 advance by a plan derived offline from the fixture's own key listing with
 DuckDB (`python -m benchmark.replay_probe plan FIXTURE OUT --seed N
---target-concurrency C --deadlines-ms ...`), no Swath code involved. A plan is JSON lines:
-a header, then one request per line. The header freezes the corpus (the
+--target-concurrency C --deadlines-ms ...`), no Swath code involved. A plan is
+JSON lines: a header, then one request per line. The header freezes the corpus (the
 fixture digest and layout, computed as a case's `fixture_sha256` is, and the
 object count), the seed, the counts, the run design below, and the SHA-256 of
 the request lines, which the probe checks byte for byte before it starts.
@@ -451,21 +477,30 @@ against an independent listing in plain Python over both layouts, with a
 truncated directory page, a terminal pivot and multi-byte nested directories
 (`benchmark/tests/test_replay_probe.py`).
 
-The probe's response reader is its own scanner, and it accepts exactly the
-forms the frozen renderer writes (`internal/replay/s3/xml.go`): the fixed
-prolog and root, then only `<Name>` and `</Name>` tags of letters, properly
-nested, with text only directly inside a leaf element. A comment, CDATA
-section, processing instruction, attribute, whitespace inside a tag,
-self-closing tag, text beside an element, or anything after the root is a
-protocol error, not something to interpret. On that grammar it requires
-exactly one `KeyCount`, `IsTruncated` and `EncodingType` of `url`, a
-`NextContinuationToken` exactly when the page is truncated, and exactly one
-`Key` or `Prefix` in each `Contents` or `CommonPrefixes`; it does not check
-that a key's percent-encoding is canonical. The framing is checked as sent,
-before Go normalises it: exactly one `Content-Length`, no
-`Transfer-Encoding`, and no bytes after the declared body; anything else is a
-protocol error and closes the connection. One absolute deadline per request
-governs connecting, writing and reading.
+The probe's response reader is its own scanner and not a general XML parser.
+It refuses as a protocol error anything outside what it validates, which is
+what the frozen renderer writes (`internal/replay/s3/xml.go` and
+`internal/replay/output/output.go`): the fixed prolog and root; only `<Name>`
+and `</Name>` tags of letters, properly nested, each an element the renderer
+writes under that parent, with text only directly inside a leaf, so no
+comment, CDATA section, processing instruction, attribute, whitespace in a
+tag, self-closing tag or stray text; every key and common prefix in the
+renderer's canonical `encoding-type=url` grammar (letters, digits, `- _ . /
+*` as themselves, `+` for a space, `%XX` in upper-case hex for any other byte),
+so no raw byte, line break or entity reaches the decoder; other leaf text
+using only the renderer's escapes; exactly one `KeyCount`, `IsTruncated` and
+`EncodingType` of `url`; a `NextContinuationToken` exactly when the page is
+truncated; and exactly one `Key` or `Prefix` in each `Contents` or
+`CommonPrefixes`. It does not interpret the elements it does not check (an
+`ETag`, a timestamp). The framing is checked in the raw header block, before
+Go normalises it: CRLF line endings only, no folded line, exactly one
+`Content-Length`, no `Transfer-Encoding`, and no bytes after the declared
+body. Before a connection is reused, and when a stage closes it, the probe
+peeks at the socket without consuming or waiting; bytes no request asked for
+are a protocol error, or are counted at close and fail the stage. That sees
+only bytes that have already arrived: a persistent connection cannot prove
+that none will. One absolute deadline per request governs connecting, writing
+and reading.
 
 ### The design: phases, loads and the half-target rule
 
@@ -488,15 +523,18 @@ The plan's `design` fixes the run before it starts:
 - **Measured lengths** are sized when the plan is generated, from the
   deadlines the case serves: a closed loop of *c* workers whose requests each
   take up to 1.25 times their deadline sends shape *s* of weight *w* in *W*
-  at *c / mean time × w / W* a second, and each stage is long enough to hold
-  1.5 times the minimum observations of its rarest shape, rounded up to ten
-  seconds and at least the floor (60 s by default). A design that would need a
-  stage over the cap (900 s) is refused. At FourCast's 85/35/37 ms the mixed
-  phase's serial stage needs 290 s (an 8:1:1 cycle averages 94 ms, so 1.06
-  minority requests a second, and 300 of them); every other stage at
-  concurrency 64 takes the 60 s floor, and the whole run is 1,070 s of
-  warm-up and measurement. The plan records the deadlines it was sized for,
-  and `render` refuses it for a case that serves others.
+  at *c / mean request time × w / W* a second, and each stage is long enough
+  to hold 1.5 times the minimum observations of its rarest shape, rounded up
+  to ten seconds and at least the floor (60 s by default), in exact rational
+  arithmetic so a length that is a whole multiple of ten seconds is not
+  rounded past it. A design that would need a stage over the cap (900 s) is
+  refused. At FourCast's 85/35/37 ms the mixed phase's serial stage needs
+  290 s: the mean request time is 94 ms (the ten-request 8:1:1 cycle takes
+  940 ms), so 1.06 minority requests arrive a second, and 300 of them take
+  282 s. Every other stage at concurrency 64 takes the 60 s floor, and the
+  whole run is 1,070 s of warm-up and measurement. The plan records the
+  deadlines it was sized for, and `render` refuses it for a case that serves
+  others.
 - **Start stagger**: within a stage, worker *w* of *n* starts at *w/n* of the
   stagger, rather than all at once.
 - **Connection policy**: one keep-alive connection per worker, opened in the
@@ -509,14 +547,15 @@ The plan's `design` fixes the run before it starts:
 - **Target concurrency** is at least 4, so the half-target load differs from
   both serial and the target.
 
-**Reading the three loads.** The half-target load is diagnostic, not a test
-of cause. When serial passes and the target fails, an excess that grows from
-half the target to the target indicates a failure under load. A similar excess
-at both is **inconclusive**: it fits a fixed overhead in delivering every
-request, and it equally fits saturation that already begins below half the
-target. It takes further evidence (the server's own HTTP and shape timers over
-the same stages, its cpuset's busy share, another allocation) to tell them
-apart.
+**Reading the three loads.** The acceptance output reports, for every phase
+and shape, the client median and p99 over the deadline at serial, half the
+target and the target (`ratios`). They are described, not classified: no
+pattern across the loads is assigned a cause, and the qualification decision
+below does not depend on one. A latency excess at half the target and at the
+target fits a fixed delivery overhead and fits saturation that begins below
+half the target alike; telling them apart takes other evidence, such as the
+server's own HTTP and shape timers over the same stages and its cpuset's busy
+share.
 
 ### The decision rule for a qualification
 
@@ -525,23 +564,40 @@ this rule, fixed before it runs:
 
 1. One frozen probe plan, the same bytes, runs on both allocations being
    compared, each as the subject of that allocation's own case.
-2. An allocation **qualifies** only when its run is complete and all of these
-   hold: every stage is clean (no transport, protocol, status or correctness
-   error, no reopened connection, no 5xx); the case's replay evidence has no
-   refusal and enough interval samples for the server-side grade; every
-   stage's server meters are present, consistent and reconcile with what the
-   probe sent; and every required acceptance row passes.
-3. Otherwise each of these that applies is reported, separately and never
-   merged, and the run's outcome is the first that applies:
-   - **correctness failure**: any wrong answer, or a protocol, transport or
-     status error, a reopened connection or a 5xx in any stage;
-   - **invalid evidence**: a refused or failed record, a replay refusal, or
-     an `insufficient` row;
-   - **client saturation**: a `void` row;
-   - **latency failure**: a `fail` row on latency or concurrency alone.
-4. A latency failure on one allocation is read with the three loads above. It
-   is a finding about that allocation under the probe's load; it is not, by
-   itself, a statement about why.
+   An allocation whose run is missing, or ran another plan's bytes, has the
+   outcome **invalid evidence**; the other allocation's outcome stands on its
+   own.
+2. Each allocation's probe record gets exactly one outcome
+   (`benchmark.replay_probe.qualification_outcome`, written into the record as
+   `qualification`). Every outcome that applies is reported, separately and
+   never merged; the outcome is the first of these that applies, in order:
+   1. **correctness failure**: in any stage a wrong answer, a protocol,
+      transport or status error, a reopened connection, bytes no request
+      asked for, or a 5xx counted by the server;
+   2. **invalid evidence**: the record is refused or failed; the case's
+      replay evidence has a refusal; the server-side grade is absent,
+      `INSUFFICIENT_EVIDENCE` or `NOT_APPLICABLE`; the acceptance table is
+      absent or empty; or a row is `insufficient` (missing, unreadable or
+      inconsistent evidence, unreadable CPU readings included);
+   3. **client saturation**: a `void` row, which means only that the probe's
+      measured CPU use reached its limit;
+   4. **server pressure**: the server-side grade is `PRESSURE_DEGRADED` or
+      `CAPACITY_FAILED`. Both block qualification even when every client row
+      passes: this page's grade says such an attempt cannot supply timing,
+      because the server's own work did not stay inside the deadline;
+   5. **latency failure**: a `fail` row on latency or concurrency alone;
+   6. **qualified**: none of the above, which requires a complete record, no
+      replay refusal, a `TIMING_VALID` grade, and every required acceptance
+      row passing.
+3. A latency failure is a finding about that allocation under the probe's
+   load. The three loads' ratios are reported beside it; they are not, by
+   themselves, a statement about why.
+
+**What a qualification plan needs.** An unsigned, latency-injected Go replay
+case, whose `timeout_s` fits the probe's run with room: at the FourCast
+deadlines the run is 1,070 s and `render` accepts a case from 1,190 s, so the
+plan should state at least 1,800. The existing Go canary's 900 s is too
+short.
 
 ### A run, and on the harness
 
@@ -578,8 +634,10 @@ different toolbox than the case runs on, built at another revision, or naming
 the toolbox itself as the probe image, and passes the toolbox's revision and
 manifest digest to the worker, which refuses to run (and records why) unless
 the image it is running in carries exactly that toolbox. The worker inside is
-the toolbox's own, and the image build refuses a toolbox that predates it. It drives the replay evidence as the measurement worker does for
-a subject (readiness, the replay plan's declared warm-up, the `before` scrape,
+the toolbox's own, and the image build refuses a toolbox that predates it.
+`render` trusts the image document's account of the image it names, as the
+boundary above says; it does not inspect the registry. The worker drives the
+replay evidence as the measurement worker does for a subject (readiness, the replay plan's declared warm-up, the `before` scrape,
 the interval and cpuset sampler, the `after` scrape), runs the probe between
 them in the subject's restricted environment, and publishes the probe's files
 and a `probe-record.json` marker last, create-only.
@@ -608,24 +666,28 @@ parameters recorded in its output:
 | injection seen | client median at least 0.98 × deadline |
 | median within | client median in [0.98, 1.05] × deadline |
 | p99 within | client p99 at most 1.15 × deadline |
-| clean | no errors, no mismatches, no reopened connections |
+| clean | no errors, no mismatches, no reopened connections, no unsolicited bytes, no 5xx |
 | concurrency reached | achieved mean in flight at least 95% of the load's concurrency |
 | client not bound | probe CPU under 80% of its allocation |
 
 `clean` covers the whole stage, its warm-up and the requests sent after the
-measured window included, and a 5xx the server counted; latency statistics
-come from requests sent inside the window only. A row is `insufficient` when
-its stage is missing or ran another concurrency than the design's, it holds
-fewer than the design's minimum observations, a latency statistic is missing
-or not finite, a mandatory server meter (the HTTP request and error counters,
-the HTTP timer, the shape timer, all registered at startup by v0.6.0
-`internal/replay/server/server.go`) is missing, repeated, non-finite or
-decreasing at a boundary, a clean stage's server counts do not equal what the
-probe sent, no deadline was injected for the shape, or the evidence is
-malformed; `void` when the probe's CPU readings are missing, decreasing, or
-do not bracket the load outside both scrapes, or its CPU use reaches the
-limit, because its latencies then measure the client; `fail` when a check
-fails; `pass` otherwise. The overall verdict is `pass` only when every
+measured window included; latency statistics come from requests sent inside
+the window only. A row is `insufficient` when its stage is missing or ran
+another concurrency than the design's, it holds fewer than the design's
+minimum observations, a latency statistic is missing or not finite, a
+mandatory server meter (the HTTP request and error counters, the HTTP timer,
+the shape timer, all registered at startup by v0.6.0
+`internal/replay/server/server.go`) is missing, repeated, fractional or
+decreasing at a boundary, the server's HTTP timer and request counter
+disagree, a shape overran more often than it was served, a clean stage's
+server counts do not equal what the probe sent, the stage's own totals do
+not add up (shapes against the window, the window and the requests sent
+after it against the run and what was sent) or its latency statistics are
+not ordered, the probe's CPU readings are missing, decreasing or do not
+bracket the load outside both scrapes, no deadline was injected for the
+shape, or the evidence is otherwise malformed; `void` only when the probe's
+measured CPU use reaches the limit, because its latencies then measure the
+client; `fail` when a check fails; `pass` otherwise. The overall verdict is `pass` only when every
 required row passes: missing data never passes, and malformed evidence is a
 verdict, never an exception. Each row also reports the
 server's own shape-timer and HTTP-timer means, overruns and 5xx count over the
