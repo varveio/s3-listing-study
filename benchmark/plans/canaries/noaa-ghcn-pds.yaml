@@ -23,9 +23,6 @@ tools:
   s3-fast-list:
     cases:
       - {mode: list, purpose: diagnostic}
-  swath:
-    cases:
-      - {mode: recursive-tsv, concurrency: 64, purpose: diagnostic}
 
 exclude:
   - {tool: minio-mc, reason: representative runner canary already covers stdout and file subjects}

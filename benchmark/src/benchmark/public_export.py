@@ -1107,17 +1107,28 @@ def _fixture_metadata_uri(fixture_uri: str) -> str:
     return fixture_uri.rsplit("/", 1)[0] + "/fixture.json"
 
 
+NATIVE_SUMMARY_TOOLS: frozenset[str] = frozenset()
+"""Tools whose retained run report :func:`native_summary_block` may project.
+
+Empty: the projection reads the run-report shape of the retired Java Swath
+(``_swath_summary.json``), the only subject that ever wrote one, and nothing
+registered today writes that shape. Gating on the tool name alone would hand
+whatever a later ``swath`` writes to a parser written for a different
+implementation. A capsule whose report this projection is verified to fit
+names its tool here."""
+
+
 def _load_native_summary(
     db_row: sqlite3.Row, result: Mapping[str, Any] | None
 ) -> dict[str, Any] | None:
-    """The Swath run summary, wherever the attempt published one.
+    """The run summary, wherever the attempt published one.
 
     A full-evidence attempt lists it in ``native_manifest`` (hashes); a
     minimal-evidence replay attempt lists it in ``native_files`` (sizes). The
     two are read together, because the first release read only the second and
     so carried a listing phase for one replay capture and no live-S3 row.
     """
-    if not result or db_row["tool"] != "swath":
+    if not result or db_row["tool"] not in NATIVE_SUMMARY_TOOLS:
         return None
     names: set[str] = set()
     for field in ("native_manifest", "native_files"):

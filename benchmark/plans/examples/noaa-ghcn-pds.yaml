@@ -19,7 +19,7 @@ bucket: noaa-ghcn-pds
 region: us-east-1
 
 # The role a case signs with, used only by the subjects that cannot list without
-# one. Four of the eleven have no unsigned request path; the rest list
+# one. Four of the ten have no unsigned request path; the rest list
 # anonymously, because signing adds a signature to every one of ~1,000 requests
 # and that is a different measurement. Each capsule declares which it can issue,
 # so the split is a fact about the tools rather than a choice restated here.
@@ -68,32 +68,3 @@ tools:
   s3kor:
   s3p:
   ps3:
-
-  # The one tool with anything to say. Four rows, because four cases: only the
-  # sorted mode has a reason to care about memory, and the others say so by
-  # simply not being written twice.
-  #
-  # The sweep is the container ceiling, not the box: the box stays a 4 GB
-  # n4-highcpu-2 throughout, and `docker run --memory` is what the process
-  # actually feels. That holds every other variable still — same machine, same
-  # cores, same neighbours — and it reaches values no machine type offers.
-  #
-  # The question is whether sorting still completes when it cannot buffer: at
-  # 2 GB the JVM gets a 1.5 GB heap and has to spill.
-  #
-  # Expect the 2 GB cell to be the one that fails, and treat a kill as a result
-  # rather than a surprise. It leaves ~512 MB for metaspace, code cache, thread
-  # stacks, GC native memory and direct buffers, all charged to the same cgroup
-  # — and MaxDirectMemorySize defaults to roughly the heap size. A sorting run
-  # is the most buffer-hungry shape swath has, so SIGKILL is a plausible
-  # outcome, and a different finding from "it spilled and finished".
-  #
-  # Every row states the ceiling, including the three that share one value: one
-  # left out would resolve to no ceiling at all, and the ID would then say
-  # nothing about the memory the run was given.
-  swath:
-    cases:
-      - {mode: recursive-tsv, container_memory_gb: 4}
-      - {mode: recursive-parquet, container_memory_gb: 4}
-      - {mode: recursive-parquet-sorted, container_memory_gb: 2}
-      - {mode: recursive-parquet-sorted, container_memory_gb: 4}

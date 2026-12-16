@@ -48,7 +48,6 @@ TOOLS = (
     "s4cmd",
     "s5cmd",
     "s7cmd",
-    "swath",
 )
 BUCKET = "bucket-x"
 REGION = "region-y"
@@ -372,74 +371,6 @@ def _s7cmd(mode: str, prefix: str) -> tuple[str, ...]:
     }[mode]
 
 
-def _swath(mode: str, prefix: str) -> tuple[str, ...]:
-    uri = f"s3://{BUCKET}" + (f"/{prefix}" if prefix else "")
-    head = (
-        "-v",
-        "--color",
-        "never",
-        "list",
-        uri,
-        "--region",
-        REGION,
-        "--no-sign-request",
-        # No row states one here, so the capsule renders swath's own declared 64.
-        "--concurrency",
-        "64",
-    )
-    common = (*head, "--checkpoint", "none")
-    dataset = f"{SINK}/listing"
-    report = ("--report", f"{dataset}/_swath_summary.json")
-    return {
-        "recursive-tsv": (*common, "--format", "tsv"),
-        "recursive-jsonl": (*common, "--format", "jsonl"),
-        "recursive-tsv-dataset": (
-            *common,
-            "--format",
-            "tsv",
-            "--output-type",
-            "dir",
-            "-o",
-            dataset,
-            *report,
-            "--text-writers",
-            "3",
-            "--compression",
-            "none",
-        ),
-        "recursive-tsv-zstd": (
-            *common,
-            "--format",
-            "tsv",
-            "--output-type",
-            "dir",
-            "-o",
-            dataset,
-            *report,
-            "--text-writers",
-            "3",
-            "--compression",
-            "zstd",
-        ),
-        "recursive-table": (*common, "--format", "table"),
-        "seed-none": (*common, "--format", "tsv", "--tune", "seed.mode=none"),
-        "recursive-parquet": (*common, "--format", "parquet", "-o", dataset, *report),
-        "recursive-parquet-sorted": (
-            *head,
-            "--checkpoint",
-            "auto",
-            "--format",
-            "parquet",
-            "-o",
-            dataset,
-            *report,
-            "--sort",
-            "--tune",
-            "sort.ignore-disk-check=on",
-        ),
-    }[mode]
-
-
 EXPECTED: dict[str, Callable[[str, str], tuple[str, ...]]] = {
     "aws-cli": _aws,
     "minio-mc": _minio,
@@ -451,7 +382,6 @@ EXPECTED: dict[str, Callable[[str, str], tuple[str, ...]]] = {
     "s4cmd": _s4cmd,
     "s5cmd": _s5cmd,
     "s7cmd": _s7cmd,
-    "swath": _swath,
 }
 FIXED_PREFIXES = {
     "aws-cli": ("/usr/local/bin/aws",),
@@ -464,7 +394,6 @@ FIXED_PREFIXES = {
     "s4cmd": ("/usr/local/bin/s4cmd",),
     "s5cmd": ("/s5cmd",),
     "s7cmd": ("/usr/local/bin/s7cmd",),
-    "swath": ("/opt/java/openjdk/bin/java", "-jar", "/opt/swath/swath.jar"),
 }
 EXPECTED_MODES = {
     "aws-cli": {
@@ -526,16 +455,6 @@ EXPECTED_MODES = {
         "max-depth",
         "shallow-tsv",
         "bucket-list",
-    },
-    "swath": {
-        "recursive-tsv",
-        "recursive-jsonl",
-        "recursive-tsv-dataset",
-        "recursive-tsv-zstd",
-        "recursive-table",
-        "seed-none",
-        "recursive-parquet",
-        "recursive-parquet-sorted",
     },
 }
 
@@ -652,13 +571,6 @@ def test_an_empty_endpoint_is_byte_identical_for_every_capsule_mode(tool: str) -
             "p/",
             ("--target-endpoint-url", ENDPOINT, "--target-force-path-style"),
             {},
-        ),
-        (
-            "swath",
-            "recursive-tsv",
-            "p/",
-            ("--endpoint-url", ENDPOINT),
-            {"JAVA_TOOL_OPTIONS": f"-XX:MaxRAMPercentage={HEAP_PERCENT}"},
         ),
     ],
 )
@@ -1015,38 +927,6 @@ def test_a_concurrency_reaches_argv_only_where_the_capsule_declares_the_axis(too
         assert "2" in adapter.compile(request), f"{tool} {mode} accepted 2 and dropped it"
 
 
-def test_swath_declares_what_each_mode_produces_and_what_it_asked_for() -> None:
-    """The JVM subject's manifest: product per mode, the asked-for width, the heap share."""
-    adapter = load_command_adapter(adapter_path("swath"))
-    assert {mode: manifest.product for mode, manifest in adapter.modes.items()} == {
-        "recursive-tsv": "text",
-        "recursive-jsonl": "text",
-        "recursive-tsv-dataset": "text",
-        "recursive-tsv-zstd": "text",
-        "recursive-table": "text",
-        "seed-none": "text",
-        "recursive-parquet": "parquet",
-        "recursive-parquet-sorted": "parquet-sorted",
-    }
-    # The aligned sink discards etag and storage_class, so it cannot be verified
-    # on the same fields as the modes it would otherwise be ranked against.
-    assert adapter.modes["recursive-table"].fields == ("key", "size", "mtime")
-    assert not adapter.modes["recursive-table"].permits_purpose("measurement")
-    # A silent plan records swath's own width, not the study's cap: 64 from
-    # upstream source. What a campaign asks for is a row field, and what the run
-    # achieved is evidence — --concurrency is an AIMD limit starting at min(4, N).
-    assert adapter.effective_config("recursive-tsv", {}) == {
-        "concurrency": 64,
-        "heap_percent": HEAP_PERCENT,
-        "mode": "recursive-tsv",
-    }
-    assert adapter.effective_config("recursive-tsv", {"concurrency": 8})["concurrency"] == 8
-    request = CommandRequest("recursive-tsv", BUCKET, REGION, tool="swath", visible_memory_gb=2.0)
-    assert adapter.build_env(request) == {
-        "JAVA_TOOL_OPTIONS": f"-XX:MaxRAMPercentage={HEAP_PERCENT}"
-    }
-
-
 def test_s7cmd_renders_fixture_specific_discovery_and_retry_controls() -> None:
     adapter = load_command_adapter(adapter_path("s7cmd"))
 
@@ -1062,118 +942,6 @@ def test_s7cmd_renders_fixture_specific_discovery_and_retry_controls() -> None:
 
     assert argv[argv.index("--max-parallel-listing-max-depth") + 1] == "1"
     assert argv[argv.index("--aws-max-attempts") + 1] == "1"
-
-
-def test_swath_renders_retained_output_controls_and_refuses_the_wrong_mode() -> None:
-    adapter = load_command_adapter(adapter_path("swath"))
-    request = CommandRequest(
-        "recursive-tsv-dataset",
-        BUCKET,
-        REGION,
-        tool="swath",
-        sink_dir=SINK,
-        config={
-            "concurrency": 16,
-            "jvm_max_heap": "4g",
-            "text_writers": 3,
-            "text_part_size": "1gb",
-            "writeback_size": "32mb",
-            "part_rotation_interval": "0",
-            "part_rotation_max_rows": 0,
-        },
-    )
-    argv = adapter.compile(request)
-    assert argv[-12:] == (
-        "--text-writers",
-        "3",
-        "--compression",
-        "none",
-        "--text-part-size",
-        "1gb",
-        "--writeback-size",
-        "32mb",
-        "--part-rotation-interval",
-        "0",
-        "--part-rotation-max-rows",
-        "0",
-    )
-    assert adapter.build_env(request) == {
-        "JAVA_TOOL_OPTIONS": f"-XX:MaxRAMPercentage={HEAP_PERCENT} -Xmx4g"
-    }
-
-    # Heap is an environment control, not a formatter flag. Every Swath mode
-    # consumes it even when that mode's argv-specific allowlist is empty.
-    for mode in ("recursive-tsv", "recursive-parquet", "recursive-parquet-sorted"):
-        heap_only = CommandRequest(
-            mode,
-            BUCKET,
-            REGION,
-            tool="swath",
-            sink_dir=SINK,
-            config={"jvm_max_heap": "4g"},
-        )
-        adapter.compile(heap_only)
-        assert adapter.build_env(heap_only) == {
-            "JAVA_TOOL_OPTIONS": f"-XX:MaxRAMPercentage={HEAP_PERCENT} -Xmx4g"
-        }
-
-    with pytest.raises(CommandAdapterError, match=r"does not use config key.*text_writers"):
-        adapter.compile(
-            CommandRequest(
-                "recursive-parquet",
-                BUCKET,
-                REGION,
-                tool="swath",
-                sink_dir=SINK,
-                config={"text_writers": 3},
-            )
-        )
-
-
-def test_swath_asks_every_directory_mode_for_its_run_report_beside_the_manifest() -> None:
-    """Swath writes `_swath_summary.json` unprompted only for Parquet directories;
-    the adapter asks for it explicitly, at that same path, in every directory mode."""
-    adapter = load_command_adapter(adapter_path("swath"))
-    for mode in (
-        "recursive-tsv-zstd",
-        "recursive-tsv-dataset",
-        "recursive-parquet",
-        "recursive-parquet-sorted",
-    ):
-        argv = adapter.compile(CommandRequest(mode, BUCKET, REGION, tool="swath", sink_dir=SINK))
-        at = argv.index("--report")
-        assert argv[at + 1] == f"{SINK}/listing/_swath_summary.json"
-        assert argv[argv.index("-o") + 1] == f"{SINK}/listing"
-    stdout_mode = adapter.compile(CommandRequest("recursive-tsv", BUCKET, REGION, tool="swath"))
-    assert "--report" not in stdout_mode
-
-
-def test_swath_renders_engine_readahead_in_every_mode_and_refuses_other_values() -> None:
-    """`engine_readahead` is a listing-engine control, so it rides in the common
-    head ahead of the mode's formatter flags and no mode refuses it."""
-    adapter = load_command_adapter(adapter_path("swath"))
-    for mode in ("recursive-tsv", "recursive-tsv-zstd", "recursive-parquet-sorted"):
-        argv = adapter.compile(
-            CommandRequest(
-                mode,
-                BUCKET,
-                REGION,
-                tool="swath",
-                sink_dir=SINK,
-                config={"engine_readahead": "on"},
-            )
-        )
-        tune_at = argv.index("--tune")
-        assert argv[tune_at + 1] == "engine.readahead=on"
-        assert tune_at < argv.index("--checkpoint")
-    silent = adapter.compile(CommandRequest("recursive-tsv", BUCKET, REGION, tool="swath"))
-    assert "engine.readahead=on" not in silent and "engine.readahead=off" not in silent
-    with pytest.raises(CommandAdapterError, match=r"engine_readahead must be 'on' or 'off'"):
-        adapter.compile(
-            CommandRequest(
-                "recursive-tsv", BUCKET, REGION, tool="swath", config={"engine_readahead": True}
-            )
-        )
 
 
 def test_one_rule_decides_what_a_producing_mode_inherits() -> None:
@@ -1220,10 +988,6 @@ def test_commands_compile_exact_subject_argv() -> None:
     argv = aws.compile(CommandRequest("s3api-v2-json", "bucket", "us-east-1", tool="aws-cli"))
     assert argv[:2] == ("/usr/local/bin/aws", "s3api")
     assert "--no-sign-request" in argv
-
-    swath = load_command_adapter(ROOT / "tools/swath/adapter/command.py")
-    argv = swath.compile(CommandRequest("recursive-tsv", "bucket", "us-east-1", tool="swath"))
-    assert argv[:3] == ("/opt/java/openjdk/bin/java", "-jar", "/opt/swath/swath.jar")
 
 
 def test_s5cmd_fanout_execs_with_an_inherited_commands_file(tmp_path: Path) -> None:

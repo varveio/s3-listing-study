@@ -1524,15 +1524,17 @@ def test_a_preparation_another_launch_made_is_bound_only_when_asked_for(
     assert (hinted.input_artifact_sha256, hinted.produced_by) == (keyspace, listing.attempt_id)
 
 
-def test_a_swath_job_names_its_heap_variable_once_and_the_worker_takes_it(
+def test_a_managed_runtime_job_names_its_heap_variable_once_and_the_worker_takes_it(
     tmp_path: Path,
 ) -> None:
-    """The seam this closed: the plan rendered JAVA_TOOL_OPTIONS into `--case-env`
-    while swath's capsule rendered it too, and the worker refuses two sources for
-    one key — so every swath attempt died before its subject started.
+    """The seam this closed: the plan rendered the heap variable into `--case-env`
+    while the capsule rendered it too, and the worker refuses two sources for one
+    key — so every attempt of the JVM subject (the retired Java Swath, where this
+    was found) died before its subject started. s3p's V8 heap is the managed
+    runtime on the roster today.
     """
     plan = loaded_plan()
-    case = next(c for c in plan.cases if c.tool == "swath")
+    case = next(c for c in plan.cases if c.tool == "s3p")
     images = image_set(tmp_path)
     _, _, build = campaign.planned_attempt(case, context(plan, case, images))
     _, request = build(1)
@@ -1556,17 +1558,17 @@ def test_a_swath_job_names_its_heap_variable_once_and_the_worker_takes_it(
         heap_percent=HEAP_PERCENT,
     )
     assert measure.validate_environment_inputs(functional_env) is None
-    assert functional_env["JAVA_TOOL_OPTIONS"] == f"-XX:MaxRAMPercentage={HEAP_PERCENT}"
+    assert functional_env["NODE_OPTIONS"].startswith("--max-old-space-size=")
     # The subject's whole environment, assembled as the worker assembles it: the
-    # share reaches the JVM once, from the capsule that knows the flag.
+    # share reaches the runtime once, from the capsule that knows the flag.
     env = {
         **measure.SUBJECT_ENV,
         "AWS_REGION": args.region,
         "AWS_DEFAULT_REGION": args.region,
         **functional_env,
     }
-    assert [name for name in env if "JAVA" in name] == ["JAVA_TOOL_OPTIONS"]
-    assert not [token for token in (*argv, *command) if "MaxRAMPercentage" in token]
+    assert [name for name in env if "NODE" in name] == ["NODE_OPTIONS"]
+    assert not [token for token in (*argv, *command) if "max-old-space-size" in token]
 
 
 def test_a_slot_resolves_once_however_many_passes_see_it(

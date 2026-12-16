@@ -13,6 +13,7 @@ import pytest
 
 import benchmark.plan as bench
 import benchmark.plan_cli as bench_cli
+from benchmark.contract import TOOLBOX_TOOLS
 from benchmark.runtime import command_adapter as capsule
 
 ROOT = Path(__file__).parents[2]
@@ -169,28 +170,20 @@ def test_the_committed_plan_loads() -> None:
     loaded = bench.Plan.load(bench.default_path("noaa-ghcn-pds"))
     assert loaded.bucket == "noaa-ghcn-pds"
     assert loaded.region == "us-east-1"
-    assert len(loaded.tools()) == 10
-    # Nine bare tools, plus s3-fast-list's two rows and swath's four: 2
-    # streaming modes at one ceiling and the sorted mode at two.
-    assert len(loaded.cases) == 14
+    # Nine of the ten registered tools; s4cmd is the shared owner exclusion.
+    # Swath is absent while its capsule is between implementations.
+    assert len(loaded.tools()) == 9
+    # Eight bare tools, plus s3-fast-list's two rows.
+    assert len(loaded.cases) == 10
     assert loaded.exclusions == (
         bench.Exclusion(
             tool="s4cmd",
             reason="owner decision — excluded from comparative and replay runs",
         ),
     )
-    assert len(loaded.cases_for("swath")) == 4
-
-    # The sweep is the container ceiling; the box does not move, so nothing but
-    # the memory the process can feel differs across the sorted pair.
-    sorted_cases = [c for c in loaded.cases_for("swath") if "sorted" in c.mode]
-    assert {c.resources.machine_type for c in sorted_cases} == {"n4-highcpu-2"}
-    assert sorted(c.resources.container_memory_gb or 0 for c in sorted_cases) == [2, 4]
-
-    # 75% of what the container can see, not of the box it sits on.
-    constrained = next(c for c in sorted_cases if c.resources.container_memory_gb == 2)
-    assert constrained.resources.docker_options == ("--memory=2g", "--memory-swap=2g")
-    assert constrained.heap_percent == 75
+    assert "swath" not in loaded.tools()
+    # 75% of what the case lets the process see, carried on every case.
+    assert {c.heap_percent for c in loaded.cases} == {75}
 
 
 def test_the_repeatability_canary_keeps_the_full_roster() -> None:
@@ -203,7 +196,7 @@ def test_the_repeatability_canary_keeps_the_full_roster() -> None:
     )
     loaded = bench.Plan.load(path, default_exclusions=exclusions)
     bench.check_roster(loaded, bench_cli.registered_tools())
-    assert len(loaded.cases) == 11
+    assert len(loaded.cases) == 10
     assert all(case.reps == 1 and case.purpose == "canary" for case in loaded.cases)
 
 
@@ -227,7 +220,6 @@ def test_runner_qualification_plans_keep_their_declared_rosters() -> None:
         "aws-cli",
         "rclone",
         "s3-fast-list",
-        "swath",
     }
     assert all(case.purpose == "diagnostic" for case in real_s3.cases)
 
@@ -284,9 +276,9 @@ def test_replay_latency_model_refuses_other_scalars_and_malformed_mappings(
 
 def test_the_committed_plan_matches_the_registered_tools() -> None:
     """The roster rule only means anything if the shipped plan actually obeys it."""
-    root = Path(__file__).resolve().parents[2]
-    registered = {p.parents[1].name for p in root.glob("tools/*/build/image.json")}
-    bench.check_roster(bench.Plan.load(bench.default_path("noaa-ghcn-pds")), registered)
+    bench.check_roster(
+        bench.Plan.load(bench.default_path("noaa-ghcn-pds")), bench_cli.registered_tools()
+    )
 
 
 def test_every_default_mode_is_one_its_adapter_implements() -> None:
@@ -658,10 +650,10 @@ def test_duplicate_values_on_an_independent_axis_are_refused_as_one_case(
 
 
 @pytest.mark.parametrize("bucket", ["noaa-rtma-pds"])
-def test_large_bucket_campaign_plans_resolve_seventeen_cases(bucket: str) -> None:
+def test_large_bucket_campaign_plans_resolve_ten_cases(bucket: str) -> None:
     loaded = bench.Plan.load(bench.default_path(bucket))
-    assert len(loaded.cases) == 17
-    assert len(loaded.cases_for("swath")) == 7
+    assert len(loaded.cases) == 10
+    assert not loaded.cases_for("swath")
 
 
 # ── the container ceiling and the heap ───────────────────────────────────────
@@ -1393,8 +1385,8 @@ def test_a_mode_the_adapter_lacks_is_refused(tmp_path: Path) -> None:
 def test_resolve_plan_expands_the_committed_plan(capsys: pytest.CaptureFixture[str]) -> None:
     assert bench_cli.resolve_plan_main(["--bucket", "noaa-ghcn-pds"]) == 0
     out = capsys.readouterr().out
-    assert "14 cases, 14 attempts" in out
-    assert "recursive-parquet-sorted.container_memory_gb-2" in out
+    assert "10 cases, 10 attempts" in out
+    assert "list-hinted.segments-16" in out
 
 
 def test_resolve_plan_emits_machine_readable_cases(
@@ -1402,7 +1394,7 @@ def test_resolve_plan_emits_machine_readable_cases(
 ) -> None:
     assert bench_cli.resolve_plan_main(["--bucket", "noaa-ghcn-pds", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
-    assert len(payload["cases"]) == 14
+    assert len(payload["cases"]) == 10
     # The plan digest travels with the resolution so a submission can cite the
     # exact bytes it expanded.
     assert len(payload["plan_sha256"]) == 64
@@ -1417,5 +1409,10 @@ def test_resolve_plan_reports_a_bad_plan_without_a_traceback(
 
 
 def test_every_registered_tool_is_discoverable() -> None:
-    """The roster check is only as good as the set it compares against."""
-    assert len(bench_cli.registered_tools()) == 11
+    """The roster check is only as good as the set it compares against.
+
+    Ten while Swath is between implementations: the retired Java capsule keeps
+    its build declaration as a record and is excluded by name.
+    """
+    assert bench_cli.registered_tools() == set(TOOLBOX_TOOLS)
+    assert "swath-java" not in bench_cli.registered_tools()

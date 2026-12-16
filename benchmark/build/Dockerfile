@@ -96,8 +96,6 @@ ADD --checksum=sha256:34ecf3a725e835e88ad115a73d6e7b3a324c95677439c43f5baec536d8
 RUN tar xzf /tmp/s7cmd.tar.gz -C /tmp \
     && install -m 0755 /tmp/s7cmd /usr/local/bin/s7cmd
 
-FROM ghcr.io/varveio/swath@sha256:0bbc96c10b4b63d184cce76734679dd4a2f54a1c81c7c94c1000f7114eab8e43 AS swath_install
-
 # Only subject runtime binaries and closures cross into the final toolbox.
 FROM runtime_base AS toolbox
 COPY --from=aws_cli_install /opt/aws-cli/ /opt/aws-cli/
@@ -113,8 +111,6 @@ COPY --from=s3p_install /usr/local/bin/node /usr/local/bin/node
 COPY --from=s3p_install /build/node_modules/ /opt/s3p/node_modules/
 COPY --from=s5cmd_install /s5cmd /s5cmd
 COPY --from=s7cmd_install /usr/local/bin/s7cmd /usr/local/bin/s7cmd
-COPY --from=swath_install /opt/java/openjdk/ /opt/java/openjdk/
-COPY --from=swath_install /opt/swath/swath.jar /opt/swath/swath.jar
 # Per-tool work stays in its own instruction so a `# slice:` marker can attribute
 # it; an unmarked line is platform, which over-invalidates rather than hides.
 # slice: aws-cli

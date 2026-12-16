@@ -65,7 +65,7 @@ directories; the cost is probe requests and guesses that can land badly.
 | --- | --- | --- |
 | [`S3P`](s3p/) | Recursive bisection of the keyspace using synthetic midpoint keys | Completed 143M, count matched, in 4,238.8 s at c16 in its key-only mode. The release does not establish CPU or width effects. |
 | [`PS3`](ps3/) | Brute-force character expansion of the keyspace | Completed 4.08M, count matched, in 369.3 s. It issues about 115 replay requests per page; the wider arm reached the 1,800 s cap without a count. |
-| [`Swath`](swath/) | Range splitting with work stealing: a cheap initial division, then idle workers steal and re-split busy ranges while the run proceeds. The tool we build; same rules as every other subject. | Completed 143M, count matched, in 173.7 s at c256 on a larger replay server than the other tools had. Every replay row on the small-directory fixtures failed the timing gate because of the instrument's structure-probe defect. On live S3, once each: 1.07 billion rows in 5 m 41 s, 960 million in 9 m 45 s. |
+| Swath ([Java, retired](swath-java/)) | Range splitting with work stealing: a cheap initial division, then idle workers steal and re-split busy ranges while the run proceeds. The tool we build; same rules as every other subject. | Every Swath row in this release ran the Java implementation (final version 0.3.2), whose capsule is kept at [`swath-java/`](swath-java/) as their record. Completed 143M, count matched, in 173.7 s at c256 on a larger replay server than the other tools had. Every replay row on the small-directory fixtures failed the timing gate because of the instrument's structure-probe defect. On live S3, once each: 1.07 billion rows in 5 m 41 s, 960 million in 9 m 45 s. Upstream has since rewritten Swath in Go; that capsule is in preparation at v0.6.0 and will take `swath/`. Until it lands, Swath is not on the runnable roster. |
 
 ### Supplied partitions
 
@@ -97,8 +97,9 @@ operations, `s3pd` (a downloader), the legacy Python `s3p`, and
 
 Groundwork split the roster by how a tool can be reached at all: aws-cli,
 s5cmd, s7cmd, rclone, minio-mc, s3-fast-list and Swath list public buckets
-anonymously; s3p, s3kor, s4cmd and ps3 expose no unsigned request path and
-ran under a scoped list-only credential. Groundwork receipts under each
+anonymously (Swath here meaning the Java implementation the release ran); s3p,
+s3kor, s4cmd and ps3 expose no unsigned request path and ran under a scoped
+list-only credential. Groundwork receipts under each
 `receipts/` directory are single smoke runs against one small public bucket,
 with no verifier verdict; they are not comparable to anything. The release
 rows are a separate layer, and no row in either layer carries a verifier
@@ -143,7 +144,9 @@ Every runnable tool uses the same layout:
 
 The purpose and content contract for every layer is defined in
 [`../docs/operating/tool-structure.md`](../docs/operating/tool-structure.md). Contextual entries
-(`pure-storage`, `s3-inventory`) are README-only directories.
+(`pure-storage`, `s3-inventory`) are README-only directories. `swath-java` keeps
+the full layout as the record of a retired implementation: it is not a
+runnable subject, and its data files keep the id `swath` its release rows carry.
 
 Nothing is run on the host — see
 [`../docs/methodology.md`](../docs/methodology.md) § 3a. Comparative images use

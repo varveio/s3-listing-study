@@ -9,7 +9,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
+from types import MappingProxyType
 
 # verify.py's refusal ladder: a distinct code per reason a comparison did not
 # reach a verdict, never folded into FAIL. Codes 0-8 are per comparison; 9 is the
@@ -59,9 +63,57 @@ TOOLBOX_TOOLS = frozenset(
         "s3p",
         "s5cmd",
         "s7cmd",
-        "swath",
     }
 )
+
+
+@dataclass(frozen=True)
+class RetiredCapsule:
+    """A capsule directory kept as the record of an implementation the study no longer runs.
+
+    The directory is not a subject: it is in no roster, builds into no toolbox,
+    and is excluded from the worker image. Its data files keep the id its
+    published rows carry (``tool``), which is why the directory name and the id
+    differ, and why every reader that equates the two consults this table.
+    """
+
+    tool: str
+    """The tool id its data files and its published rows carry."""
+    release: str
+    """The release whose rows this capsule is the record behind."""
+    retired_at: str
+    """ISO-8601 instant the implementation left the roster. A ledger row of
+    ``tool`` recorded before it is this lineage or cannot be told apart from it:
+    seven of the release's rows carry no reported version, so neither version
+    nor anything else on the row separates the two implementations."""
+
+
+RETIRED_CAPSULES: Mapping[str, RetiredCapsule] = MappingProxyType(
+    {
+        "swath-java": RetiredCapsule(
+            tool="swath",
+            release="2026-09-scale-diagnostics",
+            retired_at="2026-12-16T00:00:00+00:00",
+        ),
+    }
+)
+
+
+def retired_lineage(tool: str, recorded_at: str | None) -> tuple[str, RetiredCapsule] | None:
+    """The retired capsule a row of ``tool`` recorded at ``recorded_at`` may belong to.
+
+    ``None`` means the row is the current lineage's. A row with no timestamp is
+    treated as retired, since nothing then places it after the cutover.
+    """
+    for directory, retired in RETIRED_CAPSULES.items():
+        if retired.tool != tool:
+            continue
+        if recorded_at is None:
+            return directory, retired
+        when = datetime.fromisoformat(recorded_at)
+        if when.tzinfo is None or when < datetime.fromisoformat(retired.retired_at):
+            return directory, retired
+    return None
 
 
 # The authenticated stratum's credential travels as ONE Batch secretVariable
