@@ -13,7 +13,7 @@ Date (UTC): 2026-12-16.
 
 | | |
 | --- | --- |
-| Subject image | `s3study-daft-0.7.26-install:local`, image ID `sha256:c32e3a9c011f2dbf9827a56f7968cb7404eb9f39dad9e02697a97ee1fa305cff`; see [`../build/observation.md`](../build/observation.md) |
+| Subject image | `s3study-daft-0.7.26-install:local`, image ID `sha256:3cddc9692d209d9228e2ecaf86a55ff1f788d8acbd85bb2efaa8928386d87205`; see [`../build/observation.md`](../build/observation.md) |
 | Server | `ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d`, the digest `APPROVED_GO_REPLAY_IMAGES` lists (swath v0.6.0), `serve --serving-mode sorted --inject-latency worker_page=85ms,pivot_probe=35ms,structure_probe=37ms --latency-scale 1.0 --max-concurrent-requests 4096 --parquet-connections 64`, list index on (its default) |
 | Network | a docker network created `--internal`, which has no route off the host; the namespace every case ran in was created with `--dns-search=.`, so its resolver configuration has no search line (recorded as `control.resolver_search_lines` in [`summary.json`](summary.json)) |
 | Fixtures | six, each made from a key list by `benchmark.replay_fixture.generate_parquet` (the harness's generator, DuckDB 1.5.5) and then the server image's own `sort-fixture`, which writes the stamped SeekParquet dataset the Go server serves; their manifest digests and `sort-fixture` lines are under `fixtures` in [`summary.json`](summary.json) |
@@ -51,9 +51,9 @@ exactly as in [`../adapter-modes/observation.md`](../adapter-modes/observation.m
 `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (the value `test`; the server
 validates no signature). After the cases, a second capture in the same
 namespace holds a control: `import daft` with the telemetry opt-out unset, then
-eight seconds' sleep. The second command re-read both captures with the
-committed `summarize_pcap` after it learned to decode IPv6 hop-by-hop headers;
-nothing was re-run.
+eight seconds' sleep. The second command re-reads both captures with the
+committed `summarize_pcap` and rewrites only their parses in `summary.json`;
+it re-runs nothing.
 
 Retained here: [`summary.json`](summary.json) (every case's argv, environment,
 exit code, row counts, server request counts, and the parse of both captures),
@@ -74,8 +74,8 @@ capture is not retained; its parse is in `summary.json`.
 | `tree` | tree, whole, 8 | 0 | 32,000 / 32,000, equal | 111 delimiter + 10 plain pages, all 2xx |
 | `tree-concurrency-32` | tree, whole, 32 | 0 | 32,000 / 32,000, equal | 111 delimiter + 10 plain pages, all 2xx |
 | `ctrl-byte` | ctrl-byte, whole | 0 | 2 / 2, equal, `ctrl<U+0001>byte` included | 1 delimiter, 2xx |
-| `double-slash` | double-slash, whole | killed at the 60 s timeout | none | 1,571 delimiter requests, all 2xx, no row |
-| `lead-slash` | lead-slash, whole | killed at the 60 s timeout | none | 1,570 delimiter requests, all 2xx, no row |
+| `double-slash` | double-slash, whole | killed at the 60 s timeout | none | 1,576 delimiter requests, all 2xx, no row |
+| `lead-slash` | lead-slash, whole | killed at the 60 s timeout | none | 1,574 delimiter requests, all 2xx, no row |
 
 What the meters show, and no more: no case's server count shows a
 `pivot_probe`. In the whole-bucket listings that completed (`awkward` at three
@@ -91,9 +91,9 @@ is a HEAD of the exact key) and `missing-bucket`. The meters do not record what
 those two requests were, what any response contained, or whether any request
 was a retry.
 
-The capture parse (`summary.json`, `capture`) holds 37,007 packets. Every IPv4
+The capture parse (`summary.json`, `capture`) holds 37,084 packets. Every IPv4
 packet was TCP between the subject's namespace (172.18.0.2) and port 9000 of one
-of the six servers. The rest were 40 ARP packets and 11 IPv6 packets, every one
+of the six servers. The rest were 40 ARP packets and 10 IPv6 packets, every one
 ICMPv6 (types 133 and 135, neighbour discovery, and 143, multicast listener
 reports) from a link-local or the unspecified address to a multicast address.
 No DNS question appeared over IPv4 or IPv6. The control capture held 16

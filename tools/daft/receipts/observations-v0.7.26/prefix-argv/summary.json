@@ -12,7 +12,7 @@
       "--output=/sink/listing.jsonl",
       "--max-connections",
       "8",
-      "--endpoint-url=http://127.0.0.1:42279"
+      "--endpoint-url=http://127.0.0.1:41673"
     ],
     "env": {
       "DO_NOT_TRACK": "1",
@@ -26,14 +26,14 @@
     "exit_code": 0,
     "timed_out": false,
     "timeout_s": 60,
-    "container_wall_s": 0.721,
+    "container_wall_s": 0.414,
     "product_present": true,
     "product_lines": 0,
     "home_files": [],
     "tmp_files": [],
     "stderr_daft_list": [
-      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.122, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
-      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 0, \"seconds\": 0.144}"
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.081, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:41673\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 0, \"rows\": 0, \"seconds\": 0.093}"
     ],
     "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "prefix": "",
@@ -72,7 +72,7 @@
       "--output=/sink/listing.jsonl",
       "--max-connections",
       "8",
-      "--endpoint-url=http://127.0.0.1:42279"
+      "--endpoint-url=http://127.0.0.1:41673"
     ],
     "env": {
       "DO_NOT_TRACK": "1",
@@ -86,14 +86,14 @@
     "exit_code": 4,
     "timed_out": false,
     "timeout_s": 60,
-    "container_wall_s": 0.62,
+    "container_wall_s": 0.364,
     "product_present": true,
     "product_lines": 0,
     "home_files": [],
     "tmp_files": [],
     "stderr_daft_list": [
-      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.121, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/--/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
-      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.143}",
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.081, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/--/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:41673\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.093}",
       "daft_list: Daft reported 1 listing(s) not found (first: 's3://stub-bucket/--'); the listing is not a complete result"
     ],
     "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -142,7 +142,7 @@
       "--output=/sink/listing.jsonl",
       "--max-connections",
       "8",
-      "--endpoint-url=http://127.0.0.1:42279"
+      "--endpoint-url=http://127.0.0.1:41673"
     ],
     "env": {
       "DO_NOT_TRACK": "1",
@@ -156,14 +156,14 @@
     "exit_code": 4,
     "timed_out": false,
     "timeout_s": 60,
-    "container_wall_s": 0.574,
+    "container_wall_s": 0.364,
     "product_present": true,
     "product_lines": 0,
     "home_files": [],
     "tmp_files": [],
     "stderr_daft_list": [
-      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.123, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/-/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
-      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.145}",
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.082, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/-/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:41673\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.095}",
       "daft_list: Daft reported 1 listing(s) not found (first: 's3://stub-bucket/-'); the listing is not a complete result"
     ],
     "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -208,7 +208,7 @@
       "--output=/sink/listing.jsonl",
       "--max-connections",
       "8",
-      "--endpoint-url=http://127.0.0.1:42279"
+      "--endpoint-url=http://127.0.0.1:41673"
     ],
     "env": {
       "DO_NOT_TRACK": "1",
@@ -222,14 +222,14 @@
     "exit_code": 4,
     "timed_out": false,
     "timeout_s": 60,
-    "container_wall_s": 0.622,
+    "container_wall_s": 0.364,
     "product_present": true,
     "product_lines": 0,
     "home_files": [],
     "tmp_files": [],
     "stderr_daft_list": [
-      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.124, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/-a/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
-      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.145}",
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.096, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/-a/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:41673\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.11}",
       "daft_list: Daft reported 1 listing(s) not found (first: 's3://stub-bucket/-a'); the listing is not a complete result"
     ],
     "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -274,7 +274,7 @@
       "--output=/sink/listing.jsonl",
       "--max-connections",
       "8",
-      "--endpoint-url=http://127.0.0.1:42279"
+      "--endpoint-url=http://127.0.0.1:41673"
     ],
     "env": {
       "DO_NOT_TRACK": "1",
@@ -288,14 +288,14 @@
     "exit_code": 4,
     "timed_out": false,
     "timeout_s": 60,
-    "container_wall_s": 0.572,
+    "container_wall_s": 0.364,
     "product_present": true,
     "product_lines": 0,
     "home_files": [],
     "tmp_files": [],
     "stderr_daft_list": [
-      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.127, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/--help/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
-      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.147}",
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.08, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/--help/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:41673\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.093}",
       "daft_list: Daft reported 1 listing(s) not found (first: 's3://stub-bucket/--help'); the listing is not a complete result"
     ],
     "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -340,7 +340,7 @@
       "--output=/sink/listing.jsonl",
       "--max-connections",
       "8",
-      "--endpoint-url=http://127.0.0.1:42279"
+      "--endpoint-url=http://127.0.0.1:41673"
     ],
     "env": {
       "DO_NOT_TRACK": "1",
@@ -354,14 +354,14 @@
     "exit_code": 4,
     "timed_out": false,
     "timeout_s": 60,
-    "container_wall_s": 0.565,
+    "container_wall_s": 0.365,
     "product_present": true,
     "product_lines": 0,
     "home_files": [],
     "tmp_files": [],
     "stderr_daft_list": [
-      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.124, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/--prefix=x/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
-      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.144}",
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.083, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/--prefix=x/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:41673\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.095}",
       "daft_list: Daft reported 1 listing(s) not found (first: 's3://stub-bucket/--prefix=x'); the listing is not a complete result"
     ],
     "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -406,7 +406,7 @@
       "--output=/sink/listing.jsonl",
       "--max-connections",
       "8",
-      "--endpoint-url=http://127.0.0.1:42279"
+      "--endpoint-url=http://127.0.0.1:41673"
     ],
     "env": {
       "DO_NOT_TRACK": "1",
@@ -420,14 +420,14 @@
     "exit_code": 4,
     "timed_out": false,
     "timeout_s": 60,
-    "container_wall_s": 0.638,
+    "container_wall_s": 0.415,
     "product_present": true,
     "product_lines": 0,
     "home_files": [],
     "tmp_files": [],
     "stderr_daft_list": [
-      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.122, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/=/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
-      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.166}",
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.107, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/=/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:41673\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.141}",
       "daft_list: Daft reported 1 listing(s) not found (first: 's3://stub-bucket/='); the listing is not a complete result"
     ],
     "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -472,7 +472,7 @@
       "--output=/sink/listing.jsonl",
       "--max-connections",
       "8",
-      "--endpoint-url=http://127.0.0.1:42279"
+      "--endpoint-url=http://127.0.0.1:41673"
     ],
     "env": {
       "DO_NOT_TRACK": "1",
@@ -486,14 +486,14 @@
     "exit_code": 4,
     "timed_out": false,
     "timeout_s": 60,
-    "container_wall_s": 0.57,
+    "container_wall_s": 0.414,
     "product_present": true,
     "product_lines": 0,
     "home_files": [],
     "tmp_files": [],
     "stderr_daft_list": [
-      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.12, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/-1/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
-      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.145}",
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.09, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/-1/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:41673\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.103}",
       "daft_list: Daft reported 1 listing(s) not found (first: 's3://stub-bucket/-1'); the listing is not a complete result"
     ],
     "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -538,7 +538,7 @@
       "--output=/sink/listing.jsonl",
       "--max-connections",
       "8",
-      "--endpoint-url=http://127.0.0.1:42279"
+      "--endpoint-url=http://127.0.0.1:41673"
     ],
     "env": {
       "DO_NOT_TRACK": "1",
@@ -552,14 +552,14 @@
     "exit_code": 4,
     "timed_out": false,
     "timeout_s": 60,
-    "container_wall_s": 0.622,
+    "container_wall_s": 0.415,
     "product_present": true,
     "product_lines": 0,
     "home_files": [],
     "tmp_files": [],
     "stderr_daft_list": [
-      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.129, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/--output=/x/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:42279\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
-      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.161}",
+      "daft_list: {\"build_type\": \"release\", \"daft_version\": \"0.7.26\", \"event\": \"start\", \"import_seconds\": 0.086, \"log_level\": \"WARN\", \"pattern\": \"s3://stub-bucket/--output=/x/**\", \"runner\": \"native\", \"s3\": {\"anonymous\": true, \"connect_timeout_ms\": 30000, \"endpoint_url\": \"http://127.0.0.1:41673\", \"max_connections_per_io_thread\": 8, \"num_tries\": 25, \"read_timeout_ms\": 30000, \"region_name\": \"us-east-1\", \"retry_initial_backoff_ms\": 1000, \"retry_mode\": \"adaptive\"}, \"visible_cpus\": 4}",
+      "daft_list: {\"event\": \"done\", \"not_found\": 1, \"rows\": 0, \"seconds\": 0.099}",
       "daft_list: Daft reported 1 listing(s) not found (first: 's3://stub-bucket/--output=/x'); the listing is not a complete result"
     ],
     "product_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -616,7 +616,7 @@
       "--output=/sink/listing.jsonl",
       "--max-connections",
       "8",
-      "--endpoint-url=http://127.0.0.1:42279"
+      "--endpoint-url=http://127.0.0.1:41673"
     ],
     "env": {
       "DO_NOT_TRACK": "1",
@@ -630,7 +630,7 @@
     "exit_code": 2,
     "timed_out": false,
     "timeout_s": 60,
-    "container_wall_s": 0.319,
+    "container_wall_s": 0.264,
     "product_present": false,
     "product_lines": null,
     "home_files": [],
@@ -654,7 +654,7 @@
       "--output=/sink/listing.jsonl",
       "--max-connections",
       "8",
-      "--endpoint-url=http://127.0.0.1:42279"
+      "--endpoint-url=http://127.0.0.1:41673"
     ],
     "env": {
       "DO_NOT_TRACK": "1",
@@ -668,7 +668,7 @@
     "exit_code": 2,
     "timed_out": false,
     "timeout_s": 60,
-    "container_wall_s": 0.316,
+    "container_wall_s": 0.264,
     "product_present": false,
     "product_lines": null,
     "home_files": [],
@@ -692,7 +692,7 @@
       "--output=/sink/listing.jsonl",
       "--max-connections",
       "8",
-      "--endpoint-url=http://127.0.0.1:42279"
+      "--endpoint-url=http://127.0.0.1:41673"
     ],
     "env": {
       "DO_NOT_TRACK": "1",
@@ -706,7 +706,7 @@
     "exit_code": 2,
     "timed_out": false,
     "timeout_s": 60,
-    "container_wall_s": 0.315,
+    "container_wall_s": 0.264,
     "product_present": false,
     "product_lines": null,
     "home_files": [],
@@ -732,7 +732,7 @@
       "--output=/sink/listing.jsonl",
       "--max-connections",
       "8",
-      "--endpoint-url=http://127.0.0.1:42279"
+      "--endpoint-url=http://127.0.0.1:41673"
     ],
     "env": {
       "DO_NOT_TRACK": "1",
@@ -746,7 +746,7 @@
     "exit_code": 2,
     "timed_out": false,
     "timeout_s": 60,
-    "container_wall_s": 0.314,
+    "container_wall_s": 0.214,
     "product_present": false,
     "product_lines": null,
     "home_files": [],
@@ -774,7 +774,7 @@
       "--output=/sink/listing.jsonl",
       "--max-connections",
       "8",
-      "--endpoint-url=http://127.0.0.1:42279"
+      "--endpoint-url=http://127.0.0.1:41673"
     ],
     "env": {
       "DO_NOT_TRACK": "1",
@@ -788,7 +788,7 @@
     "exit_code": 2,
     "timed_out": false,
     "timeout_s": 60,
-    "container_wall_s": 0.265,
+    "container_wall_s": 0.264,
     "product_present": false,
     "product_lines": null,
     "home_files": [],
@@ -813,7 +813,7 @@
       "--output=/sink/listing.jsonl",
       "--max-connections",
       "8",
-      "--endpoint-url=http://127.0.0.1:42279"
+      "--endpoint-url=http://127.0.0.1:41673"
     ],
     "env": {
       "DO_NOT_TRACK": "1",
@@ -827,7 +827,7 @@
     "exit_code": 2,
     "timed_out": false,
     "timeout_s": 60,
-    "container_wall_s": 0.419,
+    "container_wall_s": 0.264,
     "product_present": false,
     "product_lines": null,
     "home_files": [],

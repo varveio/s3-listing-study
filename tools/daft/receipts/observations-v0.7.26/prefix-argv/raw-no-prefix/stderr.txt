@@ -1,4 +1,3 @@
-usage: daft_list [-h] --bucket BUCKET --region REGION --prefix PREFIX --output
-                 OUTPUT --max-connections MAX_CONNECTIONS
-                 [--endpoint-url ENDPOINT_URL] [--signed]
+usage: daft_list --bucket=BUCKET --region=REGION --prefix=PREFIX --output=OUTPUT
+       --max-connections=N [--endpoint-url=URL] [--signed]
 daft_list: error: the following arguments are required: --prefix

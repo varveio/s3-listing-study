@@ -1,5 +1,5 @@
-daft_list: {"build_type": "release", "daft_version": "0.7.26", "event": "start", "import_seconds": 0.129, "log_level": "WARN", "pattern": "s3://stub-bucket/--output=/x/**", "runner": "native", "s3": {"anonymous": true, "connect_timeout_ms": 30000, "endpoint_url": "http://127.0.0.1:42279", "max_connections_per_io_thread": 8, "num_tries": 25, "read_timeout_ms": 30000, "region_name": "us-east-1", "retry_initial_backoff_ms": 1000, "retry_mode": "adaptive"}, "visible_cpus": 4}
+daft_list: {"build_type": "release", "daft_version": "0.7.26", "event": "start", "import_seconds": 0.086, "log_level": "WARN", "pattern": "s3://stub-bucket/--output=/x/**", "runner": "native", "s3": {"anonymous": true, "connect_timeout_ms": 30000, "endpoint_url": "http://127.0.0.1:41673", "max_connections_per_io_thread": 8, "num_tries": 25, "read_timeout_ms": 30000, "region_name": "us-east-1", "retry_initial_backoff_ms": 1000, "retry_mode": "adaptive"}, "visible_cpus": 4}
 File not found: s3://stub-bucket/--output=/x
 No matching file found by glob paths: 's3://stub-bucket/--output=/x/**'
-daft_list: {"event": "done", "not_found": 1, "rows": 0, "seconds": 0.161}
+daft_list: {"event": "done", "not_found": 1, "rows": 0, "seconds": 0.099}
 daft_list: Daft reported 1 listing(s) not found (first: 's3://stub-bucket/--output=/x'); the listing is not a complete result

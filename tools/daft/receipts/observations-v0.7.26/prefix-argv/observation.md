@@ -17,7 +17,7 @@ uv run python tools/daft/receipts/observations-v0.7.26/prefix-argv/observe_prefi
 ```
 
 Subject image `s3study-daft-0.7.26-install:local`, image ID
-`sha256:c32e3a9c011f2dbf9827a56f7968cb7404eb9f39dad9e02697a97ee1fa305cff` (see
+`sha256:3cddc9692d209d9228e2ecaf86a55ff1f788d8acbd85bb2efaa8928386d87205` (see
 [`../build/observation.md`](../build/observation.md)). For each prefix,
 [`observe_prefix_argv.py`](observe_prefix_argv.py) compiles argv with the
 harness's loader and runs the subject exactly as

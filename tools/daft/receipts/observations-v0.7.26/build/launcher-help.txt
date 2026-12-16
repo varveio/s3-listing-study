@@ -1,13 +1,15 @@
-usage: daft_list [-h] --bucket BUCKET --region REGION --prefix PREFIX --output
-                 OUTPUT --max-connections MAX_CONNECTIONS
-                 [--endpoint-url ENDPOINT_URL] [--signed]
+usage: daft_list --bucket=BUCKET --region=REGION --prefix=PREFIX --output=OUTPUT
+       --max-connections=N [--endpoint-url=URL] [--signed]
 
 options:
   -h, --help            show this help message and exit
-  --bucket BUCKET
-  --region REGION
-  --prefix PREFIX
-  --output OUTPUT
-  --max-connections MAX_CONNECTIONS
-  --endpoint-url ENDPOINT_URL
+  --bucket=BUCKET
+  --region=REGION
+  --prefix=PREFIX
+  --output=OUTPUT
+  --max-connections=MAX_CONNECTIONS
+  --endpoint-url=ENDPOINT_URL
   --signed
+
+Every string option must be spelled --name=VALUE, exactly once; a bare --name
+VALUE is refused.

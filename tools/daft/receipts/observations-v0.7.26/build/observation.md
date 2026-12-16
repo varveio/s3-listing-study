@@ -55,10 +55,10 @@ docker build --target daft_install -f benchmark/build/Dockerfile \
   -t s3study-daft-0.7.26-install:local .
 ```
 
-Image ID `sha256:c32e3a9c011f2dbf9827a56f7968cb7404eb9f39dad9e02697a97ee1fa305cff`
+Image ID `sha256:3cddc9692d209d9228e2ecaf86a55ff1f788d8acbd85bb2efaa8928386d87205`
 (a local build; not pushed). The full toolbox image was not built: only this
 stage was needed to run the subject. Inside the image `/opt/daft/daft_list.py`
-hashes `0880611c7fd54e2fa46fe3bec42ff14ff9aaa52113527b9cf59a3c9b07bc9cd0`, the
+hashes `d44f337587c4437a7241abae3bd46b42fd728f44b86bd2ea95ef3f1b1eaea75c`, the
 committed launcher's bytes.
 
 Captured from that image as uid 10001 with `--network none`:

@@ -14,7 +14,7 @@ Date (UTC): 2026-12-16.
 
 | | |
 | --- | --- |
-| Subject image | `s3study-daft-0.7.26-install:local`, image ID `sha256:c32e3a9c011f2dbf9827a56f7968cb7404eb9f39dad9e02697a97ee1fa305cff`; see [`../build/observation.md`](../build/observation.md) |
+| Subject image | `s3study-daft-0.7.26-install:local`, image ID `sha256:3cddc9692d209d9228e2ecaf86a55ff1f788d8acbd85bb2efaa8928386d87205`; see [`../build/observation.md`](../build/observation.md) |
 | Endpoint | LocalStack 4.8.1, image `localstack/localstack:4.8.1` (image ID `sha256:8c9756bddc44625cd6e890f5e4bcc29b045eebe108b268482b848f4f832ec153`), S3 service only, `http://127.0.0.1:4591`, started fresh |
 | Buckets | six, populated by [`populate.py`](populate.py) (boto3 1.40.76), which listed each bucket back and refused to continue unless it held exactly the keys written; the key lists are [`keys/`](keys/) |
 | Host | linux x86_64, 4 vCPUs; no container memory limit, so Daft's IO pool had `min(8, 4)` = 4 threads |
@@ -91,7 +91,7 @@ warning.
 | `missing-bucket` | `daft-no-such-bucket`, whole, 8 | 4 | not normalised (empty file) | the bucket does not exist; Daft drained with no rows, logging `File not found: s3://daft-no-such-bucket/` and `No matching file found by glob paths`, and the launcher failed on the not-found |
 | `double-slash` | `daft-double-slash`, whole, 8 | killed at the 60 s timeout | none | no row written; `a//b` never listed |
 | `lead-slash` | `daft-lead-slash`, whole, 8 | killed at the 60 s timeout | none | no row written; `/lead` never listed |
-| `empty-prefix-head-found` | `daft-head-shadow`, `p/`, 8 | 0 | 0 / 0 | `p/` holds nothing; Daft logged no not-found (its HEAD of the exact key found `p`, which the glob does not match), so the launcher exited 0 |
+| `empty-prefix-head-found` | `daft-head-shadow`, `p/`, 8 | 0 | 0 / 0 | `p/` holds nothing; Daft logged no `File not found` warning, only `No matching file found by glob paths` (its HEAD of the exact key found `p`, which the glob does not match), so the launcher exited 0 |
 | `missing-bucket-daft-log-error` | `daft-no-such-bucket`, whole, 8, inherited `DAFT_LOG=error` | 4 | not normalised (empty file) | as `missing-bucket`: the launcher set `DAFT_LOG=warn`, its start line reports log level `WARN`, and it failed on the not-found |
 
 The ten objects absent from every whole-bucket `daft-awkward` listing are
