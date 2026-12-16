@@ -12,7 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import deque
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -23,6 +23,7 @@ from xml.etree import ElementTree
 from benchmark import gcs, procs
 from benchmark.contract import canonical_json
 from benchmark.replay import (
+    HOST_CGROUP_MOUNT,
     HOST_EVIDENCE_VERSION,
     REPLAY_ENDPOINT_URL,
     REPLAY_METRICS_URL,
@@ -383,10 +384,15 @@ def _own_cgroup_membership(proc_root: Path) -> str | None:
 _CGROUP_SEARCH_DEPTH = 4
 
 
+HOST_CGROUP_ROOTS = (Path(HOST_CGROUP_MOUNT), Path("/sys/fs/cgroup"))
+"""Where the worker looks for the server's cgroup, in order: the host tree the
+provider mounts read-only into a replay subject, then the worker's own view."""
+
+
 def find_server_cgroup(
     server_cpus: Iterable[int],
     *,
-    cgroup_root: Path = Path("/sys/fs/cgroup"),
+    cgroup_roots: Sequence[Path] = HOST_CGROUP_ROOTS,
     own_cgroup: Path | None = None,
     proc_root: Path = Path("/proc"),
 ) -> dict[str, object]:
@@ -396,10 +402,20 @@ def find_server_cgroup(
     cpuset, which no other container on the VM has, so a cgroup whose
     ``cpuset.cpus`` is exactly that set and which carries memory accounting is
     the server's. Only a cgroup tree that shows sibling containers can contain
-    it: a worker in Docker's default private cgroup namespace sees its own
-    container as ``/sys/fs/cgroup`` and nothing else, and then the server's
-    cgroup is ``not_visible`` -- recorded as such, never guessed.
+    it, so the first of ``cgroup_roots`` that exists is searched: the host tree
+    mounted at ``HOST_CGROUP_MOUNT`` when the provider rendered it, else the
+    worker's own ``/sys/fs/cgroup``, which in Docker's default private cgroup
+    namespace shows only the worker's container. Anything but one match is
+    ``not_visible`` or ``ambiguous`` -- recorded as such, never guessed.
     """
+    absent = [root for root in cgroup_roots if not root.is_dir()]
+    cgroup_root = next((root for root in cgroup_roots if root.is_dir()), None)
+    if cgroup_root is None:
+        return {
+            "state": "not_visible",
+            "cgroup_root": None,
+            "reason": "no cgroup tree is mounted at " + ", ".join(map(str, cgroup_roots)),
+        }
     wanted = frozenset(server_cpus)
     matches: list[Path] = []
     for directory, subdirectories, files in os.walk(cgroup_root):
@@ -417,12 +433,18 @@ def find_server_cgroup(
         if cpus == wanted:
             matches.append(path)
     if len(matches) == 1:
-        return {"state": "found", "path": str(matches[0])}
+        return {"state": "found", "cgroup_root": str(cgroup_root), "path": str(matches[0])}
     if matches:
-        return {"state": "ambiguous", "paths": sorted(map(str, matches))}
+        return {
+            "state": "ambiguous",
+            "cgroup_root": str(cgroup_root),
+            "paths": sorted(map(str, matches)),
+        }
     membership = _own_cgroup_membership(proc_root)
     reason = f"no cgroup under {cgroup_root} has cpuset.cpus {format_cpuset(wanted)}"
-    if membership == "/":
+    if absent:
+        reason += f"; no host cgroup tree is mounted at {', '.join(map(str, absent))}"
+    if membership == "/" and cgroup_root == cgroup_roots[-1]:
         reason += (
             "; this worker's cgroup namespace is private (its own cgroup is '/'), "
             "so sibling containers are not visible"
@@ -436,13 +458,26 @@ def find_server_cgroup(
 
 
 def _cgroup_memory(directory: Path) -> dict[str, int | None]:
-    """``memory.current`` and, where the kernel has it (5.19+), ``memory.peak``."""
+    """``memory.current``; where the kernel has them, ``memory.peak`` (5.19+)
+    and the ``oom`` and ``oom_kill`` counts of ``memory.events``."""
     current = int((directory / "memory.current").read_text())
     try:
         peak: int | None = int((directory / "memory.peak").read_text())
     except FileNotFoundError:
         peak = None
-    return {"current_bytes": current, "peak_bytes": peak}
+    events: dict[str, int] = {}
+    try:
+        for line in (directory / "memory.events").read_text().splitlines():
+            name, _, value = line.partition(" ")
+            events[name] = int(value)
+    except FileNotFoundError:
+        pass
+    return {
+        "current_bytes": current,
+        "peak_bytes": peak,
+        "oom": events.get("oom"),
+        "oom_kill": events.get("oom_kill"),
+    }
 
 
 def _cgroup_anon_bytes(directory: Path) -> int:
@@ -485,13 +520,13 @@ class HostProbe:
         *,
         proc_root: Path = Path("/proc"),
         sys_block: Path = Path("/sys/block"),
-        cgroup_root: Path = Path("/sys/fs/cgroup"),
+        cgroup_roots: Sequence[Path] = HOST_CGROUP_ROOTS,
         own_cgroup: Path | None = None,
     ) -> HostProbe:
         own = own_cgroup if own_cgroup is not None else procs.cgroup_v2_directory()
         return cls(
             server_cgroup=find_server_cgroup(
-                server_cpus, cgroup_root=cgroup_root, own_cgroup=own, proc_root=proc_root
+                server_cpus, cgroup_roots=cgroup_roots, own_cgroup=own, proc_root=proc_root
             ),
             own_cgroup=own,
             disks=whole_disks(sys_block),

@@ -300,8 +300,8 @@ those CPUs is inside the observation. Missing or malformed replay evidence is
 a refusal, not a timing with an assumed healthy backend.
 
 Each resource sample also carries a `host` observation (memory, IO and memory
-pressure, boot-disk counters, and the server container's cgroup memory when
-the worker can see it), taken again before and after the subject in
+pressure, boot-disk counters, and the server container's cgroup memory read
+through the read-only host cgroup mount when it is present), taken again before and after the subject in
 `replay_evidence.host` with a derived summary
 ([`docs/instrument.md`](../../docs/instrument.md#what-the-server-shares-with-the-subject)).
 It is evidence, not acceptance: a host reading that fails is noted in that

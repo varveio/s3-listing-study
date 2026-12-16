@@ -14,6 +14,12 @@ REPLAY_SPEC_VERSION = 3
 # The shape of the worker's host observations in ``replay_evidence.host``.
 # Evidence, not identity: it is no case input and changes no case id.
 HOST_EVIDENCE_VERSION = 1
+# The host's cgroup tree, bind-mounted read-only into a replay attempt's subject
+# container at a path no tool uses. The subject's own /sys/fs/cgroup (its
+# private cgroup namespace) is untouched; this view only lets the worker read
+# the server container's memory counters, which that namespace hides.
+HOST_CGROUP_MOUNT = "/run/s3ls-host-cgroup"
+HOST_CGROUP_VOLUME = f"--volume=/sys/fs/cgroup:{HOST_CGROUP_MOUNT}:ro"
 REPLAY_ENDPOINT_PORT = 19090
 REPLAY_METRICS_PORT = 19192
 REPLAY_ENDPOINT_URL = f"http://127.0.0.1:{REPLAY_ENDPOINT_PORT}"
@@ -984,15 +990,18 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
     the worker took one -- so an older attempt reads exactly as it did.
 
     ``server_memory`` is the server container's own cgroup, when the worker could
-    see it; ``peak_bytes`` is its ``memory.peak`` (a true high-water mark), and
-    ``max_current_bytes`` the largest ``memory.current`` among the ten-second
-    samples. ``memory_outside_subject_max_bytes`` is, at each observation, host
-    memory in use (``MemTotal - MemAvailable``) less the subject container's
-    anonymous memory: an upper bound on the server's anonymous memory that also
-    holds the VM's own processes and kernel, sampled, so a peak between samples
-    is missed. Pressure maxima are the kernel's ``avg10``/``avg60`` stall
-    percentages over every observation; stall and disk byte totals are the
-    cumulative counters' change from the first observation to the last.
+    see it (``source`` names the cgroup read, or why none was); ``peak_bytes`` is
+    its ``memory.peak`` (a true high-water mark), ``max_current_bytes`` the
+    largest ``memory.current`` among the ten-second samples, and ``oom_kills``
+    the change in its ``memory.events`` ``oom_kill`` count. When it is not
+    visible, ``memory_outside_subject_max_bytes`` is the fallback, always
+    recorded: at each observation, host memory in use
+    (``MemTotal - MemAvailable``) less the subject container's anonymous
+    memory: an upper bound on the server's anonymous memory that also holds the
+    VM's own processes and kernel, sampled, so a peak between samples is missed.
+    Pressure maxima are the kernel's ``avg10``/``avg60`` stall percentages over
+    every observation; stall and disk byte totals are the cumulative counters'
+    change from the first observation to the last.
     """
     if not isinstance(evidence, Mapping):
         return None
@@ -1054,6 +1063,16 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
         "observations": len(observations),
         "server_memory": {
             "cgroup": lookup.get("state") if isinstance(lookup, Mapping) else None,
+            # The cgroup read, or why none was: a reader needs to know which.
+            "source": (
+                (lookup.get("path") or lookup.get("reason") or lookup.get("paths"))
+                if isinstance(lookup, Mapping)
+                else None
+            ),
+            "oom_kills": _growth(
+                _host_int(start, "server_memory", "oom_kill"),
+                _host_int(end, "server_memory", "oom_kill"),
+            ),
             "peak_bytes": _maximum(
                 _host_int(observation, "server_memory", "peak_bytes")
                 for observation in observations

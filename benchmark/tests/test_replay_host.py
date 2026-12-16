@@ -67,47 +67,65 @@ def _proc(root: Path, membership: str) -> Path:
     return proc
 
 
-def test_the_server_cgroup_is_found_by_its_cpuset_where_the_tree_shows_it(
+def test_the_server_cgroup_is_found_by_its_cpuset_through_the_host_mount(
     tmp_path: Path,
 ) -> None:
-    """Docker's layout seen from the host namespace (`--cgroupns=host`, or the
-    host itself): the server is the one container holding exactly its cpuset."""
-    tree = tmp_path / "cgroup"
-    server = tree / "system.slice" / "docker-aaaa.scope"
-    subject = tree / "system.slice" / "docker-bbbb.scope"
+    """The replay subject's layout: its own cgroup namespace is private, and the
+    host tree is mounted beside it; the server is the one container there
+    holding exactly its cpuset."""
+    mount = tmp_path / "host-cgroup"
+    own = tmp_path / "cgroup"
+    server = mount / "system.slice" / "docker-aaaa.scope"
     _cgroup(server, "0-1,4-5", current=300 << 20, peak=900 << 20)
-    _cgroup(subject, "2,6", current=100 << 20, peak=200 << 20)
+    (server / "memory.events").write_text("low 0\nhigh 0\nmax 3\noom 1\noom_kill 1\n")
+    _cgroup(mount / "system.slice" / "docker-bbbb.scope", "2,6", current=1, peak=1)
+    _cgroup(own, "2,6", current=100 << 20, peak=200 << 20)
     probe = replay_runtime.HostProbe.start(
         {0, 1, 4, 5},
-        proc_root=_proc(tmp_path, "/system.slice/docker-bbbb.scope"),
+        proc_root=_proc(tmp_path, "/"),
         sys_block=tmp_path / "block",
-        cgroup_root=tree,
-        own_cgroup=subject,
+        cgroup_roots=(mount, own),
+        own_cgroup=own,
     )
-    assert probe.server_cgroup == {"state": "found", "path": str(server)}
+    assert probe.server_cgroup == {
+        "state": "found",
+        "cgroup_root": str(mount),
+        "path": str(server),
+    }
     observation = probe.observe()
-    assert observation["server_memory"] == {"current_bytes": 300 << 20, "peak_bytes": 900 << 20}
+    assert observation["server_memory"] == {
+        "current_bytes": 300 << 20,
+        "peak_bytes": 900 << 20,
+        "oom": 1,
+        "oom_kill": 1,
+    }
+    # The subject's own figures still come from its own cgroup.
     assert observation["subject_anon_bytes"] == 50 << 20
 
-    _cgroup(tree / "system.slice" / "docker-cccc.scope", "0-1,4-5", current=1, peak=1)
-    lookup = replay_runtime.find_server_cgroup({0, 1, 4, 5}, cgroup_root=tree)
+    _cgroup(mount / "system.slice" / "docker-cccc.scope", "0-1,4-5", current=1, peak=1)
+    lookup = replay_runtime.find_server_cgroup({0, 1, 4, 5}, cgroup_roots=(mount, own))
     assert lookup["state"] == "ambiguous"
+    assert lookup["paths"] == sorted(
+        str(mount / "system.slice" / name) for name in ("docker-aaaa.scope", "docker-cccc.scope")
+    )
 
 
-def test_a_private_cgroup_namespace_says_the_server_is_not_visible(tmp_path: Path) -> None:
-    """The Batch layout today: the worker's container is `/sys/fs/cgroup` itself
-    (its result.json records that location), so no sibling can be read."""
+def test_without_the_host_mount_the_server_is_not_visible(tmp_path: Path) -> None:
+    """An attempt rendered without the mount (every one before it): the worker
+    sees only its own container, `/sys/fs/cgroup` (as result.json records), and
+    says why it read no server figure."""
     own = tmp_path / "cgroup"
     _cgroup(own, "2,6", current=100 << 20, peak=200 << 20)
     probe = replay_runtime.HostProbe.start(
         {0, 1, 4, 5},
         proc_root=_proc(tmp_path, "/"),
         sys_block=tmp_path / "block",
-        cgroup_root=own,
+        cgroup_roots=(tmp_path / "host-cgroup", own),
         own_cgroup=own,
     )
     assert probe.server_cgroup["state"] == "not_visible"
-    assert "private" in str(probe.server_cgroup["reason"])
+    reason = str(probe.server_cgroup["reason"])
+    assert "no host cgroup tree is mounted" in reason and "private" in reason
     observation = probe.observe()
     assert observation["server_memory"] is None
     # No memory pressure file and no block devices here: noted, not raised.
@@ -135,7 +153,9 @@ def _observation(
         "mem_total_kb": 16_000_000,
         "mem_available_kb": available_kb,
         "subject_anon_bytes": anon,
-        "server_memory": None if peak is None else {"current_bytes": peak, "peak_bytes": peak},
+        "server_memory": None
+        if peak is None
+        else {"current_bytes": peak, "peak_bytes": peak, "oom": 0, "oom_kill": peak // 400},
         "pressure": {"io": pressure(io_total, io_avg10), "memory": None},
         "disks": {"nvme0n1": {"sectors_read": sectors[0], "sectors_written": sectors[1]}},
         "errors": [],
@@ -165,7 +185,11 @@ def _host_evidence() -> dict[str, object]:
     return {
         "errors": [],
         "resource_samples": [{"server_cpuset_utilization": 0.5, "host": middle}],
-        "host": {"server_cgroup": {"state": "found"}, "start": start, "end": end},
+        "host": {
+            "server_cgroup": {"state": "found", "path": "/run/s3ls-host-cgroup/x.scope"},
+            "start": start,
+            "end": end,
+        },
     }
 
 
@@ -174,6 +198,8 @@ def test_the_summary_reads_peaks_pressure_and_traffic_from_the_observations() ->
     assert summary is not None
     assert summary["server_memory"] == {
         "cgroup": "found",
+        "source": "/run/s3ls-host-cgroup/x.scope",
+        "oom_kills": 2,
         "peak_bytes": 800,
         "max_current_bytes": 800,
     }

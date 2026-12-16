@@ -62,16 +62,23 @@ set once before the subject starts and once after it ends, and `result.json`
 and the receipt carry a summary: pressure maxima, stall time and bytes read and
 written over the attempt, and server memory. This is evidence, not a gate:
 it feeds no grade and no refusal, and an attempt recorded before it has none.
-What it cannot show: the server container's own memory. The worker runs inside
-the subject container, whose private cgroup namespace shows only that
-container, so the server's `memory.peak` is recorded as `not_visible` (the
-worker looks it up by the server's cpuset and would read it wherever the cgroup
-tree shows it). What stands in for it is an upper bound sampled every ten
-seconds, host memory in use less the subject's anonymous memory, which also
-holds the VM's own processes and kernel and misses a peak between samples.
-Pressure and disk counters are host-wide, so they cannot say whether the
-server or the subject stalled or wrote, and nothing here is exported in a
-release row.
+
+Server memory needs one change to the subject container. The worker runs
+inside it, and its private cgroup namespace shows only that container, so
+replay attempts mount the host's cgroup tree into the subject read-only at
+`/run/s3ls-host-cgroup`. The subject's own `/sys/fs/cgroup`, its limits, argv
+and environment are unchanged, and the mount gives the tool under test no new
+capability beyond reading host cgroup counters. The worker finds the server
+container there by its cpuset and records its `memory.peak` (a true
+high-water mark), `memory.current` per sample and `memory.events` OOM counts,
+with the cgroup it read. Where the mount is absent (every attempt rendered
+before it) or the match is missing or ambiguous, the server's memory is
+`not_visible` with the reason, and what stands in for it is an upper bound
+sampled every ten seconds: host memory in use less the subject's anonymous
+memory. That bound also holds the VM's own processes and kernel and misses a
+peak between samples. Pressure and disk counters are host-wide, so they cannot
+say whether the server or the subject stalled or wrote, and nothing here is
+exported in a release row.
 
 The server itself is pinned per attempt by image digest
 (`replay.server_image_digest` in each row). The current release used several

@@ -529,6 +529,10 @@ def render_batch_job(
             for part in (
                 _runnable_options(summary.subject_cpuset, container_memory),
                 output_volume,
+                # The host cgroup tree, read-only and beside the subject's own
+                # /sys/fs/cgroup, so the worker can read the server container's
+                # memory counters (replay_runtime.HostProbe).
+                replay_contract.HOST_CGROUP_VOLUME,
                 shlex.join(_subject_ulimit(attempt.tool)),
             )
             if part
