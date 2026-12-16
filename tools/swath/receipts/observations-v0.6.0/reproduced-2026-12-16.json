@@ -32,7 +32,8 @@
   "adapter-modes": {
     "list-tsv": "same outcome",
     "list-tsv-zst": "same outcome",
-    "list-dataset": "same outcome"
+    "list-dataset": "same outcome",
+    "closed-early": "same outcome"
   },
   "prefix-scopes": {
     "empty/list-tsv": "same outcome",

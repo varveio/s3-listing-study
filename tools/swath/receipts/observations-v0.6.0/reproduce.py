@@ -11,8 +11,10 @@ Resolves IMAGE to its image ID, repopulates the bucket with the committed
 against the committed ``keys.jsonl``, runs the committed ``observe.py`` and
 ``prefix-scopes-2026-12-16/observe_prefixes.py`` exactly as their
 ``observation.md`` files state, and writes RECORD: the commands, the image ID,
-the digests, and for every run whether its outcome (argv, environment, exit
-code, row counts, keys and report outcome) equals the committed summary's.
+the digests, and for every run whether its outcome equals the committed
+summary's: argv, environment, exit code, row counts, keys and report outcome
+for the nine listings, and the pipeline exits, report outcome and text
+counters for the closed-reader run.
 """
 
 from __future__ import annotations
@@ -57,6 +59,10 @@ def compare(committed: Path, fresh: Path) -> dict[str, object]:
                 for field in OUTCOME_FIELDS
                 if field in facts and facts.get(field) != new.get(name, {}).get(field)
             ]
+            result[name] = "same outcome" if not differing else f"differs in {differing}"
+        elif name == "closed-early" and isinstance(facts, dict):
+            fields = ("stdout", "report_outcome", "report_output_text")
+            differing = [field for field in fields if facts.get(field) != new[name].get(field)]
             result[name] = "same outcome" if not differing else f"differs in {differing}"
     return result
 

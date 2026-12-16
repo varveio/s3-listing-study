@@ -1,0 +1,2 @@
+key	size	last_modified	etag	storage_class	owner_id	owner_display_name	checksum_algorithm	checksum_type
+--config=x/a	12	2026-12-16T14:06:42.000000Z	85fa6ecb90ae6bbb889cfde3a1dec9ec	STANDARD	\N	\N	CRC32	FULL_OBJECT

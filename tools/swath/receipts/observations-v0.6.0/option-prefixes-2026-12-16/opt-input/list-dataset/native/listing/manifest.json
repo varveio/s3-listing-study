@@ -1,0 +1,54 @@
+{
+  "format": "seekparquet",
+  "format_version": 0,
+  "draft_revision": 1,
+  "schema_id": "swath/s3-objects/v1",
+  "parts": [
+    {
+      "path": "data/part-00000.parquet",
+      "rows": 1,
+      "bytes": 2436,
+      "min_key_base64": "LS1pbnB1dC9h",
+      "max_key_base64": "LS1pbnB1dC9h",
+      "sha256": "f1f823b2826238e34b754b25298c6c5060bad1fc8736d8c9049b33c25fd01968"
+    }
+  ],
+  "extensions": {
+    "swath": {
+      "version": 1,
+      "published_at": "2026-12-16T14:06:43.407877Z",
+      "source": {
+        "kind": "s3",
+        "uri": "s3://swath-option-fixture/--input",
+        "container": "swath-option-fixture"
+      },
+      "scope": {
+        "kind": "prefix",
+        "prefix": "--input"
+      },
+      "coverage": {
+        "complete": true,
+        "stop_reason": "end_of_scope",
+        "unreadable": 0,
+        "exclusions": [],
+        "filters": [],
+        "listing_started_at": "2026-12-16T14:06:43.387490Z",
+        "listing_finished_at": "2026-12-16T14:06:43.399161Z",
+        "unread_recorded": true
+      },
+      "collected": {
+        "columns": []
+      },
+      "committed_object_bytes": 9,
+      "written_by": {
+        "tool": "swath",
+        "version": "0.6.0",
+        "revision": "4428c7ce12e173acc46a7c6965e776a58f4f7c70"
+      }
+    }
+  },
+  "key": {
+    "column": "key",
+    "unique": true
+  }
+}

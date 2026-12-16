@@ -138,6 +138,7 @@ behaviour.
 Re-run once from the repository root by
 [`../reproduce.py`](../reproduce.py) with a fresh repopulation: the key list it
 wrote is byte-identical to [`keys.jsonl`](keys.jsonl), the image resolved to
-the ID above, and each mode's argv, environment, exit code, row counts and
-report outcome equal [`summary.json`](summary.json)'s —
+the ID above, each mode's argv, environment, exit code, row counts and
+report outcome, and the closed-reader run's pipeline exits, report outcome and
+text counters, equal [`summary.json`](summary.json)'s —
 [`../reproduced-2026-12-16.json`](../reproduced-2026-12-16.json).
