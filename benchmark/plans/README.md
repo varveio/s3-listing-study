@@ -216,11 +216,13 @@ Fixture identity and sorted-serving eligibility are separate checks.
 `fixture_sha256` proves which files were staged; it does not prove that the
 replay server may use its sorted path.
 
-These rules describe the fixture captures behind the `2026-09-scale-diagnostics`
-release, all made by the Java implementation of Swath (now the retired record
-at [`tools/swath-java/`](../../tools/swath-java/README.md)); "Swath" below means
-that implementation and its `list --sort`. No registered subject captures
-fixtures at this commit.
+The capture rules below are written for output of the Java implementation of
+Swath (now the retired record at
+[`tools/swath-java/`](../../tools/swath-java/README.md)) and its `list --sort`;
+"Swath" below means that implementation. They apply to a fixture only if it
+was captured that way, which is the fixture's own record: in the 2026-09
+release three fixture entries name Swath as their capture tool and four carry
+no capture metadata. No registered subject captures fixtures at this commit.
 
 For object-mode Parquet output produced by the Java Swath with `--sort`, use the
 completed dataset's `data/*.parquet` parts directly. With the same

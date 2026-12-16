@@ -301,7 +301,12 @@ Reserving a name costs a line in a capsule; discovering after a campaign that
 the axis was unrecorded costs the campaign.
 
 **A tool with no such knob is a different answer from a tool we did not ask.**
-Six of the ten registered tools expose nothing and list at whatever their own default is, and
+The registered adapters declare the axis differently by tool and by mode:
+aws-cli, minio-mc and s3kor declare no `concurrency` axis on any mode; ps3
+pins it at `Fixed(256)` on `list` and declares none on its other modes;
+rclone, s3-fast-list, s5cmd and s7cmd make it settable on some modes and
+inert or absent on the rest; s3p and s4cmd make it settable on every mode.
+Where no axis is declared the tool lists at whatever its own default is, and
 the study does not currently know those numbers. That is an honest absent value
 rather than a hidden one — and unfinished work under the comparable-setup-effort
 rule in [`../../AGENTS.md`](../../AGENTS.md). Those defaults are facts about
@@ -485,9 +490,9 @@ retired Java Swath was the second), so
 
 | Channel | Who writes it | Subjects |
 | --- | --- | --- |
-| `stdout` | the worker redirects fd 1 into the declared path | the nine that only print — `aws-cli`, `s5cmd`, `rclone`, `minio-mc`, `s7cmd`, `s3kor`, `s3p`, `ps3`, `s4cmd` (and the retired Java Swath's text formats) |
+| `stdout` | the worker redirects fd 1 into the declared path | the nine that only print — `aws-cli`, `s5cmd`, `rclone`, `minio-mc`, `s7cmd`, `s3kor`, `s3p`, `ps3`, `s4cmd` (and the retired Java Swath's streaming modes: `recursive-tsv`, `recursive-jsonl`, `recursive-table`, `seed-none`) |
 | `file` | the capsule points the tool's own flag there | `s3-fast-list` (`--output-parquet-file`) |
-| `dataset` | the same, except what it writes is a directory of parts | none registered now; the retired Java Swath's Parquet modes (`-o`) |
+| `dataset` | the same, except what it writes is a directory of parts | none registered now; the retired Java Swath's directory modes (`-o`): `recursive-tsv-dataset`, `recursive-tsv-zstd`, `recursive-parquet`, `recursive-parquet-sorted` |
 
 `aws-cli`'s `--output` is the *format* selector (`text`/`json`/`yaml-stream`),
 not a destination, which is why it sits in the first row.

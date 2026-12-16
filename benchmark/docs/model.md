@@ -613,8 +613,9 @@ reserving their key names in
 tool wants a column, not one JSON path per tool. Every other config key stays in the
 blob, where a report can reach it if it ever needs to.
 
-`NULL` is meaningful: a capsule with no such knob projects `NULL`, and the six
-tools exposing no concurrency control are exactly the rows where a concurrency
+`NULL` is meaningful: a capsule mode with no such knob projects `NULL`, and
+those rows (every mode of aws-cli, minio-mc and s3kor, and some modes of
+others; `capsule-contract.md` lists them) are exactly where a concurrency
 comparison has to declare a hole rather than assume a value.
 
 ### What was asked for, and what happened

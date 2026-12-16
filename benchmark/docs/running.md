@@ -90,9 +90,11 @@ tool enforces for you; a missing item surfaces as a provider error mid-campaign.
    fixture canary does not qualify that download and manifest-check branch. Before
    hashing or uploading a fixture, apply the separate
    [fixture-preparation and sorted-eligibility rule](../plans/README.md#fixture-preparation-and-sorted-eligibility):
-   Java Swath `--sort` output (what every current fixture was captured with) is
-   already prepared, while ordered-but-unstamped
-   Parquet is not.
+   output of the Java Swath's `list --sort` is already prepared, while
+   ordered-but-unstamped Parquet is not. Which tool captured a given fixture is
+   that fixture's own record: in the 2026-09 release three fixture entries name
+   Swath as their capture tool, four carry no capture metadata, and the
+   runner replay canary's fixture is synthetic.
 6. **Credential secret**, if any case signs: one
    `projects/<p>/secrets/<s>/versions/<v>` resource whose payload is the
    `KEY=VALUE` lines described in
