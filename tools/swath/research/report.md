@@ -304,7 +304,8 @@ triggers it is unverified.
    `coverage-complete-is-not-a-check`).
 2. **A key hidden behind a page's first crossing of `hi`** can be discarded
    without an error (`nonmonotonic-page-hides-keys`); an entry without `Key`
-   can pass the order checks as an empty first key
+   can pass the order checks as an empty first key, which a dataset run's
+   Parquet writer refuses and the text writers accept
    (`absent-key-empty-string`); `KeyCount` is not compared with the entries
    (`keycount-discarded`); a result closed early with entries after it can be
    accepted as short (`trailing-content-after-root-ignored`).
@@ -381,7 +382,8 @@ output, `internal/cli/` s3, groups, `internal/filter/filter.go`,
 and key cap), `internal/order/durable_replay.go` (`replayCert`,
 `walkCert`), `internal/order/durable.go`, `durable_recover.go`.
 
-**Not examined:** the external Parquet writer beyond the key-column
-hand-off, the AWS SDK and Go standard library beyond the options swath
+**Not examined:** the external Parquet writer (SeekParquet go/v0.5.0)
+beyond its page writer's key checks (`go/write/part.go`, cited in the
+ledger), the AWS SDK and Go standard library beyond the options swath
 passes, other providers, the replay server and endpoint checker, the rest of
 `reader/`, `refresh/`, Windows shims, direct bucket output.
