@@ -929,3 +929,33 @@ def test_an_index_budget_a_float64_gauge_cannot_state_is_refused() -> None:
     with pytest.raises(replay.ReplayError, match="float64"):
         replay.parse_document(go_document(replay_list_index_max_bytes=(1 << 53) + 1))
     replay.parse_document(go_document(replay_list_index_max_bytes=1 << 53))
+
+
+def test_counts_must_be_integral_while_timer_sums_may_be_fractional() -> None:
+    go = golden_case()
+    fractional_sum = json.loads(json.dumps(golden_evidence()))
+    for meter in _meters(fractional_sum["after"]):
+        if meter["name"] == replay.REQUEST_LATENCY_TIMER:
+            assert isinstance(meter["sum_ms"], float)
+    assert replay.evidence_errors(go, fractional_sum, purpose="canary") == ()
+    fractional_count = json.loads(json.dumps(golden_evidence()))
+    _set_meter(fractional_count["after"], replay.REQUEST_COUNTER, "count", 30.5)
+    errors = replay.evidence_errors(go, fractional_count, purpose="canary")
+    assert any("swath.replay.http.requests count is malformed" in error for error in errors)
+
+
+def test_oversized_integers_are_refused_not_raised() -> None:
+    """float() of an integer past the float range raises; both a scale and a
+    meter count of that size must become controlled refusals."""
+    document = timing_config().as_dict()
+    backend = document["backend"]
+    assert isinstance(backend, dict) and isinstance(backend["latency_model"], dict)
+    backend["latency_model"]["scale"] = 10**400
+    with pytest.raises(replay.ReplayError, match="finite and positive"):
+        replay.parse_document(document)
+    observed = json.loads(json.dumps(golden_evidence()))
+    _set_meter(observed["after"], replay.REQUEST_COUNTER, "count", 10**400)
+    errors = replay.evidence_errors(golden_case(), observed, purpose="canary")
+    assert any("request counter is missing or ambiguous" in error for error in errors)
+    timing = replay.replay_timing_assessment(golden_case(), observed)
+    assert timing["state"] == replay.INSUFFICIENT_EVIDENCE

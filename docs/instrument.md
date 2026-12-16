@@ -253,11 +253,12 @@ every retained scrape: before, each interval sample, after.
   the case's serving mode, bucket, latency injection, request ceiling,
   response budget and response cap, and one fixture identity.
 - **One process.** Each scrape's sample time minus its uptime must agree
-  within a second, so a restart closer than that to the original start is not
-  seen (counters it resets are caught below).
+  within a second. That inferred-start check alone cannot tell apart two starts
+  less than a second apart; such a restart is still refused if a later scrape
+  shows uptime falling, or any cumulative value below the scrape before it.
 - **Cumulative meters.** The HTTP request and error counters, each shape's
   request timer, and the index skip and decline counters must appear exactly
-  once and well formed in every scrape, and none may fall from one scrape to
+  once and well formed (counts integral) in every scrape, and none may fall from one scrape to
   the next. The per-shape overrun counter is the one exception: the server
   publishes it at its first event, so its absence means zero; a duplicate is
   still an error.
@@ -266,7 +267,9 @@ every retained scrape: before, each interval sample, after.
   in every scrape and agree with the index request (a budget left to the
   server must read 64 MiB). With the index off, or over Java-era parts, every
   build gauge, the build count, and the skip and decline counters must be zero
-  in every scrape. Skips and declines otherwise rise during the run.
+  in every scrape. With an index, skips and declines may increase during the
+  run (in the golden evidence skips go from 0 to 80 and declines stay 0) and must never
+  decrease.
 
 Any failure is a refusal reason. It refuses the evidence, so the attempt's
 replay state is `REFUSED` rather than `COMPLETE`, and for a latency-injected

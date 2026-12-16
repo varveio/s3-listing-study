@@ -384,15 +384,21 @@ def _meter(
     return matches[0] if matches is not None and len(matches) == 1 else None
 
 
+def _as_float(value: object) -> float | None:
+    """A JSON number as a finite float; ``None`` for anything else, an oversized
+    integer included (``float()`` of one raises instead of saturating)."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
+    return number if math.isfinite(number) else None
+
+
 def _finite_nonnegative(value: object) -> float | None:
-    if (
-        isinstance(value, int | float)
-        and not isinstance(value, bool)
-        and math.isfinite(value)
-        and value >= 0
-    ):
-        return float(value)
-    return None
+    number = _as_float(value)
+    return number if number is not None and number >= 0 else None
 
 
 def _meter_delta(
@@ -612,7 +618,8 @@ def _go_meter_errors(observations: list[tuple[str, object]]) -> list[str]:
                 continue
             for field in fields:
                 value = 0.0 if not matches else _finite_nonnegative(matches[0].get(field))
-                if value is None:
+                # Go emits every count as an integer; only a timer's sum is fractional.
+                if value is None or (field == "count" and not value.is_integer()):
                     errors.append(f"{phase} scrape's {label} {field} is malformed")
                     continue
                 key = (name, ",".join(f"{k}={v}" for k, v in sorted(tags.items())), field)
@@ -1069,13 +1076,8 @@ def parse_backend(value: object) -> ReplayBackend:
     deadlines = tuple(
         (shape, _positive(profile[shape], f"latency deadline {shape}")) for shape in INJECT_SHAPES
     )
-    scale = latency.get("scale")
-    if (
-        isinstance(scale, bool)
-        or not isinstance(scale, int | float)
-        or not math.isfinite(scale)
-        or scale <= 0
-    ):
+    scale = _as_float(latency.get("scale"))
+    if scale is None or scale <= 0:
         raise ReplayError("replay latency_model.scale must be finite and positive")
     for shape, deadline in deadlines:
         # The server divides by the scale; a hold under a millisecond is no
