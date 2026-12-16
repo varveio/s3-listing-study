@@ -138,6 +138,28 @@ class ReplayImage:
         return f"{self.reference} ({origin})"
 
 
+# The command that builds the server from a checkout of SWATH_REPOSITORY at a
+# commit (Swath's own Dockerfile; docs/instrument.md, docs/operating/campaign-runbook.md).
+SWATH_REPLAY_BUILD_COMMAND = (
+    "docker buildx build --platform linux/amd64 --target "
+    + SWATH_REPLAY_TARGET
+    + " --build-arg SWATH_REVISION={commit} --tag {reference} --push ."
+)
+
+
+def built_from_swath(
+    reference: str, commit: str, options: Iterable[str] = GO_REPLAY_OPTIONS
+) -> ReplayImage:
+    """The entry for an image built with SWATH_REPLAY_BUILD_COMMAND at ``commit``."""
+    return ReplayImage(
+        reference=reference,
+        swath=commit,
+        released=False,
+        options=frozenset(options),
+        build_command=SWATH_REPLAY_BUILD_COMMAND.format(commit=commit, reference=reference),
+    )
+
+
 # The Go replay images this harness launches, by image digest. Stating
 # `server_implementation: go` is a claim about the image; this table is what
 # backs it. Adding an image is one entry here plus its build record in
@@ -147,6 +169,13 @@ APPROVED_GO_REPLAY_IMAGES: dict[str, ReplayImage] = {
     "sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d": ReplayImage(
         reference="ghcr.io/varveio/swath-replay:0.6.0", swath="v0.6.0", released=True
     ),
+    # The build from Swath main at 8506a81af0beb4adbf9ab357fa06c025df5827fa takes
+    # both newer options. It is listed once the operator has built it and recorded
+    # its digest, as one line in this form (the runbook's procedure):
+    #   "sha256:<digest>": built_from_swath(
+    #       "<registry>/swath-replay:main-8506a81af0be",
+    #       "8506a81af0beb4adbf9ab357fa06c025df5827fa",
+    #   ),
 }
 LATENCY_MODEL_FIELDS = ("deadlines_ms", "scale", "jitter")
 WARMUP_COUNT_FIELDS = ("structure_probes", "pivot_probes", "worker_pages")

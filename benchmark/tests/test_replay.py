@@ -1013,16 +1013,9 @@ def test_oversized_integers_are_refused_not_raised() -> None:
 # commit are fixtures, not a real build.
 MAIN_BUILD_DIGEST = "sha256:" + "c" * 64
 MAIN_BUILD_COMMIT = "c" * 40
-MAIN_BUILD = replay.ReplayImage(
-    reference="registry.example/swath-replay:main-cccccccccccc",
-    swath=MAIN_BUILD_COMMIT,
-    released=False,
-    options=frozenset(replay.GO_REPLAY_OPTIONS),
-    build_command=(
-        "docker buildx build --platform linux/amd64 --target swath-replay "
-        f"--build-arg SWATH_REVISION={MAIN_BUILD_COMMIT} "
-        "--tag registry.example/swath-replay:main-cccccccccccc --push ."
-    ),
+# The one-line form the allow-list's own entry takes (replay.built_from_swath).
+MAIN_BUILD = replay.built_from_swath(
+    "registry.example/swath-replay:main-cccccccccccc", MAIN_BUILD_COMMIT
 )
 
 
@@ -1060,6 +1053,12 @@ def test_an_image_entry_says_what_the_image_is() -> None:
         "registry.example/swath-replay:main-cccccccccccc (built from "
         f"https://github.com/varveio/swath at {MAIN_BUILD_COMMIT}, unreleased)"
     )
+    assert MAIN_BUILD.build_command == (
+        "docker buildx build --platform linux/amd64 --target swath-replay "
+        f"--build-arg SWATH_REVISION={MAIN_BUILD_COMMIT} "
+        "--tag registry.example/swath-replay:main-cccccccccccc --push ."
+    )
+    assert MAIN_BUILD.options == frozenset(replay.GO_REPLAY_OPTIONS)
     released = next(iter(replay.APPROVED_GO_REPLAY_IMAGES.values()))
     assert released.released and released.swath == "v0.6.0" and not released.options
     good = MAIN_BUILD.build_command
