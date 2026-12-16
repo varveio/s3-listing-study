@@ -226,6 +226,7 @@ func testDesign() design {
 		StartStaggerMs:    20,
 		MinObservations:   1,
 		ConnectionPolicy:  connectionPolicy,
+		SizedFor:          json.RawMessage(`{"deadlines_ms":{"worker_page":85}}`),
 	}
 }
 
@@ -247,6 +248,19 @@ func page(id, startAfter string, count int) planRequest {
 	return planRequest{ID: id, Shape: "worker_page", StartAfter: startAfter, MaxKeys: 1000,
 		Expect: expectation{Count: count, Objects: count, First: "a", Last: "b",
 			ObjectsSHA256: strings.Repeat("0", 64), PrefixesSHA256: strings.Repeat("0", 64)}}
+}
+
+// TestTheGeneratorsPlanParses reads a plan the Python generator wrote
+// (benchmark/tests/test_replay_probe.py keeps it equal to what the generator
+// writes now), so a field one side adds and the other refuses fails here.
+func TestTheGeneratorsPlanParses(t *testing.T) {
+	pl, err := parsePlan(testdata(t, "generated-plan.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pl.Requests["structure_probe"]) != 3 || pl.Header.Design.DurationS["mixed"]["serial"] <= 0 {
+		t.Errorf("plan %+v", pl.Header)
+	}
 }
 
 func TestParsePlanRefusesAPlanThatCannotBeTrusted(t *testing.T) {

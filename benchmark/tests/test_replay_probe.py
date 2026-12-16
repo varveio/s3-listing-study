@@ -636,3 +636,22 @@ def test_the_toolbox_recipe_does_not_carry_the_probe() -> None:
     assert "probe" not in toolbox
     recipe = (ROOT / "benchmark/probe/Dockerfile").read_text()
     assert "ARG TOOLBOX_IMAGE" in recipe and "FROM ${TOOLBOX_IMAGE}" in recipe
+
+
+GENERATED_PLAN = ROOT / "benchmark/probe/testdata/generated-plan.jsonl"
+
+
+def test_the_probe_reads_the_plans_this_generator_writes(tmp_path: Path) -> None:
+    """benchmark/probe parses this committed plan in its own tests; it must stay what the
+    generator writes, or the two languages have drifted (the fixture digest aside, which
+    depends on the Parquet writer's bytes)."""
+    fixture = write_parts(tmp_path / "fixture", [(key, "OBJECT") for key in KEYS[-20:]])
+    counts = {"worker_page": 2, "pivot_probe": 3, "structure_probe": 3}
+    data = replay_probe.generate_plan(fixture, seed=3, run_design=DESIGN, counts=counts)
+    header, _, body = data.partition(b"\n")
+    committed_header, _, committed_body = GENERATED_PLAN.read_bytes().partition(b"\n")
+    assert body == committed_body
+    assert {**json.loads(header), "fixture_sha256": ""} == {
+        **json.loads(committed_header),
+        "fixture_sha256": "",
+    }

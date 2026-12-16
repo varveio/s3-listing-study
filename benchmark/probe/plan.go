@@ -45,6 +45,9 @@ type design struct {
 	StartStaggerMs    float64                       `json:"start_stagger_ms"`
 	MinObservations   int                           `json:"min_observations"`
 	ConnectionPolicy  string                        `json:"connection_policy"`
+	// SizedFor is what the generator sized the stages for (the served
+	// deadlines and its assumptions); the probe carries it and reads none of it.
+	SizedFor json.RawMessage `json:"sized_for"`
 }
 
 // connectionPolicy is the only one this program implements; a plan states it
