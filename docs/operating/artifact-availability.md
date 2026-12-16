@@ -125,6 +125,19 @@ Publication must record the final toolbox OCI digest alongside its tool-artifact
 recipe, adapter, and harness identities. Historical receipts
 continue to describe the older images and binaries they actually observed.
 
+## Toolbox artifact source changes
+
+When the host a capsule downloads its pinned artifact from stops serving it,
+the source may move only to the **same bytes**: the recorded sha256 is unchanged
+and the build still verifies it. The tool identity then stays put, but the
+locator is a build input, so `tool_build_sha256` and the tool slice change and
+cases built from the new recipe get new case hashes. Rows built from the old
+recipe keep the identities they were recorded with.
+
+| Tool | Date | Old source | New source | sha256 (unchanged) | Availability risk |
+| --- | --- | --- | --- | --- | --- |
+| minio-mc | 2026-12-16 | `dl.min.io/client/mc/release/linux-amd64/archive/mc.RELEASE.2025-08-13T08-35-41Z` — HTTP 410 Gone, on or before this date | GitHub release asset `minio/mc` `RELEASE.2025-08-13T08-35-41Z` / `mc.linux-amd64.RELEASE.2025-08-13T08-35-41Z` — HTTP 200; upstream's `.sha256sum` asset states the same digest | `01f866e9c5f9b87c2b09116fa5d7c06695b106242d829a8bb32990c00312e891` | The `minio/mc` repository is archived, and its GitHub release asset is the only public source of these bytes found. If GitHub withdraws it, the toolbox cannot build without a published copy of the binary. |
+
 ## Public evidence gate
 
 Before calling the evidence package reproducible from a fresh clone:
