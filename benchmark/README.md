@@ -105,7 +105,7 @@ docker run --rm benchmark-toolbox:local --help
 
 `.github/workflows/benchmark-toolbox.yml` performs the same self-contained build
 and checks every executable in the toolbox. It asks Google's public pull-through
-mirror for Docker Hub images before Docker Hub itself. Every base image is pinned
+mirror for Docker Hub images before Docker Hub itself. Every external base image is pinned
 by digest, so the mirror cannot change those; the Dockerfiles' BuildKit frontend
 (`docker/dockerfile:1`) is named by tag, from the mirror as from Docker Hub. Including retired s4cmd in the image
 supports its explicit one-shot real-S3 qualification; it remains excluded from
