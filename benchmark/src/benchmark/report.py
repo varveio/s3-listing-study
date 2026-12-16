@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import Any
 
 from benchmark import adapters, contract
+from benchmark import fixture_rows as fixture_counts
 from benchmark import replay as replay_contract
 from benchmark.ledger import (
     STATE_FILENAME,
@@ -87,6 +88,10 @@ COLUMNS = (
     "exit",
     "worker_exit",
     "row_count",
+    # Operator-side information beside the attempt's count, never a verdict
+    # (`attach_fixture_rows`); `-` where nothing derived it.
+    "fixture_rows",
+    "rows_minus_fixture",
     "wall_seconds",
     "prep_seconds",
     "max_rss_kb",
@@ -465,7 +470,54 @@ def slot_note(con: sqlite3.Connection, slot: sqlite3.Row) -> str:
     return f"{note} -- UNSATISFIABLE, nothing in this group can pay it: {reason}"
 
 
-def render_markdown(rows: list[dict[str, Any]], *, blocked: list[str]) -> str:
+FIXTURE_ROWS_LEGEND = (
+    "`fixture_rows` is the number of objects the attempt's staged fixture serves, read "
+    "when this report ran from the fixture's manifest or Parquet footers, and "
+    "`rows_minus_fixture` is the attempt's `row_count` minus it. It is information, not a "
+    "verdict: a mode that omits directory markers or adds common prefixes differs "
+    "legitimately, and agreement is not content verification."
+)
+
+
+def attach_fixture_rows(
+    rows: list[dict[str, Any]],
+    db_rows: list[sqlite3.Row],
+    fixtures: fixture_counts.FixtureRowCache,
+) -> None:
+    """Fill `fixture_rows` and `rows_minus_fixture` for every replay attempt.
+
+    Read from the fixture each attempt's replay document names, once per fixture,
+    and shown beside `row_count` without changing any classification. A fixture
+    the report cannot read (no cloud access, an image-bundled fixture) shows as
+    `unavailable`, and the fixture section says why.
+    """
+    for row, db_row in zip(rows, db_rows, strict=True):
+        fixture = fixtures.for_replay(db_row["replay"])
+        if fixture is None:
+            row["fixture_rows"] = row["rows_minus_fixture"] = "-"
+            continue
+        row["fixture_rows"] = "unavailable" if fixture.rows is None else fixture.rows
+        delta = fixture_counts.difference(row["row_count"], fixture)
+        row["rows_minus_fixture"] = "-" if delta is None else f"{delta:+d}"
+
+
+def fixture_lines(
+    fixtures: Mapping[tuple[str, str | None], fixture_counts.FixtureRows],
+) -> list[str]:
+    """One line per fixture this report read: its count and what was checked."""
+    lines = []
+    for (digest, _uri), fixture in sorted(fixtures.items(), key=lambda item: item[0][0]):
+        count = "unavailable" if fixture.rows is None else f"{fixture.rows:,} rows"
+        lines.append(f"- fixture `{digest[:12]}`: {count} — {fixture.note}")
+    return lines
+
+
+def render_markdown(
+    rows: list[dict[str, Any]],
+    *,
+    blocked: list[str],
+    fixtures: Mapping[tuple[str, str | None], fixture_counts.FixtureRows] | None = None,
+) -> str:
     header = "| " + " | ".join(COLUMNS) + " |"
     separator = "| " + " | ".join("---" for _ in COLUMNS) + " |"
     lines = [f"# Campaign report ({datetime.now(UTC).isoformat()})", ""]
@@ -476,7 +528,9 @@ def render_markdown(rows: list[dict[str, Any]], *, blocked: list[str]) -> str:
     for bucket in sorted({str(row["bucket"]) for row in rows}):
         members = [row for row in rows if row["bucket"] == bucket]
         lines.extend([f"## {bucket}", "", header, separator])
-        lines.extend("| " + " | ".join(str(row[c]) for c in COLUMNS) + " |" for row in members)
+        lines.extend(
+            "| " + " | ".join(str(row.get(c, "-")) for c in COLUMNS) + " |" for row in members
+        )
         for title, section in (
             ("Rate cases", rate_lines(members)),
             ("Preparations", preparation_lines(members)),
@@ -485,6 +539,9 @@ def render_markdown(rows: list[dict[str, Any]], *, blocked: list[str]) -> str:
             if section:
                 lines.extend(["", f"### {title}", "", *section])
         lines.append("")
+    if fixtures:
+        lines.extend(["## Fixture row counts", "", FIXTURE_ROWS_LEGEND, ""])
+        lines.extend([*fixture_lines(fixtures), ""])
     lines.append(summary_line(rows))
     return "\n".join(lines)
 
@@ -571,15 +628,18 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
+    fixtures = fixture_counts.FixtureRowCache()
     with ledger(args.state, readonly=True) as con:
-        rows = report_rows(attempt_rows(con, group_id=args.group), adapter_root=args.adapter_root)
+        db_rows = attempt_rows(con, group_id=args.group)
+        rows = report_rows(db_rows, adapter_root=args.adapter_root)
+        attach_fixture_rows(rows, db_rows, fixtures)
         blocked = [
             slot_note(con, slot)
             for slot in pending_rows(con, group_id=args.group)
             if slot["state"] == "BLOCKED"
         ]
 
-    print(render_markdown(rows, blocked=blocked))
+    print(render_markdown(rows, blocked=blocked, fixtures=fixtures.derived()))
     return report_exit_code(rows, blocked=blocked)
 
 

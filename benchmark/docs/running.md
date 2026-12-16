@@ -528,6 +528,14 @@ the error counter, and interval/cpuset samples for a calibrated measurement. It
 also renders both the subject exit and `worker_exit`; a clean subject whose
 postprocessing or replay evidence was refused is not shown as a clean worker.
 
+Beside `row_count`, `fixture_rows` is the number of objects the attempt's staged
+fixture serves, read when the report (or receipt) runs from the SeekParquet
+manifest that hashes to its `fixture_sha256` or, unverified, from the Java-era
+parts' Parquet footers, with `rows_minus_fixture` the signed difference; it is
+information rather than a verdict (some modes legitimately omit directory
+markers or add common prefixes), it is not content verification, and it shows
+`unavailable` where the report cannot read the fixture.
+
 ## Export a receipt draft
 
 `VERIFIED: yes` — `replay-canary-current-20260826`; the committed draft is
