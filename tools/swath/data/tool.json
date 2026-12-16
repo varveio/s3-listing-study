@@ -21,7 +21,7 @@
   },
   "study": {
     "groundwork_status": "in-progress",
-    "smoke_execution_status": "ran",
+    "smoke_execution_status": "not-run",
     "verification_status": "not-attempted",
     "auth_status": "anonymous",
     "benchmark_eligibility": "undecided"

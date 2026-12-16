@@ -1469,7 +1469,7 @@
       "scope": "performance",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. The resolved value is machine-dependent and recorded in the report.",
+      "qualification": "Source reading at the v0.6.0 tag. The resolved value is machine-dependent and recorded in the report. One local observation in a container with no cgroup memory limit resolved 519,870,464 bytes in each mode, 1/16 of the 8,317,927,424 bytes of physical memory swath read; the cgroup-limit, GOMEMLIMIT, clamp and 128 MiB fallback branches were not observed. The observation is preserved under receipts/ but is not a run receipt.",
       "evidence": [
         {
           "kind": "source",
@@ -1494,6 +1494,14 @@
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/inventory/inventory.go",
           "lines": "413,422-424"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/summary.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/observation.md"
         }
       ]
     },
@@ -1591,7 +1599,7 @@
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "qualification": "Source reading at the v0.6.0 tag. With TMPDIR set to the sink, one local observation of stdout text recorded its spill directory as <sink>/swath-<attempt>/spill on ext4; nothing spilled. The dataset and text-file spill locations and the tmpfs warning were not observed. The observation is preserved under receipts/ but is not a run receipt.",
       "evidence": [
         {
           "kind": "source",
@@ -1600,6 +1608,14 @@
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/inventory/inventory.go",
           "lines": "1351-1361,1366-1373,1409-1429"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/list-tsv/native/swath-report.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/observation.md"
         }
       ]
     },
@@ -1609,7 +1625,7 @@
       "scope": "performance",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "qualification": "Source reading at the v0.6.0 tag. One local observation (stdout text, spill on a local ext4 sink) recorded the cap as bound by disk_half with a reserve of 1,073,741,824 bytes; nothing spilled. The bucket-dataset divisor, a fixed --spill-budget, the rise with free space and the unmeasurable case were not observed. The observation is preserved under receipts/ but is not a run receipt.",
       "evidence": [
         {
           "kind": "source",
@@ -1626,6 +1642,10 @@
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/order/spill.go",
           "lines": "60-65,736-760"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/list-tsv/native/swath-report.json"
         }
       ]
     },
@@ -1795,7 +1815,7 @@
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "qualification": "Source reading at the v0.6.0 tag. One local observation's TSV header names these nine columns in this order. The observation is preserved under receipts/ but is not a run receipt.",
       "evidence": [
         {
           "kind": "source",
@@ -1804,6 +1824,10 @@
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/source/s3/schema.go",
           "lines": "14-25,34-46"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/list-tsv/native/listing.tsv"
         }
       ]
     },
@@ -1865,7 +1889,7 @@
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "qualification": "Source reading at the v0.6.0 tag. One local observation printed every time with six fraction digits and Z; the endpoint's times were whole seconds, so truncation of finer digits was not observed. The observation is preserved under receipts/ but is not a run receipt.",
       "evidence": [
         {
           "kind": "source",
@@ -1882,6 +1906,10 @@
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/textout/textout.go",
           "lines": "349-354"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/list-tsv/native/listing.tsv"
         }
       ]
     },
@@ -1909,7 +1937,7 @@
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "qualification": "Source reading at the v0.6.0 tag. One local observation printed the header line, \\N for nulls, a backslash as \\\\, a 0x01 byte as \\x01 and a 0x7f byte as \\x7f, and its keys normalized back to the populated set. The endpoint could not store a key that is not valid UTF-8, so that escape was not observed, and no key held a tab, newline or carriage return. The observation is preserved under receipts/ but is not a run receipt.",
       "evidence": [
         {
           "kind": "source",
@@ -1926,6 +1954,14 @@
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/textout/sink.go",
           "lines": "188-192"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/list-tsv/native/listing.tsv"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/observation.md"
         }
       ]
     },
@@ -2177,7 +2213,7 @@
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "qualification": "Source reading at the v0.6.0 tag. One local observation (LocalStack, 318 keys) ran the list-tsv argv into a reader that exited without reading: swath exited 0 and its report recorded status stopped, complete false, stop_reason downstream_closed, class ok. A text-file write failure was not observed. The observation is preserved under receipts/ but is not a run receipt.",
       "evidence": [
         {
           "kind": "source",
@@ -2186,6 +2222,14 @@
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/command/main.go",
           "lines": "128-130,1131-1137"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/closed-early/native/swath-report.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/observation.md"
         }
       ]
     },
@@ -2319,7 +2363,7 @@
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "qualification": "Source reading at the v0.6.0 tag. One local observation of a dataset run on an ext4 sink left .swath/journal, .swath/lock and .swath/progress.json in the committed dataset directory. The refusal branches and the text-resume refusal were not observed. The observation is preserved under receipts/ but is not a run receipt.",
       "evidence": [
         {
           "kind": "source",
@@ -2352,6 +2396,14 @@
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/textout/textout.go",
           "lines": "9-11"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/list-dataset/native/listing/.swath/journal"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/observation.md"
         }
       ]
     },
@@ -2709,15 +2761,19 @@
     },
     {
       "id": "help-text-is-release-artifact",
-      "statement": "The flag defaults read from source match the help text of the released v0.6.0 binaries.",
+      "statement": "The flag defaults read from source match the swath list --help text of the released v0.6.0 linux/amd64 archive's binary.",
       "scope": "structure",
-      "status": "unverified",
+      "status": "supported",
       "disposition": "retained",
-      "qualification": "Help was captured from a local build of the tag with release-like flags, not from a published archive or image.",
+      "qualification": "list --help was captured from the binary in the published swath_linux_amd64.tar.gz, whose checksum, cosign bundle and build attestation were checked, as the toolbox stage installs it. Read against the defaults research/report.md section 4 derives from source, it states the same values for --workers, --sort-buffer, --spill-budget, --spill-wait-timeout, --part-size, --part-interval, --part-max-rows, --request-timeout, --request-rate, --stall-timeout, --max-duration, --s3-listing and --s3-compat, and the same --report rule. Other platforms' archives and the container image were not run.",
       "evidence": [
         {
-          "kind": "none",
-          "reason": "The released artifact was not run in this derivation; the executable half of the capsule owns that check."
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/build/list-help.txt"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/build/observation.md"
         }
       ]
     },
@@ -2727,7 +2783,7 @@
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "qualification": "Source reading at the v0.6.0 tag. One local observation (LocalStack, 318 keys) ran the list-tsv argv into a reader that exited without reading; its report recorded output.text rows 318 with bytes 0, the stdout case of this claim. The aborted-file case and a flush failing after a partial delivery were not observed. The observation is preserved under receipts/ but is not a run receipt.",
       "evidence": [
         {
           "kind": "source",
@@ -2760,6 +2816,14 @@
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/inventory/inventory.go",
           "lines": "1469-1470"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/closed-early/native/swath-report.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/observation.md"
         }
       ]
     }

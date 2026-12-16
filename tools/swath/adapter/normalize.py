@@ -67,6 +67,14 @@ total must match the run report Swath wrote beside the dataset
 nothing retained from an earlier attempt), and every refusal exits non-zero
 before or instead of a partial listing.
 
+What these checks are, and are not. ``complete``, ``end_of_scope`` and the
+row counters are Swath's own account of its run: for the S3 range engine
+``complete`` is true on every run that returns without an error, so it records
+that no stop occurred, not that an independent check found every key (claim
+``coverage-complete-is-not-a-check`` in ``../data/claims.json``). They let this
+adapter refuse a run Swath itself reports as stopped, filtered, resumed or
+miscounted; they do not make an accepted listing complete.
+
 The adapter runs on the HOST, AFTER the wrapper's clock stops.
 """
 
@@ -481,7 +489,10 @@ def check_report(path: Path, mode: str, rows: int) -> None:
     ``end_of_scope``, and the mode's own output counter must equal the rows
     found: ``output.text.rows`` (data rows, header excluded) for text,
     ``output.rows_committed`` for a dataset. ``rows_emitted`` is not an output
-    count and is never compared.
+    count and is never compared. For text, ``output.text.rows`` counts rows
+    handed to the writer, not rows delivered (a reader that closed early saw 318
+    counted with 0 bytes delivered), so it is compared only once the outcome
+    says the text was ``written``.
     """
     report = _read_json(path, "run report")
     outcome = report.get("outcome")

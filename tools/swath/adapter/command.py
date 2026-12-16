@@ -26,11 +26,15 @@ falls back to it (`internal/inventory/inventory.go:504-508`,
 `internal/cli/s3.go:29-35`).
 
 A ceiling, not a default, because the achieved width is lower and
-data-dependent: the adaptive limiter (`internal/source/objhttp/limiter.go`)
-starts at the worker count and only ever lowers it on throttle answers, and
-the number of key ranges in flight is however many the engine has split the
-keyspace into. What a campaign asks for is plan content; what was achieved is
-a fact about the run (`diagnostics` in the run report) and never `config`.
+data-dependent: every HTTP attempt waits for a permit from the adaptive
+limiter (`internal/source/objhttp/limiter.go`), whose limit starts at the
+worker count, never exceeds it, and is lowered only by throttle answers
+(claims `limiter-bounds-attempts`, `limiter-cuts-only-on-throttle`); and the
+number of key ranges being listed is however many the engine has split the
+keyspace into, which can exceed the worker count by one range the drainer
+lists itself (claim `drainer-expands-unclaimed-range`). What a campaign asks
+for is plan content; what was achieved is a fact about the run (`diagnostics`
+in the run report) and never `config`.
 """
 
 ALL_FIELDS = ("key", "size", "etag", "mtime", "storage_class")
@@ -98,12 +102,13 @@ MODES = {
 #
 # Machine-derived defaults, NOT set by the study, so a result is read against
 # the allocation it ran on (CPUs, cgroup memory limit, free disk):
-#   `--sort-buffer` (reorder buffer: 1/16 of the lowest detected memory limit,
-#   capped at 1 GiB), `--encoders` (Parquet encoders, or a .zst file's
-#   compression jobs: CPUs, bounded by memory and descriptors),
-#   `--spill-budget` (spill cap: the spill filesystem's free space after a
-#   reserve). The run report's `invocation` and `diagnostics` record what each
-#   resolved to.
+#   `--sort-buffer` (reorder budget: 1/16 of the lowest of physical memory,
+#   cgroup limit and GOMEMLIMIT, between 128 KiB and 1 GiB, 128 MiB if none is
+#   detected; claim `sort-buffer-default`), `--encoders` (Parquet encoders, or
+#   a .zst file's compression jobs: CPUs, bounded by memory and descriptors),
+#   `--spill-budget` (spill cap: half the spill filesystem's free space after
+#   a reserve, for a local output; claim `spill-cap-default`). The run
+#   report's `invocation` and `diagnostics` record what each resolved to.
 #
 # Fixed defaults, NOT set by the study: `--part-size` (64 MiB),
 # `--part-interval` (30s), `--part-max-rows` (0), `--request-timeout` (30s),
@@ -121,11 +126,18 @@ MODES = {
 # exact companion member, so it is not offered as a key-exact listing).
 #
 # Exit codes reach the harness as ordinary non-zero exits (the contract has no
-# per-capsule exit mapping): 2 usage, 3 a committed partial listing, 74 spill
-# wait, 75 stall, 124 `--max-duration` (as `--help` states them). Read from
-# source, not observed here: on SIGINT/SIGTERM/SIGHUP Swath stops gracefully,
-# then re-raises the signal on itself, so a signal death is recorded rather
-# than 128+N.
+# per-capsule exit mapping): 1 fatal, 2 usage or refused, 3 incomplete, 74 disk
+# full or spill wait, 75 stuck or unreachable, 124 `--max-duration`
+# (`internal/command/supervise.go:30-44` @4428c7ce; claim `exit-codes`). Exit 0
+# alone is not a complete listing: a stdout reader that closes early also exits
+# 0 (claim `stdout-close-exit-0`), which is why every mode writes the run
+# report. Read from source, not observed here: on SIGINT/SIGTERM/SIGHUP Swath
+# stops gracefully, forcing an exit 15 s later with a further 5 s backstop, then
+# re-raises the signal on itself, so a signal death is recorded rather than
+# 128+N unless its 1 s fallback fires (claims `signal-handling`,
+# `signal-exit-by-death`). The worker's timeout path sends SIGTERM and allows
+# `--term-grace` (5 s by default) before SIGKILL, which is shorter than that
+# stop; a timed-out run may therefore leave no report.
 
 
 def _concurrency(request: CommandRequest) -> str:
