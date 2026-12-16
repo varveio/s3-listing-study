@@ -434,3 +434,42 @@ def test_a_failed_limit_read_publishes_a_code_not_a_path(tmp_path: Path) -> None
     assert isinstance(memory, dict) and memory["source"] == {"reason_code": "limits_unreadable"}
     published = json.dumps(summary)
     assert str(tmp_path) not in published and "a" * 64 not in published
+
+
+MOUNT_LINE = (
+    "385 376 0:30 /../.. /run/s3ls-host-cgroup ro,nosuid,nodev,noexec,relatime - {fs} {fs} rw\n"
+)
+ROOT_LINE = "376 300 0:40 / / rw,relatime - overlay overlay rw\n"
+
+
+@pytest.mark.parametrize(
+    ("table", "expected"),
+    [
+        # The line Docker writes for the rendered bind (captured in a container).
+        (ROOT_LINE + MOUNT_LINE.format(fs="cgroup2"), True),
+        # No mount there, even if an ordinary directory exists at the path.
+        (ROOT_LINE, False),
+        # Something else mounted at the path is not the provider's signal.
+        (ROOT_LINE + MOUNT_LINE.format(fs="ext4"), False),
+    ],
+)
+def test_collection_is_on_only_for_the_rendered_cgroup2_mount(
+    tmp_path: Path, table: str, expected: bool
+) -> None:
+    (tmp_path / "run" / "s3ls-host-cgroup").mkdir(parents=True)
+    mountinfo = tmp_path / "mountinfo"
+    mountinfo.write_text(table)
+    assert replay_host.enabled(mountinfo) is expected
+
+
+def test_an_activation_check_that_fails_leaves_collection_off(tmp_path: Path) -> None:
+    unreadable = tmp_path / "mountinfo"
+    unreadable.write_text(ROOT_LINE + MOUNT_LINE.format(fs="cgroup2"))
+    unreadable.chmod(0)
+
+    class Exploding:
+        def read_text(self) -> str:
+            raise RuntimeError("injected")
+
+    assert replay_host.enabled(unreadable) is False
+    assert replay_host.enabled(Exploding()) is False  # type: ignore[arg-type]

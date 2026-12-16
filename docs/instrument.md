@@ -64,9 +64,11 @@ written, and server memory. This is evidence, not a gate.
 
 *When it runs.* Only for an attempt launched with
 `campaign.py submit --replay-host-cgroup-mount` (off by default): the one
-opt-in switches the host cgroup mount below and this collection together, and
-an attempt without it starts no collector thread, so its timing is what it was
-before host evidence existed.
+opt-in switches the host cgroup mount below and this collection together. The
+worker reads the signal from its own mount table, a `cgroup2` filesystem
+mounted at `/run/s3ls-host-cgroup` (an ordinary directory there does not
+count), and anything that goes wrong while reading it leaves collection off.
+By default there is no collector at all: no thread and no host record.
 
 *When it reads.* Collection starts on its own thread when the worker begins
 the replay phase, before the readiness wait. There is no discovery barrier: at
@@ -78,9 +80,10 @@ every interval total is withheld. Readings follow every ten seconds; the last
 one is taken after the `after` scrape, with the only bounded wait, two
 seconds, whose time falls in `postprocessing_seconds.replay_evidence_finalize`.
 Interval totals therefore cover the span from the first valid reading taken
-before launch to the final reading. Readiness and the warm-up may lie partly or
-wholly outside that span (the first reading only has to complete before the
-launch latch), while the subject run and both graded scrapes lie inside it.
+before launch to the final reading. The first reading only has to complete
+before the launch latch, which follows the `before` scrape, so readiness, the
+warm-up and the `before` scrape itself may lie partly or wholly outside that
+span; the subject run and the `after` scrape lie inside it.
 Totals are `null` where a counter fell or a disk changed identity in between.
 
 *What it costs and what a failure costs.* A concurrent thread is not free: it
@@ -110,8 +113,10 @@ its own cgroup by inode, and checks the candidate's effective cpuset,
 server publishes no container id, so even a corroborated match is recorded as
 `unverified`, with what was checked; several are `ambiguous`; an unreadable
 candidate, or a cgroup at the search's depth limit whose children could hold
-the server, makes the search `incomplete`; and no mount, no match or a match
-without the server's limits is `not_visible`. The raw record keeps paths and
+the server, makes the search `incomplete`; and no match, or a match without
+the server's limits, is `not_visible`. These are outcomes of an enabled lookup;
+an attempt without the opt-in has no host record at all, not a `not_visible`
+one. The raw record keeps paths and
 reasons; the summary in `result.json` and the receipt publishes only a reason
 code, or for a match a shortened Docker id (a digest for any other scope name)
 and the checks it passed. From a match it records `memory.current`

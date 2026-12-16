@@ -872,6 +872,30 @@ def test_replay_readiness_precedes_timer_and_metrics_persist(
     assert verify.result_semantic_errors(result) == []
 
 
+def test_an_activation_check_that_fails_still_grades_and_publishes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Deciding whether to collect host evidence sits on the measurement path:
+    a mount table that cannot be read leaves collection off, and the attempt
+    is graded and published as if host evidence did not exist."""
+
+    class Denied:
+        def read_text(self) -> str:
+            raise PermissionError("injected denial")
+
+    monkeypatch.setattr(replay_host, "MOUNTINFO", Denied())
+    _fake_replay_worker(monkeypatch, [], [])
+    argv = basic_worker_argv(tmp_path, replay=True)
+    argv[argv.index("--purpose") + 1] = "diagnostic"
+    assert measure.main(argv) == 0
+    result = json.loads((tmp_path / "attempt/result.json").read_text())
+    evidence = result["replay_evidence"]
+    assert "host" not in evidence and evidence["errors"] == []
+    assert evidence["after"] is not None and result["worker_exit_code"] == 0
+    config = replay.parse_document(replay_document())
+    assert replay.replay_refusals(config, evidence, purpose="diagnostic") == ()
+
+
 @pytest.mark.parametrize(
     "fault", ["discovery-raises", "discovery-stalls", "observe-raises", "observe-stalls"]
 )

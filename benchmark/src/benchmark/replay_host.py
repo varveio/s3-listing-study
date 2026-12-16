@@ -55,15 +55,38 @@ mounts read-only into a replay subject when asked to, then the worker's own
 view, which in Docker's private cgroup namespace shows only its own container."""
 
 
-def enabled(mount: Path = Path(HOST_CGROUP_MOUNT)) -> bool:
-    """Whether this attempt collects host evidence at all.
+MOUNTINFO = Path("/proc/self/mountinfo")
+
+
+def enabled(mountinfo: Path | None = None, mount: str = HOST_CGROUP_MOUNT) -> bool:
+    """Whether this attempt collects host evidence at all. Never raises.
 
     Only when the provider rendered the host cgroup mount: the operator's one
     opt-in (``--replay-host-cgroup-mount``, frozen in the request) switches the
-    mount and the collector together, so an attempt without it starts no
-    thread and its launch timing is exactly what it was before host evidence.
+    mount and the collector together, and by default there is no collector at
+    all. The signal is the mount itself, read from this process's mount table:
+    a ``cgroup2`` filesystem mounted at ``mount``. A directory that merely
+    exists there, or a mount of any other filesystem, is not it. The decision
+    sits on the measurement path, so anything that goes wrong while reading it
+    leaves collection off and the worker carries on.
     """
-    return mount.is_dir()
+    try:
+        table = MOUNTINFO if mountinfo is None else mountinfo
+        for line in table.read_text().splitlines():
+            # proc(5): "<id> <parent> <dev> <root> <mount point> <options> ...
+            # - <fstype> <source> <super options>".
+            mounted, separator, filesystem = line.partition(" - ")
+            fields = mounted.split()
+            if (
+                separator
+                and len(fields) >= 5
+                and fields[4] == mount
+                and filesystem.split()[:1] == ["cgroup2"]
+            ):
+                return True
+        return False
+    except Exception:
+        return False
 
 
 def parse_cpulist(text: str) -> frozenset[int]:
@@ -486,7 +509,9 @@ class HostCollector:
     the record says so. ``finish`` stops the thread, waits at most a bound for
     the last observation, and returns a private copy; anything later is
     discarded. No exception, stall or value from here reaches the replay
-    evidence the grade reads, or moves the subject's launch.
+    evidence the grade reads. There is no discovery barrier before launch; the
+    thread itself has an ordinary scheduling cost, which is why it runs only
+    for an attempt that opted in (:func:`enabled`).
     """
 
     def __init__(
