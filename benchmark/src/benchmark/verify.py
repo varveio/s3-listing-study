@@ -38,8 +38,10 @@ byte-based in :mod:`benchmark.runtime.contract`.
 It refuses rather than guesses, and a refusal is a gap in the group rather than
 a verdict: evidence with no `result.json`; evidence whose recorded identity
 disagrees with the prefix it was found under; a subject that failed or timed out
-(a failed attempt is not a listing finding); a capsule `normalize.py` that
-exited nonzero; and a row with a NULL field in a normalized TSV.
+(a failed attempt is not a listing finding); a worker that did not accept its
+own record -- `worker_exit_code` missing or nonzero, a recorded count or product
+error, or no row count where one was owed; a capsule `normalize.py` that exited
+nonzero; and a row with a NULL field in a normalized TSV.
 
 Verdict, per stratum and worst-wins for the group:
     PASS       -- no missing keys, no extra keys, no duplicates, no mismatches.
@@ -125,6 +127,7 @@ GAP_EXIT_CODES = {
     "missing-evidence": EXIT_MISSING_MARKER,
     "identity": EXIT_BINDING_MISMATCH,
     "failed-subject": EXIT_FAILED_SUBJECT,
+    "failed-worker": EXIT_FAILED_SUBJECT,
     "normalize": EXIT_NORMALIZE_FAILED,
     "malformed": EXIT_MALFORMED_INPUT,
     "replay-row-count-only": EXIT_INCOMPLETE_GROUP,
@@ -197,7 +200,6 @@ def result_semantic_errors(result: dict[str, object], *, purpose: str | None = N
         _execution_errors(
             result,
             execution,
-            exit_code=exit_code,
             timed_out=timed_out,
             row_count=row_count,
             row_count_error=row_count_error,
@@ -238,7 +240,6 @@ def _execution_errors(
     result: dict[str, object],
     execution: object,
     *,
-    exit_code: object,
     timed_out: object,
     row_count: object,
     row_count_error: object,
@@ -294,17 +295,56 @@ def _execution_errors(
             ):
                 errors.append(f"execution.cgroup.{name}")
     errors.extend(result_capture_errors(result))
-    counted = (
-        purpose != "preparation"
-        and exit_code == 0
-        and timed_out is False
-        and result.get("product_error") is None
-    )
+    counted = owes_row_count(result, purpose=purpose) and result.get("product_error") is None
     if counted and row_count_error is None and row_count is None:
         errors.append("row_count")
     if not counted and row_count is not None:
         errors.append("row_count")
     return errors
+
+
+def owes_row_count(result: Mapping[str, object], *, purpose: str | None) -> bool:
+    """Whether the worker had to count this attempt's product.
+
+    `measure.py` counts every attempt whose subject exited 0 inside its
+    deadline, except a preparation: what a preparation publishes is an
+    artifact for the chain, not a listing. A subject that failed or timed out
+    is deliberately left uncounted, so a missing count there is not a fault.
+    """
+    exit_code = result.get("exit_code")
+    return bool(
+        purpose != "preparation"
+        and not isinstance(exit_code, bool)
+        and exit_code == 0
+        and result.get("timed_out") is False
+    )
+
+
+def check_worker_record(result: Mapping[str, object], *, purpose: str) -> str | None:
+    """A message if the worker did not accept its own record of this attempt, else None.
+
+    The subject's exit is one fact and the worker's acceptance another: a
+    subject can exit 0 and leave a product the worker could not count, or none
+    at all. `worker_exit_code` is the worker's final word, decided before
+    the marker was written. Content verification and a rate success both read
+    it here, so a capsule normalizer is never the only thing standing between a
+    refused product and a comparison.
+    """
+    worker_exit_code = result.get("worker_exit_code")
+    if isinstance(worker_exit_code, bool) or not isinstance(worker_exit_code, int):
+        return f"worker exit code is missing or not an integer: {worker_exit_code!r}"
+    if worker_exit_code != 0:
+        return f"worker exited {worker_exit_code}"
+    if result.get("row_count_error") is not None:
+        return f"worker could not count the product: {result.get('row_count_error')}"
+    if result.get("product_error") is not None:
+        return f"worker refused the product: {result.get('product_error')}"
+    row_count = result.get("row_count")
+    if owes_row_count(result, purpose=purpose) and (
+        isinstance(row_count, bool) or not isinstance(row_count, int) or row_count < 0
+    ):
+        return f"worker recorded no accepted row count: {row_count!r}"
+    return None
 
 
 def result_capture_errors(result: dict[str, object]) -> list[str]:
@@ -767,21 +807,16 @@ def rate_subject_succeeded(subject: Subject) -> bool:
             not isinstance(result, dict)
             or result_binding_errors(subject.result_binding, result, purpose=subject.purpose)
             or check_failed_subject(result) is not None
+            or check_worker_record(result, purpose=subject.purpose) is not None
         ):
             return False
-        row_count = result.get("row_count")
         return bool(
-            result.get("worker_exit_code") == 0
-            and isinstance(row_count, int)
-            and not isinstance(row_count, bool)
-            and (
-                subject.replay is None
-                or not replay_contract.replay_refusals(
-                    subject.replay,
-                    result.get("replay_evidence"),
-                    purpose=subject.purpose,
-                    bucket=subject.target_bucket,
-                )
+            subject.replay is None
+            or not replay_contract.replay_refusals(
+                subject.replay,
+                result.get("replay_evidence"),
+                purpose=subject.purpose,
+                bucket=subject.target_bucket,
             )
         )
     except (OSError, ValueError):
@@ -852,6 +887,9 @@ def prepare_subject(
     failure = check_failed_subject(result)
     if failure:
         return None, _gap(subject, "failed-subject", failure)
+    refused = check_worker_record(result, purpose=subject.purpose)
+    if refused:
+        return None, _gap(subject, "failed-worker", refused)
     staging = work_dir / subject.attempt_id
     tsv = work_dir / f"{subject.attempt_id}.tsv"
     try:

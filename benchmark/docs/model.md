@@ -104,7 +104,9 @@ gs://<results-bucket>/<suite>/<target-bucket>/<tool>.<hash>.s<attempt>/
 worker's final acceptance after counting, artifact checks, cgroup inspection,
 and replay-evidence validation. Both are decided before the marker is created.
 A subject that exits zero can therefore still have an explicitly refused worker
-completion without publishing a misleading success marker.
+completion without publishing a misleading success marker. Content verification
+and rate summaries read that refusal off the marker itself rather than trusting
+the row's settled state ([`running.md`](running.md) § *Verify*).
 
 **The product is a file the mode declares, and stdout is a log**
 ([`capsule-contract.md`](capsule-contract.md) § *The product travels on a
