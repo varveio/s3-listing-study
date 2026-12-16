@@ -10,8 +10,9 @@ every case identity. Instead:
 - **The probe image** (``benchmark/probe/Dockerfile``) is the pinned toolbox,
   by digest and unchanged, plus the probe binary built with a pinned Go
   toolchain. ``build-image`` builds it from a clean checkout and labels it with
-  the toolbox digest, the probe sources' digest and the harness revision;
-  ``image-doc`` writes the small document a probe job is rendered from.
+  the toolbox digest, the probe sources' digest and the harness revision; it
+  writes no document. ``image-doc`` inspects a pushed image's labels and
+  writes the small document a probe job is rendered from.
 - ``render`` resolves a replay plan, takes one unsigned case, renders that
   case's job exactly as ``campaign.py submit --dry-run`` does (fixture
   staging, the server runnable, its argv and environment, the cpusets, the
@@ -19,8 +20,9 @@ every case identity. Instead:
   and command. It checks that the image document names the case's toolbox
   and revision, and that the probe plan belongs to the case's fixture and
   deadlines and fits its timeout; it prints the request and submits nothing.
-  It trusts the image document, which the repository's ``build-image``
-  writes, and does not inspect the registry: a forged document is outside
+  It trusts the image document, which the repository's ``image-doc``
+  writes from the labels ``build-image`` set, and does not inspect the
+  registry: a forged document is outside
   the probe's trust boundary (``docs/instrument.md``). The worker's check of
   the toolbox metadata embedded in the image it runs in is the guard against
   a mismatched build.
@@ -458,13 +460,16 @@ def _evaluate(
     )
     record["server_grade"] = replay.replay_timing_assessment(config, evidence, bucket=args.bucket)
     reasons.extend(record["replay_refusals"])
-    summary_path = output / "probe" / "summary.json"
-    if probe_exit != 0 or not summary_path.is_file():
+    # Read whatever the probe logged, finished or not: a failure it recorded
+    # stands even when the run did not complete.
+    record["request_failures"] = replay_probe.request_failures(output / "probe" / "requests.jsonl")
+    summary = replay_probe.read_summary(output / "probe" / "summary.json")
+    if probe_exit != 0 or summary is None:
         reasons.append(f"the probe did not complete (exit {probe_exit})")
         return
     server_cpus, _subject = replay.allocation_cpu_sets(config.allocation, box_vcpus=args.vcpus)
     record["acceptance"] = replay_probe.acceptance(
-        json.loads(summary_path.read_text()),
+        summary,
         replay_probe.served_deadlines_ms(config),
         cpu_allocation=config.allocation.subject_vcpus,
         server_cpus=server_cpus,

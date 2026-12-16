@@ -319,6 +319,9 @@ def stage(load: str, **overrides: Any) -> dict[str, Any]:
         "sent": {"worker_page": 502},
         "sent_after_stop": 2,
         "unsolicited_at_close": 0,
+        "reopened_connections": 0,
+        "workers_without_warmup": 0,
+        "workers_not_measured": 0,
         "at_start": {
             "cpu_at_ns": 1 * SECOND,
             "cpu_seconds": 1.0,
@@ -382,7 +385,11 @@ RUN = {"count": 502, "errors": 0, "mismatches": 0, "new_connections": 0}
         (shaped(latency_ms={**LATENCY, "p99": 130.0, "max": 130.0}), DEADLINE, "fail"),
         ({"run": {**RUN, "errors": 1}}, DEADLINE, "fail"),  # an error after the window
         ({"warmup": {**RUN, "mismatches": 1, "new_connections": 4}}, DEADLINE, "fail"),
-        ({"run": {**RUN, "new_connections": 1}}, DEADLINE, "fail"),
+        ({"reopened_connections": 1}, DEADLINE, "fail"),
+        # Workers that missed a run are a concurrency shortfall, and the
+        # connections they did not open are not reopenings.
+        ({"workers_not_measured": 1, "run": {**RUN, "new_connections": 0}}, DEADLINE, "fail"),
+        ({"workers_without_warmup": 2}, DEADLINE, "fail"),
         ({"unsolicited_at_close": 1}, DEADLINE, "fail"),
         ({"achieved_mean_concurrency": 3.0}, DEADLINE, "fail"),
         (scraped(meters(502, 251.0, 502, errors=1)), DEADLINE, "fail"),
@@ -445,6 +452,28 @@ def test_a_summary_that_cannot_be_read_is_insufficient_and_never_raises(
     assert result["overall"] == "insufficient"
 
 
+def test_the_accept_command_reads_a_cut_short_summary_as_insufficient(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    whole = json.dumps(summary(stage("serial"), stage("half"), stage("target")))
+    cut = tmp_path / "summary.json"
+    cut.write_text(whole[: len(whole) // 2])
+    code = replay_probe.main(["accept", str(cut), "--deadlines-ms", "worker_page=100", "--json"])
+    assert code == 0
+    assert json.loads(capsys.readouterr().out)["overall"] == "insufficient"
+
+
+def test_the_stagger_must_fit_inside_the_warm_up() -> None:
+    with pytest.raises(replay_probe.ProbeError, match="stagger"):
+        replay_probe.design(
+            target_concurrency=4,
+            deadlines_ms=FOURCAST,
+            warmup_s=1,
+            start_stagger_ms=120_000,
+            min_observations=1,
+        )
+
+
 def test_a_missing_stage_is_a_row_and_each_row_reports_this_stage() -> None:
     short = stage("serial", at_start={**stage("serial")["at_start"], "proc_stat": ["cpu0 1 2"]})
     result = replay_probe.acceptance(summary(short, stage("target")), DEADLINE, server_cpus={0})
@@ -455,6 +484,15 @@ def test_a_missing_stage_is_a_row_and_each_row_reports_this_stage() -> None:
     assert rows["serial"]["server_cpu_fraction"] is None  # a short /proc/stat line
     assert rows["serial"]["client_cpu_fraction"] == 0.2
     assert set(result["ratios"]["worker_page/worker_page"]) == {"serial", "half", "target"}
+
+
+def scrape_with_errors(count: int) -> dict[str, Any]:
+    meter = {"name": replay.ERROR_COUNTER, "type": "counter", "tags": {}, "count": count}
+    return {"metrics": {"meters": [meter]}}
+
+
+# An interrupted run whose server counted 27,904 5xx answers.
+FIVE_XX = {"before": scrape_with_errors(0), "after": scrape_with_errors(27_904)}
 
 
 def record(grade: str = "TIMING_VALID", **changes: Any) -> dict[str, Any]:
@@ -469,8 +507,23 @@ def record(grade: str = "TIMING_VALID", **changes: Any) -> dict[str, Any]:
     return document
 
 
-def rows(*verdicts: str, clean: bool = True) -> dict[str, Any]:
-    return {"rows": [{"verdict": v, "checks": {"clean": clean}} for v in verdicts]}
+def rows(*verdicts: str, clean: bool = True, slow: bool = True) -> dict[str, Any]:
+    """Rows of these verdicts; a fail row fails latency unless ``slow`` is false."""
+
+    def checks(verdict: str) -> dict[str, bool]:
+        return {"clean": clean, "median_within": not (verdict == "fail" and slow)}
+
+    return {"rows": [{"verdict": v, "checks": checks(v)} for v in verdicts]}
+
+
+def test_a_correctness_only_failure_is_not_also_a_latency_failure() -> None:
+    wrong_answers = record(acceptance=rows("pass", "fail", clean=False, slow=False))
+    assert replay_probe.qualification_outcome(wrong_answers)["applies"] == ["correctness_failure"]
+    interrupted = record(outcome="failed", acceptance=None, replay_evidence=FIVE_XX)
+    assert replay_probe.qualification_outcome(interrupted)["applies"] == [
+        "correctness_failure",
+        "invalid_evidence",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -491,6 +544,12 @@ def rows(*verdicts: str, clean: bool = True) -> dict[str, Any]:
         (record("PRESSURE_DEGRADED"), "server_pressure"),
         (record("CAPACITY_FAILED", acceptance=rows("pass", "fail")), "server_pressure"),
         (record(acceptance=rows("pass", "fail")), "latency_failure"),
+        # Independent evidence of a failure survives an interrupted run.
+        (
+            record(outcome="failed", acceptance=None, request_failures={"errors": 3}),
+            "correctness_failure",
+        ),
+        (record(outcome="failed", acceptance=None, replay_evidence=FIVE_XX), "correctness_failure"),
     ],
 )  # fmt: skip
 def test_every_record_lands_in_exactly_one_ordered_outcome(
@@ -505,8 +564,13 @@ def test_every_record_lands_in_exactly_one_ordered_outcome(
 # The job
 
 
-CANARY = Plan.load(REPLAY_CANARY)
-CANARY_FIXTURE = CANARY.replay.backend  # type: ignore[union-attr]
+# The Go canary's fixture digest, read from the plan rather than loading it at
+# import, which would load every capsule while the suite is collected.
+CANARY_FIXTURE_SHA256 = next(
+    line.split(":", 1)[1].strip()
+    for line in REPLAY_CANARY.read_text().splitlines()
+    if line.strip().startswith("fixture_sha256:")
+)
 CANARY_DEADLINES = {"worker_page": 85.0, "pivot_probe": 35.0, "structure_probe": 37.0}
 
 
@@ -571,9 +635,7 @@ def render_arguments(tmp_path: Path, label: str, *, plan: str = "", **image: str
     probe_image = tmp_path / "probe-image.json"
     probe_image.write_text(json.dumps(image_document(**image)))
     if not plan:
-        plan = str(
-            probe_plan(tmp_path / "plan.jsonl", fixture_sha256=CANARY_FIXTURE.fixture_sha256)
-        )
+        plan = str(probe_plan(tmp_path / "plan.jsonl", fixture_sha256=CANARY_FIXTURE_SHA256))
     return [
         "render",
         *("--plan", str(injected_canary(tmp_path)), "--case", label, "--suite", SUITE),
@@ -647,7 +709,7 @@ def test_a_probe_job_refuses_what_it_cannot_honestly_run(
     _request, label = case_request(tmp_path, tool)
     image = dict(case)
     plan = image.pop("plan", "")
-    fixture = CANARY_FIXTURE.fixture_sha256
+    fixture = CANARY_FIXTURE_SHA256
     if plan == "other-fixture":
         plan = str(probe_plan(tmp_path / "other.jsonl", fixture_sha256="f" * 64))
     elif plan == "other-deadlines":
@@ -711,7 +773,7 @@ def published_record(tmp_path: Path) -> dict[str, Any]:
 def test_every_worker_outcome_publishes_a_probe_record(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, setup: str, outcome: str, message: str
 ) -> None:
-    fixture = CANARY_FIXTURE.fixture_sha256
+    fixture = CANARY_FIXTURE_SHA256
     plan = probe_plan(tmp_path / "plan.jsonl", fixture_sha256=fixture)
     overrides: dict[str, str] = {}
     if setup == "other-fixture":

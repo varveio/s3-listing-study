@@ -381,6 +381,10 @@ def design(
         raise ProbeError(f"deadlines_ms must give each of {SHAPES} a positive served deadline")
     if warmup_s <= 0 or start_stagger_ms < 0 or min_observations < 1 or floor_s <= 0:
         raise ProbeError("warmup_s, start_stagger_ms, min_observations or floor_s is out of range")
+    if start_stagger_ms / 1000 >= min(warmup_s, floor_s):
+        # Every worker then starts inside the warm-up and inside every
+        # measured window, so the stagger adds no time to the run.
+        raise ProbeError("start_stagger_ms must fit inside the warm-up and the shortest stage")
     if set(mix) - set(SHAPES) or min(mix.values(), default=0) < 0 or not any(mix.values()):
         raise ProbeError(f"mix must weight some of {SHAPES}")
     mixes: dict[str, dict[str, int]] = {shape: {shape: 1} for shape in SHAPES}
@@ -614,7 +618,7 @@ def _server_view(stage: Mapping[str, Any], shape: str) -> dict[str, float]:
     requests and no others. The v0.6.0 server registers the HTTP request and
     error counters, the HTTP timer and every shape timer at startup
     (``internal/replay/server/server.go``), so each must be present once, finite
-    and non-decreasing at both boundaries, and every count must be a whole
+    and non-decreasing at both boundaries, and every count must change by a whole
     number. Its HTTP timer and HTTP request counter both record every answer
     it writes (``route.go`` ``write``), so their deltas must agree; a shape
     cannot overrun more often than it was served. Anything else is
@@ -915,9 +919,11 @@ def _row(
         + _count(warmup["errors"], "warm-up errors"),
         "stage_mismatches": _count(run["mismatches"], "run mismatches")
         + _count(warmup["mismatches"], "warm-up mismatches"),
-        "reopened_connections": _count(run["new_connections"], "run connections")
-        + _count(warmup["new_connections"], "warm-up connections")
-        - workers,
+        "reopened_connections": _count(stage["reopened_connections"], "reopened connections"),
+        "workers_without_warmup": _count(
+            stage["workers_without_warmup"], "workers without warm-up"
+        ),
+        "workers_not_measured": _count(stage["workers_not_measured"], "workers not measured"),
         "unsolicited_at_close": stage["unsolicited_at_close"],
         "server_cpu_fraction": _server_cpu(stage, server_cpus),
     }
@@ -969,7 +975,11 @@ def _row(
         and row["reopened_connections"] == 0
         and row["unsolicited_at_close"] == 0
         and (server is None or server["http_errors"] == 0),
-        "concurrency_reached": achieved >= tolerances.min_concurrency * workers,
+        # A worker that missed the warm-up or the measured run is a
+        # concurrency shortfall, not a connection failure.
+        "concurrency_reached": achieved >= tolerances.min_concurrency * workers
+        and row["workers_without_warmup"] == 0
+        and row["workers_not_measured"] == 0,
         "client_not_bound": None,
         "injection_seen": None,
         "median_within": None,
@@ -1015,12 +1025,89 @@ OUTCOMES = (
 )
 
 
+LATENCY_CHECKS = ("concurrency_reached", "injection_seen", "median_within", "p99_within")
+
+
+def _latency_only(row: Mapping[str, Any]) -> bool:
+    """A failed row whose stage was clean and whose failure is latency or concurrency."""
+    checks = row.get("checks") or {}
+    return (
+        row.get("verdict") == "fail"
+        and checks.get("clean") is True
+        and any(checks.get(name) is False for name in LATENCY_CHECKS)
+    )
+
+
+def _failed_requests(failures: object) -> int:
+    """Errors and wrong answers the probe logged, from the record's own count of them."""
+    if not isinstance(failures, Mapping):
+        return 0
+    return sum(
+        int(failures.get(field) or 0)
+        for field in ("errors", "mismatches")
+        if _finite(failures.get(field))
+    )
+
+
+def _server_errors(evidence: object) -> int:
+    """The server's 5xx count over the probe's interval, when both scrapes read it."""
+    if not isinstance(evidence, Mapping):
+        return 0
+    before = replay.counter_value(evidence.get("before"), replay.ERROR_COUNTER)
+    after = replay.counter_value(evidence.get("after"), replay.ERROR_COUNTER)
+    if before is None or after is None or after < before:
+        return 0
+    return int(after - before)
+
+
+def request_failures(requests_jsonl: Path) -> dict[str, Any]:
+    """Count what the probe's per-request log records failing, partial runs included.
+
+    Every line the probe wrote is read; a line it did not finish (an
+    interrupted run) is counted as unreadable rather than guessed at.
+    """
+    counts: dict[str, Any] = {"requests": 0, "errors": 0, "mismatches": 0, "unreadable_lines": 0}
+    kinds: dict[str, int] = {}
+    try:
+        with requests_jsonl.open("rb") as lines:
+            for line in lines:
+                try:
+                    entry = json.loads(line)
+                except (json.JSONDecodeError, UnicodeDecodeError):
+                    counts["unreadable_lines"] += 1
+                    continue
+                if not isinstance(entry, dict):
+                    counts["unreadable_lines"] += 1
+                    continue
+                counts["requests"] += 1
+                if entry.get("error"):
+                    counts["errors"] += 1
+                    kind = str(entry.get("error_kind"))
+                    kinds[kind] = kinds.get(kind, 0) + 1
+                elif entry.get("match") is not True:
+                    counts["mismatches"] += 1
+    except OSError:
+        counts["unreadable_lines"] = None
+    return {**counts, "error_kinds": kinds}
+
+
+def read_summary(path: Path) -> Mapping[str, Any] | None:
+    """A probe summary, or ``None`` when it is missing, cut short or not an object."""
+    try:
+        document = json.loads(path.read_bytes())
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    return document if isinstance(document, Mapping) else None
+
+
 def qualification_outcome(record: Mapping[str, Any]) -> dict[str, Any]:
     """Exactly one outcome for a probe record, with every outcome that applies.
 
     - ``correctness_failure``: a row's ``clean`` check failed (a wrong answer,
       a protocol, transport or status error, a reopened connection, unsolicited
-      bytes, a 5xx);
+      bytes, a 5xx), or, whatever acceptance says or whether it ran, the
+      probe's request log records an error or a wrong answer, or the server's
+      5xx counter rose over the probe's interval;
     - ``invalid_evidence``: the record is not complete, has replay refusals,
       its server grade is absent or neither ``TIMING_VALID``,
       ``PRESSURE_DEGRADED`` nor ``CAPACITY_FAILED``, its acceptance is absent,
@@ -1028,7 +1115,8 @@ def qualification_outcome(record: Mapping[str, Any]) -> dict[str, Any]:
     - ``client_saturation``: a ``void`` row (measured probe CPU at the limit);
     - ``server_pressure``: the server grade is ``PRESSURE_DEGRADED`` or
       ``CAPACITY_FAILED``;
-    - ``latency_failure``: a ``fail`` row on latency or concurrency alone;
+    - ``latency_failure``: a ``fail`` row whose stage was clean and whose
+      failed checks are latency or concurrency;
     - ``qualified``: none of these.
     """
     try:
@@ -1041,9 +1129,13 @@ def qualification_outcome(record: Mapping[str, Any]) -> dict[str, Any]:
         grade = (record.get("server_grade") or {}).get("state")
         verdicts = [row.get("verdict") for row in rows]
         applies = {
+            # Rows, and also what holds when acceptance never ran: the
+            # requests the probe logged and the server's own 5xx counter.
             "correctness_failure": any(
                 (row.get("checks") or {}).get("clean") is False for row in rows
-            ),
+            )
+            or _failed_requests(record.get("request_failures")) > 0
+            or _server_errors(record.get("replay_evidence")) > 0,
             "invalid_evidence": record.get("outcome") != "complete"
             or bool(record.get("replay_refusals"))
             or grade not in (replay.TIMING_VALID, replay.PRESSURE_DEGRADED, replay.CAPACITY_FAILED)
@@ -1052,7 +1144,7 @@ def qualification_outcome(record: Mapping[str, Any]) -> dict[str, Any]:
             or any(v not in ("pass", "fail", "void", "insufficient") for v in verdicts),
             "client_saturation": "void" in verdicts,
             "server_pressure": grade in (replay.PRESSURE_DEGRADED, replay.CAPACITY_FAILED),
-            "latency_failure": "fail" in verdicts,
+            "latency_failure": any(_latency_only(row) for row in rows),
         }
     except EVIDENCE_ERRORS as exc:
         return {"outcome": "invalid_evidence", "applies": ["invalid_evidence"], "error": repr(exc)}
@@ -1171,8 +1263,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         server_cpus = (
             {int(cpu) for cpu in args.server_cpus.split(",")} if args.server_cpus else None
         )
+        document = read_summary(args.summary)
         result = acceptance(
-            json.loads(args.summary.read_text()),
+            document if document is not None else {},
             args.deadlines_ms,
             tolerances=tolerances,
             cpu_allocation=args.cpu_allocation,
