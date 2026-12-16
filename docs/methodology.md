@@ -667,6 +667,39 @@ bounded by `maxRunDuration`, so a job can outlast its reserve, and any overrun
 is reported with the campaign's spend. Replacement attempts count against both
 ceilings.
 
+**Live-only subjects — 2026-12-16.** A tool or mode whose requests the replay
+server cannot answer is run on live S3 only, not screened on replay: disky's
+adaptive mode, which sends `HeadObject` on the start key of every range it
+splits off and is answered 405
+([its entry](../tools/disky/docs/running.md#the-replay-instrument-and-the-head)),
+and s4cmd, which lists with `ListObjects` v1 only. This is a limit of the
+instrument, not a finding about the tool. Such a cell runs on the first rung's
+real bucket (`noaa-nws-fourcastnetgfs-pds` in the 2026-12 campaign),
+serialized with every other live-S3 subject as the live stage above is (one
+subject driving the bucket at a time, each attempt through terminal settlement
+before the next is dispatched), on Spot, one attempt per cell, purpose
+`diagnostic`, inside the campaign's spend ceilings, and it stops the live
+stage on the same conditions: any `SlowDown`, an unexplained count mismatch,
+drift, or a budget breach. It is in neither selection category and outside
+advancement rules 1 to 3: it is neither advanced nor set aside by them, and
+nothing is projected from it. Its rows are never compared by wall time with
+replay rows, and a live-S3 row is never a measurement
+([`publishing.md`](../benchmark/docs/publishing.md#publication-status)).
+
+A live bucket has no staged count, and `verify` compares only
+`purpose = measurement` attempts
+([`running.md`](../benchmark/docs/running.md#verify)), so a live-only row is
+checked in two ways. Its worker record must be clean, by the one definition
+`verify` applies (`verify.check_worker_record`). And its row count must agree
+with a same-window reference listing: the aws-cli `s3api-v2-text` mode, one
+serial `ListObjectsV2` chain, run in the same plan immediately before the
+first live-only cell and again (`submit --repeat`) immediately after the last,
+never concurrently with any subject. If the two reference counts differ, the
+bucket moved within the window and the live-only counts are unresolved, not
+failures; if they agree and a live-only count differs, that is an unexplained
+count mismatch. Agreement is cardinality, not key-by-key verification, and the
+reference is another tool's listing, not ground truth.
+
 ### Stage 2 — focused real-S3 validation
 
 After replay identifies the strongest configuration or small candidate set for
