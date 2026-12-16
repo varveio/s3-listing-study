@@ -53,6 +53,50 @@ The server itself is pinned per attempt by image digest
 server builds across its campaigns, up to five on one fixture; the digests are
 in the rows and in `manifest.json.images.replay_server_image_digests`.
 
+## Two servers, two eras
+
+Swath has shipped two replay servers, and the study has used one per era.
+
+**The Java server (2026-09 release).** Every replay row in
+`2026-09-scale-diagnostics` ran on the Java `swath-replay serve`, which Swath
+has since retired. That release stays a Java-instrument release. The harness
+at HEAD no longer launches the Java server: a replay plan that does not state
+`server_implementation: go` still loads, but submitting, dry-running or
+retrying it is refused, and the refusal names the `2026-09-scale-diagnostics`
+tag, where the Java launch path and the release's plans run as they did.
+
+**The Go server (new work).** From 2026-12 the instrument is the Go
+`swath-replay` that Swath v0.6.0 releases as a signed image:
+`ghcr.io/varveio/swath-replay:0.6.0`, pinned in plans by its index digest
+`sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d`
+(resolved with `docker buildx imagetools inspect` on 2026-12-16; the image's
+`--version` prints `swath-replay 0.6.0 (4428c7ce…)`, the v0.6.0 tag). The
+harness has a launch contract for it
+([`benchmark/plans/README.md`](../benchmark/plans/README.md#a-plan-may-state-the-backend-it-measures-against)):
+the Go argv, `GOMAXPROCS` and `GOMEMLIMIT` from the replay allocation, and
+staged fixtures of two kinds, the Java-era sorted parts the 2026-09 release
+staged (read by the server's legacy reader) and SeekParquet datasets (needed
+for the server's `/` listing index, which Java-era parts do not get).
+
+**No run qualifies the Go server on this harness yet.** Its runner canary
+(`benchmark/plans/canaries/go-replay/`) has not been submitted, and no timing
+gate has graded it. The rendered argv has been checked only locally against
+the v0.6.0 binary, which is not a qualification. Qualification work done in
+November 2026 on a pre-release Go build (Swath commit `43ffab2f`, before
+v0.6.0, serving SeekParquet conversions made by a converter that was never
+released) does not transfer: v0.6.0 reads SeekParquet through a later reader
+(`seekparquet/go` v0.5.0, pinned in its `go.mod`), and those runs are not
+published here.
+
+**What this means for comparability.** Rows measured on the Go instrument
+start a new era. They are not comparable with the 2026-09 release's rows,
+which were measured on the Java instrument, and no paired bridge between the
+two exists or is planned. A Go case is also a new case: `server_implementation`
+and any new allocation are identity inputs, so nothing published is re-filed
+or changed. The deadlines, shape classes and grading rules below are the same
+on both servers; whether the Go server delivers them on a given fixture and
+allocation is what its qualification has to show.
+
 ## What a deadline is
 
 Each shape has a **deadline** in milliseconds, declared in the plan. The
@@ -163,6 +207,16 @@ latency-injected run is graded afterwards from the server's own meters:
 | `CAPACITY_FAILED` | a shape beyond those limits, or replay CPU sustained at the ceiling |
 | `INSUFFICIENT_EVIDENCE` | too few meters or resource samples to grade |
 | `NOT_APPLICABLE` | no latency was injected |
+
+A shape's mean is read from the server's `swath.replay.request.latency{shape}`
+timer, which on both servers times the server's own work for a request and
+stops before the injected hold (from the tools' source: Java v0.3.x
+`ReplayHandler.boundedList` starts it before waiting for a read permit; Go
+v0.6.0 `server/route.go` starts it after request admission, around the
+fixture read). The gate therefore asks whether the server's own work stayed
+inside the deadline; when it does, the hold makes up the rest and the client
+sees the deadline. The two timers' start points differ, so a grade on one
+server is not a grade on the other.
 
 `TIMING_VALID` means the synthetic treatment was delivered as declared. It
 does not mean the treatment matches S3. The thresholds are in

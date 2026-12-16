@@ -5,9 +5,13 @@
 [`examples/`](examples/) holds whole-bucket example plans from the August
 2026 live pass (`noaa-ghcn-pds`, `noaa-rtma-pds`) and the local repeatability
 canary; none of those buckets appears in a release, and the plans stay as
-worked examples for `plan_cli` and the tests. [`canaries/`](canaries/) holds the two
+worked examples for `plan_cli` and the tests. [`canaries/`](canaries/) holds the
 small runner qualifications: signed stdout, unsigned stdout, and native-file
 capsule paths against replay, plus representative shapes against ordinary S3.
+The replay one that runs at HEAD is
+[`canaries/go-replay/`](canaries/go-replay/noaa-nws-fourcastnetgfs-pds.yaml),
+on the Go server; `runner-replay-canary.yaml` is the Java-era one and is refused
+at render, like every replay plan behind the 2026-09 release.
 [`campaigns/`](campaigns/) holds the capacity, tuning, and measurement plans
 that make up an actual campaign; treatment and stage directories allow one
 bucket to have multiple plans without weakening the filename-to-bucket guard.
@@ -96,14 +100,24 @@ It splits by what varies. The plan-level `replay:` block holds what does not:
 ```yaml
 replay:
   capacity_status: uncalibrated
-  server_image_uri: registry/replay@sha256:<64 hex>
-  fixture_sha256: <64 hex, over the served parts in key order>
-  serving_mode: sorted            # or duckdb; always stated, never inferred
+  server_implementation: go       # the only server this harness launches
+  server_image_uri: ghcr.io/varveio/swath-replay@sha256:<64 hex>
+  fixture_uri: gs://<bucket>/fixtures/<name>/part-*.parquet
+  fixture_sha256: <64 hex, see below>
+  serving_mode: sorted            # always stated; the Go server serves nothing else
   latency_model:
     deadlines_ms: {worker_page: 107, pivot_probe: 41, structure_probe: 49}
     scale: 1.0
     jitter: none
 ```
+
+The instrument is the Go `swath-replay` server
+([`docs/instrument.md`](../../docs/instrument.md)), and a plan states it:
+`server_implementation: go`. A replay block without that line is a Java-era
+plan. It still loads, so `plan_cli` can show it and recorded attempts stay
+readable, but every submit, dry run and retry refuses to render it and names
+the `2026-09-scale-diagnostics` tag, where the Java launch path lives on.
+Spelling `server_implementation: java` is refused: absent already means that.
 
 The other explicit treatment is no injection:
 
@@ -150,22 +164,28 @@ defaults:
   memory_gb: 64
   container_memory_gb: 40          # subject cgroup ceiling
   subject_vcpus: 7
-  replay_vcpus: 8
-  replay_memory_gb: 16
-  replay_parquet_connections: 640
-  replay_max_concurrent_requests: 512
-  replay_prefetch: false
-  replay_prefetch_max_windows: 96 # response-window cache capacity
-  replay_heap_percent: 75
-  replay_delimiter_connections: 32 # optional: delimiter reader fleet width
+  replay_vcpus: 8                  # the server's cpuset, and GOMAXPROCS
+  replay_memory_gb: 16             # the server container's hard ceiling
+  replay_parquet_connections: 64   # --parquet-connections: concurrent page decodes
+  replay_max_concurrent_requests: 512  # at least 8
+  replay_prefetch: true            # --prefetch-window-rows 12500, or 0 for off
+  replay_prefetch_max_windows: 192 # --prefetch-max-windows
+  replay_heap_percent: 75          # GOMEMLIMIT, as a share of replay_memory_gb
+  # Optional; each is rendered and enters the identity only when stated.
+  replay_response_buffer_budget_bytes: 1073741824  # --response-buffer-budget
+  replay_list_index: true          # --list-index (the server's default is on)
+  replay_list_index_max_bytes: 67108864            # --list-index-max-bytes
 ```
 
-`replay_delimiter_connections` is the one optional replay field. Stated, it
-is passed to the server as `--delimiter-connections` and becomes part of the
-case identity; omitted, the server applies its own default and the field is
-absent from the identity, so cases declared before the field existed keep
-their identities. Only replay images at or after swath `dce690a` accept the
-flag; an older image refuses to start with it.
+`replay_heap_percent` kept its name from the Java server, where it sized the
+heap; for Go it sets `GOMEMLIMIT`, the soft limit that paces the runtime's
+garbage collector, while the container ceiling stays the hard one. The three
+optional fields are Go flags: omitted, the server applies its own default and
+the field is absent from the identity. The listing index applies only to a
+SeekParquet dataset fixture; over Java-era parts the server reports it
+`unsupported`. `replay_list_index_max_bytes` with the index off is refused.
+`replay_delimiter_connections` is a Java-era field: it still parses in a
+recorded document and is refused for Go.
 
 `vcpus`/`memory_gb` keep meaning **the box**. `container_memory_gb` is the
 subject ceiling; `subject_vcpus` and the replay fields are the independent
@@ -177,8 +197,9 @@ there is then no guaranteed host memory headroom; resolved plans and reports
 label it `unreserved` rather than inventing a reservation.
 Reader-pool size and request-admission width are separate fields, and
 `replay_prefetch` is a YAML boolean rather than an integer shorthand.
-`replay_prefetch_max_windows` defaults to 96 when omitted; state it explicitly
-when a diagnostic varies cache capacity.
+`replay_prefetch_max_windows` defaults to 96 when omitted, the Java server's
+default, kept so recorded identities hold; the Go server's own default is 192.
+State it explicitly in a Go plan.
 
 `capacity_status` is a simple plan fact, not another control surface:
 `uncalibrated` permits diagnostic replay work only, while `calibrated` permits
@@ -194,17 +215,30 @@ Replay plans carry no correctness manifest: the worker counts rows in-container,
 retains logs and `result.json`, and routine reporting reads that marker only.
 Native product upload is an operator opt-in, not a plan axis.
 
-An image-bundled fixture states `fixture_sha256` alone. A staged fixture states
-both `fixture_uri` and `fixture_sha256`. `fixture_uri` names either one exact
-Parquet object or the bounded multipart shape `gs://.../part-*.parquet`; broader
-wildcards are refused. An exact object needs `storage.objects.get`; expanding
-the bounded part set also needs `storage.objects.list` plus
-`storage.objects.get` for its matches. Worker IAM currently grants broader
-bucket-wide object administration. The digest is over the UTF-8 bytes of the
-sorted `name<TAB>size<TAB>file-sha256<NEWLINE>` manifest rows. The staging runnable
-recomputes it after download and before starting the replay server, so mutable
-storage cannot silently change a case. Generate the value from an already
-staged directory with:
+A Go plan stages its fixture: the released image holds the binary alone, so
+`fixture_uri` is required. (A Java-era document may still state
+`fixture_sha256` alone for an image-bundled fixture.) `fixture_uri` takes one
+of two layouts:
+
+- **Java-era sorted parts**: one exact Parquet object or the bounded multipart
+  shape `gs://.../part-*.parquet`; broader wildcards are refused. The digest
+  is over the UTF-8 bytes of the sorted `name<TAB>size<TAB>file-sha256<NEWLINE>`
+  manifest rows. The Go server reads these through its legacy reader, which
+  Swath plans to delete once fixtures are re-listed as SeekParquet datasets.
+- **A SeekParquet dataset**, named by its `gs://.../manifest.json` (no other
+  spelling, so one dataset has one identity). The digest is the SHA-256 of the
+  manifest's bytes; the manifest names every part's path, size and SHA-256.
+  Staging fetches and checks the manifest first, then fetches only the parts it
+  names into `data/`, and checks each one against it. Companions (the
+  s3-fast-list hints, the s5cmd shards) sit beside `manifest.json`.
+
+An exact object needs `storage.objects.get`; expanding the bounded part set
+also needs `storage.objects.list` plus `storage.objects.get` for its matches.
+Worker IAM currently grants broader bucket-wide object administration. The
+staging runnable recomputes the digest after download and before starting the
+replay server, so mutable storage cannot silently change a case. Generate the
+value from an already staged directory (a dataset is recognised by its
+`manifest.json`) with:
 
 ```sh
 uv run python -m benchmark.replay_fixture /path/to/fixture
@@ -216,24 +250,18 @@ Fixture identity and sorted-serving eligibility are separate checks.
 `fixture_sha256` proves which files were staged; it does not prove that the
 replay server may use its sorted path.
 
-For object-mode Parquet output produced by current Swath with `--sort`, use the
-completed dataset's `data/*.parquet` parts directly. With the same
-`swath.sort.*` settings (including the defaults), live `--sort` and
-`swath-replay sort-fixture` use the same final-file writer, so both produce the
-same replay-relevant order, page/dictionary geometry, and footer stamps. They
-are not promised to be byte-for-byte identical: part boundaries and compressed
-bytes may differ. A second sort adds no missing replay contract to fresh
-`--sort` output. This is also the rule stated by the
-[current Swath replay documentation](https://github.com/varveio/swath/blob/00886330fcd15ff5dad2430122e331e91a340c31/docs/swath-replay.md#sort-a-legacy-capture-sort-fixture).
-
-The `--sort` qualifier is load-bearing. Current Swath output produced without
-it, a DuckDB `ORDER BY`/`COPY` rewrite, foreign Parquet, or a legacy unstamped
-capture does not become sorted-eligible merely because a row scan finds keys in
-order. Transform such input once with `swath-replay sort-fixture`, or declare
-`serving_mode: duckdb`. Conversely, an older capture that already passes
-`--serving-mode sorted` does not need another sort for correctness. Sorted mode
-is the final gate: it requires every resolved part to be stamped object mode,
-pure `OBJECT`, strictly globally ordered, and a complete multipart sequence.
+The Go server opens two things sorted: a SeekParquet dataset, and Java-era
+parts written by Java Swath's `--sort` (or its `sort-fixture`), which carry a
+sortedness stamp in their footers. Anything else is refused when the server
+opens it, with the reason: a DuckDB `ORDER BY`/`COPY` rewrite, foreign Parquet
+or an unstamped capture does not become servable because a row scan finds its
+keys in order (the runner canary's synthetic part is refused with `no_stamp`).
+Transform such input once with v0.6.0's `swath-replay sort-fixture --capture
+PATH --output DIR`, which writes a SeekParquet dataset; it holds the capture in
+memory (about 300 bytes a row), so it suits captures of a few million rows
+([Swath v0.6.0 replay documentation](https://github.com/varveio/swath/blob/v0.6.0/docs/internals/swath-replay.md)).
+A SeekParquet dataset written from 2026-11-05 to 2026-11-08 (format 2) is not
+served; re-list it.
 
 `benchmark.fixture_bundle` does not infer that physical-order fact from replay
 startup. Before generating companions or uploading a new bundle, it scans raw
@@ -249,6 +277,8 @@ if they predate schema 2 rather than gaining this claim retroactively.
 The staged-fixture branch remains `VERIFIED: no`: its manifest contract has
 offline coverage, but no committed campaign receipt has exercised the provider
 download path. Do not treat an image-bundled replay canary as qualifying it.
+The SeekParquet staging script has run only locally, in the pinned staging
+image with `gcloud` replaced by a local copy; no job has staged a dataset.
 
 A `replay_*` key in a plan with no `replay:` block is refused, and so is a
 `replay:` block whose defaults do not size a server: a plan states its backend

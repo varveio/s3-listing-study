@@ -19,8 +19,10 @@ facts under `tools/<tool>/build/`.
   toolbox directly from the eleven checked-in capsule recipes (it consumes no
   parent image or retired image job), alongside its context policy and the
   pinned worker requirements. The replay server is an external digest-pinned
-  plan input rather than an image this repository rebuilds; fixture bytes are
-  separate immutable staged inputs.
+  plan input rather than an image this repository rebuilds (the released Go
+  `ghcr.io/varveio/swath-replay`; the Java server is launched only from the
+  `2026-09-scale-diagnostics` tag); fixture bytes are separate immutable staged
+  inputs.
 - `tests/` holds this component's test suite. Repository-wide gates stay in the
   top-level `tests/`.
 - `docs/` holds the design. Read `architecture.md` first; the other three are
@@ -37,9 +39,10 @@ facts under `tools/<tool>/build/`.
     harness promises it. The Python boundary between `benchmark/` and `tools/`.
 - `docs/running.md` is the operator runbook: prerequisites, submission, the job
   state machine, monitoring, the recovery commands, verification, and reporting.
-  A committed bounded bundled-fixture replay canary qualifies submit,
-  poll/status, report, and receipt export. The current plan's staged-fixture
-  path, recovery, content verification, and real-S3 remain `VERIFIED: no`.
+  A committed bounded bundled-fixture replay canary on the Java server
+  qualifies submit, poll/status, report, and receipt export. The Go replay
+  launch path, the current plan's staged-fixture path, recovery, content
+  verification, and real-S3 remain `VERIFIED: no`.
 - `src/benchmark/` is the importable package — the only part of this directory
   the toolbox image contains:
   - `build_image.py` validates recipe, artifact, executable, and adapter
