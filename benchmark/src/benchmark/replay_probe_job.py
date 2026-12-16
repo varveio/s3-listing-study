@@ -36,6 +36,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import resource
 import shutil
 import subprocess
@@ -60,6 +61,11 @@ LABEL = "io.varve.s3-listing-study.replay-probe"
 # Room inside the case's timeout for drains, boundaries and publication.
 PROBE_SLACK_S = 60
 PER_STAGE_SLACK_S = 5
+
+
+_HEX40 = re.compile(r"[0-9a-f]{40}")
+_HEX64 = re.compile(r"[0-9a-f]{64}")
+IMAGE_METADATA = "/opt/benchmark/image-metadata.json"
 
 
 class ProbeJobError(ValueError):
@@ -103,6 +109,26 @@ def build_image(args: argparse.Namespace) -> int:
     repo = root.parents[1]
     toolbox.assert_clean_revision(repo, args.harness_revision)
     base = _pinned(args.toolbox_image, "--toolbox-image")
+    # The worker inside is the toolbox's, so the probe is built at the
+    # toolbox's own revision: one revision names both.
+    toolbox_revision = subprocess.run(
+        [
+            "docker",
+            "image",
+            "inspect",
+            "--format",
+            '{{index .Config.Labels "io.varve.s3-listing-study.harness-revision"}}',
+            base,
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    if toolbox_revision != args.harness_revision:
+        raise ProbeJobError(
+            f"the toolbox was built at {toolbox_revision!r}, this checkout is "
+            f"{args.harness_revision}; build the probe at the toolbox's revision"
+        )
     labels = {
         f"{LABEL}.toolbox-image": base,
         f"{LABEL}.sources-sha256": probe_sources_sha256(root),
@@ -160,6 +186,13 @@ def load_image_document(path: Path) -> dict[str, str]:
         raise ProbeJobError(f"{path} is not a {IMAGE_SCHEMA} document")
     _pinned(document["image_uri"], "image_uri")
     _pinned(document["toolbox_image_uri"], "toolbox_image_uri")
+    if document["image_uri"].rpartition("@")[2] == document["toolbox_image_uri"].rpartition("@")[2]:
+        raise ProbeJobError(f"{path} names the toolbox itself as the probe image")
+    if (
+        _HEX40.fullmatch(document["harness_revision"]) is None
+        or _HEX64.fullmatch(document["sources_sha256"]) is None
+    ):
+        raise ProbeJobError(f"{path} has a malformed revision or sources digest")
     return document
 
 
@@ -232,6 +265,11 @@ def render(args: argparse.Namespace) -> dict[str, Any]:
             f"the probe image derives from {probe_image['toolbox_image_uri']}, "
             f"the case runs on {image_set.image_uri}"
         )
+    if probe_image["harness_revision"] != image_set.harness_revision:
+        raise ProbeJobError(
+            f"the probe image was built at {probe_image['harness_revision']}, "
+            f"the toolbox at {image_set.harness_revision}"
+        )
     context = campaign.LaunchContext.for_tool(
         case.tool,
         suite=validate_suite(args.suite),
@@ -250,6 +288,8 @@ def render(args: argparse.Namespace) -> dict[str, Any]:
         *("--vcpus", str(case.resources.vcpus)),
         *("--machine-type", case.resources.machine_type),
         *("--image", probe_image["image_uri"]),
+        *("--expect-harness-revision", image_set.harness_revision),
+        *("--expect-toolbox-manifest-sha256", image_set.toolbox_manifest_sha256),
         *("--case", args.case),
         *("--plan-uri", args.probe_plan_uri),
         *("--plan-sha256", hashlib.sha256(probe_plan).hexdigest()),
@@ -318,7 +358,24 @@ def publish(output: Path, destination: str) -> None:
     (target / f".{RECORD_NAME}.pending").replace(target / RECORD_NAME)
 
 
+def check_image(metadata_path: Path, harness_revision: str, manifest_sha256: str) -> None:
+    """Refuse to run unless this image carries the toolbox the request was rendered for."""
+    try:
+        metadata = json.loads(metadata_path.read_text())
+    except (OSError, ValueError) as exc:
+        raise ProbeJobError(f"the image's toolbox metadata is unreadable: {exc}") from None
+    if not isinstance(metadata, dict):
+        raise ProbeJobError("the image's toolbox metadata is not an object")
+    found = (metadata.get("harness_revision"), metadata.get("toolbox_manifest_sha256"))
+    if found != (harness_revision, manifest_sha256):
+        raise ProbeJobError(
+            f"this image carries toolbox {found}, the request expects "
+            f"{(harness_revision, manifest_sha256)}"
+        )
+
+
 def run(args: argparse.Namespace) -> int:
+    """Refuse, fail or complete, and in every case write and publish the record."""
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=False)
     evidence = replay_runtime.evidence()
@@ -345,13 +402,18 @@ def run(args: argparse.Namespace) -> int:
     config: replay.ReplayConfig | None = None
     plan_path: Path | None = None
     try:
+        check_image(
+            Path(args.image_metadata),
+            args.expect_harness_revision,
+            args.expect_toolbox_manifest_sha256,
+        )
         config = replay.parse_document(args.replay_config)
         record["replay"] = config.as_dict()
         plan_path = _stage_plan(args.plan_uri, args.plan_sha256, output.parent / "plan")
         header = replay_probe.plan_header(plan_path.read_bytes())
         record["plan_header"] = {key: value for key, value in header.items() if key != "counts"}
         replay_probe.check_plan_binding(header, config)
-    except (ProbeJobError, replay_probe.ProbeError, replay.ReplayError, OSError, ValueError) as exc:
+    except Exception as exc:  # staging raises the storage client's own errors too
         record["outcome"] = "refused"
         reasons.append(f"{type(exc).__name__}: {exc}")
     if config is not None and plan_path is not None and record["outcome"] != "refused":
@@ -361,32 +423,47 @@ def run(args: argparse.Namespace) -> int:
             reasons.append(f"{type(exc).__name__}: {exc}")
     record["probe_exit_code"] = probe_exit
     record["probe_max_rss_kb"] = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
-    if config is not None:
-        record["replay_refusals"] = list(
-            replay.replay_refusals(config, evidence, purpose="diagnostic", bucket=args.bucket)
-        )
-        record["server_grade"] = replay.replay_timing_assessment(
-            config, evidence, bucket=args.bucket
-        )
-        summary_path = output / "probe" / "summary.json"
-        if probe_exit == 0 and summary_path.is_file():
-            server_cpus, _subject = replay.allocation_cpu_sets(
-                config.allocation, box_vcpus=args.vcpus
-            )
-            record["acceptance"] = replay_probe.acceptance(
-                json.loads(summary_path.read_text()),
-                replay_probe.served_deadlines_ms(config),
-                cpu_allocation=config.allocation.subject_vcpus,
-                server_cpus=server_cpus,
-            )
-            record["outcome"] = "complete"
-        elif record["outcome"] != "refused":
-            reasons.append(f"the probe did not complete (exit {probe_exit})")
-        reasons.extend(record["replay_refusals"])
+    if config is not None and record["outcome"] != "refused":
+        try:
+            _evaluate(args, config, output, evidence, record, probe_exit)
+        except Exception as exc:
+            record["outcome"] = "failed"
+            reasons.append(f"evaluating the evidence failed: {type(exc).__name__}: {exc}")
     record["finished_at"] = datetime.now(UTC).isoformat()
-    (output / RECORD_NAME).write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+    (output / RECORD_NAME).write_text(
+        json.dumps(record, indent=2, sort_keys=True, default=str) + "\n"
+    )
     publish(output, args.destination)
     return 0 if record["outcome"] == "complete" else 1
+
+
+def _evaluate(
+    args: argparse.Namespace,
+    config: replay.ReplayConfig,
+    output: Path,
+    evidence: dict[str, object],
+    record: dict[str, Any],
+    probe_exit: int | None,
+) -> None:
+    """The server-side grade, the replay refusals and, after a completed probe, acceptance."""
+    reasons: list[str] = record["reasons"]
+    record["replay_refusals"] = list(
+        replay.replay_refusals(config, evidence, purpose="diagnostic", bucket=args.bucket)
+    )
+    record["server_grade"] = replay.replay_timing_assessment(config, evidence, bucket=args.bucket)
+    reasons.extend(record["replay_refusals"])
+    summary_path = output / "probe" / "summary.json"
+    if probe_exit != 0 or not summary_path.is_file():
+        reasons.append(f"the probe did not complete (exit {probe_exit})")
+        return
+    server_cpus, _subject = replay.allocation_cpu_sets(config.allocation, box_vcpus=args.vcpus)
+    record["acceptance"] = replay_probe.acceptance(
+        json.loads(summary_path.read_text()),
+        replay_probe.served_deadlines_ms(config),
+        cpu_allocation=config.allocation.subject_vcpus,
+        server_cpus=server_cpus,
+    )
+    record["outcome"] = "complete"
 
 
 def _drive(
@@ -490,7 +567,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     running.add_argument("--timeout", type=float, required=True)
     running.add_argument("--output", required=True)
     running.add_argument("--destination", required=True)
+    running.add_argument("--expect-harness-revision", required=True)
+    running.add_argument("--expect-toolbox-manifest-sha256", required=True)
     running.add_argument("--probe-binary", default=PROBE_BINARY, help=argparse.SUPPRESS)
+    running.add_argument("--image-metadata", default=IMAGE_METADATA, help=argparse.SUPPRESS)
     return parser.parse_args(argv)
 
 

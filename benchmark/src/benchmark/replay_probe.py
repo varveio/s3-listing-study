@@ -38,6 +38,14 @@ LOADS = ("serial", "half", "target")
 DEFAULT_COUNTS = {"worker_page": 128, "pivot_probe": 256, "structure_probe": 64}
 DEFAULT_MAX_DEPTH = 3
 DEFAULT_MIX = {"worker_page": 8, "pivot_probe": 1, "structure_probe": 1}
+# Stage sizing (see stage_seconds): a request is assumed to take up to this
+# factor of its deadline, a stage must hold this multiple of the minimum
+# observations of its rarest shape, and no stage is shorter than the floor or
+# longer than the cap.
+LATENCY_FACTOR = 1.25
+OBSERVATION_MARGIN = 1.5
+DEFAULT_FLOOR_S = 60.0
+DEFAULT_MAX_STAGE_S = 900.0
 # The one policy the probe implements, stated in every plan so it is frozen
 # with the rest of the design (benchmark/probe/plan.go connectionPolicy).
 CONNECTION_POLICY = (
@@ -292,41 +300,107 @@ def _structure_requests(
     return requests
 
 
+def concurrency(run_design: Mapping[str, Any], load: str) -> int:
+    """The workers a load runs: 1, half the target (rounded down), the target."""
+    target = int(run_design["target_concurrency"])
+    return {"serial": 1, "half": max(1, target // 2), "target": target}[load]
+
+
+def stage_seconds(
+    *,
+    mix: Mapping[str, int],
+    workers: int,
+    deadlines_ms: Mapping[str, float],
+    min_observations: int,
+    latency_factor: float,
+    margin: float,
+    floor_s: float,
+) -> float:
+    """The measured length a stage needs to reach its minimum observations, with margin.
+
+    A closed loop of ``workers`` sends requests that each take about
+    ``latency_factor`` times their deadline, in the mix's proportions, so a
+    shape of weight w in W arrives at ``workers / mean_time * w / W`` per
+    second; the stage must hold ``margin * min_observations`` of its rarest
+    shape. The length is rounded up to whole tens of seconds, at least
+    ``floor_s``.
+    """
+    weights = {shape: weight for shape, weight in mix.items() if weight}
+    total = sum(weights.values())
+    mean_s = latency_factor * sum(w * deadlines_ms[s] for s, w in weights.items()) / total / 1e3
+    rate = workers / mean_s
+    needed = max(margin * min_observations / (rate * w / total) for w in weights.values())
+    return max(floor_s, 10.0 * math.ceil(needed / 10.0))
+
+
 def design(
     *,
     target_concurrency: int,
-    durations_s: Mapping[str, float],
+    deadlines_ms: Mapping[str, float],
     warmup_s: float,
     start_stagger_ms: float,
     min_observations: int,
     mix: Mapping[str, int] = DEFAULT_MIX,
+    floor_s: float = DEFAULT_FLOOR_S,
+    max_stage_s: float = DEFAULT_MAX_STAGE_S,
+    latency_factor: float = LATENCY_FACTOR,
+    margin: float = OBSERVATION_MARGIN,
 ) -> dict[str, Any]:
-    """The frozen run design a plan carries: phases, loads, durations, stagger, minima.
+    """The frozen run design a plan carries: phases, loads, sized durations, stagger, minima.
 
     Every phase runs at every load in :data:`LOADS`: one request at a time,
     half the target, the target. The phases are each shape alone and then the
-    mixture.
+    mixture. Each stage's measured length is sized from the served deadlines
+    (:func:`stage_seconds`) so it can reach the minimum observations of every
+    shape it sends; a design whose stage would need more than ``max_stage_s``
+    is refused rather than generated.
     """
-    if target_concurrency < 2:
-        raise ProbeError("target_concurrency must be at least 2")
-    if set(durations_s) != set(LOADS) or min(durations_s.values()) <= 0:
-        raise ProbeError(f"durations_s must give each of {LOADS} a positive length")
-    if warmup_s <= 0 or start_stagger_ms < 0 or min_observations < 1:
-        raise ProbeError("warmup_s, start_stagger_ms or min_observations is out of range")
+    if target_concurrency < 4:
+        raise ProbeError("target_concurrency must be at least 4, so half differs from both")
+    if set(deadlines_ms) != set(SHAPES) or min(deadlines_ms.values()) <= 0:
+        raise ProbeError(f"deadlines_ms must give each of {SHAPES} a positive served deadline")
+    if warmup_s <= 0 or start_stagger_ms < 0 or min_observations < 1 or floor_s <= 0:
+        raise ProbeError("warmup_s, start_stagger_ms, min_observations or floor_s is out of range")
     if set(mix) - set(SHAPES) or min(mix.values(), default=0) < 0 or not any(mix.values()):
         raise ProbeError(f"mix must weight some of {SHAPES}")
+    mixes: dict[str, dict[str, int]] = {shape: {shape: 1} for shape in SHAPES}
+    mixes["mixed"] = {shape: mix[shape] for shape in SHAPES if mix.get(shape)}
+    phases = [{"name": name, "mix": phase_mix} for name, phase_mix in mixes.items()]
+    run_design: dict[str, Any] = {"target_concurrency": target_concurrency}
+    durations: dict[str, dict[str, float]] = {}
+    for name, phase_mix in mixes.items():
+        durations[name] = {}
+        for load in LOADS:
+            seconds = stage_seconds(
+                mix=phase_mix,
+                workers=concurrency(run_design, load),
+                deadlines_ms=deadlines_ms,
+                min_observations=min_observations,
+                latency_factor=latency_factor,
+                margin=margin,
+                floor_s=floor_s,
+            )
+            if seconds > max_stage_s:
+                raise ProbeError(
+                    f"phase {name} at load {load} needs {seconds:.0f} s to reach "
+                    f"{min_observations} observations of every shape, over {max_stage_s:.0f} s"
+                )
+            durations[name][load] = seconds
     return {
         "target_concurrency": target_concurrency,
-        "phases": [
-            *({"name": shape, "mix": {shape: 1}} for shape in SHAPES),
-            {"name": "mixed", "mix": {shape: mix[shape] for shape in SHAPES if mix.get(shape)}},
-        ],
+        "phases": phases,
         "loads": list(LOADS),
         "warmup_s": warmup_s,
-        "duration_s": {load: durations_s[load] for load in LOADS},
+        "duration_s": durations,
         "start_stagger_ms": start_stagger_ms,
         "min_observations": min_observations,
         "connection_policy": CONNECTION_POLICY,
+        "sized_for": {
+            "deadlines_ms": {shape: deadlines_ms[shape] for shape in SHAPES},
+            "latency_factor": latency_factor,
+            "observation_margin": margin,
+            "floor_s": floor_s,
+        },
     }
 
 
@@ -383,16 +457,28 @@ def plan_header(data: bytes) -> dict[str, Any]:
     head, newline, body = data.partition(b"\n")
     if not newline:
         raise ProbeError("plan has no request lines")
-    header: dict[str, Any] = json.loads(head)
-    if header.get("schema") != PLAN_SCHEMA:
-        raise ProbeError(f"plan schema is {header.get('schema')!r}, not {PLAN_SCHEMA!r}")
+    try:
+        header = json.loads(head)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ProbeError(f"plan header is not JSON: {exc}") from None
+    if not isinstance(header, dict) or header.get("schema") != PLAN_SCHEMA:
+        raise ProbeError(f"plan header is not a {PLAN_SCHEMA} object")
+    run_design = header.get("design")
+    if (
+        not all(isinstance(header.get(k), str) for k in ("fixture_sha256", "fixture_layout"))
+        or not isinstance(run_design, dict)
+        or not isinstance(run_design.get("phases"), list)
+        or not isinstance(run_design.get("duration_s"), dict)
+        or not isinstance(run_design.get("sized_for"), dict)
+    ):
+        raise ProbeError("plan header lacks its fixture or its design")
     if hashlib.sha256(body).hexdigest() != header.get("body_sha256"):
         raise ProbeError("plan body does not match its header's body_sha256")
     return header
 
 
 def check_plan_binding(header: Mapping[str, Any], config: replay.ReplayConfig) -> None:
-    """Refuse a plan derived from another fixture than the one the case serves."""
+    """Refuse a plan derived from another fixture, or sized for other deadlines, than the case's."""
     backend = config.backend
     if header.get("fixture_sha256") != backend.fixture_sha256:
         raise ProbeError(
@@ -404,14 +490,20 @@ def check_plan_binding(header: Mapping[str, Any], config: replay.ReplayConfig) -
             f"plan was derived from a {header.get('fixture_layout')} fixture, "
             f"the case serves a {backend.fixture_layout} one"
         )
+    sized = header["design"]["sized_for"].get("deadlines_ms")
+    if sized != served_deadlines_ms(config):
+        raise ProbeError(
+            f"plan stages were sized for deadlines {sized}, the case serves "
+            f"{served_deadlines_ms(config) or 'none'}"
+        )
 
 
 def planned_seconds(run_design: Mapping[str, Any]) -> float:
     """The probe's planned run time, warm-ups included, drains and boundaries excluded."""
-    per_phase = sum(
-        float(run_design["warmup_s"]) + float(v) for v in run_design["duration_s"].values()
+    warmups = len(run_design["phases"]) * len(run_design["loads"]) * float(run_design["warmup_s"])
+    return warmups + sum(
+        float(seconds) for loads in run_design["duration_s"].values() for seconds in loads.values()
     )
-    return len(run_design["phases"]) * per_phase
 
 
 # ---------------------------------------------------------------------------
@@ -450,56 +542,77 @@ def served_deadlines_ms(config: replay.ReplayConfig) -> dict[str, float]:
     }
 
 
-def _boundary_scrape(boundary: object) -> Mapping[str, Any] | None:
+class Insufficient(Exception):
+    """A row's evidence cannot be read; its verdict is ``insufficient``."""
+
+
+class Void(Exception):
+    """A row's client evidence cannot be trusted; its verdict is ``void``."""
+
+
+def _number(value: object, what: str, error: type[Exception] = Insufficient) -> float:
+    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+        raise error(f"{what} is missing or not a finite number")
+    return float(value)
+
+
+def _boundary_scrape(boundary: object, which: str) -> tuple[Mapping[str, Any], float, float]:
+    """A boundary's metrics document as an observation, and when its scrape ran."""
     if not isinstance(boundary, Mapping):
-        return None
+        raise Insufficient(f"the {which} boundary is missing")
     server = boundary.get("server")
-    if isinstance(server, Mapping) and isinstance(server.get("body"), Mapping):
-        return {"metrics": server["body"]}
-    return None
+    if not isinstance(server, Mapping) or not isinstance(server.get("body"), Mapping):
+        raise Insufficient(f"the server's {which} scrape is missing")
+    return (
+        {"metrics": server["body"]},
+        _number(server.get("start_ns"), f"the {which} scrape's start"),
+        _number(server.get("end_ns"), f"the {which} scrape's end"),
+    )
 
 
-def _server_view(stage: Mapping[str, Any], shape: str) -> dict[str, float | None] | None:
-    """What the server's own meters say about the stage, from its two boundary scrapes.
+def _server_view(stage: Mapping[str, Any], shape: str) -> dict[str, float]:
+    """The server's own meters over the stage, from its two boundary scrapes.
 
     Nothing is in flight at either boundary, so the deltas hold this stage's
-    requests and no others. The shape timer is what the timing grade reads;
-    the HTTP timer runs from arrival to the start of the write, so it includes
-    the wait for an execution slot. ``None`` when a scrape is missing.
+    requests and no others. The v0.6.0 server registers the HTTP request and
+    error counters, the HTTP timer and every shape timer at startup
+    (``internal/replay/server/server.go``), so each must be present once, finite
+    and non-decreasing at both boundaries; anything else is insufficient
+    evidence, not zero. The shape timer is what the timing grade reads; the
+    HTTP timer runs from arrival to the start of the write, so it includes the
+    wait for an execution slot.
     """
-    before, after = _boundary_scrape(stage.get("at_start")), _boundary_scrape(stage.get("at_end"))
-    if before is None or after is None:
-        return None
+    before, _, _ = _boundary_scrape(stage.get("at_start"), "opening")
+    after, _, _ = _boundary_scrape(stage.get("at_end"), "closing")
 
     def delta(
-        name: str, kind: str, tags: Mapping[str, str], field: str, absent_is_zero: bool = False
-    ) -> float | None:
-        # Only the overrun counter is published at its first event; every
-        # other meter here exists from startup, so its absence is not zero.
-        return replay._meter_delta(
-            before,
-            after,
-            name=name,
-            kind=kind,
-            tags=tags,
-            field=field,
-            absent_is_zero=absent_is_zero,
+        name: str, kind: str, tags: Mapping[str, str], field: str, absent: bool = False
+    ) -> float:
+        value = replay._meter_delta(
+            before, after, name=name, kind=kind, tags=tags, field=field, absent_is_zero=absent
         )
+        if value is None:
+            raise Insufficient(
+                f"{name}{dict(tags) or ''} {field} is missing, repeated or decreasing"
+            )
+        return value
 
-    def mean(name: str, tags: Mapping[str, str]) -> float | None:
+    def mean(name: str, tags: Mapping[str, str]) -> float:
         count, total = delta(name, "timer", tags, "count"), delta(name, "timer", tags, "sum_ms")
-        if count is None or total is None or count == 0:
-            return None
+        if count == 0:
+            raise Insufficient(f"{name}{dict(tags) or ''} recorded no request in the stage")
         return total / count
 
     return {
         "shape_requests": delta(SHAPE_TIMER, "timer", {"shape": shape}, "count"),
         "shape_mean_ms": mean(SHAPE_TIMER, {"shape": shape}),
+        "http_requests": delta(replay.REQUEST_COUNTER, "counter", {}, "count"),
         "http_mean_ms": mean(HTTP_TIMER, {}),
+        "http_errors": delta(replay.ERROR_COUNTER, "counter", {}, "count"),
+        # The one meter the server publishes at its first event: absent is zero.
         "overruns": delta(
-            replay.INJECT_OVERRUN_COUNTER, "counter", {"shape": shape}, "count", True
+            replay.INJECT_OVERRUN_COUNTER, "counter", {"shape": shape}, "count", absent=True
         ),
-        "errors": delta(replay.ERROR_COUNTER, "counter", {}, "count"),
     }
 
 
@@ -522,37 +635,50 @@ def _cpuset_busy(lines: object, cpus: Collection[int]) -> tuple[int, int] | None
     return (busy, total) if found == set(cpus) else None
 
 
-def _stage_cpu(
-    stage: Mapping[str, Any], allocation: float, server_cpus: Collection[int] | None
-) -> tuple[float | None, float | None]:
-    """The probe's CPU share of its allocation, and the server cpuset's busy share, over the stage.
+def _client_cpu(stage: Mapping[str, Any], allocation: float) -> float:
+    """The probe's CPU share of its allocation over the stage; ``Void`` when unreadable.
 
-    The probe's share is CPU-seconds between the two boundary readings over the
-    time between those same readings; ``None`` when either is missing.
+    The two readings must bracket the load and lie outside both scrapes: the
+    opening one after the opening scrape and before the first send, the
+    closing one after the drain and before the closing scrape. Its CPU seconds
+    must not decrease.
     """
     start, end = stage.get("at_start"), stage.get("at_end")
     if not isinstance(start, Mapping) or not isinstance(end, Mapping):
-        return None, None
-    client = None
-    if start.get("cpu_seconds") is not None and end.get("cpu_seconds") is not None:
-        seconds = (int(end["cpu_at_ns"]) - int(start["cpu_at_ns"])) / 1e9
-        if seconds > 0:
-            client = (float(end["cpu_seconds"]) - float(start["cpu_seconds"])) / (
-                seconds * allocation
-            )
-    server = None
-    if server_cpus:
-        a = _cpuset_busy(start.get("proc_stat"), server_cpus)
-        b = _cpuset_busy(end.get("proc_stat"), server_cpus)
-        if a is not None and b is not None and b[1] > a[1]:
-            server = (b[0] - a[0]) / (b[1] - a[1])
-    return client, server
-
-
-def _finite(*values: object) -> bool:
-    return all(
-        isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v) for v in values
+        raise Void("a boundary's CPU reading is missing")
+    t0, t1 = (
+        _number(start.get("cpu_at_ns"), "the opening CPU time", Void),
+        _number(end.get("cpu_at_ns"), "the closing CPU time", Void),
     )
+    c0, c1 = (
+        _number(start.get("cpu_seconds"), "the opening CPU seconds", Void),
+        _number(end.get("cpu_seconds"), "the closing CPU seconds", Void),
+    )
+    first, drained = (
+        _number(stage.get("start_ns"), "start_ns"),
+        _number(stage.get("drained_ns"), "drained_ns"),
+    )
+    _, _, opened = _boundary_scrape(start, "opening")
+    _, closing, _ = _boundary_scrape(end, "closing")
+    if not (opened <= t0 <= first <= drained <= t1 <= closing):
+        raise Void("the CPU readings do not bracket the load outside the scrapes")
+    if c1 < c0 or t1 <= t0:
+        raise Void("the probe's CPU counter decreased or its window is empty")
+    return (c1 - c0) / ((t1 - t0) / 1e9 * allocation)
+
+
+def _server_cpu(stage: Mapping[str, Any], server_cpus: Collection[int] | None) -> float | None:
+    """The server cpuset's busy share over the stage, for diagnosis; ``None`` when unreadable."""
+    if not server_cpus:
+        return None
+    start, end = stage.get("at_start") or {}, stage.get("at_end") or {}
+    a, b = (
+        _cpuset_busy(start.get("proc_stat"), server_cpus),
+        _cpuset_busy(end.get("proc_stat"), server_cpus),
+    )
+    if a is None or b is None or b[1] <= a[1] or b[0] < a[0]:
+        return None
+    return (b[0] - a[0]) / (b[1] - a[1])
 
 
 def acceptance(
@@ -569,133 +695,178 @@ def acceptance(
     its mix weights; a row the summary does not hold is still reported. Each
     row states its figures, the deadline, every check, and a verdict:
 
-    - ``insufficient``: the stage is missing, it holds fewer than the design's
-      minimum observations of the shape, a latency statistic is missing or not
-      finite, the server's boundary scrapes are missing, or no deadline was
-      injected for the shape;
-    - ``void``: the probe's CPU evidence is missing, or its CPU use reached
-      the limit, so its latencies measure the client;
+    - ``insufficient``: the stage is missing or does not run the design's
+      concurrency, it holds fewer than the design's minimum observations of
+      the shape, a latency statistic is missing or not finite, a mandatory
+      server meter is missing, repeated or decreasing at a boundary, the
+      server's counts do not reconcile with what the probe sent, no deadline
+      was injected for the shape, or the evidence is malformed;
+    - ``void``: the probe's CPU readings are missing, out of order or
+      decreasing, or its CPU use reached the limit, so its latencies measure
+      the client;
     - ``fail``: a check failed;
     - ``pass``: every check passed.
 
-    ``overall`` is ``pass`` only when every required row passes. Missing data
-    never passes. ``cpu_allocation`` is the CPUs the probe was given, by
-    default the count it saw itself; ``server_cpus`` is the server's cpuset,
-    for its busy share per stage (reported, not checked).
+    ``clean`` covers the whole stage, warm-up and requests sent after the
+    measured window included: no transport, protocol or status error, no wrong
+    answer, no reopened connection, no 5xx counted by the server. Latency
+    statistics come from requests sent inside the window only. ``overall`` is
+    ``pass`` only when every required row passes; missing data never passes,
+    and malformed evidence never raises.
     """
-    plan = summary.get("plan") or {}
-    run_design = (plan.get("header") or {}).get("design")
-    if not isinstance(run_design, Mapping):
-        raise ProbeError("summary carries no plan design")
-    allocation = float(
-        cpu_allocation if cpu_allocation is not None else summary["runtime"]["num_cpu"]
-    )
-    if allocation <= 0:
-        raise ProbeError("cpu allocation must be positive")
-    minimum = int(run_design["min_observations"])
-    stages = {(s.get("phase"), s.get("load")): s for s in summary.get("stages") or []}
-    rows: list[dict[str, Any]] = []
-    for phase in run_design["phases"]:
-        for load in run_design["loads"]:
-            stage = stages.get((phase["name"], load))
+    result: dict[str, Any] = {
+        "tolerances": asdict(tolerances),
+        "deadlines_ms": dict(deadlines_ms),
+        "rows": [],
+    }
+    try:
+        run_design = summary["plan"]["header"]["design"]
+        minimum = int(run_design["min_observations"])
+        phases = list(run_design["phases"])
+        loads = list(run_design["loads"])
+        allocation = _number(
+            cpu_allocation if cpu_allocation is not None else summary["runtime"]["num_cpu"],
+            "the CPU allocation",
+        )
+        if allocation <= 0 or minimum < 1 or not phases or tuple(loads) != LOADS:
+            raise ValueError("the design or the allocation is out of range")
+        stages = {(s["phase"], s["load"]): s for s in summary["stages"]}
+    except (KeyError, TypeError, ValueError, Insufficient) as exc:
+        return {**result, "overall": "insufficient", "reasons": [f"unreadable summary: {exc}"]}
+    result.update(min_observations=minimum, cpu_allocation=allocation)
+    for phase in phases:
+        for load in loads:
             for shape in SHAPES:
                 if not phase["mix"].get(shape):
                     continue
-                rows.append(
-                    _row(stage, phase["name"], load, shape, deadlines_ms.get(shape),
-                         tolerances, minimum, allocation, server_cpus)
-                )  # fmt: skip
-    verdicts = {row["verdict"] for row in rows}
+                row: dict[str, Any] = {
+                    "phase": phase["name"],
+                    "load": load,
+                    "shape": shape,
+                    "deadline_ms": deadlines_ms.get(shape),
+                }
+                try:
+                    row.update(
+                        _row(
+                            stages.get((phase["name"], load)),
+                            shape,
+                            deadlines_ms.get(shape),
+                            concurrency(run_design, load),
+                            tolerances,
+                            minimum,
+                            allocation,
+                            server_cpus,
+                        )
+                    )
+                except (KeyError, TypeError, ValueError, AttributeError, ZeroDivisionError) as exc:
+                    row.update(verdict="insufficient", reasons=[f"malformed evidence: {exc!r}"])
+                result["rows"].append(row)
+    verdicts = {row["verdict"] for row in result["rows"]}
     overall = "pass" if verdicts == {"pass"} else next(
         v for v in ("fail", "void", "insufficient") if v in verdicts
     )  # fmt: skip
-    return {
-        "tolerances": asdict(tolerances),
-        "min_observations": minimum,
-        "deadlines_ms": dict(deadlines_ms),
-        "cpu_allocation": allocation,
-        "overall": overall,
-        "rows": rows,
-    }
+    return {**result, "overall": overall}
 
 
 def _row(
     stage: Mapping[str, Any] | None,
-    phase: str,
-    load: str,
     shape: str,
     deadline: float | None,
+    workers: int,
     tolerances: Tolerances,
     minimum: int,
     allocation: float,
     server_cpus: Collection[int] | None,
 ) -> dict[str, Any]:
-    row: dict[str, Any] = {"phase": phase, "load": load, "shape": shape, "deadline_ms": deadline}
-    reasons: list[str] = []
     if stage is None:
-        return {**row, "verdict": "insufficient", "reasons": ["the stage is missing"]}
+        return {"verdict": "insufficient", "reasons": ["the stage is missing"]}
     stats = (stage.get("shapes") or {}).get(shape) or {}
+    run, warmup = stage["run"], stage["warmup"]
+    sent = stage["sent"]
     latency = stats.get("latency_ms") or {}
     median, p99 = latency.get("median"), latency.get("p99")
-    target = int(stage["concurrency"])
-    achieved = float(stage["achieved_mean_concurrency"])
-    client_cpu, server_cpu = _stage_cpu(stage, allocation, server_cpus)
-    server = _server_view(stage, shape)
     count = int(stats.get("count") or 0)
-    checks: dict[str, bool | None] = {
-        "clean": stats.get("errors") == 0
-        and stats.get("mismatches") == 0
-        and stats.get("new_connections") == 0,
-        "concurrency_reached": achieved >= tolerances.min_concurrency * target,
-        "client_not_bound": None if client_cpu is None else client_cpu < tolerances.max_client_cpu,
-        "injection_seen": None,
-        "median_within": None,
-        "p99_within": None,
+    achieved = _number(stage.get("achieved_mean_concurrency"), "achieved concurrency")
+    row: dict[str, Any] = {
+        "count": count,
+        "median_ms": median,
+        "p99_ms": p99,
+        "target_concurrency": workers,
+        "achieved_mean_concurrency": achieved,
+        "stage_errors": run["errors"] + warmup["errors"],
+        "stage_mismatches": run["mismatches"] + warmup["mismatches"],
+        "reopened_connections": run["new_connections"] + warmup["new_connections"] - workers,
+        "server_cpu_fraction": _server_cpu(stage, server_cpus),
     }
-    median_ratio = p99_ratio = None
-    if deadline and _finite(median, p99):
-        median_ratio, p99_ratio = float(median) / deadline, float(p99) / deadline  # type: ignore[arg-type]
-        checks["injection_seen"] = median_ratio >= tolerances.median_low
-        checks["median_within"] = tolerances.median_low <= median_ratio <= tolerances.median_high
-        checks["p99_within"] = p99_ratio <= tolerances.p99_high
+    reasons: list[str] = []
+    server: dict[str, float] | None = None
+    try:
+        server = _server_view(stage, shape)
+    except Insufficient as exc:
+        reasons.append(str(exc))
+    row["server"] = server
+    if stage.get("concurrency") != workers:
+        reasons.append(f"the stage ran {stage.get('concurrency')} workers, the design {workers}")
     if count < minimum:
         reasons.append(f"{count} observations, fewer than the plan's {minimum}")
     if not _finite(median, p99):
         reasons.append("latency statistics are missing or not finite")
     if not deadline:
         reasons.append("no deadline was injected for this shape")
-    if server is None:
-        reasons.append("the server's boundary scrapes are missing")
-    if reasons:
-        verdict = "insufficient"
-    elif client_cpu is None:
-        verdict, reasons = "void", ["the probe's CPU readings are missing"]
-    elif checks["client_not_bound"] is False:
-        verdict, reasons = "void", [f"the probe used {client_cpu:.0%} of its CPU allocation"]
-    elif all(checks.values()):
-        verdict = "pass"
-    else:
-        verdict = "fail"
-        reasons = [name for name, ok in checks.items() if ok is False]
-    return {
-        **row,
-        "count": count,
-        "errors": stats.get("errors"),
-        "mismatches": stats.get("mismatches"),
-        "new_connections": stats.get("new_connections"),
-        "median_ms": median,
-        "p99_ms": p99,
-        "median_ratio": median_ratio,
-        "p99_ratio": p99_ratio,
-        "target_concurrency": target,
-        "achieved_mean_concurrency": achieved,
-        "client_cpu_fraction": client_cpu,
-        "server_cpu_fraction": server_cpu,
-        "server": server,
-        "checks": checks,
-        "verdict": verdict,
-        "reasons": reasons,
+    clean_run = row["stage_errors"] == 0 and row["stage_mismatches"] == 0
+    # Every request of a clean stage was answered 200 and served its shape, so
+    # the server's counts must equal what the probe sent.
+    if (
+        server is not None
+        and clean_run
+        and (
+            server["shape_requests"] != sent.get(shape, 0)
+            or server["http_requests"] != sum(sent.values())
+        )
+    ):
+        reasons.append(
+            f"the server counted {server['shape_requests']:.0f} {shape} and "
+            f"{server['http_requests']:.0f} requests, the probe sent {sent.get(shape, 0)} "
+            f"and {sum(sent.values())}"
+        )
+    checks: dict[str, bool | None] = {
+        "clean": clean_run
+        and row["reopened_connections"] == 0
+        and (server is None or server["http_errors"] == 0),
+        "concurrency_reached": achieved >= tolerances.min_concurrency * workers,
+        "client_not_bound": None,
+        "injection_seen": None,
+        "median_within": None,
+        "p99_within": None,
     }
+    if deadline and _finite(median, p99):
+        row["median_ratio"] = float(median) / deadline  # type: ignore[arg-type]
+        row["p99_ratio"] = float(p99) / deadline  # type: ignore[arg-type]
+        checks["injection_seen"] = row["median_ratio"] >= tolerances.median_low
+        checks["median_within"] = (
+            tolerances.median_low <= row["median_ratio"] <= tolerances.median_high
+        )
+        checks["p99_within"] = row["p99_ratio"] <= tolerances.p99_high
+    row["checks"] = checks
+    if reasons:
+        return {**row, "verdict": "insufficient", "reasons": reasons}
+    try:
+        row["client_cpu_fraction"] = _client_cpu(stage, allocation)
+    except Void as exc:
+        return {**row, "verdict": "void", "reasons": [str(exc)]}
+    checks["client_not_bound"] = row["client_cpu_fraction"] < tolerances.max_client_cpu
+    if not checks["client_not_bound"]:
+        share = row["client_cpu_fraction"]
+        return {**row, "verdict": "void", "reasons": [f"the probe used {share:.0%} of its CPU"]}
+    if all(checks.values()):
+        return {**row, "verdict": "pass", "reasons": []}
+    return {**row, "verdict": "fail", "reasons": [n for n, ok in checks.items() if ok is False]}
+
+
+def _finite(*values: object) -> bool:
+    return all(
+        isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v) for v in values
+    )
 
 
 def render_table(result: Mapping[str, Any]) -> str:
@@ -713,7 +884,7 @@ def render_table(result: Mapping[str, Any]) -> str:
         server = row.get("server") or {}
         lines.append(
             f"{row['phase']:<16}{row['load']:<7}{row['shape']:<16}{row.get('count', 0):>7}"
-            f"{row.get('errors') or 0:>4}{row.get('mismatches') or 0:>4}"
+            f"{row.get('stage_errors') or 0:>4}{row.get('stage_mismatches') or 0:>4}"
             f"{number(row['deadline_ms'], 1):>7}{number(row.get('median_ms')):>8}"
             f"{number(row.get('p99_ms')):>8}{number(row.get('achieved_mean_concurrency'), 1):>7}"
             f"{number(row.get('client_cpu_fraction')):>6}{number(row.get('server_cpu_fraction')):>7}"
@@ -747,11 +918,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     plan.add_argument("--seed", type=int, required=True)
     plan.add_argument("--target-concurrency", type=int, required=True)
     plan.add_argument(
-        "--durations-s",
-        type=lambda v: _parse_mapping(v, LOADS, float),
-        default={"serial": 60.0, "half": 60.0, "target": 60.0},
-        help="measured length per load, e.g. serial=60,half=60,target=60",
+        "--deadlines-ms",
+        type=lambda v: _parse_mapping(v, SHAPES, float),
+        required=True,
+        help="the case's served deadline per shape, which sizes every stage",
     )
+    plan.add_argument("--floor-s", type=float, default=DEFAULT_FLOOR_S)
+    plan.add_argument("--max-stage-s", type=float, default=DEFAULT_MAX_STAGE_S)
     plan.add_argument("--warmup-s", type=float, default=10.0)
     plan.add_argument("--start-stagger-ms", type=float, default=100.0)
     plan.add_argument("--min-observations", type=int, default=200)
@@ -784,7 +957,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise ProbeError(f"refusing to overwrite {args.output}")
             run_design = design(
                 target_concurrency=args.target_concurrency,
-                durations_s=args.durations_s,
+                deadlines_ms=args.deadlines_ms,
+                floor_s=args.floor_s,
+                max_stage_s=args.max_stage_s,
                 warmup_s=args.warmup_s,
                 start_stagger_ms=args.start_stagger_ms,
                 min_observations=args.min_observations,
