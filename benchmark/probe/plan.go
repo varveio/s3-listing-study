@@ -181,14 +181,18 @@ func (d *design) validate(requests map[string][]planRequest) error {
 	if d.WarmupS <= 0 || d.StartStaggerMs < 0 || d.MinObservations < 1 || len(d.DurationS) != len(d.Phases) {
 		return errors.New("warmup_s, start_stagger_ms, min_observations or duration_s is out of range")
 	}
+	stagger := d.StartStaggerMs / 1000
+	if stagger >= d.WarmupS {
+		return errors.New("start_stagger_ms must fit inside warmup_s")
+	}
 	for _, ph := range d.Phases {
 		lengths := d.DurationS[ph.Name]
 		if len(lengths) != len(d.Loads) {
 			return fmt.Errorf("duration_s.%s must give every load a length", ph.Name)
 		}
 		for _, load := range d.Loads {
-			if lengths[load] <= 0 {
-				return fmt.Errorf("duration_s.%s.%s must be positive", ph.Name, load)
+			if lengths[load] <= stagger {
+				return fmt.Errorf("duration_s.%s.%s must be longer than the start stagger", ph.Name, load)
 			}
 		}
 	}

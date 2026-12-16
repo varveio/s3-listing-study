@@ -307,18 +307,21 @@ func TestParsePlanRefusesAPlanThatCannotBeTrusted(t *testing.T) {
 	needsPivots.Design.Phases = []phaseDesign{{Name: "mixed", Mix: map[string]int{"worker_page": 1, "pivot_probe": 1}}}
 	otherPolicy := header
 	otherPolicy.Design.ConnectionPolicy = "re-send on a dead connection"
+	longStagger := header
+	longStagger.Design.StartStaggerMs = 150 // longer than the 0.1 s warm-up
 	nul := page("p1", "x\x00y", 3)
 	cases := map[string][]byte{
-		"body digest":      planBytes(t, tampered, page("p1", "x", 3)),
-		"shape vs syntax":  planBytes(t, header, pivotAsPage),
-		"duplicate id":     planBytes(t, planHeader{Schema: planSchema, Design: testDesign()}, page("p1", "x", 3), page("p1", "y", 3)),
-		"header count":     planBytes(t, header, page("p1", "x", 3), page("p2", "y", 3)),
-		"impossible count": planBytes(t, header, page("p1", "x", 1001)),
-		"no serial load":   planBytes(t, noSerial, page("p1", "x", 3)),
-		"mix without pool": planBytes(t, needsPivots, page("p1", "x", 3)),
-		"another policy":   planBytes(t, otherPolicy, page("p1", "x", 3)),
-		"NUL in an anchor": planBytes(t, header, nul),
-		"unknown field":    []byte(strings.Replace(string(planBytes(t, header, page("p1", "x", 3))), `"schema"`, `"extra":1,"schema"`, 1)),
+		"body digest":          planBytes(t, tampered, page("p1", "x", 3)),
+		"shape vs syntax":      planBytes(t, header, pivotAsPage),
+		"duplicate id":         planBytes(t, planHeader{Schema: planSchema, Design: testDesign()}, page("p1", "x", 3), page("p1", "y", 3)),
+		"header count":         planBytes(t, header, page("p1", "x", 3), page("p2", "y", 3)),
+		"impossible count":     planBytes(t, header, page("p1", "x", 1001)),
+		"no serial load":       planBytes(t, noSerial, page("p1", "x", 3)),
+		"mix without pool":     planBytes(t, needsPivots, page("p1", "x", 3)),
+		"another policy":       planBytes(t, otherPolicy, page("p1", "x", 3)),
+		"stagger past warm-up": planBytes(t, longStagger, page("p1", "x", 3)),
+		"NUL in an anchor":     planBytes(t, header, nul),
+		"unknown field":        []byte(strings.Replace(string(planBytes(t, header, page("p1", "x", 3))), `"schema"`, `"extra":1,"schema"`, 1)),
 	}
 	for name, raw := range cases {
 		if _, err := parsePlan(raw); err == nil {
@@ -384,6 +387,23 @@ func TestAFailedRequestIsRecordedOnceAndNeverResent(t *testing.T) {
 	}
 }
 
+// A worker's first connection is expected wherever it opens; only a later
+// one is a reopening, and a worker that missed a run is counted apart.
+func TestConnectionsAreAccountedPerWorker(t *testing.T) {
+	warm := []*record{{Worker: 0, NewConnection: true}, {Worker: 0}}
+	measured := []*record{
+		{Worker: 0},
+		{Worker: 1, NewConnection: true}, // missed the warm-up: its first, not a reopening
+		{Worker: 1},
+		{Worker: 2, NewConnection: true},
+		{Worker: 2, NewConnection: true}, // a reopening
+	}
+	reopened, withoutWarmup, notMeasured := connectionAccount(4, warm, measured)
+	if reopened != 1 || withoutWarmup != 3 || notMeasured != 1 {
+		t.Errorf("reopened %d, without warm-up %d, not measured %d", reopened, withoutWarmup, notMeasured)
+	}
+}
+
 func TestMeanConcurrencyCountsEveryIntervalInsideTheWindow(t *testing.T) {
 	records := []*record{
 		{SendNs: -50, LastByteNs: 50}, // sent before the window, half inside
@@ -438,6 +458,9 @@ func TestAStageIsDrainedAtBothBoundaries(t *testing.T) {
 	}
 	if stage.Warmup.NewConnections != 4 || stage.Sent["pivot_probe"] != stage.Run.Count || stage.Run.Count < all.Count {
 		t.Errorf("warm-up %+v, sent %v, run %+v", stage.Warmup, stage.Sent, stage.Run)
+	}
+	if stage.ReopenedConnections != 0 || stage.WorkersWithoutWarmup != 0 || stage.WorkersNotMeasured != 0 {
+		t.Errorf("connections %+v", stage)
 	}
 	if stage.AchievedMean < 3.5 || stage.AchievedMean > 4.0001 {
 		t.Errorf("achieved %v in flight, target 4", stage.AchievedMean)

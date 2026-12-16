@@ -539,9 +539,16 @@ type stageSummary struct {
 	Sent map[string]int `json:"sent"`
 	// UnsolicitedAtClose is how many connections held bytes no request asked
 	// for when the stage closed them.
-	UnsolicitedAtClose int       `json:"unsolicited_at_close"`
-	AtStart            *boundary `json:"at_start"`
-	AtEnd              *boundary `json:"at_end"`
+	UnsolicitedAtClose int `json:"unsolicited_at_close"`
+	// Per worker across the stage: a worker's first connection is expected;
+	// any later one is a reopening. A worker that sent nothing in the warm-up,
+	// or nothing in the measured run, is counted apart: that is a concurrency
+	// shortfall, not a connection failure.
+	ReopenedConnections  int       `json:"reopened_connections"`
+	WorkersWithoutWarmup int       `json:"workers_without_warmup"`
+	WorkersNotMeasured   int       `json:"workers_not_measured"`
+	AtStart              *boundary `json:"at_start"`
+	AtEnd                *boundary `json:"at_end"`
 }
 
 // nearestRank is the p-th percentile of sorted values by nearest rank.
@@ -620,7 +627,9 @@ func (p *prober) drive(phase, load, stage string, workers int, stagger time.Dura
 		wg.Add(1)
 		go func(worker int) {
 			defer wg.Done()
-			if offset := begin + int64(stagger)*int64(worker)/int64(workers); offset > p.now() {
+			// The plan keeps the stagger inside every window; the sleep is
+			// bounded by the stop all the same.
+			if offset := min(begin+int64(stagger)*int64(worker)/int64(workers), stop); offset > p.now() {
 				time.Sleep(time.Duration(offset - p.now()))
 			}
 			for p.now() < stop {
@@ -659,6 +668,7 @@ func (p *prober) runStage(phase phaseDesign, load string, seq *sequence) *stageS
 	sum.AtEnd = p.boundary(false)
 	sum.UnsolicitedAtClose = p.closeAll()
 	sum.AchievedMean = meanConcurrency(measured, sum.StartNs, sum.StopNs)
+	sum.ReopenedConnections, sum.WorkersWithoutWarmup, sum.WorkersNotMeasured = connectionAccount(workers, warm, measured)
 	var kept []*record
 	byShape := map[string][]*record{}
 	sum.Run, sum.Sent = stats(measured), map[string]int{}
@@ -679,6 +689,37 @@ func (p *prober) runStage(phase phaseDesign, load string, seq *sequence) *stageS
 	}
 	sum.All = stats(kept)
 	return sum
+}
+
+// connectionAccount counts, per worker, the connections it opened after its
+// first, and the workers that sent nothing in the warm-up or in the measured
+// run.
+func connectionAccount(workers int, warm, measured []*record) (reopened, withoutWarmup, notMeasured int) {
+	opened := make([]int, workers)
+	warmed := make([]bool, workers)
+	ran := make([]bool, workers)
+	for _, r := range warm {
+		warmed[r.Worker] = true
+		if r.NewConnection {
+			opened[r.Worker]++
+		}
+	}
+	for _, r := range measured {
+		ran[r.Worker] = true
+		if r.NewConnection {
+			opened[r.Worker]++
+		}
+	}
+	for w := 0; w < workers; w++ {
+		reopened += max(0, opened[w]-1)
+		if !warmed[w] {
+			withoutWarmup++
+		}
+		if !ran[w] {
+			notMeasured++
+		}
+	}
+	return reopened, withoutWarmup, notMeasured
 }
 
 type inflightSample struct {
@@ -805,12 +846,19 @@ func writeJSONLines[T any](path string, rows []T) error {
 	return f.Close()
 }
 
+// writeJSON writes v through a temporary file and a rename, so the path holds
+// either the whole document or nothing.
 func writeJSON(path string, v any) error {
 	body, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, append(body, '\n'), 0o644)
+	pending := path + ".pending"
+	if err := os.WriteFile(pending, append(body, '\n'), 0o644); err != nil {
+		_ = os.Remove(pending)
+		return err
+	}
+	return os.Rename(pending, path)
 }
 
 type usageError struct{ error }
