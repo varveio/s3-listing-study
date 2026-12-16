@@ -14,5 +14,7 @@ tools/swath-java
 !tools/s3p/build/
 !tools/s3p/build/package.json
 !tools/s3p/build/package-lock.json
+!tools/disky/build/
+!tools/disky/build/build-constraints.txt
 **/__pycache__
 **/*.pyc
