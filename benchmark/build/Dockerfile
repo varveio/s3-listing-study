@@ -105,16 +105,7 @@ RUN mkdir -p /tmp/swath \
     && tar xzf /tmp/swath.tar.gz -C /tmp/swath swath \
     && install -D -m 0755 /tmp/swath/swath /opt/swath/swath
 
-# The study's replay probe (benchmark/probe), standard library only. It is not
-# a subject: no tool reaches this stage, so it and its copy below are platform.
-# golang:1.27.4-bookworm, the toolchain benchmark/probe/go.mod names.
-FROM golang@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS replay_probe_build
-WORKDIR /src
-COPY benchmark/probe/go.mod benchmark/probe/main.go benchmark/probe/plan.go ./
-RUN CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -ldflags=-buildid= -o /out/replay-probe .
-
-# Only subject runtime binaries and closures, and the replay probe, cross into
-# the final toolbox.
+# Only subject runtime binaries and closures cross into the final toolbox.
 FROM runtime_base AS toolbox
 COPY --from=aws_cli_install /opt/aws-cli/ /opt/aws-cli/
 COPY --from=minio_mc_install /usr/bin/mc /usr/bin/mc
@@ -130,7 +121,6 @@ COPY --from=s3p_install /build/node_modules/ /opt/s3p/node_modules/
 COPY --from=s5cmd_install /s5cmd /s5cmd
 COPY --from=s7cmd_install /usr/local/bin/s7cmd /usr/local/bin/s7cmd
 COPY --from=swath_install /opt/swath/swath /opt/swath/swath
-COPY --from=replay_probe_build /out/replay-probe /usr/local/bin/replay-probe
 # Per-tool work stays in its own instruction so a `# slice:` marker can attribute
 # it; an unmarked line is platform, which over-invalidates rather than hides.
 # slice: aws-cli

@@ -97,16 +97,11 @@ def test_toolbox_context_contains_only_runtime_adapters_and_exact_build_inputs()
     policy = (ROOT / "benchmark/build/Dockerfile.dockerignore").read_text().splitlines()
     assert policy == [
         "*",
-        # Only the importable package and the build inputs the image needs;
+        # Only the importable package and the one build input the image needs;
         # plans/, tests/, and the README stay out of the worker image.
         "!benchmark/src/benchmark/",
         "!benchmark/src/benchmark/**",
         "!benchmark/build/requirements-worker.txt",
-        # The replay probe's sources, without its tests or their testdata.
-        "!benchmark/probe/",
-        "!benchmark/probe/go.mod",
-        "!benchmark/probe/main.go",
-        "!benchmark/probe/plan.go",
         "!tools/",
         "!tools/*/",
         "!tools/*/adapter/",

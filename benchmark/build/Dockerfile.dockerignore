@@ -2,10 +2,6 @@
 !benchmark/src/benchmark/
 !benchmark/src/benchmark/**
 !benchmark/build/requirements-worker.txt
-!benchmark/probe/
-!benchmark/probe/go.mod
-!benchmark/probe/main.go
-!benchmark/probe/plan.go
 !tools/
 !tools/*/
 !tools/*/adapter/

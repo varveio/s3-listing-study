@@ -29,10 +29,10 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
-      - name: Vet and test the replay probe with the toolbox's pinned Go toolchain
+      - name: Vet and test the replay probe with its image's pinned Go toolchain
         run: |
           set -euo pipefail
-          toolchain=$(sed -n 's/^FROM \(golang@sha256:[0-9a-f]*\) AS replay_probe_build$/\1/p' benchmark/build/Dockerfile)
+          toolchain=$(sed -n 's/^FROM \(golang@sha256:[0-9a-f]*\) AS build$/\1/p' benchmark/probe/Dockerfile)
           test -n "$toolchain"
           docker run --rm -e GOTOOLCHAIN=local -e GOCACHE=/tmp/go-cache \
             -v "$PWD/benchmark/probe:/src:ro" -w /src "$toolchain" \
@@ -96,3 +96,15 @@ jobs:
               ):
                   raise SystemExit(f'{tool}: --version does not name the pinned release')
           PY
+      - name: Build the replay probe image on the smoke toolbox
+        run: |
+          set -euo pipefail
+          # The release path pins TOOLBOX_IMAGE by digest (replay_probe_job
+          # build-image); here the just-built local toolbox stands in for it.
+          docker build --build-arg TOOLBOX_IMAGE=benchmark-toolbox:smoke \
+            --tag replay-probe:smoke benchmark/probe
+          docker run --rm replay-probe:smoke --help >/dev/null
+          test "$(docker run --rm --entrypoint id replay-probe:smoke -u)" = 10001
+          status=0
+          docker run --rm --entrypoint /usr/local/bin/replay-probe replay-probe:smoke -h 2>/dev/null || status=$?
+          test "$status" = 2

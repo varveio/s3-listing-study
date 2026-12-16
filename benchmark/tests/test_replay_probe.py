@@ -1,4 +1,4 @@
-"""The replay probe's plan and its acceptance arithmetic."""
+"""The replay probe's plan, its acceptance arithmetic, its job and its record."""
 
 from __future__ import annotations
 
@@ -11,8 +11,11 @@ from typing import Any
 import duckdb
 import pytest
 
-from benchmark import replay, replay_fixture, replay_probe
+from benchmark import campaign, replay, replay_fixture, replay_probe, replay_probe_job
+from benchmark.plan import Plan
+from tests.test_campaign import REPLAY_CANARY, SUITE, image_set_document, options
 
+ROOT = Path(__file__).parents[2]
 KEYS = [
     *(f"d{i % 7}/s{i % 3}/k{i:05d}.bin" for i in range(300)),
     *(f"big/k{i:04d}" for i in range(1100)),  # a directory whose first page is truncated
@@ -290,3 +293,168 @@ def test_a_missing_stage_is_a_row_and_the_server_view_is_this_stages_own() -> No
     assert rows["serial"]["server"]["shape_mean_ms"] == 0.5
     assert rows["serial"]["server"]["http_mean_ms"] == 100.0
     assert rows["serial"]["client_cpu_fraction"] == 0.2
+
+
+# ---------------------------------------------------------------------------
+# The job
+
+
+CANARY_FIXTURE = Plan.load(REPLAY_CANARY).replay.backend  # type: ignore[union-attr]
+
+
+def probe_plan(path: Path, *, fixture_sha256: str, layout: str = "parts") -> Path:
+    body = b'{"id":"x"}\n'
+    header = {
+        "schema": replay_probe.PLAN_SCHEMA,
+        "fixture_sha256": fixture_sha256,
+        "fixture_layout": layout,
+        "design": DESIGN,
+        "body_sha256": hashlib.sha256(body).hexdigest(),
+    }
+    path.write_bytes(json.dumps(header).encode() + b"\n" + body)
+    return path
+
+
+def render_arguments(tmp_path: Path, label: str, **overrides: str) -> list[str]:
+    images = tmp_path / "images.json"
+    images.write_text(json.dumps(image_set_document()))
+    probe_image = tmp_path / "probe-image.json"
+    probe_image.write_text(
+        json.dumps(
+            {
+                "schema": replay_probe_job.IMAGE_SCHEMA,
+                "image_uri": "registry/probe@sha256:" + "b" * 64,
+                "toolbox_image_uri": overrides.pop(
+                    "toolbox", str(image_set_document()["image_uri"])
+                ),
+                "sources_sha256": "c" * 64,
+                "harness_revision": "d" * 40,
+            }
+        )
+    )
+    plan = overrides.pop("plan", "")
+    if not plan:
+        plan = str(
+            probe_plan(tmp_path / "plan.jsonl", fixture_sha256=CANARY_FIXTURE.fixture_sha256)
+        )
+    return [
+        "render",
+        *("--plan", str(REPLAY_CANARY), "--case", label, "--suite", SUITE),
+        *("--image-set", str(images), "--probe-image", str(probe_image)),
+        *("--probe-plan", plan, "--probe-plan-uri", "gs://results/probe/plan.jsonl"),
+        *("--destination", "gs://results/probe/run-1"),
+        *("--project", "p", "--location", "us-east1", "--results-bucket", "results"),
+        *("--anonymous-worker-sa", "anon@example.test"),
+        *("--authenticated-worker-sa", "auth@example.test"),
+    ]
+
+
+def canary_request(tmp_path: Path, tool: str) -> tuple[dict[str, Any], str]:
+    plan = Plan.load(REPLAY_CANARY)
+    (case,) = plan.cases_for(tool)
+    path = tmp_path / "images.json"
+    path.write_text(json.dumps(image_set_document()))
+    launch = campaign.LaunchContext.for_tool(
+        tool,
+        suite=SUITE,
+        group_id="replay-probe",
+        plan=plan,
+        image_set=campaign.load_image_set(path, set()),
+        results_bucket="results",
+        options=options(),
+    )
+    _attempt, request = campaign.planned_attempt(case, launch)[2](1)
+    return json.loads(request), f"{tool}:{case.label}"
+
+
+def test_a_probe_job_is_the_cases_own_job_with_only_the_subjects_image_and_command_replaced(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    request, label = canary_request(tmp_path, "s7cmd")
+    assert replay_probe_job.main(render_arguments(tmp_path, label)) == 0
+    probe = json.loads(capsys.readouterr().out)
+    before = request["taskGroups"][0]["taskSpec"]["runnables"]
+    after = probe["taskGroups"][0]["taskSpec"]["runnables"]
+    changed = [n for n, (old, new) in enumerate(zip(before, after, strict=True)) if old != new]
+    assert changed == [len(before) - 1]
+    subject, original = after[-1]["container"], before[-1]["container"]
+    assert subject["imageUri"] == "registry/probe@sha256:" + "b" * 64
+    assert subject["commands"][0] == "run"
+    assert subject["options"] == original["options"]
+    assert probe["allocationPolicy"] == request["allocationPolicy"]
+    for key in ("computeResource", "maxRunDuration"):
+        assert probe["taskGroups"][0]["taskSpec"][key] == request["taskGroups"][0]["taskSpec"][key]
+
+
+@pytest.mark.parametrize(
+    ("tool", "overrides", "message"),
+    [
+        ("s3p", {}, "auth role"),
+        ("s7cmd", {"toolbox": "registry/other@sha256:" + "e" * 64}, "derives from"),
+        ("s7cmd", {"plan": "other-fixture"}, "derived from fixture"),
+        ("s7cmd", {"plan": "too-long"}, "does not fit"),
+    ],
+)
+def test_a_probe_job_refuses_what_it_cannot_honestly_run(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    tool: str,
+    overrides: dict[str, str],
+    message: str,
+) -> None:
+    _request, label = canary_request(tmp_path, tool)
+    overrides = dict(overrides)
+    if overrides.get("plan") == "other-fixture":
+        overrides["plan"] = str(probe_plan(tmp_path / "other.jsonl", fixture_sha256="f" * 64))
+    elif overrides.get("plan") == "too-long":
+        long_design = replay_probe.design(
+            target_concurrency=4,
+            durations_s={"serial": 300.0, "half": 300.0, "target": 300.0},
+            warmup_s=10,
+            start_stagger_ms=10,
+            min_observations=20,
+        )
+        path = probe_plan(tmp_path / "long.jsonl", fixture_sha256=CANARY_FIXTURE.fixture_sha256)
+        head, _, body = path.read_bytes().partition(b"\n")
+        path.write_bytes(
+            json.dumps({**json.loads(head), "design": long_design}).encode() + b"\n" + body
+        )
+        overrides["plan"] = str(path)
+    assert replay_probe_job.main(render_arguments(tmp_path, label, **overrides)) == 2
+    assert message in capsys.readouterr().err
+
+
+def test_a_plan_for_another_fixture_is_refused_before_any_load_and_recorded(
+    tmp_path: Path,
+) -> None:
+    (case,) = Plan.load(REPLAY_CANARY).cases_for("s7cmd")
+    assert case.replay is not None
+    plan = probe_plan(tmp_path / "plan.jsonl", fixture_sha256="f" * 64)
+    destination = tmp_path / "published"
+    code = replay_probe_job.main(
+        [
+            "run",
+            *("--replay-config", case.replay.canonical_json(), "--bucket", "b"),
+            *("--vcpus", "8", "--machine-type", "n4-standard-8", "--image", "i"),
+            *("--case", "s7cmd:x", "--plan-uri", str(plan)),
+            *("--plan-sha256", hashlib.sha256(plan.read_bytes()).hexdigest()),
+            *("--timeout", "60", "--output", str(tmp_path / "work/probe")),
+            *("--destination", str(destination)),
+            *("--probe-binary", "/nonexistent/replay-probe"),
+        ]
+    )
+    assert code == 1
+    record = json.loads((destination / replay_probe_job.RECORD_NAME).read_text())
+    assert record["record_type"] == "replay-probe" and record["measurement"] is False
+    assert record["outcome"] == "refused"
+    assert "derived from fixture" in record["reasons"][0]
+    assert record["replay_evidence"]["readiness"] is None
+    assert "probe_argv" not in record
+
+
+def test_the_toolbox_recipe_does_not_carry_the_probe() -> None:
+    """The probe lives in its own image so no toolbox slice, and no case id, moves."""
+    toolbox = (ROOT / "benchmark/build/Dockerfile").read_text()
+    assert "probe" not in toolbox
+    recipe = (ROOT / "benchmark/probe/Dockerfile").read_text()
+    assert "ARG TOOLBOX_IMAGE" in recipe and "FROM ${TOOLBOX_IMAGE}" in recipe

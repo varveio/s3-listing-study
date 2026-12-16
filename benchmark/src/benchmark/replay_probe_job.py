@@ -3,25 +3,30 @@
 The probe is not a lister, so it is not a capsule. Registering it as one would
 put it in ``TOOLBOX_TOOLS`` (every plan must then run or exclude it, and every
 roster and export would carry it) and would demand a listing mode with a
-product, a normaliser and a row count it does not have. Instead a probe job is
-**one replay case's own rendered Batch job with its subject runnable
-replaced**:
+product, a normaliser and a row count it does not have. It is not in the
+toolbox either: a toolbox recipe change moves ``platform_sha256`` and with it
+every case identity. Instead:
 
+- **The probe image** (``benchmark/probe/Dockerfile``) is the pinned toolbox,
+  by digest and unchanged, plus the probe binary built with a pinned Go
+  toolchain. ``build-image`` builds it from a clean checkout and labels it with
+  the toolbox digest, the probe sources' digest and the harness revision;
+  ``image-doc`` writes the small document a probe job is rendered from.
 - ``render`` resolves a replay plan, takes one unsigned case, renders that
-  case's job exactly as ``campaign.py submit --dry-run`` does (same fixture
-  staging, the same server runnable, argv and environment, the same cpusets and
-  machine), and swaps only the subject container's command for
-  ``python3 -m benchmark.replay_probe_job run``, in the same toolbox image, on
-  the same subject cpuset. It prints the request; it submits nothing and
-  journals nothing, because a probe job is instrument qualification rather
-  than a case.
-- ``run`` is that subject inside the toolbox. It drives the replay evidence
-  exactly as the measurement worker does for a subject (readiness, the plan's
-  declared warm-up, the ``before`` scrape, the 10-second interval and cpuset
-  sampler, the ``after`` scrape), runs ``/usr/local/bin/replay-probe`` between
-  them, reads the server-side grade and the client-side acceptance table over
-  that one interval, and publishes the probe's files and a ``result.json``
-  create-only, marker last.
+  case's job exactly as ``campaign.py submit --dry-run`` does (fixture
+  staging, the server runnable, its argv and environment, the cpusets, the
+  machine), and replaces only the subject runnable's image (the probe image,
+  derived from the very toolbox the case names) and command. It checks the
+  probe plan belongs to the case's fixture and fits its timeout, prints the
+  request, and submits nothing.
+- ``run`` is that subject. It drives the replay evidence as the measurement
+  worker does for a subject (readiness, the declared warm-up, the ``before``
+  scrape, the interval and cpuset sampler, the ``after`` scrape) around the
+  probe, refuses a plan for another fixture before any load, and publishes the
+  probe's files and a ``probe-record.json`` marker last, create-only. The
+  record is written for every outcome, failed and refused runs included, and
+  says what it is: an instrument-qualification probe record, never a
+  measurement row.
 
 Nothing here enters a case identity, a ledger row or a release.
 """
@@ -32,6 +37,7 @@ import argparse
 import hashlib
 import json
 import resource
+import shutil
 import subprocess
 import sys
 import threading
@@ -44,64 +50,144 @@ from typing import Any
 from benchmark import replay, replay_probe, replay_runtime
 
 PROBE_BINARY = "/usr/local/bin/replay-probe"
-RESULT_SCHEMA = "s3-listing-study/replay-probe-job/1"
-WORKER_MODULE = "benchmark.replay_probe_job"
-# Room inside the case's timeout for the probe's drain, scrapes and output.
+IMAGE_SCHEMA = "s3-listing-study/replay-probe-image/1"
+RECORD_SCHEMA = "s3-listing-study/replay-probe-record/1"
+RECORD_NAME = "probe-record.json"
+# The probe image's build inputs: the recipe, its ignore file, and the sources
+# the recipe copies. Tests and their testdata stay out of the image.
+PROBE_INPUTS = ("Dockerfile", ".dockerignore", "go.mod", "main.go", "plan.go")
+LABEL = "io.varve.s3-listing-study.replay-probe"
+# Room inside the case's timeout for drains, boundaries and publication.
 PROBE_SLACK_S = 60
+PER_STAGE_SLACK_S = 5
 
 
 class ProbeJobError(ValueError):
-    """A probe job that cannot be rendered or run as asked."""
+    """A probe job or image that cannot be built, rendered or run as asked."""
+
+
+def _sha256(path: Path) -> str | None:
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+# ---------------------------------------------------------------------------
+# The probe image
+
+
+def probe_root() -> Path:
+    return Path(__file__).resolve().parents[2] / "probe"
+
+
+def probe_sources_sha256(root: Path) -> str:
+    """One digest over the probe image's build inputs, by path, length and bytes."""
+    digest = hashlib.sha256(b"s3-listing-study-replay-probe-image-v1\0")
+    for name in PROBE_INPUTS:
+        payload = (root / name).read_bytes()
+        digest.update(name.encode() + b"\0" + len(payload).to_bytes(8, "big") + payload)
+    return digest.hexdigest()
+
+
+def _pinned(uri: str, what: str) -> str:
+    if replay._PINNED_IMAGE_RE.fullmatch(uri) is None:
+        raise ProbeJobError(f"{what} must be pinned by @sha256 digest: {uri!r}")
+    return uri
+
+
+def build_image(args: argparse.Namespace) -> int:
+    from benchmark import build_image as toolbox
+
+    root = probe_root()
+    repo = root.parents[1]
+    toolbox.assert_clean_revision(repo, args.harness_revision)
+    base = _pinned(args.toolbox_image, "--toolbox-image")
+    labels = {
+        f"{LABEL}.toolbox-image": base,
+        f"{LABEL}.sources-sha256": probe_sources_sha256(root),
+        f"{LABEL}.harness-revision": args.harness_revision,
+    }
+    command = [
+        "docker",
+        "build",
+        "--platform=linux/amd64",
+        "--build-arg",
+        f"TOOLBOX_IMAGE={base}",
+        *(item for key, value in labels.items() for item in ("--label", f"{key}={value}")),
+        "--tag",
+        args.tag,
+        str(root),
+    ]
+    return subprocess.run(command, check=False).returncode
+
+
+def image_document(image_uri: str) -> dict[str, str]:
+    """The document a probe job is rendered from, read off the image's own labels."""
+    _pinned(image_uri, "--image-uri")
+    inspected = subprocess.run(
+        ["docker", "image", "inspect", "--format", "{{json .Config.Labels}}", image_uri],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    labels: dict[str, str] = json.loads(inspected) or {}
+    sources = labels.get(f"{LABEL}.sources-sha256")
+    if sources != probe_sources_sha256(probe_root()):
+        raise ProbeJobError(f"{image_uri} was built from other probe sources ({sources})")
+    return {
+        "schema": IMAGE_SCHEMA,
+        "image_uri": image_uri,
+        "toolbox_image_uri": _pinned(labels.get(f"{LABEL}.toolbox-image", ""), "toolbox label"),
+        "sources_sha256": sources,
+        "harness_revision": labels.get(f"{LABEL}.harness-revision", ""),
+    }
+
+
+def load_image_document(path: Path) -> dict[str, str]:
+    document: dict[str, str] = json.loads(path.read_text())
+    if (
+        set(document)
+        != {
+            "schema",
+            "image_uri",
+            "toolbox_image_uri",
+            "sources_sha256",
+            "harness_revision",
+        }
+        or document["schema"] != IMAGE_SCHEMA
+    ):
+        raise ProbeJobError(f"{path} is not a {IMAGE_SCHEMA} document")
+    _pinned(document["image_uri"], "image_uri")
+    _pinned(document["toolbox_image_uri"], "toolbox_image_uri")
+    return document
 
 
 # ---------------------------------------------------------------------------
 # Controller side
 
 
-def probe_arguments(
-    *, phases: str, concurrency: int, serial_s: float, warmup_s: float, duration_s: float, mix: str
-) -> list[str]:
-    """The probe's own flags, apart from what the worker supplies (endpoint, plan, output)."""
-    return [
-        "-phases",
-        phases,
-        "-concurrency",
-        str(concurrency),
-        "-serial",
-        f"{serial_s}s",
-        "-warmup",
-        f"{warmup_s}s",
-        "-duration",
-        f"{duration_s}s",
-        "-mix",
-        mix,
-    ]
-
-
-def probe_seconds(*, phases: str, serial_s: float, warmup_s: float, duration_s: float) -> float:
-    """The probe's planned run time, excluding the drain of each stage."""
-    return len(phases.split(",")) * (serial_s + warmup_s + duration_s)
-
-
 def swap_subject(
     request: Mapping[str, Any],
     *,
-    image_uri: str,
+    toolbox_image_uri: str,
+    probe_image_uri: str,
     worker_arguments: Sequence[str],
 ) -> dict[str, Any]:
-    """The case's rendered request with its subject runnable running the probe worker instead.
+    """The case's rendered request with its subject runnable running the probe instead.
 
     Exactly one runnable runs the toolbox worker (``--tool`` first in its
-    commands); it keeps its image, cpuset, memory ceiling, volume and limits.
-    Every other runnable, the task's resources, run duration and allocation
-    policy are the case's own, so the server is launched as it is for a case.
+    commands); it keeps its cpuset, memory ceiling, volumes and limits and takes
+    the probe image, whose entrypoint is the probe worker. Every other
+    runnable, the task's resources, run duration and allocation policy are the
+    case's own, so the server is launched as it is for a case.
     """
     document: dict[str, Any] = json.loads(json.dumps(request))
     runnables = document["taskGroups"][0]["taskSpec"]["runnables"]
     subjects = [
         runnable
         for runnable in runnables
-        if runnable.get("container", {}).get("imageUri") == image_uri
+        if runnable.get("container", {}).get("imageUri") == toolbox_image_uri
         and runnable["container"].get("commands", [None])[0] == "--tool"
     ]
     if len(subjects) != 1:
@@ -109,9 +195,8 @@ def swap_subject(
     subject = subjects[0]
     if "environment" in subject:
         raise ProbeJobError("the case's subject carries a credential; pick an unsigned case")
-    container = subject["container"]
-    container["commands"] = ["-m", WORKER_MODULE, "run", *worker_arguments]
-    container["options"] = f"{container['options']} --entrypoint /usr/bin/python3"
+    subject["container"]["imageUri"] = probe_image_uri
+    subject["container"]["commands"] = ["run", *worker_arguments]
     document["labels"] = {**document["labels"], "role": "replay-probe"}
     return document
 
@@ -130,19 +215,23 @@ def render(args: argparse.Namespace) -> dict[str, Any]:
         raise ProbeJobError("a probe job needs a Go replay case")
     if case.auth_role is not None:
         raise ProbeJobError("the probe lists unsigned; pick a case with no auth role")
-    planned = probe_seconds(
-        phases=args.phases,
-        serial_s=args.serial_s,
-        warmup_s=args.warmup_s,
-        duration_s=args.duration_s,
-    )
+    probe_plan = Path(args.probe_plan).read_bytes()
+    header = replay_probe.plan_header(probe_plan)
+    replay_probe.check_plan_binding(header, case.replay)
+    stages = len(header["design"]["phases"]) * len(header["design"]["loads"])
+    planned = replay_probe.planned_seconds(header["design"]) + stages * PER_STAGE_SLACK_S
     if planned + PROBE_SLACK_S > case.timeout_s:
         raise ProbeJobError(
             f"the probe plans {planned:.0f} s, which with {PROBE_SLACK_S} s of slack does not "
             f"fit the case's {case.timeout_s} s timeout"
         )
-    options = _options(args)
     image_set = campaign.load_image_set(args.image_set, {case.tool})
+    probe_image = load_image_document(Path(args.probe_image))
+    if probe_image["toolbox_image_uri"] != image_set.image_uri:
+        raise ProbeJobError(
+            f"the probe image derives from {probe_image['toolbox_image_uri']}, "
+            f"the case runs on {image_set.image_uri}"
+        )
     context = campaign.LaunchContext.for_tool(
         case.tool,
         suite=validate_suite(args.suite),
@@ -150,56 +239,34 @@ def render(args: argparse.Namespace) -> dict[str, Any]:
         plan=plan,
         image_set=image_set,
         results_bucket=args.results_bucket,
-        options=options,
+        options=_options(args),
     )
     _case_id, _inputs, build = campaign.planned_attempt(case, context)
     attempt, request = build(1)
     assert attempt.replay is not None
     worker_arguments = [
-        "--replay-config",
-        attempt.replay,
-        "--bucket",
-        plan.bucket,
-        "--vcpus",
-        str(case.resources.vcpus),
-        "--machine-type",
-        case.resources.machine_type,
-        "--image",
-        attempt.image_uri,
-        "--plan-uri",
-        args.probe_plan_uri,
-        "--plan-sha256",
-        args.probe_plan_sha256,
-        "--timeout",
-        str(case.timeout_s),
-        "--output",
-        f"{SUBJECT_OUTPUT_CONTAINER_DIR}/probe",
-        "--destination",
-        args.destination,
-        "--",
-        *probe_arguments(
-            phases=args.phases,
-            concurrency=args.concurrency,
-            serial_s=args.serial_s,
-            warmup_s=args.warmup_s,
-            duration_s=args.duration_s,
-            mix=args.mix,
-        ),
+        *("--replay-config", attempt.replay),
+        *("--bucket", plan.bucket),
+        *("--vcpus", str(case.resources.vcpus)),
+        *("--machine-type", case.resources.machine_type),
+        *("--image", probe_image["image_uri"]),
+        *("--case", args.case),
+        *("--plan-uri", args.probe_plan_uri),
+        *("--plan-sha256", hashlib.sha256(probe_plan).hexdigest()),
+        *("--timeout", str(case.timeout_s)),
+        *("--output", f"{SUBJECT_OUTPUT_CONTAINER_DIR}/probe"),
+        *("--destination", args.destination),
     ]
     return swap_subject(
-        json.loads(request), image_uri=attempt.image_uri, worker_arguments=worker_arguments
+        json.loads(request),
+        toolbox_image_uri=attempt.image_uri,
+        probe_image_uri=probe_image["image_uri"],
+        worker_arguments=worker_arguments,
     )
 
 
 # ---------------------------------------------------------------------------
 # Worker side
-
-
-def _sha256(path: Path) -> str | None:
-    try:
-        return hashlib.sha256(path.read_bytes()).hexdigest()
-    except OSError:
-        return None
 
 
 def _stage_plan(uri: str, expected_sha256: str, into: Path) -> Path:
@@ -217,97 +284,160 @@ def _stage_plan(uri: str, expected_sha256: str, into: Path) -> Path:
     return source
 
 
-def run(args: argparse.Namespace) -> int:
+def probe_environment() -> dict[str, str]:
+    """The probe's environment: the harness's subject baseline, nothing ambient.
+
+    Go reads GOMAXPROCS, GOGC and GOMEMLIMIT from the environment; none is set,
+    so the runtime takes its defaults (GOMAXPROCS from the container's
+    cpuset), and the summary records what it saw.
+    """
     from benchmark import measure
 
-    config = replay.parse_document(args.replay_config)
-    binary = Path(args.probe_binary)
+    return {**measure.SUBJECT_ENV, "TZ": "UTC"}
+
+
+def publish(output: Path, destination: str) -> None:
+    """Every file under ``output`` but the record, create-only, then the record last."""
+    from benchmark import gcs
+
+    files = sorted(p for p in output.rglob("*") if p.is_file() and p.name != RECORD_NAME)
+    if destination.startswith("gs://"):
+        base = destination.rstrip("/")
+        for path in files:
+            gcs.upload_file(path, f"{base}/{path.relative_to(output).as_posix()}", create_only=True)
+        gcs.upload_file(output / RECORD_NAME, f"{base}/{RECORD_NAME}", create_only=True)
+        return
+    target = Path(destination)
+    if not target.is_absolute():
+        raise ProbeJobError("a local destination must be an absolute path")
+    target.mkdir(parents=True, exist_ok=False)
+    for path in files:
+        (target / path.relative_to(output)).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target / path.relative_to(output))
+    shutil.copy2(output / RECORD_NAME, target / f".{RECORD_NAME}.pending")
+    (target / f".{RECORD_NAME}.pending").replace(target / RECORD_NAME)
+
+
+def run(args: argparse.Namespace) -> int:
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=False)
-    # measure.upload publishes run reports from native/; the probe has none.
-    (output / "native").mkdir()
-    started_at = datetime.now(UTC).isoformat()
     evidence = replay_runtime.evidence()
-    result: dict[str, Any] = {
-        "schema": RESULT_SCHEMA,
-        "started_at": started_at,
+    record: dict[str, Any] = {
+        "schema": RECORD_SCHEMA,
+        "record_type": "replay-probe",
+        "measurement": False,
+        "about": "instrument qualification evidence for the replay server; not a measurement "
+        "of any listing tool, and outside every ledger, report and release",
+        "outcome": "failed",
+        "reasons": [],
+        "started_at": datetime.now(UTC).isoformat(),
+        "case": args.case,
         "machine_type": args.machine_type,
         "vcpus": args.vcpus,
-        "toolbox_image": args.image,
-        "probe_binary_sha256": _sha256(binary),
+        "probe_image": args.image,
+        "probe_binary_sha256": _sha256(Path(args.probe_binary)),
         "plan_uri": args.plan_uri,
         "plan_sha256": args.plan_sha256,
-        "replay": config.as_dict(),
         "replay_evidence": evidence,
     }
+    reasons: list[str] = record["reasons"]
     probe_exit: int | None = None
-    timed_out = False
-    argv: list[str] = []
+    config: replay.ReplayConfig | None = None
+    plan_path: Path | None = None
     try:
+        config = replay.parse_document(args.replay_config)
+        record["replay"] = config.as_dict()
         plan_path = _stage_plan(args.plan_uri, args.plan_sha256, output.parent / "plan")
-        readiness = replay_runtime.wait_for_replay()
-        evidence["readiness"] = readiness
-        if readiness.get("state") == "ready":
-            if config.backend.warmup is not None:
-                evidence["warmup"] = replay_runtime.warm_up(config, args.bucket)
-            evidence["before"] = replay_runtime.scrape_metrics(evidence, "before")
-            stop = threading.Event()
-            sampler = threading.Thread(
-                target=replay_runtime.sample_metrics,
-                args=(evidence, stop, config, args.vcpus, None),
-                daemon=True,
-            )
-            sampler.start()
-            argv = [
-                str(binary),
-                "-endpoint",
-                replay.REPLAY_ENDPOINT_URL,
-                "-bucket",
-                args.bucket,
-                "-plan",
-                str(plan_path),
-                "-plan-sha256",
-                args.plan_sha256,
-                "-out",
-                str(output / "probe"),
-                "-metrics-url",
-                f"{replay.REPLAY_METRICS_URL}/metrics",
-                *args.probe_arguments,
-            ]
-            began = time.monotonic()
-            with (output / "probe.stderr").open("wb") as stderr:
-                try:
-                    probe_exit = subprocess.run(
-                        argv, stdout=stderr, stderr=stderr, timeout=args.timeout, check=False
-                    ).returncode
-                except subprocess.TimeoutExpired:
-                    timed_out = True
-            result["probe_wall_seconds"] = round(time.monotonic() - began, 3)
-            stop.set()
-            sampler.join(replay_runtime.REPLAY_HTTP_TIMEOUT_S + 1.0)
-            evidence["after"] = replay_runtime.scrape_metrics(evidence, "after")
-    except Exception as exc:  # the marker still says what happened
-        result["error"] = f"{type(exc).__name__}: {exc}"
-    result["probe_argv"] = argv
-    result["probe_exit_code"] = probe_exit
-    result["timed_out"] = timed_out
-    result["probe_max_rss_kb"] = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
-    result["replay_refusals"] = list(
-        replay.replay_refusals(config, evidence, purpose="diagnostic", bucket=args.bucket)
-    )
-    result["server_grade"] = replay.replay_timing_assessment(config, evidence, bucket=args.bucket)
-    summary_path = output / "probe" / "summary.json"
-    if probe_exit == 0 and summary_path.is_file():
-        result["acceptance"] = replay_probe.acceptance(
-            json.loads(summary_path.read_text()),
-            replay_probe.served_deadlines_ms(config),
-            cpu_allocation=config.allocation.subject_vcpus,
+        header = replay_probe.plan_header(plan_path.read_bytes())
+        record["plan_header"] = {key: value for key, value in header.items() if key != "counts"}
+        replay_probe.check_plan_binding(header, config)
+    except (ProbeJobError, replay_probe.ProbeError, replay.ReplayError, OSError, ValueError) as exc:
+        record["outcome"] = "refused"
+        reasons.append(f"{type(exc).__name__}: {exc}")
+    if config is not None and plan_path is not None and record["outcome"] != "refused":
+        try:
+            probe_exit = _drive(args, config, plan_path, output, evidence, record)
+        except Exception as exc:  # the record still says what happened
+            reasons.append(f"{type(exc).__name__}: {exc}")
+    record["probe_exit_code"] = probe_exit
+    record["probe_max_rss_kb"] = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    if config is not None:
+        record["replay_refusals"] = list(
+            replay.replay_refusals(config, evidence, purpose="diagnostic", bucket=args.bucket)
         )
-    result["finished_at"] = datetime.now(UTC).isoformat()
-    (output / "result.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
-    if not measure.upload(output, args.destination):
-        return 1
-    return 0 if probe_exit == 0 and "error" not in result else 1
+        record["server_grade"] = replay.replay_timing_assessment(
+            config, evidence, bucket=args.bucket
+        )
+        summary_path = output / "probe" / "summary.json"
+        if probe_exit == 0 and summary_path.is_file():
+            server_cpus, _subject = replay.allocation_cpu_sets(
+                config.allocation, box_vcpus=args.vcpus
+            )
+            record["acceptance"] = replay_probe.acceptance(
+                json.loads(summary_path.read_text()),
+                replay_probe.served_deadlines_ms(config),
+                cpu_allocation=config.allocation.subject_vcpus,
+                server_cpus=server_cpus,
+            )
+            record["outcome"] = "complete"
+        elif record["outcome"] != "refused":
+            reasons.append(f"the probe did not complete (exit {probe_exit})")
+        reasons.extend(record["replay_refusals"])
+    record["finished_at"] = datetime.now(UTC).isoformat()
+    (output / RECORD_NAME).write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+    publish(output, args.destination)
+    return 0 if record["outcome"] == "complete" else 1
+
+
+def _drive(
+    args: argparse.Namespace,
+    config: replay.ReplayConfig,
+    plan_path: Path,
+    output: Path,
+    evidence: dict[str, object],
+    record: dict[str, Any],
+) -> int | None:
+    """Readiness, warm-up and the ``before`` scrape, the probe under the sampler, ``after``."""
+    readiness = replay_runtime.wait_for_replay()
+    evidence["readiness"] = readiness
+    if readiness.get("state") != "ready":
+        record["reasons"].append("the replay server was not ready")
+        return None
+    if config.backend.warmup is not None:
+        evidence["warmup"] = replay_runtime.warm_up(config, args.bucket)
+    evidence["before"] = replay_runtime.scrape_metrics(evidence, "before")
+    stop = threading.Event()
+    sampler = threading.Thread(
+        target=replay_runtime.sample_metrics,
+        args=(evidence, stop, config, args.vcpus, None),
+        daemon=True,
+    )
+    sampler.start()
+    argv = [
+        args.probe_binary,
+        *("-endpoint", replay.REPLAY_ENDPOINT_URL),
+        *("-bucket", args.bucket),
+        *("-plan", str(plan_path)),
+        *("-plan-sha256", args.plan_sha256),
+        *("-out", str(output / "probe")),
+        *("-metrics-url", f"{replay.REPLAY_METRICS_URL}/metrics"),
+    ]
+    environment = probe_environment()
+    record["probe_argv"], record["probe_environment"] = argv, environment
+    began = time.monotonic()
+    exit_code: int | None = None
+    with (output / "probe.stderr").open("wb") as stderr:
+        try:
+            exit_code = subprocess.run(
+                argv, stdout=stderr, stderr=stderr, env=environment, timeout=args.timeout
+            ).returncode
+        except subprocess.TimeoutExpired:
+            record["reasons"].append(f"the probe ran past {args.timeout} s and was killed")
+    record["probe_wall_seconds"] = round(time.monotonic() - began, 3)
+    stop.set()
+    sampler.join(replay_runtime.REPLAY_HTTP_TIMEOUT_S + 1.0)
+    evidence["after"] = replay_runtime.scrape_metrics(evidence, "after")
+    return exit_code
 
 
 # ---------------------------------------------------------------------------
@@ -315,17 +445,27 @@ def run(args: argparse.Namespace) -> int:
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog=f"python -m {WORKER_MODULE}")
+    parser = argparse.ArgumentParser(prog="python -m benchmark.replay_probe_job")
     commands = parser.add_subparsers(dest="command", required=True)
+
+    building = commands.add_parser("build-image", help="build the probe image on a toolbox")
+    building.add_argument("--toolbox-image", required=True, help="toolbox@sha256:...")
+    building.add_argument("--harness-revision", required=True)
+    building.add_argument("--tag", required=True)
+
+    describing = commands.add_parser("image-doc", help="write a pushed probe image's document")
+    describing.add_argument("--image-uri", required=True, help="probe@sha256:...")
+    describing.add_argument("--output", type=Path, required=True)
 
     rendering = commands.add_parser("render", help="print a probe job's Batch request")
     rendering.add_argument("--plan", required=True, help="a Go replay plan")
     rendering.add_argument("--case", required=True, metavar="TOOL:LABEL")
     rendering.add_argument("--suite", required=True)
     rendering.add_argument("--image-set", required=True)
-    rendering.add_argument("--probe-plan-uri", required=True)
-    rendering.add_argument("--probe-plan-sha256", required=True)
-    rendering.add_argument("--destination", required=True, help="gs:// prefix for the evidence")
+    rendering.add_argument("--probe-image", required=True, help="the probe image document")
+    rendering.add_argument("--probe-plan", required=True, help="the probe plan, local")
+    rendering.add_argument("--probe-plan-uri", required=True, help="where the job stages it")
+    rendering.add_argument("--destination", required=True, help="gs:// prefix for the record")
     rendering.add_argument("--project", required=True)
     rendering.add_argument("--location", required=True)
     rendering.add_argument("--results-bucket", required=True)
@@ -337,41 +477,47 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     rendering.add_argument("--zone")
     rendering.add_argument("--provisioning", choices=("SPOT", "STANDARD"), default="SPOT")
     rendering.add_argument("--boot-disk-gb", type=int, default=100)
-    rendering.add_argument("--phases", default="worker_page,pivot_probe,structure_probe,mixed")
-    rendering.add_argument("--concurrency", type=int, required=True)
-    rendering.add_argument("--serial-s", type=float, default=10.0)
-    rendering.add_argument("--warmup-s", type=float, default=5.0)
-    rendering.add_argument("--duration-s", type=float, default=30.0)
-    rendering.add_argument("--mix", default="worker_page=8,pivot_probe=1,structure_probe=1")
 
-    running = commands.add_parser("run", help="the probe job's subject, inside the toolbox")
+    running = commands.add_parser("run", help="the probe job's subject, inside the probe image")
     running.add_argument("--replay-config", required=True)
     running.add_argument("--bucket", required=True)
     running.add_argument("--vcpus", type=int, required=True)
     running.add_argument("--machine-type", required=True)
     running.add_argument("--image", required=True)
+    running.add_argument("--case", required=True)
     running.add_argument("--plan-uri", required=True)
     running.add_argument("--plan-sha256", required=True)
     running.add_argument("--timeout", type=float, required=True)
     running.add_argument("--output", required=True)
     running.add_argument("--destination", required=True)
     running.add_argument("--probe-binary", default=PROBE_BINARY, help=argparse.SUPPRESS)
-    running.add_argument("probe_arguments", nargs=argparse.REMAINDER)
-    args = parser.parse_args(argv)
-    if args.command == "run" and args.probe_arguments[:1] == ["--"]:
-        args.probe_arguments = args.probe_arguments[1:]
-    return args
+    return parser.parse_args(argv)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     if args.command == "run":
         return run(args)
+    from benchmark.build_image import BuildError
     from benchmark.ledger import CampaignError
 
     try:
+        if args.command == "build-image":
+            return build_image(args)
+        if args.command == "image-doc":
+            document = image_document(args.image_uri)
+            args.output.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n")
+            return 0
         print(json.dumps(render(args), indent=2))
-    except (ProbeJobError, CampaignError, replay.ReplayError, OSError) as exc:
+    except (
+        ProbeJobError,
+        replay_probe.ProbeError,
+        CampaignError,
+        BuildError,
+        replay.ReplayError,
+        OSError,
+        subprocess.CalledProcessError,
+    ) as exc:
         print(f"replay_probe_job: {exc}", file=sys.stderr)
         return 2
     return 0
