@@ -78,6 +78,17 @@ bucket.
 | [`s3-fast-list`](s3-fast-list/) | Splits the keyspace at user-supplied cut-points (`-k` hints); serial without them; holds every key in memory until one Parquet write at the end | Completed 66.4M, count matched, in 333.8 s on cut-points the harness generated, with 11,347,320 KiB peak RSS. One other attempt was killed at 8 GiB; one failed at 16 GiB with exit 0. |
 | [`s5cmd`](s5cmd/) `run` | Fans per-prefix `ls` jobs through its worker pool from a shard list | Completed 66.4M, count matched, in 352.2 s, on shard lists the harness supplied. Not carried further. |
 
+### Research candidates
+
+Source-only research entries, not runnable capsules, with no study run records or published results.
+
+| candidate | pinned source | what it is | entry |
+| --- | --- | --- | --- |
+| obstore | `py-v0.12.1` @ `117240d`, Rust `object_store` 0.14.2 | Python bindings over Rust `object_store`; one serial `ListObjectsV2` chain streamed as Python dicts or Arrow batches | [`obstore/`](obstore/) |
+| Daft | v0.7.26 (`aad22b9`), latest stable on 2026-12-16 | `daft.from_glob_path` metadata DataFrame: a per-directory delimiter walk that falls back to one flat serial chain on wide directories; key and size only, marker objects filtered | [daft/](daft/) |
+| DataChain | 0.63.4 @ `8b7e923`; s3fs 2026.9.0, aiobotocore 3.10.0 | Python data library; `list_storage` streams a listing and `read_storage` writes or reuses a catalog snapshot; key-range splitting is enabled by default where supported, and occurs only when a listing is long enough and split points qualify | [`datachain/`](datachain/) |
+| disky | `Open-Athena/disky` branch `cloud` @ `1e0b516a5` (no release) | `disk-tree bulk-list -a`: adaptive range splitting with a `HeadObject` on each non-empty range start; Parquet output | [`disky/`](disky/) |
+
 ### Not run, kept for context
 
 These are not single-bucket listers and do not enter the runs. They are here

@@ -1,0 +1,117 @@
+68a69
+>       --allow-https-downgrade              Follow redirects from HTTPS to HTTP (insecure)
+92c93
+<       --user-agent string                  Set the user-agent to a specified string (default "rclone/v1.74.4")
+---
+>       --user-agent string                  Set the user-agent to a specified string (default "rclone/v1.76.1")
+127c128
+<       --dump DumpFlags      List of items to dump from: headers, bodies, requests, responses, auth, filters, goroutines, openfiles, mapper, curl
+---
+>       --dump DumpFlags      List of items to dump from: headers, bodies, requests, responses, auth, filters, goroutines, openfiles, mapper, curl, errors, trace
+138a140
+>       --files-from0 stringArray             Read list of source-file names from file using NUL as separator (use - to read from stdin)
+199a202
+>       --rc-allow-host stringArray          Extra host name accepted in the Host header of unauthenticated requests over loopback
+214a218
+>       --rc-response-header stringArray     Set HTTP header for all responses, overriding existing values
+223,227d226
+<       --rc-web-fetch-url string            URL to fetch the releases for webgui (default "https://api.github.com/repos/rclone/rclone-webui-react/releases/latest")
+<       --rc-web-gui                         Launch WebGUI on localhost
+<       --rc-web-gui-force-update            Force update to latest version of web gui
+<       --rc-web-gui-no-open-browser         Don't open the browser automatically
+<       --rc-web-gui-update                  Check and update to latest version of web gui
+240a240
+>       --metrics-response-header stringArray     Set HTTP header for all responses, overriding existing values
+275a276
+>       --azureblob-hns Tristate                              Set if the storage account has a hierarchical namespace (default unset)
+277a279
+>       --azureblob-list-parallelism int                      Number of parallel shards to list a directory with
+289a292
+>       --azureblob-use-arrow-list                            Use the Apache Arrow listing format
+400c403
+<       --compress-level string                               GZIP (levels -2 to 9):
+---
+>       --compress-level int                                  GZIP (levels -2 to 9): (default -1)
+421a425,430
+>       --dosya-api-key string                                Your API Key, get it from https://dosya.dev/profile under "API keys"
+>       --dosya-api-url string                                API base URL (default "https://api.dosya.dev")
+>       --dosya-description string                            Description of the remote
+>       --dosya-encoding Encoding                             The encoding for the backend (default Slash,LtGt,DoubleQuote,SingleQuote,BackSlash,Del,Ctl,LeftSpace,RightSpace,InvalidUtf8,Dot)
+>       --dosya-upload-concurrency int                        Concurrency for multipart uploads (default 4)
+>       --dosya-workspace-id string                           Your workspace ID
+439c448
+<       --drive-client-secret string                          OAuth Client Secret
+---
+>       --drive-client-secret string                          Google Application Client Secret
+494a504
+>       --dropbox-impersonate-admin string                    Team admin ID to use when performing actions as a team administrator
+500a511,512
+>       --dropbox-skip-shared-folders                         Instructs rclone to skip all shared folders
+>       --dropbox-skip-unowned-folders                        Instructs rclone to skip shared folders not owned by the current user
+562a575
+>       --ftp-trust-pasv-ip                                   Trust the IP address in the server's PASV reply
+640a654,655
+>       --http-no-head-size SizeSuffix                        Set the reported file size for --http-no-head (default off)
+>       --http-no-head-time Time                              Set a default modification time for --http-no-head (default off)
+691a707
+>       --jottacloud-device string                            Device to use
+694a711
+>       --jottacloud-mountpoint string                        Mountpoint to use
+699a717,727
+>       --kdrive-auth-url string                              Auth server URL
+>       --kdrive-chunk-size SizeSuffix                        Files above this size are uploaded in chunks of this size (default 20Mi)
+>       --kdrive-client-id string                             OAuth Client Id
+>       --kdrive-description string                           Description of the remote
+>       --kdrive-drive-id string                              ID of the kDrive to use
+>       --kdrive-encoding Encoding                            The encoding for the backend (default Slash,Del,Ctl,LeftSpace,RightSpace,InvalidUtf8,Dot)
+>       --kdrive-endpoint string                              The API endpoint to use
+>       --kdrive-root-folder-id string                        The folder to use as root
+>       --kdrive-token string                                 OAuth Access Token as a JSON blob
+>       --kdrive-token-url string                             Token server url
+>       --kdrive-upload-concurrency int                       Concurrency for chunked uploads (default 4)
+784a813,814
+>       --onedrive-tenant-api-version string                  The SharePoint API version to use with tenant_url (default "v2.0")
+>       --onedrive-tenant-url string                          The tenant URL for non-admin OneDrive access
+793c823
+<       --oos-copy-cutoff SizeSuffix                          Cutoff for switching to multipart copy (default 4.656Gi)
+---
+>       --oos-copy-cutoff SizeSuffix                          Cutoff for switching to multipart copy (default 4999610368B)
+794a825
+>       --oos-decompress                                      If set this will decompress gzip encoded objects
+797c828
+<       --oos-encoding Encoding                               The encoding for the backend (default Slash,InvalidUtf8,Dot)
+---
+>       --oos-encoding Encoding                               The encoding for the backend (default Slash,CrLf,InvalidUtf8,Dot)
+893,894c924,925
+<       --quatrix-maximal-summary-chunk-size SizeSuffix       The maximal summary for all chunks. It should not be less than 'transfers'*'minimal_chunk_size' (default 95.367Mi)
+<       --quatrix-minimal-chunk-size SizeSuffix               The minimal size for one chunk (default 9.537Mi)
+---
+>       --quatrix-maximal-summary-chunk-size SizeSuffix       The maximal summary for all chunks. It should not be less than 'transfers'*'minimal_chunk_size' (default 100000000B)
+>       --quatrix-minimal-chunk-size SizeSuffix               The minimal size for one chunk (default 10000000B)
+902c933
+<       --s3-copy-cutoff SizeSuffix                           Cutoff for switching to multipart copy (default 4.656Gi)
+---
+>       --s3-copy-cutoff SizeSuffix                           Cutoff for switching to multipart copy (default 4999610368B)
+991a1023
+>       --sftp-encoding Encoding                              The encoding for the backend (default Slash,Dot)
+994a1027
+>       --sftp-host-keys CommaSepList                         Pinned host keys for this remote, used to verify the server
+1004a1038
+>       --sftp-multithread-upload                             Set this to use multi-thread (multi-connection) uploads
+1006a1041
+>       --sftp-pin-host-key                                   Pin the server host key on first connection (Trust On First Use)
+1066a1102
+>       --smb-workstation string                              Workstation name sent in NTLM authentication
+1140a1177
+>       --yandex-app-folder                                   Use the application folder as the root
+1150a1188
+>       --yandex-upload-wait Duration                         Wait this long after an upload before setting the modification time (default 0s)
+1156a1195,1197
+>       --zoho-list-folder-burst int                          Same-folder listings allowed back-to-back before --zoho-list-folder-limit paces them (default 6)
+>       --zoho-list-folder-limit int                          Max listings of the SAME folder allowed per --zoho-list-folder-window (default 19)
+>       --zoho-list-folder-window Duration                    The window for --zoho-list-folder-limit (default 1m0s)
+1157a1199
+>       --zoho-root-folder-id string                          ID of the root folder
+1159a1202,1203
+>       --zoho-tpslimit float                                 Max number of API transactions per second (default 6)
+>       --zoho-tpslimit-burst int                             Number of API calls to allow back-to-back without sleeping, for --zoho-tpslimit (default 1)

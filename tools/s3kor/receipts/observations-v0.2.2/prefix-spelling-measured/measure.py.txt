@@ -1,0 +1,30 @@
+"""In-container wrapper: run argv, write exit, wall clock and peak memory to /measure/out.json.
+
+stdout and stderr pass straight through. Peak memory is recorded two ways:
+ru_maxrss of the child (getrusage RUSAGE_CHILDREN, the child process alone) and the
+container cgroup's memory.peak (the whole container, including this Python wrapper).
+"""
+
+import json
+import resource
+import subprocess
+import sys
+import time
+
+start = time.monotonic()
+done = subprocess.run(sys.argv[1:], check=False)
+wall = time.monotonic() - start
+usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+with open("/sys/fs/cgroup/memory.peak") as f:
+    cgroup_peak = int(f.read().strip())
+with open("/measure/out.json", "w") as f:
+    json.dump(
+        {
+            "exit": done.returncode,
+            "wall_s": round(wall, 3),
+            "child_max_rss_kb": usage.ru_maxrss,
+            "cgroup_memory_peak_bytes": cgroup_peak,
+        },
+        f,
+    )
+sys.exit(done.returncode)

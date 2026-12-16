@@ -45,7 +45,7 @@ freeze the whole sweep at it — the plan states it, it enters both identities,
 and a sweep builds one hints file per value.
 """
 
-CONCURRENCY = Ceiling(100, "source@6c72f59")
+CONCURRENCY = Ceiling(100, "source@f36fe97")
 """``-c/--concurrency`` as the subject runs it unsilenced (``main.rs:33``).
 
 A ceiling because the flag caps in-flight range tasks rather than creating them:
@@ -221,8 +221,9 @@ def _split_tail(request: CommandRequest) -> tuple[str, ...]:
     # Flag-letter trap: `-c` is the segment count on `split` (`--count`) and
     # the listing concurrency on the lister, so it is deliberately not the
     # `concurrency` axis. Spellings verified against `ks-tool split --help`
-    # in the toolbox built at source@6c72f59: `-k/--ks`, `-c/--count`,
-    # `-o/--output`, exactly as rendered here.
+    # in the toolbox built at source@6c72f59, and again on a local build at
+    # source@f36fe97 (receipts/observations-f36fe97/help.txt): `-k/--ks`,
+    # `-c/--count`, `-o/--output`, exactly as rendered here.
     return (
         "split",
         "-k",

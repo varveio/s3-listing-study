@@ -1,0 +1,3 @@
+{"ChecksumAlgorithm":["CRC32"],"ChecksumType":"FULL_OBJECT","ETag":"\"8f60d2c6135c1514a5e64cbebf67d40a\"","Key":"normals-hourly/1981-2010/access/AQW00061705.csv","LastModified":"2026-12-03T13:58:43Z","Size":3184153,"StorageClass":"STANDARD"}
+{"ChecksumAlgorithm":["CRC32"],"ChecksumType":"FULL_OBJECT","ETag":"\"76f7b5773f8db787d9b38b63685ef866\"","Key":"normals-hourly/1981-2010/access/FMW00040308.csv","LastModified":"2026-12-03T13:57:45Z","Size":2471966,"StorageClass":"STANDARD"}
+{"ChecksumAlgorithm":["CRC32"],"ChecksumType":"FULL_OBJECT","ETag":"\"0ba34d5a9125135b21b81ef71a64c00a\"","Key":"normals-hourly/1981-2010/access/FMW00040504.csv","LastModified":"2026-12-03T14:02:14Z","Size":2139117,"StorageClass":"STANDARD"}

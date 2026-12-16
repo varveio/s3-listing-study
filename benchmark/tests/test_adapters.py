@@ -20,7 +20,7 @@ import io
 import subprocess
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -104,7 +104,7 @@ BINARY_MODES = {
 REPO = repo_root()
 
 # s3kor's `list` capability probe, whose selected stream is the panic it exited
-# with — the payload the emit boundary refuses.
+# with — a payload the adapter refuses at its blank second line, before emit.
 S3KOR_LIST_PROBE = "tools/s3kor/receipts/smoke/_capability/list/stderr.txt"
 
 # One synthetic input per ported mode, in the tool's own raw output shape, plus
@@ -805,7 +805,12 @@ def test_empty_existing_raw_path_matches_empty_stdin(tool: str, mode: str, tmp_p
     assert by_path.stderr == by_stdin.stderr
 
 
-# Every (mode, empty payload) pair, minus the one combination that is not an
+# Modes where every physical line is a record, so a lone newline is one record
+# with an empty key -- a malformed listing the adapter refuses, not an empty one
+# (see test_s3kor_refuses_lines_that_are_not_records).
+LINE_IS_RECORD_MODES = {("s3kor", "list"), ("s3kor", "list-versions")}
+
+# Every (mode, empty payload) pair, minus the combinations that are not an
 # empty listing at all — excluded from the parametrization rather than skipped
 # inside it, because a skipped case reads as "not run" in exactly the place this
 # file refuses to let anything read that way.
@@ -813,7 +818,7 @@ EMPTY_LISTING_CASES = [
     pytest.param(tool, mode, payload, id=f"{tool}-{mode}-{name}")
     for tool, mode in sorted(FIXTURES)
     for payload, name in ((b"", "empty"), (b"\n", "newline-only"))
-    if not (payload and (tool, mode) in BINARY_MODES)
+    if not (payload and (tool, mode) in BINARY_MODES | LINE_IS_RECORD_MODES)
 ]
 
 
@@ -902,6 +907,249 @@ def test_s7cmd_aligned_reconstructs_object_and_prefix_keys_with_spaces() -> None
     ]
 
 
+S7CMD_DATE = b"2026-03-16T14:41:50Z"
+
+
+@pytest.mark.parametrize(
+    ("mode", "payload", "reason"),
+    [
+        # A row one field short: the old query emitted the ETag as the key.
+        ("recursive-tsv", S7CMD_DATE + b"\t12\tSTANDARD\tetag\n", b"has 4 fields"),
+        # A surplus TAB: the old query kept only the key's last fragment.
+        ("recursive-tsv", S7CMD_DATE + b"\t12\tSTANDARD\tetag\tdir/a\tb\n", b"has 6 fields"),
+        ("all-versions", S7CMD_DATE + b"\t12\tSTANDARD\tetag\tkey\n", b"has 5 fields"),
+        ("shallow-tsv", b"\tPRE\tSTANDARD\t\tdir/\n", b"malformed PRE"),
+        ("recursive-tsv", S7CMD_DATE + b"\tDELETE\t\t\tkey\n", b"malformed DELETE"),
+        ("all-versions", S7CMD_DATE + b"\tDELETE\t\t\t\tkey\n", b"malformed DELETE"),
+        ("recursive-tsv", b"yesterday\t12\tSTANDARD\tetag\tkey\n", b"date/size"),
+        ("recursive-tsv", S7CMD_DATE + b"\t1.2KiB\tSTANDARD\tetag\tkey\n", b"date/size"),
+        ("recursive-tsv", S7CMD_DATE + b"\t12\tSTANDARD\tetag\t\n", b"key is empty"),
+        ("recursive-aligned", b"short row\n", b"too short"),
+        (
+            "recursive-aligned",
+            f"{'2026-03-16T14:41:50Z':<25}  {123456789012345:>14} key\n".encode(),
+            b"overflowing",
+        ),
+        (
+            "recursive-aligned",
+            f"{'not-a-date':<25}  {12:>14}  key\n".encode(),
+            b"date/size",
+        ),
+    ],
+)
+def test_s7cmd_text_modes_refuse_malformed_framing_in_both_paths(
+    mode: str, payload: bytes, reason: bytes
+) -> None:
+    done = run("s7cmd", mode, "", payload)
+    assert done.returncode != 0
+    assert reason in done.stderr
+    adapter = load_adapter(REPO, "s7cmd")
+    with pytest.raises(ContractViolation, match=reason.decode()):
+        adapter.count_rows(payload, mode)
+
+
+@pytest.mark.parametrize(
+    ("mode", "payload"),
+    [
+        ("recursive-tsv", S7CMD_DATE + b"\t1\tSTANDARD\tetag\tliteral\\x0akey\n"),
+        ("all-versions", S7CMD_DATE + b"\t1\tSTANDARD\tetag\tnull\tliteral\\x7fkey\n"),
+        ("shallow-tsv", b"\tPRE\t\t\tdir\\x09/\n"),
+        ("recursive-aligned", f"{'2026-03-16T14:41:50Z':<25}  {1:>14}  a\\x1bb\n".encode()),
+        ("recursive-one", b"a\\x00b\n"),
+        ("recursive-one-nosort", b"a\\x0db\n"),
+    ],
+)
+def test_s7cmd_text_modes_refuse_its_ambiguous_control_escape(mode: str, payload: bytes) -> None:
+    # s7cmd writes a control character as \xNN with lowercase hex, so a key whose
+    # text output holds that sequence may be the escape or the literal text.
+    done = run("s7cmd", mode, "", payload)
+    assert done.returncode != 0
+    assert b"ambiguous" in done.stderr
+    adapter = load_adapter(REPO, "s7cmd")
+    with pytest.raises(ContractViolation, match="ambiguous"):
+        adapter.count_rows(payload, mode)
+
+
+@pytest.mark.parametrize(
+    ("mode", "payload"),
+    [
+        # A correctly padded aligned row whose key holds a raw TAB.
+        ("recursive-aligned", f"{'2026-03-16T14:41:50Z':<25}  {12:>14}  a\tb\n".encode()),
+        # A five-field TSV row ending in CR LF: the CR stays in the key.
+        ("recursive-tsv", S7CMD_DATE + b"\t1\tSTANDARD\tetag\tkey\r\n"),
+        ("recursive-one", b"key\r\n"),
+        # An empty ETag or storage class passes framing but not contract v2.
+        ("recursive-tsv", S7CMD_DATE + b"\t1\tSTANDARD\t\tkey\n"),
+        ("recursive-tsv", S7CMD_DATE + b"\t1\t\tetag\tkey\n"),
+        # A year contract v2 cannot spell.
+        ("recursive-tsv", b"+12026-03-16T14:41:50Z\t1\tSTANDARD\tetag\tkey\n"),
+    ],
+)
+def test_s7cmd_count_and_normalize_refuse_the_same_contract_violations(
+    mode: str, payload: bytes
+) -> None:
+    # Counting used to accept these while normalizing refused them; both paths
+    # now consume one record parser, so both refuse.
+    done = run("s7cmd", mode, "", payload)
+    assert done.returncode != 0
+    assert done.stdout == b""
+    with pytest.raises(ContractViolation):
+        load_adapter(REPO, "s7cmd").count_rows(payload, mode)
+
+
+def _s7cmd_aligned(date: str, size: str, key: bytes) -> bytes:
+    return f"{date:<25}  {size:>14}  ".encode() + key
+
+
+# Every line here is fed to EVERY s7cmd mode, alone and after a line that mode
+# accepts, so a line valid in one mode is a refusal class in the others.
+S7CMD_PROPERTY_LINES: dict[str, bytes] = {
+    "tsv5": S7CMD_DATE + b"\t1\tSTANDARD\tetag\tkey",
+    "tsv5-dash-etag": S7CMD_DATE + b"\t1\tSTANDARD\t-\tkey",
+    "tsv5-dash-class": S7CMD_DATE + b"\t1\t-\tetag\tkey",
+    "tsv5-dash-size": S7CMD_DATE + b"\t-\tSTANDARD\tetag\tkey",
+    "tsv5-pre": b"\tPRE\t\t\tdir/",
+    "tsv6": S7CMD_DATE + b"\t1\tSTANDARD\tetag\tv1\tkey",
+    "tsv6-pre": b"\tPRE\t\t\t\tdir/",
+    "tsv6-delete": S7CMD_DATE + b"\tDELETE\t\t\tv2\tkey",
+    "tsv6-bad-version": S7CMD_DATE + b"\t1\tSTANDARD\tetag\tv\xff\tkey",
+    "tsv6-delete-bad-version": S7CMD_DATE + b"\tDELETE\t\t\tv\xff\tkey",
+    "tsv4": S7CMD_DATE + b"\t1\tSTANDARD\tetag",
+    "tsv-surplus-tab": S7CMD_DATE + b"\t1\tSTANDARD\tetag\tdir/a\tb\tc",
+    "tsv-empty-key": S7CMD_DATE + b"\t1\tSTANDARD\tetag\t",
+    "tsv-cr": S7CMD_DATE + b"\t1\tSTANDARD\tetag\tkey\r",
+    "tsv-escape": S7CMD_DATE + b"\t1\tSTANDARD\tetag\ta\\x0ab",
+    "tsv-bad-utf8-key": S7CMD_DATE + b"\t1\tSTANDARD\tetag\tk\xff",
+    "tsv-empty-etag": S7CMD_DATE + b"\t1\tSTANDARD\t\tkey",
+    "tsv-empty-class": S7CMD_DATE + b"\t1\t\tetag\tkey",
+    "tsv-space-class": S7CMD_DATE + b"\t1\tSTANDARD IA\tetag\tkey",
+    "tsv-long-year": b"+12026-03-16T14:41:50Z\t1\tSTANDARD\tetag\tkey",
+    "aligned": _s7cmd_aligned("2026-03-16T14:41:50Z", "12", b"  dir/a key"),
+    "aligned-pre": _s7cmd_aligned("", "PRE", b"dir/"),
+    "aligned-tab": _s7cmd_aligned("2026-03-16T14:41:50Z", "12", b"a\tb"),
+    "aligned-cr": _s7cmd_aligned("2026-03-16T14:41:50Z", "12", b"key\r"),
+    "aligned-overflow": f"{'2026-03-16T14:41:50Z':<25}  {123456789012345:>14} key".encode(),
+    "aligned-short": b"short row",
+    "one": b"dir/key",
+    "one-escape": b"a\\x7fb",
+    "one-bad-utf8": b"\xff",
+    "one-dash": b"-",
+    "json": b'{"ETag":"\\"e\\"","Key":"a","LastModified":"2026-03-16T14:41:50Z","Size":1,'
+    b'"StorageClass":"STANDARD"}',
+    "json-prefix": b'{"Prefix":"dir/"}',
+    "json-dash-mtime": b'{"Key":"a","LastModified":"-"}',
+    "json-dash-etag": b'{"Key":"a","ETag":"-","Size":1}',
+    "json-bad-mtime": b'{"Key":"a","LastModified":"yesterday"}',
+    "json-tab-key": b'{"Key":"a\\tb"}',
+    "json-no-key": b'{"Size":1}',
+    "json-negative-size": b'{"Key":"a","Size":-1}',
+    "json-space-class": b'{"Key":"a","StorageClass":"A B"}',
+    "json-broken": b"{",
+}
+
+S7CMD_VALID_LINE = {
+    "recursive-tsv": "tsv5",
+    "recursive-tsv-nosort": "tsv5",
+    "max-depth": "tsv5-pre",
+    "shallow-tsv": "tsv5-pre",
+    "all-versions": "tsv6",
+    "recursive-aligned": "aligned",
+    "recursive-one": "one",
+    "recursive-one-nosort": "one",
+    "recursive-json": "json",
+}
+
+
+def _s7cmd_outcome(func: Callable[..., object], *args: object) -> tuple[bool, object]:
+    """Run one adapter path; any exception is that path's refusal."""
+    try:
+        return True, func(*args)
+    except Exception as exc:
+        return False, type(exc).__name__
+
+
+@pytest.mark.parametrize("mode", sorted(S7CMD_VALID_LINE))
+def test_s7cmd_count_and_normalize_accept_and_refuse_identically(mode: str) -> None:
+    """Property: for every generated payload, count_rows and normalize agree.
+
+    Both accept it, with the count equal to the emitted records, or both refuse
+    it; and a refused normalization writes nothing.
+    """
+    adapter = load_adapter(REPO, "s7cmd")
+    valid = S7CMD_PROPERTY_LINES[S7CMD_VALID_LINE[mode]]
+    payloads = [b"", b"\n", valid + b"\n"]
+    for line in S7CMD_PROPERTY_LINES.values():
+        payloads += [line + b"\n", line, valid + b"\n" + line + b"\n", line + b"\n" + valid + b"\n"]
+    accepted = refused = 0
+    for payload in payloads:
+        counted_ok, counted = _s7cmd_outcome(adapter.count_rows, payload, mode)
+        out = io.BytesIO()
+        normalized_ok, _ = _s7cmd_outcome(adapter.normalize, out, payload, mode)
+        assert counted_ok == normalized_ok, (mode, payload, counted)
+        if counted_ok:
+            accepted += 1
+            assert counted == len(out.getvalue().splitlines()), (mode, payload)
+        else:
+            refused += 1
+            assert out.getvalue() == b"", (mode, payload)
+    assert accepted and refused
+
+
+@pytest.mark.parametrize("fixture", ["tsv6-bad-version", "tsv6-delete-bad-version"])
+def test_s7cmd_all_versions_refuses_an_invalid_version_id_in_both_paths(fixture: str) -> None:
+    # Agreement alone would pass if both paths wrongly accepted; pin the refusal.
+    adapter = load_adapter(REPO, "s7cmd")
+    payload = S7CMD_PROPERTY_LINES[fixture] + b"\n"
+    with pytest.raises(ContractViolation, match="UTF-8"):
+        adapter.count_rows(payload, "all-versions")
+    out = io.BytesIO()
+    with pytest.raises(ContractViolation, match="UTF-8"):
+        adapter.normalize(out, payload, "all-versions")
+    assert out.getvalue() == b""
+
+
+def test_s7cmd_json_dash_sentinel_is_accepted_as_unexposed_in_both_paths() -> None:
+    adapter = load_adapter(REPO, "s7cmd")
+    payload = S7CMD_PROPERTY_LINES["json-dash-mtime"] + b"\n"
+    assert adapter.count_rows(payload, "recursive-json") == 1
+    out = io.BytesIO()
+    assert adapter.normalize(out, payload, "recursive-json") == 0
+    assert out.getvalue() == b"a\t-\t-\t-\t-\n"
+
+
+def test_s7cmd_json_count_matches_normalization_and_refuses_what_it_refuses() -> None:
+    adapter = load_adapter(REPO, "s7cmd")
+    good = (
+        b'{"ETag":"\\"8f60\\"","Key":"a","LastModified":"2026-03-16T14:41:50Z","Size":1,'
+        b'"StorageClass":"STANDARD"}\n{"Prefix":"dir/"}\n'
+    )
+    assert adapter.count_rows(good, "recursive-json") == 2
+    bad = b'{"Prefix":"dir\\tx/"}\n'
+    assert run("s7cmd", "recursive-json", "", bad).returncode != 0
+    with pytest.raises(ContractViolation):
+        adapter.count_rows(bad, "recursive-json")
+
+
+@pytest.mark.parametrize("key", [b"upper\\x0Akey", b"printable\\x41key", b"back\\slash"])
+def test_s7cmd_keeps_backslash_text_its_escaper_never_produces(key: bytes) -> None:
+    payload = S7CMD_DATE + b"\t1\tSTANDARD\tetag\t" + key + b"\n"
+    done = run("s7cmd", "recursive-tsv", "", payload)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split(b"\t", 1)[0] == key
+    assert load_adapter(REPO, "s7cmd").count_rows(payload, "recursive-tsv") == 1
+
+
+def test_s7cmd_all_versions_accepts_object_prefix_and_delete_marker_rows() -> None:
+    payload = (
+        S7CMD_DATE + b"\t1\tSTANDARD\tetag\tv1\ta\n"
+        b"\tPRE\t\t\t\tdir/\n" + S7CMD_DATE + b"\tDELETE\t\t\tv2\tb\n"
+    )
+    done = run("s7cmd", "all-versions", "", payload)
+    assert done.returncode == 0, done.stderr
+    assert [line.split(b"\t", 1)[0] for line in done.stdout.splitlines()] == [b"a", b"dir/", b"b"]
+    assert load_adapter(REPO, "s7cmd").count_rows(payload, "all-versions") == 3
+
+
 def test_s7cmd_aligned_refuses_a_tab_in_a_key_instead_of_rewriting_it() -> None:
     payload = f"{'2026-03-16T14:41:50Z':<25}  {12:>14}  \tdir/object.txt\n".encode()
     done = run("s7cmd", "recursive-aligned", "", payload)
@@ -987,47 +1235,98 @@ def test_the_committed_payload_corpus_is_the_pinned_one(tool: str) -> None:
     assert corpus_shortfall(REPO, tool) == ""
 
 
-def test_s3kor_list_refuses_a_panic_whose_frames_are_tab_indented() -> None:
-    """The one payload the adapter refuses rather than normalises.
+@pytest.mark.parametrize(
+    ("mode", "probe"),
+    [
+        ("list", S3KOR_LIST_PROBE),
+        ("list-versions", "tools/s3kor/receipts/smoke/_capability/list-versions/stderr.txt"),
+    ],
+)
+def test_s3kor_refuses_the_committed_panic_probes(mode: str, probe: str) -> None:
+    """The payloads the adapter refuses rather than normalises.
 
-    s3kor's only `list` receipt is a capability probe that panicked, so the stream
-    the corpus selects is a Go stack trace whose frames are TAB-indented. `list`
-    reads a whole line as a key, so emitting those frames would produce records
-    whose KEY contains a TAB — 6 fields where the framing declares 5, and a field
-    split downstream reads the surplus as an extra column. The adapter refuses at
-    the emit boundary instead, which the verifier reports as ERROR: no verdict was
-    formed, which is the truth about a stack trace. In-repo bytes, so this holds
-    with no data directory.
+    s3kor's only committed receipts are v0.0.37 capability probes that panicked, so
+    the stream the corpus selects is a Go stack trace. Every line is read as a
+    record, and both modes refuse the trace at its blank second line, an empty
+    record, before reaching its TAB-indented frames (which the five-column framing
+    could not carry either). Both counting and normalization refuse it; `verify`
+    records a normalize error as a gap and reports the group INCOMPLETE rather than
+    comparing a stack trace as a listing. In-repo bytes, so this holds with no data
+    directory.
     """
-    payload = (REPO / S3KOR_LIST_PROBE).read_bytes()
-    done = run("s3kor", "list", "", payload)
+    payload = (REPO / probe).read_bytes()
+    done = run("s3kor", mode, "", payload)
     assert done.returncode == 1
     assert done.stdout == b""
     assert b"ContractViolation" in done.stderr
-    assert rb"key contains b'\t'" in done.stderr
+    assert b"line 2" in done.stderr
+    with pytest.raises(ContractViolation, match="line 2"):
+        load_adapter(REPO, "s3kor").count_rows(payload, mode)
 
 
 @pytest.mark.parametrize(
-    ("mode", "rows"),
+    ("mode", "payload", "keys"),
     [
-        ("list", b"first-key\nUsing custom endpoint [literal-key] on region [still-a-key]\n"),
+        (
+            "list",
+            b"Using custom endpoint [literal-key] on region [still-a-key]\nz\n",
+            [b"Using custom endpoint [literal-key] on region [still-a-key]", b"z"],
+        ),
         (
             "list-versions",
-            b"null first-key\nnull Using custom endpoint [literal-key] on region [still-a-key]\n",
+            b"null Using custom endpoint [literal-key] on region [still-a-key]\nnull z\n",
+            [b"Using custom endpoint [literal-key] on region [still-a-key]", b"z"],
+        ),
+        ("list", b"unterminated", [b"unterminated"]),
+        ("list", b" \n   \n", [b" ", b"   "]),
+        ("list-versions", b"null  \nv2    \n", [b" ", b"   "]),
+        (
+            "list-versions",
+            b"v1 a key with spaces\nv2 a key with spaces\n",
+            [b"a key with spaces"] * 2,
         ),
     ],
 )
-def test_s3kor_discards_only_the_leading_custom_endpoint_notice(mode: str, rows: bytes) -> None:
-    notice = b"Using custom endpoint [http://127.0.0.1:19090] on region [us-east-1]\n"
-    adapter = load_adapter(REPO, "s3kor")
-    payload = notice + rows
+def test_s3kor_keeps_every_line_as_a_key(mode: str, payload: bytes, keys: list[bytes]) -> None:
+    """v0.2.2 prints nothing but records on stdout, so no line is filtered.
+
+    v0.0.37 printed a custom-endpoint notice on stdout ahead of the keys and its
+    adapter dropped a first line of that shape; at v0.2.2 the notice is on stderr,
+    so a first key spelled like it is a key and must survive.
+    """
     done = run("s3kor", mode, "", payload)
     assert done.returncode == 0, done.stderr
-    assert [record.key for record in read_records(io.BytesIO(done.stdout))] == [
-        b"first-key",
-        b"Using custom endpoint [literal-key] on region [still-a-key]",
-    ]
-    assert adapter.count_rows(payload, mode) == 2
+    assert [record.key for record in read_records(io.BytesIO(done.stdout))] == keys
+    assert load_adapter(REPO, "s3kor").count_rows(payload, mode) == len(keys)
+
+
+@pytest.mark.parametrize(
+    ("mode", "payload"),
+    [
+        ("list", b"\n"),
+        ("list", b"a\n\nb\n"),
+        ("list", b"a\tb\n"),
+        ("list-versions", b"\n"),
+        ("list-versions", b"null a\nnospace\n"),
+        ("list-versions", b" a\n"),
+        ("list-versions", b"null \n"),
+        ("list-versions", b"null a\tb\n"),
+    ],
+)
+def test_s3kor_refuses_lines_that_are_not_records(mode: str, payload: bytes) -> None:
+    """Counting and normalization refuse the same malformed lines.
+
+    v0.2.2 prints keys and version ids through ``aws.ToString``, so a field the SDK
+    left unset prints as an empty string where v0.0.37 would have panicked: an
+    empty line, or a version line with an empty id or key. None of those is an
+    object, and skipping them would hide a malformed response.
+    """
+    done = run("s3kor", mode, "", payload)
+    assert done.returncode == 1
+    assert done.stdout == b""
+    assert b"ContractViolation" in done.stderr
+    with pytest.raises(ContractViolation):
+        load_adapter(REPO, "s3kor").count_rows(payload, mode)
 
 
 @pytest.mark.parametrize("tool", PORTED)

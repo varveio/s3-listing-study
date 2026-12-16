@@ -87,7 +87,9 @@ until the exporter runs again. The validator will say so.
   `report.report_rows`, so a public row cannot claim an evidence state, a
   capacity status, or a delivered replay timing that the campaign's own
   reporting path would not give it. `classification.publication_status` says
-  `measurement` only where `report.is_publishable_measurement` does.
+  `measurement` only where `report.is_publishable_measurement` does, and
+  `measurement_refused` for a measurement-purpose row it refuses (see
+  [Publication status](#publication-status)).
 - **Nulls stay null.** An unavailable metric exports as `null` — never `0`,
   never `"-"`, never `""`.
 - **Every terminal attempt.** Successes, failures, cancellations, preparations,
@@ -122,18 +124,100 @@ until the exporter runs again. The validator will say so.
 
 ## What the validator checks
 
-It runs on the committed files only, so it works in a fresh clone and in CI:
-JSON parses; attempt ids are unique; the JSONL is in the release's stable sort
-order; `checksums.sha256` covers every file and every digest matches; the
-manifest's file digests match; no generated file matches a forbidden pattern;
-`summary.csv` carries the same rows in the same order as the JSONL; every
-`fixture` reference resolves in `fixtures.json`; every chart CSV cites attempts
-that exist and no figure carries a script; and no row is published as a
-`measurement` unless `purpose == measurement`, `capacity_status == CALIBRATED`,
-and `replay_timing == TIMING_VALID`.
+It runs on the committed files only, so it works in a fresh clone and in CI.
+It checks exactly these:
+
+- **Integrity and privacy.** JSON parses; `checksums.sha256` covers every file
+  and every digest matches; the manifest's file digests match; no generated
+  file matches a forbidden pattern.
+- **Rows.** Attempt ids are unique; the JSONL is in the release's stable sort
+  order; every row carries the release's schema version and release id; no
+  outcome metric is a `-` or empty sentinel; every `fixture` reference
+  resolves in `fixtures.json`.
+- **Classification.** `purpose` is one of the capsule contract's four; no
+  classification value is a `-` or empty sentinel; `publication_status` is the
+  one the exporter's rule gives the row (below).
+- **Replay block.** A replay row carries a capacity status, and its
+  classification's `capacity_status` and `replay_timing` equal
+  `replay.capacity_status` and `replay.timing_state`. `machine.subject_vcpus`
+  equals `replay.allocation.subject_vcpus`. `TIMING_VALID` carries no timing
+  reason. `replay.evidence_state == COMPLETE` requires `state.evidence ==
+  RESULT_BOUND`, a request counter that rose, and an error counter that did
+  not move: the slices of `replay.evidence_errors` the public counters
+  expose.
+- **Live rows.** A row with `replay: null` carries no capacity status, replay
+  timing, fixture or `machine.subject_vcpus`; all four come only from a replay
+  contract.
+- **Derived files.** `summary.csv` has the JSONL's rows in its order, with the
+  same `purpose` and `publication_status`; the manifest's attempt count and its
+  `by_purpose`, `by_publication_status`, `by_capacity_status` and
+  `by_replay_timing` counts match the JSONL; every chart CSV has an
+  `attempt_id` column and every line names a known attempt that is not a
+  refused measurement; every chart CSV has its figure, and no figure carries a
+  script.
+- **Fixtures.** A fixture's `object_count` comes from a staged bundle or is
+  `null`, and the manifest agrees with `fixtures.json`.
+
+**What a pass means.** The release is internally consistent on those points.
+It does not mean the private evidence says what the public row says: the
+validator cannot see `result.json`, the replay metrics or the ledger, so a
+release the exporter projected from wrong evidence passes. Nor does it defend
+a release against someone who edits it and reseals: whoever can do that can
+also change the validator. Provenance rests on the trusted commit or tag that
+names the release, and on the exporter that produced it.
 
 The `public-release` job in `.github/workflows/checks.yml` runs it over every
 release directory under `results/`.
+
+## Publication status
+
+`classification.publication_status` is computed by
+`public_export.publication_status` over `report.is_publishable_measurement`.
+The validator calls the same function on the committed row, with
+`replay.evidence_state` standing in for the report's replay state. The
+exporter refuses to run if a `result.json` it bound cannot be read again for
+the projection, so no row keeps a bound status without its evidence:
+
+| Status | When |
+| --- | --- |
+| the row's `purpose` | `purpose` is `diagnostic`, `preparation` or `canary` |
+| `measurement` | `purpose == measurement` on a replay row with `capacity_status == CALIBRATED`, `replay_timing == TIMING_VALID` and `replay.evidence_state == COMPLETE` |
+| `measurement_refused` | `purpose == measurement` and the row fails that gate, including every live-S3 row |
+
+**A live-S3 measurement is refused until the model can vouch for it.** The
+methodology requires a live timing to run isolated (one subject driving the
+bucket at a time) and to pass correctness verification. A bound `result.json`
+establishes neither. Lifting the refusal needs an attempt-specific record of
+both, bound to the attempt the way `result.json` is. That record does not
+exist yet, so every live-S3 measurement-purpose row is published as
+`measurement_refused`. The campaign report (`report.counts_as_measurement`)
+still counts live timings and rates for the operator.
+
+A `measurement_refused` row was planned as a measurement and stays in the data,
+like every failed run. A reader may conclude what each of its fields records,
+field by field, and only where the field is not `null` and `state.evidence` is
+`RESULT_BOUND`. Even then the subject may never have run: a failure before the
+subject started (a setup step, for example) is bound with both exit codes set
+to the harness's failure code, `invocation.provenance: unavailable`, and a
+`null` row count and wall clock. An attempt with no bound evidence carries no
+exit code, row count or wall clock at all. A reader may not use its timing as
+a measurement, compare it with another row, or read the refusal as a fact
+about the tool. The gate
+refuses a live-S3 row, a `capacity_status` other than `CALIBRATED`, a delivered
+treatment that was not `TIMING_VALID` (which includes the instrument's own
+`CAPACITY_FAILED`), and replay evidence that is not `COMPLETE`, including none
+at all. `classification.capacity_status`, `classification.replay_timing`,
+`replay.timing_reasons`, `replay.evidence_state` and `state.evidence` say
+which.
+
+The gate is about the instrument, not the outcome. A `measurement` row can
+still be a failed attempt; `state.provider` and the outcome's exit codes say
+whether it succeeded.
+
+The reader-facing `results/README.md` repeats this rule from the exporter's
+template, and only an export rewrites it. A release cut before this rule
+carries the earlier wording until the next export refreshes it. Nothing checks
+the two for equality.
 
 ## Writing the report
 
@@ -169,6 +253,8 @@ tool pages, chart captions):
   the resource evidence behind it is a release field;
 - no cross-tool ratio while any row in the comparison is `CAPACITY_FAILED` or
   `INSUFFICIENT_EVIDENCE`;
+- a `measurement_refused` row is a recorded run, never a measurement, a timing
+  or a point in a comparison;
 - a statement that rests on the runner log, the tool's source, the private
   run summary or working notes is labelled with that source.
 

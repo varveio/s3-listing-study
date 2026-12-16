@@ -1,0 +1,1 @@
+s3kor: error: --concurrent must be at least 1, got 0, try --help
