@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from benchmark import campaign, identity, measure
+from benchmark import campaign, identity, measure, verify
 from benchmark import plan as bench
 from benchmark.contract import CREDENTIAL_ENV_VAR, TOOL_IMAGE_FIELDS, canonical_json
 from benchmark.ledger import (
@@ -672,6 +672,23 @@ def cmd_submit(args: Any) -> int:
     return int(failed)
 
 
+def _worker_refusal(row: Any) -> str | None:
+    """Why an interrupted row's own `result.json` does not show a clean worker, or None.
+
+    The session died before it recorded the container's exit, so the marker is
+    the only witness left. The worker writes its final exit into it before
+    publishing, and a live session records `SUCCEEDED` only for exit 0, so
+    settling from the marker applies the same rule rather than a looser one.
+    """
+    try:
+        result = json.loads((Path(row["result_prefix"]) / "result.json").read_bytes())
+    except (OSError, ValueError) as exc:
+        return f"result.json is unreadable: {exc}"
+    if not isinstance(result, dict):
+        return "result.json is not an object"
+    return verify.check_worker_record(result, purpose=str(row["purpose"]))
+
+
 def cmd_local_close(args: Any) -> int:
     """Settle the unfinished tail of one interrupted Docker session."""
     reason = args.reason.strip()
@@ -706,11 +723,24 @@ def cmd_local_close(args: Any) -> int:
                 "local-close refuses to mark complete evidence failed for "
                 + ", ".join(sorted(complete))
                 + "; evidence is complete (result.json is present), so rerun submit is not "
-                "needed; pass --settle-complete to record those rows SUCCEEDED from their "
-                "evidence, with the Docker exit code recorded as unknown"
+                "needed; pass --settle-complete to settle those rows from their evidence: "
+                "SUCCEEDED where result.json records a clean worker, FAILED where it does "
+                "not, with the Docker exit code recorded as unknown"
             )
         for row in live:
             if row["attempt_id"] in complete:
+                refused = _worker_refusal(row)
+                if refused is not None:
+                    detail = (
+                        "local session closed: evidence complete before interruption; "
+                        f"Docker exit unknown; {refused}: {reason}"
+                    )[:500]
+                    set_state(con, row["attempt_id"], INTERRUPTED_ROW_STATE, detail)
+                    print(
+                        f"campaign: {row['attempt_id']} settled {INTERRUPTED_ROW_STATE} "
+                        f"(evidence complete; {refused})"
+                    )
+                    continue
                 detail = (
                     "local session closed: evidence complete before interruption; "
                     f"Docker exit unknown: {reason}"

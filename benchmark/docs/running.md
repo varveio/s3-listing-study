@@ -146,8 +146,13 @@ It refuses while any named subject container is still running and never stops
 one automatically. It also refuses to mark a `RUNNING` row failed when that
 row's `result.json` is already present: the worker wrote its marker last, so
 the evidence is complete even though the session died before recording it.
-Rerun with `--settle-complete` to record exactly those rows `SUCCEEDED` from
-their evidence; the row detail states that the Docker exit code is unknown.
+Rerun with `--settle-complete` to settle exactly those rows from their
+evidence. The marker is then the only witness to the lost container exit, and
+the worker writes its final exit into it before publishing, so the row is
+settled the way the live session would have settled it: `SUCCEEDED` only where
+`result.json` records a clean worker (the record `verify` requires; see
+[Verify](#verify)), and `FAILED` with the reason otherwise. Either way the row
+detail states that the Docker exit code is unknown.
 Until then the group cannot be receipted, because it still holds a
 non-terminal row.
 Replacement is a new group with a new seed, as predeclared in that group's
