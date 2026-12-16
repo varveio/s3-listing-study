@@ -279,11 +279,14 @@ other.
   work on the host, and admission saturation at low CPU;
 - errors other than 5xx: `http.errors` counts 5xx answers only, so a 4xx or a
   failed response write need not move it;
-- whether a listing-index build succeeded: the build timer records a failed
-  build too, and only the server's stderr line says which. The meters do
-  establish the other outcomes, and the receipt's `list_index.outcome` states
-  them: `off`, `unsupported_fixture` (requested over Java-era parts, where the
-  server builds nothing), or `build_ran` (built or failed).
+- whether a listing-index build that retained nothing succeeded: the build
+  timer records a failed build too. A failed build clears its retained gauges
+  (SeekParquet go v0.5.0), so positive indexed groups, entries or bytes, or a
+  skip through the index, do prove success; zeros after a build are
+  inconclusive, and only the server's stderr line says which. The receipt's
+  `list_index.outcome` states what the meters establish: `off`,
+  `unsupported_fixture` (requested over Java-era parts, where the server builds
+  nothing), `index_in_use`, or `build_ran` (built empty or failed).
 
 On the Go server the harness also checks what the scrapes state. It reads
 every retained scrape: before, each interval sample, after.

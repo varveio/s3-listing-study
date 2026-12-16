@@ -801,19 +801,29 @@ def test_index_meters_must_fit_a_disabled_index_and_an_implicit_budget() -> None
             {"fixture_uri": "gs://fixtures/fourcast/part-00000.parquet"},
             replay.LIST_INDEX_UNSUPPORTED,
         ),
-        ({}, replay.LIST_INDEX_BUILD_RAN),
+        # The golden scrape: 16 retained entries and 80 skips prove the build.
+        ({}, replay.LIST_INDEX_IN_USE),
+        # A build ran and the meters show nothing retained or skipped: a failed
+        # build clears its gauges, so this cannot tell built from failed.
+        ({"zero_retained": True}, replay.LIST_INDEX_BUILD_RAN),
     ],
 )
 def test_the_index_summary_states_what_happened_not_only_what_was_asked(
     changes: dict[str, object], outcome: str
 ) -> None:
+    changes = dict(changes)
+    zero_retained = bool(changes.pop("zero_retained", False))
     observed = json.loads(json.dumps(golden_evidence()))
-    if outcome != replay.LIST_INDEX_BUILD_RAN:
-        # What v0.6.0 publishes when it builds no index: every index meter zero.
+    if outcome in (replay.LIST_INDEX_OFF, replay.LIST_INDEX_UNSUPPORTED) or zero_retained:
+        # What v0.6.0 publishes when no index is retained: every index meter
+        # zero; after a build that ran, the build timer and the budget remain.
         for phase in ("before", "after"):
             for meter in _meters(observed[phase]):
                 if meter["name"] == replay.LIST_INDEX_BUILD_LATENCY_TIMER:
-                    meter.update(count=0, sum_ms=0.0)
+                    if not zero_retained:
+                        meter.update(count=0, sum_ms=0.0)
+                elif meter["name"] == "swath.replay.delimiter.index.max_bytes" and zero_retained:
+                    continue
                 elif "delimiter.index" in meter["name"]:
                     meter["value" if meter["type"] == "gauge" else "count"] = 0
         observed["samples"] = [observed["after"]]

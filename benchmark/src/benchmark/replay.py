@@ -125,9 +125,11 @@ LIST_INDEX_BUILD_GAUGES: tuple[tuple[str, str, dict[str, str]], ...] = (
 )
 # What the retained meters establish about the index, given the case's request
 # and fixture kind (swath v0.6.0 ``store/listindex.go`` states built, off,
-# unsupported and failed; the meters cannot tell built from failed).
+# unsupported and failed). Positive retained gauges or index skips prove a
+# build succeeded; all-zero gauges after a build are inconclusive.
 LIST_INDEX_OFF = "off"
 LIST_INDEX_UNSUPPORTED = "unsupported_fixture"
+LIST_INDEX_IN_USE = "index_in_use"
 LIST_INDEX_BUILD_RAN = "build_ran"
 LIST_INDEX_OUTCOME_DETAIL = {
     LIST_INDEX_OFF: "the case turned the index off; the server built none",
@@ -135,10 +137,15 @@ LIST_INDEX_OUTCOME_DETAIL = {
         "requested, but the fixture is Java-era sorted parts, over which the server builds "
         "no index (its list_index line reads state=unsupported); every index meter is zero"
     ),
+    LIST_INDEX_IN_USE: (
+        "the build over the SeekParquet dataset succeeded: the server retains a non-empty "
+        "index or skipped through it, which a failed build (whose retained gauges are "
+        "cleared) cannot show"
+    ),
     LIST_INDEX_BUILD_RAN: (
-        "a build ran over the SeekParquet dataset; whether it completed (state=built) or "
-        "failed and the server serves without it (state=failed) is on the server's "
-        "list_index line in the job's Cloud Logging, not in these meters"
+        "a build ran over the SeekParquet dataset and retained nothing the meters show; "
+        "whether it completed empty (state=built) or failed and the server serves without "
+        "it (state=failed) is on the server's list_index line in the job's Cloud Logging"
     ),
 }
 LIST_INDEX_NO_OUTCOME = "the index meters are missing or contradict the case; see reasons"
@@ -927,8 +934,12 @@ def list_index_summary(config: ReplayConfig, evidence: object) -> dict[str, obje
                 )
     outcome: str | None = None
     if not reasons:
+        # A failed build clears its retained gauges (seekparquet go v0.5.0
+        # ``BuildListIndex`` zeroes groups indexed, entries and bytes on error),
+        # so a positive one, or a skip taken through the index, proves it built.
+        retained = any(build.get(field) for field in ("groups_indexed", "entries", "bytes"))
         outcome = (
-            LIST_INDEX_BUILD_RAN
+            (LIST_INDEX_IN_USE if retained or (skips or 0) > 0 else LIST_INDEX_BUILD_RAN)
             if expects_build
             else LIST_INDEX_UNSUPPORTED
             if config.list_index_requested
