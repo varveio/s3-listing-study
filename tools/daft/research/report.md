@@ -308,12 +308,14 @@ Errors: a `NotFound` from any listing is logged as a warning and dropped rather
 than failing the scan [SRC src/daft-local-execution/src/sources/glob_scan.rs:105-107 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-local-execution/src/sources/glob_scan.rs#L105-L107);
 every other error ends it [SRC src/daft-local-execution/src/sources/glob_scan.rs:108 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-local-execution/src/sources/glob_scan.rs#L108).
 A modeled `NoSuchBucket` list error is converted to `NotFound`
-[SRC src/daft-io/src/s3_like.rs:361-366 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L361-L366). So if the first listing of a missing
-or misspelt bucket comes back as a modeled `NoSuchBucket`, the scan would by
-source log warnings and return zero rows rather than fail; any other response
-(an access error, a header-less redirect, an endpoint that answers
-differently) takes the other-error path and ends the scan. This needs a
-qualification fixture. In a bucket that changes during the listing, a vanished
+[SRC src/daft-io/src/s3_like.rs:361-366 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L361-L366). So for the proposed single `s3://bucket/**` pattern,
+if the first listing of a missing or misspelt bucket comes back as a modeled
+`NoSuchBucket`, the scan would by source log warnings and return zero rows
+rather than fail. Other errors that reach the scan propagate and end it;
+a successful listing (a misspelling can name a bucket that exists) and a
+usable 301 follow their normal paths
+[SRC src/daft-io/src/s3_like.rs:1007-1068 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L1007-L1068). This needs a qualification
+fixture. In a bucket that changes during the listing, a vanished
 directory would likewise be a logged gap rather than an error.
 
 ## Knobs

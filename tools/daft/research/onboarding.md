@@ -114,7 +114,7 @@ Paths are on today's `main`; none exists for Daft yet.
 | `benchmark/src/benchmark/build_image.py` | `TOOL_STAGES["daft"] = "daft_install"`; `SUPPORT_INPUTS["daft"] = ("tools/daft/build/requirements.txt", "tools/daft/build/daft_list.py")`, so the bytes the image executes reach the toolbox recipe identity. |
 | `benchmark/src/benchmark/contract.py` | Add `daft` to `TOOLBOX_TOOLS`. The image's own metadata check refuses a roster that disagrees with the adapters present. |
 | `benchmark/plans/tools.yaml` | `default_modes: daft: glob-jsonl`. Whether existing campaigns keep their populations is an **owner decision** with three options. A shared `exclude` entry keeps them unchanged but also blocks the ordinary qualification plan, because `Plan.load` merges shared exclusions into every plan and refuses a plan that both runs and excludes a tool (`benchmark/src/benchmark/plan.py`, `load` and `_reject_overlap`); today only s4cmd has an exception, in `benchmark/src/benchmark/campaign.py`. The alternatives are explicit exclusions in each existing campaign plan instead of a shared one, or a reviewed, narrowly scoped qualification exception like s4cmd's. |
-| `benchmark/tests/test_command_adapters.py` (`TOOLS`, `EXPECTED`, `EXPECTED_MODES`), `benchmark/tests/test_adapters.py` (`PORTED`, `UNEXERCISED`) | Add `daft` and its expected argv; cover empty/signed/unsigned/endpoint argv, refused prefixes, and every normalizer refusal. Register `glob-jsonl` in `UNEXERCISED`, since no committed payload reaches it; add `FIXTURES[("daft", "glob-jsonl")]` (every declared mode needs one, `test_every_declared_mode_has_a_fixture`) and `FIXED_PREFIXES["daft"]` (the argv prefix the compile test expects). |
+| `benchmark/tests/test_command_adapters.py` (`TOOLS`, `EXPECTED`, `EXPECTED_MODES`), `benchmark/tests/test_adapters.py` (`PORTED`, `UNEXERCISED`) | Add `daft` and its expected argv; cover empty/signed/unsigned/endpoint argv, refused prefixes, and every normalizer refusal. Register `glob-jsonl` in `UNEXERCISED`, since no committed payload reaches it; add `FIXTURES[("daft", "glob-jsonl")]` (every declared non-dataset mode needs one, `test_every_declared_mode_has_a_fixture`) and `FIXED_PREFIXES["daft"]` (the argv prefix the compile test expects). |
 | `benchmark/tests/adapters/equivalence.py` | `EXPECTED_PAYLOADS["daft"] = 0`; `corpus_shortfall` refuses a tool with no pinned count, so adding `daft` to `PORTED` without it fails `test_the_committed_payload_corpus_is_the_pinned_one`. |
 | `benchmark/tests/test_build_image.py`, `test_build_selection.py`, `test_plan.py` | Keep the exact-roster, recipe-slice and default-mode checks true; never loosen one to pass. |
 | `tools/README.md` | Move the row from Research candidates into "Prefix discovery" when the capsule lands. |
@@ -174,7 +174,7 @@ Only after a separate authorization, through the ordinary
    The replay server serves `ListObjectsV2` only, so an unexpected HEAD fails
    visibly there. Include a missing-bucket case: by source, if the first
    listing returns a modeled `NoSuchBucket`, Daft yields zero rows and warnings
-   rather than an error, while other responses end the scan with an error.
+   rather than an error, while other errors reaching the scan end it with an error.
 4. Instrument interaction, to state before any replay comparison: replay prices
    every `delimiter=/` request at the structure deadline
    ([instrument](../../../docs/instrument.md#known-skews)), and Daft's walk sends
