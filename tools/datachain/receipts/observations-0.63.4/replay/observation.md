@@ -38,9 +38,9 @@ and for each run scrapes the server's `/metrics` before and after
 0.2 s for the subject's Python processes, then normalises and counts the
 product with the harness's own calls. [`summary.json`](summary.json) is the
 record: per run the argv, image ID, capsule environment, exit code, row counts,
-server count deltas, process samples, and the byte size and SHA-256 of the
-product, the normalised output, stderr and (for the snapshot runs, the empty
-file the count was handed) stdout; per fixture the server's start-up lines
+server count deltas, process samples, the byte size and SHA-256 of the
+product (`sink_bytes`, `sink_sha256`) and of stderr, and the normalised
+output's SHA-256 and row count; per fixture the server's start-up lines
 (`server_start_lines`). Raw outputs are not committed; they are identified by
 the digests in the record.
 

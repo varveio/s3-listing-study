@@ -267,7 +267,7 @@
     },
     {
       "id": "default-versions-probe",
-      "statement": "With the default versions=True, unless the bucket name ends --x-s3 or the endpoint is Cloudflare R2, a listing first sends GetBucketVersioning; only AccessDenied or NotImplemented answers fall back (through one ListObjectVersions with MaxKeys=1), and any other error raises. On the Go replay server the GetBucketVersioning request was answered 400 InvalidArgument and the listing raised after that one request.",
+      "statement": "With the default versions=True, unless the bucket name ends --x-s3 or the endpoint is Cloudflare R2, a listing first sends GetBucketVersioning; only AccessDenied or NotImplemented answers fall back (through one ListObjectVersions with MaxKeys=1), and any other error raises. On the Go replay server the GetBucketVersioning request was answered with a 4xx InvalidArgument error and the listing raised after that one request.",
       "scope": "compatibility",
       "status": "supported",
       "disposition": "retained",
@@ -835,7 +835,7 @@
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the 0.63.4 tag; on the emulator each snapshot held one such dataset with one complete version whose table held exactly the rows the normaliser read back.",
+      "qualification": "Source reading at the 0.63.4 tag; on the emulator each snapshot that normalised held one such dataset with one complete version whose table held exactly the rows the normaliser read back.",
       "evidence": [
         {
           "kind": "source",

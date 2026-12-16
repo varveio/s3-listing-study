@@ -74,7 +74,7 @@ local runs, not run records.
   Observed on the Go replay server: every
   request the server counted under the adapter's invocation was a listing
   request answered 2xx, and the default's
-  `GetBucketVersioning` was answered 400 and ended the listing.
+  `GetBucketVersioning` was answered with a 4xx error and ended the listing.
   [`Which list API`](docs/mechanism.md#which-list-api) ·
   `versions-false-listobjectsv2`, `default-versions-probe`,
   `replay-requests-by-shape`

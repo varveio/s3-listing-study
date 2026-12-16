@@ -38,8 +38,8 @@ the worker make. The script also asked the adapter to compile the prefixes
 [`summary.json`](summary.json) is the record: per run the mode, prefix, argv,
 exit code, every request target the proxy saw, the `prefix` values those
 requests carried, the normalised keys, count and normalised-output SHA-256,
-and under `outputs` the byte size and SHA-256 of the product, the normalised
-output, stderr and (snapshot mode) the empty stdout; `subject_command` is the
+and under `outputs` the byte size and SHA-256 of the normalised output,
+stderr and stdout (the product in stream mode, empty in snapshot mode); `subject_command` is the
 container command the script builds, and `compile_refusals` the three compile
 results. Each snapshot run's `catalog` holds the catalog file's SHA-256; for
 `-a/`, `--help/` and `x{a}]/` it also holds the catalog's size and what was

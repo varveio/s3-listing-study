@@ -51,7 +51,7 @@ continues only if that succeeds or fails as `AccessDenied` or
 `NotImplemented`; any other error ends the listing. A bucket whose name ends
 `--x-s3` and an R2 endpoint skip the probe (claim `default-versions-probe`).
 The Go replay server, the one endpoint where this was tried, answers that
-request 400 `InvalidArgument`, and in a local observation the listing raised
+request with a 4xx `InvalidArgument` error, and in a local observation the listing raised
 after that one request.
 
 Each request carries `MaxKeys` 1,000 (1 for probes and child warm-ups) and a

@@ -268,7 +268,7 @@ counts:
   (claim `child-start-condition`);
 - every run's normalised keys equal its fixture's keys;
 - with DataChain's default `versions=True` (not an adapter mode), its first
-  request, `GetBucketVersioning`, was answered 400 `InvalidArgument` and the
+  request, `GetBucketVersioning`, was answered with a 4xx `InvalidArgument` error and the
   listing raised (claim `default-versions-probe`).
 
 DataChain can therefore list against the replay instrument in both modes under
