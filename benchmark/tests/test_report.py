@@ -4,7 +4,9 @@ import gzip
 import json
 import sqlite3
 from pathlib import Path
-from typing import TypedDict
+from typing import Any, TypedDict
+
+import pytest
 
 import benchmark.campaign as campaign
 import benchmark.ledger as ledger
@@ -512,6 +514,39 @@ def test_a_failed_canary_subject_keeps_the_report_incomplete(tmp_path: Path) -> 
         0,
     )
     assert report.report_exit_code(rows, blocked=[]) == 1
+
+
+@pytest.mark.parametrize(
+    ("purpose", "overrides"),
+    [
+        # measure.py never writes either with worker exit 0; a marker that does is
+        # bound (its shape is valid) but is not a clean worker record.
+        pytest.param("measurement", {"row_count_error": "x"}, id="count-beside-count-error"),
+        pytest.param("preparation", {"row_count": None, "product_error": "x"}, id="product-error"),
+    ],
+)
+def test_success_is_the_shared_clean_worker_record(
+    tmp_path: Path, purpose: str, overrides: dict[str, Any]
+) -> None:
+    """Worker exit 0 is not the whole of acceptance: `subject_succeeded` and the
+    report's exit read `verify.check_worker_record`, as verify and local-close do."""
+    con = fixture_ledger(tmp_path)
+    attempt = record(con, tmp_path, tool="alpha", digest="aaaa", purpose=purpose)
+    write_evidence(attempt, **overrides)
+
+    (row,) = rows_of(con, adapter_root(tmp_path, "alpha"))
+
+    assert (row["evidence_state"], row["exit"], row["worker_exit"]) == ("RESULT_BOUND", 0, 0)
+    assert row["worker_refusal"] is not None
+    assert not report.subject_succeeded(row)
+    assert report.report_exit_code([row], blocked=[]) == 1
+    clean = record(con, tmp_path, tool="alpha", digest="bbbb", purpose=purpose)
+    uncounted: dict[str, Any] = {"row_count": None} if purpose == "preparation" else {}
+    write_evidence(clean, **uncounted)
+    rows = rows_of(con, adapter_root(tmp_path, "alpha"))
+    clean_row = next(r for r in rows if r["attempt_id"] == clean.attempt_id)
+    assert clean_row["worker_refusal"] is None
+    assert report.report_exit_code([clean_row], blocked=[]) == 0
 
 
 def test_a_blocked_slot_keeps_the_report_from_being_final(tmp_path: Path) -> None:
