@@ -77,6 +77,7 @@ tools:
 
 exclude:
   - {tool: aws-cli, reason: "ran in the rung's own plan"}
+  - {tool: datachain, reason: "screened on this rung by its own addendum, go-screen-addendum-datachain"}
   - {tool: minio-mc, reason: "ran in the rung's own plan"}
   - {tool: ps3, reason: "ran in the rung's own plan"}
   - {tool: rclone, reason: "ran in the rung's own plan"}

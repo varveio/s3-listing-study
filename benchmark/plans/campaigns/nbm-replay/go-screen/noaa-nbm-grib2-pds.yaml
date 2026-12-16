@@ -80,6 +80,7 @@ tools:
 
 exclude:
   - {tool: aws-cli, reason: "serial chain; rule 3 retires it after the FourCast rung"}
+  - {tool: datachain, reason: "this diagnostic revisits s7cmd only"}
   - {tool: minio-mc, reason: "serial chain; rule 3 retires it after the FourCast rung"}
   - {tool: s3kor, reason: "serial chain; rule 3 retires it after the FourCast rung"}
   - {tool: s5cmd, reason: "recursive-with-dirs is a serial chain retired by rule 3; fanout-fixture-with-dirs is assisted and fills no selection place"}

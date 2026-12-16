@@ -1,7 +1,9 @@
 # Addendum to the first rung of the 2026-12 functional screen: DataChain 0.63.4
 # on the same 4,081,170-row FourCast fixture, Go replay server, deadlines,
 # timeout, Spot and single attempt as ../go-screen/ (whose README.md audits the
-# fixture). NOT YET RUN.
+# fixture). NOT YET RUN. DataChain was registered after that rung ran, so it
+# enters the rung here, as the methodology's 2026-12-16 addenda change
+# provides; ../go-screen/ keeps its cells and their case ids.
 #
 # Every row is an uncalibrated functional screen under the methodology's
 # 2026-12-16 screening change (docs/methodology.md, Stage 1): it decides
