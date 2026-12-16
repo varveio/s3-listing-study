@@ -91,12 +91,18 @@ Upstream documents the flat-bucket limitation itself [DOC s3ls-rs README §High 
 Two depth concepts are easy to conflate: `--max-parallel-listing-max-depth` (internal fan-out
 depth, above) and the user-facing `--max-depth` (a content limit that emits a synthesized common
 prefix at the boundary instead of descending) (claim `two-depth-concepts`). How `--max-depth 1` lists
-depends on dispatch. With concurrency above 1 the parallel path paginates the target prefix with
-delimiter `/` and emits that level's common prefixes as boundary entries instead of spawning
-children, one call per page of the level [SRC src/storage/s3/mod.rs:728-748 @ b745ccf]. With
-concurrency 1 dispatch is sequential with no delimiter: every object beneath the prefix is paged,
-and each one deeper than the limit is replaced by a synthesized boundary prefix, emitted once
-[SRC src/storage/s3/mod.rs:361-394,467-476 @ b745ccf]. In the one recorded v1.5.0 run (concurrency
+depends on dispatch, which is parallel only when concurrency is above 1 and the bucket is not an
+Express One Zone `--x-s3` bucket (the adapter passes no opt-in)
+[SRC src/storage/s3/mod.rs:302-304,447-450 @ b745ccf]. On parallel dispatch the root task paginates
+the target prefix with delimiter `/` and emits that level's common prefixes as boundary entries
+instead of spawning children, one call per page of the level
+[SRC src/storage/s3/mod.rs:728-748 @ b745ccf]. On sequential dispatch there is no delimiter: every
+object beneath the prefix is paged, and each one deeper than the limit is replaced by a synthesized
+boundary prefix, emitted once [SRC src/storage/s3/mod.rs:361-394,467-476 @ b745ccf]. A deeper limit
+on parallel dispatch can meet either branch: a boundary within the discovery levels is emitted
+from a level's common prefixes, while one below `--max-parallel-listing-max-depth` is reached
+inside a sequential leaf scan and synthesized there (fan-out depth 2 with `--max-depth 5`, for
+instance, switches to the leaf scan at depth 3) [SRC src/storage/s3/mod.rs:612-634 @ b745ccf]. In the one recorded v1.5.0 run (concurrency
 16) at the `noaa-normals-pds` root it logged
 `api_calls=1` and printed `PRE` rows (claim `max-depth-one-emits-pre-one-call`)
 [RUN ../receipts/smoke/max-depth/root].
@@ -209,7 +215,8 @@ sequential floor (148,917 keys / 1,000), the delimiter levels' pages adding to t
 9,839-key leaf prefix, 19 for a 15,625-key branch, 1 for shallow and `--max-depth 1` root listings
 (claim `page-fetch-counts-track-prefix-shape`) [RUN ../receipts/smoke/recursive-tsv/full]. At
 v1.11.0 the 2,549-key `normals-hourly/` prefix logged 17 in each of the seven unrestricted
-recursive listing modes, as it did at v1.5.0, while `max-depth` (which also passes `-r`) and
+recursive listing modes — the six of them with a v1.5.0 smoke receipt logged 17 at v1.5.0 too
+(there is no `recursive-one-nosort` receipt) — while `max-depth` (which also passes `-r`) and
 `shallow-tsv` each logged 1 [OBS ../receipts/observations-v1.11.0/adapter-modes/observation.md].
 
 ## all-versions output contract

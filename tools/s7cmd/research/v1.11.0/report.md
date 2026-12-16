@@ -221,10 +221,11 @@ Reading it in order:
   check, so a Ctrl+C run exits 130 even though the engine returned `Ok(())`.
 - A child's `Err` is not acted on at once. The parent first finishes spawning all its children,
   then awaits them with `join_next`; when it receives the error it cancels the token and returns
-  it. Returning drops its `JoinSet`, which aborts the siblings still in it at their next await
-  point, without their running another token check; tasks elsewhere in the tree stop
+  it. Cancellation comes first, so siblings running concurrently may observe the token and stop
+  on their own; returning then drops the `JoinSet`, which requests abortion of the siblings still
+  in it, and those need not execute another token check. Tasks elsewhere in the tree stop
   cooperatively at their next token check. Ancestors see the error through their own
-  `join_next` in turn.
+  `join_next` in turn [SRC src/storage/s3/mod.rs:778-790 @ b745ccf].
 
 **Dispatch** [SRC src/storage/s3/mod.rs:447-466 @ b745ccf]:
 
@@ -505,9 +506,10 @@ SDK; the engine itself does not retry a failed page, and one failed page fails t
 
 Since s3ls-rs 1.4.3 (s7cmd 1.11.0) a SIGINT during an object listing cancels the token, and each
 page fetch races its request against the token in a `biased` select that polls the request first
-[SRC src/storage/s3/mod.rs:319-355 @ b745ccf]. A request still pending when the token fires is
-dropped, which ends its SDK retries. A result already ready when the select is polled wins
-instead, but `send_listed_entries` checks the token before every entry it sends, so that page can
+[SRC src/storage/s3/mod.rs:319-355 @ b745ccf]. A fetch is abandoned only if cancellation wins
+the select while its request is still pending; then the request future is dropped, which ends its
+SDK retries. A request that becomes ready before the next poll — even after the token has fired —
+wins the biased race instead, but `send_listed_entries` checks the token before every entry it sends, so that page can
 contribute some, all or none of its entries before its loop stops
 [SRC src/storage/s3/mod.rs:361-370,520-526,667-670 @ b745ccf]. Downstream, the stages
 differ by phase [SRC src/aggregate.rs:76-131 @ b745ccf]: a sorted run cancelled while collecting
@@ -716,9 +718,16 @@ adapter had carried since before the retarget, fixed here:
   [SRC src/display/mod.rs:78-99 @ b745ccf], so a text-mode key holding that sequence is ambiguous
   with the literal characters. The text modes now refuse such a key, as the swath adapter refuses
   its own escapes; `recursive-json` carries it losslessly.
+- Counting and normalizing had disagreed on some rows. The text modes now share one parser that
+  applies the framing checks, a whole-row UTF-8 check and every emit-boundary field check; the
+  JSON count applies those field checks in SQL, honouring the contract's `-` sentinel as the emit
+  boundary does; and normalization spools its output so a refusal leaves none. A property test
+  feeds every mode a pool of valid rows and refusal classes, alone and beside an accepted row, and
+  asserts that both paths accept and refuse identically.
 
-The docstrings were also corrected: what the concurrency ceiling bounds, `--max-depth 1` as one
-pagination rather than one call, the `chrono` reference for the timestamp spelling, and the
+The docstrings were also corrected: what the concurrency ceiling bounds, `--max-depth 1` by its
+actual dispatch path (parallel, or sequential at concurrency 1 or on an Express One Zone bucket)
+rather than as one call, the `chrono` reference for the timestamp spelling, and the
 connect-timeout comment, which had reported failures no committed record holds.
 
 Every declared listing mode was then run on the capsule image against

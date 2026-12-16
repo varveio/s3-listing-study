@@ -705,6 +705,14 @@
           "commit": "b745ccf",
           "path": "src/config/args/mod.rs",
           "lines": "23-29,518-577"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v1.11.0/adapter-modes/observation.md"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v1.11.0/adapter-modes/payload.framing-check.hashes"
         }
       ]
     },
@@ -1218,7 +1226,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "On the parallel path the boundary entries are the common prefixes of the last level paginated; on the sequential path (concurrency 1) they are synthesized from the deeper objects as those are paged without a delimiter. The two are easy to conflate but govern fan-out versus output depth respectively. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
+      "qualification": "Where the boundary falls decides how it is produced. On parallel dispatch, a boundary within the discovery levels is emitted from the common prefixes of the last level paginated, while a boundary below the fan-out depth is reached inside a sequential leaf scan and synthesized from the deeper objects as they are paged (fan-out depth 2 with --max-depth 5 switches to the leaf scan at depth 3). On sequential dispatch (concurrency 1, or an Express One Zone bucket without the opt-in) every boundary is synthesized that way. The two are easy to conflate but govern fan-out versus output depth respectively. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
       "legacy_origins": [
         "B7"
       ],
@@ -1246,6 +1254,14 @@
           "commit": "b745ccf",
           "path": "src/storage/s3/mod.rs",
           "lines": "447-478"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "520-526,612-634"
         }
       ]
     },
@@ -1255,7 +1271,7 @@
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "One anonymous run; the receipt records api_calls=1 and the stdout records the boundary PRE rows. The mechanism depends on dispatch. With concurrency above 1 (the recorded run used 16) the parallel path paginates the target prefix once with delimiter / and emits its common prefixes as boundary entries without spawning children, one call per page of that level. With concurrency 1 dispatch is sequential with no delimiter: every object beneath the prefix is paged, and each deeper object is replaced by a synthesized boundary prefix emitted once. The v1.11.0 adapter round-trip observation's max-depth mode on normals-hourly/ also logged api_calls=1 (receipts/observations-v1.11.0/adapter-modes/observation.md).",
+      "qualification": "One anonymous run; the receipt records api_calls=1 and the stdout records the boundary PRE rows. The mechanism depends on dispatch, which is parallel only when concurrency is above 1 and the bucket is not an Express One Zone --x-s3 bucket (the adapter passes no opt-in); the recorded run used concurrency 16 on a general-purpose bucket. On parallel dispatch the root task paginates the target prefix once with delimiter / and emits its common prefixes as boundary entries without spawning children, one call per page of that level. On sequential dispatch (concurrency 1, or an Express One Zone bucket) there is no delimiter: every object beneath the prefix is paged, and each deeper object is replaced by a synthesized boundary prefix emitted once. The v1.11.0 adapter round-trip observation's max-depth mode on normals-hourly/ also logged api_calls=1 (receipts/observations-v1.11.0/adapter-modes/observation.md).",
       "legacy_origins": [
         "B7"
       ],
@@ -1277,6 +1293,14 @@
           "commit": "b745ccf",
           "path": "src/storage/s3/mod.rs",
           "lines": "361-394,447-475,728-748"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "302-304"
         }
       ]
     },

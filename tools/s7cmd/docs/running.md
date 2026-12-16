@@ -65,8 +65,11 @@ but not the leaf scans themselves. In neither case is it the achieved width. A p
 `concurrency` is what was asked for, not what was achieved.
 
 The adapter refuses `concurrency` and `parallel_depth` outside 1–65,535 in every mode, including
-the two sequential modes that do not render them, and `aws_max_attempts` outside 1–4,294,967,295;
-these are the `u16` and `u32` ranges s3ls-rs parses.
+the two sequential modes that do not render them; s3ls-rs parses both as `u16` with a minimum of 1
+[SRC src/config/args/mod.rs:518-524 @ b745ccf]. It refuses `aws_max_attempts` outside
+1–4,294,967,295. The upper bound is the `u32` range s3ls-rs parses; the minimum of 1 is the
+adapter's own restriction, since upstream declares an unrestricted `u32` that admits 0
+[SRC src/config/args/mod.rs:545-547 @ b745ccf].
 
 `all-versions` and `bucket-list` are refused against the replay endpoint, which serves only
 `ListObjectsV2`. [`../adapter/normalize.py`](../adapter/normalize.py) turns each listing mode's
@@ -127,7 +130,7 @@ only keys with at least three more `/` levels below the selected prefix reach it
   slashes, so a root walk can reach depth-3 leaves; it records 204 logical page fetches and
   count/uniqueness checks, not simultaneous request width, so it cannot qualify the change either.
 - **The prefix-scoped v1.5.0 smoke runs** start below the root and leave at most two relative
-  levels; the shallow runs do not recurse. The `--max-depth 1` root run (concurrency 16, so
+  levels; the shallow runs do not recurse. The `--max-depth 1` root run (concurrency 16 on a general-purpose bucket, so
   parallel dispatch) starts at depth 0, paginates the root, and then takes the boundary branch —
   `depth + 1 >= max_depth` — which emits the root's common prefixes and returns without spawning
   a child [SRC src/storage/s3/mod.rs:679-699 @ bf42067] [SRC src/storage/s3/mod.rs:728-748 @ b745ccf].

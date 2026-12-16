@@ -379,10 +379,11 @@ without one. Leaves sit at the configured `--max-parallel-listing-max-depth`
 plus one — depth 3 with the default of 2, depth 2 in the 11 of the 24
 published rows that set it to 1. The configured `--max-parallel-listings` in
 those records is therefore not proof that the `ListObjectsV2` requests in
-flight stayed at or below it. More leaves than the width is a sufficient
-condition for leaf scans alone to exceed it; but because discovery requests
-hold permits while leaf scans run beside them, the total can exceed the width
-with fewer leaves than that too.
+flight stayed at or below it. More leaves than the width makes it possible
+for leaf scans alone to exceed it, if enough of them overlap in time; it does
+not establish that they did. And because discovery requests hold permits
+while leaf scans run beside them, the total can exceed the width with fewer
+leaves than that too.
 
 s3ls-rs fixed this in 1.1.0: from then on, including the
 [1.4.3 engine](https://github.com/nidor1998/s3ls-rs/blob/b745ccff06bd66b5562c3cd77cb51a999389baca/src/storage/s3/mod.rs#L620-L634)
