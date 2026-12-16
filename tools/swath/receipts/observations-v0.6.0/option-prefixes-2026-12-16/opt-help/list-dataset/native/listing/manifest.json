@@ -10,13 +10,13 @@
       "bytes": 2432,
       "min_key_base64": "LS1oZWxwL2E=",
       "max_key_base64": "LS1oZWxwL2E=",
-      "sha256": "84389264eafefb9d1c272f91b34f37db9f4735f8b82c5eef89bd9c528ea21ac6"
+      "sha256": "090016e28e947506fd45d4981ee23fcfef56c5ee4b68cc4ab9d994ded273fc4b"
     }
   ],
   "extensions": {
     "swath": {
       "version": 1,
-      "published_at": "2026-12-16T14:06:45.940673Z",
+      "published_at": "2026-12-16T14:45:47.499744Z",
       "source": {
         "kind": "s3",
         "uri": "s3://swath-option-fixture/--help",
@@ -32,8 +32,8 @@
         "unreadable": 0,
         "exclusions": [],
         "filters": [],
-        "listing_started_at": "2026-12-16T14:06:45.921497Z",
-        "listing_finished_at": "2026-12-16T14:06:45.932599Z",
+        "listing_started_at": "2026-12-16T14:45:47.479954Z",
+        "listing_finished_at": "2026-12-16T14:45:47.491449Z",
         "unread_recorded": true
       },
       "collected": {

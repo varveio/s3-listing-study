@@ -13,11 +13,11 @@ Date (UTC): 2026-12-16.
 
 | | |
 | --- | --- |
-| Subject image | `s3study-swath-v0.6.0-install:local`, image ID `sha256:67df2e4d5d434482b0cc1c1fababb3f0e2b592f4920fef5cecd5b6ab3d041520` — see [`../build/observation.md`](../build/observation.md) |
-| Endpoint | LocalStack `localstack/localstack@sha256:8c9756bddc44625cd6e890f5e4bcc29b045eebe108b268482b848f4f832ec153` (4.8.1), S3 service only, `http://127.0.0.1:4566` |
+| Subject image | `s3study-swath-v0.6.0-install:local`, image ID `sha256:3052164804dfbf1b8281bad3efaa8ab37e5a4f8b14d0047fb5c8caa5ad5d1a17` — see [`../build/observation.md`](../build/observation.md) |
+| Endpoint | LocalStack 4.8.1, image `localstack/localstack:4.8.1` (image ID `sha256:8c9756bddc44625cd6e890f5e4bcc29b045eebe108b268482b848f4f832ec153`), S3 service only, `http://127.0.0.1:4566`, started fresh with `docker run -d --rm --name swath-obs-localstack -p 127.0.0.1:4566:4566 -e SERVICES=s3 localstack/localstack:4.8.1` |
 | Bucket | `swath-adapter-fixture`, 318 objects, populated by [`populate.py`](populate.py) (boto3 1.40.76); its sorted key list is [`keys.jsonl`](keys.jsonl) |
 | Host | linux x86_64, 4 vCPUs, 8,317,927,424 bytes of physical memory as Swath read it |
-| Allocation seen by the subject | no container memory limit (`memory.max` = `max`), `nproc` 4, sink on ext4 with about 83 GB free — per mode in `summary.json` `allocation` |
+| Allocation seen by the subject | no container memory limit (`memory.max` = `max`), `nproc` 4, sink on ext4 with about 75 GB free — per mode in `summary.json` `allocation` |
 | Harness side | this repository's `benchmark` package, Python 3.13 under `uv` |
 
 The bucket holds 300 plain keys under `data/` and eighteen others: a space,
@@ -28,8 +28,9 @@ is `-`, an eight-deep path, GLACIER and STANDARD_IA objects, one two-part
 multipart upload (ETag with a `-2` suffix), and the key the non-UTF-8 probe
 below left behind.
 
-Two keys the S3 API cannot name were attempted with raw unsigned PUTs
-([`key-probes.json`](key-probes.json)): a path carrying the byte 0xFF
+Two keys the S3 API cannot name were attempted with raw unsigned PUTs by
+`populate.py`, which wrote what the endpoint did with them to
+`KEYS.jsonl.probes.json`, kept here as [`key-probes.json`](key-probes.json): a path carrying the byte 0xFF
 (`probe-%FF-key`) was accepted (200) but stored as `probe-�-key`, valid
 UTF-8 with U+FFFD in place of the byte; a 1,100-byte key was refused (400) and
 not stored. So this endpoint cannot hold a key that is not UTF-8 or one over
@@ -37,19 +38,23 @@ not stored. So this endpoint cannot hold a key that is not UTF-8 or one over
 
 ## What ran
 
-From the repository root, inside its uv environment (`populate.py` with
-boto3 1.40.76; `observe.py` resolves the adapter as `tools/swath/adapter` from
-the working directory):
+From the repository root (`observe.py` resolves the adapter as
+`tools/swath/adapter` from the working directory):
 
 ```sh
-python tools/swath/receipts/observations-v0.6.0/adapter-modes/populate.py \
+uv run --with boto3==1.40.76 python \
+  tools/swath/receipts/observations-v0.6.0/adapter-modes/populate.py \
   http://127.0.0.1:4566 swath-adapter-fixture KEYS.jsonl
-python tools/swath/receipts/observations-v0.6.0/adapter-modes/observe.py \
+uv run python tools/swath/receipts/observations-v0.6.0/adapter-modes/observe.py \
   s3study-swath-v0.6.0-install:local http://127.0.0.1:4566 swath-adapter-fixture \
   KEYS.jsonl OUT
 ```
 
-The committed [`keys.jsonl`](keys.jsonl) is the KEYS file that run wrote.
+The committed [`keys.jsonl`](keys.jsonl) is the KEYS file that run wrote, and
+`OUT` is this directory's captures. `observe.py` also left one normalized
+output per mode; the three were byte-identical and one is kept as
+[`normalized.txt`](normalized.txt). It also left an empty `stdout.log` the
+dataset mode's count was handed, which is not kept.
 
 [`observe.py`](observe.py), per mode: compiles argv and environment with
 `benchmark.adapters.compile_command` (sink `/sink`, region `us-east-1`,
@@ -80,7 +85,7 @@ memory Swath found, no cgroup limit being set) and `part_size_bytes` 67108864.
 - In all three modes the normalized keys equal `keys.jsonl` exactly, in order,
   and the three normalized streams are byte-identical
   ([`normalized.txt`](normalized.txt), SHA-256
-  `36aa5bf925b7c4a55a30f83c73829e279eb9d099a34ee77a3267bc5ba6fab9ee`). Cross-mode
+  `ffefc1157ce0bdbfaf01fa5b59568a27028fd6af066c0083dc4404eff768aa94`). Cross-mode
   agreement is not completeness: every arm reads the same engine.
 - Every row carries size, ETag, mtime and storage class.
 - The native products are kept under `<mode>/native/` as the sink held them,

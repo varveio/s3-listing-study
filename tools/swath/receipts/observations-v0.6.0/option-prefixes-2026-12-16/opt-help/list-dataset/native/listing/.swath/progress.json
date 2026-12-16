@@ -1,7 +1,7 @@
 {
   "progress_version": 1,
-  "attempt_id": "7e4364fb314b82246b0e68b4aac33401",
-  "run_id": "d570a10b5d6c4d0d15a8b895faf55562",
+  "attempt_id": "471e7ab9b472ee7f0842e744fc87fbaa",
+  "run_id": "be9b974688f060ccc211613efdf129cd",
   "state": "done",
   "rows_fetched": 1,
   "rows_emitted": 1,
@@ -21,10 +21,10 @@
   "retries": 0,
   "inflight": 0,
   "limit": 64,
-  "mutex_wait_ns": 211,
-  "max_mutex_hold_ns": 12529,
-  "started_at": "2026-12-16T14:06:45.921497Z",
-  "as_of": "2026-12-16T14:06:45.950944Z",
+  "mutex_wait_ns": 265,
+  "max_mutex_hold_ns": 14513,
+  "started_at": "2026-12-16T14:45:47.479954Z",
+  "as_of": "2026-12-16T14:45:47.509890Z",
   "duration_ms": 29,
   "order": {
     "nodes": 0,
@@ -43,7 +43,7 @@
     "peak_admission_waiters": 0,
     "idle_workers": 0,
     "peak_idle_workers": 64,
-    "spill_max_bytes": 39283286016,
+    "spill_max_bytes": 37225920512,
     "spill_reserve_bytes": 1073741824
   },
   "part_age_ms": 10

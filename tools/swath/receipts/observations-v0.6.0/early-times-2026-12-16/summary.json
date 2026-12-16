@@ -1,6 +1,6 @@
 {
   "image": "s3study-swath-v0.6.0-install:local",
-  "image_id": "sha256:67df2e4d5d434482b0cc1c1fababb3f0e2b592f4920fef5cecd5b6ab3d041520",
+  "image_id": "sha256:3052164804dfbf1b8281bad3efaa8ab37e5a4f8b14d0047fb5c8caa5ad5d1a17",
   "endpoint": "http://127.0.0.1:4599",
   "bucket": "early-bucket",
   "t/list-tsv": {
@@ -51,7 +51,7 @@
     "report_invocation_source": "s3://early-bucket/t/",
     "sink_files": {
       "listing.tsv": "f316751033008f22d9cbbb30a6a4d1f3f04c65e7a95776aa493ad22087b6b831",
-      "swath-report.json": "cd905908d4609b0395e73376ca9e758dc0766ee45c4707a121d4f54118d91809"
+      "swath-report.json": "4140c082f9fef99e170abf12e55be941dc6861411678c062433012794c99d988"
     }
   },
   "t/list-tsv-zst": {
@@ -100,7 +100,7 @@
     "report_invocation_source": "s3://early-bucket/t/",
     "sink_files": {
       "listing.tsv.zst": "6d3a1ed8e3776c1f111c9d5971a456f392a1b43ec613220b4773bfcca47d5296",
-      "swath-report.json": "6d82c4903fa71d35bd3cf9a16e6e559b6e9201970d6aa67181232ba3f9b8f8a7"
+      "swath-report.json": "6a1bd0f8421e1bb77974ece0baabc5a330c633582c884e43471cf07d6faa99bd"
     }
   },
   "t/list-dataset": {
@@ -151,14 +151,14 @@
       "data/part-00000.parquet"
     ],
     "sink_files": {
-      "listing/.swath/journal": "d207d7d581aa2d2d19231bef1e58be622b24c61a4b7c9037195af2224735c564",
+      "listing/.swath/journal": "8f0520604328fbf6beff94c2134990ee8e82e5e3b78a88d180493d5feb1c1b65",
       "listing/.swath/lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "listing/.swath/progress.json": "0ce94ee510de6bcd18d4412c4c7dee8ad02f02ecfb29fe2415f474ea45b8b1e9",
+      "listing/.swath/progress.json": "17633ada6d25d9019e9355dd9d521a08b41b7777006dd2d0952cd38419d0dc33",
       "listing/cuts.txt": "81bb0879fcefea91cab5118a584782a502a690e7af3116f6f24446e34965ed44",
       "listing/data/part-00000.parquet": "b6c1831e04c6c151b2e8ee13d17f5c0bc3e09a568ff095f48a7cdea99e065642",
-      "listing/manifest.json": "b57d4911f6de5d20d85d68aaa2de6eccea143eb4788f252327f2d55daa112cd5",
-      "listing/run.json": "4b3348193f4a016c919e14a5d0afad6bbcfc92a739ced8477d7ce49025cc1840",
-      "swath-report.json": "4b3348193f4a016c919e14a5d0afad6bbcfc92a739ced8477d7ce49025cc1840"
+      "listing/manifest.json": "b1abaef7a7cfcc6186c8651705781b48eb4be2655a510ae6350cc19382cf4966",
+      "listing/run.json": "8c39f9d1e951750f183811ff5f04f483acb4e5315f898396f97cfd105ccec7db",
+      "swath-report.json": "8c39f9d1e951750f183811ff5f04f483acb4e5315f898396f97cfd105ccec7db"
     }
   },
   "u/list-tsv": {
@@ -205,7 +205,7 @@
     "report_invocation_source": "s3://early-bucket/u/",
     "sink_files": {
       "listing.tsv": "8f1c1418579496f2996a75ca560bf140ba3cee88d839cd157ca0992eba2b6d1f",
-      "swath-report.json": "2c9655136f6f9641812354eee273ee91a38b3e9f68e280f024a88d00b9299b73"
+      "swath-report.json": "afc571eea5e4b0097125078b9bea36e606ee5eaa5ace6e5e758fd581652a37f7"
     }
   },
   "u/list-tsv-zst": {
@@ -250,7 +250,7 @@
     "report_invocation_source": "s3://early-bucket/u/",
     "sink_files": {
       "listing.tsv.zst": "453d188e2c2f582966e4dd94ebef87f31845c63e67ceb3907ca11863afd427af",
-      "swath-report.json": "139b311eb4b3a70dc975ad82e9533d72bf506ac9b4e952110fea40c2657edc25"
+      "swath-report.json": "b85c643e6d71da18168afc2be1bdc157ca86670f7647a113b6076763abe13d00"
     }
   },
   "u/list-dataset": {
@@ -297,14 +297,14 @@
       "data/part-00000.parquet"
     ],
     "sink_files": {
-      "listing/.swath/journal": "2d50aec65dc7b2806a7acf8730eab6e5d3b93725977cdae9d6f4ed932d5a71a1",
+      "listing/.swath/journal": "e619a20fc11d5e6eb4dfb2869ceb8c7a948627e3002b777b513dfd1691e68d1f",
       "listing/.swath/lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "listing/.swath/progress.json": "97566d78e11ec5b9906c8fa241e51900132c206e78b44655f924cb1403645fe4",
+      "listing/.swath/progress.json": "376391826262ab85de4628db642cf91af9cdf85041a67ceef74d7602ee257454",
       "listing/cuts.txt": "48dec7bef630f2618a64dd390fea7346b924aabc70fa83952d72c1ddb9b3ace5",
       "listing/data/part-00000.parquet": "26c36a37eb616862577a0a7dd359821197ddf57b8343a5f8b96af9288e9af895",
-      "listing/manifest.json": "97191e79d3daf89b93d46cf2ac225a4cb32bd24f1b9bda68cb41a3c0645bf66b",
-      "listing/run.json": "8a2d91ea441bad04caa756bc2bd573d870b76c960a90e15ab1a344efe732bd8b",
-      "swath-report.json": "8a2d91ea441bad04caa756bc2bd573d870b76c960a90e15ab1a344efe732bd8b"
+      "listing/manifest.json": "1416d68ca79c5b7708ed714ab3c88ae5695590c7cacc1f9dad2004c713daa49e",
+      "listing/run.json": "c4e016fe1c4ca5c946aa79f19657e7bbe17a75b1efe25cf708281ba0cee6bf27",
+      "swath-report.json": "c4e016fe1c4ca5c946aa79f19657e7bbe17a75b1efe25cf708281ba0cee6bf27"
     }
   }
 }

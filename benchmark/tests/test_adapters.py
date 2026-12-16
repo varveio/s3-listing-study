@@ -21,6 +21,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -122,6 +123,10 @@ REPO = repo_root()
 # Real v0.6.0 output, kept as an observation by the capsule (see its
 # `observation.md`): the products every swath fixture below is read from.
 SWATH_OBSERVED = REPO / "tools/swath/receipts/observations-v0.6.0/adapter-modes"
+# The observed dataset's one part, whose size a refusal message names.
+SWATH_PART_BYTES = (
+    (SWATH_OBSERVED / "list-dataset/native/listing/data/part-00000.parquet").stat().st_size
+)
 SWATH_KEYS = [
     json.loads(line).encode("utf-8")
     for line in (SWATH_OBSERVED / "keys.jsonl").read_text().splitlines()
@@ -1516,7 +1521,7 @@ SWATH_DATASET_REFUSALS = {
     ),
     "part-size": (
         lambda n: _manifest(n, _part("bytes", 1)),
-        b"is 4448 bytes; the manifest records 1",
+        f"is {SWATH_PART_BYTES} bytes; the manifest records 1".encode(),
     ),
     "part-digest": (
         lambda n: _manifest(n, _part("sha256", "0" * 64)),
@@ -1785,7 +1790,7 @@ SWATH_TEXT_PAYLOADS: dict[str, Any] = {
     "uppercase-hex": _content(lambda p: p.replace(b"del\\x7fbyte", b"del\\x7Fbyte")),
     "dangling-backslash": _content(lambda p: p.replace(b"del\\x7fbyte\t", b"del\\\t")),
     "null-key": _content(lambda p: p.replace(b"  leading and trailing  \t", b"\\N\t", 1)),
-    "bad-timestamp": _content(lambda p: p.replace(b"T12:", b" 12:", 1)),
+    "bad-timestamp": _content(lambda p: re.sub(rb"T(\d\d):", rb" \1:", p, count=1)),
     "non-ascii-storage-class": _content(
         lambda p: p.replace(b"\tSTANDARD\t", b"\tSTAND\xc3\xa9RD\t", 1)
     ),
@@ -1817,7 +1822,7 @@ SWATH_TEXT_PAYLOADS: dict[str, Any] = {
     "report-rows-off": _text_report(lambda r: r["output"]["text"].__setitem__("rows", 317)),
     "report-bytes-off": _text_report(lambda r: r["output"]["text"].__setitem__("bytes", 1)),
     "report-format-jsonl": _text_report(_set("output.text.format", "jsonl")),
-    "hour-99": _content(lambda p: p.replace(b"T12:", b"T99:", 1)),
+    "hour-99": _content(lambda p: re.sub(rb"T\d\d:", b"T99:", p, count=1)),
     "february-30": _content(lambda p: p.replace(b"2026-12-16T", b"2026-02-30T", 1)),
     "five-fraction-digits": _content(lambda p: p.replace(b".000000Z", b".00000Z", 1)),
     "bad-escape-in-unprojected-column": _content(
@@ -1862,7 +1867,7 @@ SWATH_TEXT_REASONS: dict[str, str | dict[str, str]] = {
     "uppercase-hex": "unknown escape in Swath TSV field: b'del",
     "dangling-backslash": "dangling backslash",
     "null-key": "null key",
-    "bad-timestamp": "not a Swath UTC time: '2026-12-16 12:",
+    "bad-timestamp": "not a Swath UTC time: '2026-12-16 ",
     "non-ascii-storage-class": "storage_class is not ASCII",
     "extra-field": "fields where the header names",
     "blank-line": "blank line",

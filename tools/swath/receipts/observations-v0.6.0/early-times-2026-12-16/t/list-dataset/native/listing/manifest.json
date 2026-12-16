@@ -16,7 +16,7 @@
   "extensions": {
     "swath": {
       "version": 1,
-      "published_at": "2026-12-16T14:31:16.861429Z",
+      "published_at": "2026-12-16T14:45:54.725521Z",
       "source": {
         "kind": "s3",
         "uri": "s3://early-bucket/t/",
@@ -32,8 +32,8 @@
         "unreadable": 0,
         "exclusions": [],
         "filters": [],
-        "listing_started_at": "2026-12-16T14:31:16.840297Z",
-        "listing_finished_at": "2026-12-16T14:31:16.852325Z",
+        "listing_started_at": "2026-12-16T14:45:54.708848Z",
+        "listing_finished_at": "2026-12-16T14:45:54.717409Z",
         "unread_recorded": true
       },
       "collected": {

@@ -6,11 +6,11 @@
     "revision": "4428c7ce12e173acc46a7c6965e776a58f4f7c70"
   },
   "attempt": {
-    "id": "7e4364fb314b82246b0e68b4aac33401",
-    "started_at": "2026-12-16T14:06:45.920873Z"
+    "id": "471e7ab9b472ee7f0842e744fc87fbaa",
+    "started_at": "2026-12-16T14:45:47.479262Z"
   },
   "run": {
-    "id": "d570a10b5d6c4d0d15a8b895faf55562"
+    "id": "be9b974688f060ccc211613efdf129cd"
   },
   "invocation": {
     "argv": [
@@ -43,20 +43,20 @@
     "resumable": false
   },
   "timings": {
-    "started_at": "2026-12-16T14:06:45.921497Z",
-    "provider_finished_at": "2026-12-16T14:06:45.932244Z",
-    "listing_finished_at": "2026-12-16T14:06:45.932599Z",
-    "finished_at": "2026-12-16T14:06:45.943883Z",
+    "started_at": "2026-12-16T14:45:47.479954Z",
+    "provider_finished_at": "2026-12-16T14:45:47.491194Z",
+    "listing_finished_at": "2026-12-16T14:45:47.491449Z",
+    "finished_at": "2026-12-16T14:45:47.502783Z",
     "wall_ms": 22,
     "session_ms": 23,
     "listing_ms": 11,
     "drain_ms": 8,
     "publication_ms": 3,
-    "user_cpu_ms": 27,
+    "user_cpu_ms": 31,
     "sys_cpu_ms": 9
   },
   "process": {
-    "peak_rss_bytes": 31735808
+    "peak_rss_bytes": 32350208
   },
   "output": {
     "rows_fetched": 1,
@@ -91,21 +91,21 @@
       "bound_by": "physical",
       "physical_bytes": 8317927424
     },
-    "seed_ms": 3,
+    "seed_ms": 4,
     "resources": {
       "rusage_available": true,
-      "peak_buffered_bytes": 0,
-      "free_disk_min_bytes": 79640305664,
+      "peak_buffered_bytes": 192,
+      "free_disk_min_bytes": 75525574656,
       "peak_heap_live_bytes": 0,
       "peak_ahead_rows": 1,
-      "max_frontier_stuck_ns": 3782533,
-      "frontier_wait_ns": 0,
+      "max_frontier_stuck_ns": 4727967,
+      "frontier_wait_ns": 4724155,
       "budget_wait_ns": 0,
       "publish_wait_ns": 0,
       "peak_publish_waiters": 0,
       "admission_wait_ns": 0,
       "peak_admission_waiters": 0,
-      "idle_wait_ns": 224580315,
+      "idle_wait_ns": 303024853,
       "peak_idle_workers": 64,
       "encoder_wait_ns": 0,
       "spill": {
@@ -121,8 +121,8 @@
         "refused": 0,
         "refused_ns": 0,
         "refused_spells": 0,
-        "max_bytes": 39283286016,
-        "start_max_bytes": 39283286016,
+        "max_bytes": 37225920512,
+        "start_max_bytes": 37225920512,
         "max_by": "disk_half",
         "cap_raises": 0,
         "cap_rechecks": 0,
@@ -158,7 +158,7 @@
           "slots": 262144,
           "history": 0,
           "history_cap": 1048576,
-          "limit_bytes": 39283286016,
+          "limit_bytes": 37225920512,
           "limited_by": "metadata",
           "captured_ranges": 0,
           "capture_at": {
@@ -194,13 +194,13 @@
         "fs_type": "ext4"
       },
       "drain": {
-        "tail_ns": 22601,
-        "worker_idle_after_provider_finished_ns": 14607201,
+        "tail_ns": 29482,
+        "worker_idle_after_provider_finished_ns": 5010556,
         "replay_read_ns": 0,
         "replay_decode_ns": 0,
         "ahead_wait_ns": 0,
-        "order_check_ns": 239,
-        "sink_write_ns": 13173,
+        "order_check_ns": 491,
+        "sink_write_ns": 7958,
         "writer_before_provider_finished": {
           "parts": 0,
           "rows": 0,
@@ -393,7 +393,7 @@
             "peak_active": 0,
             "peak_queued": 0,
             "busy_ns": 0,
-            "sink_wait_ns": 2608,
+            "sink_wait_ns": 367063,
             "requeues": 0,
             "structure.requests": 0,
             "structure.zero_fanout": 0,
@@ -415,8 +415,8 @@
             "empty_chain_pages": 0,
             "prefixes_normalized": 0,
             "bound_drops": 0,
-            "mutex.wait_ns": 211,
-            "mutex.max_hold_ns": 413,
+            "mutex.wait_ns": 265,
+            "mutex.max_hold_ns": 442,
             "end_check.claims": 0,
             "end_check.contradicted": 0,
             "end_check.witness_checks": 0,
@@ -454,10 +454,10 @@
             "unreachable.attempts": 0,
             "unreachable.stops": 0,
             "inflight.peak_active": 2,
-            "inflight.busy_ns": 5867676,
-            "inflight.p50_ns": 3145727,
-            "inflight.p90_ns": 3670015,
-            "inflight.p99_ns": 3670015,
+            "inflight.busy_ns": 8064226,
+            "inflight.p50_ns": 4194303,
+            "inflight.p90_ns": 4194303,
+            "inflight.p99_ns": 4194303,
             "inflight.latency_overflow": 0,
             "limiter.decreases": 0,
             "limiter.floor_throttles": 0,
@@ -493,7 +493,7 @@
       "interval_ms": 1000,
       "samples": [
         {
-          "at": "2026-12-16T14:06:45.928260Z",
+          "at": "2026-12-16T14:45:47.486183Z",
           "rows_fetched": 0,
           "rows_emitted": 0,
           "rows_durable": 0,
@@ -501,11 +501,11 @@
           "inflight": 0,
           "limit": 64,
           "spill_bytes": 0,
-          "free_disk_bytes": 79640313856,
-          "rss_bytes": 22024192
+          "free_disk_bytes": 75525582848,
+          "rss_bytes": 22339584
         },
         {
-          "at": "2026-12-16T14:06:45.943862Z",
+          "at": "2026-12-16T14:45:47.502748Z",
           "rows_fetched": 1,
           "rows_emitted": 1,
           "rows_durable": 1,
@@ -513,8 +513,8 @@
           "inflight": 0,
           "limit": 64,
           "spill_bytes": 0,
-          "free_disk_bytes": 79640305664,
-          "rss_bytes": 31731712
+          "free_disk_bytes": 75525574656,
+          "rss_bytes": 32350208
         }
       ]
     }

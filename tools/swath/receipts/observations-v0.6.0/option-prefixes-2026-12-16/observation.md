@@ -3,7 +3,7 @@
 [OBS local adapter run] A preserved observation, not a run receipt and not a
 benchmark. Same LocalStack endpoint and toolbox-stage image as
 [`../edge-products-2026-12-16/observation.md`](../edge-products-2026-12-16/observation.md),
-resolved to `sha256:67df2e4d5d434482b0cc1c1fababb3f0e2b592f4920fef5cecd5b6ab3d041520`
+resolved to `sha256:3052164804dfbf1b8281bad3efaa8ab37e5a4f8b14d0047fb5c8caa5ad5d1a17`
 (`image_id` in [`summary.json`](summary.json)). No timing claim.
 
 Date (UTC): 2026-12-16.
@@ -37,3 +37,5 @@ strings as the prefix, not as an option.
 
 LocalStack, not AWS S3; unsigned only. These products exist to test the
 normalizer's argument handling; nothing here is about listing behaviour.
+
+The script also leaves an empty `stdout.log` beside each dataset run, the file the dataset mode's count is handed; it is not kept.

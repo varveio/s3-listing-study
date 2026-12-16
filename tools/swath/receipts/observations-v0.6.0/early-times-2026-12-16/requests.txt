@@ -1,11 +1,12 @@
-GET /early-bucket?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=t%2F
 GET /early-bucket?encoding-type=url&list-type=2&max-keys=1000&prefix=t%2F
 GET /early-bucket?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=t%2F
 GET /early-bucket?encoding-type=url&list-type=2&max-keys=1000&prefix=t%2F
-GET /early-bucket?encoding-type=url&list-type=2&max-keys=1000&prefix=t%2F
 GET /early-bucket?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=t%2F
+GET /early-bucket?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=t%2F
+GET /early-bucket?encoding-type=url&list-type=2&max-keys=1000&prefix=t%2F
 GET /early-bucket?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=u%2F
 GET /early-bucket?encoding-type=url&list-type=2&max-keys=1000&prefix=u%2F
+GET /early-bucket?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=u%2F
 GET /early-bucket?encoding-type=url&list-type=2&max-keys=1000&prefix=u%2F
 GET /early-bucket?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=u%2F
 GET /early-bucket?encoding-type=url&list-type=2&max-keys=1000&prefix=u%2F

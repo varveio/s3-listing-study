@@ -7,7 +7,7 @@
   "extensions": {
     "swath": {
       "version": 1,
-      "published_at": "2026-12-16T13:33:07.598958Z",
+      "published_at": "2026-12-16T14:45:35.446657Z",
       "source": {
         "kind": "s3",
         "uri": "s3://swath-adapter-fixture/nothing-here/",
@@ -23,8 +23,8 @@
         "unreadable": 0,
         "exclusions": [],
         "filters": [],
-        "listing_started_at": "2026-12-16T13:33:07.577553Z",
-        "listing_finished_at": "2026-12-16T13:33:07.594820Z",
+        "listing_started_at": "2026-12-16T14:45:35.432482Z",
+        "listing_finished_at": "2026-12-16T14:45:35.445375Z",
         "unread_recorded": true
       },
       "collected": {

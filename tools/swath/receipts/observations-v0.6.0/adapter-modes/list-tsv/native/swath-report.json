@@ -6,11 +6,11 @@
     "revision": "4428c7ce12e173acc46a7c6965e776a58f4f7c70"
   },
   "attempt": {
-    "id": "2b0df00a9e80310085a565232bb547ea",
-    "started_at": "2026-12-16T12:16:47.289478Z"
+    "id": "9f3d38437fc1b1e8b72d1daf6ce51865",
+    "started_at": "2026-12-16T14:45:27.872659Z"
   },
   "run": {
-    "id": "2b0df00a9e80310085a565232bb547ea"
+    "id": "9f3d38437fc1b1e8b72d1daf6ce51865"
   },
   "invocation": {
     "argv": [
@@ -43,18 +43,18 @@
     "resumable": false
   },
   "timings": {
-    "started_at": "2026-12-16T12:16:47.294289Z",
-    "provider_finished_at": "2026-12-16T12:16:47.354756Z",
-    "listing_finished_at": "2026-12-16T12:16:47.357315Z",
-    "finished_at": "2026-12-16T12:16:47.358263Z",
-    "wall_ms": 63,
-    "session_ms": 68,
-    "listing_ms": 63,
-    "user_cpu_ms": 32,
-    "sys_cpu_ms": 32
+    "started_at": "2026-12-16T14:45:27.874037Z",
+    "provider_finished_at": "2026-12-16T14:45:27.889362Z",
+    "listing_finished_at": "2026-12-16T14:45:27.889897Z",
+    "finished_at": "2026-12-16T14:45:27.890047Z",
+    "wall_ms": 16,
+    "session_ms": 17,
+    "listing_ms": 15,
+    "user_cpu_ms": 23,
+    "sys_cpu_ms": 11
   },
   "process": {
-    "peak_rss_bytes": 28004352
+    "peak_rss_bytes": 28164096
   },
   "output": {
     "rows_fetched": 318,
@@ -95,26 +95,26 @@
       "bound_by": "physical",
       "physical_bytes": 8317927424
     },
-    "seed_ms": 42,
+    "seed_ms": 12,
     "text": {
-      "sink_wait_ns": 289189,
-      "output_wait_ns": 18494,
+      "sink_wait_ns": 260934,
+      "output_wait_ns": 14595,
       "formatters": 1
     },
     "resources": {
       "rusage_available": true,
       "peak_buffered_bytes": 63898,
-      "free_disk_min_bytes": 83237289984,
-      "peak_heap_live_bytes": 1503240,
+      "free_disk_min_bytes": 75506958336,
+      "peak_heap_live_bytes": 0,
       "peak_ahead_rows": 318,
-      "max_frontier_stuck_ns": 47244716,
-      "frontier_wait_ns": 47236884,
+      "max_frontier_stuck_ns": 13022196,
+      "frontier_wait_ns": 13007758,
       "budget_wait_ns": 0,
       "publish_wait_ns": 0,
       "peak_publish_waiters": 0,
       "admission_wait_ns": 0,
       "peak_admission_waiters": 0,
-      "idle_wait_ns": 3104878284,
+      "idle_wait_ns": 843855490,
       "peak_idle_workers": 64,
       "spill": {
         "rows": 0,
@@ -129,8 +129,8 @@
         "refused": 0,
         "refused_ns": 0,
         "refused_spells": 0,
-        "max_bytes": 41081815040,
-        "start_max_bytes": 41081815040,
+        "max_bytes": 37216612352,
+        "start_max_bytes": 37216612352,
         "max_by": "disk_half",
         "cap_raises": 0,
         "cap_rechecks": 0,
@@ -162,17 +162,17 @@
           "p99": 0,
           "max": 0
         },
-        "dir": "/sink/swath-2b0df00a-2415848289/spill",
+        "dir": "/sink/swath-9f3d3843-1722301747/spill",
         "fs_type": "ext4"
       },
       "drain": {
-        "tail_ns": 1770903,
-        "worker_idle_after_provider_finished_ns": 130415096,
+        "tail_ns": 290751,
+        "worker_idle_after_provider_finished_ns": 25619263,
         "replay_read_ns": 0,
         "replay_decode_ns": 0,
         "ahead_wait_ns": 0,
-        "order_check_ns": 5837,
-        "sink_write_ns": 1755421,
+        "order_check_ns": 12194,
+        "sink_write_ns": 267634,
         "read_ahead": {
           "frames": 0,
           "rows": 0,
@@ -325,7 +325,7 @@
             "peak_active": 0,
             "peak_queued": 0,
             "busy_ns": 0,
-            "sink_wait_ns": 20636,
+            "sink_wait_ns": 19288,
             "requeues": 0,
             "structure.requests": 0,
             "structure.zero_fanout": 0,
@@ -347,8 +347,8 @@
             "empty_chain_pages": 0,
             "prefixes_normalized": 0,
             "bound_drops": 0,
-            "mutex.wait_ns": 217,
-            "mutex.max_hold_ns": 636,
+            "mutex.wait_ns": 213,
+            "mutex.max_hold_ns": 807,
             "end_check.claims": 0,
             "end_check.contradicted": 0,
             "end_check.witness_checks": 0,
@@ -386,10 +386,10 @@
             "unreachable.attempts": 0,
             "unreachable.stops": 0,
             "inflight.peak_active": 2,
-            "inflight.busy_ns": 79204921,
-            "inflight.p50_ns": 41943039,
-            "inflight.p90_ns": 41943039,
-            "inflight.p99_ns": 41943039,
+            "inflight.busy_ns": 24439793,
+            "inflight.p50_ns": 12582911,
+            "inflight.p90_ns": 14680063,
+            "inflight.p99_ns": 14680063,
             "inflight.latency_overflow": 0,
             "limiter.decreases": 0,
             "limiter.floor_throttles": 0,
@@ -418,14 +418,14 @@
       }
     },
     "efficiency": {
-      "keys_per_sec": 5047.619047619048,
+      "keys_per_sec": 21200,
       "http_attempts_per_1k_rows": 6.289308176100629
     },
     "history": {
       "interval_ms": 1000,
       "samples": [
         {
-          "at": "2026-12-16T12:16:47.302377Z",
+          "at": "2026-12-16T14:45:27.876105Z",
           "rows_fetched": 0,
           "rows_emitted": 0,
           "rows_durable": 0,
@@ -433,11 +433,11 @@
           "inflight": 0,
           "limit": 64,
           "spill_bytes": 0,
-          "free_disk_bytes": 83237371904,
-          "rss_bytes": 21606400
+          "free_disk_bytes": 75506966528,
+          "rss_bytes": 22560768
         },
         {
-          "at": "2026-12-16T12:16:47.358193Z",
+          "at": "2026-12-16T14:45:27.889995Z",
           "rows_fetched": 318,
           "rows_emitted": 318,
           "rows_durable": 0,
@@ -445,8 +445,8 @@
           "inflight": 0,
           "limit": 64,
           "spill_bytes": 0,
-          "free_disk_bytes": 83237289984,
-          "rss_bytes": 28004352
+          "free_disk_bytes": 75506958336,
+          "rss_bytes": 28160000
         }
       ]
     }

@@ -7,16 +7,16 @@
     {
       "path": "data/part-00000.parquet",
       "rows": 318,
-      "bytes": 4448,
+      "bytes": 4413,
       "min_key_base64": "ICBsZWFkaW5nIGFuZCB0cmFpbGluZyAg",
       "max_key_base64": "dW5pY29kZS9jYWbDqS/ml6XmnKzoqp4v8J+YgC50eHQ=",
-      "sha256": "e3efb1ddf090fcd35e03c8bcbda5185f1487d4c104e6c136a649ebdff5e905e7"
+      "sha256": "8e003717948f5d7dee689c25bb8c957acd1857172eb092e4d7a1a1fcdc3f4dec"
     }
   ],
   "extensions": {
     "swath": {
       "version": 1,
-      "published_at": "2026-12-16T12:16:49.160806Z",
+      "published_at": "2026-12-16T14:45:29.049404Z",
       "source": {
         "kind": "s3",
         "uri": "s3://swath-adapter-fixture",
@@ -31,8 +31,8 @@
         "unreadable": 0,
         "exclusions": [],
         "filters": [],
-        "listing_started_at": "2026-12-16T12:16:49.078849Z",
-        "listing_finished_at": "2026-12-16T12:16:49.120493Z",
+        "listing_started_at": "2026-12-16T14:45:28.989039Z",
+        "listing_finished_at": "2026-12-16T14:45:29.017720Z",
         "unread_recorded": true
       },
       "collected": {

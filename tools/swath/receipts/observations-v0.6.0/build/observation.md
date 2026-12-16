@@ -46,7 +46,7 @@ docker build --target swath_install -f benchmark/build/Dockerfile \
   -t s3study-swath-v0.6.0-install:local .
 ```
 
-Image ID `sha256:67df2e4d5d434482b0cc1c1fababb3f0e2b592f4920fef5cecd5b6ab3d041520`
+Image ID `sha256:3052164804dfbf1b8281bad3efaa8ab37e5a4f8b14d0047fb5c8caa5ad5d1a17`
 (a local build; not pushed). The full toolbox image was not built: only this
 stage was needed to run the subject, and the other stages are outside this
 capsule. Inside the image `/opt/swath/swath` hashes

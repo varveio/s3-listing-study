@@ -10,13 +10,13 @@
       "bytes": 2569,
       "min_key_base64": "LWEvb25l",
       "max_key_base64": "LWEveC15",
-      "sha256": "8ed44c36822bcb3935c7c57bf93b393f55b96f7b7dda837eab261309008ae7e6"
+      "sha256": "4c58c65417550acdb86e460b5d269cd53a4ea1c5fe1936267549cce45cfb6451"
     }
   ],
   "extensions": {
     "swath": {
       "version": 1,
-      "published_at": "2026-12-16T13:50:26.533094Z",
+      "published_at": "2026-12-16T14:45:42.457489Z",
       "source": {
         "kind": "s3",
         "uri": "s3://swath-edge-fixture/-a/",
@@ -32,8 +32,8 @@
         "unreadable": 0,
         "exclusions": [],
         "filters": [],
-        "listing_started_at": "2026-12-16T13:50:26.487875Z",
-        "listing_finished_at": "2026-12-16T13:50:26.504789Z",
+        "listing_started_at": "2026-12-16T14:45:42.438035Z",
+        "listing_finished_at": "2026-12-16T14:45:42.449826Z",
         "unread_recorded": true
       },
       "collected": {

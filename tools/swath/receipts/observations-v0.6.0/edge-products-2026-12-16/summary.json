@@ -1,6 +1,6 @@
 {
   "image": "s3study-swath-v0.6.0-install:local",
-  "image_id": "sha256:67df2e4d5d434482b0cc1c1fababb3f0e2b592f4920fef5cecd5b6ab3d041520",
+  "image_id": "sha256:3052164804dfbf1b8281bad3efaa8ab37e5a4f8b14d0047fb5c8caa5ad5d1a17",
   "endpoint": "http://127.0.0.1:4566",
   "bucket": "swath-edge-fixture",
   "keys": {
@@ -312,8 +312,8 @@
     },
     "report_invocation_source": "s3://swath-edge-fixture/-a/",
     "sink_files": {
-      "listing.tsv": "9984a1deb615271cd1eaccb48b3fbc9900f9a7eea79620e246f874c47dbb1263",
-      "swath-report.json": "946ca2d1c7132282fb322699896adfe2238fd01a71d4839ce602b18624886709"
+      "listing.tsv": "feece2277e99c3f4b1e55d9e298e30871250d5b505db81eacb01ca48b640600e",
+      "swath-report.json": "1a58c3d7d7f83d18580f4c46ad03a57332eb2032643155bc9758225557cc1925"
     }
   },
   "-a/list-tsv-zst": {
@@ -360,8 +360,8 @@
     },
     "report_invocation_source": "s3://swath-edge-fixture/-a/",
     "sink_files": {
-      "listing.tsv.zst": "7392acb9d19f30d4e41c9c2a8e6526b89d2bd85debdaac913dda693de145ac3a",
-      "swath-report.json": "19dff94e507154557791036d4219ab7b3510b0f98e5d2978e1d887a5e9c10f85"
+      "listing.tsv.zst": "15e72b48e57486ace46847e5f1c52d437b12f230e46f93e6d523dfe114d2939c",
+      "swath-report.json": "5cd58ca615dde3723551a39e243bd614d97a2e7fe0e92260541d9c5e396d7b47"
     }
   },
   "-a/list-dataset": {
@@ -411,14 +411,14 @@
       "data/part-00000.parquet"
     ],
     "sink_files": {
-      "listing/.swath/journal": "5d98c8f9a08b14c24c25fa504716b4446258a5872454822f187d15a76a713213",
+      "listing/.swath/journal": "95c4eaa566501747d9fa26de72a128258f7604eba9c4357d5b8c027038c028e6",
       "listing/.swath/lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "listing/.swath/progress.json": "45ecddacdcdcf404ed9b0ace30aac30d322c10abd924e225cb5c9cc88248bf55",
+      "listing/.swath/progress.json": "b4dc8a3d3021095b6edf718daa53b193c458ec789bc264aef2d69dbb52386f9e",
       "listing/cuts.txt": "05aa0d38f4430f29c5200e7a521cde52cb6aa4d6d72b07e145b9557c1c2ae1f2",
-      "listing/data/part-00000.parquet": "8ed44c36822bcb3935c7c57bf93b393f55b96f7b7dda837eab261309008ae7e6",
-      "listing/manifest.json": "7db305d251888d2a7ebb96ef573d3494eccf67c2f13aac4c116229ed5ff4e5f1",
-      "listing/run.json": "0d72ada8baeb97e35627eac59b90735ed5c7f7adba7d58dae495e2450c6f00f6",
-      "swath-report.json": "0d72ada8baeb97e35627eac59b90735ed5c7f7adba7d58dae495e2450c6f00f6"
+      "listing/data/part-00000.parquet": "4c58c65417550acdb86e460b5d269cd53a4ea1c5fe1936267549cce45cfb6451",
+      "listing/manifest.json": "8a6cf4622d89614687ab2e419f5910513a6d399a5013d90ed96b3975e02b8fb6",
+      "listing/run.json": "8cc029e86df04f59a00558bc9e6e0ecddab287583fddfec0e115de7b5a81938a",
+      "swath-report.json": "8cc029e86df04f59a00558bc9e6e0ecddab287583fddfec0e115de7b5a81938a"
     }
   },
   "tab/list-tsv": {
@@ -464,8 +464,8 @@
     },
     "report_invocation_source": "s3://swath-edge-fixture/tab/",
     "sink_files": {
-      "listing.tsv": "44116a194420bd87a49f8bd4001e6d2ea9bd6bef94e198af56581a7637a0a14a",
-      "swath-report.json": "196fd642f7e68b3c2a3ab2020ddf2f05bf4232ac7e719f335679a101f3aa3d5d"
+      "listing.tsv": "386f227751dcd96a18f162c7fe938430d1ef988c0e1f401e54f28757036a6730",
+      "swath-report.json": "2b41b4d8c6686eb4309f087b5a73a91e17e337c634ce0219c7ef17c0ae4eaf34"
     }
   },
   "tab/list-tsv-zst": {
@@ -509,8 +509,8 @@
     },
     "report_invocation_source": "s3://swath-edge-fixture/tab/",
     "sink_files": {
-      "listing.tsv.zst": "3c365f252d91137b2fdcf06b77e67d08f8911a5b451d6025c30c4d7e2d17183a",
-      "swath-report.json": "7fd0cbdf2ab3fa9d8c6862e8f0e84c64e6d521f4786fc421cd6a857bb4e13cc1"
+      "listing.tsv.zst": "0441177d999c435ea60aafe4ee0df62fdb6ff02be78d038fd1b533fb8d8b5416",
+      "swath-report.json": "515e8e81110f9237d6d0d3cd89c7e2a2f60c2c534511c92bed09aa02b8be1f67"
     }
   },
   "tab/list-dataset": {
@@ -557,14 +557,14 @@
       "data/part-00000.parquet"
     ],
     "sink_files": {
-      "listing/.swath/journal": "0977190eea29c1386a3e10baf6b82496caf0882845a4f76545bc0fad8e19b7db",
+      "listing/.swath/journal": "6dd5c0e57d0fb79c64153c5b0a2f1bfd5e6a4a040fa2bebb9ea99c30338dcff2",
       "listing/.swath/lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "listing/.swath/progress.json": "87dc05d1fa50c5b17c9c67e136902a7cd61b677d21f1c0546f24af8e055fba95",
+      "listing/.swath/progress.json": "23e76b20a6dbac0fc408c6089a36499562ba188f3c9e7eeea9a8703fc047a146",
       "listing/cuts.txt": "970909d061a0e7bcccb29d36db1a86d8c4173ca65c6c98ca0041f1b7180e7652",
-      "listing/data/part-00000.parquet": "e0c3984af45a2f8cfef3f8328bd7104e19b4bfea17f9892a6be77052b210da89",
-      "listing/manifest.json": "162440477618dcd671168d2c21b377da4fac13ca18b8b663f1dca51b35dedef1",
-      "listing/run.json": "cba4a5cf8718d8f14437b861961d28fbe7590573c267769d7d890496e9bc25d4",
-      "swath-report.json": "cba4a5cf8718d8f14437b861961d28fbe7590573c267769d7d890496e9bc25d4"
+      "listing/data/part-00000.parquet": "8a4d0536cada622a937b93b0b91c37428a414b81a37d10f29c13f6566d0e4a5d",
+      "listing/manifest.json": "32c53dd090f89e5e23d3d73eb85bcfb139f3284e91d9af8751d121b2cb3b55c6",
+      "listing/run.json": "d0567a0debf31d5511040ae5e6008b31038cbf67f5af4578c2fba9c4aa21c32a",
+      "swath-report.json": "d0567a0debf31d5511040ae5e6008b31038cbf67f5af4578c2fba9c4aa21c32a"
     }
   },
   "many/list-dataset": {
@@ -865,16 +865,16 @@
       "data/part-00002.parquet"
     ],
     "sink_files": {
-      "listing/.swath/journal": "0ee8de2bfa2fe90364cb1b8f320c2a3d41d70609df6cd461df124085762d85ba",
+      "listing/.swath/journal": "28dd2fca978d25e2361b2ee8a740dfba308a3dd4910d01bc26eaa83ad05de5b8",
       "listing/.swath/lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "listing/.swath/progress.json": "a18da5a861a3a5f4acb4672bc75abc42c50f272f5fddd21253a880051e553b09",
+      "listing/.swath/progress.json": "c17578a86ed8f413ca288a837ee88e6d767da07b8092d3883aa0ad27728002be",
       "listing/cuts.txt": "fd52b882cf56f132efc18ce1fe25b35976e107ac54f7c9a16497e2cef1393a69",
-      "listing/data/part-00000.parquet": "104f752dce88969a323e722e3c6f3bbae976aa69ca7496237ea9e63305a2c736",
-      "listing/data/part-00001.parquet": "f87da58ac5eac14a9552cd993ea0dc0c7857669959b8b7c53c351cd622c30d8b",
-      "listing/data/part-00002.parquet": "edf628a466ee954a23a34e9a6680837350cbb8add318cec13e88902158ddb8e4",
-      "listing/manifest.json": "4aad9cba3b3f19496f0d9bbf529cc6c18cc615af3e63597b044a44a7cc60d3cc",
-      "listing/run.json": "02f9828d6be309949c8f92af31a86bf71e6ad2d51586dc2c3bef90d187a9ee70",
-      "swath-report.json": "02f9828d6be309949c8f92af31a86bf71e6ad2d51586dc2c3bef90d187a9ee70"
+      "listing/data/part-00000.parquet": "412edf4c8fa5e9de0e774e91dc61f714f8babce7fbc300985d8549271bbf7fef",
+      "listing/data/part-00001.parquet": "0872092a34ac4d04fefaf727f72ce29f6780c58d1d88ef153cf4b6e0ec649e09",
+      "listing/data/part-00002.parquet": "43059310ea2e443a88649118b2d3438477bb30696f5a470303bfdec6663a70ca",
+      "listing/manifest.json": "8ce29fdb389b37d58030df2d6b16410f3e1de189554d7533b7487bf8987a8e67",
+      "listing/run.json": "c68e955bb45749ad602be7af3c9d921e641db92dc79797de2ea840cfb875c65a",
+      "swath-report.json": "c68e955bb45749ad602be7af3c9d921e641db92dc79797de2ea840cfb875c65a"
     }
   }
 }

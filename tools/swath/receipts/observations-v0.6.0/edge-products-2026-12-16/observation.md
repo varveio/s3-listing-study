@@ -4,7 +4,7 @@
 benchmark. Same LocalStack endpoint (4.8.1, by digest, see
 [`../adapter-modes/observation.md`](../adapter-modes/observation.md)) and
 toolbox-stage image, resolved to
-`sha256:67df2e4d5d434482b0cc1c1fababb3f0e2b592f4920fef5cecd5b6ab3d041520`
+`sha256:3052164804dfbf1b8281bad3efaa8ab37e5a4f8b14d0047fb5c8caa5ad5d1a17`
 (recorded in [`summary.json`](summary.json) as `image_id`). No timing claim.
 
 Date (UTC): 2026-12-16.
@@ -55,3 +55,5 @@ outcome, part names and every sink file's SHA-256 are in `summary.json`.
 
 LocalStack, not AWS S3; unsigned only; no signing, replay server, throttling,
 spilling, scale or real-S3 behaviour.
+
+The script also leaves an empty `stdout.log` beside each dataset run, the file the dataset mode's count is handed; it is not kept.

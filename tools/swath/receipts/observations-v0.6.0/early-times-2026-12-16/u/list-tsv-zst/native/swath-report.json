@@ -6,11 +6,11 @@
     "revision": "4428c7ce12e173acc46a7c6965e776a58f4f7c70"
   },
   "attempt": {
-    "id": "2faa06b039abf79e8c1fd63e4ec97ec3",
-    "started_at": "2026-12-16T14:31:17.566840Z"
+    "id": "36891ce68b05fb3fd7a601cdcbd0e85f",
+    "started_at": "2026-12-16T14:45:55.344251Z"
   },
   "run": {
-    "id": "2faa06b039abf79e8c1fd63e4ec97ec3"
+    "id": "36891ce68b05fb3fd7a601cdcbd0e85f"
   },
   "invocation": {
     "argv": [
@@ -42,18 +42,18 @@
     "resumable": false
   },
   "timings": {
-    "started_at": "2026-12-16T14:31:17.567767Z",
-    "provider_finished_at": "2026-12-16T14:31:17.572853Z",
-    "listing_finished_at": "2026-12-16T14:31:17.579273Z",
-    "finished_at": "2026-12-16T14:31:17.579407Z",
-    "wall_ms": 11,
-    "session_ms": 12,
-    "listing_ms": 11,
-    "user_cpu_ms": 27,
-    "sys_cpu_ms": 12
+    "started_at": "2026-12-16T14:45:55.344938Z",
+    "provider_finished_at": "2026-12-16T14:45:55.348028Z",
+    "listing_finished_at": "2026-12-16T14:45:55.352193Z",
+    "finished_at": "2026-12-16T14:45:55.352278Z",
+    "wall_ms": 7,
+    "session_ms": 8,
+    "listing_ms": 7,
+    "user_cpu_ms": 22,
+    "sys_cpu_ms": 13
   },
   "process": {
-    "peak_rss_bytes": 29253632
+    "peak_rss_bytes": 29745152
   },
   "output": {
     "rows_fetched": 2,
@@ -94,10 +94,10 @@
       "bound_by": "physical",
       "physical_bytes": 8317927424
     },
-    "seed_ms": 2,
+    "seed_ms": 1,
     "text": {
-      "sink_wait_ns": 2498,
-      "output_wait_ns": 294669,
+      "sink_wait_ns": 2034,
+      "output_wait_ns": 69455,
       "formatters": 4,
       "compressor": {
         "bytes_in": 315,
@@ -108,18 +108,18 @@
     },
     "resources": {
       "rusage_available": true,
-      "peak_buffered_bytes": 375,
-      "free_disk_min_bytes": 75824832512,
-      "peak_heap_live_bytes": 2719960,
+      "peak_buffered_bytes": 0,
+      "free_disk_min_bytes": 75525046272,
+      "peak_heap_live_bytes": 4044384,
       "peak_ahead_rows": 2,
-      "max_frontier_stuck_ns": 2276758,
-      "frontier_wait_ns": 2274535,
+      "max_frontier_stuck_ns": 1355360,
+      "frontier_wait_ns": 0,
       "budget_wait_ns": 0,
       "publish_wait_ns": 0,
       "peak_publish_waiters": 0,
       "admission_wait_ns": 0,
       "peak_admission_waiters": 0,
-      "idle_wait_ns": 151151185,
+      "idle_wait_ns": 88399944,
       "peak_idle_workers": 64,
       "spill": {
         "rows": 0,
@@ -134,8 +134,8 @@
         "refused": 0,
         "refused_ns": 0,
         "refused_spells": 0,
-        "max_bytes": 37375549440,
-        "start_max_bytes": 37375549440,
+        "max_bytes": 37225656320,
+        "start_max_bytes": 37225656320,
         "max_by": "disk_half",
         "cap_raises": 0,
         "cap_rechecks": 0,
@@ -167,17 +167,17 @@
           "p99": 0,
           "max": 0
         },
-        "dir": "/sink/.listing.tsv.zst.swath-2faa06b0-623703095/spill",
+        "dir": "/sink/.listing.tsv.zst.swath-36891ce6-791352001/spill",
         "fs_type": "ext4"
       },
       "drain": {
-        "tail_ns": 50460,
-        "worker_idle_after_provider_finished_ns": 8432995,
+        "tail_ns": 8450,
+        "worker_idle_after_provider_finished_ns": 3665687,
         "replay_read_ns": 0,
         "replay_decode_ns": 0,
         "ahead_wait_ns": 0,
-        "order_check_ns": 395,
-        "sink_write_ns": 9235,
+        "order_check_ns": 351,
+        "sink_write_ns": 6532,
         "read_ahead": {
           "frames": 0,
           "rows": 0,
@@ -227,16 +227,16 @@
           "values": {
             "objects": 2,
             "bytes": 19,
-            "pages": 1,
+            "pages": 2,
             "requests": 2,
             "overfetch_keys": 0,
             "seed.prefixes": 0,
             "seed.cuts": 0,
             "seed.unsafe": 0,
             "seed.subsampled": false,
-            "seed.truncated": true,
+            "seed.truncated": false,
             "seed.sentinel": false,
-            "seed.pages": 0,
+            "seed.pages": 1,
             "seed.requests": 1,
             "seed.round_trips": 1,
             "seed.levels": 0,
@@ -330,7 +330,7 @@
             "peak_active": 0,
             "peak_queued": 0,
             "busy_ns": 0,
-            "sink_wait_ns": 4726,
+            "sink_wait_ns": 2806,
             "requeues": 0,
             "structure.requests": 0,
             "structure.zero_fanout": 0,
@@ -352,8 +352,8 @@
             "empty_chain_pages": 0,
             "prefixes_normalized": 0,
             "bound_drops": 0,
-            "mutex.wait_ns": 236,
-            "mutex.max_hold_ns": 513,
+            "mutex.wait_ns": 184,
+            "mutex.max_hold_ns": 476,
             "end_check.claims": 0,
             "end_check.contradicted": 0,
             "end_check.witness_checks": 0,
@@ -391,10 +391,10 @@
             "unreachable.attempts": 0,
             "unreachable.stops": 0,
             "inflight.peak_active": 2,
-            "inflight.busy_ns": 4175819,
-            "inflight.p50_ns": 2097151,
-            "inflight.p90_ns": 2621439,
-            "inflight.p99_ns": 2621439,
+            "inflight.busy_ns": 2379747,
+            "inflight.p50_ns": 1310719,
+            "inflight.p90_ns": 1310719,
+            "inflight.p99_ns": 1310719,
             "inflight.latency_overflow": 0,
             "limiter.decreases": 0,
             "limiter.floor_throttles": 0,
@@ -423,14 +423,14 @@
       }
     },
     "efficiency": {
-      "keys_per_sec": 181.8181818181818,
+      "keys_per_sec": 285.7142857142857,
       "http_attempts_per_1k_rows": 1000
     },
     "history": {
       "interval_ms": 1000,
       "samples": [
         {
-          "at": "2026-12-16T14:31:17.570291Z",
+          "at": "2026-12-16T14:45:55.346449Z",
           "rows_fetched": 0,
           "rows_emitted": 0,
           "rows_durable": 0,
@@ -438,11 +438,11 @@
           "inflight": 0,
           "limit": 64,
           "spill_bytes": 0,
-          "free_disk_bytes": 75824840704,
-          "rss_bytes": 23646208
+          "free_disk_bytes": 75525054464,
+          "rss_bytes": 23818240
         },
         {
-          "at": "2026-12-16T14:31:17.579368Z",
+          "at": "2026-12-16T14:45:55.352252Z",
           "rows_fetched": 2,
           "rows_emitted": 2,
           "rows_durable": 0,
@@ -450,8 +450,8 @@
           "inflight": 0,
           "limit": 64,
           "spill_bytes": 0,
-          "free_disk_bytes": 75824832512,
-          "rss_bytes": 29249536
+          "free_disk_bytes": 75525046272,
+          "rss_bytes": 29745152
         }
       ]
     }

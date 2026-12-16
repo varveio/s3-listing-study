@@ -1,2 +1,2 @@
-  complete: 318 objects, 5.00 MiB in 0.1s → /sink/listing (1 part, 4.34 KiB)
+  complete: 318 objects, 5.00 MiB in 0.1s → /sink/listing (1 part, 4.31 KiB)
   next: swath show /sink/listing · swath du --from-dataset /sink/listing

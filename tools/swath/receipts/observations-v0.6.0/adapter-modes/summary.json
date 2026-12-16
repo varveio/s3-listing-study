@@ -30,10 +30,10 @@
     "allocation": [
       "memory.max=max",
       "nproc=4",
-      "ext4 206900281344 83237105664"
+      "ext4 206900281344 75511898112"
     ],
     "exit_code": 0,
-    "container_wall_s": 0.633,
+    "container_wall_s": 0.304,
     "normalized_rows": 318,
     "count_rows": 318,
     "keys_equal_populated": true,
@@ -73,10 +73,10 @@
       "sort_buffer_bytes": 519870464,
       "part_size_bytes": 67108864
     },
-    "normalized_sha256": "36aa5bf925b7c4a55a30f83c73829e279eb9d099a34ee77a3267bc5ba6fab9ee",
+    "normalized_sha256": "ffefc1157ce0bdbfaf01fa5b59568a27028fd6af066c0083dc4404eff768aa94",
     "sink_files": {
-      "listing.tsv": "314a30d2d1a687954509911f68517a64412f4bfc426345fb7358110a50bc83c7",
-      "swath-report.json": "e5562f918f9312519c69a80724bbfcacfd9566e768a2b41037af6d097b211b86"
+      "listing.tsv": "51536ede07e461d7d94d4f4608ae95b968cffa51d3a07ad50f1f7bc97f655822",
+      "swath-report.json": "f09526dc38f6e6b081ee2358ac6582c7b39a333f666af2cf7f5bed6afb171f68"
     }
   },
   "list-tsv-zst": {
@@ -105,10 +105,10 @@
     "allocation": [
       "memory.max=max",
       "nproc=4",
-      "ext4 206900281344 83236388864"
+      "ext4 206900281344 75506683904"
     ],
     "exit_code": 0,
-    "container_wall_s": 0.405,
+    "container_wall_s": 0.261,
     "normalized_rows": 318,
     "count_rows": 318,
     "keys_equal_populated": true,
@@ -147,10 +147,10 @@
       "sort_buffer_bytes": 519870464,
       "part_size_bytes": 67108864
     },
-    "normalized_sha256": "36aa5bf925b7c4a55a30f83c73829e279eb9d099a34ee77a3267bc5ba6fab9ee",
+    "normalized_sha256": "ffefc1157ce0bdbfaf01fa5b59568a27028fd6af066c0083dc4404eff768aa94",
     "sink_files": {
-      "listing.tsv.zst": "35e9658cd8295f5baa8692c003d61d0104e25ebf58434a539b1bfad1d5de11f4",
-      "swath-report.json": "623589e68c3934e72d247ed1f389e6f2f50b750ebdcdc505f06bbebc06b4e5c2"
+      "listing.tsv.zst": "76613a0ebbc36cb677c837bd1e1c4785d21d4c33ca44be71aa97bd1d3c6b5953",
+      "swath-report.json": "173fc37c0d3a0c7565915dce4dee0761d481daca77cf2b5bfab9644183bc4f89"
     }
   },
   "list-dataset": {
@@ -179,10 +179,10 @@
     "allocation": [
       "memory.max=max",
       "nproc=4",
-      "ext4 206900281344 83235037184"
+      "ext4 206900281344 75506520064"
     ],
     "exit_code": 0,
-    "container_wall_s": 0.45,
+    "container_wall_s": 0.311,
     "normalized_rows": 318,
     "count_rows": 318,
     "keys_equal_populated": true,
@@ -222,16 +222,16 @@
       "sort_buffer_bytes": 519870464,
       "part_size_bytes": 67108864
     },
-    "normalized_sha256": "36aa5bf925b7c4a55a30f83c73829e279eb9d099a34ee77a3267bc5ba6fab9ee",
+    "normalized_sha256": "ffefc1157ce0bdbfaf01fa5b59568a27028fd6af066c0083dc4404eff768aa94",
     "sink_files": {
-      "listing/.swath/journal": "5a9474c9bc8f0cec85212b631a8521a001a4e3cd1ca39d54bb48a456d90576f1",
+      "listing/.swath/journal": "861e352b58946c4e7c0328f7c69ccc4a82f22d75075fff48e23e6c627f73f8d8",
       "listing/.swath/lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "listing/.swath/progress.json": "071ed6b5eccf707acdb8b8a6c9db00a93089ff5243885a2403295a8cf692a72b",
+      "listing/.swath/progress.json": "846dc706dbf078d82b2a0230d2b0b89bfc77cbf4b1db3c5913037a70832281aa",
       "listing/cuts.txt": "459747b75d917b70e49e52940bb799048ca395b150816471c28d3808aad2bf5f",
-      "listing/data/part-00000.parquet": "e3efb1ddf090fcd35e03c8bcbda5185f1487d4c104e6c136a649ebdff5e905e7",
-      "listing/manifest.json": "af2745a5f12c5fc04888584395cff49cc1dfa7d61ff64025e01781a60d7780b2",
-      "listing/run.json": "ab1bc3a6d26cbfc1a34f5d459f877e4ed131015a1eb59c44bf9f934dbd67dca9",
-      "swath-report.json": "ab1bc3a6d26cbfc1a34f5d459f877e4ed131015a1eb59c44bf9f934dbd67dca9"
+      "listing/data/part-00000.parquet": "8e003717948f5d7dee689c25bb8c957acd1857172eb092e4d7a1a1fcdc3f4dec",
+      "listing/manifest.json": "5db543ac3795cb8adf3ca50a9d376050dd8d3d7cb6da912600221bd393fb6bc3",
+      "listing/run.json": "181e72ecef6ff4791a309fdc1e642747ca1663a64a91438fcda970061f022435",
+      "swath-report.json": "181e72ecef6ff4791a309fdc1e642747ca1663a64a91438fcda970061f022435"
     }
   },
   "cross_mode_keys_agree": true,

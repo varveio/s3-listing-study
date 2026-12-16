@@ -10,7 +10,7 @@ run read the committed `../adapter-modes/keys.jsonl`, and what it relies on is
 the prefix keys it checked, recorded in [`summary.json`](summary.json). No
 timing claim.
 
-Date (UTC): 2026-12-16T13:33Z.
+Date (UTC): 2026-12-16T14:35Z.
 
 ## What ran
 
@@ -66,6 +66,8 @@ Re-run once from the repository root by
 [`../reproduce.py`](../reproduce.py), after a fresh repopulation: every run's
 argv, environment, exit code, row counts, keys and report outcome equal this
 summary's, with the image resolved to
-`sha256:67df2e4d5d434482b0cc1c1fababb3f0e2b592f4920fef5cecd5b6ab3d041520` and a
+`sha256:3052164804dfbf1b8281bad3efaa8ab37e5a4f8b14d0047fb5c8caa5ad5d1a17` and a
 repopulated key list byte-identical to the committed one —
 [`../reproduced-2026-12-16.json`](../reproduced-2026-12-16.json).
+
+The script also leaves an empty `stdout.log` beside each dataset run, the file the dataset mode's count is handed; it is not kept.

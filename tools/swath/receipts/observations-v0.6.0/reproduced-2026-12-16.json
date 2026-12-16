@@ -1,6 +1,6 @@
 {
   "image": "s3study-swath-v0.6.0-install:local",
-  "image_id": "sha256:67df2e4d5d434482b0cc1c1fababb3f0e2b592f4920fef5cecd5b6ab3d041520",
+  "image_id": "sha256:3052164804dfbf1b8281bad3efaa8ab37e5a4f8b14d0047fb5c8caa5ad5d1a17",
   "endpoint": "http://127.0.0.1:4566",
   "commands": [
     [

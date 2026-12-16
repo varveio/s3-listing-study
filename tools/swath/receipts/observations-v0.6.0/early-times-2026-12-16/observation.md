@@ -2,7 +2,7 @@
 
 [OBS local adapter run] A preserved observation, not a run receipt and not a
 benchmark. Toolbox-stage image resolved to
-`sha256:67df2e4d5d434482b0cc1c1fababb3f0e2b592f4920fef5cecd5b6ab3d041520`
+`sha256:3052164804dfbf1b8281bad3efaa8ab37e5a4f8b14d0047fb5c8caa5ad5d1a17`
 (`image_id` in [`summary.json`](summary.json)). No timing claim.
 
 Date (UTC): 2026-12-16.
@@ -55,3 +55,5 @@ stderr and normalized output are under `<t|u>/<mode>/`.
 An endpoint written for this observation, not S3 or an emulator of it: it
 serves one page per prefix and answers every bucket alike. Nothing here is
 about listing behaviour.
+
+The script also leaves an empty `stdout.log` beside each dataset run, the file the dataset mode's count is handed; it is not kept.
