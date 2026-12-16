@@ -78,6 +78,8 @@ EXPECTED_PAYLOADS = {
     # Observations only (receipts/observations-v0.7.26), no replayable run.meta.
     "daft": 0,
     "minio-mc": 10,
+    # Observations only (receipts/observations-v0.12.1), no replayable run.meta.
+    "obstore": 0,
     "ps3": 1,
     "rclone": 10,
     "s3-fast-list": 4,

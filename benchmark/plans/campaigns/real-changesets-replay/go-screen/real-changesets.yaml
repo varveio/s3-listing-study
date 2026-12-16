@@ -46,11 +46,12 @@
 # (docs/methodology.md, "Latency-treatment provenance, 2026-09-02"): a
 # same-bucket serial sample of about 100 unsigned 1,000-key pages over one
 # keep-alive connection from the runner's zone, whose p50 must be within about
-# 15 % of the 122 ms worker-page deadline. It does not exist for this fixture:
-# docs/instrument.md's serial-control table covers FourCast, NBM, NARA and
-# blockchain only. Until it is run and recorded, this rung's deadlines are
-# disclosed as unverified against a serial control, and the rung is not
-# dispatched.
+# 15 % of the 122 ms worker-page deadline. Met: the 2026-12-16 control
+# (serial-control-20261216-counted/observation.md beside this file, which
+# counts every connection; the row in docs/instrument.md's serial-control
+# table) measured a p50 of 128.5 ms over 100 pages, on two connections with 99
+# pages reusing one, so the deadline is 5 % below it, within the tolerance and
+# optimistic.
 #
 # Staged count (rule 1): 13,868,442, the rows of the staged part (the bundle's
 # fixture.json and the audit's scan agree). The fixture holds no directory

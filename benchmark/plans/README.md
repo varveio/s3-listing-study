@@ -64,6 +64,33 @@ fresh Batch VM with one task. The plan schema retains `reps` as an explicit
 schedule field, but published campaigns do not raise it without a dated
 methodology change. There are no cold/warm arms.
 
+## A screen's declarations sit beside its plan
+
+The screening rules ([`docs/methodology.md`](../../docs/methodology.md), the
+2026-12-16 screening and addenda changes) leave a rung's plan to name, before
+it runs, its staged count and any per-mode exclusion, which modes accumulate
+their listing, and which are single continuation chains. A plan states them in
+its header for a reader, and in `<bucket>.rules.yaml` beside it for the
+[rule calculators](../docs/running.md#screening-rule-calculators): the staged
+count (the manifest's total for a SeekParquet fixture, which the calculators
+re-read; the audited count otherwise) with its exclusions, the accumulating
+modes, and the serial modes with the claims they cite. Nothing else is in it.
+
+A rules file is not a plan and nothing loads it as one; no plan carries a key
+for it, so writing it moves no case identity. Its `plan_sha256` binds it to the
+plan bytes it was written against, and the calculators refuse it once the plan
+changes, until the two are reviewed together again. The FourCast rung's file
+was written after that rung ran, as a transcription of the header committed
+before it; every later one is written and reviewed with its plan, before its
+data.
+
+The campaign's own terms (the draw seed, the two ceilings and the provisioning
+allowance) are in
+[`campaigns/screen-2026-12.terms.yaml`](campaigns/screen-2026-12.terms.yaml),
+which a test checks against the methodology's dated ceiling change.
+[`spot-rates.yaml`](spot-rates.yaml) holds the hourly Spot rates the reserve
+calculator prices with: dated estimates, overridden per run with `--spot-rate`.
+
 ## Most tools just run
 
 A tool that runs once, at its usual mode, on the plan's own allocation says
@@ -524,6 +551,50 @@ with a reason. A tool retired from every future benchmark belongs in the shared
 plan may still exclude an active tool for a plan-specific reason. A tool that is
 simply absent from both layers is a validation error — registering a subject and
 forgetting a bucket should not look like a decision to skip it.
+
+A tool registered after a plan was written is the one exception, because that
+plan cannot mention it without an edit, and a plan with data stays as it ran.
+Registering a tool therefore adds one entry to
+[`late-registrations.yaml`](late-registrations.yaml) naming the tool, a reason,
+and every plan that predates it, each by path and by the SHA-256 of its exact
+bytes (the `plan_sha256` the plan's rows would carry). The entry is generated,
+not written by hand:
+
+```
+uv run python -m benchmark.plan_cli --late-registration obstore
+```
+
+prints, for the current commit, one item to paste under `late_registrations:`
+(replacing the `[]` for the first one):
+
+```yaml
+  - tool: obstore
+    reason: registered after these plans were written; it enters each rung that has run through an addendum
+    plans:
+      - path: benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml
+        plan_sha256: 6f01d6e891cab4396cb911d30d8ed299fb26eb7594a1c8a5192789cb531b9d5d
+      - ...
+```
+
+The list is every plan that loads at the registering commit and does not run
+or exclude the tool. A plan bound to a frozen release is refused at load and is
+not listed; an addendum written in the registering commit runs the tool, so it
+is not listed either. Alongside the entry, the registering change adds one
+addendum plan (`go-screen-addendum-<tool>/`, above) for each rung that has run
+and that the tool enters. It never edits an existing plan.
+
+What the check then guarantees: an exemption covers exactly the files it lists,
+at exactly the bytes it lists. Any other plan, whether new or a listed one whose
+bytes have changed, must run or exclude the tool itself. A listed plan whose
+bytes change is refused by every roster check until its entry is regenerated,
+so an exempt plan that has run keeps its bytes mechanically, not only by
+convention. `check_roster` also refuses a listed plan that runs or excludes the
+tool, an entry for an unregistered tool, a path that does not exist or is
+reached through a symlink, and a key written twice. What it cannot tell is
+whether a plan listed in the same change that adds it truly predates the tool:
+that is the reviewer's to see in the diff. `resolve-plan` prints each exemption
+that applies, beside the plan's exclusions. Nothing else reads the table: no
+case id, image set, receipt or release row hashes it.
 
 ## A row has a label; identity is minted at submit
 

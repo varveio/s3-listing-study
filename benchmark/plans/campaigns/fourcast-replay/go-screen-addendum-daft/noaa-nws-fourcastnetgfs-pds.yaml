@@ -106,11 +106,13 @@ tools:
       - {mode: glob-jsonl, concurrency: 32, purpose: diagnostic}
 
 # Every other registered tool is excluded here. Ten are screened in the rung's
-# own plan; s4cmd is excluded there too, for the reason below (it is also in
-# the shared exclusion in benchmark/plans/tools.yaml).
+# own plan; obstore is screened by its own addendum; s4cmd is excluded there
+# too, for the reason below (it is also in the shared exclusion in
+# benchmark/plans/tools.yaml).
 exclude:
   - {tool: aws-cli, reason: "in the go-screen rung's own plan"}
   - {tool: minio-mc, reason: "in the go-screen rung's own plan"}
+  - {tool: obstore, reason: "screened by its own addendum, go-screen-addendum-obstore"}
   - {tool: ps3, reason: "in the go-screen rung's own plan"}
   - {tool: rclone, reason: "in the go-screen rung's own plan"}
   - {tool: s3-fast-list, reason: "in the go-screen rung's own plan"}

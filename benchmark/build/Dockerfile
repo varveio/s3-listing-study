@@ -44,6 +44,23 @@ ADD --checksum=sha256:01f866e9c5f9b87c2b09116fa5d7c06695b106242d829a8bb32990c003
     https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.linux-amd64.RELEASE.2025-08-13T08-35-41Z /usr/bin/mc
 RUN chmod 0755 /usr/bin/mc
 
+# A library subject: two checksum-pinned wheels, installed offline with their
+# hashes required again, into a venv of its own; the study's launcher is the
+# entry point. See tools/obstore/build.
+FROM runtime_base AS obstore_install
+ADD --checksum=sha256:d31b255aec88d37636d374a651f5efc684c89716ab64dea6ac89d75801933af2 \
+    https://files.pythonhosted.org/packages/9f/de/dc6eb84ef8d1f96af626c83b3da436b1a4d6b89aa52b560d4451f9ca8ef8/obstore-0.12.1-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl \
+    /tmp/obstore-wheels/obstore-0.12.1-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
+ADD --checksum=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
+    https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl \
+    /tmp/obstore-wheels/typing_extensions-4.16.0-py3-none-any.whl
+COPY tools/obstore/build/requirements.txt /tmp/obstore-requirements.txt
+COPY tools/obstore/build/obstore_list.py /opt/obstore/obstore_list.py
+RUN /usr/bin/python3 -m venv /opt/obstore-venv \
+    && /opt/obstore-venv/bin/python -m pip install --no-index --find-links /tmp/obstore-wheels \
+      --require-hashes --no-deps -r /tmp/obstore-requirements.txt \
+    && /opt/obstore-venv/bin/python -I -c 'import obstore, obstore._obstore as o; assert (obstore.__version__, o._object_store_version) == ("0.12.1", "0.14.2")'
+
 FROM runtime_base AS ps3_install
 ADD --checksum=sha256:3bc7bbbb0d45d6f96b0130f98859ea7cfe693b13a8438461240423511322a9c2 \
     https://raw.githubusercontent.com/jboothomas/ps3/9428492291ef3aa824dba0b495583279c3d33760/pS3.0-1-16 /usr/local/bin/pS3
@@ -123,6 +140,8 @@ COPY --from=aws_cli_install /opt/aws-cli/ /opt/aws-cli/
 COPY --from=daft_install /opt/daft-venv/ /opt/daft-venv/
 COPY --from=daft_install /opt/daft/ /opt/daft/
 COPY --from=minio_mc_install /usr/bin/mc /usr/bin/mc
+COPY --from=obstore_install /opt/obstore-venv/ /opt/obstore-venv/
+COPY --from=obstore_install /opt/obstore/ /opt/obstore/
 COPY --from=ps3_install /usr/local/bin/pS3 /usr/local/bin/pS3
 COPY --from=rclone_install /usr/local/bin/rclone /usr/local/bin/rclone
 COPY --from=s3_fast_list_build /usr/src/app/target/release/s3-fast-list /usr/bin/s3-fast-list

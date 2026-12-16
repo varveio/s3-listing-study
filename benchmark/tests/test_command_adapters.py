@@ -8,6 +8,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 from urllib.parse import quote
 
 import pytest
@@ -42,6 +43,7 @@ TOOLS = (
     "aws-cli",
     "daft",
     "minio-mc",
+    "obstore",
     "ps3",
     "rclone",
     "s3-fast-list",
@@ -413,10 +415,29 @@ def _swath(mode: str, prefix: str) -> tuple[str, ...]:
     )
 
 
+def _obstore(mode: str, prefix: str) -> tuple[str, ...]:
+    assert mode == "stream-jsonl"
+    # The scope is always explicit: the literal prefix in one token, or the
+    # whole bucket; an unsigned stratum; obstore's own chunk size, 50.
+    return (
+        "--mode",
+        "stream",
+        "--bucket",
+        BUCKET,
+        "--region",
+        REGION,
+        f"--prefix={prefix}" if prefix else "--whole-bucket",
+        "--unsigned",
+        "--chunk-size",
+        "50",
+    )
+
+
 EXPECTED: dict[str, Callable[[str, str], tuple[str, ...]]] = {
     "aws-cli": _aws,
     "daft": _daft,
     "minio-mc": _minio,
+    "obstore": _obstore,
     "ps3": _ps3,
     "rclone": _rclone,
     "s3-fast-list": _s3_fast_list,
@@ -431,6 +452,7 @@ FIXED_PREFIXES = {
     "aws-cli": ("/usr/local/bin/aws",),
     "daft": ("/opt/daft-venv/bin/python", "-I", "/opt/daft/daft_list.py"),
     "minio-mc": ("/usr/bin/mc",),
+    "obstore": ("/opt/obstore-venv/bin/python", "-I", "/opt/obstore/obstore_list.py"),
     "ps3": ("/usr/local/bin/pS3",),
     "rclone": ("/usr/local/bin/rclone",),
     "s3-fast-list": ("/usr/bin/s3-fast-list",),
@@ -463,6 +485,7 @@ EXPECTED_MODES = {
         "find",
         "find-json",
     },
+    "obstore": {"stream-jsonl"},
     "ps3": {"list", "list-versions", "head"},
     "rclone": {
         "recursive-fastlist",
@@ -605,6 +628,7 @@ def test_an_empty_endpoint_is_byte_identical_for_every_capsule_mode(tool: str) -
             (),
             {"MC_HOST_s3": ENDPOINT, "MC_REGION": REGION},
         ),
+        ("obstore", "stream-jsonl", "p/", ("--endpoint", ENDPOINT), {}),
         ("ps3", "list", "", ("--endpoint-url", ENDPOINT), {}),
         (
             "rclone",
@@ -1447,3 +1471,140 @@ def test_daft_accepts_the_largest_u32_width() -> None:
         )
     )
     assert argv[argv.index("--max-connections") + 1] == str(2**32 - 1)
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        "data",  # not segment-terminated: obstore would list data/ and not data.txt
+        "/",  # the stripped form is empty: a whole-bucket listing
+        "/data/",  # obstore's parser drops the leading "/"
+        "data//",  # ...and the trailing one, so "data/" would be listed
+        "a//b/",
+        "a/./",
+        "a/../",
+        "ctrl\x01/",
+        "del\x7f/",
+    ],
+)
+def test_obstore_refuses_a_prefix_its_path_parser_would_change(prefix: str) -> None:
+    """obstore lists by whole path segment and re-parses its prefix; only a
+    slash-terminated prefix that parses unchanged means the literal S3 prefix."""
+    adapter = load_command_adapter(adapter_path("obstore"))
+    request = CommandRequest("stream-jsonl", BUCKET, REGION, prefix, tool="obstore")
+    with pytest.raises(CommandAdapterError, match="whole path segment"):
+        adapter.compile(request)
+
+
+def test_obstore_states_signing_endpoint_and_chunk_size_explicitly() -> None:
+    adapter = load_command_adapter(adapter_path("obstore"))
+    manifest = adapter.modes["stream-jsonl"]
+    # One continuation chain: no width axis, and no storage class to emit.
+    assert dict(manifest.axes) == {}
+    assert manifest.fields == ("key", "size", "etag", "mtime")
+    assert manifest.product_channel == "stdout"
+
+    def argv(**overrides: Any) -> tuple[str, ...]:
+        return adapter.compile(
+            CommandRequest("stream-jsonl", BUCKET, REGION, tool="obstore", **overrides)
+        )
+
+    assert argv()[-3:] == ("--unsigned", "--chunk-size", "50")
+    assert argv(signed=True)[-3:] == ("--signed", "--chunk-size", "50")
+    assert argv(config={"chunk_size": 1000})[-1] == "1000"
+    assert argv(config={"chunk_size": 2**64 - 1})[-1] == str(2**64 - 1)
+    # Beyond a 64-bit usize the binding raises OverflowError before any request.
+    for bad in (0, -1, True, "50", 1.5, 2**64):
+        with pytest.raises(CommandAdapterError, match="chunk_size"):
+            argv(config={"chunk_size": bad})
+    https = "https://s3.example.test"
+    assert argv(endpoint_url=https)[-5:-3] == ("--endpoint", https)
+    with pytest.raises(CommandAdapterError, match="http:// or https://"):
+        argv(endpoint_url="127.0.0.1:19090")
+
+
+def _obstore_launcher() -> dict[str, Any]:
+    """The launcher's functions, executed from source rather than imported: an
+    import would leave a __pycache__ in build/, whose every file is a hashed build
+    input. Nothing called here imports obstore."""
+    path = ROOT / "tools/obstore/build/obstore_list.py"
+    launcher: dict[str, Any] = {"__name__": "_obstore_launcher"}
+    exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), launcher)
+    return launcher
+
+
+@pytest.mark.parametrize(
+    "prefix", ["", "--/", "-/", "=/", "-a/", "--help/", "--prefix=x/", "-1/", "--whole-bucket/"]
+)
+def test_obstore_every_prefix_spelling_reaches_the_launcher_literally(prefix: str) -> None:
+    """The scope token is split off by hand before argparse, so a prefix shaped
+    like an option or a separator is the prefix; an empty one is the explicit
+    whole-bucket token. The in-image check of the queries these send is the
+    observation receipts/observations-v0.12.1/replay/requests.json."""
+    adapter = load_command_adapter(adapter_path("obstore"))
+    argv = adapter.compile(CommandRequest("stream-jsonl", BUCKET, REGION, prefix, tool="obstore"))
+    assert argv[:3] == FIXED_PREFIXES["obstore"]
+    parsed = _obstore_launcher()["parse_args"](list(argv[3:]))
+    assert parsed.prefix == (prefix.removesuffix("/") if prefix else None)
+    assert (parsed.bucket, parsed.region, parsed.unsigned) == (BUCKET, REGION, True)
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        (),
+        ("--whole-bucket", "--prefix=a/"),
+        ("--prefix=a/", "--prefix=b/"),
+        ("--prefix=",),
+        ("--prefix=/",),
+        ("--prefix=abc",),
+        ("--prefix", "a/"),
+        # Paths object_store's parser would change: listed as something else.
+        ("--prefix=//",),
+        ("--prefix=a//",),
+        ("--prefix=/a/",),
+        ("--prefix=/a//",),
+        ("--prefix=a/./",),
+        ("--prefix=a/../",),
+        ("--prefix=a\x01/",),
+        ("--prefix=a\x7f/",),
+    ],
+)
+def test_obstore_launcher_refuses_any_scope_but_exactly_one(scope: tuple[str, ...]) -> None:
+    """No silent fallback to the whole bucket: a missing, doubled, empty or
+    unterminated scope is a usage error before anything is listed."""
+    base = ["--mode", "stream", "--bucket", BUCKET, "--region", REGION, "--unsigned"]
+    with pytest.raises(SystemExit) as exited:
+        _obstore_launcher()["parse_args"]([*base, *scope, "--chunk-size", "50"])
+    assert exited.value.code == 2
+
+
+OBSTORE_PREFIX_SPELLINGS = (
+    "a/", "a/b/", "--/", "-/", "=/", "-a/", "--help/", "--prefix=x/", "-1/", "caf\u00e9/",
+    "a b/", "a", "/", "//", "a//", "/a/", "/a//", "a//b/", "./", "a/./", "a/../", "../",
+    "a\x01/", "a\x7f/", "a\t/",
+)  # fmt: skip
+
+
+@pytest.mark.parametrize("prefix", OBSTORE_PREFIX_SPELLINGS)
+def test_obstore_launcher_and_adapter_accept_exactly_the_same_prefixes(prefix: str) -> None:
+    """The launcher repeats the adapter's unchanged-path rule; on every spelling
+    the two agree, and what both accept the launcher passes on as the adapter
+    rendered it."""
+    from benchmark.runtime.command_adapter import CommandAdapterError as Refused
+
+    adapter = load_command_adapter(adapter_path("obstore"))
+    try:
+        adapter.compile(CommandRequest("stream-jsonl", BUCKET, REGION, prefix, tool="obstore"))
+        adapter_accepts = True
+    except Refused:
+        adapter_accepts = False
+    launcher = _obstore_launcher()
+    try:
+        parsed = launcher["scope_prefix"]([f"--prefix={prefix}"])
+        launcher_accepts = True
+    except launcher["ScopeError"]:
+        launcher_accepts = False
+    assert adapter_accepts == launcher_accepts
+    if launcher_accepts:
+        assert parsed == prefix.removesuffix("/")

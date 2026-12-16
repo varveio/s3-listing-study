@@ -1,0 +1,94 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "s7cmd.7737a126156f.s1",
+      "evidence_state": "RESULT_BOUND",
+      "exit": 0,
+      "http_errors": [
+        {
+          "delta": 0.0,
+          "tags": {}
+        }
+      ],
+      "http_requests": [
+        {
+          "delta": 7220.0,
+          "tags": {}
+        }
+      ],
+      "http_status_classes": [
+        {
+          "delta": 7220.0,
+          "tags": {
+            "protocol": "s3",
+            "status_class": "2xx"
+          }
+        }
+      ],
+      "list_index": {
+        "build": {
+          "budget_exhausted": 0,
+          "builds_recorded": 1,
+          "bytes": 132128,
+          "entries": 1056,
+          "groups_failed": 0,
+          "groups_indexed": 12,
+          "groups_skipped": 0,
+          "max_bytes": 67108864,
+          "pages": 346,
+          "seconds": 0.170959
+        },
+        "outcome": "index_in_use",
+        "requested": {
+          "enabled": true,
+          "max_bytes": null,
+          "seekparquet": true
+        }
+      },
+      "max_rss_kb": 93828,
+      "mode": "recursive-tsv-nosort",
+      "replay_state": "COMPLETE",
+      "replay_timing": "INSUFFICIENT_EVIDENCE",
+      "replay_timing_detail": {
+        "gate_version": 1,
+        "reasons": [
+          "replay has fewer than 5 resource samples"
+        ],
+        "resource": {
+          "high_cpu_fraction": 0.0,
+          "high_cpu_samples": 0,
+          "high_cpu_threshold": 0.9,
+          "samples": 2
+        },
+        "shapes": {
+          "structure_probe": {
+            "mean_ratio": 1.7422913821646153,
+            "overrun_fraction": 0.6741301059001513,
+            "overruns": 2228.0,
+            "request_mean_ms": 64.46478114009076,
+            "requested_ms": 37.0,
+            "requests": 3305.0
+          },
+          "worker_page": {
+            "mean_ratio": 0.038937057879948916,
+            "overrun_fraction": 0.020689655172413793,
+            "overruns": 81.0,
+            "request_mean_ms": 3.3096499197956577,
+            "requested_ms": 85.0,
+            "requests": 3915.0
+          }
+        },
+        "state": "INSUFFICIENT_EVIDENCE"
+      },
+      "result_sha256": "1cf8e57cbcf1fe9561e96d11742e865c6d49bbb805ae1b64690d61e8b05300c6",
+      "row_count": 4081170,
+      "state": "SUCCEEDED",
+      "tool": "s7cmd",
+      "wall_seconds": 25.242961,
+      "worker_exit": 0
+    }
+  ],
+  "group_id": "fc-addendum",
+  "kind": "campaign-grading-extract",
+  "timing_gate_version": 1
+}

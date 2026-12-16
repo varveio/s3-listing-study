@@ -17,6 +17,7 @@ default_modes:
   aws-cli: s3api-v2-text
   daft: glob-jsonl
   minio-mc: recursive
+  obstore: stream-jsonl
   ps3: list
   rclone: recursive-hierarchical
   s3-fast-list: list
