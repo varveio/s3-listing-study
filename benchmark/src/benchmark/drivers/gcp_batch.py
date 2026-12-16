@@ -215,29 +215,55 @@ def _subject_ulimit(tool: str) -> tuple[str, ...]:
     return ("--ulimit", S7CMD_NOFILE) if tool == "s7cmd" else ()
 
 
-def _fixture_staging_script(
-    uri: str,
-    expected_sha256: str,
-    *,
-    hints_uri: str | None = None,
-    hints_sha256: str | None = None,
-    s5cmd_shards_uri: str | None = None,
-    s5cmd_shards_sha256: str | None = None,
-) -> str:
-    """Download a staged fixture and refuse bytes outside its recorded identity.
+# Checks a staged SeekParquet dataset against its own manifest, whose digest the
+# script has already checked. Runs in the staging image under its bundled
+# interpreter (``CLOUDSDK_PYTHON``). ``list ROOT_URI DIR`` prints the URI of every
+# part the manifest names; ``verify DIR`` refuses a staged ``data/`` whose parts
+# are not exactly the manifest's, by name, size and SHA-256.
+SEEKPARQUET_STAGING_PY = r"""
+import hashlib, json, os, re, sys
 
-    The digest is over sorted ``name<TAB>size<TAB>sha256<NL>`` rows for the
-    immediate ``*.parquet`` children. The check runs before the replay server
-    starts, so mutable storage can serve only the bytes the case named. The
-    s3-fast-list hints companion and the s5cmd shards companion are each
-    digest-bound the same way: neither is trusted on emptiness alone.
-    """
-    destination = shlex.quote(REPLAY_FIXTURE_CONTAINER_DIR)
+command, root = sys.argv[1], sys.argv[-1]
+with open(os.path.join(root, "manifest.json"), "rb") as source:
+    manifest = json.load(source)
+if manifest.get("format") != "seekparquet":
+    sys.exit("fixture manifest is not a SeekParquet manifest")
+parts = manifest.get("parts")
+if not isinstance(parts, list) or not parts:
+    sys.exit("fixture manifest names no parts")
+names = []
+for part in parts:
+    path = part.get("path") if isinstance(part, dict) else None
+    if not isinstance(path, str) or not re.fullmatch(r"data/[A-Za-z0-9._-]+\.parquet", path):
+        sys.exit("fixture manifest part path is not data/<name>.parquet: %r" % (path,))
+    names.append(path)
+if len(set(names)) != len(names):
+    sys.exit("fixture manifest names a part twice")
+if command == "list":
+    print("\n".join(sys.argv[2] + name for name in names))
+    sys.exit(0)
+staged = sorted(
+    "data/" + name for name in os.listdir(os.path.join(root, "data")) if name.endswith(".parquet")
+)
+if staged != sorted(names):
+    sys.exit("staged data/ parts differ from the manifest: %r" % (staged,))
+for part in parts:
+    path = os.path.join(root, part["path"])
+    digest = hashlib.sha256()
+    with open(path, "rb") as source:
+        for chunk in iter(lambda: source.read(1 << 20), b""):
+            digest.update(chunk)
+    if os.path.getsize(path) != part.get("bytes") or digest.hexdigest() != part.get("sha256"):
+        sys.exit("fixture part %s does not match its manifest entry" % part["path"])
+print("seekparquet fixture verified: %d part(s)" % len(parts))
+"""
+
+
+def _parts_staging_commands(destination: str, uri: str, expected_sha256: str) -> list[str]:
+    """Java-era parts: the digest is over sorted ``name<TAB>size<TAB>sha256<NL>`` rows."""
     source = shlex.quote(uri)
     expected = shlex.quote(expected_sha256)
-    commands = [
-        "set -o pipefail",
-        f"mkdir -p {destination}",
+    return [
         f"gcloud storage cp {source} {destination}/",
         'manifest="$(mktemp)"',
         f"files=({destination}/*.parquet)",
@@ -252,6 +278,56 @@ def _fixture_staging_script(
         '{ echo "fixture digest mismatch: $actual" >&2; exit 1; }',
         'rm -f "$manifest"',
     ]
+
+
+def _seekparquet_staging_commands(destination: str, uri: str, expected_sha256: str) -> list[str]:
+    """A SeekParquet dataset: ``manifest.json`` is the identity, then the parts it names.
+
+    The manifest's SHA-256 is checked before it is read, so every part path,
+    size and digest the rest of staging trusts comes from the bytes the case
+    named. Only the parts the manifest lists are downloaded, into the ``data/``
+    layout the Go server opens as one dataset.
+    """
+    root = replay_contract.fixture_root(uri)
+    manifest = f"{destination}/{replay_contract.SEEKPARQUET_MANIFEST_NAME}"
+    python = '"${CLOUDSDK_PYTHON:-python3}"'
+    script = shlex.quote(SEEKPARQUET_STAGING_PY)
+    return [
+        f"mkdir -p {destination}/data",
+        f"gcloud storage cp {shlex.quote(uri)} {manifest}",
+        f'actual="$(sha256sum {manifest})"; actual="${{actual%% *}}"',
+        f'[[ "$actual" == {shlex.quote(expected_sha256)} ]] || '
+        '{ echo "fixture manifest digest mismatch: $actual" >&2; exit 1; }',
+        f"{python} -c {script} list {shlex.quote(root)} {destination} | "
+        f"gcloud storage cp --read-paths-from-stdin {destination}/data/",
+        f"{python} -c {script} verify {destination}",
+    ]
+
+
+def _fixture_staging_script(
+    uri: str,
+    expected_sha256: str,
+    *,
+    hints_uri: str | None = None,
+    hints_sha256: str | None = None,
+    s5cmd_shards_uri: str | None = None,
+    s5cmd_shards_sha256: str | None = None,
+) -> str:
+    """Download a staged fixture and refuse bytes outside its recorded identity.
+
+    Java-era parts are bound by the digest over their sorted manifest rows; a
+    SeekParquet dataset by its ``manifest.json`` digest and that manifest's
+    per-part sizes and digests. The check runs before the replay server
+    starts, so mutable storage can serve only the bytes the case named. The
+    s3-fast-list hints companion and the s5cmd shards companion are each
+    digest-bound the same way: neither is trusted on emptiness alone.
+    """
+    destination = shlex.quote(REPLAY_FIXTURE_CONTAINER_DIR)
+    commands = ["set -o pipefail", f"mkdir -p {destination}"]
+    if replay_contract.fixture_layout(uri) == replay_contract.FIXTURE_LAYOUT_SEEKPARQUET:
+        commands.extend(_seekparquet_staging_commands(destination, uri, expected_sha256))
+    else:
+        commands.extend(_parts_staging_commands(destination, uri, expected_sha256))
     if hints_uri is not None:
         assert hints_sha256 is not None
         hints_source = shlex.quote(hints_uri)
@@ -290,17 +366,82 @@ def _fixture_staging_script(
 
 
 def _fixture_companion_uri(uri: str, name: str) -> str:
-    """The fixed companion object beside a staged multipart fixture."""
+    """The fixed companion object beside a staged fixture bundle.
+
+    Beside the parts of a Java-era multipart fixture; at the dataset root, next
+    to ``manifest.json``, for a SeekParquet dataset. Either way it is staged to
+    the same container path, and the subject config binds its digest.
+    """
+    if replay_contract.fixture_layout(uri) == replay_contract.FIXTURE_LAYOUT_SEEKPARQUET:
+        return replay_contract.fixture_root(uri) + name
     parent, separator, leaf = uri.rpartition("/")
     if not separator or leaf != "part-*.parquet":
         raise CampaignError(
-            "fixture-backed companion requires fixture_uri ending in part-*.parquet"
+            "fixture-backed companion requires fixture_uri ending in part-*.parquet "
+            "or naming a SeekParquet dataset's manifest.json"
         )
     return f"{parent}/{name}"
 
 
 def _fixture_hints_uri(uri: str) -> str:
     return _fixture_companion_uri(uri, REPLAY_FIXTURE_HINTS_NAME)
+
+
+JAVA_REPLAY_RELEASE_TAG = "2026-09-scale-diagnostics"
+"""Where the Java replay server's launch path lives on.
+
+HEAD launches only the Go server. A plan or recorded attempt that names the
+Java server is refused rather than rendered, and reproducing it means checking
+out this tag, which carries the harness the release ran on.
+"""
+
+GO_PREFETCH_WINDOW_ROWS = 12500
+"""The window the Go server's cache fills ramp to when prefetch is on.
+
+The server's own default, and the size the Java server used (swath
+``docs/internals/replay-java.md``). Go has no on/off switch: ``0`` turns it off.
+"""
+
+
+def _go_server_flags(allocation: replay_contract.ReplayAllocation) -> list[str]:
+    """The allocation's server-specific flags.
+
+    Prefetch maps to the window-cache flags. The optional controls are rendered
+    only when a case states them, so the server's own default applies otherwise.
+    """
+    flags = [
+        "--prefetch-window-rows",
+        str(GO_PREFETCH_WINDOW_ROWS) if allocation.replay_prefetch else "0",
+        "--prefetch-max-windows",
+        str(allocation.replay_prefetch_max_windows),
+    ]
+    if allocation.replay_response_buffer_budget_bytes is not None:
+        flags.extend(
+            ("--response-buffer-budget", str(allocation.replay_response_buffer_budget_bytes))
+        )
+    if allocation.replay_list_index is not None:
+        # Go's flag package reads a separate "false" after a boolean flag as a
+        # positional argument, so a boolean is always spelled with "=".
+        flags.append(f"--list-index={'true' if allocation.replay_list_index else 'false'}")
+    if allocation.replay_list_index_max_bytes is not None:
+        flags.extend(("--list-index-max-bytes", str(allocation.replay_list_index_max_bytes)))
+    return flags
+
+
+def _server_environment(allocation: replay_contract.ReplayAllocation) -> dict[str, str]:
+    """The runtime limits the Go server reads from its environment.
+
+    One scheduler thread per allocated vCPU, and ``replay_heap_percent`` of the
+    container ceiling as the runtime's soft memory limit, which paces its
+    garbage collector; the hard ceiling stays the container's. (The field kept
+    its name from the Java server, where it sized the heap the same way.)
+    """
+    return {
+        "GOMAXPROCS": str(allocation.replay_vcpus),
+        "GOMEMLIMIT": str(
+            allocation.replay_memory_gb * 1024**3 * allocation.replay_heap_percent // 100
+        ),
+    }
 
 
 def render_batch_job(
@@ -345,19 +486,24 @@ def render_batch_job(
             )
         container["options"] = shlex.join((*plain_subject_options, *_subject_ulimit(attempt.tool)))
     else:
+        backend = replay.backend
+        if not backend.is_go:
+            # The document still parses, so recorded Java-era attempts stay
+            # readable; launching one would run whatever this code renders
+            # against a server it no longer describes.
+            raise CampaignError(
+                f"replay server {backend.server_image_uri} is the Java swath-replay, which "
+                "this harness no longer launches: the replay instrument is the Go server "
+                "(replay.server_implementation: go). Java-era plans and attempts run from "
+                f"the {JAVA_REPLAY_RELEASE_TAG} tag."
+            )
+        # The Go contract refuses a case without a staged fixture.
+        assert backend.fixture_uri is not None
         allocation = replay.allocation
         subject_config = json.loads(attempt.config)
         mode = subject_config.get("mode")
         fixture_hints = attempt.tool == "s3-fast-list" and mode == "list-hinted-fixture"
         fixture_s5cmd_shards = attempt.tool == "s5cmd" and mode == "fanout-fixture-with-dirs"
-        if (fixture_hints or fixture_s5cmd_shards) and replay.backend.fixture_uri is None:
-            # Otherwise this renders and submits cleanly, and the subject dies at
-            # runtime on a companion path staging never mounted -- a burned VM
-            # instead of a refusal here, before anything is spent.
-            raise CampaignError(
-                f"fixture-companion mode {mode!r} requires a staged fixture bundle: "
-                "replay.backend.fixture_uri must end in part-*.parquet"
-            )
         hints_file_sha256 = subject_config.get("hints_file_sha256")
         if fixture_hints and (
             not isinstance(hints_file_sha256, str) or SHA256_RE.fullmatch(hints_file_sha256) is None
@@ -376,16 +522,10 @@ def render_batch_job(
             container_memory_gb=container_memory,
         )
         container["options"] = _runnable_options(summary.subject_cpuset, container_memory)
-        backend = replay.backend
-        fixture_path = (
-            REPLAY_FIXTURE_CONTAINER_DIR
-            if backend.fixture_uri is not None
-            else f"/fixtures/{attempt.target_bucket}"
-        )
         server_commands = [
             "serve",
             "--fixture",
-            fixture_path,
+            REPLAY_FIXTURE_CONTAINER_DIR,
             "--bucket",
             attempt.target_bucket,
             "--host",
@@ -401,10 +541,7 @@ def render_batch_job(
             "--max-concurrent-requests",
             str(allocation.replay_max_concurrent_requests),
         ]
-        if allocation.replay_delimiter_connections is not None:
-            server_commands.extend(
-                ("--delimiter-connections", str(allocation.replay_delimiter_connections))
-            )
+        server_commands.extend(_go_server_flags(allocation))
         profile_spec = backend.profile_spec
         if profile_spec is not None:
             assert backend.latency_scale is not None
@@ -426,46 +563,42 @@ def render_batch_job(
             )
             if part
         )
-        staging_runnable = None
-        if backend.fixture_uri is not None:
-            volume = f"--volume={REPLAY_FIXTURE_HOST_DIR}:{REPLAY_FIXTURE_CONTAINER_DIR}"
-            server_options = f"{server_options} {volume}"
-            hints_uri = _fixture_hints_uri(backend.fixture_uri) if fixture_hints else None
-            s5cmd_shards_uri = (
-                _fixture_companion_uri(backend.fixture_uri, REPLAY_FIXTURE_S5CMD_SHARDS_NAME)
-                if fixture_s5cmd_shards
-                else None
-            )
-            if fixture_hints or fixture_s5cmd_shards:
-                subject_options = f"{subject_options} {volume}:ro"
-            staging_runnable = {
-                "container": {
-                    "imageUri": REPLAY_STAGING_IMAGE,
-                    "commands": [
-                        "-ceu",
-                        _fixture_staging_script(
-                            backend.fixture_uri,
-                            backend.fixture_sha256,
-                            hints_uri=hints_uri,
-                            hints_sha256=(hints_file_sha256 if fixture_hints else None),
-                            s5cmd_shards_uri=s5cmd_shards_uri,
-                            s5cmd_shards_sha256=(
-                                s5cmd_shards_sha256 if fixture_s5cmd_shards else None
-                            ),
-                        ),
-                    ],
-                    "options": shlex.join(("--entrypoint", "/bin/bash", volume)),
-                },
-                # Batch injects /usr/bin/python3, which the slim Cloud CLI
-                # image does not contain. Pin its own bundled interpreter.
-                "environment": {
-                    "variables": {
-                        "CLOUDSDK_PYTHON": (
-                            "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
-                        )
-                    }
-                },
-            }
+        volume = f"--volume={REPLAY_FIXTURE_HOST_DIR}:{REPLAY_FIXTURE_CONTAINER_DIR}"
+        server_options = f"{server_options} {volume}"
+        hints_uri = _fixture_hints_uri(backend.fixture_uri) if fixture_hints else None
+        s5cmd_shards_uri = (
+            _fixture_companion_uri(backend.fixture_uri, REPLAY_FIXTURE_S5CMD_SHARDS_NAME)
+            if fixture_s5cmd_shards
+            else None
+        )
+        if fixture_hints or fixture_s5cmd_shards:
+            subject_options = f"{subject_options} {volume}:ro"
+        staging_runnable = {
+            "container": {
+                "imageUri": REPLAY_STAGING_IMAGE,
+                "commands": [
+                    "-ceu",
+                    _fixture_staging_script(
+                        backend.fixture_uri,
+                        backend.fixture_sha256,
+                        hints_uri=hints_uri,
+                        hints_sha256=(hints_file_sha256 if fixture_hints else None),
+                        s5cmd_shards_uri=s5cmd_shards_uri,
+                        s5cmd_shards_sha256=(s5cmd_shards_sha256 if fixture_s5cmd_shards else None),
+                    ),
+                ],
+                "options": shlex.join(("--entrypoint", "/bin/bash", volume)),
+            },
+            # Batch injects /usr/bin/python3, which the slim Cloud CLI
+            # image does not contain. Pin its own bundled interpreter.
+            "environment": {
+                "variables": {
+                    "CLOUDSDK_PYTHON": (
+                        "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
+                    )
+                }
+            },
+        }
         server_runnable = {
             "background": True,
             "container": {
@@ -473,22 +606,11 @@ def render_batch_job(
                 "commands": server_commands,
                 "options": server_options,
             },
-            "environment": {
-                "variables": {
-                    "JAVA_TOOL_OPTIONS": (
-                        f"-XX:MaxRAMPercentage={allocation.replay_heap_percent} "
-                        "-Dswath.replay.prefetch.enabled="
-                        f"{'true' if allocation.replay_prefetch else 'false'} "
-                        "-Dswath.replay.prefetch.max-windows="
-                        f"{allocation.replay_prefetch_max_windows}"
-                    )
-                }
-            },
+            "environment": {"variables": _server_environment(allocation)},
         }
         container["options"] = subject_options
         runnables = [output_initializer, server_runnable, subject_runnable]
-        if staging_runnable is not None:
-            runnables.insert(0, staging_runnable)
+        runnables.insert(0, staging_runnable)
     readiness_allowance = REPLAY_READINESS_TIMEOUT_S if replay is not None else 0
     default_duration = (
         attempt.timeout_s + int(options.term_grace) + DEADLINE_SLACK_S + readiness_allowance
