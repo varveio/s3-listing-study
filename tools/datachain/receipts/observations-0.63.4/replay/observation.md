@@ -90,8 +90,9 @@ recorded.)
   lived less than 0.2 s could go unseen. By the source, a child starts only
   when a page reaches the split step after 10,000 rows, and a seeded range
   that ends in its first page never reaches it (inferred). With one usable CPU
-  there is no pool and at most 16 ranges, so the rule keeps every third
-  folder, and that run drew 35 pages.
+  there is no pool and 16 range workers, so the cut seeds at most 16 ranges
+  beside the initial one: the rule keeps every third of the 48 folders (16
+  seeded ranges plus the initial range), and that run drew 35 pages.
 - **`range_listing` on: midpoint splitting.** On `flat` and `flat-large` the cut
   found no folder past the first page, and the runs split by midpoint keys:
   more worker pages than keys / 1,000, and two child Python processes appeared.
@@ -107,7 +108,8 @@ recorded.)
   properties of a fixture.
 - **Over-read.** On these generated fixtures every range-on run drew more
   objects than it emitted rows
-  (49,500 for 25,000 on `folders`; 1,595,002 and 1,522,002 for 1,000,000 on `flat-large`):
+  (on `folders` with two usable CPUs 49,500 for 25,000, and with one 33,500;
+  1,595,002 and 1,522,002 for 1,000,000 on `flat-large`):
   a bounded range's last page can run past its upper key, and those keys
   belong to the next range. Range-off runs drew exactly one object per row.
   Other key layouts were not tried.

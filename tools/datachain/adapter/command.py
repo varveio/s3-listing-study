@@ -40,7 +40,8 @@ SUPPORTS_UNSIGNED = True
 """``--anonymous`` passes ``anon=True``: unsigned requests. The signed path
 passes ``anon=False`` and leaves credentials to the AWS credential chain. Both
 modes were observed unsigned; only ``list-storage-tsv`` with range listing on
-was also observed signed, against an emulator that accepts any credential.
+was also observed signed, with LocalStack's ``test``/``test`` credential, which
+that emulator accepted.
 ``anon`` is never left at ``None``,
 under which DataChain chooses unsigned requests itself when it finds no
 credentials (claim ``anon-none-chooses``)."""

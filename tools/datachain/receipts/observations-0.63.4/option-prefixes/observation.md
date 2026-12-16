@@ -6,9 +6,12 @@ command-line option, or that holds a bracket or brace DataChain does not
 expand, reaches the server literally, and that the harness's normalise and
 count paths read the product scoped to that prefix.
 
-Date (UTC): 2026-12-16. Same subject image, emulator instance and subject
-container as [`../adapter-modes/observation.md`](../adapter-modes/observation.md),
-run after it.
+Date (UTC): 2026-12-16. Same emulator instance and subject container as
+[`../adapter-modes/observation.md`](../adapter-modes/observation.md), run
+after it. This summary records only the image tag,
+`s3study-datachain-0.63.4-install:local`; its image ID is taken from the
+adjacent observation, whose summary recorded the ID that tag named on that
+run (`sha256:ad88a374…`), and is not recorded here.
 
 ## What ran
 
@@ -23,8 +26,10 @@ objects into a fresh bucket: `-a/one`, `-a/two`, `--help/one`, `-1/one`,
 `--config=x/one`, `--/one`, `-/one`, `=/one`, `x{a}]/one`, `x{}/one` and
 `plain/one`. It then ran both modes scoped to each of the nine prefixes `-a/`,
 `--help/`, `-1/`, `--config=x/`, `--/`, `-/`, `=/`, `x{a}]/` and `x{}/`, with
-the subject's endpoint pointed at a recording proxy on the host that forwarded
-every request to LocalStack unchanged and kept its method and target, and
+the subject's endpoint pointed at a recording proxy on the host that kept each
+request's method and target and sent a new request to LocalStack with the same
+method, request target (the prefix query parameter included), headers other
+than `Host`, and body, and
 passed each product to `benchmark.adapters.normalize_to_path` and
 `benchmark.adapters.count_rows` with that prefix, the calls the verifier and the
 worker make. It also asked the adapter to compile the prefixes `--`, `x{a,b}/`

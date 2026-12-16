@@ -10,8 +10,10 @@ scoped to each prefix exactly as adapter-modes/observe.py runs them
 (harness-compiled argv and environment, the worker's subject environment, CPUs
 0-1, the sink at /sink), and hands each product to the harness's normalise path
 and count path with that prefix. The subject reaches ENDPOINT through a
-recording proxy on 127.0.0.1:4567 that forwards each request unchanged and keeps
-its method and target, so the summary shows the `prefix` every request carried.
+recording proxy on 127.0.0.1:4567 that keeps each request's method and target
+and sends a new request upstream with the same method, target (so the `prefix`
+query parameter), headers other than Host, and body, so the summary shows the
+`prefix` every request carried.
 PREFIX_REFUSED are spellings the adapter refuses at compile time; the summary
 records each refusal.
 """
@@ -61,7 +63,8 @@ PROXY_PORT = 4567
 
 
 class Recorder(http.server.BaseHTTPRequestHandler):
-    """Forwards each request to the endpoint unchanged and records its target."""
+    """Records each request's method and target, then sends a new request upstream
+    with the same method, target, body and headers other than Host."""
 
     upstream = ""
     seen: ClassVar[list[tuple[str, str]]] = []

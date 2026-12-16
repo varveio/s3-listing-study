@@ -109,7 +109,8 @@ Every argv is `/opt/datachain/bin/datachain-list <mode> s3://<bucket>/<prefix>
 LocalStack is not AWS S3. 321 keys are below every point at which DataChain's
 range engine splits or starts child processes (the replay observation,
 [`../replay/observation.md`](../replay/observation.md), covers those). Signing
-was exercised only for the range-on stream mode, against an emulator that
-accepts any credential; the snapshot mode ran unsigned only. Nothing here
+was exercised only for the range-on stream mode, with LocalStack's
+`test`/`test` credential, which the emulator accepted; no real credential was
+checked, and the snapshot mode ran unsigned only. Nothing here
 exercises throttling, faults, a memory-limited container, scale, or real-S3
 behaviour.

@@ -679,7 +679,7 @@
     },
     {
       "id": "over-read",
-      "statement": "S3 cannot stop a request at a range's upper bound, so a bounded range's last page can hold keys past it; they make no rows there, and the range stops after a page whose last key is past its bound. On the replay server's generated fixtures every range-on run drew more objects than it emitted rows, 49,500 objects for 25,000 rows on the 50-folder fixture.",
+      "statement": "S3 cannot stop a request at a range's upper bound, so a bounded range's last page can hold keys past it; they make no rows there, and the range stops after a page whose last key is past its bound. On the replay server's generated fixtures every range-on run drew more objects than it emitted rows: on the 50-folder fixture, 49,500 objects for 25,000 rows with two usable CPUs and 33,500 with one.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",

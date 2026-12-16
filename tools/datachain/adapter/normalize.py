@@ -107,7 +107,7 @@ def _unescape(raw: bytes, number: int) -> bytes:
 
 
 def _desanitize(encoded: str) -> str:
-    """``_desanitize_ds_name`` (``src/datachain/lib/listing.py:452-475`` @8b7e923)."""
+    """``_desanitize_ds_name`` (``src/datachain/lib/listing.py:428-450`` @8b7e923)."""
 
     def replace(match: re.Match[str]) -> str:
         bmp, wide, low = match.groups()
