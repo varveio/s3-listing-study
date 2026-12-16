@@ -344,6 +344,29 @@ class Exclusion:
 
 
 @dataclass(frozen=True)
+class LateRegistration:
+    """A tool registered after these plans were written, which they do not run.
+
+    Held outside every plan, in ``benchmark/plans/late-registrations.yaml``,
+    because the alternative is an ``exclude`` line added to each plan that
+    predates the tool, and a plan that has data stays as it ran
+    (``docs/methodology.md``, the 2026-12-16 addenda change). It names its
+    plans one by one: a plan it does not name must still run or exclude the
+    tool, so a plan written after the registration cannot omit it silently.
+    """
+
+    tool: str
+    reason: str
+    plans: tuple[str, ...]
+    """Repo-relative paths, as written in the table."""
+    resolved: frozenset[Path]
+    """The same files, resolved, for matching a loaded plan's path."""
+
+
+LATE_REGISTRATIONS = "late-registrations.yaml"
+
+
+@dataclass(frozen=True)
 class Plan:
     """One bucket's plan, plus the bytes it was read from."""
 
@@ -634,6 +657,75 @@ def load_default_modes(path: Path) -> dict[str, str]:
 def load_default_exclusions(path: Path) -> tuple[Exclusion, ...]:
     """Read tools intentionally absent from every current benchmark plan."""
     return _exclusions(_tool_defaults_document(path), path, where="tool defaults")
+
+
+def load_late_registrations(
+    path: Path | None = None, *, root: Path | None = None
+) -> tuple[LateRegistration, ...]:
+    """Read ``benchmark/plans/late-registrations.yaml``: tools and the plans that predate them.
+
+    Each listed plan is a repo-relative path to a file that exists under
+    ``root`` (the repository by default), so a typo or a moved plan is refused
+    here rather than leaving the tool undeclared somewhere else. An absent file
+    is an empty table: it can only make the roster check stricter.
+    """
+    base = bench_dir().parents[1] if root is None else root
+    path = bench_dir() / LATE_REGISTRATIONS if path is None else path
+    if not path.exists():
+        return ()
+    _, doc = _read_yaml_mapping(path, "late registrations")
+    _reject_unknown(doc, ("spec_version", "late_registrations"), "late registrations", path)
+    _require_spec_version(doc, "late registrations", path)
+    raw = doc.get("late_registrations")
+    if not isinstance(raw, list):
+        raise PlanError(f"'late_registrations' in {path} is not a list")
+    entries: dict[str, LateRegistration] = {}
+    for entry in raw:
+        if not isinstance(entry, dict):
+            raise PlanError(f"'late_registrations' in {path} has a non-mapping entry: {entry!r}")
+        _reject_unknown(entry, ("tool", "reason", "plans"), "'late_registrations' entry", path)
+        tool = _string(entry, "tool", "late_registrations", path)
+        # One entry per tool, so the plans a tool predates are read in one place.
+        if tool in entries:
+            raise PlanError(f"'late_registrations' in {path} lists {tool} twice")
+        plans = entry.get("plans")
+        if not isinstance(plans, list) or not plans:
+            raise PlanError(f"'late_registrations' {tool} in {path} names no plans")
+        resolved: set[Path] = set()
+        for plan in plans:
+            if (
+                not isinstance(plan, str)
+                or not plan.startswith("benchmark/plans/")
+                or Path(plan).as_posix() != plan
+                or ".." in Path(plan).parts
+            ):
+                raise PlanError(
+                    f"'late_registrations' {tool} in {path}: {plan!r} is not a canonical "
+                    "repo-relative path under benchmark/plans/"
+                )
+            target = (base / plan).resolve()
+            if not target.is_file():
+                raise PlanError(
+                    f"'late_registrations' {tool} in {path} names {plan}, which does not exist"
+                )
+            if target in resolved:
+                raise PlanError(f"'late_registrations' {tool} in {path} names {plan} twice")
+            resolved.add(target)
+        entries[tool] = LateRegistration(
+            tool=tool,
+            reason=_string(entry, "reason", "late_registrations", path),
+            plans=tuple(plans),
+            resolved=frozenset(resolved),
+        )
+    return tuple(entries.values())
+
+
+def late_registrations_for(
+    plan: Plan, table: Sequence[LateRegistration]
+) -> tuple[LateRegistration, ...]:
+    """The entries that name this plan's file."""
+    resolved = plan.path.resolve()
+    return tuple(entry for entry in table if resolved in entry.resolved)
 
 
 def _read_yaml_mapping(path: Path, what: str) -> tuple[bytes, dict[str, Any]]:
@@ -1731,17 +1823,49 @@ def _reject_overlap(plan: Plan, path: Path) -> None:
         seen.add(key)
 
 
-def check_roster(plan: Plan, registered: Collection[str]) -> None:
+def check_roster(
+    plan: Plan,
+    registered: Collection[str],
+    late_registrations: Sequence[LateRegistration] | None = None,
+) -> None:
     """Every registered tool must be run or excluded — silence is not a decision.
 
     Kept out of :func:`Plan.load` because it needs the repository's tool set,
     and a plan should be readable and testable without one.
+
+    The one other answer is a late registration: a tool registered after this
+    plan was written, named with this plan's path in
+    ``benchmark/plans/late-registrations.yaml`` (the default table). Every
+    entry in the table must name a registered tool, whichever plan is checked,
+    and a plan the table exempts must not also state the tool itself.
     """
-    undeclared = sorted(set(registered) - plan.declared())
+    table = load_late_registrations() if late_registrations is None else late_registrations
+    stray = sorted({entry.tool for entry in table} - set(registered))
+    if stray:
+        raise PlanError(
+            f"{LATE_REGISTRATIONS} names unregistered tool(s) {', '.join(stray)} "
+            "(no build/image.json)"
+        )
+    exempt = {entry.tool for entry in late_registrations_for(plan, table)}
+    ran = sorted(exempt & {case.tool for case in plan.cases})
+    if ran:
+        raise PlanError(
+            f"plan {plan.path} runs {', '.join(ran)}, which {LATE_REGISTRATIONS} exempts "
+            "it from — a plan that runs a tool is not one that predates it"
+        )
+    excluded = sorted(exempt & {e.tool for e in plan.exclusions})
+    if excluded:
+        raise PlanError(
+            f"plan {plan.path} excludes {', '.join(excluded)}, which {LATE_REGISTRATIONS} "
+            "already exempts it from — state it once, and leave a plan that predates "
+            "the tool as it was"
+        )
+    undeclared = sorted(set(registered) - plan.declared() - exempt)
     if undeclared:
         raise PlanError(
             f"plan {plan.path} does not mention {', '.join(undeclared)} — "
-            "list each under 'tools' or 'exclude' with a reason"
+            "list each under 'tools' or 'exclude' with a reason, or, for a tool "
+            f"registered after this plan was written, under its entry in {LATE_REGISTRATIONS}"
         )
     unknown = sorted(plan.declared() - set(registered))
     if unknown:

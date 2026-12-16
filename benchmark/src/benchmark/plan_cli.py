@@ -149,7 +149,11 @@ def _rows(loaded: bench.Plan) -> list[dict[str, object]]:
     return rows
 
 
-def _render(loaded: bench.Plan, rows: Sequence[dict[str, object]]) -> str:
+def _render(
+    loaded: bench.Plan,
+    rows: Sequence[dict[str, object]],
+    late: Sequence[bench.LateRegistration] = (),
+) -> str:
     columns = (
         "tool",
         "case",
@@ -172,6 +176,8 @@ def _render(loaded: bench.Plan, rows: Sequence[dict[str, object]]) -> str:
     lines.extend("  ".join(str(row[c]).ljust(widths[c]) for c in columns) for row in rows)
     for exclusion in loaded.exclusions:
         lines.append(f"excluded: {exclusion.tool} — {exclusion.reason}")
+    for entry in late:
+        lines.append(f"registered later: {entry.tool} — {entry.reason}")
     return "\n".join(lines)
 
 
@@ -180,13 +186,15 @@ def resolve_plan_main(argv: Sequence[str] | None = None) -> int:
     path = bench.default_path(args.bucket) if args.bucket else Path(args.path)
     try:
         loaded = bench.Plan.load(path)
+        table = bench.load_late_registrations()
         if not args.skip_roster:
-            bench.check_roster(loaded, registered_tools())
+            bench.check_roster(loaded, registered_tools(), table)
     except bench.PlanError as exc:
         print(f"resolve-plan: {exc}", file=sys.stderr)
         return 1
 
     rows = _rows(loaded)
+    late = bench.late_registrations_for(loaded, table)
     if args.json:
         print(
             json.dumps(
@@ -196,12 +204,13 @@ def resolve_plan_main(argv: Sequence[str] | None = None) -> int:
                     "plan_sha256": loaded.digest,
                     "cases": rows,
                     "exclusions": [{"tool": e.tool, "reason": e.reason} for e in loaded.exclusions],
+                    "late_registrations": [{"tool": e.tool, "reason": e.reason} for e in late],
                 },
                 indent=2,
             )
         )
     else:
-        print(_render(loaded, rows))
+        print(_render(loaded, rows, late))
     return 0
 
 

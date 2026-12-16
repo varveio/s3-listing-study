@@ -1403,20 +1403,158 @@ def test_a_registered_tool_the_plan_ignores_is_refused(tmp_path: Path) -> None:
     """Registering a tool and forgetting a campaign is the mistake this catches."""
     loaded = load(write(tmp_path, ONE_CASE))
     with pytest.raises(bench.PlanError):
-        bench.check_roster(loaded, {"aws-cli", "s5cmd"})
+        bench.check_roster(loaded, {"aws-cli", "s5cmd"}, ())
 
 
 def test_an_excluded_tool_satisfies_the_roster(tmp_path: Path) -> None:
     loaded = load(
         write(tmp_path, ONE_CASE, extra="exclude:\n  - tool: s5cmd\n    reason: not yet built\n")
     )
-    bench.check_roster(loaded, {"aws-cli", "s5cmd"})
+    bench.check_roster(loaded, {"aws-cli", "s5cmd"}, ())
 
 
 def test_an_unregistered_tool_is_refused(tmp_path: Path) -> None:
     loaded = load(write(tmp_path, ONE_CASE))
     with pytest.raises(bench.PlanError):
-        bench.check_roster(loaded, set())
+        bench.check_roster(loaded, set(), ())
+
+
+# ── late registrations ───────────────────────────────────────────────────────
+
+LATE_TOOL = "late-tool"
+"""A tool registered after every plan in the tree, which no plan mentions."""
+
+FOURCAST_RUNG = (
+    "benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml"
+)
+REPEATABILITY = "benchmark/plans/examples/repeatability/noaa-nws-rtofs-pds.yaml"
+
+
+def _late_table(
+    tmp_path: Path, body: str, *, root: Path = ROOT
+) -> tuple[bench.LateRegistration, ...]:
+    path = tmp_path / bench.LATE_REGISTRATIONS
+    path.write_text(f"spec_version: 2\nlate_registrations:\n{textwrap.indent(body, '  ')}")
+    return bench.load_late_registrations(path, root=root)
+
+
+def _entry(tool: str, *plans: str) -> str:
+    listed = "".join(f"\n    - {plan}" for plan in plans)
+    return (
+        f"- tool: {tool}\n  reason: registered after these plans were written\n  plans:{listed}\n"
+    )
+
+
+def _committed_plans() -> list[str]:
+    """Every plan in the tree that loads at HEAD: all but the shared tables and the frozen."""
+    shared = {"tools.yaml", "instances.yaml", bench.LATE_REGISTRATIONS}
+    return sorted(
+        path.relative_to(ROOT).as_posix()
+        for path in bench.bench_dir().rglob("*.yaml")
+        if path.name not in shared and bench.frozen_binding(path) is None
+    )
+
+
+def _load_committed(plan: str) -> bench.Plan:
+    if plan != REPEATABILITY:
+        return bench.Plan.load(ROOT / plan)
+    # The one plan that runs s4cmd, loaded as its own test above loads it.
+    shared = bench.load_default_exclusions(bench.bench_dir() / "tools.yaml")
+    return bench.Plan.load(
+        ROOT / plan, default_exclusions=tuple(e for e in shared if e.tool != "s4cmd")
+    )
+
+
+def test_a_tool_registered_later_leaves_every_committed_plan_as_it_is(tmp_path: Path) -> None:
+    """What a pending tool's branch does: one entry, and no plan file touched.
+
+    Without the entry every committed plan refuses the new roster, so the entry
+    is what passes it; with it, each plan keeps the bytes it is cited by.
+    """
+    plans = _committed_plans()
+    assert {FOURCAST_RUNG, REPEATABILITY} <= set(plans)
+    assert any("/go-screen-addendum-" in plan for plan in plans)
+    before = {plan: (ROOT / plan).read_bytes() for plan in plans}
+    registered = {*TOOLBOX_TOOLS, LATE_TOOL}
+    table = _late_table(tmp_path, _entry(LATE_TOOL, *plans))
+    for plan in plans:
+        loaded = _load_committed(plan)
+        with pytest.raises(bench.PlanError, match=f"does not mention {LATE_TOOL}"):
+            bench.check_roster(loaded, registered, ())
+        bench.check_roster(loaded, registered, table)
+    assert {plan: (ROOT / plan).read_bytes() for plan in plans} == before
+
+
+def test_a_late_tool_enters_a_rung_through_an_addendum_and_nowhere_else(tmp_path: Path) -> None:
+    """The rung's plan is exempt; its addendum runs the tool; a later plan must say."""
+    root = tmp_path / "repo"
+    stage = root / "benchmark/plans/campaigns/b-replay"
+    adapters = {**CAPSULES, LATE_TOOL: fixture_capsule(LATE_TOOL, unsigned=True, signed=True)}
+    rung = load(write(stage / "go-screen", ONE_CASE))
+    addendum = load(
+        write(
+            stage / "go-screen-addendum-late",
+            f"{LATE_TOOL}:\n  cases:\n    - {{mode: list}}\n",
+            extra="exclude:\n  - {tool: aws-cli, reason: ran in the rung's own plan}\n",
+        ),
+        adapters=adapters,
+    )
+    later = load(write(stage / "next-rung", ONE_CASE))
+    registered = {"aws-cli", LATE_TOOL}
+    rung_path = "benchmark/plans/campaigns/b-replay/go-screen/b.yaml"
+    addendum_path = "benchmark/plans/campaigns/b-replay/go-screen-addendum-late/b.yaml"
+    table = _late_table(tmp_path, _entry(LATE_TOOL, rung_path), root=root)
+
+    bench.check_roster(rung, registered, table)
+    bench.check_roster(addendum, registered, table)
+    with pytest.raises(bench.PlanError, match=f"does not mention {LATE_TOOL}"):
+        bench.check_roster(later, registered, table)
+
+    # A plan the entry names may not also run the tool, or state it a second time.
+    both = _late_table(tmp_path, _entry(LATE_TOOL, rung_path, addendum_path), root=root)
+    with pytest.raises(bench.PlanError, match=f"runs {LATE_TOOL}"):
+        bench.check_roster(addendum, registered, both)
+    restated = load(
+        write(
+            stage / "go-screen",
+            ONE_CASE,
+            extra=f"exclude:\n  - {{tool: {LATE_TOOL}, reason: added to a plan that ran}}\n",
+        )
+    )
+    with pytest.raises(bench.PlanError, match=f"excludes {LATE_TOOL}"):
+        bench.check_roster(restated, registered, table)
+
+
+def test_a_late_registration_naming_an_unregistered_tool_is_refused(tmp_path: Path) -> None:
+    """Checked over the whole table, whichever plan is being checked."""
+    table = _late_table(tmp_path, _entry("obstor", FOURCAST_RUNG))
+    loaded = load(write(tmp_path, ONE_CASE))
+    with pytest.raises(bench.PlanError, match=r"unregistered tool\(s\) obstor"):
+        bench.check_roster(loaded, {"aws-cli"}, table)
+
+
+@pytest.mark.parametrize(
+    ("body", "match"),
+    (
+        (_entry(LATE_TOOL, FOURCAST_RUNG.replace("/go-screen/", "/go-screen-x/")), "not exist"),
+        (_entry(LATE_TOOL, "/" + FOURCAST_RUNG), "canonical"),
+        (_entry(LATE_TOOL, "benchmark/plans/../plans/tools.yaml"), "canonical"),
+        (_entry(LATE_TOOL, "benchmark/plans/campaigns/*/go-screen/*.yaml"), "not exist"),
+        (_entry(LATE_TOOL, FOURCAST_RUNG, FOURCAST_RUNG), "twice"),
+        (_entry(LATE_TOOL, FOURCAST_RUNG) + _entry(LATE_TOOL, FOURCAST_RUNG), "twice"),
+        (f"- tool: {LATE_TOOL}\n  reason: r\n  plans: []\n", "names no plans"),
+        (f"- tool: {LATE_TOOL}\n  plans: [{FOURCAST_RUNG}]\n", "reason"),
+    ),
+)
+def test_a_malformed_late_registration_is_refused(tmp_path: Path, body: str, match: str) -> None:
+    with pytest.raises(bench.PlanError, match=match):
+        _late_table(tmp_path, body)
+
+
+def test_the_committed_late_registrations_name_registered_tools() -> None:
+    """The loader checks the plans exist; this holds the tools to the registered set."""
+    table = bench.load_late_registrations()
+    assert {entry.tool for entry in table} <= bench_cli.registered_tools()
 
 
 def test_a_mode_the_adapter_lacks_is_refused(tmp_path: Path) -> None:
