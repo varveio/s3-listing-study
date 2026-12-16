@@ -223,6 +223,16 @@ case may declare that its statistic is a **rate**, and for those:
 `reps` already allocates the repeats. What is new is only that completeness and
 retry stop treating a settled failure as something owed.
 
+**Known limitation (recorded 2026-12-16).** For a replay rate case, `report`
+falls short of the last rule. Its rate population is the attempts that pass
+the timing filter (`report.counts_as_measurement`: a calibrated capacity and a
+`TIMING_VALID` replay timing), so a settled failure that left no timing
+evidence drops out of the denominator. One success and one such failure render
+as `1/1`. Live-S3 rate cases carry no replay timing and are unaffected. The
+fix is to choose the rate population separately from timing eligibility; it
+has not been made, and the publication-status change of that date leaves this
+behaviour as it was.
+
 What `purpose` is *not* is a mode. Swath's `recursive-parquet` versus
 `recursive-parquet-sorted`, or TSV versus Parquet output, are the capsule's own
 vocabulary: they change what the subject does, they live in `config`, they are
