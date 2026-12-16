@@ -365,3 +365,41 @@ their numbers or adopted them as comparisons.
   relevant to this study's own credibility — it is exactly what will happen to
   our numbers, and it is why we wrote the comparison plan down before running it. See
   [`../tools/s5cmd/`](../tools/s5cmd/).
+
+## s7cmd historical deep-leaf concurrency
+
+**Status: source-supported correction; runtime impact `unverified`.** Every s7cmd
+record this study holds — the groundwork smoke receipts and every s7cmd row of
+`2026-09-scale-diagnostics` — ran s7cmd v1.5.0, whose `ls` engine is s3ls-rs
+1.0.3. In that engine the
+[leaf branch](https://github.com/nidor1998/s3ls-rs/blob/bf42067537da476b157b5d289a3e72d049b60db2/src/storage/s3/mod.rs#L580-L586)
+drops its semaphore permit before awaiting the sequential scan of each prefix
+below the fan-out depth: a leaf task needs a permit to start, but then scans
+without one. Leaves sit at the configured `--max-parallel-listing-max-depth`
+plus one — depth 3 with the default of 2, depth 2 in the 11 of the 24
+published rows that set it to 1. The configured `--max-parallel-listings` in
+those records is therefore not proof that the `ListObjectsV2` requests in
+flight stayed at or below it. More leaves than the width makes it possible
+for leaf scans alone to exceed it, if enough of them overlap in time; it does
+not establish that they did. And because discovery requests hold permits
+while leaf scans run beside them, the total can exceed the width with fewer
+leaves than that too.
+
+s3ls-rs fixed this in 1.1.0: from then on, including the
+[1.4.3 engine](https://github.com/nidor1998/s3ls-rs/blob/b745ccff06bd66b5562c3cd77cb51a999389baca/src/storage/s3/mod.rs#L620-L634)
+of s7cmd v1.11.0, the capsule's current subject, a leaf scan holds its permit
+until it finishes, so the ceiling is enforced for leaf scans too. A re-run at
+v1.11.0 therefore changes the version and the enforcement of the concurrency
+ceiling together. That may change the width a run actually reaches, or may
+not — on a flat fixture, which has no leaves below the fan-out depth, the two
+engines plausibly reach the same width — so a re-run cannot by itself
+attribute a difference to either. What a fixture needs to qualify the change
+is in [`../tools/s7cmd/docs/running.md`](../tools/s7cmd/docs/running.md#coverage-needed-to-qualify-the-leaf-permit-fix).
+
+The historical rows and receipts are unchanged and keep their meaning as
+records of what ran. No count, timing, memory or correctness conclusion
+follows from this source finding; the width the v1.5.0 runs actually reached,
+and whether it mattered, would need its own qualified evidence. Claim
+`parallel-path-algorithm` in
+[`../tools/s7cmd/data/claims.json`](../tools/s7cmd/data/claims.json) carries
+the correction.
