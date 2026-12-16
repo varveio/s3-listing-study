@@ -1113,6 +1113,89 @@ def test_s7cmd_aligned_reconstructs_object_and_prefix_keys_with_spaces() -> None
     ]
 
 
+S7CMD_DATE = b"2026-03-16T14:41:50Z"
+
+
+@pytest.mark.parametrize(
+    ("mode", "payload", "reason"),
+    [
+        # A row one field short: the old query emitted the ETag as the key.
+        ("recursive-tsv", S7CMD_DATE + b"\t12\tSTANDARD\tetag\n", b"has 4 fields"),
+        # A surplus TAB: the old query kept only the key's last fragment.
+        ("recursive-tsv", S7CMD_DATE + b"\t12\tSTANDARD\tetag\tdir/a\tb\n", b"has 6 fields"),
+        ("all-versions", S7CMD_DATE + b"\t12\tSTANDARD\tetag\tkey\n", b"has 5 fields"),
+        ("shallow-tsv", b"\tPRE\tSTANDARD\t\tdir/\n", b"malformed PRE"),
+        ("recursive-tsv", S7CMD_DATE + b"\tDELETE\t\t\tkey\n", b"malformed DELETE"),
+        ("all-versions", S7CMD_DATE + b"\tDELETE\t\t\t\tkey\n", b"malformed DELETE"),
+        ("recursive-tsv", b"yesterday\t12\tSTANDARD\tetag\tkey\n", b"date/size"),
+        ("recursive-tsv", S7CMD_DATE + b"\t1.2KiB\tSTANDARD\tetag\tkey\n", b"date/size"),
+        ("recursive-tsv", S7CMD_DATE + b"\t12\tSTANDARD\tetag\t\n", b"empty key"),
+        ("recursive-aligned", b"short row\n", b"too short"),
+        (
+            "recursive-aligned",
+            f"{'2026-03-16T14:41:50Z':<25}  {123456789012345:>14} key\n".encode(),
+            b"overflowing",
+        ),
+        (
+            "recursive-aligned",
+            f"{'not-a-date':<25}  {12:>14}  key\n".encode(),
+            b"date/size",
+        ),
+    ],
+)
+def test_s7cmd_text_modes_refuse_malformed_framing_in_both_paths(
+    mode: str, payload: bytes, reason: bytes
+) -> None:
+    done = run("s7cmd", mode, "", payload)
+    assert done.returncode != 0
+    assert reason in done.stderr
+    adapter = load_adapter(REPO, "s7cmd")
+    with pytest.raises(ContractViolation, match=reason.decode()):
+        adapter.count_rows(payload, mode)
+
+
+@pytest.mark.parametrize(
+    ("mode", "payload"),
+    [
+        ("recursive-tsv", S7CMD_DATE + b"\t1\tSTANDARD\tetag\tliteral\\x0akey\n"),
+        ("all-versions", S7CMD_DATE + b"\t1\tSTANDARD\tetag\tnull\tliteral\\x7fkey\n"),
+        ("shallow-tsv", b"\tPRE\t\t\tdir\\x09/\n"),
+        ("recursive-aligned", f"{'2026-03-16T14:41:50Z':<25}  {1:>14}  a\\x1bb\n".encode()),
+        ("recursive-one", b"a\\x00b\n"),
+        ("recursive-one-nosort", b"a\\x0db\n"),
+    ],
+)
+def test_s7cmd_text_modes_refuse_its_ambiguous_control_escape(mode: str, payload: bytes) -> None:
+    # s7cmd writes a control character as \xNN with lowercase hex, so a key whose
+    # text output holds that sequence may be the escape or the literal text.
+    done = run("s7cmd", mode, "", payload)
+    assert done.returncode != 0
+    assert b"ambiguous" in done.stderr
+    adapter = load_adapter(REPO, "s7cmd")
+    with pytest.raises(ContractViolation, match="ambiguous"):
+        adapter.count_rows(payload, mode)
+
+
+@pytest.mark.parametrize("key", [b"upper\\x0Akey", b"printable\\x41key", b"back\\slash"])
+def test_s7cmd_keeps_backslash_text_its_escaper_never_produces(key: bytes) -> None:
+    payload = S7CMD_DATE + b"\t1\tSTANDARD\tetag\t" + key + b"\n"
+    done = run("s7cmd", "recursive-tsv", "", payload)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split(b"\t", 1)[0] == key
+    assert load_adapter(REPO, "s7cmd").count_rows(payload, "recursive-tsv") == 1
+
+
+def test_s7cmd_all_versions_accepts_object_prefix_and_delete_marker_rows() -> None:
+    payload = (
+        S7CMD_DATE + b"\t1\tSTANDARD\tetag\tv1\ta\n"
+        b"\tPRE\t\t\t\tdir/\n" + S7CMD_DATE + b"\tDELETE\t\t\tv2\tb\n"
+    )
+    done = run("s7cmd", "all-versions", "", payload)
+    assert done.returncode == 0, done.stderr
+    assert [line.split(b"\t", 1)[0] for line in done.stdout.splitlines()] == [b"a", b"dir/", b"b"]
+    assert load_adapter(REPO, "s7cmd").count_rows(payload, "all-versions") == 3
+
+
 def test_s7cmd_aligned_refuses_a_tab_in_a_key_instead_of_rewriting_it() -> None:
     payload = f"{'2026-03-16T14:41:50Z':<25}  {12:>14}  \tdir/object.txt\n".encode()
     done = run("s7cmd", "recursive-aligned", "", payload)

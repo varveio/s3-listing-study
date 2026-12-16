@@ -24,15 +24,18 @@ CONCURRENCY = Ceiling(64, "help")
 (`receipts/observations-v1.11.0/image/ls-help.txt:326`; the same default at
 v1.5.0, `receipts/smoke/_build/help-and-version.txt:328`).
 
-A ceiling because the number only sizes the `Arc<Semaphore>` every listing task
+A ceiling because the number only sizes the `Arc<Semaphore>` a listing task
 holds while it pages: since s3ls-rs 1.1.0 that includes the sequential leaf
-scans below `--max-parallel-listing-max-depth` (default 2), so it bounds the
-`ListObjectsV2` requests in flight. The achieved width is however many prefixes
-the delimiter walk has found and not yet finished, and a bucket with no `/`
-hierarchy discovers none and drains sequentially at width 1. So the effective
-width is a fact about the run and belongs in evidence. (At s3ls-rs 1.0.3, the
-engine behind every v1.5.0 record, a leaf scan released its permit before
-paging, so the number did not bound leaf scans at all.)
+scans below `--max-parallel-listing-max-depth` (default 2), so it is an upper
+bound on concurrent logical page fetches. It is not the achieved width: tasks
+are spawned per prefix before they acquire a permit, so pending tasks can far
+exceed it, and a permit holder may be sending entries downstream, waiting for a
+rate-limit token or handling a response with no request outstanding. A bucket
+with no `/` hierarchy discovers no prefixes and pages sequentially. Achieved
+width is a fact about a run and needs request instrumentation to establish.
+(At s3ls-rs 1.0.3, the engine behind every v1.5.0 record, a leaf scan released
+its permit before paging, so the number bounded neither leaf scans nor the
+total of leaf and discovery requests.)
 
 What a campaign asks s7cmd for is plan content -- the historical cap of 16 is a
 `concurrency` row field in `benchmark/plans/buckets/*.yaml`, where it is visible
@@ -124,10 +127,11 @@ MODES = {
         artifacts=TSV,
         product_artifact=LISTING,
     ),
-    # `--max-depth 1` synthesizes a CommonPrefix at the boundary instead of
-    # recursing, so nothing is ever spawned and the walk is one API call. The
-    # knob is not inert -- the parallel path is armed -- its width is bounded by
-    # a keyspace this mode refuses to descend into.
+    # `--max-depth 1` paginates the target prefix once, with delimiter `/`, and
+    # emits its common prefixes as boundary entries instead of recursing, so no
+    # child task is spawned; a prefix whose first level spans several pages
+    # still takes several calls. The knob is not inert -- the parallel path is
+    # armed -- but the walk never leaves the one root task.
     "max-depth": Mode(
         product="text",
         fields=ALL_FIELDS,
@@ -159,33 +163,36 @@ SEQUENTIAL_MODES = frozenset({"shallow-tsv", "bucket-list"})
 do; the flag is accepted and declared :data:`SEQUENTIAL` rather than rendered."""
 
 
+U16_MAX = 65_535
+"""`--max-parallel-listings` and `--max-parallel-listing-max-depth` parse as `u16`
+(s3ls-rs `config/args/mod.rs`), so a larger value would fail at argument parsing."""
+U32_MAX = 4_294_967_295
+"""`--aws-max-attempts` parses as `u32`."""
+
+
+def _bounded(name: str, value: object, maximum: int) -> str:
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= maximum:
+        raise CommandAdapterError(
+            f"{TOOL} {name} must be an integer from 1 to {maximum}; got: {value!r}"
+        )
+    return str(value)
+
+
 def _concurrency(request: CommandRequest) -> str:
     """Render the asked-for ceiling; declared in :data:`MODES`, never pinned here."""
-    value = request.config.get("concurrency", CONCURRENCY.value)
-    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-        raise CommandAdapterError(f"{TOOL} concurrency must be a positive integer; got: {value!r}")
-    return str(value)
+    return _bounded("concurrency", request.config.get("concurrency", CONCURRENCY.value), U16_MAX)
 
 
 def _parallel_depth(request: CommandRequest) -> str:
     """Render the prefix-discovery depth when a plan makes it fixture-specific."""
-    value = request.config.get("parallel_depth", 2)
-    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-        raise CommandAdapterError(
-            f"{TOOL} parallel_depth must be a positive integer; got: {value!r}"
-        )
-    return str(value)
+    return _bounded("parallel_depth", request.config.get("parallel_depth", 2), U16_MAX)
 
 
 def _retry_flags(request: CommandRequest) -> tuple[str, ...]:
     value = request.config.get("aws_max_attempts")
     if value is None:
         return ()
-    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-        raise CommandAdapterError(
-            f"{TOOL} aws_max_attempts must be a positive integer; got: {value!r}"
-        )
-    return "--aws-max-attempts", str(value)
+    return "--aws-max-attempts", _bounded("aws_max_attempts", value, U32_MAX)
 
 
 def _build_tail(request: CommandRequest) -> tuple[str, ...]:
@@ -207,16 +214,13 @@ def _build_tail(request: CommandRequest) -> tuple[str, ...]:
         )
     )
     stratum = () if request.signed else ("--target-no-sign-request",)
-    # The SDK's own connect-timeout default proved too tight for this study's
-    # boxes: a real dispatch-level connect timeout at ~3.1s killed the whole
-    # listing outright (no retry classification covers it) on both a 2-vCPU/
-    # 64-way ghcn run at the very start of its work and a 2-vCPU/64-way sorel
-    # run 25 minutes into an otherwise-clean 10M-object listing -- a socket
-    # queued behind sixty-three others on two cores occasionally needs longer
-    # than 3.1s to complete a handshake, and the tool has no fallback for that
-    # one slow connection. Fixed rather than plan-tunable: it is headroom for
-    # this harness's own contention, not a methodology axis, so every mode
-    # gets it regardless of what a plan asks for.
+    # Inherited study setup, carried unchanged across the v1.11.0 retarget: a
+    # 15 s connect timeout in place of the AWS SDK's 3.1 s default, which this
+    # capsule has used since the harness rework. The failures it was added for
+    # are not in any committed run record, so no cause is claimed here. It is
+    # one non-default setting this subject gets that the others do not, so it
+    # is disclosed wherever s7cmd results appear (docs/running.md) under the
+    # comparable-setup rule. Fixed rather than plan-tunable; every mode gets it.
     resilient = ("--connect-timeout-milliseconds", "15000")
     retry = _retry_flags(request)
     endpoint = (

@@ -1064,6 +1064,31 @@ def test_s7cmd_renders_fixture_specific_discovery_and_retry_controls() -> None:
     assert argv[argv.index("--aws-max-attempts") + 1] == "1"
 
 
+@pytest.mark.parametrize(
+    ("key", "flag", "maximum"),
+    [
+        ("concurrency", "--max-parallel-listings", 65_535),
+        ("parallel_depth", "--max-parallel-listing-max-depth", 65_535),
+        ("aws_max_attempts", "--aws-max-attempts", 4_294_967_295),
+    ],
+)
+def test_s7cmd_bounds_integer_controls_to_the_binary_parser_ranges(
+    key: str, flag: str, maximum: int
+) -> None:
+    # s3ls-rs parses the first two as u16 and --aws-max-attempts as u32; a value
+    # past the type would compile here and then fail at argument parsing.
+    adapter = load_command_adapter(adapter_path("s7cmd"))
+
+    def request(value: int) -> CommandRequest:
+        return CommandRequest("recursive-tsv", BUCKET, REGION, tool="s7cmd", config={key: value})
+
+    argv = adapter.compile(request(maximum))
+    assert argv[argv.index(flag) + 1] == str(maximum)
+    for bad in (0, maximum + 1):
+        with pytest.raises(CommandAdapterError, match=f"{key} must be an integer from 1"):
+            adapter.compile(request(bad))
+
+
 def test_swath_renders_retained_output_controls_and_refuses_the_wrong_mode() -> None:
     adapter = load_command_adapter(adapter_path("swath"))
     request = CommandRequest(
