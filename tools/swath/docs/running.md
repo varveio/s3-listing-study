@@ -188,8 +188,9 @@ private temporary directory while it is hashed, and its footer and rows are
 read from that copy, under a fixed plain name, with Hive partitioning, name
 unions and file-name columns turned off. The directory is made under `TMPDIR`,
 whatever its spelling (spaces, `=` and Unicode are read literally), unless
-that path holds glob syntax, in which case under the system's own temporary
-directory; a dataset with no parts stages nothing.
+that path holds glob syntax or is not valid UTF-8 (DuckDB binds the path as
+text), in which case under the system's own temporary directory; a dataset
+with no parts stages nothing.
 
 **Text** (`list-tsv` from stdin or a file, `list-tsv-zst` from the file Swath
 wrote). Columns are located by name from the header line. A field that is
@@ -201,9 +202,11 @@ truncation, since the contract has no sub-second field (claim
 kept, four-digit year included, and a dataset's times are rendered the same
 way. Calendars are checked by proleptic Gregorian arithmetic rather than
 Python's `datetime`, whose years start at 1: Swath converts a LastModified
-with an offset to UTC and can write year 0000 (an observation keeps such
-products), and every instant from 0000-01-01 to 9999-12-31 UTC, the span its
-four-digit form can spell, is accepted. Keys are full bucket keys. It refuses: a
+with an offset to UTC and can write year 0000, and every instant from
+0000-01-01 to 9999-12-31 UTC, the span contract v2's four-digit year can
+represent, is accepted. The binary also writes `-0001` and `10000` when an
+offset carries an instant past either end; those products are refused, in
+every mode and by both paths (the early-times observation keeps both kinds). Keys are full bucket keys. It refuses: a
 header missing a contract column or carrying a versions column; an escape
 Swath does not write, in any field of the row, projected or not; a null key; a
 row whose field count differs from the header's; a blank line inside the
@@ -234,15 +237,17 @@ extension whose typed members have the wrong types (exactly these: `source`,
 as a string, `unreadable` and `vanished_dirs` as counts, `exclusions`,
 `filters`, `unread` and `own_output_exclusions` as lists; `written_by`'s
 `tool`, `version` and `revision` as strings; `committed_object_bytes` as a
-count; `published_at` as a string; other members are not type-checked), whose version is not the
+count; `published_at` as a string. Beyond these types, `source.container`,
+`source.uri` and `scope.prefix` are checked as the scope rule below says, and
+`published_at` and coverage's `listing_started_at` and `listing_finished_at`
+as valid instants; no other member is checked), whose version is not the
 integer 1, that was not written by Swath 0.6.0, carries refresh lineage, or
 collected optional columns; a scope other than the requested prefix, or one
 that contradicts the recorded source address; coverage not complete with
 `end_of_scope` and the integer 0 unreadable, or with filters or exclusions;
 listing and publication times that are not valid instants inside the
 reporting attempt; a part not named `data/part-NNNNN.parquet` densely from
-`00000` (the fresh writer's literal names, which also keep the file opened
-the file hashed), without canonical key bounds, or not starting after the
+`00000` (the fresh writer's names), without canonical key bounds, or not starting after the
 previous part ends; a part file whose size or SHA-256 disagrees with the
 manifest, whose footer lacks the five SeekParquet stamps with their canonical
 values, whose top-level schema lacks a registered column of the registered
@@ -318,7 +323,7 @@ and a real product holding a TAB key, refused by both. Derived from those produc
 key, timestamps, field counts, blank lines, ASCII, key length, truncation,
 missing LF, header, an object size changed at the same length) and a valid
 year-0001 variant, the release binary's own products for years 0000, 0001 and
-0987 in all three modes, datasets read under `TMPDIR`s holding a space,
+0987 in all three modes and its refused products for -0001 and 10000, datasets read under `TMPDIR`s holding a space,
 Unicode, `=` or glob syntax, each Zstandard defect (truncation, missing or wrong
 checksum, a cut second frame) and two valid variants (two frames, with and
 without declared content sizes); each report mutation (completeness, exit
@@ -367,8 +372,8 @@ a `-a/` prefix, a key holding a TAB byte and a three-part dataset
 ([`edge-products-2026-12-16`](../receipts/observations-v0.6.0/edge-products-2026-12-16/observation.md));
 prefixes spelled like the normaliser's options
 ([`option-prefixes-2026-12-16`](../receipts/observations-v0.6.0/option-prefixes-2026-12-16/observation.md));
-and objects in years 0000, 0001 and 0987, served by a loopback endpoint that
-chooses their LastModified values
+and objects in years 0000, 0001 and 0987 and outside 0000–9999, served by a
+loopback endpoint that chooses their LastModified values
 ([`early-times-2026-12-16`](../receipts/observations-v0.6.0/early-times-2026-12-16/observation.md)).
 The adapter-modes and prefix-scopes observations were re-run once from the
 repository root with their stated commands, with the same outcomes

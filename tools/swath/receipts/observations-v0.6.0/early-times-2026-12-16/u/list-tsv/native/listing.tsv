@@ -1,0 +1,3 @@
+key	size	last_modified	etag	storage_class	owner_id	owner_display_name	checksum_algorithm	checksum_type
+u/a-before-year-zero	9	-0001-12-31T23:30:00.000000Z	00000000000000000000000000000009	STANDARD	\N	\N	\N	\N
+u/b-after-year-9999	10	10000-01-01T00:30:00.000000Z	0000000000000000000000000000000a	STANDARD	\N	\N	\N	\N

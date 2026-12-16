@@ -269,10 +269,12 @@ def _canonical(value: Any) -> str:
 # Calendar arithmetic in the proleptic Gregorian calendar Go's ``time`` uses,
 # without ``datetime``, whose years start at 1: Swath converts an S3
 # ``LastModified`` with any offset to UTC (``internal/source/s3/client/xml.go:989-1003``)
-# and writes it with a four-digit year (``internal/textout/textout.go:349-353``),
-# so a valid product can carry year 0000. The writer's four-digit form spans
-# 0000-01-01T00:00:00Z to 9999-12-31T23:59:59.999999Z; a time outside it has no
-# four-digit spelling the contract accepts, and is refused.
+# and formats the result with Go's time layout (``internal/textout/textout.go:349-353``),
+# so a product can carry year 0000, and also -0001 or 10000 when an offset
+# carries the instant past either end. Contract v2's four-digit year represents
+# 0000-01-01T00:00:00Z to 9999-12-31T23:59:59.999999Z; a time outside that span
+# is refused, as the early-times observation shows the release binary can
+# produce.
 MICROS_PER_DAY = 86_400_000_000
 
 
@@ -1368,12 +1370,18 @@ what is read."""
 def _staging_root() -> str:
     """A writable temporary root whose spelling DuckDB reads literally.
 
-    ``TMPDIR`` first; if its path holds glob syntax, the system's own
-    temporary directories. The private directory made under it is named by
+    ``TMPDIR`` first; if its path holds glob syntax or is not valid UTF-8, the
+    system's own temporary directories. The private directory made under it is named by
     ``tempfile`` from letters, digits and underscores, and the part inside it
     has a fixed name.
     """
     for root in (tempfile.gettempdir(), "/tmp", "/var/tmp"):
+        try:
+            # DuckDB binds the path as UTF-8 text; a surrogate-escaped
+            # undecodable byte cannot be bound, so such a root is passed over.
+            root.encode("utf-8")
+        except UnicodeEncodeError:
+            continue
         if (
             not GLOB_SYNTAX & set(root)
             and not root.startswith("~")

@@ -7,10 +7,12 @@ observe_early_times.py IMAGE PORT OUT_DIR
 
 Starts ``fake_s3.py`` (beside this script) on 127.0.0.1:PORT, whose objects'
 LastModified values are chosen, including ``0001-01-01T00:30:00+01:00``, an
-instant in year 0000 UTC. Then the same harness path as
+instant in year 0000 UTC, under ``t/``, and under ``u/`` two whose UTC years
+fall outside 0000-9999. Then the same harness path as
 ``../edge-products-2026-12-16/observe_edges.py``: the capsule compiles argv and
-environment for the prefix ``t/``, the subject lists it in IMAGE with the sink
-at /sink, and ``count_rows`` and ``normalize_to_path`` read the product.
+environment for each prefix, the subject lists it in IMAGE with the sink at
+/sink, and ``count_rows`` and ``normalize_to_path`` read the product. The
+endpoint's request lines are kept in ``requests.txt``.
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ ADAPTER = Path(__file__).resolve().parents[3] / "adapter"
 TOOL = "swath"
 MODES = ("list-tsv", "list-tsv-zst", "list-dataset")
 REGION = "us-east-1"
-CASES = [("t/", mode, ()) for mode in MODES]
+CASES = [(prefix, mode, ()) for prefix in ("t/", "u/") for mode in MODES]
 BUCKET = "early-bucket"
 
 
@@ -47,7 +49,7 @@ def run(
     bucket: str,
     out: Path,
 ) -> dict[str, object]:
-    attempt = out / mode
+    attempt = out / prefix.strip("/") / mode
     native = attempt / "native"
     native.mkdir(parents=True)
     os.chmod(native, 0o777)
@@ -140,7 +142,7 @@ def main(image: str, port: str, out_dir: str) -> int:
             sys.executable,
             str(Path(__file__).with_name("fake_s3.py")),
             port,
-            str(out / "requests.log"),
+            str(out / "requests.txt"),
         ]
     )
     try:

@@ -2440,7 +2440,7 @@ SWATH_EARLY = REPO / "tools/swath/receipts/observations-v0.6.0/early-times-2026-
 def test_swath_early_years_from_the_release_binary_agree_across_modes(
     tmp_path: Path, mode: str
 ) -> None:
-    native = _swath_copy(SWATH_EARLY / mode, tmp_path)
+    native = _swath_copy(SWATH_EARLY / "t" / mode, tmp_path)
     assert _swath_agree(mode, native, "t/", rows=4) == "accept"
     normalized = _swath_normalize(mode, native, "t/")
     assert normalized[0] == "accept"
@@ -2467,20 +2467,36 @@ def test_swath_early_years_from_the_release_binary_agree_across_modes(
     ]
 
 
+@pytest.mark.parametrize("mode", [*sorted(SWATH_TEXT_PRODUCTS), "list-dataset"])
+def test_swath_years_outside_0000_to_9999_from_the_release_binary_are_refused(
+    tmp_path: Path, mode: str
+) -> None:
+    """The binary writes -0001 and 10000 when an offset carries an instant past
+    either end; the contract's four-digit year cannot hold them."""
+    native = _swath_copy(SWATH_EARLY / "u" / mode, tmp_path)
+    reason = (
+        "outside the years 0000 to 9999"
+        if mode == "list-dataset"
+        else "not a Swath UTC time: '-0001-12-31T23:30:00.000000Z'"
+    )
+    assert _swath_agree(mode, native, "u/", reason=reason) == "refuse"
+
+
 # ── swath: staging under unusual temporary directories ──────────────────────
 
 
-@pytest.mark.parametrize("name", ["with space", "ünïcode", "a=b", "glob[1]"])
+@pytest.mark.parametrize("name", ["with space", "ünïcode", "a=b", "glob[1]", "undecodable"])
 @pytest.mark.parametrize("observed", ["adapter-modes", "empty"])
 def test_swath_staging_works_under_any_writable_temporary_directory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, observed: str
 ) -> None:
-    """A space, Unicode or ``=`` in TMPDIR is read literally; a glob-shaped one
-    is passed over for the system's own temporary directory. An empty dataset
-    stages nothing. Nothing is left behind."""
+    """A space, Unicode or ``=`` in TMPDIR is read literally; a glob-shaped one,
+    or one that is not valid UTF-8, is passed over for the system's own
+    temporary directory. An empty dataset stages nothing. Nothing is left
+    behind."""
     import tempfile
 
-    temporary = tmp_path / name
+    temporary = tmp_path / (os.fsdecode(b"bad\xff") if name == "undecodable" else name)
     temporary.mkdir()
     if observed == "empty":
         native = _swath_copy(SWATH_PREFIXES / "empty/list-dataset", tmp_path / "sink")

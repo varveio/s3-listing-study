@@ -51,7 +51,7 @@
     "report_invocation_source": "s3://early-bucket/t/",
     "sink_files": {
       "listing.tsv": "f316751033008f22d9cbbb30a6a4d1f3f04c65e7a95776aa493ad22087b6b831",
-      "swath-report.json": "f4d1527165f43cba6653eef9d4aad7c5a8fe90d940eb1e194e13c791c57862db"
+      "swath-report.json": "cd905908d4609b0395e73376ca9e758dc0766ee45c4707a121d4f54118d91809"
     }
   },
   "t/list-tsv-zst": {
@@ -100,7 +100,7 @@
     "report_invocation_source": "s3://early-bucket/t/",
     "sink_files": {
       "listing.tsv.zst": "6d3a1ed8e3776c1f111c9d5971a456f392a1b43ec613220b4773bfcca47d5296",
-      "swath-report.json": "b30647857c63446ea6d53ea2d65f96e5f029d2d7575111460b753ff6c1c17e03"
+      "swath-report.json": "6d82c4903fa71d35bd3cf9a16e6e559b6e9201970d6aa67181232ba3f9b8f8a7"
     }
   },
   "t/list-dataset": {
@@ -151,14 +151,160 @@
       "data/part-00000.parquet"
     ],
     "sink_files": {
-      "listing/.swath/journal": "1482a23d3669f5593ae3ac6c53e756d519630deba4dbb3cb803d78ac80b86e63",
+      "listing/.swath/journal": "d207d7d581aa2d2d19231bef1e58be622b24c61a4b7c9037195af2224735c564",
       "listing/.swath/lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "listing/.swath/progress.json": "f3b9d31d840fbde6c65da3c06ed1057929abc7c19d195acc6e53420f38a1f249",
+      "listing/.swath/progress.json": "0ce94ee510de6bcd18d4412c4c7dee8ad02f02ecfb29fe2415f474ea45b8b1e9",
       "listing/cuts.txt": "81bb0879fcefea91cab5118a584782a502a690e7af3116f6f24446e34965ed44",
       "listing/data/part-00000.parquet": "b6c1831e04c6c151b2e8ee13d17f5c0bc3e09a568ff095f48a7cdea99e065642",
-      "listing/manifest.json": "69b731d566624d7933c845f62bd802593ab1b51b671df88e1bc0fca98a623776",
-      "listing/run.json": "a8015a4e4233adf86984e9b18157e070f6ada6ba24e1ae8257ba34ee23b33e3b",
-      "swath-report.json": "a8015a4e4233adf86984e9b18157e070f6ada6ba24e1ae8257ba34ee23b33e3b"
+      "listing/manifest.json": "b57d4911f6de5d20d85d68aaa2de6eccea143eb4788f252327f2d55daa112cd5",
+      "listing/run.json": "4b3348193f4a016c919e14a5d0afad6bbcfc92a739ced8477d7ce49025cc1840",
+      "swath-report.json": "4b3348193f4a016c919e14a5d0afad6bbcfc92a739ced8477d7ce49025cc1840"
+    }
+  },
+  "u/list-tsv": {
+    "argv": [
+      "/opt/swath/swath",
+      "list",
+      "s3://early-bucket/u/",
+      "--format",
+      "tsv",
+      "-o",
+      "-",
+      "--s3-region",
+      "us-east-1",
+      "--anonymous",
+      "--workers",
+      "64",
+      "--endpoint-url",
+      "http://127.0.0.1:4599",
+      "--report",
+      "/sink/swath-report.json",
+      "--no-progress",
+      "--color",
+      "never"
+    ],
+    "env": {
+      "TMPDIR": "/sink"
+    },
+    "exit_code": 0,
+    "normalize": {
+      "refused": "swath normalize.py (list-tsv) exited 1: normalize.py: list-tsv: SwathOutputError: last_modified is not a Swath UTC time: '-0001-12-31T23:30:00.000000Z'\n"
+    },
+    "count_rows": {
+      "refused": "swath: count_rows failed: last_modified is not a Swath UTC time: '-0001-12-31T23:30:00.000000Z'"
+    },
+    "report_outcome": {
+      "status": "written",
+      "complete": true,
+      "stop_reason": "end_of_scope",
+      "unreadable": 0,
+      "class": "ok",
+      "exit_code": 0,
+      "resumable": false
+    },
+    "report_invocation_source": "s3://early-bucket/u/",
+    "sink_files": {
+      "listing.tsv": "8f1c1418579496f2996a75ca560bf140ba3cee88d839cd157ca0992eba2b6d1f",
+      "swath-report.json": "2c9655136f6f9641812354eee273ee91a38b3e9f68e280f024a88d00b9299b73"
+    }
+  },
+  "u/list-tsv-zst": {
+    "argv": [
+      "/opt/swath/swath",
+      "list",
+      "s3://early-bucket/u/",
+      "-o",
+      "/sink/listing.tsv.zst",
+      "--s3-region",
+      "us-east-1",
+      "--anonymous",
+      "--workers",
+      "64",
+      "--endpoint-url",
+      "http://127.0.0.1:4599",
+      "--report",
+      "/sink/swath-report.json",
+      "--no-progress",
+      "--color",
+      "never"
+    ],
+    "env": {
+      "TMPDIR": "/sink"
+    },
+    "exit_code": 0,
+    "normalize": {
+      "refused": "swath normalize.py (list-tsv-zst) exited 1: normalize.py: list-tsv-zst: SwathOutputError: last_modified is not a Swath UTC time: '-0001-12-31T23:30:00.000000Z'\n"
+    },
+    "count_rows": {
+      "refused": "swath: count_rows failed: last_modified is not a Swath UTC time: '-0001-12-31T23:30:00.000000Z'"
+    },
+    "report_outcome": {
+      "status": "written",
+      "complete": true,
+      "stop_reason": "end_of_scope",
+      "unreadable": 0,
+      "class": "ok",
+      "exit_code": 0,
+      "resumable": false
+    },
+    "report_invocation_source": "s3://early-bucket/u/",
+    "sink_files": {
+      "listing.tsv.zst": "453d188e2c2f582966e4dd94ebef87f31845c63e67ceb3907ca11863afd427af",
+      "swath-report.json": "139b311eb4b3a70dc975ad82e9533d72bf506ac9b4e952110fea40c2657edc25"
+    }
+  },
+  "u/list-dataset": {
+    "argv": [
+      "/opt/swath/swath",
+      "list",
+      "s3://early-bucket/u/",
+      "-o",
+      "/sink/listing",
+      "--s3-region",
+      "us-east-1",
+      "--anonymous",
+      "--workers",
+      "64",
+      "--endpoint-url",
+      "http://127.0.0.1:4599",
+      "--report",
+      "/sink/swath-report.json",
+      "--no-progress",
+      "--color",
+      "never"
+    ],
+    "env": {
+      "TMPDIR": "/sink"
+    },
+    "exit_code": 0,
+    "normalize": {
+      "refused": "swath normalize.py (list-dataset) exited 1: normalize.py: list-dataset: SwathOutputError: last_modified -62167221000000000 is outside the years 0000 to 9999\n"
+    },
+    "count_rows": {
+      "refused": "swath: count_rows failed: last_modified -62167221000000000 is outside the years 0000 to 9999"
+    },
+    "report_outcome": {
+      "status": "committed",
+      "complete": true,
+      "stop_reason": "end_of_scope",
+      "unreadable": 0,
+      "class": "ok",
+      "exit_code": 0,
+      "resumable": false
+    },
+    "report_invocation_source": "s3://early-bucket/u/",
+    "manifest_parts": [
+      "data/part-00000.parquet"
+    ],
+    "sink_files": {
+      "listing/.swath/journal": "2d50aec65dc7b2806a7acf8730eab6e5d3b93725977cdae9d6f4ed932d5a71a1",
+      "listing/.swath/lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "listing/.swath/progress.json": "97566d78e11ec5b9906c8fa241e51900132c206e78b44655f924cb1403645fe4",
+      "listing/cuts.txt": "48dec7bef630f2618a64dd390fea7346b924aabc70fa83952d72c1ddb9b3ace5",
+      "listing/data/part-00000.parquet": "26c36a37eb616862577a0a7dd359821197ddf57b8343a5f8b96af9288e9af895",
+      "listing/manifest.json": "97191e79d3daf89b93d46cf2ac225a4cb32bd24f1b9bda68cb41a3c0645bf66b",
+      "listing/run.json": "8a2d91ea441bad04caa756bc2bd573d870b76c960a90e15ab1a344efe732bd8b",
+      "swath-report.json": "8a2d91ea441bad04caa756bc2bd573d870b76c960a90e15ab1a344efe732bd8b"
     }
   }
 }

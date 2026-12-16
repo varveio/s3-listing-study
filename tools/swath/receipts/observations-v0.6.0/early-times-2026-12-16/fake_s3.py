@@ -1,12 +1,12 @@
 """A minimal ListObjectsV2 endpoint serving a fixed set of objects.
 
-Usage: python fake_s3.py PORT REQUEST_LOG
+Usage: python fake_s3.py PORT REQUEST_RECORD
 
 S3 emulators stamp LastModified with their own clock, so a listing whose
 objects carry early years needs an endpoint that answers with chosen times.
 This one serves the objects in ``OBJECTS`` for any bucket, honouring
 ``prefix``, ``start-after``, ``continuation-token`` and ``max-keys`` in byte
-order, and records every request line it receives in REQUEST_LOG.
+order, and records every request line it receives in REQUEST_RECORD.
 """
 
 from __future__ import annotations
@@ -22,6 +22,10 @@ OBJECTS = [
     ("t/b-year-one", "0001-01-01T00:00:00.000Z", 6),
     ("t/c-year-987", "0987-01-01T11:11:12.456Z", 7),
     ("t/d-recent", "2026-12-16T12:00:00.000Z", 8),
+    # Instants whose UTC year has no four-digit spelling: one before 0000 and
+    # one after 9999 once the offset is applied.
+    ("u/a-before-year-zero", "0000-01-01T00:30:00+01:00", 9),
+    ("u/b-after-year-9999", "9999-12-31T23:30:00-01:00", 10),
 ]
 
 
