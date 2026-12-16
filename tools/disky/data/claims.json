@@ -359,7 +359,7 @@
     },
     {
       "id": "donation-rule",
-      "statement": "A thread can donate the upper part of its remaining range when, after a non-empty page that does not cross its end, at least two pages have passed since the range began or since its last donation, it has kept a key, another thread is waiting for a range, and a split key strictly between its last key and its end exists; the midpoint rules decline one when the character at the split position is outside the digit and ASCII-letter classes or at a class edge. It keeps its paginator for the lower part and queues the upper part for any thread in any process. -P times -w is the most ranges listed at once; with -P 1 the threads run in the command's own process.",
+      "statement": "A thread can donate the upper part of its remaining range when, after a non-empty page that does not cross its end, at least two pages have passed since the range began or since its last donation, it has kept a key, another thread is waiting for a range, and a split key strictly between its last key and its end exists. On an unbounded range the split key is declined when the last key's character, at the position where the range's first and last keys diverge, is outside the digit and ASCII-letter classes or at a class edge; on a bounded range it is interpolated between the last key and the end, descending past adjacent code points, and is declined only when none fits. It keeps its paginator for the lower part and queues the upper part for any thread in any process. -P times -w is the most ranges listed at once; with -P 1 the threads run in the command's own process.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
@@ -379,7 +379,15 @@
           "repository": "https://github.com/Open-Athena/disky",
           "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
           "path": "src/disk_tree/find/bulk_adaptive.py",
-          "lines": "184-192"
+          "lines": "115-153"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "168-192"
         },
         {
           "kind": "source",
@@ -719,7 +727,7 @@
     },
     {
       "id": "output-shards-and-marker",
-      "statement": "Each process writes shard-<process>-<n>.parquet files with the columns bucket, name, size_bytes, created, storage_class_id, generation and version, and the parent writes _SUCCESS.json last, recording the bucket, the prefix as given, the object count, the mode and every finished range as start, end and rows; an empty listing gets one empty shard.",
+      "statement": "Each process that emits rows writes shard-<process>-<n>.parquet files with the columns bucket, name, size_bytes, created, storage_class_id, generation and version, and the parent writes _SUCCESS.json last, recording the bucket, the prefix as given, the object count, the mode and every finished range as start, end and rows; an empty listing gets one empty shard.",
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
@@ -757,7 +765,7 @@
     },
     {
       "id": "shard-buffer-bounds-memory",
-      "statement": "Each thread hands its rows on once it holds at least 200,000, and hands on whatever remains when a range ends, through a queue of at most -w frames; each process writes a shard once it holds at least 1,000,000 rows and a final partial shard at the end, and a process that emits no rows writes no shard. A process can hold about a million rows before writing.",
+      "statement": "Each thread hands its rows on once it holds at least 200,000, and hands on whatever remains when a range ends, through a queue of at most -w frames; each process writes a shard once it holds at least 1,000,000 rows and, at the end, one more shard of the rows still buffered if there are any, so a process that emits no rows writes no shard. A process can hold about a million rows before writing.",
       "scope": "performance",
       "status": "supported",
       "disposition": "retained",

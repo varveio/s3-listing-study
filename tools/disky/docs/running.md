@@ -57,14 +57,14 @@ Both write a `parquet` product on the `dataset` channel, the directory
 `SINK/listing`, and declare four fields: key, size, etag, mtime.
 
 `adaptive` is the subject: disky's adaptive range splitting. `serial` is the
-same command at one process and one thread, which disables donation: the one
-thread is never idle, so it never splits, and a cold whole-bucket run sends no
-`HeadObject`. It exists because that is the one configuration of the pinned
-command the study's replay instrument can serve (next section); it is a
-functional check of the build and the normaliser on that instrument, capped
-at `diagnostic`, in no plan, and not a way of screening or ranking disky. The
-adapter compiles `-P 1 -w 1` only under `serial`, and refuses `serial` with
-any other width.
+same command at one process and one thread, the configuration guaranteed to
+disable donation: the one thread is never idle, so it never splits, and a cold
+whole-bucket run sends no `HeadObject`. It is the one configuration the adapter
+permits on the replay endpoint, and then only without a prefix (next section);
+it is a functional check of the build and the normaliser on that instrument,
+capped at `diagnostic`, in no plan, and not a way of screening or ranking
+disky. The adapter compiles `-P 1 -w 1` only under `serial`, and refuses
+`serial` with any other width.
 
 - **Width.** `concurrency` is `-P`, the knob upstream says to scale with
   cores. Its default is `os.cpu_count()`, the host's processors, which is not
@@ -102,8 +102,9 @@ The replay server serves `ListObjectsV2` only and answers `HeadObject` with
 405. disky sends a `HeadObject` on the start key of any range that does not
 start empty: every range it splits off, and a prefixed run's seed. So a run
 cannot finish on this instrument once such a range is taken, which for the
-adaptive mode means as soon as it splits. A run that never splits, such as a
-small bucket or one whose split keys are declined, would not send one. This is
+adaptive mode means as soon as it splits. Only a cold whole-bucket run that
+never splits sends none; a prefixed run sends one on its seed even if it never
+splits, as the LocalStack `adaptive-prefix-option` run did. This is
 a limit of the study's instrument, not a defect of the tool: S3 serves
 `HeadObject`, and disky uses it as S3 documents it.
 
@@ -220,12 +221,16 @@ observations, not receipts, and make no timing claim.
 
 ## Registration and the live cells
 
-The roster names `adaptive` as disky's default mode. Every plan that existed
-before disky was registered excludes it with a reason, and the case ids of
-their cells are unchanged when evaluated at the same harness revision (the
-platform slice hashes the revision, so any commit moves every id). The replay
-screen excludes disky, with the 405 as the reason; there is no `serial` screen
-cell.
+The roster names `adaptive` as disky's default mode. The plans that predate
+disky's registration are unchanged, byte for byte, and do not mention it; the
+roster check accepts them through its exemption for plans that predate a tool's
+registration, which is recorded outside any plan file. The case ids of their
+cells are unchanged when evaluated at the same harness revision (the platform
+slice hashes the revision, so any commit moves every id).
+
+disky has no replay screen cell. The policy is the methodology's live-only
+rule: the replay server does not serve `HeadObject`, so the adaptive mode runs
+on live S3 only, and `serial` is not screened.
 
 [`fourcast-live-only/`](../../../benchmark/plans/campaigns/fourcast-live-only/noaa-nws-fourcastnetgfs-pds.yaml)
 runs `adaptive` on the live FourCast bucket, `noaa-nws-fourcastnetgfs-pds`,

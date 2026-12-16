@@ -35,7 +35,7 @@ paginator and, from its second page on, can queue the upper part of what
 remains when another thread is idle and a split key fits inside it; `-P` × `-w`
 is the most ranges listed at once. A range that starts at a non-empty key
 begins with a `HeadObject` on that key, because S3's `StartAfter` excludes
-it. Each process writes Parquet shards; the run ends with a duplicate-key check
+it. Each process that emits rows writes Parquet shards; the run ends with a duplicate-key check
 and a `_SUCCESS.json` marker. Full account: [`docs/mechanism.md`](docs/mechanism.md).
 
 ## Modes and study coverage
@@ -43,7 +43,7 @@ and a `_SUCCESS.json` marker. Full account: [`docs/mechanism.md`](docs/mechanism
 | Mode | Upstream purpose | What this study exercised |
 | --- | --- | --- |
 | `adaptive` | `bulk-list -a` at `-P` processes × `-w` threads: the adaptive range splitter. | Groundwork: the emulator bucket, whole and with the prefixes `folder/`, `data/` and `-a/`; on the replay server, where the adapter refuses it, by hand: the run failed once it split. Default mode for plans; a plan must state `-P`. Planned on live S3 only (`-P 8` and `-P 2`), not yet run. Release: none. |
-| `serial` | The same command at `-P 1 -w 1`, which disables donation: one continuation chain, and no `HeadObject` over a whole bucket. Kept because it is the one configuration the replay instrument can serve at this pin. | Groundwork: the emulator bucket, whole and with the prefix `--help/` (seed HEAD 404, listed), and the replay server over the whole bucket (listed completely); with the prefix `folder/` on the replay server the seed HEAD was answered 405 and the run exited 1. In no plan. Release: none. |
+| `serial` | The same command at `-P 1 -w 1`, the configuration guaranteed to disable donation: a cold whole-bucket run is one continuation chain and sends no `HeadObject`. Kept as the one configuration the adapter permits on the replay endpoint, and then only without a prefix. | Groundwork: the emulator bucket, whole and with the prefix `--help/` (seed HEAD 404, listed), and the replay server over the whole bucket (listed completely); with the prefix `folder/` on the replay server the seed HEAD was answered 405 and the run exited 1. In no plan. Release: none. |
 | Planned mode (no `-a`), `--warm-from`, GCS, R2 and Hugging Face sources | Prefix discovery; seeding from an earlier run; other stores. | Not exercised in either layer. |
 
 Build, argv, the normaliser and the observations are detailed in

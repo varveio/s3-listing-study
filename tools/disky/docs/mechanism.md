@@ -95,8 +95,9 @@ timed nothing (claim `throughput-unverified`).
 
 Each thread hands its rows on once it holds at least 200,000, and hands on
 the rest when a range ends, through a queue of at most `-w` frames; each
-process writes a shard once it holds at least 1,000,000 rows and a final
-partial shard at the end, and a process that emits no rows writes no shard
+process writes a shard once it holds at least 1,000,000 rows and, at the
+end, one more shard of the rows still buffered if there are any, so a process
+that emits no rows writes no shard
 (claim `shard-buffer-bounds-memory`). The run then reads every
 shard back through DuckDB for its duplicate check. How peak memory grows with
 the listing, `-P` and `-w` is unknown (claim `memory-scaling-unverified`).

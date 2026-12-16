@@ -106,3 +106,11 @@ disky's split keys here were ASCII. Nothing here exercises AWS S3 permissions, t
 memory limits, memory use, timing, warm starts, interruption or keys over
 1,024 bytes. The request counts are totals by operation and status; they do
 not show retries or response bodies.
+
+## Correction (2026-12-16)
+
+"`threads-0` is the `adaptive` argv at `-P 1` with `-w 1` replaced by `-w 0`"
+is wrong about the width replaced. `observe.py` compiles that run with
+`concurrency` 1 and no `threads`, so the compiled argv carried the adapter's
+default `-w 3`, and that is what `-w 0` replaced; the argv in `summary.json`
+shows the result, `-P 1 -w 0`.
