@@ -25,16 +25,22 @@ import csv
 import json
 import sys
 from collections.abc import Iterator, Mapping, Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from benchmark.public_export import (
+    MEASUREMENT_REFUSED,
     ROW_SCHEMA_VERSION,
+    counts_by,
     forbidden_hits,
+    name_of,
+    publication_status,
     sha256_hex,
     sort_key,
 )
 from benchmark.replay import TIMING_VALID
+from benchmark.runtime.command_adapter import PURPOSES
 
 TEXT_SUFFIXES = {".json", ".jsonl", ".csv", ".svg", ".md", ".sha256", ".txt"}
 
@@ -93,6 +99,89 @@ def check_manifest(manifest: Mapping[str, Any], directory: Path) -> Iterator[str
         yield "manifest carries no machine-readable claim ceiling"
 
 
+def _classified(field: str, row: Mapping[str, Any]) -> str:
+    return name_of(row["classification"][field])
+
+
+def check_classification(row: Mapping[str, Any]) -> Iterator[str]:
+    """The status is what the exporter's own gate gives the row's public fields.
+
+    Those fields must agree with one another first, or a forger could satisfy
+    the gate from one copy of a field and the reader from the other. A fully
+    coordinated edit of every copy is beyond a committed-files check; the Git
+    tag is the authentic boundary.
+    """
+    attempt = row["attempt_id"]
+    classification = row.get("classification") or {}
+    replay = row.get("replay")
+    if classification.get("purpose") not in PURPOSES:
+        yield f"{attempt}: classification.purpose {classification.get('purpose')!r} is unknown"
+    for field, value in classification.items():
+        if value == "-" or value == "":
+            yield f"{attempt}: classification.{field} is a sentinel, not null"
+    evidence_state = None
+    if replay is None:
+        stray = [
+            name
+            for name, value in (
+                ("capacity_status", classification.get("capacity_status")),
+                ("replay_timing", classification.get("replay_timing")),
+                ("fixture", row.get("fixture")),
+                ("machine.subject_vcpus", (row.get("machine") or {}).get("subject_vcpus")),
+            )
+            if value is not None
+        ]
+        if stray:
+            yield f"{attempt}: a live-S3 row carries replay-only {', '.join(stray)}"
+    else:
+        if classification.get("capacity_status") is None:
+            yield f"{attempt}: a replay row carries no capacity status"
+        for field, mirror in (
+            ("capacity_status", "capacity_status"),
+            ("replay_timing", "timing_state"),
+        ):
+            if classification.get(field) != replay.get(mirror):
+                yield f"{attempt}: classification.{field} disagrees with replay.{mirror}"
+        evidence_state = replay.get("evidence_state")
+        yield from check_replay_block(row, replay)
+    status = classification.get("publication_status")
+    expected = publication_status({**classification, "replay_state": evidence_state})
+    if status != expected:
+        yield f"{attempt}: published as {status}, but its public fields give {expected}"
+
+
+def check_replay_block(row: Mapping[str, Any], replay: Mapping[str, Any]) -> Iterator[str]:
+    """The public slices of the replay evidence rule (`replay.evidence_errors`)."""
+    attempt = row["attempt_id"]
+    if (row.get("machine") or {}).get("subject_vcpus") != (replay.get("allocation") or {}).get(
+        "subject_vcpus"
+    ):
+        yield f"{attempt}: machine.subject_vcpus disagrees with replay.allocation"
+    if replay.get("timing_state") == TIMING_VALID and replay.get("timing_reasons"):
+        yield f"{attempt}: replay.timing_state is {TIMING_VALID} beside a timing reason"
+    if replay.get("evidence_state") != "COMPLETE":
+        return
+    if (row.get("state") or {}).get("evidence") != "RESULT_BOUND":
+        yield f"{attempt}: replay.evidence_state is COMPLETE without a bound result"
+    requests = replay.get("requests") or {}
+    errors = replay.get("errors") or {}
+    counters = [
+        value
+        for value in (
+            requests.get("before"),
+            requests.get("after"),
+            errors.get("before"),
+            errors.get("after"),
+        )
+        if isinstance(value, (int, float)) and not isinstance(value, bool)
+    ]
+    if len(counters) != 4 or counters[1] <= counters[0] or counters[3] != counters[2]:
+        yield (
+            f"{attempt}: replay.evidence_state is COMPLETE, but its request counter did not "
+            "rise or its error counter moved or is missing"
+        )
+
+
 def check_rows(
     rows: Sequence[Mapping[str, Any]], manifest: Mapping[str, Any], fixtures: Mapping[str, Any]
 ) -> Iterator[str]:
@@ -104,22 +193,17 @@ def check_rows(
         yield "attempts.jsonl is not in the release's stable sort order"
     if len(rows) != (manifest.get("counts") or {}).get("attempts"):
         yield "manifest attempt count disagrees with attempts.jsonl"
+    for field in ("purpose", "publication_status", "capacity_status", "replay_timing"):
+        observed = counts_by(rows, partial(_classified, field))
+        if (manifest.get("counts") or {}).get(f"by_{field}") != observed:
+            yield f"manifest counts.by_{field} disagrees with attempts.jsonl"
     for row in rows:
         attempt = row["attempt_id"]
         if row.get("schema_version") != ROW_SCHEMA_VERSION:
             yield f"{attempt}: row schema_version is not {ROW_SCHEMA_VERSION}"
         if row.get("release_id") != manifest.get("release_id"):
             yield f"{attempt}: release_id does not match the manifest"
-        classification = row.get("classification") or {}
-        if classification.get("publication_status") == "measurement" and not (
-            classification.get("purpose") == "measurement"
-            and classification.get("capacity_status") == "CALIBRATED"
-            and classification.get("replay_timing") == TIMING_VALID
-        ):
-            yield (
-                f"{attempt}: published as a measurement without a calibrated capacity and a "
-                "valid delivered timing"
-            )
+        yield from check_classification(row)
         for metric, value in (row.get("outcome") or {}).items():
             if value == "-" or value == "":
                 yield f"{attempt}: outcome.{metric} is a sentinel, not null"
@@ -156,15 +240,33 @@ def check_summary(directory: Path, rows: Sequence[Mapping[str, Any]]) -> Iterato
         if line["attempt_id"] != row["attempt_id"]:
             yield f"summary.csv is not in attempts.jsonl order at {line['attempt_id']}"
             return
+        for field in ("purpose", "publication_status"):
+            if line[field] != str(row["classification"][field]):
+                yield f"summary.csv: {line['attempt_id']} {field} disagrees with attempts.jsonl"
 
 
 def check_charts(directory: Path, rows: Sequence[Mapping[str, Any]]) -> Iterator[str]:
     known = {str(row["attempt_id"]) for row in rows}
+    refused = {
+        str(row["attempt_id"])
+        for row in rows
+        if row["classification"]["publication_status"] == MEASUREMENT_REFUSED
+    }
     for path in sorted((directory / "charts").glob("*.csv")):
         with path.open(newline="") as handle:
-            for line in csv.DictReader(handle):
-                if line.get("attempt_id") and line["attempt_id"] not in known:
-                    yield f"charts/{path.name}: {line['attempt_id']} is not in attempts.jsonl"
+            reader = csv.DictReader(handle)
+            lines = list(reader) if "attempt_id" in (reader.fieldnames or []) else None
+        if lines is None:
+            yield f"charts/{path.name} has no attempt_id column"
+        else:
+            for line in lines:
+                attempt = line.get("attempt_id") or ""
+                if not attempt:
+                    yield f"charts/{path.name}: a row carries no attempt_id"
+                elif attempt not in known:
+                    yield f"charts/{path.name}: {attempt} is not in attempts.jsonl"
+                elif attempt in refused:
+                    yield f"charts/{path.name}: {attempt} is a refused measurement"
         svg = path.with_suffix(".svg")
         if not svg.is_file():
             yield f"charts/{path.name} has no figure beside it"

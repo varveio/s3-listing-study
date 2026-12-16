@@ -9,24 +9,34 @@ record per line::
 Both modes are one physical line per entry. Framing and validation stay in the
 shared contract through ``emit``.
 
-s3kor's ``ls`` output contract (v0.0.37, ``list.go printAllObjects``)::
+s3kor's ``ls`` output contract at v0.2.2 (``list.go:180-196`` @ f6531dc)::
 
     list           one line per object: the FULL object key, nothing else.
-    list-versions  one line per version: "<versionId> <key>", one space between.
+    list-versions  one line per version or delete marker: "<versionId> <key>",
+                   one space between.
 
-When ``--custom-endpoint-url`` is set, s3kor writes one informational line to
-the same stdout stream before the keys::
+Nothing else reaches stdout at v0.2.2: the custom-endpoint notice, errors and
+the log-file notice all go to stderr. v0.0.37 printed the custom-endpoint notice
+on stdout ahead of the keys, and the adapter that shipped with that subject
+discarded it; this one does not, because on v0.2.2 output such a line can only
+be a key.
 
-    Using custom endpoint [<url>] on region [<region>]
+Every physical line is a record; the only line that is not is the empty
+remainder after the final LF. The adapter requires a non-empty key in ``list``,
+and a non-empty version id, one space and a non-empty key in ``list-versions``.
+Any other line is refused rather than skipped, in counting and in normalization
+alike. v0.2.2 prints fields through ``aws.ToString`` (``list.go:185,191`` @
+f6531dc), so a field the SDK left unset prints as an empty string where v0.0.37
+would have panicked on the nil pointer: an entry without ``Key`` is an empty
+``list`` line; in ``list-versions`` an entry without ``VersionId`` is a space and
+the key, one without ``Key`` is the id and a space, and one with neither is a
+lone space. The API model marks these response fields optional, so the adapter
+does not assume they are present; it refuses every one of those shapes. A key
+made only of spaces is non-empty and is kept.
 
-Only a matching first physical line is discarded. Later lines with those bytes
-remain keys: the stream is otherwise one key per line, so broad filtering would
-silently make such an object unverifiable.
-
-Neither mode exposes size, etag, mtime or storage_class — every one of them is
-`-`. In ``list-versions`` the version id is dropped (contract v2 has no version
-axis) by taking everything after the FIRST space, so a key containing spaces
-survives intact; a line with no space at all is not a record.
+In ``list-versions`` the version id is dropped (contract v2 has no version axis)
+by taking everything after the FIRST space, so a key containing spaces survives
+intact.
 
 CAVEAT (``list-versions``): ListObjectVersions returns every version AND every
 delete marker, so dropping the version id makes this mode comparable to a
@@ -39,26 +49,16 @@ prints absolute keys. The adapter runs on the HOST, AFTER the wrapper's clock
 stops. It carries each key as the bytes the tool printed and keeps memory bounded
 by one input chunk plus the longest physical line.
 
-A line the framing cannot carry: refused, not emitted
------------------------------------------------------
-``list`` treats a whole line as a key, which is exact for a listing and wrong for
-anything else. s3kor's only committed receipts are capability probes that failed
-to authenticate, so the stream the corpus selects for them is a Go stack trace —
-whose lines are TAB-indented. Emitting those would produce records whose key
-contains a TAB, i.e. rows a field split reads as six columns and
-:func:`~benchmark.runtime.contract.parse_line` rejects. This adapter refuses the
-payload instead (non-zero exit, which the verifier reports as ERROR), the same
-refusal ``contract`` documents as the reason keys are bytes and TAB is reserved.
-It is the deviation, taken on purpose: ERROR says "no verdict was formed", which
-is the truth about a stack trace, whereas a TAB-bearing key is a record no bucket
-holds. It is also the ONLY pair in the port that is not byte-identical, so it is
-named in ``SANCTIONED_DEVIATIONS`` (``tests/adapters/equivalence.py``) and pinned
-by what the difference is — four 6-column rows from the shell, exit 1 and no
-output here — rather than merely asserted in this docstring.
-
-``list-versions`` reads the same probe and does NOT deviate: it takes everything
-after the first space, which leaves no TAB in any key, and both adapters emit the
-same six records.
+The committed payloads are refused
+----------------------------------
+s3kor's only committed receipts are v0.0.37 capability probes that failed to
+authenticate, so the stream the corpus selects for them is a Go stack trace. Both
+modes refuse it at its blank second line, an empty record, before reaching the
+TAB-indented frames. Those frames could not be carried either: TAB is reserved
+by the five-column framing (a framing limitation, not a rule about which keys S3
+allows). A refusal is a ``normalize.py`` error, which ``verify`` records as a gap
+and reports the group ``INCOMPLETE`` rather than comparing a stack trace as a
+listing.
 """
 
 from __future__ import annotations
@@ -66,11 +66,11 @@ from __future__ import annotations
 import shutil
 import sys
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import IO
 
-from benchmark.runtime.contract import emit
-from benchmark.runtime.duckdb_adapter import count_lf_lines, iter_lf_lines
+from benchmark.runtime.contract import ContractViolation, Record, emit
+from benchmark.runtime.duckdb_adapter import iter_lf_lines
 from benchmark.runtime.normalizer_cli import normalizer_main
 
 UNKNOWN_MODE_EXIT = 2
@@ -79,26 +79,44 @@ UNKNOWN_MODE_EXIT = 2
 # committed payload exercises — untested by construction, and invisible otherwise.
 MODES = frozenset({"list", "list-versions"})
 
-def _custom_endpoint_notice(line: bytes) -> bool:
-    return (
-        line.startswith(b"Using custom endpoint [")
-        and b"] on region [" in line
-        and line.endswith(b"]")
-    )
+
+def _keys(data: bytes, mode: str) -> Iterator[bytes]:
+    """Yield each record's key, refusing any line that is not a record."""
+    pending: bytes | None = None
+    number = 0
+    for line in iter_lf_lines(data):
+        if pending is not None:
+            yield _key(pending, mode, number)
+        number += 1
+        pending = line
+    if pending:  # an unterminated last line is a record; the empty remainder is not
+        yield _key(pending, mode, number)
+
+
+def _key(line: bytes, mode: str, number: int) -> bytes:
+    if mode == "list-versions":
+        version, separator, key = line.partition(b" ")
+        if not separator or not version:
+            raise ContractViolation(
+                "list-versions line is not '<versionId> <key>' with a non-empty version id",
+                line_number=number,
+            )
+        line = key
+    if not line:
+        raise ContractViolation(
+            "key is empty; an S3 key is at least one byte", field="key", line_number=number
+        )
+    return line
 
 
 def count_rows(data: bytes, mode: str, prefix: str = "", native_root: str = "") -> int:
     if mode not in MODES:
         raise ValueError(f"unknown mode: {mode}")
-    first = True
-
-    def selected(line: bytes) -> bool:
-        nonlocal first
-        notice = first and _custom_endpoint_notice(line)
-        first = False
-        return bool(line) and not notice and (mode == "list" or b" " in line)
-
-    return count_lf_lines(data, selected)
+    count = 0
+    for key in _keys(data, mode):
+        Record(key=key)  # the same key validation the emit boundary applies
+        count += 1
+    return count
 
 
 def normalize(
@@ -112,17 +130,8 @@ def normalize(
         print(f"normalize.py: unknown mode: {mode}", file=sys.stderr)
         return UNKNOWN_MODE_EXIT
     with tempfile.TemporaryFile() as staged:
-        first = True
-        for line in iter_lf_lines(data):
-            notice = first and _custom_endpoint_notice(line)
-            first = False
-            if not line or notice:
-                continue
-            if mode == "list-versions":
-                _version, separator, line = line.partition(b" ")
-                if not separator:
-                    continue
-            emit(staged, line)
+        for key in _keys(data, mode):
+            emit(staged, key)
         staged.seek(0)
         shutil.copyfileobj(staged, out)
     return 0

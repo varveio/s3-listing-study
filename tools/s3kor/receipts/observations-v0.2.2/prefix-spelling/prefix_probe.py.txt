@@ -1,0 +1,62 @@
+"""Probe how s3kor v0.2.2 turns a prefix in its S3Uri into the ListObjectsV2 prefix.
+
+Seeds one bucket with keys whose prefixes carry URL-significant bytes, then runs the
+image with each prefix spelled two ways: literally (the adapter before this change)
+and percent-encoded as URL path data with '/' kept. Records exit, stderr and the
+printed keys; the endpoint's own log records the prefix on the wire.
+"""
+
+import json
+import subprocess
+import sys
+import urllib.parse
+
+import boto3
+
+ENDPOINT = "http://127.0.0.1:5055"
+IMAGE = "s3kor-retarget:v0.2.2"
+BUCKET = "s3kor-prefix"
+PREFIXES = ["a#b/", "a?b/", "a%2Fb/", "a%zz/", "a b/", "ü/", "a+b/", "a;b/", "/lead/"]
+
+s3 = boto3.client(
+    "s3",
+    endpoint_url=ENDPOINT,
+    region_name="us-east-1",
+    aws_access_key_id="testing",
+    aws_secret_access_key="testing",
+)
+s3.create_bucket(Bucket=BUCKET)
+for prefix in PREFIXES:
+    for leaf in ("1", "2"):
+        s3.put_object(Bucket=BUCKET, Key=prefix + leaf, Body=b"x")
+s3.put_object(Bucket=BUCKET, Key="a", Body=b"x")
+s3.put_object(Bucket=BUCKET, Key="a/decoy", Body=b"x")
+
+results = []
+for prefix in PREFIXES:
+    for spelling, rendered in (
+        ("literal", prefix),
+        ("encoded", urllib.parse.quote(prefix, safe="/")),
+    ):
+        uri = f"s3://{BUCKET}/{rendered}"
+        argv = ["ls", "--region", "us-east-1", "--custom-endpoint-url", ENDPOINT, uri]
+        cmd = ["docker", "run", "--rm", "--network", "host", "--user", "10001:10001"]
+        cmd += ["-e", "AWS_EC2_METADATA_DISABLED=true", "-e", "HOME=/nonexistent"]
+        cmd += ["-e", "AWS_ACCESS_KEY_ID=testing", "-e", "AWS_SECRET_ACCESS_KEY=testing"]
+        cmd += [IMAGE, "/usr/local/bin/s3kor", *argv]
+        done = subprocess.run(cmd, capture_output=True)
+        keys = done.stdout.decode().splitlines()
+        expected = sorted(prefix + leaf for leaf in ("1", "2"))
+        results.append(
+            {
+                "prefix": prefix,
+                "spelling": spelling,
+                "uri": uri,
+                "exit": done.returncode,
+                "keys": keys,
+                "keys_are_the_prefix_set": sorted(keys) == expected,
+                "stderr": done.stderr.decode().replace(f"Using custom endpoint [{ENDPOINT}]", "N"),
+            }
+        )
+        print(json.dumps(results[-1], ensure_ascii=False))
+json.dump(results, open(sys.argv[1], "w"), indent=1, ensure_ascii=False)

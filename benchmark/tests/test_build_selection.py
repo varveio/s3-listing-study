@@ -31,7 +31,7 @@ def registered_fixture(tmp_path: Path) -> tuple[Path, Path, dict[str, object]]:
     shutil.copyfile(ROOT / "tools/aws-cli/adapter/normalize.py", adapter / "normalize.py")
     metadata: dict[str, object] = {
         "tool": "aws-cli",
-        "tool_version": "2.36.1",
+        "tool_version": "2.44.1",
         "tool_build_sha256": "1" * 64,
         "tool_artifact": {
             "kind": "release-archive",
@@ -79,8 +79,8 @@ def test_selection_rejects_duplicate_json_keys(tmp_path: Path) -> None:
     [
         ("tool", "rclone", "selected tool"),
         ("tool_version", "", "tool_version"),
-        ("tool_version", "-2.36.1", "tool_version"),
-        ("tool_version", "2.36.1 ", "tool_version"),
+        ("tool_version", "-2.44.1", "tool_version"),
+        ("tool_version", "2.44.1 ", "tool_version"),
         ("tool_build_sha256", "A" * 64, "64 lowercase"),
         ("tool_build_sha256", "1" * 63, "64 lowercase"),
         ("tool_artifact", {}, "exactly"),

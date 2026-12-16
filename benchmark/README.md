@@ -234,7 +234,7 @@ immutable:
   "harness_revision": "<40 hex git commit>",
   "tools": {
     "aws-cli": {
-      "tool_version": "2.36.1",
+      "tool_version": "2.44.1",
       "tool_build_sha256": "<64 hex>",
       "tool_artifact_kind": "release-archive",
       "tool_artifact_locator": "https://awscli.amazonaws.com/...zip",

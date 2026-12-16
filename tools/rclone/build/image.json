@@ -1,13 +1,13 @@
 {
   "tool": "rclone",
-  "tool_version": "1.74.4",
-  "tool_build_sha256": "92a0fff96a92327484b2e0c6e933c5fa6dd009e1146ff31d54cd1456b9ad00d7",
-  "tool_artifact": {"kind":"release-archive","locator":"https://downloads.rclone.org/v1.74.4/rclone-v1.74.4-linux-amd64.zip","sha256":"fe435e0c36228e7c2f116a8701f01127bb1f694005fc11d1f27186c8bca4115d"},
+  "tool_version": "1.76.1",
+  "tool_build_sha256": "16b6a9c522d32c5358eaf535a00466d8b090fa2fea45c5a1d7869aa5be6596cb",
+  "tool_artifact": {"kind":"release-archive","locator":"https://downloads.rclone.org/v1.76.1/rclone-v1.76.1-linux-amd64.zip","sha256":"76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31"},
   "subject_workdir": "/data",
   "executable": [
     "/usr/local/bin/rclone"
   ],
   "command": "adapter/command.py",
   "normalizer": "adapter/normalize.py",
-  "adapter_bundle_sha256": "378b39cb8965e9eed4680f5f9c002e8b23b4238c6501059e2eef508fb96fd567"
+  "adapter_bundle_sha256": "0d84a184be9e83c1853c49773e706db4ff4176b9f004dfdb49ad7a043f9749f0"
 }

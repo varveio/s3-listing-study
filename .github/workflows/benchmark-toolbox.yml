@@ -68,8 +68,12 @@ jobs:
               for token in executable[1:]:
                   if token.startswith('/') and not Path(token).exists():
                       raise SystemExit(f'{tool}: executable argument is absent: {token}')
+              # aws-cli renders --help through groff or mandoc, which the image
+              # does not carry (exit 255 from 2.44.1); --version answers without
+              # a renderer and names the pinned release.
+              probe = '--version' if tool == 'aws-cli' else '--help'
               result = subprocess.run(
-                  [*executable, '--help'],
+                  [*executable, probe],
                   stdin=subprocess.DEVNULL,
                   stdout=subprocess.PIPE,
                   stderr=subprocess.STDOUT,
@@ -77,7 +81,10 @@ jobs:
                   check=False,
                   text=True,
               )
-              expected = 252 if tool == 'aws-cli' else 0
-              if result.returncode != expected or not result.stdout.strip():
-                  raise SystemExit(f'{tool}: help smoke failed with {result.returncode}')
+              if result.returncode != 0 or not result.stdout.strip():
+                  raise SystemExit(f'{tool}: {probe} smoke failed with {result.returncode}')
+              if tool == 'aws-cli' and not result.stdout.startswith(
+                  f"aws-cli/{metadata['tool_version']} "
+              ):
+                  raise SystemExit(f'{tool}: --version does not name the pinned release')
           PY

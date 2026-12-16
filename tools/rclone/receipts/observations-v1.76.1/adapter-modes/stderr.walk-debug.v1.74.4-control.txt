@@ -1,0 +1,402 @@
+2026/12/16 11:52:05 NOTICE: Automatically setting -vv as --dump is enabled
+2026/12/16 11:52:05 DEBUG : rclone: Version "v1.74.4" starting with parameters ["/usr/local/bin/rclone" "lsjson" "--files-only" "--use-server-modtime" "--no-mimetype" "--disable" "ListR" "--checkers" "8" "-R" "-vv" "--dump" "headers" ":s3,provider=AWS,region=us-east-1:noaa-normals-pds/normals-hourly/"]
+2026/12/16 11:52:05 DEBUG : Creating backend with remote ":s3,provider=AWS,region=us-east-1:noaa-normals-pds/normals-hourly/"
+2026/12/16 11:52:05 NOTICE: Config file "/nonexistent/.rclone.conf" not found - using defaults
+2026/12/16 11:52:05 DEBUG : :s3: detected overridden config - adding "{h1pBU}" suffix to name
+2026/12/16 11:52:05 DEBUG : You have specified to dump information. Please be noted that the Accept-Encoding as shown may not be correct in the request and the response may not show Content-Encoding if the go standard libraries auto gzip encoding was in effect. In this case the body of the request will be gunzipped before showing it.
+2026/12/16 11:52:05 DEBUG : Using anonymous credentials - did you mean to set env_auth=true?
+2026/12/16 11:52:05 DEBUG : You have specified to dump information. Please be noted that the Accept-Encoding as shown may not be correct in the request and the response may not show Content-Encoding if the go standard libraries auto gzip encoding was in effect. In this case the body of the request will be gunzipped before showing it.
+2026/12/16 11:52:05 DEBUG : Reset feature "ListR"
+2026/12/16 11:52:05 DEBUG : fs cache: renaming cache item ":s3,provider=AWS,region=us-east-1:noaa-normals-pds/normals-hourly/" to be canonical ":s3{h1pBU}:noaa-normals-pds/normals-hourly"
+2026/12/16 11:52:05 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:05 DEBUG : HTTP REQUEST (req 0x3867ceea43c0)
+2026/12/16 11:52:05 DEBUG : GET /?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=normals-hourly%2F HTTP/1.1
+Host: noaa-normals-pds.s3.us-east-1.amazonaws.com
+User-Agent: rclone/v1.74.4
+Accept-Encoding: identity
+Amz-Sdk-Invocation-Id: 470ca767-36a3-4d62-93c6-bf751c2d94d3
+Amz-Sdk-Request: attempt=1; max=10
+X-Amz-Content-Sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+2026/12/16 11:52:05 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : HTTP RESPONSE (req 0x3867ceea43c0)
+2026/12/16 11:52:06 DEBUG : HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: application/xml
+Date: Wed, 16 Dec 2026 11:52:07 GMT
+Server: AmazonS3
+X-Amz-Bucket-Region: us-east-1
+X-Amz-Id-2: AGSjNQ85O7M3Ppst0M7MKBfiy1ed27b1kKtv6M1t/rwwwpSiFgVWLLXAIgjaLq4A74P3S1xlM1w=
+X-Amz-Request-Id: 2VBMA1BK89WYQXNK
+
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : HTTP REQUEST (req 0x3867ceea4dc0)
+2026/12/16 11:52:06 DEBUG : GET /?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=normals-hourly%2F2006-2020%2F HTTP/1.1
+Host: noaa-normals-pds.s3.us-east-1.amazonaws.com
+User-Agent: rclone/v1.74.4
+Accept-Encoding: identity
+Amz-Sdk-Invocation-Id: f61723e0-3452-4cb4-b1cd-e48198117733
+Amz-Sdk-Request: attempt=1; max=10
+X-Amz-Content-Sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : HTTP REQUEST (req 0x3867ceea5400)
+2026/12/16 11:52:06 DEBUG : GET /?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=normals-hourly%2F1981-2010%2F HTTP/1.1
+Host: noaa-normals-pds.s3.us-east-1.amazonaws.com
+User-Agent: rclone/v1.74.4
+Accept-Encoding: identity
+Amz-Sdk-Invocation-Id: 9cd90151-8dd7-4cd6-8df2-81a5ab44fc03
+Amz-Sdk-Request: attempt=1; max=10
+X-Amz-Content-Sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : HTTP REQUEST (req 0x3867cfd40780)
+2026/12/16 11:52:06 DEBUG : GET /?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=normals-hourly%2Farchive%2F HTTP/1.1
+Host: noaa-normals-pds.s3.us-east-1.amazonaws.com
+User-Agent: rclone/v1.74.4
+Accept-Encoding: identity
+Amz-Sdk-Invocation-Id: daef6911-fbe5-4c17-af6d-0c0953f45c78
+Amz-Sdk-Request: attempt=1; max=10
+X-Amz-Content-Sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : HTTP REQUEST (req 0x3867ceea5a40)
+2026/12/16 11:52:06 DEBUG : GET /?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=normals-hourly%2F1991-2020%2F HTTP/1.1
+Host: noaa-normals-pds.s3.us-east-1.amazonaws.com
+User-Agent: rclone/v1.74.4
+Accept-Encoding: identity
+Amz-Sdk-Invocation-Id: 04ad032a-9e10-491b-9e18-9bda95a5155d
+Amz-Sdk-Request: attempt=1; max=10
+X-Amz-Content-Sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : HTTP REQUEST (req 0x3867cfcc6280)
+2026/12/16 11:52:06 DEBUG : GET /?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=normals-hourly%2Fdoc%2F HTTP/1.1
+Host: noaa-normals-pds.s3.us-east-1.amazonaws.com
+User-Agent: rclone/v1.74.4
+Accept-Encoding: identity
+Amz-Sdk-Invocation-Id: 9810cdc6-323c-405d-925f-bf47be0256f2
+Amz-Sdk-Request: attempt=1; max=10
+X-Amz-Content-Sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : HTTP REQUEST (req 0x3867cfcc68c0)
+2026/12/16 11:52:06 DEBUG : GET /?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=normals-hourly%2Faccess%2F HTTP/1.1
+Host: noaa-normals-pds.s3.us-east-1.amazonaws.com
+User-Agent: rclone/v1.74.4
+Accept-Encoding: identity
+Amz-Sdk-Invocation-Id: 9506ae0b-a22a-4223-a8c2-449a641b4e62
+Amz-Sdk-Request: attempt=1; max=10
+X-Amz-Content-Sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : HTTP RESPONSE (req 0x3867ceea4dc0)
+2026/12/16 11:52:06 DEBUG : HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: application/xml
+Date: Wed, 16 Dec 2026 11:52:07 GMT
+Server: AmazonS3
+X-Amz-Bucket-Region: us-east-1
+X-Amz-Id-2: FTqki+nY1FqUdVDTOwcTGipQRvkigqYRun5l8G3/fz035X74UVWLJHX+H9+Kn598jT7/2nR63s0=
+X-Amz-Request-Id: 2VBJE5YFWCAWM05W
+
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : HTTP REQUEST (req 0x3867cf26c640)
+2026/12/16 11:52:06 DEBUG : GET /?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=normals-hourly%2F2006-2020%2Fdoc%2F HTTP/1.1
+Host: noaa-normals-pds.s3.us-east-1.amazonaws.com
+User-Agent: rclone/v1.74.4
+Accept-Encoding: identity
+Amz-Sdk-Invocation-Id: ab8620fb-bb4d-4720-8947-921f672cdc16
+Amz-Sdk-Request: attempt=1; max=10
+X-Amz-Content-Sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : HTTP REQUEST (req 0x3867cf26cdc0)
+2026/12/16 11:52:06 DEBUG : GET /?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=normals-hourly%2F2006-2020%2Faccess%2F HTTP/1.1
+Host: noaa-normals-pds.s3.us-east-1.amazonaws.com
+User-Agent: rclone/v1.74.4
+Accept-Encoding: identity
+Amz-Sdk-Invocation-Id: c52d6d0f-fab2-44f5-bb04-e9920cc994d0
+Amz-Sdk-Request: attempt=1; max=10
+X-Amz-Content-Sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : HTTP REQUEST (req 0x3867cf26d540)
+2026/12/16 11:52:06 DEBUG : GET /?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=normals-hourly%2F2006-2020%2Farchive%2F HTTP/1.1
+Host: noaa-normals-pds.s3.us-east-1.amazonaws.com
+User-Agent: rclone/v1.74.4
+Accept-Encoding: identity
+Amz-Sdk-Invocation-Id: 8ef0dc6c-7d2f-49d1-b191-b34a68a50d5a
+Amz-Sdk-Request: attempt=1; max=10
+X-Amz-Content-Sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : HTTP RESPONSE (req 0x3867ceea5400)
+2026/12/16 11:52:06 DEBUG : HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: application/xml
+Date: Wed, 16 Dec 2026 11:52:07 GMT
+Server: AmazonS3
+X-Amz-Bucket-Region: us-east-1
+X-Amz-Id-2: CCyziwQOz5oMbrbVDkTpS9tmPqB9Co0TK6VGKzw/qXPaWpivlHWCf4jUWUzWk4X5GOoXuQmRLL4=
+X-Amz-Request-Id: 2VBKDNHJVV3SEQ1P
+
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : HTTP REQUEST (req 0x3867cef32780)
+2026/12/16 11:52:06 DEBUG : GET /?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=normals-hourly%2F1981-2010%2Faccess%2F HTTP/1.1
+Host: noaa-normals-pds.s3.us-east-1.amazonaws.com
+User-Agent: rclone/v1.74.4
+Accept-Encoding: identity
+Amz-Sdk-Invocation-Id: e0d7ef8d-b425-452d-94e9-f92470be2147
+Amz-Sdk-Request: attempt=1; max=10
+X-Amz-Content-Sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : HTTP RESPONSE (req 0x3867cfd40780)
+2026/12/16 11:52:06 DEBUG : HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: application/xml
+Date: Wed, 16 Dec 2026 11:52:07 GMT
+Server: AmazonS3
+X-Amz-Bucket-Region: us-east-1
+X-Amz-Id-2: XEOIS8UiszVOpUhdvucNvs7euiKs5PGVS60fFCAmJNbFdG1LZfYHB7t+im1MMcKI+xGZzTeldr8=
+X-Amz-Request-Id: 2VBZNMFA7YWWGERY
+
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : HTTP RESPONSE (req 0x3867ceea5a40)
+2026/12/16 11:52:06 DEBUG : HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: application/xml
+Date: Wed, 16 Dec 2026 11:52:07 GMT
+Server: AmazonS3
+X-Amz-Bucket-Region: us-east-1
+X-Amz-Id-2: fyZVXmksNT62b+rslSzSlM3a3VuswmG+4CATyuiracC5C4T7ZGH35KfMhMmvr4B81qEwac6Na2k=
+X-Amz-Request-Id: 2VBJMNJ4QTWNART2
+
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : HTTP REQUEST (req 0x3867cef33180)
+2026/12/16 11:52:06 DEBUG : GET /?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=normals-hourly%2F1981-2010%2Farchive%2F HTTP/1.1
+Host: noaa-normals-pds.s3.us-east-1.amazonaws.com
+User-Agent: rclone/v1.74.4
+Accept-Encoding: identity
+Amz-Sdk-Invocation-Id: 523330e9-5a9d-41bb-b7ee-5cab7a953c3b
+Amz-Sdk-Request: attempt=1; max=10
+X-Amz-Content-Sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : HTTP REQUEST (req 0x3867cfbe4c80)
+2026/12/16 11:52:06 DEBUG : GET /?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=normals-hourly%2F1981-2010%2Fdoc%2F HTTP/1.1
+Host: noaa-normals-pds.s3.us-east-1.amazonaws.com
+User-Agent: rclone/v1.74.4
+Accept-Encoding: identity
+Amz-Sdk-Invocation-Id: e0ce3115-735a-4c49-b21b-a1c0fb21b261
+Amz-Sdk-Request: attempt=1; max=10
+X-Amz-Content-Sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : HTTP RESPONSE (req 0x3867cfcc6280)
+2026/12/16 11:52:06 DEBUG : HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: application/xml
+Date: Wed, 16 Dec 2026 11:52:07 GMT
+Server: AmazonS3
+X-Amz-Bucket-Region: us-east-1
+X-Amz-Id-2: uiH2hZSxQoyBA4jMmeoSbTMneROD+pmpJN0VzoflYVX6mYmFWltHhr6MwR+PGVDR8OAKBhYt+yY=
+X-Amz-Request-Id: 2VBHQEB8E187MWCB
+
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : HTTP RESPONSE (req 0x3867cf26c640)
+2026/12/16 11:52:06 DEBUG : HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: application/xml
+Date: Wed, 16 Dec 2026 11:52:07 GMT
+Server: AmazonS3
+X-Amz-Bucket-Region: us-east-1
+X-Amz-Id-2: +KwoMKFGqdigiN5vh1a4iKFxC970GrX4EXC73j+3k8z+VpMrPXXXaui6J1jyEBA1bQeONaEi4k4=
+X-Amz-Request-Id: 2VBMDP7ZDSJJ7910
+
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : HTTP REQUEST (req 0x3867cef33cc0)
+2026/12/16 11:52:06 DEBUG : GET /?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=normals-hourly%2F1991-2020%2Faccess%2F HTTP/1.1
+Host: noaa-normals-pds.s3.us-east-1.amazonaws.com
+User-Agent: rclone/v1.74.4
+Accept-Encoding: identity
+Amz-Sdk-Invocation-Id: 315e4b8f-f734-43e8-991f-4f12ad05bb5f
+Amz-Sdk-Request: attempt=1; max=10
+X-Amz-Content-Sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : HTTP REQUEST (req 0x3867cefb7540)
+2026/12/16 11:52:06 DEBUG : GET /?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=normals-hourly%2F1991-2020%2Farchive%2F HTTP/1.1
+Host: noaa-normals-pds.s3.us-east-1.amazonaws.com
+User-Agent: rclone/v1.74.4
+Accept-Encoding: identity
+Amz-Sdk-Invocation-Id: 12887028-3657-4696-bd44-0093f87e1dca
+Amz-Sdk-Request: attempt=1; max=10
+X-Amz-Content-Sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : HTTP RESPONSE (req 0x3867cfcc68c0)
+2026/12/16 11:52:06 DEBUG : HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: application/xml
+Date: Wed, 16 Dec 2026 11:52:07 GMT
+Server: AmazonS3
+X-Amz-Bucket-Region: us-east-1
+X-Amz-Id-2: PmzsPbD5ST9dzSD1SwSvbO7haZ4mwdnzaNLAgUGx6DN0QUL6ek03c+BfpiUkxlzdvDlv5AKtRKs=
+X-Amz-Request-Id: 2VBN8SHPKCDRTDQ0
+
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : HTTP RESPONSE (req 0x3867cef33180)
+2026/12/16 11:52:06 DEBUG : HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: application/xml
+Date: Wed, 16 Dec 2026 11:52:07 GMT
+Server: AmazonS3
+X-Amz-Bucket-Region: us-east-1
+X-Amz-Id-2: Qo1e6tLxZwWCRCKVU43IBRkzsdLle9YMld/xTpw0zHPoYTWfbeus1kxnF2OHPiCdWzvQ2ylWrjw=
+X-Amz-Request-Id: 2VBTPG0ZQEBEVTEB
+
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : HTTP RESPONSE (req 0x3867cfbe4c80)
+2026/12/16 11:52:06 DEBUG : HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: application/xml
+Date: Wed, 16 Dec 2026 11:52:07 GMT
+Server: AmazonS3
+X-Amz-Bucket-Region: us-east-1
+X-Amz-Id-2: BsfWlfVyq46m2g569w5tldgpmoil2DpWRXl7hGN/9DGKZbUp2jnRTWclmr4jf01aSJucHOYBtoc=
+X-Amz-Request-Id: 2VBJBM71NYKYPQCJ
+
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : HTTP RESPONSE (req 0x3867cf26d540)
+2026/12/16 11:52:06 DEBUG : HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: application/xml
+Date: Wed, 16 Dec 2026 11:52:07 GMT
+Server: AmazonS3
+X-Amz-Bucket-Region: us-east-1
+X-Amz-Id-2: m3blWAfP85WH283aeJKAextmTXnEHS8YH2lbn5oxZD/TxB/gn3GrtmLd4mkvsweiQmS+r2boHu9QWYBq8EcZlTLBpQ516Kex
+X-Amz-Request-Id: 2VBVRA3A62PCN3NW
+
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : HTTP REQUEST (req 0x3867cfcc7680)
+2026/12/16 11:52:06 DEBUG : GET /?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=normals-hourly%2F1991-2020%2Fdoc%2F HTTP/1.1
+Host: noaa-normals-pds.s3.us-east-1.amazonaws.com
+User-Agent: rclone/v1.74.4
+Accept-Encoding: identity
+Amz-Sdk-Invocation-Id: 223ca099-9497-40a9-8edf-6b330324cbb0
+Amz-Sdk-Request: attempt=1; max=10
+X-Amz-Content-Sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : HTTP RESPONSE (req 0x3867cefb7540)
+2026/12/16 11:52:06 DEBUG : HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: application/xml
+Date: Wed, 16 Dec 2026 11:52:07 GMT
+Server: AmazonS3
+X-Amz-Bucket-Region: us-east-1
+X-Amz-Id-2: VgnYMKMTff04CO9r7Sak+aF8W/MT87ARTGTnc02frVvaCCI0NjPQ7jInFRCLlypOQ0C4KCIs89U=
+X-Amz-Request-Id: 2VBPFE8VVWMH79K1
+
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : HTTP RESPONSE (req 0x3867cf26cdc0)
+2026/12/16 11:52:06 DEBUG : HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: application/xml
+Date: Wed, 16 Dec 2026 11:52:07 GMT
+Server: AmazonS3
+X-Amz-Bucket-Region: us-east-1
+X-Amz-Id-2: ArqAkMzJA/EQupiVYVQFF5Onr3XhLUIm2419KX1ThCSMvxhs5EVHK8oD3gYDkj1Yl1b6V1qPMQQ=
+X-Amz-Request-Id: 2VBZC743X1SVPVJR
+
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : HTTP RESPONSE (req 0x3867cef33cc0)
+2026/12/16 11:52:06 DEBUG : HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: application/xml
+Date: Wed, 16 Dec 2026 11:52:07 GMT
+Server: AmazonS3
+X-Amz-Bucket-Region: us-east-1
+X-Amz-Id-2: DzUDvfDM4LW/Hnwhy0ukZHy7aT0UzTMtQ1T2Sm8lM2++QbNKKUQkkTf3eWKpgK7XMNAMeJ7AW+Y=
+X-Amz-Request-Id: 2VBK0P4C69KVPS25
+
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : HTTP RESPONSE (req 0x3867cef32780)
+2026/12/16 11:52:06 DEBUG : HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: application/xml
+Date: Wed, 16 Dec 2026 11:52:07 GMT
+Server: AmazonS3
+X-Amz-Bucket-Region: us-east-1
+X-Amz-Id-2: U46PQkDi+qMipfvSS1vCVaCzHhNjzGFAyDPoqtyH0ttbmjO/z2v3WG/hni+3SjeQdfVCSzsGFq9kOdv9t4c3UoSxOdUFeyoC
+X-Amz-Request-Id: 2VBR9H9CQANNYH5J
+
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : HTTP RESPONSE (req 0x3867cfcc7680)
+2026/12/16 11:52:06 DEBUG : HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: application/xml
+Date: Wed, 16 Dec 2026 11:52:07 GMT
+Server: AmazonS3
+X-Amz-Bucket-Region: us-east-1
+X-Amz-Id-2: 34O1zn2bCufKN/F5Qt2GKfag3H9DVHos5WuY7tXivx6g+vIBOHGdXw3YGmtqIvP06OxVnD+exhc=
+X-Amz-Request-Id: 2VBMSR2FJX5BCTAY
+
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : HTTP REQUEST (req 0x3867cfbe4500)
+2026/12/16 11:52:06 DEBUG : GET /?continuation-token=18%2BJ6CVf9WKW%2FQOVdjoDAEY8oNGqSsnzIVAWSQ8GbS2%2BUoi1J9Oc1BXnESX46wW%2FSSxXlDHUHaWbRracp0LOFl11EiYhtlm2EI5dh5y6BZEQ%3D&delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=normals-hourly%2F2006-2020%2Faccess%2F HTTP/1.1
+Host: noaa-normals-pds.s3.us-east-1.amazonaws.com
+User-Agent: rclone/v1.74.4
+Accept-Encoding: identity
+Amz-Sdk-Invocation-Id: c6d667ae-8c43-4f4c-918c-5d608c53b6c7
+Amz-Sdk-Request: attempt=1; max=10
+X-Amz-Content-Sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+2026/12/16 11:52:06 DEBUG : >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : HTTP RESPONSE (req 0x3867cfbe4500)
+2026/12/16 11:52:06 DEBUG : HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: application/xml
+Date: Wed, 16 Dec 2026 11:52:07 GMT
+Server: AmazonS3
+X-Amz-Bucket-Region: us-east-1
+X-Amz-Id-2: eK4tg/p/mba9OPiXyvkPjWsFgv/TTmRl4JNS/6zsoYKWbgL0yoajx/MmCH8K5imHyHfpqPiaTBw=
+X-Amz-Request-Id: 2VBHJ7S5HRMPW9T0
+
+2026/12/16 11:52:06 DEBUG : <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+2026/12/16 11:52:06 DEBUG : 23 go routines active

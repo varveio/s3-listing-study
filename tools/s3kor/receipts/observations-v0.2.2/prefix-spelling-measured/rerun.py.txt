@@ -1,0 +1,80 @@
+"""Measured rerun of the s3kor v0.2.2 prefix-spelling probe.
+
+Seeds a fresh local moto endpoint exactly as the original probe did (same bucket, prefixes,
+leaves and decoys), then runs the same 18 cases: each prefix spelled literally and
+percent-encoded with urllib.parse.quote(prefix, safe="/"). Each case runs the image through
+measure.py, mounted read-only, which records exit, wall clock and peak memory inside the
+container. The host records the exact docker command, stdout row count and printed keys.
+
+Usage: python rerun.py MEASURE_PY OUT_JSON WORK_DIR
+"""
+
+import json
+import subprocess
+import sys
+import time
+import urllib.parse
+from pathlib import Path
+
+import boto3
+
+ENDPOINT = "http://127.0.0.1:5055"
+IMAGE = "s3kor-retarget:v0.2.2"
+BUCKET = "s3kor-prefix"
+PREFIXES = ["a#b/", "a?b/", "a%2Fb/", "a%zz/", "a b/", "ü/", "a+b/", "a;b/", "/lead/"]
+
+measure_py, out_json, work = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+s3 = boto3.client(
+    "s3",
+    endpoint_url=ENDPOINT,
+    region_name="us-east-1",
+    aws_access_key_id="testing",
+    aws_secret_access_key="testing",
+)
+s3.create_bucket(Bucket=BUCKET)
+for prefix in PREFIXES:
+    for leaf in ("1", "2"):
+        s3.put_object(Bucket=BUCKET, Key=prefix + leaf, Body=b"x")
+s3.put_object(Bucket=BUCKET, Key="a", Body=b"x")
+s3.put_object(Bucket=BUCKET, Key="a/decoy", Body=b"x")
+
+results = []
+for number, prefix in enumerate(PREFIXES):
+    for spelling, rendered in (
+        ("literal", prefix),
+        ("encoded", urllib.parse.quote(prefix, safe="/")),
+    ):
+        case_dir = work / f"{number}-{spelling}"
+        case_dir.mkdir(parents=True)
+        case_dir.chmod(0o777)
+        uri = f"s3://{BUCKET}/{rendered}"
+        argv = ["ls", "--region", "us-east-1", "--custom-endpoint-url", ENDPOINT, uri]
+        cmd = ["docker", "run", "--rm", "--network", "host", "--user", "10001:10001"]
+        cmd += ["-e", "AWS_EC2_METADATA_DISABLED=true", "-e", "HOME=/nonexistent"]
+        cmd += ["-e", "AWS_ACCESS_KEY_ID=testing", "-e", "AWS_SECRET_ACCESS_KEY=testing"]
+        cmd += ["-v", f"{measure_py}:/measure.py:ro", "-v", f"{case_dir}:/measure"]
+        cmd += [IMAGE, "python3", "/measure.py", "/usr/local/bin/s3kor", *argv]
+        started = time.monotonic()
+        done = subprocess.run(cmd, capture_output=True, check=False)
+        container_wall = time.monotonic() - started
+        measured = json.loads((case_dir / "out.json").read_text())
+        keys = done.stdout.decode().splitlines()
+        expected = sorted(prefix + leaf for leaf in ("1", "2"))
+        record = {
+            "prefix": prefix,
+            "spelling": spelling,
+            "command": [str(part) for part in cmd],
+            "docker_exit": done.returncode,
+            "subject_exit": measured["exit"],
+            "row_count": len(keys),
+            "keys": keys,
+            "keys_are_the_prefix_set": sorted(keys) == expected,
+            "subject_wall_s": measured["wall_s"],
+            "container_wall_s": round(container_wall, 3),
+            "child_max_rss_kb": measured["child_max_rss_kb"],
+            "cgroup_memory_peak_bytes": measured["cgroup_memory_peak_bytes"],
+            "stderr": done.stderr.decode(),
+        }
+        results.append(record)
+        print(json.dumps({k: v for k, v in record.items() if k not in ("command", "keys")}))
+out_json.write_text(json.dumps(results, indent=1, ensure_ascii=False) + "\n")

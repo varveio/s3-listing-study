@@ -537,11 +537,22 @@ def native_summary_block(summary: Mapping[str, Any] | None) -> dict[str, Any] | 
     }
 
 
+MEASUREMENT_REFUSED = report.MEASUREMENT_REFUSED
+
+
 def publication_status(bound: Mapping[str, Any]) -> str:
-    """`measurement` only where the campaign's own gate already says so."""
-    if report.is_publishable_measurement(dict(bound)) and bound["purpose"] == "measurement":
+    """`measurement` only where the campaign's own gate already says so.
+
+    A measurement-purpose row that fails the gate is published as
+    `measurement_refused`, never dropped and never as its purpose. Takes a bound
+    report row, or the validator's view of a public row: its `classification`
+    plus `replay_state` from `replay.evidence_state`.
+    """
+    if bound["purpose"] != "measurement":
+        return str(bound["purpose"])
+    if report.is_publishable_measurement(bound):
         return "measurement"
-    return str(bound["purpose"])
+    return MEASUREMENT_REFUSED
 
 
 def wall_keys_per_second(row_count: object, wall_seconds: object) -> float | None:
@@ -1184,6 +1195,14 @@ def build_release(
     rows: list[dict[str, Any]] = []
     for db_row in terminal:
         loaded = report.load_json_at(str(db_row["result_prefix"]), "result.json")
+        if loaded is None and bound_by_id[str(db_row["attempt_id"])]["evidence_state"] == (
+            "RESULT_BOUND"
+        ):
+            # Binding read it a moment ago; a row projected without it would keep
+            # the bound statuses and lose the evidence behind them.
+            raise ExportError(
+                f"{db_row['attempt_id']}: result.json was bound but could not be read again"
+            )
         result = loaded[0] if loaded else None
         native = _load_native_summary(db_row, result)
         row = public_row(
@@ -1229,10 +1248,13 @@ def build_release(
             "detail": DISCLOSURE_NO_MEASUREMENT,
             "affects": "every row",
         }
-        if not any(row["classification"]["publication_status"] == "measurement" for row in rows)
+        if not any(row["classification"]["purpose"] == "measurement" for row in rows)
         else {
             "id": "measurement-rows-present",
-            "detail": "Some rows passed the campaign's publishable-measurement gate.",
+            "detail": (
+                "Some rows carry purpose=measurement. Only those published as measurement passed "
+                f"the campaign's publishable-measurement gate; a {MEASUREMENT_REFUSED} row did not."
+            ),
             "affects": "see classification.publication_status",
         },
         {
@@ -1447,9 +1469,12 @@ reinterpret it.
 An unavailable metric is `null` — never `0`, never `"-"`, never an empty
 string. Failed, cancelled and evidence-less attempts are rows, not omissions.
 `classification.publication_status` never says `measurement` unless the
-campaign's own gate says the row is a publishable measurement: `purpose ==
-measurement`, `capacity_status == CALIBRATED`, and `replay_timing ==
-TIMING_VALID`.
+campaign's own gate says the row is a publishable measurement: a replay row
+with `purpose == measurement`, `capacity_status == CALIBRATED`, `replay_timing
+== TIMING_VALID` and `replay.evidence_state == COMPLETE`. A live-S3 row is not
+yet publishable as a measurement. A measurement-purpose row that fails the gate
+stays in the data as `measurement_refused`: the run is recorded, its timing is
+not a measurement, and no figure draws it.
 
 A fixture's `object_count` is the staged bundle's count or `null`. It is never
 inferred from what a tool returned; `observed_row_counts` carries that

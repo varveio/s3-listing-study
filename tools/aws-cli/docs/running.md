@@ -2,16 +2,59 @@
 
 How to reproduce the environment used for this tool page, every mode we tried
 with its invocation, and how to
-re-run any receipt or the fan-out union from scratch. Groundwork pass:
-2026-07-17, aws-cli **2.36.1**, bucket `noaa-normals-pds`, all anonymous.
+re-run any receipt or the fan-out union from scratch. Current subject: aws-cli
+**2.44.1** (canonical identity in [`data/tool.json`](../data/tool.json)).
+Groundwork pass: 2026-07-17, aws-cli **2.36.1**, bucket `noaa-normals-pds`,
+all anonymous; every receipt under `receipts/smoke/` and every row of the
+`2026-09-scale-diagnostics` release ran 2.36.1.
 
-## Comparative image prepared 2026-08-10 (not run evidence)
+## Comparative image (not run evidence)
 
-[image.json](../build/image.json) selects the official AWS CLI v2.36.1 Linux x86-64 installer archive. Shared assembly is defined once in [tool-structure.md](../../../docs/operating/tool-structure.md). Historical receipts below continue to describe the images and artifacts they name.
+[image.json](../build/image.json) selects the official AWS CLI 2.44.1 Linux
+x86-64 installer archive,
+`awscli-exe-linux-x86_64-2.44.1.zip`, pinned by sha256
+`d0117b7eb21882a67ff52e43dcf0a3c8f15153a1142a8b9756219501ec9be702`; its
+detached signature was verified against the AWS CLI Team key when the pin was
+taken ([`research/2.44.1/report.md`](../research/2.44.1/report.md#freezing-the-subject)).
+The 2.36.1 archive (sha256 `6b36b859…`) was selected from 2026-08-10 until the
+2.44.1 retarget on 2026-12-16 and was the selection when the release rows ran. Shared
+assembly is defined once in [tool-structure.md](../../../docs/operating/tool-structure.md).
+Historical receipts below continue to describe the images and artifacts they name.
 
-## Install / image
+## 2.44.1 retarget checks (observations, not receipts)
 
-**Image chosen: the official upstream image**, pinned by digest —
+When the pin moved to 2.44.1, both versions were built locally from
+`build/Dockerfile` on the toolbox's runtime base and exercised side by side;
+the full record is
+[`receipts/observations-2.44.1/observation.md`](../receipts/observations-2.44.1/observation.md).
+
+- **Installed help.** The option sets of `s3 ls`, `s3api list-objects-v2`,
+  `list-objects`, `list-object-versions` and the global options are identical
+  across the two versions apart from one new global `--help` flag, so every
+  flag `adapter/command.py` emits still exists and the adapter is unchanged.
+  The study image cannot show that help itself: it has no groff or mandoc, so
+  `aws help`, and from 2.44.1 also `aws --help`, exits 255 with
+  `Could not find executable named "groff or mandoc"` (at 2.36.1 `--help` was
+  a usage error, exit 252). The captures came from the toolbox's
+  `aws_cli_install` stage with `mandoc` added in a throwaway container; diff the
+  adapter's flags at the next retarget the same way, and probe the study image
+  with `aws --version`
+  ([`help-flag.txt`](../receipts/observations-2.44.1/build/help-flag.txt)).
+- **Adapter round-trip.** Every mode in the table below was compiled by
+  `adapter/command.py` for `noaa-normals-pds/normals-hourly/`, run on each
+  image, and read back through `adapter/normalize.py`. All exited 0; the
+  recursive modes returned the registered 2,549 keys; normalised digests were
+  identical across versions, and raw output differed only in
+  `s3api-v2-yamlstream`'s server-issued continuation tokens (compared line by
+  line in `receipts/observations-2.44.1/adapter-modes/yamlstream-raw.diff`).
+  No verifier ran.
+- **Retry probe.** A local stand-in answering HTTP 500, an empty 429, or a
+  truncated 200 — results in
+  [`mechanism.md`](mechanism.md#retries-and-timeouts).
+
+## Install / image (groundwork, 2.36.1)
+
+**Image chosen for the 2026-07-17 groundwork: the official upstream image**, pinned by digest —
 `amazon/aws-cli:2.36.1` @
 `sha256:406ca32d31e640a56e8d52921b40528cc64bfa59ec9cb4ee1456db6746cb7292`.
 This is what AWS publishes and what users commonly run, so no self-authored
@@ -25,7 +68,8 @@ In-container version confirmed:
 
 **Note on co-identity.** This same tool is also the study's pinned harness
 client (`amazon/aws-cli@sha256:eb85b2c7…`, version 2.36.0, one patch older
-than the 2.36.1 smoked here). aws-cli's own manifest/pre-flight listings are
+than the 2.36.1 smoked here; the capsule's move to 2.44.1 did not change that
+pin). aws-cli's own manifest/pre-flight listings are
 what every other tool in this study gets checked against — see
 `research/report.md` § Notable findings for the bias this creates.
 
@@ -131,4 +175,5 @@ including the exact `docker run` invocation, under
 - Manifest / registry for verification: `docs/smoke-bucket.md` (bucket
   identity, region, manifest path + sha256, measured shape).
 - Full receipt index and source-first report: see
-  [`../README.md`](../README.md) and [`../research/report.md`](../research/report.md).
+  [`../README.md`](../README.md) and [`../research/report.md`](../research/report.md);
+  the 2.44.1 delta is [`../research/2.44.1/report.md`](../research/2.44.1/report.md).
