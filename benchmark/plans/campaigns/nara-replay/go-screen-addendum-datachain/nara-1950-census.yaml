@@ -1,0 +1,108 @@
+# DataChain addendum to the NARA rung of the 2026-12 functional screen:
+# DataChain's two range_listing "on" configurations that the FourCast addendum
+# admitted, on the 13,540,310-row NARA fixture exactly as the rung's own plan
+# (../go-screen/nara-1950-census.yaml) serves it. NOT YET RUN.
+#
+# DataChain (tools/datachain/, 0.63.4) was registered after the NARA rung ran,
+# so it enters the rung here, as the methodology's 2026-12-16 addenda change
+# provides ("a plan of its own on the same fixture, cohort allocation, replay
+# settings, timeout and rules, in a stage directory beside the rung's plan");
+# one addendum per tool, as for the FourCast addenda. ../go-screen/ keeps its
+# cells and their case ids. Every row is an uncalibrated functional screen under
+# the methodology's 2026-12-16 screening change (docs/methodology.md, Stage 1).
+# Same fixture, deadlines (86 / 44 / 50 ms), timeout (1,800 s), replay settings
+# and n4-highcpu-8 cohort (subject 2 vCPU / 8 GiB, replay 4 vCPU / 4 GiB) as the
+# rung's rows; one attempt per cell, on Spot. The fixture's audit is
+# ../go-screen/README.md.
+#
+# Entrants (receipts/fourcast-go-screen-addendum-daft-20261216/RUNG.md): both
+# range_listing "on" configurations passed rule 1 on FourCast
+# (datachain.74de785c6be6.s1, list-storage-tsv; datachain.c1e2e04545e5.s1,
+# read-storage-snapshot), and no rule-2 or rule-3 mode is declared for them.
+# The two "off" cells were the first-rung diagnostic of the knob that the
+# FourCast addendum's header declares; they are not carried here.
+#
+# What the screening rules leave to the plan, declared before any result:
+#
+# Staged count (rule 1): 13,540,310, the row total of the fixture's
+# manifest.json, less 4 for each mode: 13,540,306. DataChain drops every key
+# ending in "/" of any size and every key starting with "/" (claim
+# drops-slash-keys). The fixture holds four keys ending in "/", all zero-byte
+# directory markers (its audit), and a query over every key found none
+# starting with "/". Every cell must count 13,540,306.
+#
+# Accumulating modes (rule 2): none declared, as on FourCast. Decided from the
+# claims: list_storage hands pages to the caller through a queue of at most 32
+# pages (claim delivery-queue), and read_storage writes its snapshot to SQLite
+# on the sink's disk; that resident memory stays bounded is unverified (claim
+# memory-unverified), and the memory figure is recorded either way.
+#
+# Single continuation chains (rule 3): none.
+#
+# Selection category: automatic range splitting; documented default width
+# range_listing "on". Neither mode is a five-field product.
+#
+# Allocation disclosure, as on FourCast: DataChain's child-process ceiling
+# follows the CPUs it may use, at most two on this 2-vCPU subject.
+#
+# Signing: DataChain can list unsigned, and both modes do.
+spec_version: 3
+
+bucket: nara-1950-census
+region: us-east-2
+auth_role: public-read
+
+replay:
+  capacity_status: uncalibrated
+  server_implementation: go
+  # ghcr.io/varveio/swath-replay:0.6.0 (multi-platform index), swath v0.6.0.
+  server_image_uri: ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d
+  fixture_uri: gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json
+  fixture_sha256: 6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0
+  serving_mode: sorted
+  latency_model:
+    deadlines_ms:
+      worker_page: 86
+      pivot_probe: 44
+      structure_probe: 50
+    scale: 1.0
+    jitter: none
+
+defaults:
+  reps: 1
+  timeout_s: 1800
+  vcpus: 8
+  memory_gb: 16
+  subject_vcpus: 2
+  container_memory_gb: 8
+  replay_vcpus: 4
+  replay_memory_gb: 4
+  replay_parquet_connections: 64
+  replay_max_concurrent_requests: 4096
+  replay_prefetch: true
+  replay_prefetch_max_windows: 192  # the Go server's own default, stated
+  replay_heap_percent: 75
+  replay_list_index: true
+
+tools:
+  datachain:
+    cases:
+      - {mode: list-storage-tsv, config: {range_listing: "on"}, purpose: diagnostic}
+      - {mode: read-storage-snapshot, config: {range_listing: "on"}, purpose: diagnostic}
+
+# Every other registered tool is excluded here, for the reason given.
+exclude:
+  - {tool: aws-cli, reason: "outside this addendum; the NARA rung's own plan, go-screen, runs or excludes it"}
+  - {tool: daft, reason: "enters this rung by its own addendum, go-screen-addendum-daft"}
+  - {tool: disky, reason: "live-only subject: its adaptive mode sends HeadObject, which the replay server does not serve, so it has no replay cell (docs/methodology.md, live-only subjects)"}
+  - {tool: minio-mc, reason: "outside this addendum; the NARA rung's own plan, go-screen, runs or excludes it"}
+  - {tool: obstore, reason: "its serial chain ran only on the FourCast rung (rule 3); receipts/fourcast-go-screen-addendum-daft-20261216/RUNG.md"}
+  - {tool: ps3, reason: "outside this addendum; the NARA rung's own plan, go-screen, runs or excludes it"}
+  - {tool: rclone, reason: "outside this addendum; the NARA rung's own plan, go-screen, runs or excludes it"}
+  - {tool: s3-fast-list, reason: "outside this addendum; the NARA rung's own plan, go-screen, runs or excludes it"}
+  - {tool: s3kor, reason: "outside this addendum; the NARA rung's own plan, go-screen, runs or excludes it"}
+  - {tool: s3p, reason: "outside this addendum; the NARA rung's own plan, go-screen, runs or excludes it"}
+  - {tool: s5cmd, reason: "outside this addendum; the NARA rung's own plan, go-screen, runs or excludes it"}
+  - {tool: s7cmd, reason: "outside this addendum; the NARA rung's own plan, go-screen, runs or excludes it"}
+  - {tool: swath, reason: "outside this addendum; the NARA rung's own plan, go-screen, runs or excludes it"}
+  - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}

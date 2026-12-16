@@ -2625,6 +2625,14 @@ _RUNG_CELLS = {
 _DEPTH4_C64 = ("s7cmd", "recursive-tsv-nosort", 64, (("parallel_depth", 4),), False, WIDE_BOX)
 # Every configuration that can be eligible by the flat rung enters it.
 _FLAT_CELLS = _RUNG_CELLS | {_DEPTH4_C64}
+_DAFT_CELLS = {
+    ("daft", "glob-jsonl", 8, (), False, WIDE_BOX),
+    ("daft", "glob-jsonl", 32, (), False, WIDE_BOX),
+}
+_DATACHAIN_ON_CELLS = {
+    ("datachain", "list-storage-tsv", None, (("range_listing", "on"),), False, WIDE_BOX),
+    ("datachain", "read-storage-snapshot", None, (("range_listing", "on"),), False, WIDE_BOX),
+}
 GO_SCREEN_RUNGS = {
     "fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml": (
         "eb0e7f5af5a2dca9bf1b733572dcb3deef8b6573478021280c0627b6401f6684",
@@ -2653,6 +2661,35 @@ GO_SCREEN_RUNGS = {
         {"worker_page": 87, "pivot_probe": 37, "structure_probe": 51},
         7200,
         {("s7cmd", "recursive-tsv-nosort", 64, _DEPTH2, False, WIDE_BOX)},
+    ),
+    # The NARA and flat addenda for the tools registered after those rungs ran.
+    "nara-replay/go-screen-addendum-daft/nara-1950-census.yaml": (
+        "6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0",
+        "/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json",
+        {"worker_page": 86, "pivot_probe": 44, "structure_probe": 50},
+        1800,
+        _DAFT_CELLS,
+    ),
+    "nara-replay/go-screen-addendum-datachain/nara-1950-census.yaml": (
+        "6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0",
+        "/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json",
+        {"worker_page": 86, "pivot_probe": 44, "structure_probe": 50},
+        1800,
+        _DATACHAIN_ON_CELLS,
+    ),
+    "real-changesets-replay/go-screen-addendum-daft/real-changesets.yaml": (
+        "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd",
+        "/real-changesets/current-2908fdf/part-*.parquet",
+        {"worker_page": 122, "pivot_probe": 88, "structure_probe": 88},
+        5400,
+        _DAFT_CELLS,
+    ),
+    "real-changesets-replay/go-screen-addendum-datachain/real-changesets.yaml": (
+        "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd",
+        "/real-changesets/current-2908fdf/part-*.parquet",
+        {"worker_page": 122, "pivot_probe": 88, "structure_probe": 88},
+        5400,
+        _DATACHAIN_ON_CELLS,
     ),
 }
 

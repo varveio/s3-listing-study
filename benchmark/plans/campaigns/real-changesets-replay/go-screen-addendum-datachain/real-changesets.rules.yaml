@@ -1,0 +1,9 @@
+# What `campaign.py rules` reads for the DataChain flat addendum plan beside
+# it, transcribing its header. Rules 2 and 3: none declared.
+rules_version: 1
+plan: real-changesets.yaml
+plan_sha256: f22a3fd69817ad26972aff788949de93bcba6f31a69eecd1ad2294cdcd645f69
+# Java-era sorted parts, not a SeekParquet manifest: the audited count
+# (README.md beside ../go-screen/real-changesets.yaml). No key holds "/":
+# no exclusion (claim drops-slash-keys).
+staged_count: {rows: 13868442, source: audit, exclusions: []}

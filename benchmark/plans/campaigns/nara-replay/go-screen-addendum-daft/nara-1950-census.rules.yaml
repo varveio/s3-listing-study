@@ -1,0 +1,13 @@
+# What `campaign.py rules` reads for the Daft NARA addendum plan beside it,
+# transcribing its header.
+rules_version: 1
+plan: nara-1950-census.yaml
+plan_sha256: 327e451988992013557ca8d898a1cceb02620d55ce6ef66932b5a65fd9ebe6fd
+# The manifest's row total; glob-jsonl drops the fixture's four zero-byte directory markers (README.md beside ../go-screen/nara-1950-census.yaml).
+staged_count:
+  rows: 13540310
+  source: manifest
+  exclusions:
+    - {tool: daft, mode: glob-jsonl, rows: 4, reason: "the glob drops zero-byte keys ending in / (claim glob-filters-markers); the fixture holds four, and no other key the filter drops"}
+accumulating:
+  - {tool: daft, mode: glob-jsonl, basis: "claim seen-paths-retained"}

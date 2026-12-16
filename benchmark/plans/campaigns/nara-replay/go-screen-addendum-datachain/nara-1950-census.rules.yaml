@@ -1,0 +1,12 @@
+# What `campaign.py rules` reads for the DataChain NARA addendum plan beside
+# it, transcribing its header. Rules 2 and 3: none declared.
+rules_version: 1
+plan: nara-1950-census.yaml
+plan_sha256: ff945bd8f5f989999790ca4902311c1eb5a86a38ae76b681eebd94bca2205685
+# The manifest's row total; both modes drop the fixture's four zero-byte directory markers (README.md beside ../go-screen/nara-1950-census.yaml).
+staged_count:
+  rows: 13540310
+  source: manifest
+  exclusions:
+    - {tool: datachain, mode: list-storage-tsv, rows: 4, reason: "keys ending in / produce no row (claim drops-slash-keys); the fixture holds four, and none starting with /"}
+    - {tool: datachain, mode: read-storage-snapshot, rows: 4, reason: "keys ending in / produce no row (claim drops-slash-keys); the fixture holds four, and none starting with /"}
