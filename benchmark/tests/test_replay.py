@@ -1007,3 +1007,176 @@ def test_oversized_integers_are_refused_not_raised() -> None:
     assert any("request counter is missing or ambiguous" in error for error in errors)
     timing = replay.replay_timing_assessment(golden_case(), observed)
     assert timing["state"] == replay.INSUFFICIENT_EVIDENCE
+
+
+# An unreleased build entry, as the allow-list would carry one; the digest and
+# commit are fixtures, not a real build.
+MAIN_BUILD_DIGEST = "sha256:" + "c" * 64
+MAIN_BUILD_COMMIT = "c" * 40
+MAIN_BUILD = replay.ReplayImage(
+    reference="registry.example/swath-replay:main-cccccccccccc",
+    swath=MAIN_BUILD_COMMIT,
+    released=False,
+    options=frozenset(replay.GO_REPLAY_OPTIONS),
+    build_command=(
+        "docker buildx build --platform linux/amd64 --target swath-replay "
+        f"--build-arg SWATH_REVISION={MAIN_BUILD_COMMIT} "
+        "--tag registry.example/swath-replay:main-cccccccccccc --push ."
+    ),
+)
+
+
+@pytest.fixture
+def main_build(monkeypatch: pytest.MonkeyPatch) -> str:
+    monkeypatch.setitem(replay.APPROVED_GO_REPLAY_IMAGES, MAIN_BUILD_DIGEST, MAIN_BUILD)
+    return "registry.example/swath-replay@" + MAIN_BUILD_DIGEST
+
+
+GOLDEN_DEADLINES = {"worker_page": 40, "pivot_probe": 20, "structure_probe": 30}
+
+
+def _with_head(deadline: int) -> dict[str, object]:
+    """The golden injected treatment plus a head_object deadline."""
+    return {
+        "deadlines_ms": {**GOLDEN_DEADLINES, "head_object": deadline},
+        "scale": 1.0,
+        "jitter": "none",
+    }
+
+
+def _plan_case(image: str, **changes: object) -> replay.ReplayConfig:
+    """Resolve a Go case the way a plan does: backend, then the row's allocation."""
+    document = go_document()
+    backend = dict(document["backend"], server_image_uri=image)
+    allocation = dict(document["allocation"])
+    for key, value in changes.items():
+        (backend if key in ("head_object", "latency_model") else allocation)[key] = value
+    plan = replay.parse_plan({**backend, "capacity_status": "uncalibrated"})
+    return replay.make_config(plan, allocation)
+
+
+def test_an_image_entry_says_what_the_image_is() -> None:
+    assert MAIN_BUILD.describe() == (
+        "registry.example/swath-replay:main-cccccccccccc (built from "
+        f"https://github.com/varveio/swath at {MAIN_BUILD_COMMIT}, unreleased)"
+    )
+    released = next(iter(replay.APPROVED_GO_REPLAY_IMAGES.values()))
+    assert released.released and released.swath == "v0.6.0" and not released.options
+    good = MAIN_BUILD.build_command
+    for swath, command, options in (
+        ("main", good, frozenset[str]()),
+        (MAIN_BUILD_COMMIT, None, frozenset[str]()),
+        (MAIN_BUILD_COMMIT, "docker build .", frozenset[str]()),
+        (MAIN_BUILD_COMMIT, good, frozenset({"x"})),
+    ):
+        with pytest.raises(ValueError):
+            replay.ReplayImage(
+                reference="r",
+                swath=swath,
+                released=False,
+                options=options,
+                build_command=command,
+            )
+
+
+def test_newer_options_resolve_on_an_image_that_takes_them(main_build: str) -> None:
+    case = _plan_case(
+        main_build,
+        head_object=True,
+        latency_model=_with_head(0),
+        replay_list_index_max_changes_per_page=64,
+    )
+    assert case.backend.head_object and case.backend.head_object_deadline_ms == 0
+    assert case.backend.profile_spec == (
+        "worker_page=40ms,pivot_probe=20ms,structure_probe=30ms,head_object=0ms"
+    )
+    # The HEAD deadline is in the treatment but not a graded listing shape.
+    assert dict(case.backend.latency_deadlines_ms or ()) == GOLDEN_DEADLINES
+    document = json.loads(case.canonical_json())
+    assert document["backend"]["head_object"] is True
+    assert document["backend"]["latency_model"]["deadlines_ms"]["head_object"] == 0
+    assert replay.parse_document(case.canonical_json()) == case
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"replay_list_index_max_changes_per_page": 64},
+        {"head_object": True},
+    ],
+)
+def test_the_released_image_is_never_asked_for_a_flag_it_lacks(
+    changes: dict[str, object],
+) -> None:
+    released = "ghcr.io/varveio/swath-replay@" + next(iter(replay.APPROVED_GO_REPLAY_IMAGES))
+    with pytest.raises(replay.ReplayError, match="does not support"):
+        _plan_case(released, **changes)
+    # Nothing new is asked: the released image resolves exactly as before.
+    assert "head_object" not in _plan_case(released).canonical_json()
+
+
+@pytest.mark.parametrize(
+    ("changes", "match"),
+    [
+        ({"head_object": True, "latency_model": INJECTED}, "needs latency_model.deadlines_ms"),
+        ({"latency_model": _with_head(5)}, "needs head_object: true"),
+        ({"head_object": False}, "omit it"),
+        ({"head_object": True, "latency_model": _with_head(-1)}, "non-negative"),
+        (
+            {"replay_list_index": False, "replay_list_index_max_changes_per_page": 64},
+            "requires replay_list_index on",
+        ),
+        ({"replay_list_index_max_changes_per_page": 0}, "positive"),
+    ],
+)
+def test_newer_options_are_refused_as_the_server_refuses_them(
+    main_build: str, changes: dict[str, object], match: str
+) -> None:
+    with pytest.raises(replay.ReplayError, match=match):
+        _plan_case(main_build, **changes)
+
+
+def test_head_object_without_injection_needs_no_deadline(main_build: str) -> None:
+    case = _plan_case(main_build, head_object=True)
+    assert case.backend.head_object and case.backend.profile_spec is None
+
+
+def test_the_serving_block_states_head_object_exactly_when_asked() -> None:
+    observed = json.loads(json.dumps(golden_evidence()))
+    observed["after"]["metrics"]["serving"]["head_object"] = True
+    errors = replay.evidence_errors(golden_case(), observed, purpose="canary")
+    assert any("states head_object, which the case did not ask for" in e for e in errors)
+
+
+def test_the_max_changes_gauge_is_read_where_the_server_publishes_it() -> None:
+    """A v0.6.0 scrape has no such gauge and its summary no such key; a newer
+    server's gauge must state the cap the case asked for (8 when unstated)."""
+    v060 = replay.list_index_summary(golden_case(), golden_evidence())
+    assert v060 is not None and isinstance(v060["build"], dict)
+    assert "max_changes_per_page" not in v060["build"]
+    newer = json.loads(json.dumps(golden_evidence()))
+    for observation in (newer["before"], *newer["samples"], newer["after"]):
+        _meters(observation).append(
+            {
+                "name": replay.LIST_INDEX_MAX_CHANGES_GAUGE,
+                "type": "gauge",
+                "tags": {},
+                "value": 8.0,
+            }
+        )
+    summary = replay.list_index_summary(golden_case(), newer)
+    assert summary is not None and summary["reasons"] == []
+    assert summary["build"]["max_changes_per_page"] == 8  # type: ignore[index]
+    asked = replay.parse_document(
+        go_document(
+            latency_model=INJECTED,
+            replay_max_concurrent_requests=64,
+            replay_list_index_max_changes_per_page=64,
+        )
+    )
+    assert replay.list_index_summary(asked, newer)["reasons"] == [  # type: ignore[index]
+        "list-index max_changes_per_page is 8, the case asked 64"
+    ]
+    assert replay.list_index_summary(asked, golden_evidence())["reasons"] == [  # type: ignore[index]
+        "the server reports no max_changes_per_page gauge for a case that set it"
+    ]

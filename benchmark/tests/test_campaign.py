@@ -2800,3 +2800,51 @@ def test_the_obstore_screen_addendum_is_one_serial_cell_on_the_same_backend(
     )
     policy = request["allocationPolicy"]["instances"][0]["policy"]
     assert (policy["provisioningModel"], policy["machineType"]) == ("SPOT", "n4-highcpu-4")
+
+
+def test_a_main_build_renders_the_newer_options_and_the_released_image_refuses_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fixture entry stands for an unreleased build that takes both newer
+    options; the same request on the released v0.6.0 image is refused at render
+    as at plan load, so the old server is never asked for a flag it lacks."""
+    commit = "d" * 40
+    digest = "sha256:" + "d" * 64
+    monkeypatch.setitem(
+        replay.APPROVED_GO_REPLAY_IMAGES,
+        digest,
+        replay.ReplayImage(
+            reference="registry.example/swath-replay:main-dddddddddddd",
+            swath=commit,
+            released=False,
+            options=frozenset(replay.GO_REPLAY_OPTIONS),
+            build_command=(
+                f"docker buildx build --target swath-replay --build-arg SWATH_REVISION={commit} ."
+            ),
+        ),
+    )
+    plan = Plan.load(REPLAY_CANARY)
+    case = plan.cases[0]
+    images = image_set(tmp_path)
+    launch = context(plan, case, images)
+    attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+    document = json.loads(attempt.replay or "null")
+    document["backend"]["head_object"] = True
+    document["allocation"]["replay_list_index_max_changes_per_page"] = 64
+    released_image = document["backend"]["server_image_uri"]
+
+    def render(image: str) -> list[str]:
+        document["backend"]["server_image_uri"] = image
+        respelled = replace(
+            attempt, replay=json.dumps(document, sort_keys=True, separators=(",", ":"))
+        )
+        request = gcp_batch.render_batch_job(
+            respelled, images.image_for(case.tool), suite=SUITE, options=launch.options
+        )
+        return list(request["taskGroups"][0]["taskSpec"]["runnables"][2]["container"]["commands"])
+
+    commands = render("registry.example/swath-replay@" + digest)
+    assert commands[commands.index("--list-index-max-changes-per-page") + 1] == "64"
+    assert "--head-object=true" in commands
+    with pytest.raises(ledger.CampaignError, match="does not support"):
+        render(released_image)
