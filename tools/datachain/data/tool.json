@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../schemas/tool.schema.json",
+  "schema_version": 1,
+  "slug": "datachain",
+  "display_name": "DataChain",
+  "entry_type": "runnable_lister",
+  "upstream": { "repository": "https://github.com/datachain-ai/datachain" },
+  "language": "Python",
+  "license": "Apache-2.0",
+  "tested": {
+    "variant": "upstream",
+    "repository": "https://github.com/datachain-ai/datachain",
+    "version": {
+      "value": "0.63.4",
+      "provenance": { "kind": "observation", "reference": "../receipts/observations-0.63.4/build/summary.json" }
+    },
+    "revision": {
+      "value": "8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257",
+      "provenance": { "kind": "documentation", "reference": "../research/report.md" }
+    }
+  },
+  "study": {
+    "groundwork_status": "in-progress",
+    "smoke_execution_status": "not-run",
+    "verification_status": "not-attempted",
+    "auth_status": "anonymous",
+    "benchmark_eligibility": "undecided"
+  },
+  "evidence_roots": ["../receipts/observations-0.63.4"]
+}

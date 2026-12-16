@@ -30,7 +30,9 @@ beside the rung's plan (`go-screen-addendum-<what>/`), so the plan that has
 data keeps its bytes and its case ids; the first is
 [`fourcast-replay/go-screen-addendum-s7cmd-depth/`](campaigns/fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml),
 and a tool registered after a rung was written enters the same way, as Daft does in
-[`fourcast-replay/go-screen-addendum-daft/`](campaigns/fourcast-replay/go-screen-addendum-daft/noaa-nws-fourcastnetgfs-pds.yaml).
+[`fourcast-replay/go-screen-addendum-daft/`](campaigns/fourcast-replay/go-screen-addendum-daft/noaa-nws-fourcastnetgfs-pds.yaml)
+and DataChain in
+[`fourcast-replay/go-screen-addendum-datachain/`](campaigns/fourcast-replay/go-screen-addendum-datachain/noaa-nws-fourcastnetgfs-pds.yaml).
 Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.
@@ -633,8 +635,10 @@ gs://<results-bucket>/<suite>/<target-bucket>/<tool>.<hash>.s<attempt>/
 **The product is a file the mode declares, and stdout is a log.** Most of the
 registered subjects only print, so the worker lands fd 1 in the declared
 file and there is no separate stdout capture at all — those bytes *are* the
-product. Those with an output flag of their own (`s3-fast-list`, daft's launcher,
-and `swath` in its file and dataset modes; its `list-tsv` mode prints) are pointed at the
+product. Those with an output of their own (`s3-fast-list`, daft's launcher,
+`swath` in its file and dataset modes, and `datachain`'s catalog in
+`read-storage-snapshot`; `swath list-tsv` and `datachain list-storage-tsv`
+print) are pointed at the
 same path by their capsule, and their stdout uploads beside it as the log it is. `result.json` records which channel applied, so no reader infers it
 from which files happen to be there —
 [`../docs/model.md`](../docs/model.md) § *What an attempt publishes* has the

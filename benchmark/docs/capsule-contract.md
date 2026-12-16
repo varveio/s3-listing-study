@@ -118,7 +118,7 @@ path.
 
 | Field | What it is for |
 | --- | --- |
-| `product` | The output artifact — `text`, `parquet`, `parquet-sorted`. **Shared vocabulary**: "text" means the same for aws-cli and swath, so a report can group a text stratum and keep a Parquet number out of it. |
+| `product` | The output artifact — `text`, `parquet`, `parquet-sorted`, `sqlite` (a tool's own SQLite catalog holding the listing: DataChain's `read-storage-snapshot`). **Shared vocabulary**: "text" means the same for aws-cli and swath, so a report can group a text stratum and keep a Parquet number out of it. |
 | `fields` | Which contract columns this mode populates. A mode emitting key-only must not be ranked against one emitting four columns — otherwise a tool wins by emitting less. |
 | `axes` | Per reserved name: `Fixed(v)`, `Default(v, provenance)`, `Ceiling(v, provenance)`, `Stated()`, `Inert`, or absent. |
 | `purpose_ceiling` | The most a plan may claim this mode is. A plan may demote a run to `canary`; it may never promote `summarize` to `measurement`. A mode capped at `preparation` is also never row-counted: what it publishes is not a listing, and the worker records a null count rather than asking a normalizer a question about a mode it does not have. |
@@ -497,14 +497,15 @@ log. `output_target` has been a hashed field of every measurement identity,
 fixed at `"file"`, the whole time.
 
 Only some registered subjects can write a listing to a path
-(s3-fast-list, daft through its launcher, and swath outside its `list-tsv` mode), so
+(s3-fast-list, daft through its launcher, swath outside its `list-tsv` mode,
+and DataChain's catalog in `read-storage-snapshot`), so
 `product_channel` says which mechanism this mode uses:
 
 | Channel | Who writes it | Subjects |
 | --- | --- | --- |
-| `stdout` | the worker redirects fd 1 into the declared path | the nine that only print — `aws-cli`, `s5cmd`, `rclone`, `minio-mc`, `s7cmd`, `s3kor`, `s3p`, `ps3`, `s4cmd` — plus swath's `list-tsv` (and the retired Java Swath's streaming modes: `recursive-tsv`, `recursive-jsonl`, `recursive-table`, `seed-none`) |
+| `stdout` | the worker redirects fd 1 into the declared path | those that only print — `aws-cli`, `s5cmd`, `rclone`, `minio-mc`, `s7cmd`, `s3kor`, `s3p`, `ps3`, `s4cmd`, `obstore` — plus swath's `list-tsv` and DataChain's `list-storage-tsv` (and the retired Java Swath's streaming modes: `recursive-tsv`, `recursive-jsonl`, `recursive-table`, `seed-none`) |
 | `file` | the capsule points the tool's own flag there | `s3-fast-list` (`--output-parquet-file`); daft's `glob-jsonl` (its launcher's `--output`); swath's `list-tsv-zst` (`-o`) |
-| `dataset` | the same, except what it writes is a directory of parts | swath's `list-dataset` (`-o`); earlier, the retired Java Swath's directory modes (`-o`): `recursive-tsv-dataset`, `recursive-tsv-zstd`, `recursive-parquet`, `recursive-parquet-sorted` |
+| `dataset` | the same, except what it writes is a directory of parts | swath's `list-dataset` (`-o`); DataChain's `read-storage-snapshot` (`DATACHAIN_DIR`, its SQLite catalog); earlier, the retired Java Swath's directory modes (`-o`): `recursive-tsv-dataset`, `recursive-tsv-zstd`, `recursive-parquet`, `recursive-parquet-sorted` |
 
 `aws-cli`'s `--output` is the *format* selector (`text`/`json`/`yaml-stream`),
 not a destination, which is why it sits in the first row.
