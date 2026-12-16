@@ -301,8 +301,11 @@ the Java replay launch path, and the release's plans. Two refusals at HEAD
 send an operator there, and they cover different plans. The 24 plans the
 release binds are refused when they are **loaded** (`frozen_at_tag` above), so
 they never reach a launch. Any other replay plan that does not state
-`server_implementation: go` (the old runner canary, say) loads, but is refused
-when a submit, dry run or retry **renders** it (`docs/instrument.md`). Both
+`server_implementation: go` (the old runner canary, say) and is otherwise valid
+against the current roster and adapters loads, but is refused when a submit,
+dry run or retry **renders** it (`docs/instrument.md`). An older plan file may
+instead fail earlier, on roster validation or capsule resolution, with a
+message that does not name the tag; the tag is still where it runs. Both
 messages name the same tag; `benchmark.drivers.gcp_batch.JAVA_REPLAY_RELEASE_TAG`
 and the spec's `frozen_at_tag` are held equal by a test.
 
@@ -322,10 +325,11 @@ written or as resolved is named for a frozen release, or if it resolves to a
 frozen release's resolved root or below it. `public_export`, `public_reseal`
 and `public_render` check every release destination they will write (each
 output file, chart file, directory and root-level index file) before their
-first release write. The exporter's evidence cache is checked separately and
-later: its directory immediately before it is created and each blob
-immediately before it is read or written, so cache writes elsewhere can
-precede an export that is then refused at its release destinations. Release
+first release write. The exporter's evidence cache is checked earlier, during
+evidence collection and before that preflight: its directory immediately
+before it is created and each blob immediately before it is read or written.
+Cache writes can therefore precede an export that is then refused at its
+release destinations. Release
 ids (in a spec or a manifest) and every declared chart id must be one
 canonical path component, a symlinked chart directory or chart file is
 refused, and directories are created along the resolved path that was

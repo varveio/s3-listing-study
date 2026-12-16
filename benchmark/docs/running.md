@@ -76,9 +76,11 @@ tool enforces for you; a missing item surfaces as a provider error mid-campaign.
 5. **Replay fixture identity pinned.** The replay server image and fixture digest
    in the plan bind what is served. The server is the Go `swath-replay`
    (`replay.server_implementation: go`, image pinned by digest); a replay plan
-   that does not state it is Java-era and is refused at render (or, if the
-   2026-09 release binds it, already at load), naming the
-   `release/2026-09-scale-diagnostics` tag to run it from. A Go case always stages its
+   that does not state it is Java-era and, if otherwise valid against the
+   current roster and adapters, is refused at render (or, if the 2026-09
+   release binds it, already at load), naming the
+   `release/2026-09-scale-diagnostics` tag to run it from. An older plan may
+   fail earlier on roster or capsule checks without naming the tag. A Go case always stages its
    fixture. A staged `fixture_uri` also requires that
    digest; staging recomputes it before the server starts. No correctness
    manifest is generated or bound. The worker counts rows inside the container

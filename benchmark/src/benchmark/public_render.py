@@ -414,7 +414,13 @@ def chart_paths(spec_path: Path, output_dir: Path) -> list[Path]:
     files = [
         output_dir / f"{chart['id']}.{suffix}" for chart in charts for suffix in ("svg", "csv")
     ]
-    external = [path for path in (output_dir, *files) if path.is_symlink()]
+    # Looked up from the resolved release directory, keeping the final
+    # component for lstat: a spelling such as `missing/../out` makes
+    # is_symlink() on the path as written fail to see an existing link.
+    anchored = output_dir.parent.resolve() / output_dir.name
+    external = [
+        path for path in (anchored, *(anchored / path.name for path in files)) if path.is_symlink()
+    ]
     if external:
         raise RenderError(
             f"{external[0]} is a symlink; the charts directory and its files must be the "

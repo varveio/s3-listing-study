@@ -9,8 +9,9 @@ without reproducing the historical image byte-for-byte.
 but the complete public evidence package is not yet available.**
 
 > **Swath's subject was retired on 2026-08-02.** Its capsule (the Java capsule,
-> itself retired on 2026-12-16 and kept byte-identical at `tools/swath-java/` as
-> the record behind the 2026-09 release's Swath rows) was retargeted from
+> itself retired on 2026-12-16 and kept at `tools/swath-java/` as the record
+> behind the 2026-09 release's Swath rows, byte-identical except for its
+> README's heading and retirement notice) was retargeted from
 > a v0.1.0-era subject to v0.2.0, and the earlier subject — never released — was
 > retired wholesale under the subject-retirement rule in
 > [`tool-structure.md`](tool-structure.md) § Lifecycle: its receipts, derivation

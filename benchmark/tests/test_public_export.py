@@ -1085,3 +1085,30 @@ def test_every_declared_chart_id_is_checked_and_a_linked_charts_dir_is_refused_u
     with pytest.raises(public_render.RenderError, match="is a symlink"):
         public_export.render_release(release, tmp_path / "out", chart_spec=charts_at(tmp_path))
     assert sorted(path.name for path in target.iterdir()) == ["charts"]
+
+
+def test_a_chart_symlink_is_seen_through_a_dotdot_output_spelling(tmp_path: Path) -> None:
+    """`missing/../out` hides an existing link from is_symlink() on the path as written."""
+    con, root = tiny_campaign(tmp_path)
+    release = public_export.build_release(
+        ledger.attempt_rows(con),
+        spec=public_export.load_release_spec(spec_at(tmp_path)),
+        commit=COMMIT,
+        repo_root=Path(report.DEFAULT_ADAPTER_ROOT).parent.resolve(),
+        adapter_root=root,
+    )
+    spelled = tmp_path / "missing" / ".." / "out"
+    target = tmp_path / "out" / "test-release"
+    target.mkdir(parents=True)
+    (tmp_path / "harmless").mkdir()
+    (target / "charts").symlink_to(tmp_path / "harmless")
+    with pytest.raises(public_render.RenderError, match="is a symlink"):
+        public_export.render_release(release, spelled, chart_spec=charts_at(tmp_path))
+    assert sorted(path.name for path in target.iterdir()) == ["charts"]
+    # A chart-file symlink inside a real charts directory, same spelling.
+    (target / "charts").unlink()
+    (target / "charts").mkdir()
+    (target / "charts" / "alpha-wall.svg").symlink_to(tmp_path / "harmless" / "x.svg")
+    with pytest.raises(public_render.RenderError, match="is a symlink"):
+        public_export.render_release(release, spelled, chart_spec=charts_at(tmp_path))
+    assert sorted(path.name for path in target.iterdir()) == ["charts"]

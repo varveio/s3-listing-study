@@ -65,8 +65,10 @@ Swath has shipped two replay servers, and the study has used one per era.
 has since retired. That release stays a Java-instrument release. The harness
 at HEAD no longer launches the Java server: the release's own plans are
 refused at load, and any other replay plan that does not state
-`server_implementation: go` still loads but is refused when submitted,
-dry-run or retried. Both refusals name the `release/2026-09-scale-diagnostics`
+`server_implementation: go` and is otherwise valid against the current roster
+and adapters still loads but is refused when submitted, dry-run or retried (an
+older plan may fail earlier on roster or capsule checks, without naming the
+tag). Both refusals name the `release/2026-09-scale-diagnostics`
 tag, where the Java launch path and the release's plans run as they did
 ([`../benchmark/docs/publishing.md`](../benchmark/docs/publishing.md#freezing-a-release-at-its-tag)).
 

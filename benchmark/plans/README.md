@@ -114,9 +114,12 @@ replay:
 The instrument is the Go `swath-replay` server
 ([`docs/instrument.md`](../../docs/instrument.md)), and a plan states it:
 `server_implementation: go`. A replay block without that line is a Java-era
-plan. If the 2026-09 release binds it, it is refused at load; otherwise it still
-loads, so `plan_cli` can show it and recorded attempts stay readable, but every
-submit, dry run and retry refuses to render it. Both refusals name the
+plan. If the 2026-09 release binds it, it is refused at load. Otherwise, if it
+is valid against the current roster and adapters, it still loads, so
+`plan_cli` can show it and recorded attempts stay readable, but every submit,
+dry run and retry refuses to render it; an older plan may instead fail earlier
+on roster or capsule checks, with a message that does not name the tag. Both
+tag-naming refusals name the
 `release/2026-09-scale-diagnostics` tag, where the Java launch path lives on
 ([`../docs/publishing.md`](../docs/publishing.md#freezing-a-release-at-its-tag)).
 Spelling `server_implementation: java` is refused: absent already means that.
