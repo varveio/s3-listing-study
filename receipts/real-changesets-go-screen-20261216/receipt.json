@@ -1,0 +1,3336 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "rclone.e730bce12faf.s1",
+      "case_id": "rclone.e730bce12faf",
+      "evidence": {
+        "argv": [
+          "/usr/local/bin/rclone",
+          "lsjson",
+          "--files-only",
+          "--use-server-modtime",
+          "--no-mimetype",
+          "--disable",
+          "ListR",
+          "--checkers",
+          "64",
+          "-R",
+          ":s3,provider=AWS,region=us-west-2,endpoint=\"http://127.0.0.1:19090\",force_path_style=true:real-changesets"
+        ],
+        "binding_errors": [],
+        "replay": {
+          "errors": {
+            "after": 0.0,
+            "before": 0.0
+          },
+          "fixture_rows": {
+            "note": "count is derived for SeekParquet fixtures only",
+            "row_count_difference": null,
+            "rows": null,
+            "source": null,
+            "verified": false
+          },
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 0,
+              "bytes": 0,
+              "entries": 0,
+              "groups_failed": 0,
+              "groups_indexed": 0,
+              "groups_skipped": 0,
+              "max_bytes": 0,
+              "pages": 0,
+              "seconds": null
+            },
+            "interval": {
+              "declines": {
+                "dense_page": 0.0,
+                "missing_group": 0.0,
+                "unsafe_run": 0.0
+              },
+              "skips": 0.0
+            },
+            "outcome": "unsupported_fixture",
+            "outcome_detail": "requested, but the fixture is Java-era sorted parts, over which the server builds no index (its list_index line reads state=unsupported); every index meter is zero",
+            "provenance": "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; whether a build that ran succeeded is on the server's list_index line in the job's Cloud Logging",
+            "reasons": [],
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": false
+            }
+          },
+          "readiness": "ready",
+          "refusals": [],
+          "requests": {
+            "after": 13869.0,
+            "before": 0.0
+          },
+          "resource_sample_count": 142,
+          "sample_count": 142,
+          "state": "COMPLETE"
+        },
+        "result": {
+          "artifacts_size_bytes": 129,
+          "exit_code": -9,
+          "finished_at": "2026-12-16T22:18:56.272726+00:00",
+          "max_rss_kb": 8375600,
+          "product": {
+            "artifact": "listing",
+            "channel": "stdout",
+            "name": "native/listing.json.gz",
+            "sha256": null,
+            "size_bytes": 120804337
+          },
+          "product_error": null,
+          "row_count": null,
+          "row_count_error": null,
+          "started_at": "2026-12-16T21:55:08.156204+00:00",
+          "stderr": {
+            "name": "stderr.log.gz",
+            "sha256": null,
+            "size_bytes": 129
+          },
+          "stdout": null,
+          "timed_out": false,
+          "wall_seconds": 1428.115132,
+          "worker_exit_code": 1
+        },
+        "result_sha256": "fcb9c304e2fc07399428dfa9bb0e4e12cf750043c8d19ba89ac9d35dac2c2059",
+        "result_uri": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/rclone.e730bce12faf.s1/result.json",
+        "state": "BOUND",
+        "verification": null
+      },
+      "group_id": "flat-screen",
+      "implementation": "tools/rclone/",
+      "mode": "recursive-walk",
+      "origin": "planned",
+      "purpose": "diagnostic",
+      "recorded_at": "2026-12-16T21:53:56.548784+00:00",
+      "request": {
+        "allocationPolicy": {
+          "instances": [
+            {
+              "policy": {
+                "bootDisk": {
+                  "image": "batch-cos",
+                  "sizeGb": "100",
+                  "type": "hyperdisk-balanced"
+                },
+                "machineType": "n4-highcpu-8",
+                "provisioningModel": "SPOT"
+              }
+            }
+          ],
+          "location": {
+            "allowedLocations": [
+              "zones/us-east1-b"
+            ]
+          },
+          "network": {
+            "networkInterfaces": [
+              {
+                "network": "<network>",
+                "subnetwork": "<subnetwork>"
+              }
+            ]
+          },
+          "serviceAccount": {
+            "email": "<anonymous-worker-sa>"
+          }
+        },
+        "labels": {
+          "suite": "campaign-2026-12"
+        },
+        "logsPolicy": {
+          "destination": "CLOUD_LOGGING"
+        },
+        "taskGroups": [
+          {
+            "parallelism": "1",
+            "taskCount": "1",
+            "taskSpec": {
+              "computeResource": {
+                "cpuMilli": "8000",
+                "memoryMib": "16384"
+              },
+              "maxRetryCount": 0,
+              "maxRunDuration": "6605s",
+              "runnables": [
+                {
+                  "container": {
+                    "commands": [
+                      "-ceu",
+                      "set -o pipefail\nmkdir -p /fixtures/source\ngcloud storage cp 'gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet' /fixtures/source/\nmanifest=\"$(mktemp)\"\nfiles=(/fixtures/source/*.parquet)\n[[ -f \"${files[0]}\" ]] || { echo \"no staged parquet files\" >&2; exit 1; }\nfor file in \"${files[@]}\"; do\n  digest=\"$(sha256sum \"$file\")\"; digest=\"${digest%% *}\"\n  size=\"$(stat -c %s \"$file\")\"\n  printf '%s\\t%s\\t%s\\n' \"${file##*/}\" \"$size\" \"$digest\"\ndone | LC_ALL=C sort > \"$manifest\"\nactual=\"$(sha256sum \"$manifest\")\"; actual=\"${actual%% *}\"\n[[ \"$actual\" == 295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd ]] || { echo \"fixture digest mismatch: $actual\" >&2; exit 1; }\nrm -f \"$manifest\""
+                    ],
+                    "imageUri": "gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:cf72dd63b7643c117ef53378a41bef6db6a01fa3d561f2b456d7abd8bbeb9ba6",
+                    "options": "--entrypoint /bin/bash --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "CLOUDSDK_PYTHON": "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "10001:10001",
+                      "/tmp/attempt"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--user 0:0 --entrypoint /bin/chown --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                },
+                {
+                  "background": true,
+                  "container": {
+                    "commands": [
+                      "serve",
+                      "--fixture",
+                      "/fixtures/source",
+                      "--bucket",
+                      "real-changesets",
+                      "--host",
+                      "127.0.0.1",
+                      "--port",
+                      "19090",
+                      "--metrics-port",
+                      "19192",
+                      "--serving-mode",
+                      "sorted",
+                      "--parquet-connections",
+                      "64",
+                      "--max-concurrent-requests",
+                      "4096",
+                      "--prefetch-window-rows",
+                      "12500",
+                      "--prefetch-max-windows",
+                      "192",
+                      "--list-index=true",
+                      "--inject-latency",
+                      "worker_page=122ms,pivot_probe=88ms,structure_probe=88ms",
+                      "--latency-scale",
+                      "1.0"
+                    ],
+                    "imageUri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+                    "options": "--network host --cpuset-cpus=0-1,4-5 --memory=4g --memory-swap=4g --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "GOMAXPROCS": "4",
+                      "GOMEMLIMIT": "3221225472"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "--tool",
+                      "rclone",
+                      "--mode",
+                      "recursive-walk",
+                      "--purpose",
+                      "diagnostic",
+                      "--bucket",
+                      "real-changesets",
+                      "--region",
+                      "us-west-2",
+                      "--prefix",
+                      "",
+                      "--output",
+                      "/tmp/attempt",
+                      "--destination",
+                      "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/rclone.e730bce12faf.s1/",
+                      "--timeout",
+                      "5400",
+                      "--term-grace",
+                      "5.0",
+                      "--retain-products",
+                      "false",
+                      "--image",
+                      "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                      "--toolbox-manifest-sha256",
+                      "41716195506e5b6851a7241dee1de0660ef471c927f26097ac52f1ac7fd0dc24",
+                      "--toolbox-recipe-sha256",
+                      "20e4a7183a82b6586f97c47279dd361ba6e697aa72fe3efcf3417dce17d086dd",
+                      "--tool-recipe-sha256",
+                      "9c848a1848337cec142e3bd13894b717e269c2e2f628054f9afb52b510e036b2",
+                      "--tool-build-inputs-sha256",
+                      "6199f7b657cad3f3a926aa91936c819eb80724d91f5511c2274ef0243ccb7323",
+                      "--tool-version",
+                      "1.76.1",
+                      "--tool-build-sha256",
+                      "16b6a9c522d32c5358eaf535a00466d8b090fa2fea45c5a1d7869aa5be6596cb",
+                      "--adapter-bundle-sha256",
+                      "0d84a184be9e83c1853c49773e706db4ff4176b9f004dfdb49ad7a043f9749f0",
+                      "--harness-revision",
+                      "c6f92610b2261c61f7855731bcd31eb9e81d08ba",
+                      "--subject-workdir",
+                      "/data",
+                      "--image-set-sha256",
+                      "7313a52bd547e2f36a9dea6d93cb34839c353de847aa10d7ae5edd58bb7c7f89",
+                      "--group-id",
+                      "flat-screen",
+                      "--job-name",
+                      "campaign-2026-12-rclone-e730bce12faf-s1",
+                      "--case-id",
+                      "rclone.e730bce12faf",
+                      "--attempt-id",
+                      "rclone.e730bce12faf.s1",
+                      "--machine-type",
+                      "n4-highcpu-8",
+                      "--vcpus",
+                      "8",
+                      "--memory-gb",
+                      "16",
+                      "--container-memory-gb",
+                      "8",
+                      "--config",
+                      "{\"concurrency\":64,\"mode\":\"recursive-walk\"}",
+                      "--endpoint-url",
+                      "http://127.0.0.1:19090",
+                      "--replay-config",
+                      "{\"allocation\":{\"replay_heap_percent\":75,\"replay_list_index\":true,\"replay_max_concurrent_requests\":4096,\"replay_memory_gb\":4,\"replay_parquet_connections\":64,\"replay_prefetch\":true,\"replay_prefetch_max_windows\":192,\"replay_vcpus\":4,\"subject_vcpus\":2},\"backend\":{\"fixture_sha256\":\"295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd\",\"fixture_uri\":\"gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet\",\"latency_model\":{\"deadlines_ms\":{\"pivot_probe\":88,\"structure_probe\":88,\"worker_page\":122},\"jitter\":\"none\",\"scale\":1.0},\"server_image_uri\":\"ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d\",\"server_implementation\":\"go\",\"serving_mode\":\"sorted\"},\"capacity_status\":\"uncalibrated\"}"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--network host --cpuset-cpus=2,6 --memory=8g --memory-swap=8g --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result_prefix": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/rclone.e730bce12faf.s1/",
+      "settled_at": "2026-12-16T22:24:05.366954+00:00",
+      "state": "FAILED",
+      "state_detail": null,
+      "statistic": "timing",
+      "tool": "rclone"
+    },
+    {
+      "attempt_id": "s7cmd.4f01a872d32f.s1",
+      "case_id": "s7cmd.4f01a872d32f",
+      "evidence": {
+        "argv": [
+          "/usr/local/bin/s7cmd",
+          "ls",
+          "-r",
+          "-vv",
+          "--disable-color-tracing",
+          "--no-sort",
+          "--tsv",
+          "--show-storage-class",
+          "--show-etag",
+          "--max-parallel-listings",
+          "16",
+          "--max-parallel-listing-max-depth",
+          "2",
+          "--target-no-sign-request",
+          "--target-region",
+          "us-west-2",
+          "--target-endpoint-url",
+          "http://127.0.0.1:19090",
+          "--target-force-path-style",
+          "--connect-timeout-milliseconds",
+          "15000",
+          "s3://real-changesets/"
+        ],
+        "binding_errors": [],
+        "replay": {
+          "errors": {
+            "after": 0.0,
+            "before": 0.0
+          },
+          "fixture_rows": {
+            "note": "count is derived for SeekParquet fixtures only",
+            "row_count_difference": null,
+            "rows": null,
+            "source": null,
+            "verified": false
+          },
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 0,
+              "bytes": 0,
+              "entries": 0,
+              "groups_failed": 0,
+              "groups_indexed": 0,
+              "groups_skipped": 0,
+              "max_bytes": 0,
+              "pages": 0,
+              "seconds": null
+            },
+            "interval": {
+              "declines": {
+                "dense_page": 0.0,
+                "missing_group": 0.0,
+                "unsafe_run": 0.0
+              },
+              "skips": 0.0
+            },
+            "outcome": "unsupported_fixture",
+            "outcome_detail": "requested, but the fixture is Java-era sorted parts, over which the server builds no index (its list_index line reads state=unsupported); every index meter is zero",
+            "provenance": "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; whether a build that ran succeeded is on the server's list_index line in the job's Cloud Logging",
+            "reasons": [],
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": false
+            }
+          },
+          "readiness": "ready",
+          "refusals": [],
+          "requests": {
+            "after": 13869.0,
+            "before": 0.0
+          },
+          "resource_sample_count": 129,
+          "sample_count": 129,
+          "state": "COMPLETE"
+        },
+        "result": {
+          "artifacts_size_bytes": 332,
+          "exit_code": 0,
+          "finished_at": "2026-12-16T22:16:50.555053+00:00",
+          "max_rss_kb": 53904,
+          "product": {
+            "artifact": "listing",
+            "channel": "stdout",
+            "name": "native/listing.tsv.gz",
+            "sha256": null,
+            "size_bytes": 395331461
+          },
+          "product_error": null,
+          "row_count": 13868442,
+          "row_count_error": null,
+          "started_at": "2026-12-16T21:55:14.376364+00:00",
+          "stderr": {
+            "name": "stderr.log.gz",
+            "sha256": null,
+            "size_bytes": 332
+          },
+          "stdout": null,
+          "timed_out": false,
+          "wall_seconds": 1296.177368,
+          "worker_exit_code": 0
+        },
+        "result_sha256": "246de5387e62eb88a964b27ad9850a7c574d7ff1556c2c90943d0eb57300c2b0",
+        "result_uri": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/s7cmd.4f01a872d32f.s1/result.json",
+        "state": "BOUND",
+        "verification": null
+      },
+      "group_id": "flat-screen",
+      "implementation": "tools/s7cmd/",
+      "mode": "recursive-tsv-nosort",
+      "origin": "planned",
+      "purpose": "diagnostic",
+      "recorded_at": "2026-12-16T21:53:56.968093+00:00",
+      "request": {
+        "allocationPolicy": {
+          "instances": [
+            {
+              "policy": {
+                "bootDisk": {
+                  "image": "batch-cos",
+                  "sizeGb": "100",
+                  "type": "hyperdisk-balanced"
+                },
+                "machineType": "n4-highcpu-8",
+                "provisioningModel": "SPOT"
+              }
+            }
+          ],
+          "location": {
+            "allowedLocations": [
+              "zones/us-east1-b"
+            ]
+          },
+          "network": {
+            "networkInterfaces": [
+              {
+                "network": "<network>",
+                "subnetwork": "<subnetwork>"
+              }
+            ]
+          },
+          "serviceAccount": {
+            "email": "<anonymous-worker-sa>"
+          }
+        },
+        "labels": {
+          "suite": "campaign-2026-12"
+        },
+        "logsPolicy": {
+          "destination": "CLOUD_LOGGING"
+        },
+        "taskGroups": [
+          {
+            "parallelism": "1",
+            "taskCount": "1",
+            "taskSpec": {
+              "computeResource": {
+                "cpuMilli": "8000",
+                "memoryMib": "16384"
+              },
+              "maxRetryCount": 0,
+              "maxRunDuration": "6605s",
+              "runnables": [
+                {
+                  "container": {
+                    "commands": [
+                      "-ceu",
+                      "set -o pipefail\nmkdir -p /fixtures/source\ngcloud storage cp 'gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet' /fixtures/source/\nmanifest=\"$(mktemp)\"\nfiles=(/fixtures/source/*.parquet)\n[[ -f \"${files[0]}\" ]] || { echo \"no staged parquet files\" >&2; exit 1; }\nfor file in \"${files[@]}\"; do\n  digest=\"$(sha256sum \"$file\")\"; digest=\"${digest%% *}\"\n  size=\"$(stat -c %s \"$file\")\"\n  printf '%s\\t%s\\t%s\\n' \"${file##*/}\" \"$size\" \"$digest\"\ndone | LC_ALL=C sort > \"$manifest\"\nactual=\"$(sha256sum \"$manifest\")\"; actual=\"${actual%% *}\"\n[[ \"$actual\" == 295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd ]] || { echo \"fixture digest mismatch: $actual\" >&2; exit 1; }\nrm -f \"$manifest\""
+                    ],
+                    "imageUri": "gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:cf72dd63b7643c117ef53378a41bef6db6a01fa3d561f2b456d7abd8bbeb9ba6",
+                    "options": "--entrypoint /bin/bash --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "CLOUDSDK_PYTHON": "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "10001:10001",
+                      "/tmp/attempt"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--user 0:0 --entrypoint /bin/chown --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                },
+                {
+                  "background": true,
+                  "container": {
+                    "commands": [
+                      "serve",
+                      "--fixture",
+                      "/fixtures/source",
+                      "--bucket",
+                      "real-changesets",
+                      "--host",
+                      "127.0.0.1",
+                      "--port",
+                      "19090",
+                      "--metrics-port",
+                      "19192",
+                      "--serving-mode",
+                      "sorted",
+                      "--parquet-connections",
+                      "64",
+                      "--max-concurrent-requests",
+                      "4096",
+                      "--prefetch-window-rows",
+                      "12500",
+                      "--prefetch-max-windows",
+                      "192",
+                      "--list-index=true",
+                      "--inject-latency",
+                      "worker_page=122ms,pivot_probe=88ms,structure_probe=88ms",
+                      "--latency-scale",
+                      "1.0"
+                    ],
+                    "imageUri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+                    "options": "--network host --cpuset-cpus=0-1,4-5 --memory=4g --memory-swap=4g --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "GOMAXPROCS": "4",
+                      "GOMEMLIMIT": "3221225472"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "--tool",
+                      "s7cmd",
+                      "--mode",
+                      "recursive-tsv-nosort",
+                      "--purpose",
+                      "diagnostic",
+                      "--bucket",
+                      "real-changesets",
+                      "--region",
+                      "us-west-2",
+                      "--prefix",
+                      "",
+                      "--output",
+                      "/tmp/attempt",
+                      "--destination",
+                      "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/s7cmd.4f01a872d32f.s1/",
+                      "--timeout",
+                      "5400",
+                      "--term-grace",
+                      "5.0",
+                      "--retain-products",
+                      "false",
+                      "--image",
+                      "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                      "--toolbox-manifest-sha256",
+                      "41716195506e5b6851a7241dee1de0660ef471c927f26097ac52f1ac7fd0dc24",
+                      "--toolbox-recipe-sha256",
+                      "20e4a7183a82b6586f97c47279dd361ba6e697aa72fe3efcf3417dce17d086dd",
+                      "--tool-recipe-sha256",
+                      "cf5f80afa921b5ac711a6cac78d6b65a7ee6c24b2be74738ed9d655469833837",
+                      "--tool-build-inputs-sha256",
+                      "472b6b71a688b15c21fc6c90711f2c06ec21bcb7060f31621591b4c704e27b61",
+                      "--tool-version",
+                      "1.11.0",
+                      "--tool-build-sha256",
+                      "bdfba047cd5588baf8c390934d0c26792e8dff2e40032f515e8b562947a8cd76",
+                      "--adapter-bundle-sha256",
+                      "f87b52c7c1b6d97caa4656bb033ae24d00a69646f4b107e2717b139426141477",
+                      "--harness-revision",
+                      "c6f92610b2261c61f7855731bcd31eb9e81d08ba",
+                      "--subject-workdir",
+                      "/home/s7cmd",
+                      "--image-set-sha256",
+                      "7313a52bd547e2f36a9dea6d93cb34839c353de847aa10d7ae5edd58bb7c7f89",
+                      "--group-id",
+                      "flat-screen",
+                      "--job-name",
+                      "campaign-2026-12-s7cmd-4f01a872d32f-s1",
+                      "--case-id",
+                      "s7cmd.4f01a872d32f",
+                      "--attempt-id",
+                      "s7cmd.4f01a872d32f.s1",
+                      "--machine-type",
+                      "n4-highcpu-8",
+                      "--vcpus",
+                      "8",
+                      "--memory-gb",
+                      "16",
+                      "--container-memory-gb",
+                      "8",
+                      "--config",
+                      "{\"concurrency\":16,\"mode\":\"recursive-tsv-nosort\",\"parallel_depth\":2}",
+                      "--endpoint-url",
+                      "http://127.0.0.1:19090",
+                      "--replay-config",
+                      "{\"allocation\":{\"replay_heap_percent\":75,\"replay_list_index\":true,\"replay_max_concurrent_requests\":4096,\"replay_memory_gb\":4,\"replay_parquet_connections\":64,\"replay_prefetch\":true,\"replay_prefetch_max_windows\":192,\"replay_vcpus\":4,\"subject_vcpus\":2},\"backend\":{\"fixture_sha256\":\"295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd\",\"fixture_uri\":\"gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet\",\"latency_model\":{\"deadlines_ms\":{\"pivot_probe\":88,\"structure_probe\":88,\"worker_page\":122},\"jitter\":\"none\",\"scale\":1.0},\"server_image_uri\":\"ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d\",\"server_implementation\":\"go\",\"serving_mode\":\"sorted\"},\"capacity_status\":\"uncalibrated\"}"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--network host --cpuset-cpus=2,6 --memory=8g --memory-swap=8g --volume=/mnt/stateful_partition/attempt:/tmp/attempt --ulimit nofile=1048576:1048576"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result_prefix": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/s7cmd.4f01a872d32f.s1/",
+      "settled_at": "2026-12-16T22:24:05.371194+00:00",
+      "state": "SUCCEEDED",
+      "state_detail": null,
+      "statistic": "timing",
+      "tool": "s7cmd"
+    },
+    {
+      "attempt_id": "s7cmd.f0e29f24ea95.s1",
+      "case_id": "s7cmd.f0e29f24ea95",
+      "evidence": {
+        "argv": [
+          "/usr/local/bin/s7cmd",
+          "ls",
+          "-r",
+          "-vv",
+          "--disable-color-tracing",
+          "--no-sort",
+          "--tsv",
+          "--show-storage-class",
+          "--show-etag",
+          "--max-parallel-listings",
+          "64",
+          "--max-parallel-listing-max-depth",
+          "2",
+          "--target-no-sign-request",
+          "--target-region",
+          "us-west-2",
+          "--target-endpoint-url",
+          "http://127.0.0.1:19090",
+          "--target-force-path-style",
+          "--connect-timeout-milliseconds",
+          "15000",
+          "s3://real-changesets/"
+        ],
+        "binding_errors": [],
+        "replay": {
+          "errors": {
+            "after": 0.0,
+            "before": 0.0
+          },
+          "fixture_rows": {
+            "note": "count is derived for SeekParquet fixtures only",
+            "row_count_difference": null,
+            "rows": null,
+            "source": null,
+            "verified": false
+          },
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 0,
+              "bytes": 0,
+              "entries": 0,
+              "groups_failed": 0,
+              "groups_indexed": 0,
+              "groups_skipped": 0,
+              "max_bytes": 0,
+              "pages": 0,
+              "seconds": null
+            },
+            "interval": {
+              "declines": {
+                "dense_page": 0.0,
+                "missing_group": 0.0,
+                "unsafe_run": 0.0
+              },
+              "skips": 0.0
+            },
+            "outcome": "unsupported_fixture",
+            "outcome_detail": "requested, but the fixture is Java-era sorted parts, over which the server builds no index (its list_index line reads state=unsupported); every index meter is zero",
+            "provenance": "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; whether a build that ran succeeded is on the server's list_index line in the job's Cloud Logging",
+            "reasons": [],
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": false
+            }
+          },
+          "readiness": "ready",
+          "refusals": [],
+          "requests": {
+            "after": 13869.0,
+            "before": 0.0
+          },
+          "resource_sample_count": 129,
+          "sample_count": 129,
+          "state": "COMPLETE"
+        },
+        "result": {
+          "artifacts_size_bytes": 333,
+          "exit_code": 0,
+          "finished_at": "2026-12-16T22:16:47.856570+00:00",
+          "max_rss_kb": 54040,
+          "product": {
+            "artifact": "listing",
+            "channel": "stdout",
+            "name": "native/listing.tsv.gz",
+            "sha256": null,
+            "size_bytes": 395331461
+          },
+          "product_error": null,
+          "row_count": 13868442,
+          "row_count_error": null,
+          "started_at": "2026-12-16T21:55:13.907326+00:00",
+          "stderr": {
+            "name": "stderr.log.gz",
+            "sha256": null,
+            "size_bytes": 333
+          },
+          "stdout": null,
+          "timed_out": false,
+          "wall_seconds": 1293.947914,
+          "worker_exit_code": 0
+        },
+        "result_sha256": "755e51971b14809f879323d98f9f2fc8c393379abb1d213f2cea1f9aac79c8a8",
+        "result_uri": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/s7cmd.f0e29f24ea95.s1/result.json",
+        "state": "BOUND",
+        "verification": null
+      },
+      "group_id": "flat-screen",
+      "implementation": "tools/s7cmd/",
+      "mode": "recursive-tsv-nosort",
+      "origin": "planned",
+      "purpose": "diagnostic",
+      "recorded_at": "2026-12-16T21:53:57.220050+00:00",
+      "request": {
+        "allocationPolicy": {
+          "instances": [
+            {
+              "policy": {
+                "bootDisk": {
+                  "image": "batch-cos",
+                  "sizeGb": "100",
+                  "type": "hyperdisk-balanced"
+                },
+                "machineType": "n4-highcpu-8",
+                "provisioningModel": "SPOT"
+              }
+            }
+          ],
+          "location": {
+            "allowedLocations": [
+              "zones/us-east1-b"
+            ]
+          },
+          "network": {
+            "networkInterfaces": [
+              {
+                "network": "<network>",
+                "subnetwork": "<subnetwork>"
+              }
+            ]
+          },
+          "serviceAccount": {
+            "email": "<anonymous-worker-sa>"
+          }
+        },
+        "labels": {
+          "suite": "campaign-2026-12"
+        },
+        "logsPolicy": {
+          "destination": "CLOUD_LOGGING"
+        },
+        "taskGroups": [
+          {
+            "parallelism": "1",
+            "taskCount": "1",
+            "taskSpec": {
+              "computeResource": {
+                "cpuMilli": "8000",
+                "memoryMib": "16384"
+              },
+              "maxRetryCount": 0,
+              "maxRunDuration": "6605s",
+              "runnables": [
+                {
+                  "container": {
+                    "commands": [
+                      "-ceu",
+                      "set -o pipefail\nmkdir -p /fixtures/source\ngcloud storage cp 'gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet' /fixtures/source/\nmanifest=\"$(mktemp)\"\nfiles=(/fixtures/source/*.parquet)\n[[ -f \"${files[0]}\" ]] || { echo \"no staged parquet files\" >&2; exit 1; }\nfor file in \"${files[@]}\"; do\n  digest=\"$(sha256sum \"$file\")\"; digest=\"${digest%% *}\"\n  size=\"$(stat -c %s \"$file\")\"\n  printf '%s\\t%s\\t%s\\n' \"${file##*/}\" \"$size\" \"$digest\"\ndone | LC_ALL=C sort > \"$manifest\"\nactual=\"$(sha256sum \"$manifest\")\"; actual=\"${actual%% *}\"\n[[ \"$actual\" == 295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd ]] || { echo \"fixture digest mismatch: $actual\" >&2; exit 1; }\nrm -f \"$manifest\""
+                    ],
+                    "imageUri": "gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:cf72dd63b7643c117ef53378a41bef6db6a01fa3d561f2b456d7abd8bbeb9ba6",
+                    "options": "--entrypoint /bin/bash --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "CLOUDSDK_PYTHON": "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "10001:10001",
+                      "/tmp/attempt"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--user 0:0 --entrypoint /bin/chown --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                },
+                {
+                  "background": true,
+                  "container": {
+                    "commands": [
+                      "serve",
+                      "--fixture",
+                      "/fixtures/source",
+                      "--bucket",
+                      "real-changesets",
+                      "--host",
+                      "127.0.0.1",
+                      "--port",
+                      "19090",
+                      "--metrics-port",
+                      "19192",
+                      "--serving-mode",
+                      "sorted",
+                      "--parquet-connections",
+                      "64",
+                      "--max-concurrent-requests",
+                      "4096",
+                      "--prefetch-window-rows",
+                      "12500",
+                      "--prefetch-max-windows",
+                      "192",
+                      "--list-index=true",
+                      "--inject-latency",
+                      "worker_page=122ms,pivot_probe=88ms,structure_probe=88ms",
+                      "--latency-scale",
+                      "1.0"
+                    ],
+                    "imageUri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+                    "options": "--network host --cpuset-cpus=0-1,4-5 --memory=4g --memory-swap=4g --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "GOMAXPROCS": "4",
+                      "GOMEMLIMIT": "3221225472"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "--tool",
+                      "s7cmd",
+                      "--mode",
+                      "recursive-tsv-nosort",
+                      "--purpose",
+                      "diagnostic",
+                      "--bucket",
+                      "real-changesets",
+                      "--region",
+                      "us-west-2",
+                      "--prefix",
+                      "",
+                      "--output",
+                      "/tmp/attempt",
+                      "--destination",
+                      "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/s7cmd.f0e29f24ea95.s1/",
+                      "--timeout",
+                      "5400",
+                      "--term-grace",
+                      "5.0",
+                      "--retain-products",
+                      "false",
+                      "--image",
+                      "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                      "--toolbox-manifest-sha256",
+                      "41716195506e5b6851a7241dee1de0660ef471c927f26097ac52f1ac7fd0dc24",
+                      "--toolbox-recipe-sha256",
+                      "20e4a7183a82b6586f97c47279dd361ba6e697aa72fe3efcf3417dce17d086dd",
+                      "--tool-recipe-sha256",
+                      "cf5f80afa921b5ac711a6cac78d6b65a7ee6c24b2be74738ed9d655469833837",
+                      "--tool-build-inputs-sha256",
+                      "472b6b71a688b15c21fc6c90711f2c06ec21bcb7060f31621591b4c704e27b61",
+                      "--tool-version",
+                      "1.11.0",
+                      "--tool-build-sha256",
+                      "bdfba047cd5588baf8c390934d0c26792e8dff2e40032f515e8b562947a8cd76",
+                      "--adapter-bundle-sha256",
+                      "f87b52c7c1b6d97caa4656bb033ae24d00a69646f4b107e2717b139426141477",
+                      "--harness-revision",
+                      "c6f92610b2261c61f7855731bcd31eb9e81d08ba",
+                      "--subject-workdir",
+                      "/home/s7cmd",
+                      "--image-set-sha256",
+                      "7313a52bd547e2f36a9dea6d93cb34839c353de847aa10d7ae5edd58bb7c7f89",
+                      "--group-id",
+                      "flat-screen",
+                      "--job-name",
+                      "campaign-2026-12-s7cmd-f0e29f24ea95-s1",
+                      "--case-id",
+                      "s7cmd.f0e29f24ea95",
+                      "--attempt-id",
+                      "s7cmd.f0e29f24ea95.s1",
+                      "--machine-type",
+                      "n4-highcpu-8",
+                      "--vcpus",
+                      "8",
+                      "--memory-gb",
+                      "16",
+                      "--container-memory-gb",
+                      "8",
+                      "--config",
+                      "{\"concurrency\":64,\"mode\":\"recursive-tsv-nosort\",\"parallel_depth\":2}",
+                      "--endpoint-url",
+                      "http://127.0.0.1:19090",
+                      "--replay-config",
+                      "{\"allocation\":{\"replay_heap_percent\":75,\"replay_list_index\":true,\"replay_max_concurrent_requests\":4096,\"replay_memory_gb\":4,\"replay_parquet_connections\":64,\"replay_prefetch\":true,\"replay_prefetch_max_windows\":192,\"replay_vcpus\":4,\"subject_vcpus\":2},\"backend\":{\"fixture_sha256\":\"295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd\",\"fixture_uri\":\"gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet\",\"latency_model\":{\"deadlines_ms\":{\"pivot_probe\":88,\"structure_probe\":88,\"worker_page\":122},\"jitter\":\"none\",\"scale\":1.0},\"server_image_uri\":\"ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d\",\"server_implementation\":\"go\",\"serving_mode\":\"sorted\"},\"capacity_status\":\"uncalibrated\"}"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--network host --cpuset-cpus=2,6 --memory=8g --memory-swap=8g --volume=/mnt/stateful_partition/attempt:/tmp/attempt --ulimit nofile=1048576:1048576"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result_prefix": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/s7cmd.f0e29f24ea95.s1/",
+      "settled_at": "2026-12-16T22:24:05.373185+00:00",
+      "state": "SUCCEEDED",
+      "state_detail": null,
+      "statistic": "timing",
+      "tool": "s7cmd"
+    },
+    {
+      "attempt_id": "s7cmd.e8bc3a595ffb.s1",
+      "case_id": "s7cmd.e8bc3a595ffb",
+      "evidence": {
+        "argv": [
+          "/usr/local/bin/s7cmd",
+          "ls",
+          "-r",
+          "-vv",
+          "--disable-color-tracing",
+          "--no-sort",
+          "--tsv",
+          "--show-storage-class",
+          "--show-etag",
+          "--max-parallel-listings",
+          "64",
+          "--max-parallel-listing-max-depth",
+          "4",
+          "--target-no-sign-request",
+          "--target-region",
+          "us-west-2",
+          "--target-endpoint-url",
+          "http://127.0.0.1:19090",
+          "--target-force-path-style",
+          "--connect-timeout-milliseconds",
+          "15000",
+          "s3://real-changesets/"
+        ],
+        "binding_errors": [],
+        "replay": {
+          "errors": {
+            "after": 0.0,
+            "before": 0.0
+          },
+          "fixture_rows": {
+            "note": "count is derived for SeekParquet fixtures only",
+            "row_count_difference": null,
+            "rows": null,
+            "source": null,
+            "verified": false
+          },
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 0,
+              "bytes": 0,
+              "entries": 0,
+              "groups_failed": 0,
+              "groups_indexed": 0,
+              "groups_skipped": 0,
+              "max_bytes": 0,
+              "pages": 0,
+              "seconds": null
+            },
+            "interval": {
+              "declines": {
+                "dense_page": 0.0,
+                "missing_group": 0.0,
+                "unsafe_run": 0.0
+              },
+              "skips": 0.0
+            },
+            "outcome": "unsupported_fixture",
+            "outcome_detail": "requested, but the fixture is Java-era sorted parts, over which the server builds no index (its list_index line reads state=unsupported); every index meter is zero",
+            "provenance": "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; whether a build that ran succeeded is on the server's list_index line in the job's Cloud Logging",
+            "reasons": [],
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": false
+            }
+          },
+          "readiness": "ready",
+          "refusals": [],
+          "requests": {
+            "after": 13869.0,
+            "before": 0.0
+          },
+          "resource_sample_count": 129,
+          "sample_count": 129,
+          "state": "COMPLETE"
+        },
+        "result": {
+          "artifacts_size_bytes": 332,
+          "exit_code": 0,
+          "finished_at": "2026-12-16T22:16:39.854932+00:00",
+          "max_rss_kb": 53656,
+          "product": {
+            "artifact": "listing",
+            "channel": "stdout",
+            "name": "native/listing.tsv.gz",
+            "sha256": null,
+            "size_bytes": 395331461
+          },
+          "product_error": null,
+          "row_count": 13868442,
+          "row_count_error": null,
+          "started_at": "2026-12-16T21:55:07.218024+00:00",
+          "stderr": {
+            "name": "stderr.log.gz",
+            "sha256": null,
+            "size_bytes": 332
+          },
+          "stdout": null,
+          "timed_out": false,
+          "wall_seconds": 1292.635668,
+          "worker_exit_code": 0
+        },
+        "result_sha256": "f86baf29cd4ea584aa80961a0023bd1dbb06d933faebce19183ff038430b431b",
+        "result_uri": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/s7cmd.e8bc3a595ffb.s1/result.json",
+        "state": "BOUND",
+        "verification": null
+      },
+      "group_id": "flat-screen",
+      "implementation": "tools/s7cmd/",
+      "mode": "recursive-tsv-nosort",
+      "origin": "planned",
+      "purpose": "diagnostic",
+      "recorded_at": "2026-12-16T21:53:57.432046+00:00",
+      "request": {
+        "allocationPolicy": {
+          "instances": [
+            {
+              "policy": {
+                "bootDisk": {
+                  "image": "batch-cos",
+                  "sizeGb": "100",
+                  "type": "hyperdisk-balanced"
+                },
+                "machineType": "n4-highcpu-8",
+                "provisioningModel": "SPOT"
+              }
+            }
+          ],
+          "location": {
+            "allowedLocations": [
+              "zones/us-east1-b"
+            ]
+          },
+          "network": {
+            "networkInterfaces": [
+              {
+                "network": "<network>",
+                "subnetwork": "<subnetwork>"
+              }
+            ]
+          },
+          "serviceAccount": {
+            "email": "<anonymous-worker-sa>"
+          }
+        },
+        "labels": {
+          "suite": "campaign-2026-12"
+        },
+        "logsPolicy": {
+          "destination": "CLOUD_LOGGING"
+        },
+        "taskGroups": [
+          {
+            "parallelism": "1",
+            "taskCount": "1",
+            "taskSpec": {
+              "computeResource": {
+                "cpuMilli": "8000",
+                "memoryMib": "16384"
+              },
+              "maxRetryCount": 0,
+              "maxRunDuration": "6605s",
+              "runnables": [
+                {
+                  "container": {
+                    "commands": [
+                      "-ceu",
+                      "set -o pipefail\nmkdir -p /fixtures/source\ngcloud storage cp 'gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet' /fixtures/source/\nmanifest=\"$(mktemp)\"\nfiles=(/fixtures/source/*.parquet)\n[[ -f \"${files[0]}\" ]] || { echo \"no staged parquet files\" >&2; exit 1; }\nfor file in \"${files[@]}\"; do\n  digest=\"$(sha256sum \"$file\")\"; digest=\"${digest%% *}\"\n  size=\"$(stat -c %s \"$file\")\"\n  printf '%s\\t%s\\t%s\\n' \"${file##*/}\" \"$size\" \"$digest\"\ndone | LC_ALL=C sort > \"$manifest\"\nactual=\"$(sha256sum \"$manifest\")\"; actual=\"${actual%% *}\"\n[[ \"$actual\" == 295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd ]] || { echo \"fixture digest mismatch: $actual\" >&2; exit 1; }\nrm -f \"$manifest\""
+                    ],
+                    "imageUri": "gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:cf72dd63b7643c117ef53378a41bef6db6a01fa3d561f2b456d7abd8bbeb9ba6",
+                    "options": "--entrypoint /bin/bash --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "CLOUDSDK_PYTHON": "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "10001:10001",
+                      "/tmp/attempt"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--user 0:0 --entrypoint /bin/chown --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                },
+                {
+                  "background": true,
+                  "container": {
+                    "commands": [
+                      "serve",
+                      "--fixture",
+                      "/fixtures/source",
+                      "--bucket",
+                      "real-changesets",
+                      "--host",
+                      "127.0.0.1",
+                      "--port",
+                      "19090",
+                      "--metrics-port",
+                      "19192",
+                      "--serving-mode",
+                      "sorted",
+                      "--parquet-connections",
+                      "64",
+                      "--max-concurrent-requests",
+                      "4096",
+                      "--prefetch-window-rows",
+                      "12500",
+                      "--prefetch-max-windows",
+                      "192",
+                      "--list-index=true",
+                      "--inject-latency",
+                      "worker_page=122ms,pivot_probe=88ms,structure_probe=88ms",
+                      "--latency-scale",
+                      "1.0"
+                    ],
+                    "imageUri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+                    "options": "--network host --cpuset-cpus=0-1,4-5 --memory=4g --memory-swap=4g --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "GOMAXPROCS": "4",
+                      "GOMEMLIMIT": "3221225472"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "--tool",
+                      "s7cmd",
+                      "--mode",
+                      "recursive-tsv-nosort",
+                      "--purpose",
+                      "diagnostic",
+                      "--bucket",
+                      "real-changesets",
+                      "--region",
+                      "us-west-2",
+                      "--prefix",
+                      "",
+                      "--output",
+                      "/tmp/attempt",
+                      "--destination",
+                      "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/s7cmd.e8bc3a595ffb.s1/",
+                      "--timeout",
+                      "5400",
+                      "--term-grace",
+                      "5.0",
+                      "--retain-products",
+                      "false",
+                      "--image",
+                      "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                      "--toolbox-manifest-sha256",
+                      "41716195506e5b6851a7241dee1de0660ef471c927f26097ac52f1ac7fd0dc24",
+                      "--toolbox-recipe-sha256",
+                      "20e4a7183a82b6586f97c47279dd361ba6e697aa72fe3efcf3417dce17d086dd",
+                      "--tool-recipe-sha256",
+                      "cf5f80afa921b5ac711a6cac78d6b65a7ee6c24b2be74738ed9d655469833837",
+                      "--tool-build-inputs-sha256",
+                      "472b6b71a688b15c21fc6c90711f2c06ec21bcb7060f31621591b4c704e27b61",
+                      "--tool-version",
+                      "1.11.0",
+                      "--tool-build-sha256",
+                      "bdfba047cd5588baf8c390934d0c26792e8dff2e40032f515e8b562947a8cd76",
+                      "--adapter-bundle-sha256",
+                      "f87b52c7c1b6d97caa4656bb033ae24d00a69646f4b107e2717b139426141477",
+                      "--harness-revision",
+                      "c6f92610b2261c61f7855731bcd31eb9e81d08ba",
+                      "--subject-workdir",
+                      "/home/s7cmd",
+                      "--image-set-sha256",
+                      "7313a52bd547e2f36a9dea6d93cb34839c353de847aa10d7ae5edd58bb7c7f89",
+                      "--group-id",
+                      "flat-screen",
+                      "--job-name",
+                      "campaign-2026-12-s7cmd-e8bc3a595ffb-s1",
+                      "--case-id",
+                      "s7cmd.e8bc3a595ffb",
+                      "--attempt-id",
+                      "s7cmd.e8bc3a595ffb.s1",
+                      "--machine-type",
+                      "n4-highcpu-8",
+                      "--vcpus",
+                      "8",
+                      "--memory-gb",
+                      "16",
+                      "--container-memory-gb",
+                      "8",
+                      "--config",
+                      "{\"concurrency\":64,\"mode\":\"recursive-tsv-nosort\",\"parallel_depth\":4}",
+                      "--endpoint-url",
+                      "http://127.0.0.1:19090",
+                      "--replay-config",
+                      "{\"allocation\":{\"replay_heap_percent\":75,\"replay_list_index\":true,\"replay_max_concurrent_requests\":4096,\"replay_memory_gb\":4,\"replay_parquet_connections\":64,\"replay_prefetch\":true,\"replay_prefetch_max_windows\":192,\"replay_vcpus\":4,\"subject_vcpus\":2},\"backend\":{\"fixture_sha256\":\"295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd\",\"fixture_uri\":\"gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet\",\"latency_model\":{\"deadlines_ms\":{\"pivot_probe\":88,\"structure_probe\":88,\"worker_page\":122},\"jitter\":\"none\",\"scale\":1.0},\"server_image_uri\":\"ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d\",\"server_implementation\":\"go\",\"serving_mode\":\"sorted\"},\"capacity_status\":\"uncalibrated\"}"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--network host --cpuset-cpus=2,6 --memory=8g --memory-swap=8g --volume=/mnt/stateful_partition/attempt:/tmp/attempt --ulimit nofile=1048576:1048576"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result_prefix": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/s7cmd.e8bc3a595ffb.s1/",
+      "settled_at": "2026-12-16T22:24:05.376088+00:00",
+      "state": "SUCCEEDED",
+      "state_detail": null,
+      "statistic": "timing",
+      "tool": "s7cmd"
+    },
+    {
+      "attempt_id": "ps3.9f9017fe3119.s1",
+      "case_id": "ps3.9f9017fe3119",
+      "evidence": {
+        "argv": [
+          "/usr/local/bin/pS3",
+          "list-objects-v2",
+          "--bucket",
+          "real-changesets",
+          "--region",
+          "us-west-2",
+          "--prefix-count",
+          "500",
+          "--endpoint-url",
+          "http://127.0.0.1:19090"
+        ],
+        "binding_errors": [],
+        "replay": {
+          "errors": {
+            "after": 0.0,
+            "before": 0.0
+          },
+          "fixture_rows": {
+            "note": "count is derived for SeekParquet fixtures only",
+            "row_count_difference": null,
+            "rows": null,
+            "source": null,
+            "verified": false
+          },
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 0,
+              "bytes": 0,
+              "entries": 0,
+              "groups_failed": 0,
+              "groups_indexed": 0,
+              "groups_skipped": 0,
+              "max_bytes": 0,
+              "pages": 0,
+              "seconds": null
+            },
+            "interval": {
+              "declines": {
+                "dense_page": 0.0,
+                "missing_group": 0.0,
+                "unsafe_run": 0.0
+              },
+              "skips": 0.0
+            },
+            "outcome": "unsupported_fixture",
+            "outcome_detail": "requested, but the fixture is Java-era sorted parts, over which the server builds no index (its list_index line reads state=unsupported); every index meter is zero",
+            "provenance": "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; whether a build that ran succeeded is on the server's list_index line in the job's Cloud Logging",
+            "reasons": [],
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": false
+            }
+          },
+          "readiness": "ready",
+          "refusals": [],
+          "requests": {
+            "after": 50620.0,
+            "before": 0.0
+          },
+          "resource_sample_count": 25,
+          "sample_count": 25,
+          "state": "COMPLETE"
+        },
+        "result": {
+          "artifacts_size_bytes": 31,
+          "exit_code": 0,
+          "finished_at": "2026-12-16T21:59:26.925940+00:00",
+          "max_rss_kb": 2937384,
+          "product": {
+            "artifact": "listing",
+            "channel": "stdout",
+            "name": "native/listing.txt.gz",
+            "sha256": null,
+            "size_bytes": 96258196
+          },
+          "product_error": null,
+          "row_count": 13868442,
+          "row_count_error": null,
+          "started_at": "2026-12-16T21:55:10.177451+00:00",
+          "stderr": {
+            "name": "stderr.log.gz",
+            "sha256": null,
+            "size_bytes": 31
+          },
+          "stdout": null,
+          "timed_out": false,
+          "wall_seconds": 256.747168,
+          "worker_exit_code": 0
+        },
+        "result_sha256": "0bc31203b8ede13769147668227cb42af0fa62c6fd57eef52aa711ba62136edc",
+        "result_uri": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/ps3.9f9017fe3119.s1/result.json",
+        "state": "BOUND",
+        "verification": null
+      },
+      "group_id": "flat-screen",
+      "implementation": "tools/ps3/",
+      "mode": "list",
+      "origin": "planned",
+      "purpose": "diagnostic",
+      "recorded_at": "2026-12-16T21:53:57.638145+00:00",
+      "request": {
+        "allocationPolicy": {
+          "instances": [
+            {
+              "policy": {
+                "bootDisk": {
+                  "image": "batch-cos",
+                  "sizeGb": "100",
+                  "type": "hyperdisk-balanced"
+                },
+                "machineType": "n4-highcpu-8",
+                "provisioningModel": "SPOT"
+              }
+            }
+          ],
+          "location": {
+            "allowedLocations": [
+              "zones/us-east1-b"
+            ]
+          },
+          "network": {
+            "networkInterfaces": [
+              {
+                "network": "<network>",
+                "subnetwork": "<subnetwork>"
+              }
+            ]
+          },
+          "serviceAccount": {
+            "email": "<authenticated-worker-sa>"
+          }
+        },
+        "labels": {
+          "suite": "campaign-2026-12"
+        },
+        "logsPolicy": {
+          "destination": "CLOUD_LOGGING"
+        },
+        "taskGroups": [
+          {
+            "parallelism": "1",
+            "taskCount": "1",
+            "taskSpec": {
+              "computeResource": {
+                "cpuMilli": "8000",
+                "memoryMib": "16384"
+              },
+              "maxRetryCount": 0,
+              "maxRunDuration": "6605s",
+              "runnables": [
+                {
+                  "container": {
+                    "commands": [
+                      "-ceu",
+                      "set -o pipefail\nmkdir -p /fixtures/source\ngcloud storage cp 'gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet' /fixtures/source/\nmanifest=\"$(mktemp)\"\nfiles=(/fixtures/source/*.parquet)\n[[ -f \"${files[0]}\" ]] || { echo \"no staged parquet files\" >&2; exit 1; }\nfor file in \"${files[@]}\"; do\n  digest=\"$(sha256sum \"$file\")\"; digest=\"${digest%% *}\"\n  size=\"$(stat -c %s \"$file\")\"\n  printf '%s\\t%s\\t%s\\n' \"${file##*/}\" \"$size\" \"$digest\"\ndone | LC_ALL=C sort > \"$manifest\"\nactual=\"$(sha256sum \"$manifest\")\"; actual=\"${actual%% *}\"\n[[ \"$actual\" == 295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd ]] || { echo \"fixture digest mismatch: $actual\" >&2; exit 1; }\nrm -f \"$manifest\""
+                    ],
+                    "imageUri": "gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:cf72dd63b7643c117ef53378a41bef6db6a01fa3d561f2b456d7abd8bbeb9ba6",
+                    "options": "--entrypoint /bin/bash --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "CLOUDSDK_PYTHON": "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "10001:10001",
+                      "/tmp/attempt"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--user 0:0 --entrypoint /bin/chown --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                },
+                {
+                  "background": true,
+                  "container": {
+                    "commands": [
+                      "serve",
+                      "--fixture",
+                      "/fixtures/source",
+                      "--bucket",
+                      "real-changesets",
+                      "--host",
+                      "127.0.0.1",
+                      "--port",
+                      "19090",
+                      "--metrics-port",
+                      "19192",
+                      "--serving-mode",
+                      "sorted",
+                      "--parquet-connections",
+                      "64",
+                      "--max-concurrent-requests",
+                      "4096",
+                      "--prefetch-window-rows",
+                      "12500",
+                      "--prefetch-max-windows",
+                      "192",
+                      "--list-index=true",
+                      "--inject-latency",
+                      "worker_page=122ms,pivot_probe=88ms,structure_probe=88ms",
+                      "--latency-scale",
+                      "1.0"
+                    ],
+                    "imageUri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+                    "options": "--network host --cpuset-cpus=0-1,4-5 --memory=4g --memory-swap=4g --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "GOMAXPROCS": "4",
+                      "GOMEMLIMIT": "3221225472"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "--tool",
+                      "ps3",
+                      "--mode",
+                      "list",
+                      "--purpose",
+                      "diagnostic",
+                      "--bucket",
+                      "real-changesets",
+                      "--region",
+                      "us-west-2",
+                      "--auth-role",
+                      "public-read",
+                      "--prefix",
+                      "",
+                      "--output",
+                      "/tmp/attempt",
+                      "--destination",
+                      "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/ps3.9f9017fe3119.s1/",
+                      "--timeout",
+                      "5400",
+                      "--term-grace",
+                      "5.0",
+                      "--retain-products",
+                      "false",
+                      "--image",
+                      "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                      "--toolbox-manifest-sha256",
+                      "41716195506e5b6851a7241dee1de0660ef471c927f26097ac52f1ac7fd0dc24",
+                      "--toolbox-recipe-sha256",
+                      "20e4a7183a82b6586f97c47279dd361ba6e697aa72fe3efcf3417dce17d086dd",
+                      "--tool-recipe-sha256",
+                      "af07a158f4bcf7c23e0bb07f40a8d77ff9d6b588502f808592e8773f99f30089",
+                      "--tool-build-inputs-sha256",
+                      "a68d503921f6789fe5bcddcee1cf3c4ff103f8a360514c0b941c6a5243e64ea0",
+                      "--tool-version",
+                      "0.1.16",
+                      "--tool-build-sha256",
+                      "3f0e3a697abf37089aed33b62e4f91e45a42372092af5ff84043c4af13b64e94",
+                      "--adapter-bundle-sha256",
+                      "ff2fb18eb08a04bef3b8efa453ad6f0d8f250d0675bedb5b2c168dba169fd8ae",
+                      "--harness-revision",
+                      "c6f92610b2261c61f7855731bcd31eb9e81d08ba",
+                      "--subject-workdir",
+                      "/",
+                      "--image-set-sha256",
+                      "7313a52bd547e2f36a9dea6d93cb34839c353de847aa10d7ae5edd58bb7c7f89",
+                      "--group-id",
+                      "flat-screen",
+                      "--job-name",
+                      "campaign-2026-12-ps3-9f9017fe3119-s1",
+                      "--case-id",
+                      "ps3.9f9017fe3119",
+                      "--attempt-id",
+                      "ps3.9f9017fe3119.s1",
+                      "--machine-type",
+                      "n4-highcpu-8",
+                      "--vcpus",
+                      "8",
+                      "--memory-gb",
+                      "16",
+                      "--container-memory-gb",
+                      "8",
+                      "--config",
+                      "{\"concurrency\":256,\"mode\":\"list\",\"prefix_count\":500}",
+                      "--endpoint-url",
+                      "http://127.0.0.1:19090",
+                      "--replay-config",
+                      "{\"allocation\":{\"replay_heap_percent\":75,\"replay_list_index\":true,\"replay_max_concurrent_requests\":4096,\"replay_memory_gb\":4,\"replay_parquet_connections\":64,\"replay_prefetch\":true,\"replay_prefetch_max_windows\":192,\"replay_vcpus\":4,\"subject_vcpus\":2},\"backend\":{\"fixture_sha256\":\"295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd\",\"fixture_uri\":\"gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet\",\"latency_model\":{\"deadlines_ms\":{\"pivot_probe\":88,\"structure_probe\":88,\"worker_page\":122},\"jitter\":\"none\",\"scale\":1.0},\"server_image_uri\":\"ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d\",\"server_implementation\":\"go\",\"serving_mode\":\"sorted\"},\"capacity_status\":\"uncalibrated\"}"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--network host --cpuset-cpus=2,6 --memory=8g --memory-swap=8g --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  },
+                  "environment": {
+                    "secretVariables": {
+                      "S3_STUDY_AWS_CREDENTIAL": "<secret-resource>"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result_prefix": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/ps3.9f9017fe3119.s1/",
+      "settled_at": "2026-12-16T22:04:04.669617+00:00",
+      "state": "SUCCEEDED",
+      "state_detail": null,
+      "statistic": "timing",
+      "tool": "ps3"
+    },
+    {
+      "attempt_id": "s3p.378ecfcaee33.s1",
+      "case_id": "s3p.378ecfcaee33",
+      "evidence": {
+        "argv": [
+          "/usr/local/bin/s3p",
+          "ls",
+          "--raw",
+          "--bucket",
+          "real-changesets",
+          "--region",
+          "us-west-2",
+          "--list-concurrency",
+          "16"
+        ],
+        "binding_errors": [],
+        "replay": {
+          "errors": {
+            "after": 0.0,
+            "before": 0.0
+          },
+          "fixture_rows": {
+            "note": "count is derived for SeekParquet fixtures only",
+            "row_count_difference": null,
+            "rows": null,
+            "source": null,
+            "verified": false
+          },
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 0,
+              "bytes": 0,
+              "entries": 0,
+              "groups_failed": 0,
+              "groups_indexed": 0,
+              "groups_skipped": 0,
+              "max_bytes": 0,
+              "pages": 0,
+              "seconds": null
+            },
+            "interval": {
+              "declines": {
+                "dense_page": 0.0,
+                "missing_group": 0.0,
+                "unsafe_run": 0.0
+              },
+              "skips": 0.0
+            },
+            "outcome": "unsupported_fixture",
+            "outcome_detail": "requested, but the fixture is Java-era sorted parts, over which the server builds no index (its list_index line reads state=unsupported); every index meter is zero",
+            "provenance": "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; whether a build that ran succeeded is on the server's list_index line in the job's Cloud Logging",
+            "reasons": [],
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": false
+            }
+          },
+          "readiness": "ready",
+          "refusals": [],
+          "requests": {
+            "after": 19940.0,
+            "before": 0.0
+          },
+          "resource_sample_count": 31,
+          "sample_count": 31,
+          "state": "COMPLETE"
+        },
+        "result": {
+          "artifacts_size_bytes": 323,
+          "exit_code": 0,
+          "finished_at": "2026-12-16T22:00:22.978005+00:00",
+          "max_rss_kb": 204196,
+          "product": {
+            "artifact": "listing",
+            "channel": "stdout",
+            "name": "native/listing.txt.gz",
+            "sha256": null,
+            "size_bytes": 404377120
+          },
+          "product_error": null,
+          "row_count": 13868442,
+          "row_count_error": null,
+          "started_at": "2026-12-16T21:55:05.942899+00:00",
+          "stderr": {
+            "name": "stderr.log.gz",
+            "sha256": null,
+            "size_bytes": 323
+          },
+          "stdout": null,
+          "timed_out": false,
+          "wall_seconds": 317.033773,
+          "worker_exit_code": 0
+        },
+        "result_sha256": "68d0a23a8709b8756e272a115862018be72f9c7c9a231a3fb6d6c1c7a77a02f3",
+        "result_uri": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/s3p.378ecfcaee33.s1/result.json",
+        "state": "BOUND",
+        "verification": null
+      },
+      "group_id": "flat-screen",
+      "implementation": "tools/s3p/",
+      "mode": "ls-raw",
+      "origin": "planned",
+      "purpose": "diagnostic",
+      "recorded_at": "2026-12-16T21:53:57.814261+00:00",
+      "request": {
+        "allocationPolicy": {
+          "instances": [
+            {
+              "policy": {
+                "bootDisk": {
+                  "image": "batch-cos",
+                  "sizeGb": "100",
+                  "type": "hyperdisk-balanced"
+                },
+                "machineType": "n4-highcpu-8",
+                "provisioningModel": "SPOT"
+              }
+            }
+          ],
+          "location": {
+            "allowedLocations": [
+              "zones/us-east1-b"
+            ]
+          },
+          "network": {
+            "networkInterfaces": [
+              {
+                "network": "<network>",
+                "subnetwork": "<subnetwork>"
+              }
+            ]
+          },
+          "serviceAccount": {
+            "email": "<authenticated-worker-sa>"
+          }
+        },
+        "labels": {
+          "suite": "campaign-2026-12"
+        },
+        "logsPolicy": {
+          "destination": "CLOUD_LOGGING"
+        },
+        "taskGroups": [
+          {
+            "parallelism": "1",
+            "taskCount": "1",
+            "taskSpec": {
+              "computeResource": {
+                "cpuMilli": "8000",
+                "memoryMib": "16384"
+              },
+              "maxRetryCount": 0,
+              "maxRunDuration": "6605s",
+              "runnables": [
+                {
+                  "container": {
+                    "commands": [
+                      "-ceu",
+                      "set -o pipefail\nmkdir -p /fixtures/source\ngcloud storage cp 'gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet' /fixtures/source/\nmanifest=\"$(mktemp)\"\nfiles=(/fixtures/source/*.parquet)\n[[ -f \"${files[0]}\" ]] || { echo \"no staged parquet files\" >&2; exit 1; }\nfor file in \"${files[@]}\"; do\n  digest=\"$(sha256sum \"$file\")\"; digest=\"${digest%% *}\"\n  size=\"$(stat -c %s \"$file\")\"\n  printf '%s\\t%s\\t%s\\n' \"${file##*/}\" \"$size\" \"$digest\"\ndone | LC_ALL=C sort > \"$manifest\"\nactual=\"$(sha256sum \"$manifest\")\"; actual=\"${actual%% *}\"\n[[ \"$actual\" == 295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd ]] || { echo \"fixture digest mismatch: $actual\" >&2; exit 1; }\nrm -f \"$manifest\""
+                    ],
+                    "imageUri": "gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:cf72dd63b7643c117ef53378a41bef6db6a01fa3d561f2b456d7abd8bbeb9ba6",
+                    "options": "--entrypoint /bin/bash --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "CLOUDSDK_PYTHON": "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "10001:10001",
+                      "/tmp/attempt"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--user 0:0 --entrypoint /bin/chown --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                },
+                {
+                  "background": true,
+                  "container": {
+                    "commands": [
+                      "serve",
+                      "--fixture",
+                      "/fixtures/source",
+                      "--bucket",
+                      "real-changesets",
+                      "--host",
+                      "127.0.0.1",
+                      "--port",
+                      "19090",
+                      "--metrics-port",
+                      "19192",
+                      "--serving-mode",
+                      "sorted",
+                      "--parquet-connections",
+                      "64",
+                      "--max-concurrent-requests",
+                      "4096",
+                      "--prefetch-window-rows",
+                      "12500",
+                      "--prefetch-max-windows",
+                      "192",
+                      "--list-index=true",
+                      "--inject-latency",
+                      "worker_page=122ms,pivot_probe=88ms,structure_probe=88ms",
+                      "--latency-scale",
+                      "1.0"
+                    ],
+                    "imageUri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+                    "options": "--network host --cpuset-cpus=0-1,4-5 --memory=4g --memory-swap=4g --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "GOMAXPROCS": "4",
+                      "GOMEMLIMIT": "3221225472"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "--tool",
+                      "s3p",
+                      "--mode",
+                      "ls-raw",
+                      "--purpose",
+                      "diagnostic",
+                      "--bucket",
+                      "real-changesets",
+                      "--region",
+                      "us-west-2",
+                      "--auth-role",
+                      "public-read",
+                      "--prefix",
+                      "",
+                      "--output",
+                      "/tmp/attempt",
+                      "--destination",
+                      "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/s3p.378ecfcaee33.s1/",
+                      "--timeout",
+                      "5400",
+                      "--term-grace",
+                      "5.0",
+                      "--retain-products",
+                      "false",
+                      "--image",
+                      "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                      "--toolbox-manifest-sha256",
+                      "41716195506e5b6851a7241dee1de0660ef471c927f26097ac52f1ac7fd0dc24",
+                      "--toolbox-recipe-sha256",
+                      "20e4a7183a82b6586f97c47279dd361ba6e697aa72fe3efcf3417dce17d086dd",
+                      "--tool-recipe-sha256",
+                      "850161233fb9d25946c667168f62f46b52807808f40a167f2a8ed558bb929093",
+                      "--tool-build-inputs-sha256",
+                      "25c05c02ad8d59400cce366ecc74c56c018ff6cfbdc452b2ba628ae8e2405d7d",
+                      "--tool-version",
+                      "3.7.2",
+                      "--tool-build-sha256",
+                      "53b6055d27f1b9577df8e741874bddb5d5f4df9a2386a4cf7a2e6553fd9078ce",
+                      "--adapter-bundle-sha256",
+                      "3bc0bc712862106556261fd7965ea055b17ea8965dfca326b95b48d0be0dd070",
+                      "--harness-revision",
+                      "c6f92610b2261c61f7855731bcd31eb9e81d08ba",
+                      "--subject-workdir",
+                      "/",
+                      "--image-set-sha256",
+                      "7313a52bd547e2f36a9dea6d93cb34839c353de847aa10d7ae5edd58bb7c7f89",
+                      "--group-id",
+                      "flat-screen",
+                      "--job-name",
+                      "campaign-2026-12-s3p-378ecfcaee33-s1",
+                      "--case-id",
+                      "s3p.378ecfcaee33",
+                      "--attempt-id",
+                      "s3p.378ecfcaee33.s1",
+                      "--machine-type",
+                      "n4-highcpu-8",
+                      "--vcpus",
+                      "8",
+                      "--memory-gb",
+                      "16",
+                      "--container-memory-gb",
+                      "8",
+                      "--config",
+                      "{\"concurrency\":16,\"heap_percent\":75,\"mode\":\"ls-raw\"}",
+                      "--endpoint-url",
+                      "http://127.0.0.1:19090",
+                      "--replay-config",
+                      "{\"allocation\":{\"replay_heap_percent\":75,\"replay_list_index\":true,\"replay_max_concurrent_requests\":4096,\"replay_memory_gb\":4,\"replay_parquet_connections\":64,\"replay_prefetch\":true,\"replay_prefetch_max_windows\":192,\"replay_vcpus\":4,\"subject_vcpus\":2},\"backend\":{\"fixture_sha256\":\"295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd\",\"fixture_uri\":\"gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet\",\"latency_model\":{\"deadlines_ms\":{\"pivot_probe\":88,\"structure_probe\":88,\"worker_page\":122},\"jitter\":\"none\",\"scale\":1.0},\"server_image_uri\":\"ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d\",\"server_implementation\":\"go\",\"serving_mode\":\"sorted\"},\"capacity_status\":\"uncalibrated\"}"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--network host --cpuset-cpus=2,6 --memory=8g --memory-swap=8g --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  },
+                  "environment": {
+                    "secretVariables": {
+                      "S3_STUDY_AWS_CREDENTIAL": "<secret-resource>"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result_prefix": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/s3p.378ecfcaee33.s1/",
+      "settled_at": "2026-12-16T22:04:04.685351+00:00",
+      "state": "SUCCEEDED",
+      "state_detail": null,
+      "statistic": "timing",
+      "tool": "s3p"
+    },
+    {
+      "attempt_id": "s3p.43e7d667dda5.s1",
+      "case_id": "s3p.43e7d667dda5",
+      "evidence": {
+        "argv": [
+          "/usr/local/bin/s3p",
+          "ls",
+          "--raw",
+          "--bucket",
+          "real-changesets",
+          "--region",
+          "us-west-2",
+          "--list-concurrency",
+          "100"
+        ],
+        "binding_errors": [],
+        "replay": {
+          "errors": {
+            "after": 0.0,
+            "before": 0.0
+          },
+          "fixture_rows": {
+            "note": "count is derived for SeekParquet fixtures only",
+            "row_count_difference": null,
+            "rows": null,
+            "source": null,
+            "verified": false
+          },
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 0,
+              "bytes": 0,
+              "entries": 0,
+              "groups_failed": 0,
+              "groups_indexed": 0,
+              "groups_skipped": 0,
+              "max_bytes": 0,
+              "pages": 0,
+              "seconds": null
+            },
+            "interval": {
+              "declines": {
+                "dense_page": 0.0,
+                "missing_group": 0.0,
+                "unsafe_run": 0.0
+              },
+              "skips": 0.0
+            },
+            "outcome": "unsupported_fixture",
+            "outcome_detail": "requested, but the fixture is Java-era sorted parts, over which the server builds no index (its list_index line reads state=unsupported); every index meter is zero",
+            "provenance": "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; whether a build that ran succeeded is on the server's list_index line in the job's Cloud Logging",
+            "reasons": [],
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": false
+            }
+          },
+          "readiness": "ready",
+          "refusals": [],
+          "requests": {
+            "after": 19940.0,
+            "before": 0.0
+          },
+          "resource_sample_count": 27,
+          "sample_count": 27,
+          "state": "COMPLETE"
+        },
+        "result": {
+          "artifacts_size_bytes": 323,
+          "exit_code": 0,
+          "finished_at": "2026-12-16T21:59:52.940688+00:00",
+          "max_rss_kb": 248292,
+          "product": {
+            "artifact": "listing",
+            "channel": "stdout",
+            "name": "native/listing.txt.gz",
+            "sha256": null,
+            "size_bytes": 404698694
+          },
+          "product_error": null,
+          "row_count": 13868442,
+          "row_count_error": null,
+          "started_at": "2026-12-16T21:55:12.655965+00:00",
+          "stderr": {
+            "name": "stderr.log.gz",
+            "sha256": null,
+            "size_bytes": 323
+          },
+          "stdout": null,
+          "timed_out": false,
+          "wall_seconds": 280.28347,
+          "worker_exit_code": 0
+        },
+        "result_sha256": "7c55f2032c2e1fe0873befd94c5cf0b77bff4f6ae2a48b48845a0459a0c94178",
+        "result_uri": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/s3p.43e7d667dda5.s1/result.json",
+        "state": "BOUND",
+        "verification": null
+      },
+      "group_id": "flat-screen",
+      "implementation": "tools/s3p/",
+      "mode": "ls-raw",
+      "origin": "planned",
+      "purpose": "diagnostic",
+      "recorded_at": "2026-12-16T21:53:58.028094+00:00",
+      "request": {
+        "allocationPolicy": {
+          "instances": [
+            {
+              "policy": {
+                "bootDisk": {
+                  "image": "batch-cos",
+                  "sizeGb": "100",
+                  "type": "hyperdisk-balanced"
+                },
+                "machineType": "n4-highcpu-8",
+                "provisioningModel": "SPOT"
+              }
+            }
+          ],
+          "location": {
+            "allowedLocations": [
+              "zones/us-east1-b"
+            ]
+          },
+          "network": {
+            "networkInterfaces": [
+              {
+                "network": "<network>",
+                "subnetwork": "<subnetwork>"
+              }
+            ]
+          },
+          "serviceAccount": {
+            "email": "<authenticated-worker-sa>"
+          }
+        },
+        "labels": {
+          "suite": "campaign-2026-12"
+        },
+        "logsPolicy": {
+          "destination": "CLOUD_LOGGING"
+        },
+        "taskGroups": [
+          {
+            "parallelism": "1",
+            "taskCount": "1",
+            "taskSpec": {
+              "computeResource": {
+                "cpuMilli": "8000",
+                "memoryMib": "16384"
+              },
+              "maxRetryCount": 0,
+              "maxRunDuration": "6605s",
+              "runnables": [
+                {
+                  "container": {
+                    "commands": [
+                      "-ceu",
+                      "set -o pipefail\nmkdir -p /fixtures/source\ngcloud storage cp 'gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet' /fixtures/source/\nmanifest=\"$(mktemp)\"\nfiles=(/fixtures/source/*.parquet)\n[[ -f \"${files[0]}\" ]] || { echo \"no staged parquet files\" >&2; exit 1; }\nfor file in \"${files[@]}\"; do\n  digest=\"$(sha256sum \"$file\")\"; digest=\"${digest%% *}\"\n  size=\"$(stat -c %s \"$file\")\"\n  printf '%s\\t%s\\t%s\\n' \"${file##*/}\" \"$size\" \"$digest\"\ndone | LC_ALL=C sort > \"$manifest\"\nactual=\"$(sha256sum \"$manifest\")\"; actual=\"${actual%% *}\"\n[[ \"$actual\" == 295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd ]] || { echo \"fixture digest mismatch: $actual\" >&2; exit 1; }\nrm -f \"$manifest\""
+                    ],
+                    "imageUri": "gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:cf72dd63b7643c117ef53378a41bef6db6a01fa3d561f2b456d7abd8bbeb9ba6",
+                    "options": "--entrypoint /bin/bash --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "CLOUDSDK_PYTHON": "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "10001:10001",
+                      "/tmp/attempt"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--user 0:0 --entrypoint /bin/chown --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                },
+                {
+                  "background": true,
+                  "container": {
+                    "commands": [
+                      "serve",
+                      "--fixture",
+                      "/fixtures/source",
+                      "--bucket",
+                      "real-changesets",
+                      "--host",
+                      "127.0.0.1",
+                      "--port",
+                      "19090",
+                      "--metrics-port",
+                      "19192",
+                      "--serving-mode",
+                      "sorted",
+                      "--parquet-connections",
+                      "64",
+                      "--max-concurrent-requests",
+                      "4096",
+                      "--prefetch-window-rows",
+                      "12500",
+                      "--prefetch-max-windows",
+                      "192",
+                      "--list-index=true",
+                      "--inject-latency",
+                      "worker_page=122ms,pivot_probe=88ms,structure_probe=88ms",
+                      "--latency-scale",
+                      "1.0"
+                    ],
+                    "imageUri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+                    "options": "--network host --cpuset-cpus=0-1,4-5 --memory=4g --memory-swap=4g --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "GOMAXPROCS": "4",
+                      "GOMEMLIMIT": "3221225472"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "--tool",
+                      "s3p",
+                      "--mode",
+                      "ls-raw",
+                      "--purpose",
+                      "diagnostic",
+                      "--bucket",
+                      "real-changesets",
+                      "--region",
+                      "us-west-2",
+                      "--auth-role",
+                      "public-read",
+                      "--prefix",
+                      "",
+                      "--output",
+                      "/tmp/attempt",
+                      "--destination",
+                      "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/s3p.43e7d667dda5.s1/",
+                      "--timeout",
+                      "5400",
+                      "--term-grace",
+                      "5.0",
+                      "--retain-products",
+                      "false",
+                      "--image",
+                      "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                      "--toolbox-manifest-sha256",
+                      "41716195506e5b6851a7241dee1de0660ef471c927f26097ac52f1ac7fd0dc24",
+                      "--toolbox-recipe-sha256",
+                      "20e4a7183a82b6586f97c47279dd361ba6e697aa72fe3efcf3417dce17d086dd",
+                      "--tool-recipe-sha256",
+                      "850161233fb9d25946c667168f62f46b52807808f40a167f2a8ed558bb929093",
+                      "--tool-build-inputs-sha256",
+                      "25c05c02ad8d59400cce366ecc74c56c018ff6cfbdc452b2ba628ae8e2405d7d",
+                      "--tool-version",
+                      "3.7.2",
+                      "--tool-build-sha256",
+                      "53b6055d27f1b9577df8e741874bddb5d5f4df9a2386a4cf7a2e6553fd9078ce",
+                      "--adapter-bundle-sha256",
+                      "3bc0bc712862106556261fd7965ea055b17ea8965dfca326b95b48d0be0dd070",
+                      "--harness-revision",
+                      "c6f92610b2261c61f7855731bcd31eb9e81d08ba",
+                      "--subject-workdir",
+                      "/",
+                      "--image-set-sha256",
+                      "7313a52bd547e2f36a9dea6d93cb34839c353de847aa10d7ae5edd58bb7c7f89",
+                      "--group-id",
+                      "flat-screen",
+                      "--job-name",
+                      "campaign-2026-12-s3p-43e7d667dda5-s1",
+                      "--case-id",
+                      "s3p.43e7d667dda5",
+                      "--attempt-id",
+                      "s3p.43e7d667dda5.s1",
+                      "--machine-type",
+                      "n4-highcpu-8",
+                      "--vcpus",
+                      "8",
+                      "--memory-gb",
+                      "16",
+                      "--container-memory-gb",
+                      "8",
+                      "--config",
+                      "{\"concurrency\":100,\"heap_percent\":75,\"mode\":\"ls-raw\"}",
+                      "--endpoint-url",
+                      "http://127.0.0.1:19090",
+                      "--replay-config",
+                      "{\"allocation\":{\"replay_heap_percent\":75,\"replay_list_index\":true,\"replay_max_concurrent_requests\":4096,\"replay_memory_gb\":4,\"replay_parquet_connections\":64,\"replay_prefetch\":true,\"replay_prefetch_max_windows\":192,\"replay_vcpus\":4,\"subject_vcpus\":2},\"backend\":{\"fixture_sha256\":\"295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd\",\"fixture_uri\":\"gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet\",\"latency_model\":{\"deadlines_ms\":{\"pivot_probe\":88,\"structure_probe\":88,\"worker_page\":122},\"jitter\":\"none\",\"scale\":1.0},\"server_image_uri\":\"ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d\",\"server_implementation\":\"go\",\"serving_mode\":\"sorted\"},\"capacity_status\":\"uncalibrated\"}"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--network host --cpuset-cpus=2,6 --memory=8g --memory-swap=8g --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  },
+                  "environment": {
+                    "secretVariables": {
+                      "S3_STUDY_AWS_CREDENTIAL": "<secret-resource>"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result_prefix": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/s3p.43e7d667dda5.s1/",
+      "settled_at": "2026-12-16T22:04:04.689806+00:00",
+      "state": "SUCCEEDED",
+      "state_detail": null,
+      "statistic": "timing",
+      "tool": "s3p"
+    },
+    {
+      "attempt_id": "swath.e930e4ed97f4.s1",
+      "case_id": "swath.e930e4ed97f4",
+      "evidence": {
+        "argv": [
+          "/opt/swath/swath",
+          "list",
+          "s3://real-changesets",
+          "--format",
+          "tsv",
+          "-o",
+          "-",
+          "--s3-region",
+          "us-west-2",
+          "--anonymous",
+          "--workers",
+          "16",
+          "--endpoint-url",
+          "http://127.0.0.1:19090",
+          "--report",
+          "/tmp/attempt/native/swath-report.json",
+          "--no-progress",
+          "--color",
+          "never"
+        ],
+        "binding_errors": [],
+        "replay": {
+          "errors": {
+            "after": 0.0,
+            "before": 0.0
+          },
+          "fixture_rows": {
+            "note": "count is derived for SeekParquet fixtures only",
+            "row_count_difference": null,
+            "rows": null,
+            "source": null,
+            "verified": false
+          },
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 0,
+              "bytes": 0,
+              "entries": 0,
+              "groups_failed": 0,
+              "groups_indexed": 0,
+              "groups_skipped": 0,
+              "max_bytes": 0,
+              "pages": 0,
+              "seconds": null
+            },
+            "interval": {
+              "declines": {
+                "dense_page": 0.0,
+                "missing_group": 0.0,
+                "unsafe_run": 0.0
+              },
+              "skips": 0.0
+            },
+            "outcome": "unsupported_fixture",
+            "outcome_detail": "requested, but the fixture is Java-era sorted parts, over which the server builds no index (its list_index line reads state=unsupported); every index meter is zero",
+            "provenance": "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; whether a build that ran succeeded is on the server's list_index line in the job's Cloud Logging",
+            "reasons": [],
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": false
+            }
+          },
+          "readiness": "ready",
+          "refusals": [],
+          "requests": {
+            "after": 13959.0,
+            "before": 0.0
+          },
+          "resource_sample_count": 11,
+          "sample_count": 11,
+          "state": "COMPLETE"
+        },
+        "result": {
+          "artifacts_size_bytes": 55825,
+          "exit_code": 0,
+          "finished_at": "2026-12-16T21:57:11.670405+00:00",
+          "max_rss_kb": 1123840,
+          "product": {
+            "artifact": "listing",
+            "channel": "stdout",
+            "name": "native/listing.tsv.gz",
+            "sha256": null,
+            "size_bytes": 400589418
+          },
+          "product_error": null,
+          "row_count": 13868442,
+          "row_count_error": null,
+          "started_at": "2026-12-16T21:55:15.725756+00:00",
+          "stderr": {
+            "name": "stderr.log.gz",
+            "sha256": null,
+            "size_bytes": 99
+          },
+          "stdout": null,
+          "timed_out": false,
+          "wall_seconds": 115.943437,
+          "worker_exit_code": 0
+        },
+        "result_sha256": "06a461bbbbd991c5e3ac13b42c97995b88ddfe12636a72df021f583daad7a643",
+        "result_uri": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/swath.e930e4ed97f4.s1/result.json",
+        "state": "BOUND",
+        "verification": null
+      },
+      "group_id": "flat-screen",
+      "implementation": "tools/swath/",
+      "mode": "list-tsv",
+      "origin": "planned",
+      "purpose": "diagnostic",
+      "recorded_at": "2026-12-16T21:53:58.272258+00:00",
+      "request": {
+        "allocationPolicy": {
+          "instances": [
+            {
+              "policy": {
+                "bootDisk": {
+                  "image": "batch-cos",
+                  "sizeGb": "100",
+                  "type": "hyperdisk-balanced"
+                },
+                "machineType": "n4-highcpu-8",
+                "provisioningModel": "SPOT"
+              }
+            }
+          ],
+          "location": {
+            "allowedLocations": [
+              "zones/us-east1-b"
+            ]
+          },
+          "network": {
+            "networkInterfaces": [
+              {
+                "network": "<network>",
+                "subnetwork": "<subnetwork>"
+              }
+            ]
+          },
+          "serviceAccount": {
+            "email": "<anonymous-worker-sa>"
+          }
+        },
+        "labels": {
+          "suite": "campaign-2026-12"
+        },
+        "logsPolicy": {
+          "destination": "CLOUD_LOGGING"
+        },
+        "taskGroups": [
+          {
+            "parallelism": "1",
+            "taskCount": "1",
+            "taskSpec": {
+              "computeResource": {
+                "cpuMilli": "8000",
+                "memoryMib": "16384"
+              },
+              "maxRetryCount": 0,
+              "maxRunDuration": "6605s",
+              "runnables": [
+                {
+                  "container": {
+                    "commands": [
+                      "-ceu",
+                      "set -o pipefail\nmkdir -p /fixtures/source\ngcloud storage cp 'gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet' /fixtures/source/\nmanifest=\"$(mktemp)\"\nfiles=(/fixtures/source/*.parquet)\n[[ -f \"${files[0]}\" ]] || { echo \"no staged parquet files\" >&2; exit 1; }\nfor file in \"${files[@]}\"; do\n  digest=\"$(sha256sum \"$file\")\"; digest=\"${digest%% *}\"\n  size=\"$(stat -c %s \"$file\")\"\n  printf '%s\\t%s\\t%s\\n' \"${file##*/}\" \"$size\" \"$digest\"\ndone | LC_ALL=C sort > \"$manifest\"\nactual=\"$(sha256sum \"$manifest\")\"; actual=\"${actual%% *}\"\n[[ \"$actual\" == 295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd ]] || { echo \"fixture digest mismatch: $actual\" >&2; exit 1; }\nrm -f \"$manifest\""
+                    ],
+                    "imageUri": "gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:cf72dd63b7643c117ef53378a41bef6db6a01fa3d561f2b456d7abd8bbeb9ba6",
+                    "options": "--entrypoint /bin/bash --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "CLOUDSDK_PYTHON": "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "10001:10001",
+                      "/tmp/attempt"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--user 0:0 --entrypoint /bin/chown --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                },
+                {
+                  "background": true,
+                  "container": {
+                    "commands": [
+                      "serve",
+                      "--fixture",
+                      "/fixtures/source",
+                      "--bucket",
+                      "real-changesets",
+                      "--host",
+                      "127.0.0.1",
+                      "--port",
+                      "19090",
+                      "--metrics-port",
+                      "19192",
+                      "--serving-mode",
+                      "sorted",
+                      "--parquet-connections",
+                      "64",
+                      "--max-concurrent-requests",
+                      "4096",
+                      "--prefetch-window-rows",
+                      "12500",
+                      "--prefetch-max-windows",
+                      "192",
+                      "--list-index=true",
+                      "--inject-latency",
+                      "worker_page=122ms,pivot_probe=88ms,structure_probe=88ms",
+                      "--latency-scale",
+                      "1.0"
+                    ],
+                    "imageUri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+                    "options": "--network host --cpuset-cpus=0-1,4-5 --memory=4g --memory-swap=4g --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "GOMAXPROCS": "4",
+                      "GOMEMLIMIT": "3221225472"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "--tool",
+                      "swath",
+                      "--mode",
+                      "list-tsv",
+                      "--purpose",
+                      "diagnostic",
+                      "--bucket",
+                      "real-changesets",
+                      "--region",
+                      "us-west-2",
+                      "--prefix",
+                      "",
+                      "--output",
+                      "/tmp/attempt",
+                      "--destination",
+                      "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/swath.e930e4ed97f4.s1/",
+                      "--timeout",
+                      "5400",
+                      "--term-grace",
+                      "5.0",
+                      "--retain-products",
+                      "false",
+                      "--image",
+                      "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                      "--toolbox-manifest-sha256",
+                      "41716195506e5b6851a7241dee1de0660ef471c927f26097ac52f1ac7fd0dc24",
+                      "--toolbox-recipe-sha256",
+                      "20e4a7183a82b6586f97c47279dd361ba6e697aa72fe3efcf3417dce17d086dd",
+                      "--tool-recipe-sha256",
+                      "a7ea4586f03ed90372117c0d62f562bd1a47305594571eab45b23ee700995809",
+                      "--tool-build-inputs-sha256",
+                      "abaf0cff389d3a59e8be2af20d7e2bd87886cf8f940cb25b2e1724b50bb3b5de",
+                      "--tool-version",
+                      "0.6.0",
+                      "--tool-build-sha256",
+                      "7a438d0dbfc44fcb4f08e04abda412f028b022b112d61ef4917d372734de7903",
+                      "--adapter-bundle-sha256",
+                      "e7448d145375ec8defe92321243553172b7721c243f8a2fd3e2064ce411e0f11",
+                      "--harness-revision",
+                      "c6f92610b2261c61f7855731bcd31eb9e81d08ba",
+                      "--subject-workdir",
+                      "/opt/swath",
+                      "--image-set-sha256",
+                      "7313a52bd547e2f36a9dea6d93cb34839c353de847aa10d7ae5edd58bb7c7f89",
+                      "--group-id",
+                      "flat-screen",
+                      "--job-name",
+                      "campaign-2026-12-swath-e930e4ed97f4-s1",
+                      "--case-id",
+                      "swath.e930e4ed97f4",
+                      "--attempt-id",
+                      "swath.e930e4ed97f4.s1",
+                      "--machine-type",
+                      "n4-highcpu-8",
+                      "--vcpus",
+                      "8",
+                      "--memory-gb",
+                      "16",
+                      "--container-memory-gb",
+                      "8",
+                      "--config",
+                      "{\"concurrency\":16,\"mode\":\"list-tsv\"}",
+                      "--endpoint-url",
+                      "http://127.0.0.1:19090",
+                      "--replay-config",
+                      "{\"allocation\":{\"replay_heap_percent\":75,\"replay_list_index\":true,\"replay_max_concurrent_requests\":4096,\"replay_memory_gb\":4,\"replay_parquet_connections\":64,\"replay_prefetch\":true,\"replay_prefetch_max_windows\":192,\"replay_vcpus\":4,\"subject_vcpus\":2},\"backend\":{\"fixture_sha256\":\"295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd\",\"fixture_uri\":\"gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet\",\"latency_model\":{\"deadlines_ms\":{\"pivot_probe\":88,\"structure_probe\":88,\"worker_page\":122},\"jitter\":\"none\",\"scale\":1.0},\"server_image_uri\":\"ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d\",\"server_implementation\":\"go\",\"serving_mode\":\"sorted\"},\"capacity_status\":\"uncalibrated\"}"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--network host --cpuset-cpus=2,6 --memory=8g --memory-swap=8g --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result_prefix": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/swath.e930e4ed97f4.s1/",
+      "settled_at": "2026-12-16T22:04:04.692918+00:00",
+      "state": "SUCCEEDED",
+      "state_detail": null,
+      "statistic": "timing",
+      "tool": "swath"
+    },
+    {
+      "attempt_id": "swath.089535cb4e74.s1",
+      "case_id": "swath.089535cb4e74",
+      "evidence": {
+        "argv": [
+          "/opt/swath/swath",
+          "list",
+          "s3://real-changesets",
+          "--format",
+          "tsv",
+          "-o",
+          "-",
+          "--s3-region",
+          "us-west-2",
+          "--anonymous",
+          "--workers",
+          "64",
+          "--endpoint-url",
+          "http://127.0.0.1:19090",
+          "--report",
+          "/tmp/attempt/native/swath-report.json",
+          "--no-progress",
+          "--color",
+          "never"
+        ],
+        "binding_errors": [],
+        "replay": {
+          "errors": {
+            "after": 0.0,
+            "before": 0.0
+          },
+          "fixture_rows": {
+            "note": "count is derived for SeekParquet fixtures only",
+            "row_count_difference": null,
+            "rows": null,
+            "source": null,
+            "verified": false
+          },
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 0,
+              "bytes": 0,
+              "entries": 0,
+              "groups_failed": 0,
+              "groups_indexed": 0,
+              "groups_skipped": 0,
+              "max_bytes": 0,
+              "pages": 0,
+              "seconds": null
+            },
+            "interval": {
+              "declines": {
+                "dense_page": 0.0,
+                "missing_group": 0.0,
+                "unsafe_run": 0.0
+              },
+              "skips": 0.0
+            },
+            "outcome": "unsupported_fixture",
+            "outcome_detail": "requested, but the fixture is Java-era sorted parts, over which the server builds no index (its list_index line reads state=unsupported); every index meter is zero",
+            "provenance": "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; whether a build that ran succeeded is on the server's list_index line in the job's Cloud Logging",
+            "reasons": [],
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": false
+            }
+          },
+          "readiness": "ready",
+          "refusals": [],
+          "requests": {
+            "after": 14090.0,
+            "before": 0.0
+          },
+          "resource_sample_count": 3,
+          "sample_count": 3,
+          "state": "COMPLETE"
+        },
+        "result": {
+          "artifacts_size_bytes": 27169,
+          "exit_code": 0,
+          "finished_at": "2026-12-16T21:55:52.444238+00:00",
+          "max_rss_kb": 1264444,
+          "product": {
+            "artifact": "listing",
+            "channel": "stdout",
+            "name": "native/listing.tsv.gz",
+            "sha256": null,
+            "size_bytes": 400589418
+          },
+          "product_error": null,
+          "row_count": 13868442,
+          "row_count_error": null,
+          "started_at": "2026-12-16T21:55:16.704569+00:00",
+          "stderr": {
+            "name": "stderr.log.gz",
+            "sha256": null,
+            "size_bytes": 99
+          },
+          "stdout": null,
+          "timed_out": false,
+          "wall_seconds": 35.738373,
+          "worker_exit_code": 0
+        },
+        "result_sha256": "4b112d3f5c8f28d8e3370ad4bba1ad0107424383671d1422f57cb67e11ad1a65",
+        "result_uri": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/swath.089535cb4e74.s1/result.json",
+        "state": "BOUND",
+        "verification": null
+      },
+      "group_id": "flat-screen",
+      "implementation": "tools/swath/",
+      "mode": "list-tsv",
+      "origin": "planned",
+      "purpose": "diagnostic",
+      "recorded_at": "2026-12-16T21:53:58.461236+00:00",
+      "request": {
+        "allocationPolicy": {
+          "instances": [
+            {
+              "policy": {
+                "bootDisk": {
+                  "image": "batch-cos",
+                  "sizeGb": "100",
+                  "type": "hyperdisk-balanced"
+                },
+                "machineType": "n4-highcpu-8",
+                "provisioningModel": "SPOT"
+              }
+            }
+          ],
+          "location": {
+            "allowedLocations": [
+              "zones/us-east1-b"
+            ]
+          },
+          "network": {
+            "networkInterfaces": [
+              {
+                "network": "<network>",
+                "subnetwork": "<subnetwork>"
+              }
+            ]
+          },
+          "serviceAccount": {
+            "email": "<anonymous-worker-sa>"
+          }
+        },
+        "labels": {
+          "suite": "campaign-2026-12"
+        },
+        "logsPolicy": {
+          "destination": "CLOUD_LOGGING"
+        },
+        "taskGroups": [
+          {
+            "parallelism": "1",
+            "taskCount": "1",
+            "taskSpec": {
+              "computeResource": {
+                "cpuMilli": "8000",
+                "memoryMib": "16384"
+              },
+              "maxRetryCount": 0,
+              "maxRunDuration": "6605s",
+              "runnables": [
+                {
+                  "container": {
+                    "commands": [
+                      "-ceu",
+                      "set -o pipefail\nmkdir -p /fixtures/source\ngcloud storage cp 'gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet' /fixtures/source/\nmanifest=\"$(mktemp)\"\nfiles=(/fixtures/source/*.parquet)\n[[ -f \"${files[0]}\" ]] || { echo \"no staged parquet files\" >&2; exit 1; }\nfor file in \"${files[@]}\"; do\n  digest=\"$(sha256sum \"$file\")\"; digest=\"${digest%% *}\"\n  size=\"$(stat -c %s \"$file\")\"\n  printf '%s\\t%s\\t%s\\n' \"${file##*/}\" \"$size\" \"$digest\"\ndone | LC_ALL=C sort > \"$manifest\"\nactual=\"$(sha256sum \"$manifest\")\"; actual=\"${actual%% *}\"\n[[ \"$actual\" == 295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd ]] || { echo \"fixture digest mismatch: $actual\" >&2; exit 1; }\nrm -f \"$manifest\""
+                    ],
+                    "imageUri": "gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:cf72dd63b7643c117ef53378a41bef6db6a01fa3d561f2b456d7abd8bbeb9ba6",
+                    "options": "--entrypoint /bin/bash --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "CLOUDSDK_PYTHON": "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "10001:10001",
+                      "/tmp/attempt"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--user 0:0 --entrypoint /bin/chown --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                },
+                {
+                  "background": true,
+                  "container": {
+                    "commands": [
+                      "serve",
+                      "--fixture",
+                      "/fixtures/source",
+                      "--bucket",
+                      "real-changesets",
+                      "--host",
+                      "127.0.0.1",
+                      "--port",
+                      "19090",
+                      "--metrics-port",
+                      "19192",
+                      "--serving-mode",
+                      "sorted",
+                      "--parquet-connections",
+                      "64",
+                      "--max-concurrent-requests",
+                      "4096",
+                      "--prefetch-window-rows",
+                      "12500",
+                      "--prefetch-max-windows",
+                      "192",
+                      "--list-index=true",
+                      "--inject-latency",
+                      "worker_page=122ms,pivot_probe=88ms,structure_probe=88ms",
+                      "--latency-scale",
+                      "1.0"
+                    ],
+                    "imageUri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+                    "options": "--network host --cpuset-cpus=0-1,4-5 --memory=4g --memory-swap=4g --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "GOMAXPROCS": "4",
+                      "GOMEMLIMIT": "3221225472"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "--tool",
+                      "swath",
+                      "--mode",
+                      "list-tsv",
+                      "--purpose",
+                      "diagnostic",
+                      "--bucket",
+                      "real-changesets",
+                      "--region",
+                      "us-west-2",
+                      "--prefix",
+                      "",
+                      "--output",
+                      "/tmp/attempt",
+                      "--destination",
+                      "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/swath.089535cb4e74.s1/",
+                      "--timeout",
+                      "5400",
+                      "--term-grace",
+                      "5.0",
+                      "--retain-products",
+                      "false",
+                      "--image",
+                      "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                      "--toolbox-manifest-sha256",
+                      "41716195506e5b6851a7241dee1de0660ef471c927f26097ac52f1ac7fd0dc24",
+                      "--toolbox-recipe-sha256",
+                      "20e4a7183a82b6586f97c47279dd361ba6e697aa72fe3efcf3417dce17d086dd",
+                      "--tool-recipe-sha256",
+                      "a7ea4586f03ed90372117c0d62f562bd1a47305594571eab45b23ee700995809",
+                      "--tool-build-inputs-sha256",
+                      "abaf0cff389d3a59e8be2af20d7e2bd87886cf8f940cb25b2e1724b50bb3b5de",
+                      "--tool-version",
+                      "0.6.0",
+                      "--tool-build-sha256",
+                      "7a438d0dbfc44fcb4f08e04abda412f028b022b112d61ef4917d372734de7903",
+                      "--adapter-bundle-sha256",
+                      "e7448d145375ec8defe92321243553172b7721c243f8a2fd3e2064ce411e0f11",
+                      "--harness-revision",
+                      "c6f92610b2261c61f7855731bcd31eb9e81d08ba",
+                      "--subject-workdir",
+                      "/opt/swath",
+                      "--image-set-sha256",
+                      "7313a52bd547e2f36a9dea6d93cb34839c353de847aa10d7ae5edd58bb7c7f89",
+                      "--group-id",
+                      "flat-screen",
+                      "--job-name",
+                      "campaign-2026-12-swath-089535cb4e74-s1",
+                      "--case-id",
+                      "swath.089535cb4e74",
+                      "--attempt-id",
+                      "swath.089535cb4e74.s1",
+                      "--machine-type",
+                      "n4-highcpu-8",
+                      "--vcpus",
+                      "8",
+                      "--memory-gb",
+                      "16",
+                      "--container-memory-gb",
+                      "8",
+                      "--config",
+                      "{\"concurrency\":64,\"mode\":\"list-tsv\"}",
+                      "--endpoint-url",
+                      "http://127.0.0.1:19090",
+                      "--replay-config",
+                      "{\"allocation\":{\"replay_heap_percent\":75,\"replay_list_index\":true,\"replay_max_concurrent_requests\":4096,\"replay_memory_gb\":4,\"replay_parquet_connections\":64,\"replay_prefetch\":true,\"replay_prefetch_max_windows\":192,\"replay_vcpus\":4,\"subject_vcpus\":2},\"backend\":{\"fixture_sha256\":\"295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd\",\"fixture_uri\":\"gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet\",\"latency_model\":{\"deadlines_ms\":{\"pivot_probe\":88,\"structure_probe\":88,\"worker_page\":122},\"jitter\":\"none\",\"scale\":1.0},\"server_image_uri\":\"ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d\",\"server_implementation\":\"go\",\"serving_mode\":\"sorted\"},\"capacity_status\":\"uncalibrated\"}"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+                    "options": "--network host --cpuset-cpus=2,6 --memory=8g --memory-swap=8g --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result_prefix": "gs://s3-listing-study-results-29c02004/campaign-2026-12/real-changesets/swath.089535cb4e74.s1/",
+      "settled_at": "2026-12-16T22:04:04.695484+00:00",
+      "state": "SUCCEEDED",
+      "state_detail": null,
+      "statistic": "timing",
+      "tool": "swath"
+    }
+  ],
+  "group_id": "flat-screen",
+  "kind": "campaign-receipt-draft",
+  "ledger_created_at": "2026-12-16T17:16:11.631100+00:00",
+  "ledger_schema_version": 3,
+  "purposes": [
+    "diagnostic"
+  ],
+  "resolved_cases": {
+    "ps3.9f9017fe3119": {
+      "config": {
+        "concurrency": 256,
+        "mode": "list",
+        "prefix_count": 500
+      },
+      "environment": {
+        "auth_role": "public-read",
+        "container_memory_gb": 8,
+        "location": "us-east1",
+        "machine_type": "n4-highcpu-8",
+        "memory_gb": 16,
+        "output_target": "file",
+        "target_bucket": "real-changesets",
+        "target_prefix": "",
+        "target_region": "us-west-2",
+        "timeout_s": 5400,
+        "vcpus": 8
+      },
+      "platform_sha256": "cfffac549a74cd7475fe386510282f0bfd56095ffe0094cd5aa85524562105a0",
+      "replay": {
+        "allocation": {
+          "replay_heap_percent": 75,
+          "replay_list_index": true,
+          "replay_max_concurrent_requests": 4096,
+          "replay_memory_gb": 4,
+          "replay_parquet_connections": 64,
+          "replay_prefetch": true,
+          "replay_prefetch_max_windows": 192,
+          "replay_vcpus": 4,
+          "subject_vcpus": 2
+        },
+        "backend": {
+          "fixture_sha256": "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd",
+          "fixture_uri": "gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet",
+          "latency_model": {
+            "deadlines_ms": {
+              "pivot_probe": 88,
+              "structure_probe": 88,
+              "worker_page": 122
+            },
+            "jitter": "none",
+            "scale": 1.0
+          },
+          "server_image_uri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+          "server_implementation": "go",
+          "serving_mode": "sorted"
+        },
+        "capacity_status": "uncalibrated"
+      },
+      "tool_slice_sha256": "7b6d1f2c2046273425f4c1521cc7a6a47de46f9f0d19ff15f17ba20de0d69658"
+    },
+    "rclone.e730bce12faf": {
+      "config": {
+        "concurrency": 64,
+        "mode": "recursive-walk"
+      },
+      "environment": {
+        "auth_role": null,
+        "container_memory_gb": 8,
+        "location": "us-east1",
+        "machine_type": "n4-highcpu-8",
+        "memory_gb": 16,
+        "output_target": "file",
+        "target_bucket": "real-changesets",
+        "target_prefix": "",
+        "target_region": "us-west-2",
+        "timeout_s": 5400,
+        "vcpus": 8
+      },
+      "platform_sha256": "cfffac549a74cd7475fe386510282f0bfd56095ffe0094cd5aa85524562105a0",
+      "replay": {
+        "allocation": {
+          "replay_heap_percent": 75,
+          "replay_list_index": true,
+          "replay_max_concurrent_requests": 4096,
+          "replay_memory_gb": 4,
+          "replay_parquet_connections": 64,
+          "replay_prefetch": true,
+          "replay_prefetch_max_windows": 192,
+          "replay_vcpus": 4,
+          "subject_vcpus": 2
+        },
+        "backend": {
+          "fixture_sha256": "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd",
+          "fixture_uri": "gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet",
+          "latency_model": {
+            "deadlines_ms": {
+              "pivot_probe": 88,
+              "structure_probe": 88,
+              "worker_page": 122
+            },
+            "jitter": "none",
+            "scale": 1.0
+          },
+          "server_image_uri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+          "server_implementation": "go",
+          "serving_mode": "sorted"
+        },
+        "capacity_status": "uncalibrated"
+      },
+      "tool_slice_sha256": "937dbe7615bef93d250aca8201017a92c59bfd49e5e5db3649efe47d0a1c07e4"
+    },
+    "s3p.378ecfcaee33": {
+      "config": {
+        "concurrency": 16,
+        "heap_percent": 75,
+        "mode": "ls-raw"
+      },
+      "environment": {
+        "auth_role": "public-read",
+        "container_memory_gb": 8,
+        "location": "us-east1",
+        "machine_type": "n4-highcpu-8",
+        "memory_gb": 16,
+        "output_target": "file",
+        "target_bucket": "real-changesets",
+        "target_prefix": "",
+        "target_region": "us-west-2",
+        "timeout_s": 5400,
+        "vcpus": 8
+      },
+      "platform_sha256": "cfffac549a74cd7475fe386510282f0bfd56095ffe0094cd5aa85524562105a0",
+      "replay": {
+        "allocation": {
+          "replay_heap_percent": 75,
+          "replay_list_index": true,
+          "replay_max_concurrent_requests": 4096,
+          "replay_memory_gb": 4,
+          "replay_parquet_connections": 64,
+          "replay_prefetch": true,
+          "replay_prefetch_max_windows": 192,
+          "replay_vcpus": 4,
+          "subject_vcpus": 2
+        },
+        "backend": {
+          "fixture_sha256": "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd",
+          "fixture_uri": "gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet",
+          "latency_model": {
+            "deadlines_ms": {
+              "pivot_probe": 88,
+              "structure_probe": 88,
+              "worker_page": 122
+            },
+            "jitter": "none",
+            "scale": 1.0
+          },
+          "server_image_uri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+          "server_implementation": "go",
+          "serving_mode": "sorted"
+        },
+        "capacity_status": "uncalibrated"
+      },
+      "tool_slice_sha256": "cc8eb73c94173df63ba7209994e4969b4c8b03eede222659d3f3e8350a1b1f09"
+    },
+    "s3p.43e7d667dda5": {
+      "config": {
+        "concurrency": 100,
+        "heap_percent": 75,
+        "mode": "ls-raw"
+      },
+      "environment": {
+        "auth_role": "public-read",
+        "container_memory_gb": 8,
+        "location": "us-east1",
+        "machine_type": "n4-highcpu-8",
+        "memory_gb": 16,
+        "output_target": "file",
+        "target_bucket": "real-changesets",
+        "target_prefix": "",
+        "target_region": "us-west-2",
+        "timeout_s": 5400,
+        "vcpus": 8
+      },
+      "platform_sha256": "cfffac549a74cd7475fe386510282f0bfd56095ffe0094cd5aa85524562105a0",
+      "replay": {
+        "allocation": {
+          "replay_heap_percent": 75,
+          "replay_list_index": true,
+          "replay_max_concurrent_requests": 4096,
+          "replay_memory_gb": 4,
+          "replay_parquet_connections": 64,
+          "replay_prefetch": true,
+          "replay_prefetch_max_windows": 192,
+          "replay_vcpus": 4,
+          "subject_vcpus": 2
+        },
+        "backend": {
+          "fixture_sha256": "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd",
+          "fixture_uri": "gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet",
+          "latency_model": {
+            "deadlines_ms": {
+              "pivot_probe": 88,
+              "structure_probe": 88,
+              "worker_page": 122
+            },
+            "jitter": "none",
+            "scale": 1.0
+          },
+          "server_image_uri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+          "server_implementation": "go",
+          "serving_mode": "sorted"
+        },
+        "capacity_status": "uncalibrated"
+      },
+      "tool_slice_sha256": "cc8eb73c94173df63ba7209994e4969b4c8b03eede222659d3f3e8350a1b1f09"
+    },
+    "s7cmd.4f01a872d32f": {
+      "config": {
+        "concurrency": 16,
+        "mode": "recursive-tsv-nosort",
+        "parallel_depth": 2
+      },
+      "environment": {
+        "auth_role": null,
+        "container_memory_gb": 8,
+        "location": "us-east1",
+        "machine_type": "n4-highcpu-8",
+        "memory_gb": 16,
+        "output_target": "file",
+        "target_bucket": "real-changesets",
+        "target_prefix": "",
+        "target_region": "us-west-2",
+        "timeout_s": 5400,
+        "vcpus": 8
+      },
+      "platform_sha256": "cfffac549a74cd7475fe386510282f0bfd56095ffe0094cd5aa85524562105a0",
+      "replay": {
+        "allocation": {
+          "replay_heap_percent": 75,
+          "replay_list_index": true,
+          "replay_max_concurrent_requests": 4096,
+          "replay_memory_gb": 4,
+          "replay_parquet_connections": 64,
+          "replay_prefetch": true,
+          "replay_prefetch_max_windows": 192,
+          "replay_vcpus": 4,
+          "subject_vcpus": 2
+        },
+        "backend": {
+          "fixture_sha256": "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd",
+          "fixture_uri": "gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet",
+          "latency_model": {
+            "deadlines_ms": {
+              "pivot_probe": 88,
+              "structure_probe": 88,
+              "worker_page": 122
+            },
+            "jitter": "none",
+            "scale": 1.0
+          },
+          "server_image_uri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+          "server_implementation": "go",
+          "serving_mode": "sorted"
+        },
+        "capacity_status": "uncalibrated"
+      },
+      "tool_slice_sha256": "d0d1cf943010c6ff792cfcee9b5792a8f8579830ea42789897bbe723f258f0ec"
+    },
+    "s7cmd.e8bc3a595ffb": {
+      "config": {
+        "concurrency": 64,
+        "mode": "recursive-tsv-nosort",
+        "parallel_depth": 4
+      },
+      "environment": {
+        "auth_role": null,
+        "container_memory_gb": 8,
+        "location": "us-east1",
+        "machine_type": "n4-highcpu-8",
+        "memory_gb": 16,
+        "output_target": "file",
+        "target_bucket": "real-changesets",
+        "target_prefix": "",
+        "target_region": "us-west-2",
+        "timeout_s": 5400,
+        "vcpus": 8
+      },
+      "platform_sha256": "cfffac549a74cd7475fe386510282f0bfd56095ffe0094cd5aa85524562105a0",
+      "replay": {
+        "allocation": {
+          "replay_heap_percent": 75,
+          "replay_list_index": true,
+          "replay_max_concurrent_requests": 4096,
+          "replay_memory_gb": 4,
+          "replay_parquet_connections": 64,
+          "replay_prefetch": true,
+          "replay_prefetch_max_windows": 192,
+          "replay_vcpus": 4,
+          "subject_vcpus": 2
+        },
+        "backend": {
+          "fixture_sha256": "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd",
+          "fixture_uri": "gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet",
+          "latency_model": {
+            "deadlines_ms": {
+              "pivot_probe": 88,
+              "structure_probe": 88,
+              "worker_page": 122
+            },
+            "jitter": "none",
+            "scale": 1.0
+          },
+          "server_image_uri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+          "server_implementation": "go",
+          "serving_mode": "sorted"
+        },
+        "capacity_status": "uncalibrated"
+      },
+      "tool_slice_sha256": "d0d1cf943010c6ff792cfcee9b5792a8f8579830ea42789897bbe723f258f0ec"
+    },
+    "s7cmd.f0e29f24ea95": {
+      "config": {
+        "concurrency": 64,
+        "mode": "recursive-tsv-nosort",
+        "parallel_depth": 2
+      },
+      "environment": {
+        "auth_role": null,
+        "container_memory_gb": 8,
+        "location": "us-east1",
+        "machine_type": "n4-highcpu-8",
+        "memory_gb": 16,
+        "output_target": "file",
+        "target_bucket": "real-changesets",
+        "target_prefix": "",
+        "target_region": "us-west-2",
+        "timeout_s": 5400,
+        "vcpus": 8
+      },
+      "platform_sha256": "cfffac549a74cd7475fe386510282f0bfd56095ffe0094cd5aa85524562105a0",
+      "replay": {
+        "allocation": {
+          "replay_heap_percent": 75,
+          "replay_list_index": true,
+          "replay_max_concurrent_requests": 4096,
+          "replay_memory_gb": 4,
+          "replay_parquet_connections": 64,
+          "replay_prefetch": true,
+          "replay_prefetch_max_windows": 192,
+          "replay_vcpus": 4,
+          "subject_vcpus": 2
+        },
+        "backend": {
+          "fixture_sha256": "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd",
+          "fixture_uri": "gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet",
+          "latency_model": {
+            "deadlines_ms": {
+              "pivot_probe": 88,
+              "structure_probe": 88,
+              "worker_page": 122
+            },
+            "jitter": "none",
+            "scale": 1.0
+          },
+          "server_image_uri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+          "server_implementation": "go",
+          "serving_mode": "sorted"
+        },
+        "capacity_status": "uncalibrated"
+      },
+      "tool_slice_sha256": "d0d1cf943010c6ff792cfcee9b5792a8f8579830ea42789897bbe723f258f0ec"
+    },
+    "swath.089535cb4e74": {
+      "config": {
+        "concurrency": 64,
+        "mode": "list-tsv"
+      },
+      "environment": {
+        "auth_role": null,
+        "container_memory_gb": 8,
+        "location": "us-east1",
+        "machine_type": "n4-highcpu-8",
+        "memory_gb": 16,
+        "output_target": "file",
+        "target_bucket": "real-changesets",
+        "target_prefix": "",
+        "target_region": "us-west-2",
+        "timeout_s": 5400,
+        "vcpus": 8
+      },
+      "platform_sha256": "cfffac549a74cd7475fe386510282f0bfd56095ffe0094cd5aa85524562105a0",
+      "replay": {
+        "allocation": {
+          "replay_heap_percent": 75,
+          "replay_list_index": true,
+          "replay_max_concurrent_requests": 4096,
+          "replay_memory_gb": 4,
+          "replay_parquet_connections": 64,
+          "replay_prefetch": true,
+          "replay_prefetch_max_windows": 192,
+          "replay_vcpus": 4,
+          "subject_vcpus": 2
+        },
+        "backend": {
+          "fixture_sha256": "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd",
+          "fixture_uri": "gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet",
+          "latency_model": {
+            "deadlines_ms": {
+              "pivot_probe": 88,
+              "structure_probe": 88,
+              "worker_page": 122
+            },
+            "jitter": "none",
+            "scale": 1.0
+          },
+          "server_image_uri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+          "server_implementation": "go",
+          "serving_mode": "sorted"
+        },
+        "capacity_status": "uncalibrated"
+      },
+      "tool_slice_sha256": "e4f57e612100b7647d336c51c105e56df59d36b334a7de8187f954c26fda6c69"
+    },
+    "swath.e930e4ed97f4": {
+      "config": {
+        "concurrency": 16,
+        "mode": "list-tsv"
+      },
+      "environment": {
+        "auth_role": null,
+        "container_memory_gb": 8,
+        "location": "us-east1",
+        "machine_type": "n4-highcpu-8",
+        "memory_gb": 16,
+        "output_target": "file",
+        "target_bucket": "real-changesets",
+        "target_prefix": "",
+        "target_region": "us-west-2",
+        "timeout_s": 5400,
+        "vcpus": 8
+      },
+      "platform_sha256": "cfffac549a74cd7475fe386510282f0bfd56095ffe0094cd5aa85524562105a0",
+      "replay": {
+        "allocation": {
+          "replay_heap_percent": 75,
+          "replay_list_index": true,
+          "replay_max_concurrent_requests": 4096,
+          "replay_memory_gb": 4,
+          "replay_parquet_connections": 64,
+          "replay_prefetch": true,
+          "replay_prefetch_max_windows": 192,
+          "replay_vcpus": 4,
+          "subject_vcpus": 2
+        },
+        "backend": {
+          "fixture_sha256": "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd",
+          "fixture_uri": "gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet",
+          "latency_model": {
+            "deadlines_ms": {
+              "pivot_probe": 88,
+              "structure_probe": 88,
+              "worker_page": 122
+            },
+            "jitter": "none",
+            "scale": 1.0
+          },
+          "server_image_uri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+          "server_implementation": "go",
+          "serving_mode": "sorted"
+        },
+        "capacity_status": "uncalibrated"
+      },
+      "tool_slice_sha256": "e4f57e612100b7647d336c51c105e56df59d36b334a7de8187f954c26fda6c69"
+    }
+  },
+  "schema_version": 1,
+  "slots": [],
+  "suite": "campaign-2026-12"
+}
