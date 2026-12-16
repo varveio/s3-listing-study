@@ -2642,3 +2642,47 @@ def test_a_later_go_screen_rung_declares_its_cells_and_renders_each(
         )
         policy = request["allocationPolicy"]["instances"][0]["policy"]
         assert (policy["provisioningModel"], policy["machineType"]) == ("SPOT", "n4-highcpu-8")
+
+
+GO_SCREEN_DAFT = GO_SCREEN.parent.parent / "go-screen-addendum-daft" / GO_SCREEN.name
+
+
+def test_the_daft_screen_addendum_declares_two_cells_on_the_go_screen_backend() -> None:
+    """Daft's addendum to the FourCast rung: its default width and one other, on
+    the n4-highcpu-8 cohort, unsigned, against the rung's own backend; the rung's
+    own plan keeps its population and both cover the registered roster."""
+    plan = Plan.load(GO_SCREEN_DAFT)
+    rung = Plan.load(GO_SCREEN)
+    cells = {_go_screen_cell(case) for case in plan.cases}
+    assert len(plan.cases) == 2
+    assert cells == {
+        ("daft", "glob-jsonl", 8, (), False, WIDE_BOX),
+        ("daft", "glob-jsonl", 32, (), False, WIDE_BOX),
+    }
+    assert {case.purpose for case in plan.cases} == {"diagnostic"}
+    assert {(case.reps, case.timeout_s) for case in plan.cases} == {(1, 1800)}
+    (backend,) = {case.replay.backend for case in plan.cases if case.replay is not None}
+    (rung_backend,) = {case.replay.backend for case in rung.cases if case.replay is not None}
+    assert backend == rung_backend
+    for case in plan.cases:
+        assert case.replay is not None and case.replay.capacity_status == "uncalibrated"
+        assert case.replay.allocation.replay_list_index is True
+    assert plan.tools() == ["daft"]
+    assert "daft" not in rung.tools()
+    assert {_go_screen_cell(case) for case in rung.cases} == GO_SCREEN_MATRIX
+    bench.check_roster(plan, TOOLBOX_TOOLS)
+    bench.check_roster(rung, TOOLBOX_TOOLS)
+
+
+def test_the_committed_daft_screen_addendum_renders_every_cell_on_spot(tmp_path: Path) -> None:
+    plan = Plan.load(GO_SCREEN_DAFT)
+    images = image_set(tmp_path)
+    for case in plan.cases:
+        launch = context(plan, case, images)
+        attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+        request = gcp_batch.render_batch_job(
+            attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
+        )
+        policy = request["allocationPolicy"]["instances"][0]["policy"]
+        assert policy["provisioningModel"] == "SPOT"
+        assert policy["machineType"] == "n4-highcpu-8"
