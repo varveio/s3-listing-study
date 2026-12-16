@@ -2398,3 +2398,83 @@ def test_the_go_canary_launches_the_released_go_image_by_digest() -> None:
     )
     assert backend.latency_deadlines_ms is None
     assert all(case.purpose == "canary" for case in plan.cases)
+
+
+GO_SCREEN = (
+    ROOT / "benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml"
+)
+GO_SCREEN_SERIAL = {
+    ("aws-cli", "s3api-v2-text"),
+    ("minio-mc", "recursive"),
+    ("s3kor", "list"),
+    ("rclone", "recursive-fastlist"),
+    ("s5cmd", "recursive-with-dirs"),
+    ("s3-fast-list", "list"),
+}
+GO_SCREEN_COMPANIONS = {
+    "fanout-fixture-with-dirs": "shard_file_sha256",
+    "list-hinted-fixture": "hints_file_sha256",
+}
+
+
+def test_the_go_screen_declares_twenty_uncalibrated_cells_on_two_cohorts() -> None:
+    """The first-rung screen under the methodology's 2026-12-16 change: one
+    diagnostic attempt per cell, serial clients on the 4-vCPU box and the rest on
+    the 8-vCPU box, one Go backend with the release's FourCast deadlines."""
+    plan = Plan.load(GO_SCREEN)
+    assert len(plan.cases) == 20
+    assert {case.purpose for case in plan.cases} == {"diagnostic"}
+    assert {(case.reps, case.timeout_s) for case in plan.cases} == {(1, 1800)}
+    (backend,) = {case.replay.backend for case in plan.cases if case.replay is not None}
+    assert backend.is_go
+    assert backend.fixture_uri is not None and backend.fixture_uri.endswith("/manifest.json")
+    assert dict(backend.latency_deadlines_ms or ()) == {
+        "worker_page": 85,
+        "pivot_probe": 35,
+        "structure_probe": 37,
+    }
+    assert (backend.latency_scale, backend.latency_jitter) == (1.0, "none")
+    for case in plan.cases:
+        assert case.replay is not None and case.replay.capacity_status == "uncalibrated"
+        allocation = case.replay.allocation
+        assert allocation.replay_list_index is True
+        shape = (
+            case.resources.machine_type,
+            case.resources.container_memory_gb,
+            allocation.subject_vcpus,
+            allocation.replay_vcpus,
+            allocation.replay_memory_gb,
+        )
+        if (case.tool, case.mode) in GO_SCREEN_SERIAL:
+            assert shape == ("n4-highcpu-4", 2, 2, 1, 4)
+        else:
+            assert shape == ("n4-highcpu-8", 8, 2, 4, 4)
+    assert "s4cmd" not in plan.tools()
+    assert any(e.tool == "s4cmd" and "ListObjects v1" in e.reason for e in plan.exclusions)
+
+
+def test_the_go_screen_renders_every_cell_once_its_companions_are_bound(tmp_path: Path) -> None:
+    """The assisted rows wait for operator-bound companion digests and refuse to
+    render without them; bound, every cell renders a legal split on Spot."""
+    plan = Plan.load(GO_SCREEN)
+    images = image_set(tmp_path)
+    rendered = 0
+    for case in plan.cases:
+        launch = context(plan, case, images)
+        companion = GO_SCREEN_COMPANIONS.get(case.mode)
+        if companion is not None:
+            assert companion not in dict(case.config)
+            with pytest.raises(ledger.CampaignError, match=f"requires config.{companion}"):
+                campaign.planned_attempt(case, launch)[2](1)
+            case = replace(
+                case, config=tuple(sorted({**dict(case.config), companion: "e" * 64}.items()))
+            )
+        attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+        request = gcp_batch.render_batch_job(
+            attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
+        )
+        policy = request["allocationPolicy"]["instances"][0]["policy"]
+        assert policy["provisioningModel"] == "SPOT"
+        assert policy["machineType"] == case.resources.machine_type
+        rendered += 1
+    assert rendered == 20

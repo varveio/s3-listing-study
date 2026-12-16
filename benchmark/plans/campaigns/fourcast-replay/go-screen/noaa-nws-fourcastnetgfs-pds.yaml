@@ -1,0 +1,134 @@
+# First rung of the 2026-12 functional screen: the 4,081,170-row FourCast
+# fixture on the Go replay server (Swath v0.6.0's swath-replay). NOT YET RUN.
+#
+# Every row is an uncalibrated functional screen under the methodology's
+# 2026-12-16 screening change (docs/methodology.md, Stage 1): it decides
+# capability, completion, count, memory and budget, never selection or
+# comparison by wall time. The advancement rules there were fixed before this
+# plan ran. One attempt per cell (reps: 1), submitted on Spot.
+#
+# Two hardware cohorts, each the smallest box that fits its tool class. Rows on
+# different cohorts are never compared, and neither is a calibrated allocation:
+# - serial clients (one continuation chain): n4-highcpu-4, subject 2 vCPU /
+#   2 GiB, replay 1 vCPU / 4 GiB, 1 vCPU and 2 GiB left to the host;
+# - fan-out, hinted and adaptive clients: n4-highcpu-8 (the defaults below),
+#   subject 2 vCPU / 8 GiB, replay 4 vCPU / 4 GiB, 2 vCPU and 4 GiB left.
+#
+# The fixture is a SeekParquet dataset converted from the 2026-09 release's
+# FourCast fixture (noaa-nws-fourcastnetgfs-pds/1b8be9d0..., named in the
+# manifest's extensions.swath-replay.adopted_from); fixture_sha256 is the
+# SHA-256 of its manifest.json, which lists one part of 4,081,170 rows. That
+# manifest row count is the staged count a screen row's count is checked
+# against. The conversion was made in November 2026, before v0.6.0, by a
+# converter Swath did not release; no committed run has served it, so this rung
+# is also its first Batch run on v0.6.0. Deadlines are the release's FourCast
+# deadlines (docs/instrument.md).
+#
+# Operator inputs before submit (the plan cannot carry them yet):
+# - Companions. The four assisted rows below (s5cmd fanout-fixture-with-dirs
+#   and s3-fast-list list-hinted-fixture, two widths each) read fixed
+#   companions beside manifest.json, and none exist for this dataset. Generate
+#   both from the staged dataset's data/ directory, upload them beside
+#   manifest.json as s5cmd-shards.input and s3-fast-list-hints.input, then add
+#   the digests to those rows as config.shard_file_sha256 and
+#   config.hints_file_sha256. The hints come from
+#   tools/s3-fast-list/adapter/fixture_hints.py with --segments 1000 (it may
+#   cut fewer ranges than it is asked for; its summary says how many); the
+#   shards from benchmark.fixture_bundle's s5cmd shard generator (the complete
+#   top-level prefix union). Until then those rows are refused at render, and
+#   the other sixteen submit with --case.
+# - The image set for a toolbox built at the submitting revision.
+# - A credential secret and the authenticated worker: ps3, s3kor and s3p have
+#   no unsigned path, so their rows sign (auth_role below).
+spec_version: 3
+
+bucket: noaa-nws-fourcastnetgfs-pds
+region: us-east-1
+auth_role: public-read
+
+replay:
+  capacity_status: uncalibrated
+  server_implementation: go
+  # ghcr.io/varveio/swath-replay:0.6.0 (multi-platform index), swath v0.6.0.
+  server_image_uri: ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d
+  fixture_uri: gs://s3-listing-study-results-29c02004/fixtures/noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2/manifest.json
+  fixture_sha256: eb0e7f5af5a2dca9bf1b733572dcb3deef8b6573478021280c0627b6401f6684
+  serving_mode: sorted
+  latency_model:
+    deadlines_ms:
+      worker_page: 85
+      pivot_probe: 35
+      structure_probe: 37
+    scale: 1.0
+    jitter: none
+
+defaults:
+  reps: 1
+  timeout_s: 1800
+  # The fan-out cohort; serial rows state their own box.
+  vcpus: 8
+  memory_gb: 16
+  subject_vcpus: 2
+  container_memory_gb: 8
+  replay_vcpus: 4
+  replay_memory_gb: 4
+  replay_parquet_connections: 64
+  replay_max_concurrent_requests: 4096
+  replay_prefetch: true
+  replay_prefetch_max_windows: 192  # the Go server's own default, stated
+  replay_heap_percent: 75
+  replay_list_index: true
+
+tools:
+  # Serial cohort: n4-highcpu-4.
+  aws-cli:
+    cases:
+      - {mode: s3api-v2-text, vcpus: 4, memory_gb: 8, container_memory_gb: 2, replay_vcpus: 1, purpose: diagnostic}
+  minio-mc:
+    cases:
+      - {mode: recursive, vcpus: 4, memory_gb: 8, container_memory_gb: 2, replay_vcpus: 1, purpose: diagnostic}
+  s3kor:
+    cases:
+      - {mode: list, vcpus: 4, memory_gb: 8, container_memory_gb: 2, replay_vcpus: 1, purpose: diagnostic}
+
+  # Fan-out cohort: n4-highcpu-8.
+  ps3:
+    cases:
+      - {mode: list, config: {prefix_count: 500}, purpose: diagnostic}
+      - {mode: list, config: {prefix_count: 5000}, purpose: diagnostic}
+  s3p:
+    cases:
+      - {mode: ls, concurrency: 16, purpose: diagnostic}
+      - {mode: ls, concurrency: 100, purpose: diagnostic}
+  s7cmd:
+    cases:
+      - {mode: recursive-tsv-nosort, concurrency: 16, config: {parallel_depth: 2}, purpose: diagnostic}
+      - {mode: recursive-tsv-nosort, concurrency: 64, config: {parallel_depth: 2}, purpose: diagnostic}
+  swath:
+    cases:
+      - {mode: list-tsv, concurrency: 16, purpose: diagnostic}
+      - {mode: list-tsv, concurrency: 64, purpose: diagnostic}
+
+  # Both cohorts: one serial row, two fan-out rows.
+  rclone:
+    cases:
+      - {mode: recursive-fastlist, vcpus: 4, memory_gb: 8, container_memory_gb: 2, replay_vcpus: 1, purpose: diagnostic}
+      - {mode: recursive-walk, concurrency: 8, purpose: diagnostic}
+      - {mode: recursive-walk, concurrency: 64, purpose: diagnostic}
+  s5cmd:
+    cases:
+      - {mode: recursive-with-dirs, vcpus: 4, memory_gb: 8, container_memory_gb: 2, replay_vcpus: 1, purpose: diagnostic}
+      # Assisted: bind config.shard_file_sha256 before submitting these rows.
+      - {mode: fanout-fixture-with-dirs, concurrency: 64, purpose: diagnostic}
+      - {mode: fanout-fixture-with-dirs, concurrency: 256, purpose: diagnostic}
+  s3-fast-list:
+    cases:
+      - {mode: list, vcpus: 4, memory_gb: 8, container_memory_gb: 2, replay_vcpus: 1, purpose: diagnostic}
+      # Assisted: bind config.hints_file_sha256 before submitting these rows.
+      - {mode: list-hinted-fixture, concurrency: 16, segments: 1000, purpose: diagnostic}
+      - {mode: list-hinted-fixture, concurrency: 100, segments: 1000, purpose: diagnostic}
+
+# s4cmd is also in the shared exclusion (benchmark/plans/tools.yaml); this rung
+# states the reason that holds whatever that decision becomes.
+exclude:
+  - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}
