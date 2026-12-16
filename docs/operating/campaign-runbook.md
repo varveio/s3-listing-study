@@ -197,13 +197,14 @@ request and refuses any other), so every set is kept under its revision.
      "$ST/dryrun-$GROUP.txt" | sort -u > "$ST/signed-cases-$GROUP.txt"
    jq -r '.result.attempts[] | select(.class == "pass") | .facts.attempt_id' \
      "$ST/classify-$GROUP.json" \
-     | awk -v cases="$ST/signed-cases-$GROUP.txt" '
-         BEGIN { while ((getline c < cases) > 0) signed[c] = 1 }
-         { id = $1; sub(/\.s[0-9]+$/, "", id); if (id in signed) print $1 }'
+     | awk 'FILENAME == ARGV[1] { signed[$0] = 1; next }
+            { id = $1; sub(/\.s[0-9]+$/, "", id); if (id in signed) print $1 }' \
+         "$ST/signed-cases-$GROUP.txt" -
    ```
 
-   The record is, per signing tool, that attempt id and its group (attempt ids
-   begin with the tool's name). When no classified group has one (a first
+   Attempts are listed oldest first, so the record is, per signing tool, the
+   **last** line beginning with the tool's name in the newest group that has
+   one, with that group. When no classified group has one (a first
    launch, or a tool that has not signed before), record that, and ask the
    owner whether a signed canary runs before this dispatch.
 
