@@ -122,11 +122,13 @@ tools:
       - {mode: list-storage-tsv, config: {range_listing: "off"}, vcpus: 4, memory_gb: 8, container_memory_gb: 2, replay_vcpus: 1, purpose: diagnostic}
       - {mode: read-storage-snapshot, config: {range_listing: "off"}, vcpus: 4, memory_gb: 8, container_memory_gb: 2, replay_vcpus: 1, purpose: diagnostic}
 
-# Every other registered tool except s4cmd is screened on this rung by
-# ../go-screen/; s4cmd is excluded there too, for the reason given below.
+# Every other registered tool except s4cmd and obstore is screened on this rung
+# by ../go-screen/; s4cmd is excluded there too, for the reason given below, and
+# obstore enters the rung through its own addendum.
 exclude:
   - {tool: aws-cli, reason: screened on this rung by go-screen}
   - {tool: minio-mc, reason: screened on this rung by go-screen}
+  - {tool: obstore, reason: "screened on this rung by its own addendum, go-screen-addendum-obstore"}
   - {tool: ps3, reason: screened on this rung by go-screen}
   - {tool: rclone, reason: screened on this rung by go-screen}
   - {tool: s3-fast-list, reason: screened on this rung by go-screen}
