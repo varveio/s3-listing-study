@@ -485,13 +485,16 @@ neither reaches the process's exit status, which stays `9`. Pass `--no-write`
 to compare without writing `verify.json` back under each compared attempt's own
 result prefix.
 
-A subject that exits 0 is not enough. Before a product reaches its capsule's
-normalizer, `verify` reads the worker's own record in `result.json` and refuses
-it as a `failed-worker` gap (code `10`) unless `worker_exit_code` is the integer
-`0`, `row_count_error` and `product_error` are null, the subject's `exit_code`
-is an integer and `timed_out` a boolean, and — where the worker had to count,
-which is every non-preparation attempt whose subject exited 0 inside its
-deadline — `row_count` is a non-negative integer. A rate success is held to the
+A subject that exits 0 is not enough. The subject is checked first: a subject
+that timed out or did not exit 0, including a marker whose `exit_code` or
+`timed_out` is missing, is a `failed-subject` gap. Only a subject that passes
+those checks has its worker's record read, before its product reaches the
+capsule's normalizer, and `verify` refuses that record as a `failed-worker` gap
+(code `10`) unless `worker_exit_code` is the integer `0`, `row_count_error` and
+`product_error` are null, the subject's `exit_code` is an integer and
+`timed_out` a boolean, and — where the worker had to count, which is every
+non-preparation attempt whose subject exited 0 inside its deadline —
+`row_count` is a non-negative integer. A rate success is held to the
 same record (`verify.check_worker_record`) and must also carry a row count, so
 a capsule normalizer is never the only check between a product the worker could
 not count and a comparison.
