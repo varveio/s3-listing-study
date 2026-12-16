@@ -15,11 +15,13 @@ at render, like every replay plan behind the 2026-09 release.
 [`campaigns/`](campaigns/) holds the capacity, tuning, and measurement plans
 that make up an actual campaign; treatment and stage directories allow one
 bucket to have multiple plans without weakening the filename-to-bucket guard.
-The one campaign plan that renders at HEAD is
+The campaign plans that render at HEAD are
 [`campaigns/fourcast-replay/go-screen/`](campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml),
 the first rung of the 2026-12 functional screen on the Go server
 ([`docs/methodology.md`](../../docs/methodology.md), the 2026-12-16 screening
-change); every other one is Java-era and refused.
+change), and its DataChain addendum
+[`campaigns/fourcast-replay/go-screen-datachain/`](campaigns/fourcast-replay/go-screen-datachain/noaa-nws-fourcastnetgfs-pds.yaml);
+every other one is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.
 
@@ -84,7 +86,7 @@ A **row** — one entry in a tool's `cases` — states what one case *is*: `mode
 
 A **layer** — `defaults`, or a tool's own body — states what every case under it
 *inherits*: `signed` and the allocation again, plus the schedule (`reps`,
-`timeout_s`). Never `mode`: eleven registered tools have eleven mode vocabularies, so
+`timeout_s`). Never `mode`: twelve registered tools have twelve mode vocabularies, so
 nothing above a row has a mode to state. A tool body is therefore `defaults`
 plus `cases`.
 
@@ -360,7 +362,7 @@ refused duplicate.
 ### Signing is the capsule's fact, not the plan's preference
 
 Whether a request is signed says nothing about whether the bucket is private —
-every target here is public. It is a fact about the subject: four of the eleven
+every target here is public. It is a fact about the subject: four of the twelve
 registered tools have no unsigned request path, and one (minio-mc) resolves credentials
 from a static alias and cannot carry a per-request one. So each capsule declares
 what it can issue, and the plan does not get to overrule it:
@@ -498,7 +500,7 @@ How much of that a managed runtime may use as heap is set once, in
 [`tools.yaml`](tools.yaml) beside the policies it configures — **not** in a
 plan. Only s3p's V8 is told today (the retired Java Swath's JVM was the other);
 the Go, Rust and Python tools have no such ceiling, so a per-bucket setting
-would be a knob ten cases in eleven ignore and every plan restates. It matters at all because both runtimes default
+would be a knob eleven cases in twelve ignore and every plan restates. It matters at all because both runtimes default
 to a *fraction* of the memory they can see, so leaving them alone would make the
 runtime own heuristic the independent variable rather than the memory the case
 asked for.
@@ -545,10 +547,11 @@ gs://<results-bucket>/<suite>/<target-bucket>/<tool>.<hash>.s<attempt>/
 ```
 
 **The product is a file the mode declares, and stdout is a log.** Nine of the
-eleven registered subjects only print, so the worker lands fd 1 in the declared
+twelve registered subjects only print, so the worker lands fd 1 in the declared
 file and there is no separate stdout capture at all — those bytes *are* the
-product. The two with an output flag of their own (`s3-fast-list`, and `swath`
-in its file and dataset modes; its `list-tsv` mode prints) are pointed at the
+product. The three with an output of their own (`s3-fast-list`, `swath` in its
+file and dataset modes, and `datachain`'s catalog in `read-storage-snapshot`;
+`swath list-tsv` and `datachain list-storage-tsv` print) are pointed at the
 same path by their capsule, and their stdout uploads beside it as the log it is. `result.json` records which channel applied, so no reader infers it
 from which files happen to be there —
 [`../docs/model.md`](../docs/model.md) § *What an attempt publishes* has the

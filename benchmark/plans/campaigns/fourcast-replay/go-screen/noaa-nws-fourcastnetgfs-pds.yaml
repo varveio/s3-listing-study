@@ -180,4 +180,5 @@ tools:
 # s4cmd is also in the shared exclusion (benchmark/plans/tools.yaml); this rung
 # states the reason that holds whatever that decision becomes.
 exclude:
+  - {tool: datachain, reason: "screened on this rung by its own addendum plan, go-screen-datachain"}
   - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}

@@ -2534,6 +2534,49 @@ def test_the_committed_go_screen_renders_every_cell_on_spot(tmp_path: Path) -> N
             assert (digest in staging) is (digest in dict(case.config).values())
 
 
+GO_SCREEN_DATACHAIN = GO_SCREEN.parent.parent / "go-screen-datachain" / GO_SCREEN.name
+GO_SCREEN_DATACHAIN_MATRIX = {
+    ("datachain", "list-storage-tsv", None, (("range_listing", "on"),), False, WIDE_BOX),
+    ("datachain", "read-storage-snapshot", None, (("range_listing", "on"),), False, WIDE_BOX),
+    ("datachain", "list-storage-tsv", None, (("range_listing", "off"),), False, SERIAL_BOX),
+    ("datachain", "read-storage-snapshot", None, (("range_listing", "off"),), False, SERIAL_BOX),
+}
+
+
+def test_the_datachain_addendum_shares_the_go_screen_rung_and_declares_four_cells() -> None:
+    """Both modes at DataChain's default (range listing on, the range-splitting
+    cohort) and as one chain (off, the serial cohort), on the go-screen rung's own
+    fixture, backend, deadlines, schedule and boxes; every other tool is screened
+    by go-screen itself."""
+    plan = Plan.load(GO_SCREEN_DATACHAIN)
+    screen = Plan.load(GO_SCREEN)
+    assert {_go_screen_cell(case) for case in plan.cases} == GO_SCREEN_DATACHAIN_MATRIX
+    assert len(plan.cases) == 4
+    assert {case.purpose for case in plan.cases} == {"diagnostic"}
+    assert {(case.reps, case.timeout_s) for case in plan.cases} == {(1, 1800)}
+    (backend,) = {case.replay.backend for case in plan.cases if case.replay is not None}
+    (screen_backend,) = {case.replay.backend for case in screen.cases if case.replay is not None}
+    assert backend == screen_backend
+    assert (plan.bucket, plan.region) == (screen.bucket, screen.region)
+    assert list(plan.tools()) == ["datachain"]
+    assert "datachain" not in screen.tools()
+    assert any(e.tool == "datachain" for e in screen.exclusions)
+
+
+def test_the_committed_datachain_addendum_renders_every_cell_on_spot(tmp_path: Path) -> None:
+    plan = Plan.load(GO_SCREEN_DATACHAIN)
+    images = image_set(tmp_path)
+    for case in plan.cases:
+        launch = context(plan, case, images)
+        attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+        request = gcp_batch.render_batch_job(
+            attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
+        )
+        policy = request["allocationPolicy"]["instances"][0]["policy"]
+        assert policy["provisioningModel"] == "SPOT"
+        assert policy["machineType"] == case.resources.machine_type
+
+
 def test_a_go_screen_copy_without_its_companion_digests_refuses_the_assisted_cells(
     tmp_path: Path,
 ) -> None:
