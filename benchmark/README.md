@@ -104,7 +104,9 @@ docker run --rm benchmark-toolbox:local --help
 ```
 
 `.github/workflows/benchmark-toolbox.yml` performs the same self-contained build
-and checks every executable in the toolbox. Including retired s4cmd in the image
+and checks every executable in the toolbox. It asks Google's public pull-through
+mirror for Docker Hub images before Docker Hub itself; every base image is pinned
+by digest, so the mirror cannot change what is built. Including retired s4cmd in the image
 supports its explicit one-shot real-S3 qualification; it remains excluded from
 comparative and replay plans. This build check is harness/toolbox smoke. The
 committed receipts under `tools/*/receipts/` are earlier capsule research

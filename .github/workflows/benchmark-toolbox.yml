@@ -29,6 +29,19 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
+      - name: Pull Docker Hub images through a public mirror first
+        # Every base image this job pulls is pinned by digest, so a mirror changes where
+        # the bytes come from and not which bytes they are. The daemon falls back to
+        # Docker Hub for an image the mirror does not hold.
+        run: |
+          set -euo pipefail
+          config=/etc/docker/daemon.json
+          current=$(sudo cat "$config" 2>/dev/null || echo '{}')
+          printf '%s' "$current" \
+            | jq '."registry-mirrors" = ["https://mirror.gcr.io"]' \
+            | sudo tee "$config" >/dev/null
+          sudo systemctl restart docker
+          docker info --format '{{json .RegistryConfig.Mirrors}}' | grep -F mirror.gcr.io
       - name: Vet and test the replay probe with its image's pinned Go toolchain
         run: |
           set -euo pipefail
