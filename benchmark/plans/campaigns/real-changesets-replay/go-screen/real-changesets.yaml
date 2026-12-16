@@ -47,9 +47,11 @@
 # same-bucket serial sample of about 100 unsigned 1,000-key pages over one
 # keep-alive connection from the runner's zone, whose p50 must be within about
 # 15 % of the 122 ms worker-page deadline. Met: the 2026-12-16 control
-# (serial-control-20261216/observation.md beside this file; the row in
-# docs/instrument.md's serial-control table) measured a p50 of 114.2 ms over
-# 100 pages, so the deadline is 6.8 % above it.
+# (serial-control-20261216-counted/observation.md beside this file, which
+# counts every connection; the row in docs/instrument.md's serial-control
+# table) measured a p50 of 128.5 ms over 100 pages, on two connections with 99
+# pages reusing one, so the deadline is 5 % below it, within the tolerance and
+# optimistic.
 #
 # Staged count (rule 1): 13,868,442, the rows of the staged part (the bundle's
 # fixture.json and the audit's scan agree). The fixture holds no directory

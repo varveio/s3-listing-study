@@ -43,6 +43,19 @@ carried further.
 The depth-4 configuration entered NARA on the condition that its FourCast
 addendum attempt pass rule 1, which `s7cmd.7737a126156f.s1` did.
 
+## Disclosure: a Swath constant tuned on the FourCast bucket
+
+The Swath rows here ran Swath v0.6.0, whose range engine caps a bounded
+range's structure probe at two folder levels (`structureLevels = 2`), a
+constant its source attributes to the FourCast bucket: "on fourcastnetgfs the
+first two levels gave 93 % of the folder pivots, so the probe stops there"
+(`internal/source/keyrange/structure.go:37-41`, applied at `:103-119`, at
+v0.6.0). The open frontier follows a separate rule that can probe the scope
+root and two further folders (`:78-94`, chosen at `:161-165`). It is an
+implementation constant, not a command-line setting, and no cell compensates
+for it ([`docs/methodology.md`](../../docs/methodology.md), the 2026-12-16 addenda change;
+the [NARA plan's header](../../benchmark/plans/campaigns/nara-replay/go-screen/nara-1950-census.yaml)).
+
 ## Rule 2, NARA to flat
 
 rclone's walk is the one mode the flat plan declares accumulating. For the
@@ -71,4 +84,4 @@ first-rung passes are in the first rung's receipt and extract.
 
 Nine of the ten flat cells are admitted. The flat rung's other precondition, an
 independent serial latency control for its deadlines, is the record in
-[`serial-control-20261216/`](../../benchmark/plans/campaigns/real-changesets-replay/go-screen/serial-control-20261216/observation.md).
+[`serial-control-20261216-counted/`](../../benchmark/plans/campaigns/real-changesets-replay/go-screen/serial-control-20261216-counted/observation.md).

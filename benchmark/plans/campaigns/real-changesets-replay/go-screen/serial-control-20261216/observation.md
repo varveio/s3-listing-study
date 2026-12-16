@@ -1,11 +1,15 @@
-# Serial latency control: real-changesets, 2026-12-16
+# Serial latency control: real-changesets, 2026-12-16 (earlier attempt)
 
 The flat rung's [plan](../real-changesets.yaml) may dispatch only after the
 independent latency cross-check that
 [`docs/methodology.md`](../../../../../../docs/methodology.md) ("Latency-treatment
-provenance, 2026-09-02") requires of a capture's deadlines. This is that
-check's record. It is an observation, not a campaign attempt: it has no case
-id, it ran outside the harness, and no release row derives from it.
+provenance, 2026-09-02") requires of a capture's deadlines. This is the
+earlier of two attempts at it that day. Its client did not count connections,
+so it cannot show that the listing stayed on one connection; the plan cites the
+[later control, which counts every connection](../serial-control-20261216-counted/observation.md).
+This record is kept as it was taken. It is an observation, not a campaign
+attempt: it has no case id, it ran outside the harness, and no release row
+derives from it.
 
 The earlier serial controls (FourCast, NBM, NARA, blockchain; 2026-09-02) were
 kept in the study's working notes only; [`docs/instrument.md`](../../../../../../docs/instrument.md#where-the-deadlines-come-from)
@@ -26,8 +30,14 @@ does not record the host; that the run came from the campaign runner's zone,
 
 ## Result
 
-All 105 responses were HTTP 200, with no reconnect; the 100 timed pages
-returned 100,000 keys.
+All 105 responses were HTTP 200; the 100 timed pages returned 100,000 keys.
+The JSON's `reconnects: 0` counts only reconnects after an exception. A
+reconnect `http.client` makes silently after the server closes a connection is
+not counted, so this record does not establish single-connection reuse. In the
+later control the server closed the connection after its 100th request, and the
+next page (page 100) paid a new connection; here page 100 took 497.7 ms against
+a median of 114.2, which is consistent with the same close but does not show
+it.
 
 | fixture | deadline | serial p50 | serial mean | p90 | p99 |
 | --- | ---: | ---: | ---: | ---: | ---: |
