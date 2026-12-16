@@ -242,15 +242,30 @@ defaults:
   replay_response_buffer_budget_bytes: 1073741824  # --response-buffer-budget
   replay_list_index: true          # --list-index (the server's default is on)
   replay_list_index_max_bytes: 67108864            # --list-index-max-bytes
+  replay_list_index_max_changes_per_page: 64       # --list-index-max-changes-per-page
 ```
 
 `replay_heap_percent` kept its name from the Java server, where it sized the
 heap; for Go it sets `GOMEMLIMIT`, the soft limit that paces the runtime's
-garbage collector, while the container ceiling stays the hard one. The three
+garbage collector, while the container ceiling stays the hard one. The four
 optional fields are Go flags: omitted, the server applies its own default and
 the field is absent from the identity. The listing index applies only to a
 SeekParquet dataset fixture; over Java-era parts the server reports it
-`unsupported`. `replay_list_index_max_bytes` with the index off is refused.
+`unsupported`. `replay_list_index_max_bytes` or `replay_list_index_max_changes_per_page`
+with the index off is refused. `replay_list_index_max_changes_per_page` (the
+directory changes a key page may hold and still be indexed; the server's
+default is 8) resolves only on an image whose allow-list entry takes it, which
+v0.6.0's does not; raising it indexes more entries, charged to
+`replay_list_index_max_bytes`.
+
+The replay block may also state `head_object: true`, for a server that answers
+`HEAD` on the S3 route (rendered as `--head-object=true`; only on an image
+whose entry takes it, and stating `false` is refused: omit it). With latency
+injected the server will not start without a HEAD deadline, and the harness
+refuses the plan the same way: state `latency_model.deadlines_ms.head_object`
+(milliseconds, `0` for no delay); there is no default. A `head_object`
+deadline without `head_object: true` is refused, as the server refuses it.
+HEAD is not a graded shape.
 `replay_delimiter_connections` is a Java-era field: it still parses in a
 recorded document and is refused for Go.
 

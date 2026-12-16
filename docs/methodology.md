@@ -804,6 +804,32 @@ directory, and the flat fixture is one directory
 ([`receipts/real-changesets-go-screen-20261216/RUNG.md`](../receipts/real-changesets-go-screen-20261216/RUNG.md)).
 This records a limit of rule 2 as written; the rule is unchanged.
 
+**Instrument builds from Swath `main` — 2026-12-16.** The replay instrument
+may be a `swath-replay` built from an unreleased commit on Swath's `main`
+rather than a Swath release: built from a recorded full commit with Swath's
+own `Dockerfile`, listed by image digest beside the released images, and
+recorded as [`instrument.md`](instrument.md#a-go-server-built-from-swath-main)
+describes. Rows record which image they ran on, and a case on a build is a
+different case from the same case on a release.
+
+Before any new row relies on a build, the build is qualified against the
+instrument the study's recorded rows ran on. A few cells already recorded on
+that instrument are run again in pairs: each cell once on the recorded
+instrument and once on the build, on the same fixture, plan, subject and
+configuration, box and allocation, submitted together, and using only server
+options both images take. A pair agrees on function when both attempts
+succeed with identical row counts and identical request counts per shape
+(`worker_page`, `pivot_probe`, `structure_probe`, from the server's own
+request meters), and neither has replay evidence refused. It agrees on
+pressure when the build's timing grade is the same as or better than the
+recorded instrument's in the order `TIMING_VALID`, `PRESSURE_DEGRADED`,
+`CAPACITY_FAILED`. The build qualifies when every pair agrees on both; a
+disagreement blocks it until explained, and the explanation is recorded. The
+pairs, their attempts and the verdict are a committed receipt. Until it
+qualifies, attempts on the build are qualification runs only. A later build,
+from another commit or a rebuild of the same one, is a new image and is
+qualified the same way against the instrument then relied on.
+
 ### Stage 2 — focused real-S3 validation
 
 After replay identifies the strongest configuration or small candidate set for
