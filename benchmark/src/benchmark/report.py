@@ -54,6 +54,7 @@ from benchmark.ledger import (
 )
 from benchmark.plan import FrozenWriteError
 from benchmark.verify import (
+    check_worker_record,
     expected_result_binding,
     has_result_marker,
     identity_errors,
@@ -207,6 +208,9 @@ def row_for(row: sqlite3.Row, *, adapter_root: str) -> dict[str, Any]:
         "prep_seconds": "-",
         "max_rss_kb": "-",
         "max_rss_floor_kb": "-",
+        # Why the worker's record is not a clean one (`verify.check_worker_record`),
+        # or None when it is. Without a bound result there is no record to accept.
+        "worker_refusal": "no bound result.json",
     }
     if not has_result_marker(row["result_prefix"]):
         return {**base, "evidence_state": "MISSING_EVIDENCE"}
@@ -252,6 +256,7 @@ def row_for(row: sqlite3.Row, *, adapter_root: str) -> dict[str, Any]:
         "replay_timing_detail": replay_timing_detail,
         "exit": result.get("exit_code", "-"),
         "worker_exit": result.get("worker_exit_code", "-"),
+        "worker_refusal": check_worker_record(result, purpose=str(row["purpose"])),
         "row_count": result.get("row_count", "-"),
         "wall_seconds": result.get("wall_seconds", "-"),
         "max_rss_kb": result.get("max_rss_kb", "-"),
@@ -329,6 +334,13 @@ def is_publishable_measurement(row: Mapping[str, Any]) -> bool:
     and a live-S3 row fails closed, because nothing in the model yet records
     that the attempt ran isolated and that its listing passed correctness
     verification. Absent is `-` in a report row and `null` in a public one.
+
+    It is a gate on the instrument, not on the outcome, so it deliberately does
+    not ask whether the attempt succeeded (`subject_succeeded`, over
+    `verify.check_worker_record`): a failed attempt measured on a valid
+    instrument is a failed measurement, published with its exit codes, not a
+    refused one. The validator must also be able to recompute it from a public
+    row, which carries no worker record.
     """
     return bool(
         counts_as_measurement(row)
@@ -342,12 +354,17 @@ def is_timing(row: dict[str, Any]) -> bool:
 
 
 def subject_succeeded(row: dict[str, Any]) -> bool:
-    """Whether a settled listing produced one complete, accepted result."""
+    """Whether a settled listing produced one complete, accepted result.
+
+    The worker's acceptance is `verify.check_worker_record`, the one definition
+    the verifier, the rate check and `local-close` already apply, read when the
+    row was bound; the subject must also have exited 0.
+    """
     return bool(
         row["state"] == "SUCCEEDED"
         and row["evidence_state"] == "RESULT_BOUND"
         and row["exit"] == 0
-        and row["worker_exit"] == 0
+        and row["worker_refusal"] is None
         and row["replay_state"] in {"-", "COMPLETE"}
         and not isinstance(row["row_count"], bool)
         and isinstance(row["row_count"], int)
@@ -504,7 +521,7 @@ def report_exit_code(rows: list[dict[str, Any]], *, blocked: list[str]) -> int:
         return 1
     if any(
         row["state"] == "SUCCEEDED"
-        and (row["worker_exit"] != 0 or row["replay_state"] not in {"-", "COMPLETE"})
+        and (row["worker_refusal"] is not None or row["replay_state"] not in {"-", "COMPLETE"})
         for row in rows
     ):
         return 1

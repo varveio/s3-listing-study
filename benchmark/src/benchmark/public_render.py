@@ -32,6 +32,7 @@ import yaml
 from benchmark import plan as bench
 from benchmark.contract import LineageError, implementation
 from benchmark.report import MEASUREMENT_REFUSED
+from benchmark.verify import check_worker_record
 
 SPEC_VERSION = 1
 # A chart id names two files beside each other; it may not name a path.
@@ -103,6 +104,34 @@ def refuse_lineage_mix(chart: Mapping[str, Any], rows: Sequence[Mapping[str, Any
         )
 
 
+def succeeded(row: Mapping[str, Any]) -> bool:
+    """Whether a public row records a successful listing.
+
+    The provider's state is not enough: a worker publishes a subject's crash or
+    timeout and still exits 0. So the subject must have exited 0 inside its
+    deadline, and the worker's record must be clean by
+    `verify.check_worker_record`, the definition the verifier and the campaign
+    report apply. A public row does not carry `row_count_error` or
+    `product_error`; a worker exit of 0 already says both were null
+    (`measure.final_exit_code` exits nonzero for either).
+    """
+    outcome = row.get("outcome") or {}
+    exit_code = outcome.get("subject_exit_code")
+    record = {
+        "exit_code": exit_code,
+        "worker_exit_code": outcome.get("worker_exit_code"),
+        "timed_out": outcome.get("timed_out"),
+        "row_count": outcome.get("row_count"),
+    }
+    return bool(
+        (row.get("state") or {}).get("provider") == "SUCCEEDED"
+        and not isinstance(exit_code, bool)
+        and exit_code == 0
+        and outcome.get("timed_out") is False
+        and check_worker_record(record, purpose=str(row["classification"]["purpose"])) is None
+    )
+
+
 def select(
     chart: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], fixtures: Mapping[str, Any]
 ) -> list[Mapping[str, Any]]:
@@ -137,7 +166,7 @@ def select(
         best: dict[str, Mapping[str, Any]] = {}
         for row in chosen:
             wall = row["outcome"]["wall_seconds"]
-            if row["state"]["provider"] != "SUCCEEDED" or not isinstance(wall, (int, float)):
+            if not succeeded(row) or isinstance(wall, bool) or not isinstance(wall, (int, float)):
                 continue
             key = str(row["tool"]["name"])
             if key not in best or wall < best[key]["outcome"]["wall_seconds"]:

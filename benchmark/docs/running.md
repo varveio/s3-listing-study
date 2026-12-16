@@ -497,7 +497,9 @@ non-preparation attempt whose subject exited 0 inside its deadline —
 `row_count` is a non-negative integer. A rate success is held to the
 same record (`verify.check_worker_record`) and must also carry a row count, so
 a capsule normalizer is never the only check between a product the worker could
-not count and a comparison.
+not count and a comparison. That function is the one definition of a clean
+worker record: `report` and the chart renderer's `best-successful-wall-per-tool`
+pick read it too (below, and [`publishing.md`](publishing.md#adding-a-figure)).
 
 ## Report
 
@@ -513,10 +515,12 @@ Omit `--group` to report the whole ledger. Prints a Markdown summary of every
 attempt's state and evidence binding, and exits nonzero if the scope still
 owes a `BLOCKED` slot, any row is non-terminal, any row's state is outside
 `SUCCEEDED`/`CANCELLED`/`ACCEPTED` (a settled `FAILED`/`NOT_CREATED` must be
-retried or accepted first), or any `SUCCEEDED` row's evidence is not bound —
-or, outside preparation and rate cases, its subject did not complete with exit
-0 and a row count. A report that exits `0` is a report whose inputs agree with
-the ledger and whose canary/diagnostic/timing subjects succeeded.
+retried or accepted first), or any `SUCCEEDED` row's evidence is not bound or
+its worker record is not clean (`verify.check_worker_record`, as `verify`
+applies it) — or, outside preparation and rate cases, its subject did not
+complete with exit 0 and a row count. A report that exits `0` is a report whose
+inputs agree with the ledger and whose canary/diagnostic/timing subjects
+succeeded.
 
 For a replay attempt, `report` applies the same evidence acceptance rule as the
 worker: readiness, an increase in the untagged request counter, no increase in
