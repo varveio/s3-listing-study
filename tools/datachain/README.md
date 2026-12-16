@@ -18,8 +18,8 @@ ships no lockfile; on 2026-12-16 its listing dependencies resolved to s3fs
 
 [The source report](research/report.md) explains the two entry points, which S3
 list API each setting selects, the key-range engine and the guards that detect
-some faults, retries and timeouts, which keys it drops, what changed since the
-October entry on release 0.60.0, and which topics are left to the capsule step. Those are source findings,
+some faults, retries and timeouts, which keys it drops, and which topics are left
+to the capsule step. Those are source findings,
 **not a run record**. Completeness, throughput and memory at scale remain
 unverified by this study. Upstream's published comparisons, including those that
 name Swath, are recorded there as dated upstream claims.

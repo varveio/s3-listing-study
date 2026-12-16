@@ -20,6 +20,7 @@ installed wheel.
 | Commit | `8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257`, lightweight tag `0.63.4`; upstream `main` was already at `d5512dd` | `git ls-remote` |
 | Wheel | `datachain-0.63.4-py3-none-any.whl`, sha256 `301956c608e3f96a6aed2740aefc6335e5ea06a3e5f8440ceb97557047912995`; its `datachain/` package is byte-identical to the tag's `src/datachain/` | PyPI JSON API; local `sha256sum` and `diff -rq` |
 | Python | `>=3.11` | `[SRC pyproject.toml:20 @ 8b7e923]` |
+| Engine release | The key-range engine ([PR #2027](https://github.com/datachain-ai/datachain/pull/2027)) first shipped in 0.62.0 and `dc.list_storage()` ([PR #2051](https://github.com/datachain-ai/datachain/pull/2051)) in 0.62.1 | GitHub PR records; `git tag --contains` on the merge commits `a0e11a4` and `745d9d9` |
 | Listing dependencies | Upstream gives ranges only `[SRC pyproject.toml:35-38 @ 8b7e923]`. Resolved for CPython 3.11, x86-64 Linux, `uv pip compile --exclude-newer 2026-12-16T00:00:00Z`: s3fs 2026.9.0, aiobotocore 3.10.0 (`65f5b5a795bbe8480e977ed2574ecb9f5651772e`), botocore 1.43.117 (`ece3056055b8891b9a3a57fee4017f37cca19907`), fsspec 2026.9.0, aiohttp 3.14.5; 145 packages in all | Local resolution; tags via `git ls-remote` |
 
 ## Two products
@@ -152,6 +153,9 @@ listing prefix
   `[SRC src/datachain/client/ranges.py:21-24; src/datachain/client/ranges.py:349-352; src/datachain/client/listing_worker.py:58-89; src/datachain/client/listing_worker.py:170-205; src/datachain/client/listing_worker.py:260-267; src/datachain/client/listing_worker.py:291-292; src/datachain/client/listing_worker.py:336-349 @ 8b7e923]`.
   The number in use can be anywhere from zero to the maximum.
 
+**Delivery.** Pages reach the caller through one queue of at most 32 pages
+`[SRC src/datachain/client/fsspec.py:395-424 @ 8b7e923]`.
+
 **Dispatch.** With a pool, each range page goes to the available child with the
 fewest pending replies. The parent fetches the page itself when no child is
 available, the chosen child's input is closing, the child replies that it failed,
@@ -270,7 +274,7 @@ per-directory walk S3 no longer uses
 
 ## Not derived here — for the capsule step
 
-These exist in the source but are not described by this entry:
+These exist in the source but are not described on this page:
 
 - `read_storage` snapshot internals: reuse and expiry, the equal-digest shortcut,
   publication fence, versions-complete marker, and SQLite location and
@@ -284,24 +288,11 @@ These exist in the source but are not described by this entry:
 - The split-key arithmetic (alphabet, caps, shortening, Unicode exclusions).
 - Memory: any page or bookkeeping bound.
 
-## What changed since the October entry
-
-The October entry ([PR #30](https://github.com/varveio/s3-listing-study/pull/30))
-pinned 0.60.0 and four upstream pull requests, two of them, #2027 (range engine)
-and #2051 (database-free API), as the principal proposed subjects; they shipped
-in 0.62.0 and, as `dc.list_storage()`, 0.62.1 (`git tag --contains`). Overturned:
-one flat chain by default and an unbounded result queue (now one 32-page queue
-`[SRC src/datachain/client/fsspec.py:395-424 @ 8b7e923]`). Corrected: interior `//`
-keys are kept, and `versions=False` is the public switch. Re-derived: split-time
-probes and held key groups gave way to the folder cut, boundary probes and parent
-takeover of unanswered child pages. Shipped: `list_storage()` and `versions="all"`.
-
 ## Upstream statements about performance and Swath
 
 Upstream claims only, none a study record or ranking. The
 [PR #2027 comment](https://github.com/datachain-ai/datachain/pull/2027#issuecomment-6128223196)
-(created 2026-10-12, last edited 2026-10-18; the October entry read 17 / 47 / 174
-on 2026-10-15) gives DataChain 15 s / 44 s / 228 s and Swath 11 s / 45 s / "no
+(created 2026-10-12, last edited 2026-10-18, read 2026-12-16) gives DataChain 15 s / 44 s / 228 s and Swath 11 s / 45 s / "no
 versioning" on S3 at 257K objects, "2M current objs" and "10M object versions",
 and says leading-slash and `//` drops were fixed (at 0.63.4 only `//` is).
 [`docs/benchmarks.md` at 0.63.4](https://github.com/datachain-ai/datachain/blob/8b7e92333caeedf6bdb4ba45c1d9b9382fcf0257/docs/benchmarks.md)
