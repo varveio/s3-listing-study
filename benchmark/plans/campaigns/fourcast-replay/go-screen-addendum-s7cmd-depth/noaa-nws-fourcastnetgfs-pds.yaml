@@ -1,0 +1,88 @@
+# Addendum to the FourCast rung of the 2026-12 functional screen: one s7cmd
+# configuration with a deeper discovery depth. NOT YET RUN. The rung's own plan
+# (../go-screen/) has run and is not edited; this cell enters the rung the way
+# the methodology's 2026-12-16 addenda change sets out, on the same fixture,
+# box, split, replay settings, deadlines, timeout and rules.
+#
+# Why: at s7cmd's default --max-parallel-listing-max-depth of 2, FourCast's
+# dataset/ufs/atmos (2,589,386 keys, 2,590 pages) and dataset/ufs/mom6
+# (1,279,634 keys, 1,280 pages) are each one serial leaf scan held by one task,
+# so the width the screen varied (c16, c64) cannot change most of the listing.
+# s3ls-rs v1.4.3, the engine s7cmd v1.11.0 pins, documents the knob: "A value
+# of 2 means s3ls discovers prefixes up to 2 levels deep, then lists each
+# discovered prefix sequentially. Increasing this value can improve throughput
+# for buckets with deep hierarchies, but increases the discovery overhead"
+# (its README, "--max-parallel-listing-max-depth", at v1.4.3). It names no value
+# for deep hierarchies (its example is 3), so the depth is read from the
+# fixture: at 3, dataset/ufs/atmos/train is still one 2,054-page scan; at 4 no
+# leaf scan exceeds 90 pages. Depth 4 at c64, s7cmd's documented default
+# width.
+#
+# Comparable setup effort: on this rung each of the five selection-category
+# tools ran at its documented default and one other setting of its main knob,
+# as did the two assisted modes; the serial chains have no width knob and
+# s4cmd did not run. This is s7cmd's other documented discovery knob, explored
+# once. ps3's prefix count is already explored; rclone's walk has no discovery
+# depth; s3p's bisection and Swath's range engine have none (Swath's cap of
+# two folder levels on a bounded range's structure probe, tuned on this bucket,
+# is disclosed in ../go-screen/README.md).
+#
+# Selection: the configuration sits in the prefix-discovery category. It moves
+# a knob off its documented default (depth), so in the preference order it
+# ranks with the non-default configurations, behind s7cmd c64 at depth 2.
+#
+# Staged count (rule 1): 4,081,170, as on the rung. One attempt, on Spot.
+spec_version: 3
+
+bucket: noaa-nws-fourcastnetgfs-pds
+region: us-east-1
+auth_role: public-read
+
+replay:
+  capacity_status: uncalibrated
+  server_implementation: go
+  # ghcr.io/varveio/swath-replay:0.6.0 (multi-platform index), swath v0.6.0.
+  server_image_uri: ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d
+  fixture_uri: gs://s3-listing-study-results-29c02004/fixtures/noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2/manifest.json
+  fixture_sha256: eb0e7f5af5a2dca9bf1b733572dcb3deef8b6573478021280c0627b6401f6684
+  serving_mode: sorted
+  latency_model:
+    deadlines_ms:
+      worker_page: 85
+      pivot_probe: 35
+      structure_probe: 37
+    scale: 1.0
+    jitter: none
+
+defaults:
+  reps: 1
+  timeout_s: 1800
+  vcpus: 8
+  memory_gb: 16
+  subject_vcpus: 2
+  container_memory_gb: 8
+  replay_vcpus: 4
+  replay_memory_gb: 4
+  replay_parquet_connections: 64
+  replay_max_concurrent_requests: 4096
+  replay_prefetch: true
+  replay_prefetch_max_windows: 192  # the Go server's own default, stated
+  replay_heap_percent: 75
+  replay_list_index: true
+
+tools:
+  s7cmd:
+    cases:
+      - {mode: recursive-tsv-nosort, concurrency: 64, config: {parallel_depth: 4}, purpose: diagnostic}
+
+exclude:
+  - {tool: aws-cli, reason: "ran in the rung's own plan"}
+  - {tool: minio-mc, reason: "ran in the rung's own plan"}
+  - {tool: ps3, reason: "ran in the rung's own plan"}
+  - {tool: rclone, reason: "ran in the rung's own plan"}
+  - {tool: s3-fast-list, reason: "ran in the rung's own plan"}
+  - {tool: s3kor, reason: "ran in the rung's own plan"}
+  - {tool: s3p, reason: "ran in the rung's own plan"}
+  - {tool: s5cmd, reason: "ran in the rung's own plan"}
+  - {tool: swath, reason: "ran in the rung's own plan"}
+  - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}
