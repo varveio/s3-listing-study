@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../schemas/tool.schema.json",
+  "schema_version": 1,
+  "slug": "swath-go",
+  "display_name": "Swath",
+  "entry_type": "runnable_lister",
+  "upstream": { "repository": "https://github.com/varveio/swath" },
+  "language": "Go",
+  "license": "Apache-2.0",
+  "tested": {
+    "variant": "upstream",
+    "repository": "https://github.com/varveio/swath",
+    "version": {
+      "value": "0.6.0",
+      "provenance": { "kind": "observation", "reference": "../receipts/observations-v0.6.0/build/version.txt" }
+    },
+    "revision": {
+      "value": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+      "provenance": { "kind": "observation", "reference": "../receipts/observations-v0.6.0/build/version.txt" }
+    }
+  },
+  "study": {
+    "groundwork_status": "in-progress",
+    "smoke_execution_status": "ran",
+    "verification_status": "not-attempted",
+    "auth_status": "anonymous",
+    "benchmark_eligibility": "undecided"
+  },
+  "evidence_roots": ["../receipts/observations-v0.6.0"]
+}
