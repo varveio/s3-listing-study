@@ -1,0 +1,2653 @@
+{
+  "$schema": "../../../schemas/claims.schema.json",
+  "schema_version": 1,
+  "tool": "swath",
+  "claims": [
+    {
+      "id": "list-calls-only",
+      "statement": "A swath list s3:// run issues only ListObjectsV2 requests, and ListObjectVersions with --all-versions; the client's HeadObject and HeadBucket calls are reached only from the library live store, which the CLI does not open.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. The live store's only caller is the public source/s3 package; bucket output (-o s3://) adds its own write calls and is outside this claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/s3.go",
+          "lines": "353-364"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/client.go",
+          "lines": "229-250"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/live.go",
+          "lines": "54"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "source/s3/s3.go",
+          "lines": "113"
+        }
+      ]
+    },
+    {
+      "id": "prefix-verbatim",
+      "statement": "The listing prefix is the URL text after the bucket, used verbatim: no trailing slash is added, so s3://b/logs also lists logs2/.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/s3.go",
+          "lines": "103-113"
+        }
+      ]
+    },
+    {
+      "id": "encoding-type-url-always",
+      "statement": "Every ListObjectsV2 request sends encoding-type=url; MaxKeys is sent only when positive and FetchOwner only when requested.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/client.go",
+          "lines": "231-242"
+        }
+      ]
+    },
+    {
+      "id": "page-size-1000",
+      "statement": "Data and seed pages ask for MaxKeys 1000; swath list has no flag to change it (the page-size knob exists only under swath diag list, 1 to 1000).",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/engine.go",
+          "lines": "245,320-322"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/cli/groups.go",
+          "lines": "98-100,116-124"
+        }
+      ]
+    },
+    {
+      "id": "start-after-first-request-only",
+      "statement": "A chain's first request carries StartAfter set to the range's lower bound (omitted when empty); later requests carry only the continuation token.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/s3.go",
+          "lines": "349-358"
+        }
+      ]
+    },
+    {
+      "id": "no-end-bound-overfetch",
+      "statement": "Requests carry no end bound: a bounded range's last page normally reads past its upper bound, and keys above it are discarded client-side and counted as overfetch.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. Request count is therefore above keys/1000; the excess is run-dependent (see request-count-unmeasured).",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/s3.go",
+          "lines": "349-352"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/parallel.go",
+          "lines": "736-742,786"
+        }
+      ]
+    },
+    {
+      "id": "fetch-owner-opt-in",
+      "statement": "Owner columns are requested and filled only with --s3-fetch-owner; otherwise they are null even if the server sends an Owner element. Delimiter probes never ask for owners, and their entries never become rows.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/s3.go",
+          "lines": "353-356,429-437"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/engine.go",
+          "lines": "717-731"
+        }
+      ]
+    },
+    {
+      "id": "range-half-open",
+      "statement": "The unit of work is a key interval (lo, hi]: exclusive below, inclusive above; an open range has no upper bound.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/engine.go",
+          "lines": "12-14"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/parallel.go",
+          "lines": "25-29"
+        }
+      ]
+    },
+    {
+      "id": "seed-default-on",
+      "statement": "swath list starts with a delimiter seed, structure probes in auto mode and the adaptive limiter on; --no-seed and the other engine knobs exist only under swath diag list.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/cli/groups.go",
+          "lines": "80-88,98-100"
+        }
+      ]
+    },
+    {
+      "id": "seed-first-page-shortcut",
+      "statement": "The seed's first wave also requests the scope's first data page; if that page is not truncated it is emitted as the whole listing and nothing else is listed, otherwise it is discarded and requested again by the first tile.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. The discarded page is one extra request on every scope larger than a page.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/seed.go",
+          "lines": "184-203,339-396"
+        }
+      ]
+    },
+    {
+      "id": "seed-budgets",
+      "statement": "The seed lists folder levels with delimiter '/' in concurrent waves, capped at 64 requests, 6 round trips, 4 levels below the top and 4 pages per folder chain, and descends only while a level holds fewer folders than --workers.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/seed.go",
+          "lines": "19-41,242-261,486-494"
+        }
+      ]
+    },
+    {
+      "id": "seed-cuts-common-prefixes",
+      "statement": "Initial tile bounds are the common prefixes the seed found, sorted and deduplicated, then subsampled by index (not by key mass) to at most min(1000, 4 x workers) cuts, 256 at the default 64 workers; with no folders the whole scope starts as one open range.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/seed.go",
+          "lines": "217-236,263-308"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/prior.go",
+          "lines": "43"
+        }
+      ]
+    },
+    {
+      "id": "seed-from-replaces-seed",
+      "statement": "With --seed-from, a local committed dataset or cut file supplies the first tiles instead of the delimiter seed; the prior never marks any range as covered, and a dataset prior is checked for source kind, bucket and prefix but not endpoint or region.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/prior.go",
+          "lines": "120-127"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/prior.go",
+          "lines": "19-38"
+        }
+      ]
+    },
+    {
+      "id": "owner-side-split",
+      "statement": "Ranges split only at a page boundary, by the worker that owns them, into (cursor, pivot] and (pivot, hi]; there is no work stealing, and the children become claimable when the owner returns.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/parallel.go",
+          "lines": "25-29,896-919"
+        }
+      ]
+    },
+    {
+      "id": "split-on-idle-demand",
+      "statement": "A range is split only while workers - ranges being listed - queued ranges is positive, ranked so the open frontier and the largest estimated remainders split first.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/parallel.go",
+          "lines": "846-848,1237-1243"
+        }
+      ]
+    },
+    {
+      "id": "pivots-synthesized",
+      "statement": "Split keys are synthesized (reflection of the covered distance, a safe midpoint, or a density gallop from the page's keys) or taken from a probed folder boundary; no request asks the server for a rank.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/parallel.go",
+          "lines": "1017-1053"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/pivot.go",
+          "lines": "167-209,357-486"
+        }
+      ]
+    },
+    {
+      "id": "unsafe-keys-block-splits",
+      "statement": "A cursor or pivot that is not valid UTF-8 or holds C0, DEL, C1, a non-character or a surrogate is never sent as a start bound, so a range whose cursor sits on such a key cannot split at that page; synthesis never adds '%'.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/pivot.go",
+          "lines": "34-43,49-52,66-70"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/parallel.go",
+          "lines": "1155-1176"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/s3.go",
+          "lines": "322-330"
+        }
+      ]
+    },
+    {
+      "id": "bounded-split-admission",
+      "statement": "A bounded range splits only if its page-density estimate leaves at least two pages remaining and one page per child; after four consecutive refusals the split is admitted anyway.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/admission.go",
+          "lines": "28-55"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/parallel.go",
+          "lines": "1186-1212"
+        }
+      ]
+    },
+    {
+      "id": "structure-probes",
+      "statement": "Structure probes are delimiter listings of 32 keys after the cursor at up to two folder levels (three on the open frontier), sent concurrently beside the range's next page only when an idle worker exists, and suppressed after 8 folderless probes along a lineage; a failed probe is ignored.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/structure.go",
+          "lines": "36-45,171-184,211-249"
+        }
+      ]
+    },
+    {
+      "id": "splits-not-journaled",
+      "statement": "Splits are not journaled: a resume restarts above the last published key and splits afresh.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/parallel.go",
+          "lines": "1266-1268"
+        }
+      ]
+    },
+    {
+      "id": "workers-default-64",
+      "statement": "--workers (-j) defaults to 64 regardless of CPU count, minimum 1, no maximum; S3 registers no per-provider default.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/inventory.go",
+          "lines": "413-417,457-459,504-509"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/flags.go",
+          "lines": "165-168"
+        }
+      ]
+    },
+    {
+      "id": "workers-are-listing-goroutines",
+      "statement": "--workers is the number of order-stage goroutines that take ranges from a LIFO stack and list them.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/order/order.go",
+          "lines": "4-11,781-788,1048-1125"
+        }
+      ]
+    },
+    {
+      "id": "one-data-page-per-range",
+      "statement": "Each range lists its data pages one at a time; the extra requests that can be in flight beside a page are a structure probe (up to three requests), an end-check ladder (sent concurrently) and the seed's waves.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/parallel.go",
+          "lines": "602-615"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/structure.go",
+          "lines": "243-248"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/endcheck.go",
+          "lines": "680-686"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/seed.go",
+          "lines": "486-494"
+        }
+      ]
+    },
+    {
+      "id": "drainer-expands-unclaimed-range",
+      "statement": "When the drain reaches a queued range no worker has claimed, the single drainer lists it itself, so ranges being listed can exceed --workers by one.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. With the adaptive limiter on, HTTP attempts stay within --workers permits regardless (limiter-bounds-attempts).",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/order/order.go",
+          "lines": "1729-1730,1896-1916"
+        }
+      ]
+    },
+    {
+      "id": "limiter-bounds-attempts",
+      "statement": "By default every HTTP attempt of the listing client (data pages, seed, probes, end-check ladders, token checks, retries, requeues) waits for a permit of one adaptive limiter whose ceiling and starting limit are --workers.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/cli/groups.go",
+          "lines": "88"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/objhttp/admission.go",
+          "lines": "12-34"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/s3.go",
+          "lines": "284-286"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/objhttp/objhttp.go",
+          "lines": "337-352"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/objhttp/limiter.go",
+          "lines": "128-135"
+        }
+      ]
+    },
+    {
+      "id": "limiter-cuts-only-on-throttle",
+      "statement": "Only throttle answers (429, 503, SlowDown and similar codes) lower the limit, by x0.7 at most once per round trip and only when at least 15 % of a window of min(max(4 x workers, 256), 4096) answers were throttles; timeouts and latency only freeze growth, which is +1 per second up to --workers.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/objhttp/limiter.go",
+          "lines": "13-34,52-66"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/classify.go",
+          "lines": "9-17"
+        }
+      ]
+    },
+    {
+      "id": "no-adaptive-limit-is-no-cap",
+      "statement": "--no-adaptive-limit removes the limiter entirely: there is then no client-side cap on attempts in flight, and seed, probe and check requests run beside the workers' pages.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/cli/groups.go",
+          "lines": "80-88,95-97"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/objhttp/admission.go",
+          "lines": "25-34"
+        }
+      ]
+    },
+    {
+      "id": "request-rate-cap",
+      "statement": "--request-rate N (default 0, no cap) caps every attempt, retries and requeues included, with a one-token bucket taken after the limiter permit; a spacing longer than half --stall-timeout is refused.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/cli/groups.go",
+          "lines": "92-94"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/objhttp/rate.go",
+          "lines": "13-21"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/main.go",
+          "lines": "925-927"
+        }
+      ]
+    },
+    {
+      "id": "one-http-transport",
+      "statement": "The S3 listing client uses one http.Client over one clone of Go's default transport (1,024 idle connections per host, no per-host connection cap, shared TLS session cache, environment proxy honoured) and follows no redirect.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. The shared pool's own comment says one transport carries every worker on one HTTP/2 connection; whether an endpoint negotiates HTTP/2 is server behaviour (http2-connection-sharing-unmeasured).",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/client.go",
+          "lines": "121-127"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/objhttp/pool.go",
+          "lines": "13-21,29-58"
+        }
+      ]
+    },
+    {
+      "id": "sdk-retries-off",
+      "statement": "The AWS SDK service client is built from swath's own options with aws.NopRetryer; swath's objhttp.Do is the only retry loop, and SDK retry, endpoint and addressing settings from environment or shared config other than region and credentials do not reach listing requests.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/client.go",
+          "lines": "4-30,143-162"
+        }
+      ]
+    },
+    {
+      "id": "retry-nine-attempts-full-jitter",
+      "statement": "A request is attempted at most 9 times; the wait before attempt n+1 is uniform in (0, min(5 s, 100 ms x 2^(n-1))], at most 16.3 s of sleep across one exhausted call.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/objhttp/objhttp.go",
+          "lines": "232-256,312-322"
+        }
+      ]
+    },
+    {
+      "id": "no-retry-after-on-s3",
+      "statement": "The S3 client never sets a service-advised wait, so Retry-After is not honoured; throttles get the same full-jitter backoff as other transient failures.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. Absence established by searching internal/source/s3 at the tag for any assignment of Failure.Wait; upstream's S3 provider page states the same.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/objhttp/objhttp.go",
+          "lines": "126-136,320-323"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/varveio/swath/blob/v0.6.0/docs/internals/providers/s3.md"
+        }
+      ]
+    },
+    {
+      "id": "failure-classes",
+      "statement": "Retried: throttles, any status >= 500, RequestTimeout, InternalError, ServiceUnavailable, attempt timeouts, transport errors, unparseable 200 bodies and a renewable expired token. Not retried: 3xx, other 4xx, non-200 2xx, invalid pages, bodies over 16 MiB and TLS certificate failures.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/classify.go",
+          "lines": "9-38"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/objhttp/objhttp.go",
+          "lines": "111-121,147-204"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/client.go",
+          "lines": "510-524"
+        }
+      ]
+    },
+    {
+      "id": "requeue-forever",
+      "statement": "After the client exhausts its 9 attempts on a transient failure, the range engine asks the same page again after a jittered 2 s to 60 s backoff for as long as the run lives; only --stall-timeout or --max-duration ends it.",
+      "scope": "runtime",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. That the run actually ends at the stall timeout depends on no other range making progress meanwhile; no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/objhttp/objhttp.go",
+          "lines": "224-230"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/engine.go",
+          "lines": "496-510,533-554"
+        }
+      ]
+    },
+    {
+      "id": "unparseable-200-requeued-forever",
+      "statement": "A 200 whose body does not parse, including a 200 carrying an Error document, is a transient parse failure: retried 9 times, then requeued without end like any transient failure, never surfaced as the server's error code.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. Upstream's own comment on the URL-escape check says a syntax error is 'asked again without end'.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/xml.go",
+          "lines": "113-121,609-615"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/objhttp/objhttp.go",
+          "lines": "90-97,175-178"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/engine.go",
+          "lines": "496-510"
+        }
+      ]
+    },
+    {
+      "id": "bad-url-escape-fatal",
+      "statement": "A key or common prefix with a malformed % escape in a url-encoded response makes the page invalid and fails the listing without retry.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/xml.go",
+          "lines": "609-615"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/objhttp/objhttp.go",
+          "lines": "175-176"
+        }
+      ]
+    },
+    {
+      "id": "body-cap-16mib",
+      "statement": "A 2xx body is read whole into memory, capped at 16 MiB; a larger body fails the listing as non-retryable.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/objhttp/guard.go",
+          "lines": "19-23"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/objhttp/objhttp.go",
+          "lines": "181-182"
+        }
+      ]
+    },
+    {
+      "id": "request-timeout-per-attempt",
+      "statement": "--request-timeout (default 30 s; 0 also means 30 s) is the only deadline on an attempt and covers credential fetch, send, headers and the whole body read.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/config.go",
+          "lines": "14"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/client.go",
+          "lines": "98-101,384-390"
+        }
+      ]
+    },
+    {
+      "id": "no-region-discovery",
+      "statement": "swath list does not discover a bucket's region or follow redirects; a wrong region fails the run (class region_redirect, not resumable), naming the region from X-Amz-Bucket-Region when the server sends it. The default region is us-east-1.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/classify.go",
+          "lines": "26-30"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/auth.go",
+          "lines": "92-95"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/supervise.go",
+          "lines": "276-291"
+        }
+      ]
+    },
+    {
+      "id": "credentials-sdk-chain",
+      "statement": "Credentials come from the AWS SDK v2 default chain (optionally --s3-profile), looked up before the first request; --anonymous sends unsigned requests; --s3-bearer-token-command replaces SigV4 with a bearer token.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/auth.go",
+          "lines": "28-32,92-97"
+        }
+      ]
+    },
+    {
+      "id": "endpoint-and-path-style",
+      "statement": "Without --endpoint-url, AWS_ENDPOINT_URL_S3 then AWS_ENDPOINT_URL set the endpoint (unless AWS_IGNORE_CONFIGURED_ENDPOINT_URLS=true); any custom endpoint turns path-style addressing on unless --no-s3-path-style is given.",
+      "scope": "compatibility",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/cli/s3.go",
+          "lines": "259-263,284-308"
+        }
+      ]
+    },
+    {
+      "id": "unreachable-fail-fast",
+      "statement": "While nothing in the run has answered, deterministic connect failures (refused, unroutable, DNS not found) stop the run after min(30 s, half --stall-timeout) with exit 75, cause unreachable.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/unreachable.go",
+          "lines": "13-19"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/supervise.go",
+          "lines": "232-237"
+        }
+      ]
+    },
+    {
+      "id": "order-and-prefix-violations-fatal",
+      "statement": "Keys not strictly ascending within a chain, at or below the start bound, or not starting with the request prefix fail the listing as a protocol violation (exit 1, never resumable) rather than being dropped.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/parallel.go",
+          "lines": "731-735"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/s3.go",
+          "lines": "368-371,397-416"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/supervise.go",
+          "lines": "187-191"
+        }
+      ]
+    },
+    {
+      "id": "global-order-guard",
+      "statement": "Every row handed to any sink is checked to be strictly greater, by unsigned byte order, than the previous row (non-decreasing only for --all-versions); a repeat or descent fails the run instead of being emitted or dropped.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/order/order.go",
+          "lines": "672-690"
+        }
+      ]
+    },
+    {
+      "id": "rows-reconciled",
+      "statement": "Before publication the run fails unless rows emitted by the provider minus rows filtered plus rows replayed equals rows received, rows handed on and rows routed.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. A count check, not a completeness check: it cannot see a key the server never returned.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/inventory.go",
+          "lines": "1170-1192"
+        }
+      ]
+    },
+    {
+      "id": "end-check-trigger",
+      "statement": "A non-truncated page that does not reach its range's upper bound, in a chain that started after a key, is treated as a claim that no key follows its last key in the scope, and is checked before the range is declared finished.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/endcheck.go",
+          "lines": "21-39"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/parallel.go",
+          "lines": "598,631"
+        }
+      ]
+    },
+    {
+      "id": "end-check-healthy-cost",
+      "statement": "In a healthy run only ranges above the scope's last key end that way; an unwitnessed claim is confirmed by one concurrent ladder of 1 + 2d max-keys=1 requests (d = folder depth of the last key below the prefix), and a confirmed claim becomes a floor so later claims at or above it cost no request.",
+      "scope": "performance",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. Upstream's comment cites a MinIO measurement for the ladder; that is a dated upstream claim, not study evidence. The request count in a real run is unmeasured (end-check-requests-unmeasured).",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/endcheck.go",
+          "lines": "21-27,59-65,612-626,729-746"
+        }
+      ]
+    },
+    {
+      "id": "end-check-omission-fails-run",
+      "statement": "If a key or folder seen elsewhere in the run past the claimed end still exists after 3 re-asks while start-after the last key still ends below it, the run fails with an omitted-keys error (exit 1, resumable).",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/endcheck.go",
+          "lines": "47-58,296-310"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/supervise.go",
+          "lines": "192-197"
+        }
+      ]
+    },
+    {
+      "id": "end-check-young-keys",
+      "statement": "Keys whose server LastModified is later than the local run start minus 1 minute are never end-check witnesses; more than 16 pages of such keys past a claim, twice on one range, stops the run as end not confirmed.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. Server clock against local clock; skew beyond 1 minute changes which keys count.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/endcheck.go",
+          "lines": "41-45,81-89,123-126"
+        }
+      ]
+    },
+    {
+      "id": "no-end-check-from-scope-start",
+      "statement": "A chain that starts at the scope's beginning is not end-checked: the seed's one-page shortcut and the first tile until its first split trust the service's IsTruncated=false.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/endcheck.go",
+          "lines": "30-33"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/parallel.go",
+          "lines": "598,631"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/seed.go",
+          "lines": "356-368,389-391"
+        }
+      ]
+    },
+    {
+      "id": "missing-istruncated-is-final",
+      "statement": "An absent or empty IsTruncated element parses as false and the continuation token is then ignored, so such a page reads as the end of its chain.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. Whether any store omits the element is server behaviour; chains after a key are then caught by the end check, chains from the scope start are not.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/xml.go",
+          "lines": "975-981"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/s3.go",
+          "lines": "380,393-394"
+        }
+      ]
+    },
+    {
+      "id": "token-check",
+      "statement": "When a truncated page ends on an entry XML cannot carry (a control character other than tab or newline, U+FFFE, U+FFFF or invalid UTF-8), up to 4 extra start-after requests find the next entry, and the page fetched with the token must begin there, else the listing stops as a protocol violation; B2 and tree mode skip it.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/tokencheck.go",
+          "lines": "18-33,48-66"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/s3.go",
+          "lines": "372-379"
+        }
+      ]
+    },
+    {
+      "id": "empty-page-chains",
+      "statement": "Empty truncated pages are followed; a token repeated within the last 1,024 fails the page as invalid, and past 1,024 empty pages they are still followed but no longer count as progress, leaving the stall watchdog to stop the run.",
+      "scope": "runtime",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/engine.go",
+          "lines": "453-494,744-759"
+        }
+      ]
+    },
+    {
+      "id": "filters-client-side",
+      "statement": "--include, --exclude, the regex, size, modified-time and storage-class filters drop rows after listing and before the order stage, for every output form; only includes sharing a literal prefix narrow the requested prefix, and excludes never do.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. Split decisions and end-check witnesses read the unfiltered page.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/filter/filter.go",
+          "lines": "4-15,394-400"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/bind/bind.go",
+          "lines": "83-110"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/main.go",
+          "lines": "1674-1680"
+        }
+      ]
+    },
+    {
+      "id": "all-outputs-through-order-stage",
+      "statement": "TSV, JSONL and table output (file or stdout) pass through the same ordering stage as the Parquet dataset; only a dry run (swath du, diag count) bypasses it, so swath list has no unordered streaming mode.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/registry/registry.go",
+          "lines": "293-352"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/bind/bind.go",
+          "lines": "139-156"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/inventory.go",
+          "lines": "1034-1036"
+        }
+      ]
+    },
+    {
+      "id": "order-stage-no-merge",
+      "statement": "The order stage does not merge-sort: rows of each range arrive ascending, ranges are drained depth-first in key order by one drainer, and rows held past the budget are spilled to one append-only file per range and replayed front to back.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/order/order.go",
+          "lines": "4-11"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/order/spill.go",
+          "lines": "28-35"
+        }
+      ]
+    },
+    {
+      "id": "sort-buffer-default",
+      "statement": "--sort-buffer defaults to 1/16 of the least of physical RAM, the cgroup memory limit and GOMEMLIMIT, clamped to 128 KiB to 1 GiB, or 128 MiB when none is detected; free memory is not read.",
+      "scope": "performance",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. The resolved value is machine-dependent and recorded in the report.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/rowbudget.go",
+          "lines": "11-25,80-108"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/order/order.go",
+          "lines": "51"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/inventory.go",
+          "lines": "413,422-424"
+        }
+      ]
+    },
+    {
+      "id": "sort-buffer-not-rss-cap",
+      "statement": "The sort buffer bounds rows and scheduler metadata between listing and encoding, not resident memory: pages in flight (estimated by upstream at 1 MiB per worker), encoder working sets, compression and tree-mode staging are outside it.",
+      "scope": "performance",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/inventory.go",
+          "lines": "175-181,601-604"
+        }
+      ]
+    },
+    {
+      "id": "budget-overshoot-terms",
+      "statement": "Held rows may exceed the budget by one range's content per tree level on the drain path, one publish batch per worker, a drainer-expanded range's lead of up to a quarter of the budget, and spill read-ahead of up to another quarter.",
+      "scope": "performance",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. Rules stated in code and comments; actual overshoot is unmeasured.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/order/order.go",
+          "lines": "19-23,630"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/order/readahead.go",
+          "lines": "29-34"
+        }
+      ]
+    },
+    {
+      "id": "spill-keeps-listing",
+      "statement": "When the budget is full, ranges not being drained spill to disk and workers keep claiming new ranges; workers wait only when the budget is full and spill is refused.",
+      "scope": "performance",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/order/order.go",
+          "lines": "1048-1052,1099"
+        }
+      ]
+    },
+    {
+      "id": "spill-format",
+      "statement": "Spill frames carry a length, a CRC-32C and a payload of delta-coded rows compressed with zstd level 1, one frame per published batch of up to 1,024 rows, with a trailer row count checked after replay.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/order/spill.go",
+          "lines": "36-52"
+        }
+      ]
+    },
+    {
+      "id": "spill-locations",
+      "statement": "A dataset spills under its output's .swath directory; a text file spills in a hidden scratch directory beside it; stdout text spills under $TMPDIR; a spill directory on tmpfs or ramfs only triggers a warning that rows are held in memory outside the peak RSS.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/inventory.go",
+          "lines": "1351-1361,1366-1373,1409-1429"
+        }
+      ]
+    },
+    {
+      "id": "spill-cap-default",
+      "statement": "The default spill cap is (free space - reserve) / 2 for local outputs and / 1 for a bucket dataset, rising with free space and never falling; --spill-budget N fixes it; with unmeasurable free space there is no cap. The reserve is checked per frame, not held.",
+      "scope": "performance",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/inventory.go",
+          "lines": "329-345,1362-1363"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/order/spill.go",
+          "lines": "60-65,736-760"
+        }
+      ]
+    },
+    {
+      "id": "no-window-without-seed-from",
+      "statement": "Only a counted --seed-from prior engages a frontier window limiting how far listing runs ahead of output; otherwise only the budget and the spill cap bound it.",
+      "scope": "performance",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/order/window.go",
+          "lines": "14-31"
+        }
+      ]
+    },
+    {
+      "id": "killed-text-run-leaves-scratch",
+      "statement": "A killed text run leaves its scratch directory (with any spill) and the file's temporary for the user to delete; nothing removes them later.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/inventory.go",
+          "lines": "1400-1408"
+        }
+      ]
+    },
+    {
+      "id": "tree-mode-selection",
+      "statement": "--s3-listing auto uses key ranges except on Cloudflare R2 (by host or --s3-compat r2), where it walks folders; key ranges on R2 are refused outside swath diag because R2's order can miss keys without an error.",
+      "scope": "compatibility",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/listing.go",
+          "lines": "82-110"
+        }
+      ]
+    },
+    {
+      "id": "tree-folder-whole-never-split",
+      "statement": "In tree mode each folder is listed whole by continuation token, one page after another, sorted in memory and only then handed on; a folder is never split across workers.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/tree/delimited.go",
+          "lines": "272-296,318-383"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/tree.go",
+          "lines": "113-144"
+        }
+      ]
+    },
+    {
+      "id": "tree-staging-limits",
+      "statement": "Tree mode stops the run if one folder would stage more than 64 MiB (unresumable) or all folders being read more than 256 MiB (resumable); these bounds have no CLI flag.",
+      "scope": "performance",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/tree/delimited.go",
+          "lines": "52-56,176-181"
+        }
+      ]
+    },
+    {
+      "id": "tree-no-token-or-end-check",
+      "statement": "Tree mode sends no start-after, repairs text tokens but runs no token check and no end check; its coverage is complete when every folder handed out was read to a non-truncated page.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/tree.go",
+          "lines": "125-144,249-268"
+        }
+      ]
+    },
+    {
+      "id": "own-xml-scanner",
+      "statement": "ListObjectsV2 bodies are decoded by swath's own scanner, not the SDK's deserializer; it does not validate UTF-8 or element names.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/client.go",
+          "lines": "4-30"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/xml.go",
+          "lines": "22-36"
+        }
+      ]
+    },
+    {
+      "id": "url-decode-on-echo-only",
+      "statement": "Keys and common prefixes are URL-decoded (form semantics, '+' as space) only when the response's EncodingType element is exactly url; the continuation token is never decoded.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. A server that encodes without echoing the element yields still-encoded keys.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/xml.go",
+          "lines": "444-461"
+        }
+      ]
+    },
+    {
+      "id": "s3-columns",
+      "statement": "Current-object rows use schema swath/s3-objects/v1: key, size, last_modified, etag, storage_class, owner_id, owner_display_name, checksum_algorithm, checksum_type; empty strings are written as null and no STANDARD storage class is substituted.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/schema.go",
+          "lines": "14-25,34-46"
+        }
+      ]
+    },
+    {
+      "id": "missing-size-is-zero",
+      "statement": "An entry without Size becomes size 0 and one without LastModified becomes 1970-01-01T00:00:00Z: in s3-objects/v1 size and last_modified are never null.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/xml.go",
+          "lines": "474-479"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/schema.go",
+          "lines": "37-38"
+        }
+      ]
+    },
+    {
+      "id": "etag-quotes-stripped",
+      "statement": "One surrounding pair of double quotes is removed from the ETag; multipart hex-N and unquoted forms are kept verbatim.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/s3.go",
+          "lines": "439-446"
+        }
+      ]
+    },
+    {
+      "id": "mtime-microseconds-truncated",
+      "statement": "LastModified is stored as UTC microseconds; sub-microsecond digits are truncated, and TSV and JSONL print it as RFC 3339 with exactly six fraction digits and Z.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/xml.go",
+          "lines": "1040-1047"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/textout/textout.go",
+          "lines": "349-354"
+        }
+      ]
+    },
+    {
+      "id": "stdout-format-auto",
+      "statement": "Without -o, --format auto writes a table when stdout is a terminal and TSV otherwise; -o NAME.tsv or NAME.jsonl, optionally .gz or .zst, writes one file whose compression is chosen by name; any other name is a Parquet dataset directory.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/output.go",
+          "lines": "21-37,236-245"
+        }
+      ]
+    },
+    {
+      "id": "tsv-escaping-lossless",
+      "statement": "TSV has a header line, null as \\N, and escapes backslash, tab, newline and carriage return, with \\xHH for other control bytes, DEL and bytes that are not valid UTF-8, so any key round-trips.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/textout/textout.go",
+          "lines": "429-460"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/textout/sink.go",
+          "lines": "188-192"
+        }
+      ]
+    },
+    {
+      "id": "jsonl-invalid-utf8-lossy",
+      "statement": "In JSONL a key or other string that is not valid UTF-8 is written with U+FFFD replacements, so distinct invalid keys can print identically; S3 has no base64 key companion.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/textout/sink.go",
+          "lines": "248-256"
+        }
+      ]
+    },
+    {
+      "id": "parquet-key-cap-1024",
+      "statement": "A key longer than 1,024 bytes fails a Parquet dataset run; text output has no such cap.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/parquetout/writer.go",
+          "lines": "290-302"
+        }
+      ]
+    },
+    {
+      "id": "parquet-key-utf8-unchecked",
+      "statement": "Neither the scanner nor the Parquet writer checks that a key is valid UTF-8 before it is written into the STRING key column.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. Practical exposure is S3-compatible stores; AWS S3 requires UTF-8 keys.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/xml.go",
+          "lines": "22-36"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/parquetout/writer.go",
+          "lines": "290-302"
+        }
+      ]
+    },
+    {
+      "id": "part-flags-refused-for-text",
+      "statement": "--part-size, --part-interval and --part-max-rows are refused with text output.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/main.go",
+          "lines": "974-979"
+        }
+      ]
+    },
+    {
+      "id": "part-defaults",
+      "statement": "Parquet parts default to 64 MiB encoded and are also cut every 30 s of age, which makes part boundaries timing-dependent.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/parquetout/router.go",
+          "lines": "23-30"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/inventory.go",
+          "lines": "418-421"
+        }
+      ]
+    },
+    {
+      "id": "text-file-temp-rename",
+      "statement": "A text file is written to a hidden temporary beside it and renamed over the destination only when the run returned no error; a failed run removes the temporary and leaves any previous file.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/textout/textout.go",
+          "lines": "9-11,288-300"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/inventory.go",
+          "lines": "1456-1468"
+        }
+      ]
+    },
+    {
+      "id": "text-committed-before-reconcile",
+      "statement": "A text file is committed before the row reconciliation runs, so a reconciliation failure exits non-zero with a complete-looking file already in place.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. The order stage's own received-equals-handed-on check runs earlier; the later check that can still fail is provider rows against rows received.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/inventory.go",
+          "lines": "1141-1143,1170-1192"
+        }
+      ]
+    },
+    {
+      "id": "stdout-partial-on-failure",
+      "statement": "Text on stdout is flushed per batch with no trailer, so a failed or stopped run leaves the rows already written in the consumer's stream with nothing marking it incomplete.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/textout/textout.go",
+          "lines": "176-181"
+        }
+      ]
+    },
+    {
+      "id": "manifest-is-commit",
+      "statement": "A dataset exists once manifest.json is installed by atomic rename and directory sync after every part is in data/; journaled runs publish parts into data/ earlier, so an interrupted run can leave data/part-*.parquet with no manifest.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/dataset/layout.go",
+          "lines": "4-7"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/dataset/publish.go",
+          "lines": "476-482,561-566"
+        }
+      ]
+    },
+    {
+      "id": "coverage-complete-is-not-a-check",
+      "statement": "For the S3 range engine, outcome.complete and the manifest's coverage.complete are true for every run that returns without error unless diag --max-keys capped it; they record that no stop occurred, not an independent completeness verification.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/report.go",
+          "lines": "13-29"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/report.go",
+          "lines": "286-296"
+        }
+      ]
+    },
+    {
+      "id": "exit-codes",
+      "statement": "Exit codes are 0 ok, 1 fatal, 2 usage or refused, 3 incomplete, 74 disk full or spill wait, 75 stuck, unreachable or unresolved bucket commit, 124 --max-duration, 129 SIGHUP, 130 SIGINT, 143 SIGTERM.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/supervise.go",
+          "lines": "30-44"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/varveio/swath/blob/v0.6.0/docs/reference/exit-codes.md"
+        }
+      ]
+    },
+    {
+      "id": "stdout-close-exit-0",
+      "statement": "When the reader of stdout text closes the pipe, SIGPIPE is ignored, the EPIPE write error is cleared, and the run exits 0 with status stopped, complete false and stop_reason downstream_closed; a text file write failure is an ordinary failure.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/main.go",
+          "lines": "128-130,1131-1137"
+        }
+      ]
+    },
+    {
+      "id": "empty-listing-exit-0",
+      "statement": "A listing that completes with zero rows under a non-empty prefix exits 0 with only a 'no key starts with' warning.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/main.go",
+          "lines": "1213-1219"
+        }
+      ]
+    },
+    {
+      "id": "stall-watchdog",
+      "statement": "--stall-timeout (default 10 min, 0 never) stops a run whose liveness (rows fetched, emitted, encoded, parts, plus pages that advanced the key space) has not risen for that long, with exit 75 and a goroutine dump; a warning comes at half.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/flags.go",
+          "lines": "165,194-196"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/supervise.go",
+          "lines": "940-955"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/progress.go",
+          "lines": "279-289"
+        }
+      ]
+    },
+    {
+      "id": "max-duration-and-spill-wait",
+      "statement": "--max-duration defaults to 0 (none) and exits 124 when reached; --spill-wait-timeout defaults to 0 (wait on a refused spill indefinitely, warning after 2 minutes) and exits 74 when set and reached.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/flags.go",
+          "lines": "191-199"
+        }
+      ]
+    },
+    {
+      "id": "signal-handling",
+      "statement": "The first SIGINT, SIGTERM or SIGHUP stops the run gracefully; a second signal has no effect; a run not finished 15 s after the stop is force-exited with a further 5 s backstop; SIGHUP is left ignored under nohup.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/main.go",
+          "lines": "70-72,121-127,137-152,175-189"
+        }
+      ]
+    },
+    {
+      "id": "signal-exit-by-death",
+      "statement": "On Unix a signal-stopped run ends by re-raising the signal after cleanup, so a waiting parent sees death by signal, not exit status 130, 143 or 129, unless the 1 s fallback fires.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/kill_unix.go",
+          "lines": "17-30"
+        }
+      ]
+    },
+    {
+      "id": "quiet-hides-warnings",
+      "statement": "-q hides warnings (including the stuck, spill-in-memory and empty-prefix warnings), automatic progress and closing lines; -qq also hides the error line; exit code and reports stand.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/events.go",
+          "lines": "101-113"
+        }
+      ]
+    },
+    {
+      "id": "s3-dataset-journaled",
+      "statement": "An S3 run writing a local dataset directory is journaled by default and resumable with swath resume; text output (file or stdout) keeps no journal and its resume is refused.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/open.go",
+          "lines": "194-204"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/journal.go",
+          "lines": "144-160"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/main.go",
+          "lines": "1033-1035"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/textout/textout.go",
+          "lines": "9-11"
+        }
+      ]
+    },
+    {
+      "id": "journal-commit-before-publish",
+      "statement": "Each part's journal record is appended and fsynced before the part is renamed into data/.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/journal.go",
+          "lines": "968-972,1018-1024"
+        }
+      ]
+    },
+    {
+      "id": "resume-after-last-part",
+      "statement": "A resume keeps the journaled parts, re-reads each in full to match its recorded size and SHA-256, and has the provider restart after the last recorded part's maximum key; rows at or below it are never re-listed.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/inventory.go",
+          "lines": "946-952"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/journal.go",
+          "lines": "823-838,867-872"
+        }
+      ]
+    },
+    {
+      "id": "resume-not-point-in-time",
+      "statement": "Nothing in the resume path re-checks retained rows or replayed durable-spill certificates against the bucket, so a resumed dataset is assembled from listings made at different times.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. An absence claim from reading the resume path; durable-spill replay internals were read in part only.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/inventory.go",
+          "lines": "946-962"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/order/durable.go",
+          "lines": "26-32"
+        }
+      ]
+    },
+    {
+      "id": "resume-version-not-in-identity",
+      "statement": "The swath release version is not part of the resume identity; workers, encoders, memory, spill, seeding, probing and credentials may change across a resume.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/journal/identity.go",
+          "lines": "108-126"
+        }
+      ]
+    },
+    {
+      "id": "report-written-on-failure",
+      "statement": "--report FILE is written on success and on failure; --report - is refused when rows go to stdout.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/command/main.go",
+          "lines": "1325-1332"
+        }
+      ]
+    },
+    {
+      "id": "report-requests-totals",
+      "statement": "The report's stable request account is totals only: http_attempts (pages, probes, retries, requeues), retries, throttles, timeouts; per-kind counts live in provider diagnostics that may change without a version bump.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/report.go",
+          "lines": "142-158"
+        }
+      ]
+    },
+    {
+      "id": "report-peak-rss",
+      "statement": "peak_rss_bytes on Linux is /proc/self/status VmHWM (fallback ru_maxrss) of the swath process alone, with CPU from getrusage(RUSAGE_SELF).",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/rusage_linux.go",
+          "lines": "20-26"
+        }
+      ]
+    },
+    {
+      "id": "listed-counts-data-rows-only",
+      "statement": "Rows come only from data pages (range pages, the sequential chain, the seed's one-page shortcut); seed folder listings, probes, end-check and token-check pages produce no rows and are not counted in rows_fetched.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/engine.go",
+          "lines": "717-739"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/parallel.go",
+          "lines": "793"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/keyrange/seed.go",
+          "lines": "401-430"
+        }
+      ]
+    },
+    {
+      "id": "doc-key-utf8-not-enforced",
+      "statement": "Upstream's schema page lists the S3 key as UTF-8, but the code does not enforce it on the S3 listing path.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Doc-versus-code disagreement; the code is the finding.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/source/s3/client/xml.go",
+          "lines": "22-36"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/parquetout/writer.go",
+          "lines": "290-302"
+        },
+        {
+          "kind": "documentation",
+          "url": "https://github.com/varveio/swath/blob/v0.6.0/docs/format/schemas.md"
+        }
+      ]
+    },
+    {
+      "id": "comment-md5-vs-sha256",
+      "statement": "A progress-snapshot comment says resume verifies retained parts by size and MD5; the code hashes SHA-256.",
+      "scope": "structure",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Comment-versus-code disagreement; the code is the finding.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/progress.go",
+          "lines": "157-159"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/inventory/journal.go",
+          "lines": "867-868"
+        }
+      ]
+    },
+    {
+      "id": "request-count-unmeasured",
+      "statement": "The ratio of HTTP attempts to keys/1000 for a default swath list run (overfetch, discarded seed page, seed, probes, end checks) on a given bucket.",
+      "scope": "performance",
+      "status": "unverified",
+      "disposition": "retained",
+      "qualification": "Not settleable from source: depends on bucket shape and split decisions.",
+      "evidence": [
+        {
+          "kind": "none",
+          "reason": "Nobody ran it; the mechanism adds non-data requests (no-end-bound-overfetch, seed-budgets, structure-probes, end-check-healthy-cost) whose count is run-dependent."
+        }
+      ]
+    },
+    {
+      "id": "end-check-requests-unmeasured",
+      "statement": "How many end-check requests a healthy default run spends.",
+      "scope": "performance",
+      "status": "unverified",
+      "disposition": "retained",
+      "qualification": "Source says one ladder of 1 + 2d requests in the common case; races between ranges ending above the last key can add ladders.",
+      "evidence": [
+        {
+          "kind": "none",
+          "reason": "Nobody ran it; the count depends on which ranges end above the scope's last key and in what order."
+        }
+      ]
+    },
+    {
+      "id": "peak-memory-unmeasured",
+      "statement": "Peak resident memory of a default run relative to the resolved --sort-buffer.",
+      "scope": "performance",
+      "status": "unverified",
+      "disposition": "retained",
+      "qualification": "Scale-dependent; the budget is not an RSS cap (sort-buffer-not-rss-cap).",
+      "evidence": [
+        {
+          "kind": "none",
+          "reason": "Nobody ran it; source gives allowances and overshoot rules, not a peak."
+        }
+      ]
+    },
+    {
+      "id": "throughput-unmeasured",
+      "statement": "Listing throughput at default settings against AWS S3 or the study's replay instrument.",
+      "scope": "performance",
+      "status": "unverified",
+      "disposition": "retained",
+      "qualification": "No benchmark claim may be made from source.",
+      "evidence": [
+        {
+          "kind": "none",
+          "reason": "Nobody ran it in this derivation."
+        }
+      ]
+    },
+    {
+      "id": "http2-connection-sharing-unmeasured",
+      "statement": "Whether an HTTPS S3-compatible endpoint that negotiates HTTP/2 carries all of a run's requests on few connections because the client uses one transport.",
+      "scope": "performance",
+      "status": "unverified",
+      "disposition": "retained",
+      "qualification": "Inferred from one-http-transport and Go's HTTP/2 transport behaviour as upstream's comment describes it.",
+      "evidence": [
+        {
+          "kind": "none",
+          "reason": "Inferred, not observed: the protocol an endpoint negotiates is server behaviour, and no run recorded connection counts."
+        }
+      ]
+    },
+    {
+      "id": "non-byte-order-store-silent-miss",
+      "statement": "On a store that does not list in byte order and is not detected as R2, a range can stop at the first key past its upper bound and silently skip keys the store returns later that sort at or below it.",
+      "scope": "correctness",
+      "status": "unverified",
+      "disposition": "retained",
+      "qualification": "Inferred from the trim rule (parallel.go 736-742) and upstream's own R2 refusal text; detection is by host name or --s3-compat only.",
+      "evidence": [
+        {
+          "kind": "none",
+          "reason": "Inferred, not observed: depends on a store's ordering, and nobody ran swath against such a store."
+        }
+      ]
+    },
+    {
+      "id": "arena-pinning-undercount",
+      "statement": "The sort buffer undercounts memory when retained rows keep their page's parse arena alive.",
+      "scope": "performance",
+      "status": "unverified",
+      "disposition": "retained",
+      "qualification": "Rows' strings are views of a per-page arena (xml.go 22-36); the budget counts each row's own bytes. Filters detach rows when few survive.",
+      "evidence": [
+        {
+          "kind": "none",
+          "reason": "Inferred from source structure; no heap profile was taken."
+        }
+      ]
+    },
+    {
+      "id": "tree-folder-object-capacity",
+      "statement": "The 64 MiB per-folder tree-mode staging limit is reached at roughly 190,000 objects with short keys.",
+      "scope": "compatibility",
+      "status": "unverified",
+      "disposition": "retained",
+      "qualification": "Upstream's endpoint page gives this figure; the per-entry staging cost was not independently computed to the object.",
+      "evidence": [
+        {
+          "kind": "none",
+          "reason": "Inferred arithmetic plus an upstream statement; no run listed such a folder."
+        }
+      ]
+    },
+    {
+      "id": "help-text-is-release-artifact",
+      "statement": "The flag defaults read from source match the help text of the released v0.6.0 binaries.",
+      "scope": "structure",
+      "status": "unverified",
+      "disposition": "retained",
+      "qualification": "Help was captured from a local build of the tag with release-like flags, not from a published archive or image.",
+      "evidence": [
+        {
+          "kind": "none",
+          "reason": "The released artifact was not run in this derivation; the executable half of the capsule owns that check."
+        }
+      ]
+    }
+  ]
+}
