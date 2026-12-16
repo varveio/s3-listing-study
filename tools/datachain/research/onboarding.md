@@ -44,9 +44,12 @@ decision.
 - No `AWS_RETRY_MODE` or `AWS_MAX_ATTEMPTS`, so DataChain's own retry defaults
   apply.
 
-**Tuning surface.** There is no concurrency or page-size knob: width follows the
-CPU count (16 ranges on one CPU, 64 with `min(8, CPUs)` child processes). Propose
-no `concurrency` axis, record the visible CPU count as a run fact, and expose one
+**Tuning surface.** There is no range-count or page-size knob: the range slots
+follow the CPU count (16 on one CPU, 64 with `min(8, CPUs)` child processes). The
+S3 connection pool (`config_kwargs` `max_pool_connections`, default 64) is
+settable but can only narrow that width
+([report](report.md#parallel-key-range-listing)). Propose no `concurrency` axis,
+leave the pool at its default, record the visible CPU count as a run fact, and expose one
 `CONFIG_KEYS` entry, `range_listing` (default on), rendered as
 `DATACHAIN_RANGE_LISTING=0` for a single-chain control arm.
 
@@ -109,7 +112,7 @@ digests.
 3. **Replay compatibility.** On the replay endpoint, confirm the server answers
    every request shape DataChain sends: ordinary pages, the folder-cut
    `delimiter=/` request after the first page, `max-keys=1` warm-ups and seam
-   probes, `start-after` with `prefix`, and path-style addressing. These shapes are
+   probes, `start-after` with `prefix` (including a whole key used as the prefix), and path-style addressing. These shapes are
    priced differently by the replay model ([instrument](../../../docs/instrument.md));
    record the mix. Refuse the mode on replay if any shape fails rather than letting
    it fall back.
