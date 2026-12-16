@@ -54,13 +54,14 @@
 # resident memory stays bounded is unverified (claim memory-unverified); the
 # memory figure is recorded either way.
 #
-# Single continuation chains (rule 3): both range_listing "off" rows, claim
-# range-listing-off-single-chain: with the switch off the engine never splits,
-# makes no folder-cut request, starts no child process and probes no boundary.
-# The local replay observation of the 25,000-key fixtures counted only
-# worker-page requests, one per 1,000 keys
-# (tools/datachain/receipts/observations-0.63.4/replay/observation.md). On
-# FourCast each must show 4,082 worker-page requests and nothing else.
+# Single continuation chains (rule 3): none declared. The two range_listing
+# "off" rows are a first-rung diagnostic of the knob: they are not projected
+# and are not carried to later rungs, and only the range_listing "on" rows are
+# candidates to advance. Mechanism note (claim range-listing-off-single-chain):
+# with the switch off the engine never splits, makes no folder-cut request,
+# starts no child process and probes no boundary; the local replay observation
+# of the 25,000-key fixtures counted only worker-page requests, one per 1,000
+# keys (tools/datachain/receipts/observations-0.63.4/replay/observation.md).
 #
 # Selection category: the two range_listing "on" rows are automatic range
 # splitting. The engine lists key ranges (lo, hi] with StartAfter under the one

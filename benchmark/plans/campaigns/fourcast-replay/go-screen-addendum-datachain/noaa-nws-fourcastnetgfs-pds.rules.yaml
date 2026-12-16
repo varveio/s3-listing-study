@@ -2,16 +2,9 @@
 # transcribing its header: the rung's fixture and staged count.
 rules_version: 1
 plan: noaa-nws-fourcastnetgfs-pds.yaml
-plan_sha256: 0577d7a15ee217f2d91328ce1438451a80f60792f0b81276dcdcc1f41ebb1965
+plan_sha256: 50ac46fd29ee84d1b72f5d1641bc2c4bbf271d2a065b2000b88e4be2163382c6
 
 # Rule 1: the manifest's row total (re-read from the manifest). DataChain drops
 # keys ending or starting in "/" (claim drops-slash-keys); the fixture holds
-# neither, so no mode's count differs: no exclusion.
+# neither, so no mode's count differs: no exclusion. Rules 2 and 3: none declared.
 staged_count: {rows: 4081170, source: manifest, exclusions: []}
-
-# Rule 2: none declared.
-#
-# Rule 3: the header declares the two range_listing "off" rows single chains
-# (claim range-listing-off-single-chain). A serial entry here names a tool and
-# a mode, and both modes also run with range_listing "on", which splits; no
-# entry is written until a declaration can name the configuration.

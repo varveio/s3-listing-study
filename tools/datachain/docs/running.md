@@ -287,15 +287,17 @@ same fixture, server, deadlines, timeout, Spot and single attempt as
 | --- | --- | --- | --- |
 | `list-storage-tsv` | on (default) | n4-highcpu-8: subject 2 vCPU / 8 GiB, replay 4 vCPU / 4 GiB | automatic range splitting |
 | `read-storage-snapshot` | on (default) | n4-highcpu-8 | automatic range splitting |
-| `list-storage-tsv` | off | n4-highcpu-4: subject 2 vCPU / 2 GiB, replay 1 vCPU / 4 GiB | serial chain (rule 3) |
-| `read-storage-snapshot` | off | n4-highcpu-4 | serial chain (rule 3) |
+| `list-storage-tsv` | off | n4-highcpu-4: subject 2 vCPU / 2 GiB, replay 1 vCPU / 4 GiB | diagnostic of the knob |
+| `read-storage-snapshot` | off | n4-highcpu-4 | diagnostic of the knob |
 
 The range-on cells are automatic range splitting rather than prefix
 discovery: the engine lists key ranges with `StartAfter` under one prefix and
 uses folder names only as range bounds (claim `folder-cut`). The range-off
-cells are single continuation chains (claim `range-listing-off-single-chain`),
-expected to show 4,082 worker pages and nothing else. No mode is declared
-accumulating. Neither mode is a five-field product.
+cells are a first-rung diagnostic of the knob: they are not projected and are
+not carried to later rungs, and only the range-on cells are candidates to
+advance. With the switch off the engine lists in one sequential pass (claim
+`range-listing-off-single-chain`). No mode is declared accumulating or a
+single continuation chain. Neither mode is a five-field product.
 
 **Allocation disclosure.** DataChain's child-process ceiling follows the CPUs
 it may use, `min(8, usable CPUs)`, so on both cohorts' 2-vCPU subject it is at
