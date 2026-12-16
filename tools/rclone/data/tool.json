@@ -22,7 +22,7 @@
   "study": {
     "groundwork_status": "complete",
     "smoke_execution_status": "ran",
-    "verification_status": "passed",
+    "verification_status": "not-attempted",
     "auth_status": "anonymous",
     "benchmark_eligibility": "planned"
   },

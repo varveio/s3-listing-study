@@ -31,9 +31,9 @@
       "id": "two-distinct-request-patterns",
       "statement": "rclone's S3 backend has two distinct listing request patterns: a flat undelimited ListR and a per-directory hierarchical walk with Delimiter=/.",
       "scope": "mechanism",
-      "status": "confirmed",
+      "status": "supported",
       "disposition": "retained",
-      "qualification": "Both patterns were run and traced on the wire at smoke scale. Receipted on v1.74.4 during groundwork. At v1.76.1 the request-issuing code is unchanged (research/v1.76.1/report.md), and a paired observation, not a receipt, traced the same two shapes on normals-hourly/.",
+      "qualification": "Both patterns were run and traced on the wire at smoke scale on v1.74.4 (groundwork receipts). Confirmed for v1.74.4 by those receipts; for v1.76.1, the current subject, it is supported: rclone's own request construction and pagination are unchanged (research/v1.76.1/report.md), and a paired observation, not a receipt, shows the same request lines. Behaviour of the moved AWS SDK and Go toolchain underneath was not read.",
       "legacy_origins": ["M2", "T1"],
       "evidence": [
         {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"backend/s3/s3.go","lines":"2472-2476"},
@@ -60,17 +60,17 @@
     },
     {
       "id": "forced-walk-under-disable-listr-traced",
-      "statement": "Forcing the walk with --disable ListR produces per-directory delimited listing chains. It was run as recursive-walk (PASS 9841/9841); a separate --dump headers probe (walk-debug) traced 13 ListObjectsV2 page requests, every one carrying delimiter=%2F, across four directory chains (the parent directory 1 page, access/ 10 continuation pages, archive/ 1, doc/ 1). The PASS run and the header trace are different executions.",
+      "statement": "On v1.74.4, forcing the walk with --disable ListR produced per-directory delimited listing chains. It was run as recursive-walk (PASS 9841/9841); a separate --dump headers probe (walk-debug) traced 13 ListObjectsV2 page requests, every one carrying delimiter=%2F, across four directory chains (the parent directory 1 page, access/ 10 continuation pages, archive/ 1, doc/ 1). The PASS run and the header trace are different executions.",
       "scope": "mechanism",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "--disable ListR nils the ListR feature so walk.ListR falls back to the per-directory Walk. The counts above are from v1.74.4 groundwork receipts. At v1.76.1 a paired observation, not a receipt, traced 17 delimiter=%2F pages on normals-hourly/, matching v1.74.4 on the same prefix.",
+      "qualification": "--disable ListR nils the ListR feature so walk.ListR falls back to the per-directory Walk. Scoped to the v1.74.4 groundwork receipts. For v1.76.1 the selection code is unchanged and a paired observation, not a receipt, traced 17 delimiter=%2F pages on normals-hourly/, as the v1.74.4 control did (research/v1.76.1/report.md).",
       "legacy_origins": ["M2", "ADD-5"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/walk/walk.go","lines":"152-160"},
+        {"kind":"source","subject":"upstream","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"fs/walk/walk.go","lines":"152-160"},
         {"kind":"run","receipt":"../receipts/smoke/recursive-walk"},
         {"kind":"run","receipt":"../receipts/smoke/_capability/walk-debug"},
-        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/stderr.walk-debug.txt"}
+        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/stderr.walk-debug.v1.74.4-control.txt"}
       ]
     },
     {
@@ -91,9 +91,9 @@
       "id": "flat-listr-is-serial-undelimited-chain",
       "statement": "The flat ListR path issues a single undelimited ListObjectsV2 continuation chain, paged serially (list-type=2, max-keys=1000, chained by continuation-token).",
       "scope": "mechanism",
-      "status": "confirmed",
+      "status": "supported",
       "disposition": "retained",
-      "qualification": "Traced on the wire and run as recursive-fastlist and lsf. Receipted on v1.74.4 during groundwork. At v1.76.1 a paired observation, not a receipt, traced three undelimited list-type=2 pages chained by continuation-token on normals-hourly/.",
+      "qualification": "Traced on the wire and run as recursive-fastlist and lsf on v1.74.4 (groundwork receipts). Confirmed for v1.74.4 by those receipts; for v1.76.1, the current subject, it is supported: rclone's own request construction and pagination are unchanged (research/v1.76.1/report.md), and a paired observation, not a receipt, shows the same request lines. Behaviour of the moved AWS SDK and Go toolchain underneath was not read.",
       "legacy_origins": ["M3", "T2"],
       "evidence": [
         {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"backend/s3/s3.go","lines":"2472-2476"},
@@ -143,27 +143,30 @@
       "id": "no-intra-prefix-keyspace-sharding",
       "statement": "Neither request pattern shards the keyspace within a prefix; the only parallelism is the hierarchical walk fanning distinct directories across --checkers.",
       "scope": "mechanism",
-      "status": "confirmed",
+      "status": "supported",
       "disposition": "retained",
-      "qualification": "Traced: the flat ListR is a single serial chain, and the walk's access/ directory paged serially in 10 continuation-token requests with no intra-directory sharding. Receipted on v1.74.4 during groundwork.",
+      "qualification": "Traced on v1.74.4 (groundwork receipts): the flat ListR is a single serial chain, and the walk's access/ directory paged serially in 10 continuation-token requests with no intra-directory sharding. Confirmed for v1.74.4 by those receipts; for v1.76.1, the current subject, it is supported: rclone's own request construction and pagination are unchanged (research/v1.76.1/report.md), and a paired observation, not a receipt, shows the same request lines. Behaviour of the moved AWS SDK and Go toolchain underneath was not read.",
       "legacy_origins": ["M5", "W1"],
       "evidence": [
         {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/walk/walk.go","lines":"381,394"},
         {"kind":"run","receipt":"../receipts/smoke/_capability/debug"},
-        {"kind":"run","receipt":"../receipts/smoke/_capability/walk-debug"}
+        {"kind":"run","receipt":"../receipts/smoke/_capability/walk-debug"},
+        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/stderr.debug.txt"},
+        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/stderr.walk-debug.txt"}
       ]
     },
     {
       "id": "pagination-is-serial-within-prefix",
       "statement": "Within any one prefix, the default ListObjectsV2 pagination is a serial cursor-chained loop: page N+1 requires page N's continuation token.",
       "scope": "mechanism",
-      "status": "confirmed",
+      "status": "supported",
       "disposition": "retained",
-      "qualification": "Traced on the wire as a chained continuation-token sequence; the page loop stops when IsTruncated is false. Receipted on v1.74.4 during groundwork. The page loop is unchanged at v1.76.1 apart from one error-type idiom in the XML-error retry (research/v1.76.1/report.md).",
+      "qualification": "Traced on the wire as a chained continuation-token sequence on v1.74.4 (groundwork receipts); the page loop stops when IsTruncated is false and is unchanged at v1.76.1 apart from one error-type idiom in the XML-error retry. Confirmed for v1.74.4 by those receipts; for v1.76.1, the current subject, it is supported: rclone's own request construction and pagination are unchanged (research/v1.76.1/report.md), and a paired observation, not a receipt, shows the same request lines. Behaviour of the moved AWS SDK and Go toolchain underneath was not read.",
       "legacy_origins": ["M5"],
       "evidence": [
         {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"backend/s3/s3.go","lines":"2516-2636"},
-        {"kind":"run","receipt":"../receipts/smoke/_capability/debug"}
+        {"kind":"run","receipt":"../receipts/smoke/_capability/debug"},
+        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/stderr.debug.txt"}
       ]
     },
     {
@@ -244,16 +247,15 @@
     },
     {
       "id": "list-chunk-default-1000-observed",
-      "statement": "The default --s3-list-chunk page size (max-keys=1000) was observed on the wire for ListObjectsV2.",
+      "statement": "On v1.74.4 the default --s3-list-chunk page size (max-keys=1000) was observed on the wire for ListObjectsV2.",
       "scope": "mechanism",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "Only the default value was exercised. Receipted on v1.74.4 during groundwork. The v1.76.1 observation dumps show max-keys=1000 too.",
+      "qualification": "Only the default value was exercised. Scoped to the v1.74.4 groundwork receipt; the option's default is unchanged at v1.76.1, whose observation dumps, not receipts, also show max-keys=1000.",
       "legacy_origins": ["T4"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"backend/s3/s3.go","lines":"425-433"},
-        {"kind":"run","receipt":"../receipts/smoke/_capability/debug"},
-        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/stderr.debug.txt"}
+        {"kind":"source","subject":"upstream","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"backend/s3/s3.go","lines":"426-434"},
+        {"kind":"run","receipt":"../receipts/smoke/_capability/debug"}
       ]
     },
     {
@@ -282,11 +284,11 @@
     },
     {
       "id": "output-formats-lsf-lsjson-run",
-      "statement": "The lsf and lsjson structured output formats were exercised at smoke.",
+      "statement": "The lsf and lsjson structured output formats were exercised at v1.74.4 smoke.",
       "scope": "output",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "lsjson (JSON array) and lsf (delimited) were both run and verified. Receipted on v1.74.4 during groundwork.",
+      "qualification": "lsjson (JSON array) and lsf (delimited) were both run and verified.",
       "legacy_origins": ["T6", "STR-3"],
       "evidence": [
         {"kind":"run","receipt":"../receipts/smoke/lsf"},
@@ -319,7 +321,7 @@
     },
     {
       "id": "fastlist-smoke-peak-rss",
-      "statement": "The full-bucket fast-list smoke run sampled a 69.6 MB peak RSS for the container's main process while listing 148,917 keys.",
+      "statement": "The full-bucket v1.74.4 fast-list smoke run sampled a 69.6 MB peak RSS for the container's main process while listing 148,917 keys.",
       "scope": "performance",
       "status": "confirmed",
       "disposition": "retained",
@@ -335,11 +337,11 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "This distinguishes both versions' listing memory behavior from the v1.67-era sync path the OOM reports concern. From v1.76.0 an external-sort error that arrives after the output channel closes is returned rather than lost.",
+      "qualification": "This distinguishes both versions' listing memory behavior from the v1.67-era sync path the OOM reports concern. From v1.76.0 an external-sort error that arrives after the output channel closes is returned rather than lost. The extsort dependency itself moved from v1.4.2 to v1.5.0 (sort-pipeline correctness fixes, chunks grown rather than preallocated, a new record codec); that code was not read. The sorter is reached through list.DirSortedFn, which march (sync, copy, check) calls; the lsjson and lsf paths the study runs do not use it.",
       "legacy_origins": ["W2"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/config.go","lines":"302"},
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/list/sorter.go","lines":"26"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/config.go","lines":"302-304"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/list/sorter.go","lines":"13,139-160,187-205"},
         {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/list/sorter.go","lines":"308-312"}
       ]
     },
@@ -441,11 +443,11 @@
     },
     {
       "id": "head-per-object-suppressed-at-smoke",
-      "statement": "Nine lsjson invocations passed --use-server-modtime --no-mimetype to suppress the per-object HEAD — the seven verifier-checked lsjson modes plus the two capability probes — and the seven verifier-checked runs each recorded fields=0.",
+      "statement": "During v1.74.4 smoke, nine lsjson invocations passed --use-server-modtime --no-mimetype to suppress the per-object HEAD — the seven verifier-checked lsjson modes plus the two capability probes — and the seven verifier-checked runs each recorded fields=0.",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "The suppressed correct path is receipt-backed on v1.74.4; the study never ran rclone the wrong way, and the adapter still passes both flags at v1.76.1. The two capability probes carry the flags but are verifier-exempt, so fields=0 is recorded on the seven verified runs only.",
+      "qualification": "The suppressed correct path is receipt-backed on v1.74.4; the study never ran rclone the wrong way. The adapter still passes both flags at v1.76.1, which no receipt covers. The two capability probes carry the flags but are verifier-exempt, so fields=0 is recorded on the seven verified runs only.",
       "legacy_origins": ["ADD-1"],
       "evidence": [
         {"kind":"run","receipt":"../receipts/smoke/recursive-fastlist"},
@@ -474,14 +476,14 @@
     },
     {
       "id": "anonymous-is-absence-of-credentials",
-      "statement": "rclone has no --no-sign-request flag; it installs aws.AnonymousCredentials when no keys are set and env_auth is false, and every smoke run executed under the wrapper's credential-starved environment (auth=anonymous).",
+      "statement": "At v1.74.4 rclone had no --no-sign-request flag; it installed aws.AnonymousCredentials when no keys were set and env_auth was false, and every v1.74.4 smoke run executed under the wrapper's credential-starved environment (auth=anonymous).",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "Receipted on v1.74.4 during groundwork. Anonymity is the absence of credentials; the wrapper empties every AWS_* value and points credential/config files at a nonexistent path. Wire-level confirmation that no request carried an Authorization header is the separate claim anonymous-no-authorization-on-wire, established only by the two header-inspecting probes.",
+      "qualification": "Scoped to the v1.74.4 groundwork receipts; the same fallback is at backend/s3/s3.go:1513-1516 in v1.76.1, which no receipt covers. Anonymity is the absence of credentials; the wrapper empties every AWS_* value and points credential/config files at a nonexistent path. Wire-level confirmation that no request carried an Authorization header is the separate claim anonymous-no-authorization-on-wire, established only by the two header-inspecting probes.",
       "legacy_origins": ["ADD-2"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"backend/s3/s3.go","lines":"1513-1516"},
+        {"kind":"source","subject":"upstream","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"backend/s3/s3.go","lines":"1508-1511"},
         {"kind":"run","receipt":"../receipts/smoke/recursive-fastlist"},
         {"kind":"run","receipt":"../receipts/smoke/recursive-fastlist-monthly1991"},
         {"kind":"run","receipt":"../receipts/smoke/recursive-fastlist-access"},
@@ -496,44 +498,41 @@
     },
     {
       "id": "anonymous-no-authorization-on-wire",
-      "statement": "The two capability probes that inspect request headers (_capability/debug, _capability/walk-debug) confirmed no Authorization header on any request.",
+      "statement": "The two v1.74.4 capability probes that inspect request headers (_capability/debug, _capability/walk-debug) confirmed no Authorization header on any request.",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "Only the two --dump headers probes inspect the wire; the ordinary mode receipts record credential starvation but not request headers. Receipted on v1.74.4; the v1.76.1 observation dumps also carry no Authorization header.",
+      "qualification": "Only the two --dump headers probes inspect the wire; the ordinary mode receipts record credential starvation but not request headers. The v1.76.1 observation dumps, not receipts, also carry no Authorization header.",
       "legacy_origins": ["ADD-2"],
       "evidence": [
         {"kind":"run","receipt":"../receipts/smoke/_capability/debug"},
-        {"kind":"run","receipt":"../receipts/smoke/_capability/walk-debug"},
-        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/stderr.debug.txt"},
-        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/stderr.walk-debug.txt"}
+        {"kind":"run","receipt":"../receipts/smoke/_capability/walk-debug"}
       ]
     },
     {
       "id": "storage-class-from-list-response",
-      "statement": "storage_class (lsjson's .Tier) comes straight from the ListObjectsV2 response with no per-object HEAD, and was verified equal to the manifest StorageClass on all 148,917 keys.",
+      "statement": "On v1.74.4, storage_class (lsjson's .Tier) came straight from the ListObjectsV2 response with no per-object HEAD, and was verified equal to the manifest StorageClass on all 148,917 keys.",
       "scope": "output",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "Confirmed on the full-bucket fast-list receipt with fields=0. Receipted on v1.74.4 during groundwork.",
+      "qualification": "Confirmed on the full-bucket fast-list receipt with fields=0. The Tier path in fs/operations/lsjson.go is unchanged at v1.76.1, which no receipt covers.",
       "legacy_origins": ["ADD-3"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/operations/lsjson.go"},
+        {"kind":"source","subject":"upstream","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"fs/operations/lsjson.go"},
         {"kind":"run","receipt":"../receipts/smoke/recursive-fastlist"}
       ]
     },
     {
       "id": "legacy-v1-list-api-distinct",
-      "statement": "The legacy --s3-list-version 1 (ListObjects v1, Marker paging) is a distinct list API from the default ListObjectsV2; it was smoked PASS on 2,549 keys.",
+      "statement": "On v1.74.4 the legacy --s3-list-version 1 (ListObjects v1, Marker paging) was a distinct list API from the default ListObjectsV2, and it was smoked PASS on 2,549 keys.",
       "scope": "mechanism",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "The inherited tool page omitted this API; it is an additive finding. Receipted on v1.74.4 during groundwork. At v1.76.1 the listv1 adapter mode exited 0 with the same 2,549 keys in a paired observation, not a receipt.",
+      "qualification": "The inherited tool page omitted this API; it is an additive finding. Scoped to the v1.74.4 groundwork receipt. At v1.76.1 the v1 lister is unchanged and the listv1 adapter mode exited 0 with the same 2,549 keys in a paired observation, not a receipt (research/v1.76.1/report.md).",
       "legacy_origins": ["ADD-4"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"backend/s3/s3.go","lines":"2160-2175"},
-        {"kind":"run","receipt":"../receipts/smoke/listv1"},
-        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/observation.md"}
+        {"kind":"source","subject":"upstream","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"backend/s3/s3.go","lines":"2147-2162"},
+        {"kind":"run","receipt":"../receipts/smoke/listv1"}
       ]
     },
     {
@@ -562,7 +561,7 @@
     },
     {
       "id": "smoke-listing-correct-all-modes",
-      "statement": "At smoke scale every verifier-checked mode PASSed (0 duplicates, 0 missing, 0 extra, 0 field mismatches) and the full bucket re-listed byte-exact against the manifest of 148,917 keys.",
+      "statement": "At v1.74.4 smoke scale every verifier-checked mode PASSed (0 duplicates, 0 missing, 0 extra, 0 field mismatches) and the full bucket re-listed byte-exact against the manifest of 148,917 keys.",
       "scope": "correctness",
       "status": "confirmed",
       "disposition": "retained",
@@ -576,20 +575,20 @@
         {"kind":"run","receipt":"../receipts/smoke/recursive-hierarchical"},
         {"kind":"run","receipt":"../receipts/smoke/delimiter-shallow"},
         {"kind":"run","receipt":"../receipts/smoke/listv1"},
-        {"kind":"run","receipt":"../receipts/smoke/lsf"},
-        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/observation.md"}
+        {"kind":"run","receipt":"../receipts/smoke/lsf"}
       ]
     },
     {
       "id": "install-is-trivial",
-      "statement": "rclone is trivial to install: upstream publishes ready-to-run multi-arch container images and prebuilt static binaries, and this study ran the pinned image with no local build.",
+      "statement": "rclone is trivial to install: upstream publishes ready-to-run multi-arch container images and prebuilt static binaries. The v1.74.4 groundwork ran upstream's pinned image with no local build; the v1.76.1 pin is a locally built image that only unpacks the digest-checked release archive's static binary onto the study's base image.",
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
       "qualification": "An ease-of-install judgment inherited from the tool page; the memory and exit-code questions still require a constrained-memory harness, conserved by claims constrained-memory-fastlist-run, fast-list-memory-at-scale, and oom-exit-zero-report.",
       "legacy_origins": ["META-1"],
       "evidence": [
-        {"kind":"documentation","url":"https://rclone.org/downloads/"}
+        {"kind":"documentation","url":"https://rclone.org/downloads/"},
+        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/build/observation.md"}
       ]
     },
     {
