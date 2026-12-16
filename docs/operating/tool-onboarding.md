@@ -39,6 +39,14 @@ map, no legacy origins.
    Independent review (a different-model reviewer plus the standard one) and
    the owner-reviewed `tools/` PR apply exactly as for every `tools/` change
    ([`AGENTS.md`](../../AGENTS.md) § Working conventions).
+5. **Register it with the plans, without editing them.** Every plan must run or
+   exclude every registered tool, and a plan with data stays as it ran. The
+   registering change adds one entry to
+   [`benchmark/plans/late-registrations.yaml`](../../benchmark/plans/late-registrations.yaml)
+   listing the plans that predate the tool, and one addendum plan per rung
+   that has run and that the tool enters; it never adds an `exclude` line to an
+   existing plan. The rule and an example are in
+   [`benchmark/plans/README.md`](../../benchmark/plans/README.md).
 
 ## The migration stratum is optional (machinery, 2026-08-02)
 
