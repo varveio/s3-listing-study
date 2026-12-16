@@ -1,10 +1,11 @@
 # DataChain
 
 Research-only candidate: [DataChain](https://github.com/datachain-ai/datachain), a
-Python data library whose `dc.list_storage()` streams a bucket listing that, by
-default and where the store lists in key order, splits the key space into ranges
-read in parallel and can hand page fetches to child processes; `dc.read_storage()`
-uses the same engine to write a saved catalog snapshot, or reuses an earlier one. No DataChain
+Python data library whose `dc.list_storage()` streams a bucket listing and whose
+`dc.read_storage()` writes or reuses a saved catalog snapshot. Both use one
+engine in which key-range splitting is enabled by default where supported;
+whether a listing actually splits depends on its length and on eligible split
+points, and page fetches may go to child processes. No DataChain
 subject has been installed into the toolbox, executed or benchmarked by this
 study; this directory is not a runnable capsule and is absent from the published
 diagnostic release.
@@ -16,9 +17,9 @@ ships no lockfile; on 2026-12-16 its listing dependencies resolved to s3fs
 2026.9.0, aiobotocore 3.10.0 and botocore 1.43.117.
 
 [The source report](research/report.md) explains the two entry points, which S3
-requests each setting sends, the key-range engine and the guards that detect some faults,
-buffering, retries, anonymous-access detection, which keys it drops, and what
-changed since the October entry on release 0.60.0. Those are source findings,
+list API each setting selects, the key-range engine and the guards that detect
+some faults, retries and timeouts, which keys it drops, what changed since the
+October entry on release 0.60.0, and which topics are left to the capsule step. Those are source findings,
 **not a run record**. Completeness, throughput and memory at scale remain
 unverified by this study. Upstream's published comparisons, including those that
 name Swath, are recorded there as dated upstream claims.

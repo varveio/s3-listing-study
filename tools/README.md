@@ -85,7 +85,7 @@ Source-only research entries, not runnable capsules, with no study run records o
 | candidate | pinned source | what it is | entry |
 | --- | --- | --- | --- |
 | obstore | `py-v0.12.1` @ `117240d`, Rust `object_store` 0.14.2 | Python bindings over Rust `object_store`; one serial `ListObjectsV2` chain streamed as Python dicts or Arrow batches | [`obstore/`](obstore/) |
-| DataChain | 0.63.4 @ `8b7e923`; s3fs 2026.9.0, aiobotocore 3.10.0 | Python data library; `list_storage` streams a listing and `read_storage` writes or reuses a catalog snapshot; key-range splitting is on by default where supported | [`datachain/`](datachain/) |
+| DataChain | 0.63.4 @ `8b7e923`; s3fs 2026.9.0, aiobotocore 3.10.0 | Python data library; `list_storage` streams a listing and `read_storage` writes or reuses a catalog snapshot; key-range splitting is enabled by default where supported, and occurs only when a listing is long enough and split points qualify | [`datachain/`](datachain/) |
 
 ### Not run, kept for context
 
