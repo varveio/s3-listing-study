@@ -14,7 +14,7 @@ import benchmark.adapters as adapters
 import benchmark.campaign as campaign
 import benchmark.ledger as ledger
 import benchmark.verify as verify
-from benchmark.contract import EXIT_FAILED_SUBJECT, EXIT_INCOMPLETE_GROUP, sha256_of
+from benchmark.contract import EXIT_FAILED_WORKER, EXIT_INCOMPLETE_GROUP, sha256_of
 
 COMMAND_PY = """
 from benchmark.runtime.command_adapter import Executable, Mode
@@ -617,6 +617,58 @@ def test_rate_success_requires_fully_bound_evidence(tmp_path: Path, malformation
     assert report["buckets"][0]["rates"][0]["successes"] == 0
 
 
+# Every marker shape the semantic checker accepts for a subject that reached the
+# worker, with what a rate success said before the shared worker rule (`before`)
+# and after it. The only change is a count recorded beside a count error, which
+# measure.py never writes with worker exit 0 and which is no success.
+RATE_TRUTH_TABLE = [
+    pytest.param("measurement", {}, True, True, id="clean"),
+    pytest.param("measurement", {"worker_exit_code": 1}, False, False, id="worker-nonzero"),
+    pytest.param(
+        "measurement",
+        {"worker_exit_code": 11, "row_count": None, "row_count_error": "x"},
+        False,
+        False,
+        id="count-refused",
+    ),
+    pytest.param(
+        "measurement", {"row_count_error": "x"}, True, False, id="count-beside-count-error"
+    ),
+    pytest.param(
+        "measurement",
+        {"worker_exit_code": 12, "row_count": None, "product_error": "x"},
+        False,
+        False,
+        id="product-refused",
+    ),
+    pytest.param(
+        "measurement",
+        {"row_count": None, "product_error": "x"},
+        False,
+        False,
+        id="product-error-beside-zero-worker-exit",
+    ),
+    pytest.param(
+        "measurement", {"exit_code": 1, "row_count": None}, False, False, id="failed-subject"
+    ),
+    pytest.param("preparation", {"row_count": None}, False, False, id="uncounted-preparation"),
+]
+
+
+@pytest.mark.parametrize(("purpose", "overrides", "before", "after"), RATE_TRUTH_TABLE)
+def test_rate_success_truth_table(
+    tmp_path: Path, purpose: str, overrides: dict[str, Any], before: bool, after: bool
+) -> None:
+    con = fixture_ledger(tmp_path)
+    attempt = record(con, tmp_path, tool="alpha", digest="aaaa", statistic="rate", purpose=purpose)
+    prefix = write_evidence(attempt, **overrides)
+    result = json.loads((prefix / "result.json").read_text())
+    assert verify.result_semantic_errors(result, purpose=purpose) == []
+    subject = verify.Subject.from_row(ledger.attempt_rows(con)[0])
+    assert verify.rate_subject_succeeded(subject) is after
+    assert before == after or overrides == {"row_count_error": "x"}
+
+
 def test_a_mode_is_only_compared_within_its_product_and_field_set(tmp_path: Path) -> None:
     con = fixture_ledger(tmp_path)
     for tool, digest, mode in (
@@ -791,7 +843,28 @@ def test_a_clean_subject_is_refused_on_an_unclean_worker_record(
     )
     assert ready is None
     assert gap is not None
-    assert (gap["reason"], gap["exit_code"]) == ("failed-worker", EXIT_FAILED_SUBJECT)
+    assert (gap["reason"], gap["exit_code"]) == ("failed-worker", EXIT_FAILED_WORKER)
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        pytest.param({"worker_exit_code": 0}, id="worker-exit-alone"),
+        pytest.param(
+            {"worker_exit_code": 0, "exit_code": 0, "row_count": None}, id="no-timeout-record"
+        ),
+        pytest.param(
+            {"worker_exit_code": 0, "exit_code": None, "timed_out": False}, id="no-subject-exit"
+        ),
+        pytest.param(
+            {"worker_exit_code": 0, "exit_code": True, "timed_out": False}, id="boolean-exit"
+        ),
+    ],
+)
+def test_a_marker_cannot_waive_its_count_by_omitting_subject_fields(
+    marker: dict[str, object],
+) -> None:
+    assert verify.check_worker_record(marker, purpose="measurement") is not None
 
 
 @pytest.mark.parametrize(

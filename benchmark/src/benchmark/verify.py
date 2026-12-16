@@ -79,6 +79,7 @@ from benchmark.contract import (
     EXIT_DRIFT,
     EXIT_FAIL,
     EXIT_FAILED_SUBJECT,
+    EXIT_FAILED_WORKER,
     EXIT_INCOMPLETE_GROUP,
     EXIT_MALFORMED_INPUT,
     EXIT_MISSING_MARKER,
@@ -127,7 +128,7 @@ GAP_EXIT_CODES = {
     "missing-evidence": EXIT_MISSING_MARKER,
     "identity": EXIT_BINDING_MISMATCH,
     "failed-subject": EXIT_FAILED_SUBJECT,
-    "failed-worker": EXIT_FAILED_SUBJECT,
+    "failed-worker": EXIT_FAILED_WORKER,
     "normalize": EXIT_NORMALIZE_FAILED,
     "malformed": EXIT_MALFORMED_INPUT,
     "replay-row-count-only": EXIT_INCOMPLETE_GROUP,
@@ -339,6 +340,13 @@ def check_worker_record(result: Mapping[str, object], *, purpose: str) -> str | 
         return f"worker could not count the product: {result.get('row_count_error')}"
     if result.get("product_error") is not None:
         return f"worker refused the product: {result.get('product_error')}"
+    # Whether a count was owed is read off these two, so a marker missing either
+    # cannot quietly waive the count. Every marker measure.py writes has both.
+    exit_code = result.get("exit_code")
+    if isinstance(exit_code, bool) or not isinstance(exit_code, int):
+        return f"subject exit code is missing or not an integer: {exit_code!r}"
+    if not isinstance(result.get("timed_out"), bool):
+        return f"subject timeout is missing or not a boolean: {result.get('timed_out')!r}"
     row_count = result.get("row_count")
     if owes_row_count(result, purpose=purpose) and (
         isinstance(row_count, bool) or not isinstance(row_count, int) or row_count < 0
@@ -810,13 +818,20 @@ def rate_subject_succeeded(subject: Subject) -> bool:
             or check_worker_record(result, purpose=subject.purpose) is not None
         ):
             return False
+        # A rate success is a counted listing whatever the purpose says: a
+        # preparation, which owes no count, is never one.
+        row_count = result.get("row_count")
         return bool(
-            subject.replay is None
-            or not replay_contract.replay_refusals(
-                subject.replay,
-                result.get("replay_evidence"),
-                purpose=subject.purpose,
-                bucket=subject.target_bucket,
+            isinstance(row_count, int)
+            and not isinstance(row_count, bool)
+            and (
+                subject.replay is None
+                or not replay_contract.replay_refusals(
+                    subject.replay,
+                    result.get("replay_evidence"),
+                    purpose=subject.purpose,
+                    bucket=subject.target_bucket,
+                )
             )
         )
     except (OSError, ValueError):
@@ -1218,7 +1233,10 @@ def print_report(report: Mapping[str, Any]) -> None:
                 f"= {rate['rate']}"
             )
         for gap in bucket["gaps"]:
-            print(f"    gap {gap['attempt_id']} [{gap['reason']}]: {gap['detail']}")
+            print(
+                f"    gap {gap['attempt_id']} [{gap['reason']}, code {gap['exit_code']}]: "
+                f"{gap['detail']}"
+            )
     if report.get("caveat"):
         print(f"  note: {report['caveat']}")
     print(f"verdict={report['verdict']}")
