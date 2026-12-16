@@ -92,6 +92,8 @@ EXPECTED_PAYLOADS = {
     "swath": 0,
     # Observations only (receipts/observations-0.63.4), no replayable run.meta.
     "datachain": 0,
+    # Observations only (receipts/observations-1e0b516), no replayable run.meta.
+    "disky": 0,
 }
 
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -43,6 +43,7 @@ TOOLS = (
     "aws-cli",
     "daft",
     "datachain",
+    "disky",
     "minio-mc",
     "obstore",
     "ps3",
@@ -70,6 +71,8 @@ REQUIRED_CONFIG: dict[tuple[str, str], dict[str, object]] = {
     # preparation refuses.
     ("s3-fast-list", "ks-split"): {"segments": 1000},
     ("s5cmd", "fanout-with-dirs"): {"shard_initials": ".0"},
+    # disky's -P defaults to the host's processor count, so the plan states it.
+    ("disky", "adaptive"): {"concurrency": 2},
 }
 """Config a mode structurally cannot compile without, stated here rather than
 defaulted in a capsule."""
@@ -438,10 +441,28 @@ def _datachain(mode: str, prefix: str) -> tuple[str, ...]:
     return (mode, f"s3://{BUCKET}/{prefix}", "--region", REGION, "--anonymous")
 
 
+def _disky(mode: str, prefix: str) -> tuple[str, ...]:
+    widths = {"adaptive": ("-P", "2", "-w", "3"), "serial": ("-P", "1", "-w", "1")}[mode]
+    return (
+        "bulk-list",
+        "-a",
+        f"s3://{BUCKET}",
+        "-o",
+        f"{SINK}/listing",
+        "-x",
+        "error",
+        *widths,
+        "-r",
+        REGION,
+        *((f"--prefix={prefix}",) if prefix else ()),
+    )
+
+
 EXPECTED: dict[str, Callable[[str, str], tuple[str, ...]]] = {
     "datachain": _datachain,
     "aws-cli": _aws,
     "daft": _daft,
+    "disky": _disky,
     "minio-mc": _minio,
     "obstore": _obstore,
     "ps3": _ps3,
@@ -458,6 +479,7 @@ FIXED_PREFIXES = {
     "aws-cli": ("/usr/local/bin/aws",),
     "daft": ("/opt/daft-venv/bin/python", "-I", "/opt/daft/daft_list.py"),
     "datachain": ("/opt/datachain/bin/datachain-list",),
+    "disky": ("/opt/disky-venv/bin/disk-tree",),
     "minio-mc": ("/usr/bin/mc",),
     "obstore": ("/opt/obstore-venv/bin/python", "-I", "/opt/obstore/obstore_list.py"),
     "ps3": ("/usr/local/bin/pS3",),
@@ -535,6 +557,7 @@ EXPECTED_MODES = {
     },
     "swath": {"list-tsv", "list-tsv-zst", "list-dataset"},
     "datachain": {"list-storage-tsv", "read-storage-snapshot"},
+    "disky": {"adaptive", "serial"},
 }
 
 
@@ -677,6 +700,7 @@ def test_an_empty_endpoint_is_byte_identical_for_every_capsule_mode(tool: str) -
                 "DATACHAIN_RANGE_LISTING": "1",
             },
         ),
+        ("disky", "serial", "", ("-E", ENDPOINT), {"DT_S3_ADDRESSING_STYLE": "path"}),
     ],
 )
 def test_compatible_capsules_render_the_receipted_endpoint_mechanism(
@@ -749,6 +773,9 @@ def test_s3kor_spells_its_prefix_as_url_path_data(mode: str, prefix: str, render
         ("s5cmd", "allversions", "prefix/"),
         ("s7cmd", "all-versions", "prefix/"),
         ("s7cmd", "bucket-list", ""),
+        # HeadObject on each split range's start, and on a prefix's seed key.
+        ("disky", "adaptive", ""),
+        ("disky", "serial", "prefix/"),
     ],
 )
 def test_a_non_v2_or_proven_incompatible_mode_refuses_the_replay_endpoint(
@@ -1757,3 +1784,86 @@ def test_datachain_carries_an_option_shaped_prefix_inside_its_uri(prefix: str) -
     )
     assert argv[2] == f"s3://{BUCKET}/{prefix}"
     assert prefix not in argv[3:]
+
+
+def _disky_request(
+    mode: str, prefix: str = "", config: Mapping[str, object] | None = None
+) -> CommandRequest:
+    return CommandRequest(
+        mode, BUCKET, REGION, prefix, tool="disky", signed=True, sink_dir=SINK, config=config or {}
+    )
+
+
+@pytest.mark.parametrize("prefix", ["/lead/", "no-slash", "two//", "/", "//", "a//"])
+def test_disky_refuses_a_prefix_it_would_rewrite(prefix: str) -> None:
+    """disky lists `p.strip("/") + "/"`; any other spelling names another scope."""
+    adapter = load_command_adapter(adapter_path("disky"))
+    for mode, config in (("adaptive", {"concurrency": 2}), ("serial", {})):
+        with pytest.raises(CommandAdapterError, match="only a prefix"):
+            adapter.compile(_disky_request(mode, prefix, config))
+
+
+@pytest.mark.parametrize(
+    ("config", "match"),
+    [
+        ({}, "stated concurrency"),
+        ({"concurrency": 0}, "positive integer"),
+        ({"concurrency": -1}, "positive integer"),
+        ({"concurrency": True}, "positive integer"),
+        ({"concurrency": 2, "threads": 0}, "positive integer"),
+        ({"concurrency": 2, "threads": "3"}, "positive integer"),
+    ],
+)
+def test_disky_adaptive_refuses_a_width_that_is_not_positive(
+    config: dict[str, object], match: str
+) -> None:
+    """`-P 0` falls back to the host's processor count and `-w 0` starts no range
+    thread, which writes an empty listing and exits 0."""
+    adapter = load_command_adapter(adapter_path("disky"))
+    with pytest.raises(CommandAdapterError, match=match):
+        adapter.compile(_disky_request("adaptive", config=config))
+
+
+def test_disky_renders_threads_and_serial_refuses_them() -> None:
+    adapter = load_command_adapter(adapter_path("disky"))
+    argv = adapter.compile(_disky_request("adaptive", config={"concurrency": 4, "threads": 8}))
+    assert argv[argv.index("-P") : argv.index("-P") + 4] == ("-P", "4", "-w", "8")
+    with pytest.raises(CommandAdapterError, match="takes no threads"):
+        adapter.compile(_disky_request("serial", config={"threads": 2}))
+
+
+def test_disky_declares_two_dataset_modes_of_four_fields() -> None:
+    adapter = load_command_adapter(adapter_path("disky"))
+    for manifest in adapter.modes.values():
+        assert manifest.product == "parquet"
+        assert manifest.product_channel == "dataset"
+        assert manifest.fields == ("key", "size", "etag", "mtime")
+    assert adapter.modes["adaptive"].axes["concurrency"] == Stated()
+    assert adapter.modes["serial"].axes["concurrency"] == Fixed(1)
+    assert adapter.modes["serial"].purpose_ceiling == "diagnostic"
+    assert not adapter.supports_unsigned
+
+
+@pytest.mark.parametrize("prefix", ["-a/", "--help/", "-1/", "a=b/"])
+def test_disky_passes_an_option_shaped_prefix_as_one_argument(prefix: str) -> None:
+    """`--prefix=VALUE` is one token, so click cannot read the prefix as an option."""
+    adapter = load_command_adapter(adapter_path("disky"))
+    argv = adapter.compile(_disky_request("serial", prefix))
+    assert f"--prefix={prefix}" in argv
+    assert prefix not in argv
+
+
+@pytest.mark.parametrize(
+    ("mode", "config", "match"),
+    [
+        ("serial", {"concurrency": 5}, "serial runs at -P 1"),
+        ("serial", {"concurrency": True}, "serial runs at -P 1"),
+        ("adaptive", {"concurrency": 1, "threads": 1}, "use mode serial"),
+    ],
+)
+def test_disky_keeps_the_one_thread_command_to_serial(
+    mode: str, config: dict[str, object], match: str
+) -> None:
+    adapter = load_command_adapter(adapter_path("disky"))
+    with pytest.raises(CommandAdapterError, match=match):
+        adapter.compile(_disky_request(mode, config=config))

@@ -1,0 +1,99 @@
+# Live-S3 cells of the 2026-12 campaign for a mode the replay instrument cannot
+# serve, on the first rung's real bucket. NOT YET RUN.
+#
+# The rule is docs/methodology.md, "Live-only subjects — 2026-12-16": such a
+# mode runs on live S3 only, serialized with every other live-S3 subject (one
+# subject driving the bucket at a time, each attempt to terminal settlement
+# before the next is dispatched), on Spot, one attempt per cell, purpose
+# diagnostic, under the live stage's stop conditions (any SlowDown, an
+# unexplained count mismatch, drift, a budget breach) and inside the campaign's
+# spend ceiling. These cells are in neither selection category and outside the
+# replay rungs' advancement rules; nothing is projected from them, and their
+# walls are never compared with replay rows. As diagnostics they are
+# exportable; a live-S3 measurement would be refused anyway
+# (benchmark/docs/publishing.md).
+#
+# disky adaptive (`disk-tree bulk-list -a`) sends HeadObject on every split
+# range's start key, which the replay server answers 405
+# (tools/disky/receipts/observations-1e0b516/replay/). That is a limit of the
+# instrument, not a defect of the tool.
+#
+# Box: n4-highcpu-8 on Spot, container ceiling 8 GiB, no replay server. disky's
+# documented default for -P is os.cpu_count() (tools/disky claim
+# widths-default), which on a host reporting eight processors is 8; the first
+# cell states 8, and the run records the stated value, not its own
+# os.cpu_count(). The second cell is -P 2. -w stays at its documented default,
+# 3, which the adapter renders when the plan states none. Nothing else is set.
+#
+# Signing: disky has no unsigned path, so its cells sign under auth_role on
+# this public bucket; aws-cli lists unsigned, the default where a subject can.
+# Before the first dispatch, the methodology's effective-access check must have
+# passed: a harness job that receives the signing credential through its secret
+# reference shows a signed listing, a 200 HeadObject on an existing object, a
+# 404 on an absent key, and the same listing unsigned. Nobody fetches, reads or
+# hand-uses the credential. No such job exists yet; until one has passed these
+# cells are not dispatched.
+#
+# Correctness (methodology, same section): a live bucket has no staged count,
+# and `verify` compares only measurement attempts. One aws-cli `s3api-v2-text`
+# reference bracket, one serial ListObjectsV2 chain, surrounds both disky arms.
+# Both references and each disky row must be settled, bound to their results
+# (RESULT_BOUND), with subject and worker exit 0 and a row count with no error;
+# a missing, failed or disagreeing reference leaves the disky rows unresolved,
+# and a disky row that failed is recorded as its failure regardless. If both
+# references agree and a disky count differs, that is an unexplained count
+# mismatch, which stops the live stage. Agreement is cardinality only.
+#
+# This plan cannot enforce the order. Obtain the three case labels (each
+# case's `case` value) with
+#   uv run python -m benchmark.plan_cli --path PLAN --json
+# then, one case at a time, dry-run the selected submission (`campaign.py
+# submit ... --case TOOL:LABEL --dry-run`), submit it, and wait for its attempt
+# to reach a terminal state (`campaign.py poll`) before the next:
+#   1. aws-cli:s3api-v2-text.purpose-diagnostic                (reference)
+#   2. disky:adaptive.purpose-diagnostic.concurrency-8
+#   3. disky:adaptive.purpose-diagnostic.concurrency-2
+#   4. aws-cli:s3api-v2-text.purpose-diagnostic, with --repeat (reference)
+# Never two at once. Stop the sequence if an attempt's records show a SlowDown:
+# a subject that failed on it, or one its retained stderr names. botocore and
+# the AWS CLI retry throttling internally, and a SlowDown they absorb leaves no
+# record to act on.
+#
+# Submit from us-east1, where the release's live rows ran. s4cmd's live cell is
+# a separate change.
+spec_version: 2
+
+bucket: noaa-nws-fourcastnetgfs-pds
+region: us-east-1
+auth_role: public-read
+
+defaults:
+  reps: 1
+  timeout_s: 1800
+  vcpus: 8
+  memory_gb: 16
+  container_memory_gb: 8
+
+tools:
+  disky:
+    cases:
+      - {mode: adaptive, concurrency: 8, purpose: diagnostic}
+      - {mode: adaptive, concurrency: 2, purpose: diagnostic}
+  aws-cli:
+    cases:
+      - {mode: s3api-v2-text, purpose: diagnostic}
+
+exclude:
+  - {tool: minio-mc, reason: "outside the live-only cells of the 2026-12 campaign"}
+  - {tool: ps3, reason: "outside the live-only cells of the 2026-12 campaign"}
+  - {tool: rclone, reason: "outside the live-only cells of the 2026-12 campaign"}
+  - {tool: s3-fast-list, reason: "outside the live-only cells of the 2026-12 campaign"}
+  - {tool: s3kor, reason: "outside the live-only cells of the 2026-12 campaign"}
+  - {tool: s3p, reason: "outside the live-only cells of the 2026-12 campaign"}
+  - {tool: s5cmd, reason: "outside the live-only cells of the 2026-12 campaign"}
+  - {tool: s7cmd, reason: "outside the live-only cells of the 2026-12 campaign"}
+  - {tool: swath, reason: "outside the live-only cells of the 2026-12 campaign"}
+  - {tool: s4cmd, reason: "its live-only cell is a separate change"}
+  - {tool: obstore, reason: "not part of this live-only comparison"}
+  - {tool: daft, reason: "not part of this live-only comparison"}
+  - {tool: datachain, reason: "not part of this live-only comparison"}

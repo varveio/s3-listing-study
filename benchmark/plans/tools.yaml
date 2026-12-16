@@ -17,6 +17,7 @@ default_modes:
   aws-cli: s3api-v2-text
   daft: glob-jsonl
   datachain: list-storage-tsv
+  disky: adaptive
   minio-mc: recursive
   obstore: stream-jsonl
   ps3: list

@@ -151,6 +151,35 @@ RUN /usr/bin/python3 -m venv /opt/datachain-venv \
     && /opt/datachain-venv/bin/python -m pip check \
     && /opt/datachain-venv/bin/python -I -c 'import datachain; assert datachain.__version__ == "0.63.4", datachain.__version__' \
     && install -D -m 0755 /tmp/datachain/datachain-list.py /opt/datachain/bin/datachain-list
+# disky has no release: the pinned commit's source archive, its own uv.lock
+# installed --frozen on a checksum-pinned CPython 3.12 (the lock requires
+# >=3.12), and the project's wheel built against hash-pinned build constraints.
+# See tools/disky/build/Dockerfile.
+FROM runtime_base AS disky_install
+ADD --checksum=sha256:600cf9a742aca00d292673b16b5acffaa7b8c269a364ad0c2e79498dcb1fe101 \
+    https://github.com/astral-sh/uv/releases/download/0.12.3/uv-x86_64-unknown-linux-gnu.tar.gz /tmp/uv.tar.gz
+ADD --checksum=sha256:506191be3ee7bd190a8834dcdc1b3bc70aab50608deccc711935aa007239cabd \
+    https://github.com/astral-sh/python-build-standalone/releases/download/20260807/cpython-3.12.13%2B20260807-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz /tmp/python.tar.gz
+ADD --checksum=sha256:b55e5f5751758c470441e8c9bd18c28cea94e86e2f530484f286ce36752959e7 \
+    https://github.com/Open-Athena/disky/archive/1e0b516a57c1eeac994ab158c1634f990333170f.tar.gz /tmp/disky.tar.gz
+COPY tools/disky/build/build-constraints.txt /tmp/disky-build-constraints.txt
+RUN tar xzf /tmp/uv.tar.gz -C /tmp \
+    && install -m 0755 /tmp/uv-x86_64-unknown-linux-gnu/uv /usr/local/bin/uv \
+    && mkdir -p /opt/disky-python /tmp/disky \
+    && tar xzf /tmp/python.tar.gz -C /opt/disky-python --strip-components=1 \
+    && tar xzf /tmp/disky.tar.gz -C /tmp/disky --strip-components=1 \
+    && echo '65ca94de4b7acd014710cfce3c25b153a3e116c56835617493acd2ebf424f999  /tmp/disky/uv.lock' | sha256sum -c - \
+    && cd /tmp/disky \
+    && UV_NO_CACHE=1 UV_PYTHON_DOWNLOADS=never UV_PROJECT_ENVIRONMENT=/opt/disky-venv \
+       uv sync --frozen --no-dev --extra s3 --no-install-workspace --no-build \
+         --python /opt/disky-python/bin/python3.12 \
+    && UV_NO_CACHE=1 UV_PYTHON_DOWNLOADS=never \
+       uv build --wheel --out-dir /tmp/disky-dist --python /opt/disky-python/bin/python3.12 \
+         --build-constraints /tmp/disky-build-constraints.txt --require-hashes \
+    && UV_NO_CACHE=1 uv pip install --python /opt/disky-venv/bin/python --no-deps \
+         /tmp/disky-dist/disk_tree-0.1.0-py3-none-any.whl \
+    && UV_NO_CACHE=1 uv pip check --python /opt/disky-venv/bin/python \
+    && /opt/disky-venv/bin/disk-tree bulk-list --help > /dev/null
 
 # Only subject runtime binaries and closures cross into the final toolbox.
 FROM runtime_base AS toolbox
@@ -174,6 +203,8 @@ COPY --from=s7cmd_install /usr/local/bin/s7cmd /usr/local/bin/s7cmd
 COPY --from=swath_install /opt/swath/swath /opt/swath/swath
 COPY --from=datachain_install /opt/datachain-venv/ /opt/datachain-venv/
 COPY --from=datachain_install /opt/datachain/ /opt/datachain/
+COPY --from=disky_install /opt/disky-python/ /opt/disky-python/
+COPY --from=disky_install /opt/disky-venv/ /opt/disky-venv/
 # Per-tool work stays in its own instruction so a `# slice:` marker can attribute
 # it; an unmarked line is platform, which over-invalidates rather than hides.
 # slice: aws-cli

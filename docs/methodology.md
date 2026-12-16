@@ -745,6 +745,56 @@ sentences settle them; no threshold, ceiling or rule changes.
 - In selection, each preference (five contract fields, then the documented
   default width) narrows the eligible configurations only when at least one of
   them satisfies it; a category's place is empty only when none is eligible.
+**Live-only subjects — 2026-12-16.** A tool or mode whose requests the replay
+server cannot answer runs on live S3 only and is not screened on replay:
+disky's adaptive mode, which sends `HeadObject` on the start key of a range it
+splits off and is answered 405 by the server, so that a run cannot finish once
+it splits ([its entry](../tools/disky/docs/running.md#the-replay-instrument-and-the-head)),
+and s4cmd, which lists with `ListObjects` v1 only. This is a limit of the
+instrument, not a finding about the tool. Such a cell runs on the first rung's
+real bucket (`noaa-nws-fourcastnetgfs-pds` in the 2026-12 campaign),
+serialized with every other live-S3 subject as the live stage above is (one
+subject driving the bucket at a time, each attempt through terminal settlement
+before the next is dispatched), on Spot, one attempt per cell, purpose
+`diagnostic`, inside the campaign's ceilings, and it stops the live stage on
+the same conditions: any `SlowDown`, an unexplained count mismatch, drift, or a
+budget breach. A `SlowDown` stops the stage when the attempt's records show
+one (a subject that failed on it, or one its retained logs name); one absorbed
+by an SDK's own retries leaves no record the stage can act on. A live-only
+cell is in neither selection category and outside advancement rules 1 to 3:
+it is neither advanced nor set aside by them, and nothing is projected from
+it. Its rows are never compared by wall time with replay rows, and a live-S3
+row is never a measurement
+([`publishing.md`](../benchmark/docs/publishing.md#publication-status)).
+
+A live bucket has no staged count, and `verify` compares only
+`purpose = measurement` attempts
+([`running.md`](../benchmark/docs/running.md#verify)). A live-only row is
+therefore judged against a same-window reference listing: the aws-cli
+`s3api-v2-text` mode, one serial `ListObjectsV2` chain, run as one bracket
+around all the live-only cells on the bucket, once immediately before the
+first and once (`submit --repeat`) immediately after the last, never
+concurrently with any subject. A reference or a live-only row is usable only
+if it settled, its evidence is bound to its result (`RESULT_BOUND`), its
+subject and its worker both exited 0, and the worker recorded a row count with
+no row-count or product error. A usable live-only row whose count equals both
+usable reference counts agrees. If either reference is unavailable or
+unusable, or the two disagree, every live-only row in the bracket is
+unresolved: a disagreement may mean the bucket changed between them or that one
+of them listed wrongly, and the bracket cannot tell which. If both references
+are usable and agree and a usable live-only row's count differs, that is an
+unexplained count mismatch. A live-only subject that failed is recorded as
+that subject's failure, whatever the references show. Agreement is cardinality,
+not key-by-key verification, and the reference is another tool's listing, not
+ground truth.
+
+Before the first live-only dispatch, the access each subject will use is
+checked by a harness job that receives the signing credential the way every
+signed case does, through the job's secret reference: a signed listing
+succeeds, a signed `HeadObject` returns 200 on an existing object and 404 on
+an absent key, and the unsigned reference sees the same listing. Nobody,
+operator or agent, fetches, reads or hand-uses the credential. An access
+failure is a setup problem, not a result about the tool.
 
 **Rule 2's limit, recorded — 2026-12-16.** On the flat rung, rule 2's
 projection from NARA admitted rclone's walk at width 64 at 2.3 % of its 8 GiB

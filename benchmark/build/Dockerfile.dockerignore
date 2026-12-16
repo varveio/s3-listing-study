@@ -23,5 +23,7 @@ tools/swath-java
 !tools/datachain/build/
 !tools/datachain/build/requirements.txt
 !tools/datachain/build/datachain-list.py
+!tools/disky/build/
+!tools/disky/build/build-constraints.txt
 **/__pycache__
 **/*.pyc

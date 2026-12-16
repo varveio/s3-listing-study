@@ -70,6 +70,7 @@ directories; the cost is probe requests and guesses that can land badly.
 | Swath ([Java, retired](swath-java/)) | Range splitting with work stealing: a cheap initial division, then idle workers steal and re-split busy ranges while the run proceeds. The tool we build; same rules as every other subject. | Every Swath row in this release ran the Java implementation (final version 0.3.2), whose capsule is kept at [`swath-java/`](swath-java/) as their record. Completed 143M, count matched, in 173.7 s at c256 on a larger replay server than the other tools had. Every replay row on the small-directory fixtures failed the timing gate because of the instrument's structure-probe defect. On live S3, once each: 1.07 billion rows in 5 m 41 s, 960 million in 9 m 45 s. Upstream has since rewritten Swath in Go; that implementation is the row below. |
 | [`Swath`](swath/) (Go, v0.6.0) | Range splitting without work stealing: by default a delimiter seed cuts the keyspace into tiles unless the scope's first page holds the whole listing, each tile is listed by its own continuation chain, and the worker listing a range may split it at a page boundary when scheduling demand permits. The tool we build; same rules as every other subject. | No rows: this implementation has not run in a release. Groundwork only: a source derivation of the v0.6.0 tag and local observations of the released binary, every adapter mode over a 318-object emulator bucket, empty and populated prefixes, edge keys and prefixes, and chosen timestamps from a stub endpoint (UTC years 0000, 0001, 0987 and 2026 accepted in all three modes; times the binary wrote as years -0001 and 10000 refused, since the contract's four-digit year represents 0000 to 9999), plus one three-part dataset made by adding an option the adapter does not set. |
 | [`DataChain`](datachain/) (0.63.4) | A Python library run through the study's launcher, as a streamed listing (`list_storage`) or as a snapshot saved in its own SQLite catalog (`read_storage`). Key ranges read in parallel: one `Delimiter=/` request after the first page starts ranges at the folders past it, and a range that keeps paging may be split at computed keys; past 10,000 rows page fetches can go to up to `min(8, usable CPUs)` child processes. One documented switch turns splitting off. | No rows: added after this release. Groundwork only: a source derivation of the 0.63.4 tag and local observations of the built wheel, both modes over a 321-object emulator bucket (keys ending or starting in `/` are dropped by design) and against the pinned Go replay server on generated fixtures of 25,000 to 1,000,000 keys, where every request the server counted was a listing request answered 2xx. Screen cells for the FourCast rung are planned, not run. |
+| [`disky`](disky/) (`cloud` @ `1e0b516`, no release) | Adaptive range splitting in `disk-tree bulk-list -a`: one seed range; a thread two pages into its range can queue the upper part of what remains, cut at a synthesized key, when another thread is idle and such a key fits, and the thread that takes it sends a `HeadObject` on that key before listing from it; Parquet shards. | No rows: disky was not in the release. Groundwork only: a source derivation and local observations of a build from the pinned commit. On a 6,031-object emulator bucket both modes listed every key. On the replay server the adaptive mode failed once it split, because the server does not serve `HeadObject` (405), a limit of the instrument; it is planned on live S3 only. |
 
 ### Supplied partitions
 
@@ -84,11 +85,7 @@ bucket.
 
 ### Research candidates
 
-Source-only research entries, not runnable capsules, with no study run records or published results.
-
-| candidate | pinned source | what it is | entry |
-| --- | --- | --- | --- |
-| disky | `Open-Athena/disky` branch `cloud` @ `1e0b516a5` (no release) | `disk-tree bulk-list -a`: adaptive range splitting with a `HeadObject` on each non-empty range start; Parquet output | [`disky/`](disky/) |
+Source-only research entries, not runnable capsules, with no study run records or published results. None is open at present.
 
 ### Not run, kept for context
 

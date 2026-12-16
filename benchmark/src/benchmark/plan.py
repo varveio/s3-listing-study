@@ -46,8 +46,8 @@ Sweeping the ceiling therefore holds the machine, its cores and its neighbours
 still, and reaches sizes no machine type sells. A managed runtime is additionally
 told what share of that it may use as heap, because a JVM and V8 both default to
 a fraction of what they can see; that share lives in
-``benchmark/plans/tools.yaml`` rather than in a plan, since it configures two tools out of
-eleven and every plan would otherwise restate a figure most cases ignore. The
+``benchmark/plans/tools.yaml`` rather than in a plan, since it configures only the registered
+tools with a managed runtime and every plan would otherwise restate a figure most cases ignore. The
 capsule turns the share into whatever variable its runtime reads.
 
 **A row may also say what its attempts are for.** ``purpose`` demotes a case out
@@ -163,7 +163,7 @@ RESOURCE_FIELDS = (*BOX_FIELDS, *PROCESS_FIELDS)
 SCHEDULE_FIELDS = ("reps", "timeout_s")
 
 # Whether the request is signed is a fact about the subject, not a plan's
-# preference: four tools have no unsigned path and some can only
+# preference: several tools have no unsigned path and some can only
 # list anonymously, so each capsule declares what it can issue and the plan
 # supplies the role to sign *with* when signing is required. A role is an
 # identity — a signing case runs as the service account that may read the

@@ -33,6 +33,10 @@ and a tool registered after a rung was written enters the same way, as Daft does
 [`fourcast-replay/go-screen-addendum-daft/`](campaigns/fourcast-replay/go-screen-addendum-daft/noaa-nws-fourcastnetgfs-pds.yaml)
 and DataChain in
 [`fourcast-replay/go-screen-addendum-datachain/`](campaigns/fourcast-replay/go-screen-addendum-datachain/noaa-nws-fourcastnetgfs-pds.yaml).
+A mode the replay instrument cannot serve runs on the first rung's real bucket
+instead (the methodology's live-only change), in
+[`fourcast-live-only/`](campaigns/fourcast-live-only/noaa-nws-fourcastnetgfs-pds.yaml):
+disky's adaptive mode, bracketed by an aws-cli reference listing.
 Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.
@@ -404,7 +408,7 @@ refused duplicate.
 ### Signing is the capsule's fact, not the plan's preference
 
 Whether a request is signed says nothing about whether the bucket is private —
-every target here is public. It is a fact about the subject: four of the
+every target here is public. It is a fact about the subject: several of the
 registered tools have no unsigned request path, and one (minio-mc) resolves credentials
 from a static alias and cannot carry a per-request one. So each capsule declares
 what it can issue, and the plan does not get to overrule it:
@@ -636,9 +640,9 @@ gs://<results-bucket>/<suite>/<target-bucket>/<tool>.<hash>.s<attempt>/
 registered subjects only print, so the worker lands fd 1 in the declared
 file and there is no separate stdout capture at all — those bytes *are* the
 product. Those with an output of their own (`s3-fast-list`, daft's launcher,
-`swath` in its file and dataset modes, and `datachain`'s catalog in
-`read-storage-snapshot`; `swath list-tsv` and `datachain list-storage-tsv`
-print) are pointed at the
+`swath` in its file and dataset modes, `datachain`'s catalog in
+`read-storage-snapshot`, and `disky`'s dataset directory; `swath list-tsv`
+and `datachain list-storage-tsv` print) are pointed at the
 same path by their capsule, and their stdout uploads beside it as the log it is. `result.json` records which channel applied, so no reader infers it
 from which files happen to be there —
 [`../docs/model.md`](../docs/model.md) § *What an attempt publishes* has the

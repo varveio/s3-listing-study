@@ -173,7 +173,7 @@ this table exists to prevent.
 ## Signing is declared, never assumed
 
 Whether a request is signed is a fact about the subject, not a plan's
-preference. Four registered tools have no unsigned request path. So the
+preference. Several registered tools have no unsigned request path. So the
 capsule declares what it can issue, and the resolver obeys:
 
 - no unsigned path → the case signs;
@@ -498,14 +498,14 @@ fixed at `"file"`, the whole time.
 
 Only some registered subjects can write a listing to a path
 (s3-fast-list, daft through its launcher, swath outside its `list-tsv` mode,
-and DataChain's catalog in `read-storage-snapshot`), so
+DataChain's catalog in `read-storage-snapshot`, and disky), so
 `product_channel` says which mechanism this mode uses:
 
 | Channel | Who writes it | Subjects |
 | --- | --- | --- |
 | `stdout` | the worker redirects fd 1 into the declared path | those that only print — `aws-cli`, `s5cmd`, `rclone`, `minio-mc`, `s7cmd`, `s3kor`, `s3p`, `ps3`, `s4cmd`, `obstore` — plus swath's `list-tsv` and DataChain's `list-storage-tsv` (and the retired Java Swath's streaming modes: `recursive-tsv`, `recursive-jsonl`, `recursive-table`, `seed-none`) |
 | `file` | the capsule points the tool's own flag there | `s3-fast-list` (`--output-parquet-file`); daft's `glob-jsonl` (its launcher's `--output`); swath's `list-tsv-zst` (`-o`) |
-| `dataset` | the same, except what it writes is a directory of parts | swath's `list-dataset` (`-o`); DataChain's `read-storage-snapshot` (`DATACHAIN_DIR`, its SQLite catalog); earlier, the retired Java Swath's directory modes (`-o`): `recursive-tsv-dataset`, `recursive-tsv-zstd`, `recursive-parquet`, `recursive-parquet-sorted` |
+| `dataset` | the same, except what it writes is a directory of parts | swath's `list-dataset` (`-o`); DataChain's `read-storage-snapshot` (`DATACHAIN_DIR`, its SQLite catalog); both disky modes (`-o`); earlier, the retired Java Swath's directory modes (`-o`): `recursive-tsv-dataset`, `recursive-tsv-zstd`, `recursive-parquet`, `recursive-parquet-sorted` |
 
 `aws-cli`'s `--output` is the *format* selector (`text`/`json`/`yaml-stream`),
 not a destination, which is why it sits in the first row.

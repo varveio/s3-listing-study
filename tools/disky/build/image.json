@@ -1,0 +1,13 @@
+{
+  "tool": "disky",
+  "tool_version": "1e0b516a57c1eeac994ab158c1634f990333170f",
+  "tool_build_sha256": "99f7879489f18998d3a750c1a708e6611b344e5cb335c82da3d51756fbcd3cf8",
+  "tool_artifact": {"kind":"source-archive","locator":"https://github.com/Open-Athena/disky/archive/1e0b516a57c1eeac994ab158c1634f990333170f.tar.gz","sha256":"b55e5f5751758c470441e8c9bd18c28cea94e86e2f530484f286ce36752959e7"},
+  "subject_workdir": "/tmp",
+  "executable": [
+    "/opt/disky-venv/bin/disk-tree"
+  ],
+  "command": "adapter/command.py",
+  "normalizer": "adapter/normalize.py",
+  "adapter_bundle_sha256": "fc7972428999a104280b2a5692ed9065733d28359c01a2c303dcda59c0679083"
+}

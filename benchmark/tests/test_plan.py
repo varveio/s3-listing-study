@@ -77,6 +77,7 @@ HEAP = bench.HeapConfig(percent=75)
 
 SIGNING = {
     "aws-cli": (True, True),
+    "disky": (False, True),
     "minio-mc": (True, False),
     "ps3": (False, True),
     "rclone": (True, True),
@@ -1657,14 +1658,15 @@ def test_resolve_plan_reports_a_bad_plan_without_a_traceback(
 def test_every_registered_tool_is_discoverable() -> None:
     """The roster check is only as good as the set it compares against.
 
-    Fourteen, with Swath's Go capsule at ``tools/swath/``, obstore, Daft at
-    ``tools/daft/`` and DataChain; the retired Java capsule keeps its build declaration as a
-    record and is excluded by name.
+    Fifteen, with Swath's Go capsule at ``tools/swath/``, obstore, Daft at
+    ``tools/daft/``, DataChain and disky; the retired Java capsule keeps its build
+    declaration as a record and is excluded by name.
     """
     assert bench_cli.registered_tools() == set(TOOLBOX_TOOLS)
-    assert len(bench_cli.registered_tools()) == 14
+    assert len(bench_cli.registered_tools()) == 15
     assert "daft" in bench_cli.registered_tools()
     assert "datachain" in bench_cli.registered_tools()
+    assert "disky" in bench_cli.registered_tools()
     assert "swath" in bench_cli.registered_tools()
     assert "swath-java" not in bench_cli.registered_tools()
 

@@ -1,0 +1,26 @@
+{
+  "$schema": "../../../schemas/tool.schema.json",
+  "schema_version": 1,
+  "slug": "disky",
+  "display_name": "disky",
+  "entry_type": "runnable_lister",
+  "upstream": { "repository": "https://github.com/Open-Athena/disky" },
+  "language": "Python",
+  "license": "Apache-2.0 as declared in pyproject.toml; the repository has no LICENSE file",
+  "tested": {
+    "variant": "upstream",
+    "repository": "https://github.com/Open-Athena/disky",
+    "revision": {
+      "value": "1e0b516a57c1eeac994ab158c1634f990333170f",
+      "provenance": { "kind": "observation", "reference": "../receipts/observations-1e0b516/build/summary.json" }
+    }
+  },
+  "study": {
+    "groundwork_status": "in-progress",
+    "smoke_execution_status": "not-run",
+    "verification_status": "not-attempted",
+    "auth_status": "credentials-required",
+    "benchmark_eligibility": "conditional"
+  },
+  "evidence_roots": ["../receipts/observations-1e0b516"]
+}

@@ -35,6 +35,7 @@ SUPPORT_INPUTS = {
         "tools/datachain/build/requirements.txt",
         "tools/datachain/build/datachain-list.py",
     ),
+    "disky": ("tools/disky/build/build-constraints.txt",),
 }
 TOOL_STAGES = {
     "aws-cli": "aws_cli_install",
@@ -51,6 +52,7 @@ TOOL_STAGES = {
     "s5cmd": "s5cmd_install",
     "s7cmd": "s7cmd_install",
     "swath": "swath_install",
+    "disky": "disky_install",
 }
 SLICE_DOMAIN = b"s3-listing-study-image-slice-v1\0"
 TOOL_SLICE_FACTS = (

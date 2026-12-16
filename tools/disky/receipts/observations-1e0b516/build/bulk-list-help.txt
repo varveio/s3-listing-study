@@ -1,0 +1,70 @@
+Usage: disk-tree bulk-list [OPTIONS] URI
+
+  Bulk-list `URI` (e.g. `gcs://bucket`, `hf://<namespace>`) to sharded listing
+  parquet at `--out`.
+
+Options:
+  -a, --adaptive                  Adaptive range-splitting: workers bisect
+                                  their remaining key range whenever peers are
+                                  idle — no weights or fanout discovery needed
+                                  (spec: specs/done/adaptive-listing.md)
+  -c, --crc32c                    gcs:// only: keep each object's CRC32C, a
+                                  `crc32c` column (int64: the unsigned 32-bit
+                                  checksum), which proves copies' contents
+                                  equal (`dt-cloud dups -l`); S3/R2 list no
+                                  checksum
+  -D, --no-commit-dates           hf:// only: date repo files by the repo's
+                                  `lastModified` instead of each file's last
+                                  commit (tree pages of 1000 entries instead
+                                  of 50)
+  -E, --endpoint-url TEXT         S3-compatible endpoint URL (required for
+                                  r2://; also usable for MinIO / non-AWS S3)
+  -f, --profile TEXT              AWS credential profile to authenticate with
+                                  (for a cross-account source/target);
+                                  default: ambient credentials
+  -l, --last DIR                  hf:// only: the last completed listing's dir
+                                  (local path or fsspec URL). Each bucket or
+                                  repo it had that the Hub's list now omits is
+                                  asked for by name first: refused (401/403),
+                                  or a private one answering 404 while the
+                                  token sees nothing private, fails the
+                                  listing (lost access, not a drop); deleted
+                                  or renamed is logged
+  -L, --lfs-files                 hf:// only: list old versions per LFS object
+                                  (`@history/<ref>/<file>`, by the ref each
+                                  was pushed to) via `lfs-files`, which needs
+                                  a token with write access (`HF_LFS_TOKEN`,
+                                  else `HF_TOKEN`); default: one
+                                  `@history/@unlisted` row per repo for the
+                                  bytes `usedStorage` bills beyond the current
+                                  tree
+  -o, --out TEXT                  Output dir for listing shards (local path or
+                                  fsspec URL such as `gs://...`)  [required]
+  -p, --prefix TEXT               Restrict listing to this bucket-relative
+                                  prefix
+  -P, --procs INTEGER             Worker processes (default: os.cpu_count()).
+                                  LIST throughput is GIL-bound, not endpoint-
+                                  bound: a single process saturates at ~8K
+                                  keys/s no matter how many threads it runs,
+                                  while processes scale ~linearly (measured on
+                                  CoreWeave: 1/2/4/8/16 procs ->
+                                  8.3K/17.1K/34.5K/68.1K/89.8K keys/s). Scale
+                                  this with cores, not -w.
+  -r, --region TEXT               AWS region name (S3 backend only)
+  -w, --threads INTEGER           Threads per worker (default 3; for hf://,
+                                  the requests in flight — the Hub drew 429s
+                                  at 8). Only enough to hide per-request
+                                  latency (~0.1s) while the GIL is released on
+                                  network I/O; beyond that threads contend for
+                                  the GIL with parquet/pandas work on the same
+                                  process and add nothing.
+  -W, --weights-from TEXT         Glob to a prior listing parquet used to bin-
+                                  pack + range-split hot prefixes (planned
+                                  mode only)
+  -x, --exists [error|clear|reuse]
+                                  Behavior when --out already has shards:
+                                  error/clear/reuse
+  --warm-from TEXT                Prior adaptive listing dir whose
+                                  _SUCCESS.json range boundaries seed this run
+                                  (adaptive mode only)
+  --help                          Show this message and exit.

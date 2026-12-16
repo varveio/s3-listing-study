@@ -1,0 +1,1071 @@
+{
+  "$schema": "../../../schemas/claims.schema.json",
+  "schema_version": 1,
+  "tool": "disky",
+  "claims": [
+    {
+      "id": "no-release-commit-pin",
+      "statement": "The repository lists no GitHub release, and the disk-tree packages on PyPI (0.0.1 and 0.0.2, 2023) predate the present bulk-list; pyproject.toml's version 0.1.0 is not a published version, so the subject is pinned by commit.",
+      "scope": "structure",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "From the entry's research, which checked GitHub releases and PyPI on 2026-12-16 (research/report.md), and from source for the version string; no other distribution channel, such as a container registry, was checked. The commit pin is an exception to the released-version rule the current release follows.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "pyproject.toml",
+          "lines": "3"
+        },
+        {
+          "kind": "documentation",
+          "path": "../research/report.md"
+        }
+      ]
+    },
+    {
+      "id": "licence-declared-without-file",
+      "statement": "The repository has no LICENSE file; pyproject.toml declares the licence as Apache License 2.0.",
+      "scope": "structure",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Read at the pinned commit. Whether the declaration alone licenses the code is not a question this study answers; it does not affect benchmarking.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "pyproject.toml",
+          "lines": "7"
+        }
+      ]
+    },
+    {
+      "id": "lock-requires-python-312",
+      "statement": "pyproject.toml accepts Python 3.11, but the workspace lock resolves the cloud overlay too and requires Python 3.12 or later, so a frozen install needs 3.12.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading, and the study's build installed the frozen lock on CPython 3.12.13. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "pyproject.toml",
+          "lines": "8"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "uv.lock",
+          "lines": "3"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/build/observation.md"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/build/image-facts.txt"
+        }
+      ]
+    },
+    {
+      "id": "locked-closure-builds-offline-after-fetch",
+      "statement": "The frozen lock with the s3 extra and no dev group installs 38 distributions without building any from source; with the project's own wheel the environment holds 39, including boto3 and botocore 1.43.75, pandas 3.0.6, pyarrow 26.0.1 and duckdb 1.5.6, and uv pip check finds it consistent.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "One local build of the toolbox stage (uv 0.12.3, --no-build for the closure). Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/build/summary.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/build/image-facts.txt"
+        }
+      ]
+    },
+    {
+      "id": "adaptive-request-shapes",
+      "statement": "disky's adaptive S3 path issues two kinds of request of its own: ListObjectsV2 through boto3's paginator, with an optional Prefix, an optional StartAfter, continuation tokens and no delimiter or MaxKeys; and HeadObject on the start key of a range whose start is not empty.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading. botocore can send requests of its own beside these, such as its retries and the bucket HEADs it sent after an emulated 400 (claim botocore-head-bucket-after-400). In every local observation the operations recorded were ListObjectsV2 and HeadObject, apart from those bucket HEADs. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_s3.py",
+          "lines": "154-195"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/localstack/summary.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/replay/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "head-on-nonempty-range-start",
+      "statement": "Before listing a range whose start is not empty, disky sends HeadObject on the start key: a 200 answer becomes a one-row page built from the HEAD response, an error code of 404 or NoSuchKey is read as an absent key, and any other error is raised; the range then lists with StartAfter set to the start.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading. Locally, HEADs on split keys that named objects were answered 200 and their objects appeared once in the listing; HEADs on other split keys were answered 404 and the run completed. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_s3.py",
+          "lines": "173-195"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/localstack/summary.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/replay/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "head-on-every-donated-range",
+      "statement": "Every donated range, a prefixed cold run's seed range and each warm seed with a non-empty start can cost one HeadObject, sent by the thread that takes the range; a cold whole-bucket run's first range starts empty and sends none.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading. Locally, a whole-bucket run at -P 2 -w 3 sent one HEAD per donated range (four), and prefixed runs sent one on the seed key. Warm starts were not exercised. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "428-434"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "303-309"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_s3.py",
+          "lines": "173-183"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/localstack/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "head-refusal-fails-the-run",
+      "statement": "When botocore raises an error for a HeadObject, after its own retries, with a code other than 404 or NoSuchKey, disky does not retry or requeue the range: the range fails, the run exits non-zero and writes no _SUCCESS.json, and the shards already written stay on disk.",
+      "scope": "runtime",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading; botocore's retry mode decides which answers it retries before raising (claim retries-per-thread-client). Observed locally for answers of 405 (the replay server's own) and 400 (emulated by a proxy): each refused HEAD appears once in the proxy log, and each run exited 1 without a marker; the two adaptive runs left shards. Each donated range was queued before its own HEAD was sent, as the source requires; the logs do not show how the refusals interleaved with later listing pages beyond their order. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_s3.py",
+          "lines": "175-181"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "313-319"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "351-355"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "385-396"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "466-476"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/replay/summary.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/replay/observation.md"
+        }
+      ]
+    },
+    {
+      "id": "replay-server-answers-head-405",
+      "statement": "The study's replay server, swath-replay v0.6.0 at the digest the harness allows, answers HeadObject on an object key with 405 Method Not Allowed, so a disky run cannot finish there once a range with a non-empty start needs its HEAD: an adaptive run that splits, and a run of either mode with a prefix.",
+      "scope": "compatibility",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Observed locally against the pinned server image: every HEAD disky sent (three on split keys, one on a prefix seed) was answered 405 and each run exited 1. This is a limit of the study's instrument, which serves ListObjectsV2 only, not a defect of the tool; the instrument was not changed. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/replay/summary.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/replay/observation.md"
+        }
+      ]
+    },
+    {
+      "id": "false-404-omits-split-key-object",
+      "statement": "When an endpoint answers 404 to the HeadObject on a key that names an object, disky omits that object and the run can still exit 0 with a success marker whose count matches its shards.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading (the 404 is read as absent and the following list starts after the key). Observed locally by a proxy that answered every HEAD 404 in front of the replay server: the three objects whose keys were the split keys were missing, the run exited 0 and its marker recorded 6,028 objects of 6,031. AWS S3 is not expected to answer a HEAD this way for a credential allowed to read the object; that was not run. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_s3.py",
+          "lines": "175-181"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_s3.py",
+          "lines": "189-191"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/replay/summary.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/replay/observation.md"
+        }
+      ]
+    },
+    {
+      "id": "botocore-head-bucket-after-400",
+      "statement": "When a HeadObject was answered 400, the run also sent HeadBucket requests before failing.",
+      "scope": "compatibility",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Observed once, with the 400 emulated by a proxy: three HeadBucket requests beside three refused HeadObject requests. Attributed to botocore 1.43.75's handling of a 400, not to disky's source, and not read in botocore's source here. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/replay/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "single-seed-cold-start",
+      "statement": "A cold run starts with one range: the whole bucket from an empty start, or a prefix P/ up to the next prefix after it; with --warm-from the previous run's recorded ranges replace it.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the pinned commit; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "428-442"
+        }
+      ]
+    },
+    {
+      "id": "prefix-made-a-folder",
+      "statement": "disky lists a prefix p as p stripped of slashes at both ends plus one trailing slash, and an empty or all-slash prefix as the whole bucket, so only a prefix with no leading slash and exactly one trailing slash is listed as given.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading. The study's adapter refuses any other prefix and passes an accepted one as the single argument --prefix=PREFIX. Locally, the prefixes folder/ and data/, and the option-shaped -a/ and --help/, listed exactly their keys. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "428"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/cli/bulk_list.py",
+          "lines": "126"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/localstack/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "donation-rule",
+      "statement": "A thread can donate the upper part of its remaining range when, after a non-empty page that does not cross its end, at least two pages have passed since the range began or since its last donation, it has kept a key, another thread is waiting for a range, and a split key strictly between its last key and its end exists. On an unbounded range the split key is declined when the last key's character, at the position where the range's first and last keys diverge, is outside the digit and ASCII-letter classes or at a class edge; on a bounded range it is interpolated between the last key and the end, descending past adjacent code points, and the donation needs that interpolation to return a key strictly inside the range. It keeps its paginator for the lower part and queues the upper part for any thread in any process. -P times -w is the most ranges listed at once; with -P 1 the threads run in the command's own process.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading. The idle count is read under a lock but the donation is not atomic with the read, so several owners can donate for one idle thread. How many ranges a large listing produces is unverified.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "66-71"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "115-153"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "168-192"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "242-258"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "272-309"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "454-462"
+        }
+      ]
+    },
+    {
+      "id": "head-page-counts-toward-split-gate",
+      "statement": "The one-row page built from a successful HEAD counts as a page toward the two-page donation gate, so a range whose start names an object can donate after its first list page.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading, and seen once locally: the prefix folder/ seed found its marker object by HEAD and donated folder/r after one list page. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "275-279"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_s3.py",
+          "lines": "182-183"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/localstack/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "split-keys-synthesized",
+      "statement": "Split keys are synthesized by code-point bisection: between the last key seen and the range's end on a bounded range, and at the position where the range's first and last keys diverge on an unbounded one, capped by the ASCII class of the character there; no request probes for structure and no split key is snapped to a real object.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading. Locally, a whole bucket whose first key starts with a space and whose bulk lies under data/ split at the one-character keys o, i, f and x, leaving 6,016 of 6,031 objects in the first range; o, i and f were planted as objects, x was not and its HEAD found nothing; that is one small bucket and says nothing about balance at scale. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "102-192"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/localstack/summary.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/replay/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "split-keys-unbounded-length",
+      "statement": "A split key can carry a supplementary-plane code point and can be up to four bytes longer than the key it was derived from, so near S3's 1,024-byte limit a split key can exceed it.",
+      "scope": "compatibility",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading; the over-limit case is inferred from the descent rule and was not run, and how a service answers such a HEAD or StartAfter is unverified.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "139-153"
+        }
+      ]
+    },
+    {
+      "id": "serial-mode-sends-no-head",
+      "statement": "At -P 1 -w 1 a run never donates, because its one thread is not counted idle while it holds the range; a cold whole-bucket run therefore sends no HeadObject and lists the bucket as one ListObjectsV2 continuation chain, while a prefixed run still sends one HeadObject on its seed key.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading. Observed locally, whole bucket, on LocalStack and on the replay server: seven ListObjectsV2 requests and no HEAD for 6,031 objects, one recorded range, exit 0, every key listed. With the prefix --help/ on LocalStack the seed HEAD was answered 404 and the run listed its key; with folder/ on the replay server it was answered 405 and the run exited 1. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "242-258"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "298"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "428-434"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/localstack/summary.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/replay/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "range-end-trimmed-client-side",
+      "statement": "S3 has no end bound, so a range lists until a page holds a key at or past its end, drops those keys and stops; the page that crosses the end is fetched in full.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the pinned commit; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "282-294"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_s3.py",
+          "lines": "161-166"
+        }
+      ]
+    },
+    {
+      "id": "widths-default",
+      "statement": "-P (worker processes) defaults to os.cpu_count(), the host's processor count rather than a container's CPU quota, and -w (range threads per process) defaults to 3; the help text tells users to scale -P with cores, not -w.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading and the built image's --help. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/cli/bulk_list.py",
+          "lines": "24-27"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/cli/bulk_list.py",
+          "lines": "46-48"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/build/bulk-list-help.txt"
+        }
+      ]
+    },
+    {
+      "id": "zero-threads-false-success",
+      "statement": "With -w 0 no range thread starts, and the run exits 0 with a success marker recording 0 objects and no ranges, having sent no request; -P 0 falls back to the default.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading. Observed once locally: -P 1 -w 0 over a 6,031-object LocalStack bucket exited 0 with objects 0, no ranges and one empty shard, and LocalStack's request log recorded no request for the run (the run's marker, shard list, stderr lines and empty request tally are in the record). The study's adapter refuses widths below 1. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/cli/bulk_list.py",
+          "lines": "24-27"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "357-369"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "484-501"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/localstack/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "no-anonymous-mode",
+      "statement": "disky has no unsigned request path: the S3 client takes boto3's ambient credentials or a named profile, so every request is signed and a run without credentials cannot list.",
+      "scope": "compatibility",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the pinned commit; mechanism only, no run observed it. The study's cases therefore sign.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_s3.py",
+          "lines": "55-101"
+        }
+      ]
+    },
+    {
+      "id": "endpoint-and-addressing",
+      "statement": "-E sets an S3-compatible endpoint and DT_S3_ADDRESSING_STYLE (virtual, path or auto) overrides boto's addressing style; -r sets the region.",
+      "scope": "compatibility",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading; path style with -E was used in every local observation. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_s3.py",
+          "lines": "69-96"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/localstack/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "retries-per-thread-client",
+      "statement": "Each thread's boto3 client uses botocore's adaptive retry mode with max_attempts 10 (DT_S3_MAX_ATTEMPTS overrides it), so botocore retries a request it classes as retryable, HeadObject included; disky adds no retry layer above it, and a range whose request botocore finally raises on is not retried or requeued.",
+      "scope": "runtime",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the pinned commit; mechanism only, no run observed it.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_s3.py",
+          "lines": "74-86"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "313-319"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "351-355"
+        }
+      ]
+    },
+    {
+      "id": "exists-policy",
+      "statement": "Over an output directory that already holds shards, -x error refuses, -x clear deletes and lists again, and -x reuse returns a completed run's count without listing.",
+      "scope": "operability",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the pinned commit; mechanism only, no run observed it. The adapter passes -x error into a fresh sink.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk.py",
+          "lines": "379-409"
+        }
+      ]
+    },
+    {
+      "id": "output-shards-and-marker",
+      "statement": "Each process that emits rows writes shard-<process>-<n>.parquet files with the columns bucket, name, size_bytes, created, storage_class_id, generation and version, and the parent writes _SUCCESS.json last, recording the bucket, the prefix as given, the object count, the mode and every finished range as start, end and rows; an empty listing gets one empty shard.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading, and every completed local run wrote this layout. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk.py",
+          "lines": "295-331"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk.py",
+          "lines": "364-376"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "482-503"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/localstack/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "shard-buffer-bounds-memory",
+      "statement": "Each thread hands its rows on once it holds at least 200,000, and hands on whatever remains when a range ends, through a queue of at most -w frames; each process writes a shard once it holds at least 1,000,000 rows and, at the end, one more shard of the rows still buffered if there are any, so a process that emits no rows writes no shard. A process can hold about a million rows before writing.",
+      "scope": "performance",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the pinned commit; mechanism only, no run observed it. Resident memory was not measured; claim memory-scaling-unverified.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk.py",
+          "lines": "58-59"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "267-271"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "285-288"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "313"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "339-345"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "376-392"
+        }
+      ]
+    },
+    {
+      "id": "duplicate-check-closes-every-run",
+      "statement": "Before writing its marker every adaptive run compares the row count with the distinct key count over all shards in DuckDB, and on a mismatch it fails without a marker and leaves the shards.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading; the check runs inside the timed command. It finds duplicates only, not omissions (claim no-omission-check). No local run produced a duplicate.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "484-488"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "506-546"
+        }
+      ]
+    },
+    {
+      "id": "no-omission-check",
+      "statement": "No step in disky detects a key missing from the listing: the marker's ranges are disjoint by construction and, in upstream's words, prove nothing about what was emitted.",
+      "scope": "correctness",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading; claim false-404-omits-split-key-object shows one way an omission passes.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "510-526"
+        }
+      ]
+    },
+    {
+      "id": "output-piecewise-sorted",
+      "statement": "Keys ascend within a range, but a shard interleaves the ranges its process listed and processes write separate shards, so the listing is piecewise sorted, not sorted.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading. In the local adaptive runs each process that emitted rows wrote one shard; in adaptive-prefix-folder one process emitted none and wrote none. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "26-31"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/localstack/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "etag-quoted-in-version",
+      "statement": "The version column holds the ETag as S3 sent it, quotes included, and the created column holds LastModified as a UTC timestamp.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading, and seen in every local listing. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_s3.py",
+          "lines": "169-171"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_s3.py",
+          "lines": "192-195"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk.py",
+          "lines": "316-326"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/localstack/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "storage-class-lossy",
+      "statement": "On S3 the storage_class_id column is 1 for STANDARD and 0 for every other class and for an absent class, because the adaptive path codes the class string with the Google Cloud Storage table; the class name is not kept.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading. The study emits - for the field. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/listing.py",
+          "lines": "33"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_adaptive.py",
+          "lines": "344-345"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk.py",
+          "lines": "324"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/localstack/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "head-row-storage-class-differs",
+      "statement": "A row built from a HEAD answer can carry storage_class_id 0 for a STANDARD object that a list row codes 1, because a HEAD answer can omit the storage class where a list answer carries it.",
+      "scope": "output",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Seen locally: the STANDARD objects f, i and o were coded 0 when the adaptive run against LocalStack found them by HEAD and 1 when the serial run listed them. Whether AWS S3's HEAD omits the class for every STANDARD object was not run. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk_s3.py",
+          "lines": "182-183"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/localstack/summary.json"
+        }
+      ]
+    },
+    {
+      "id": "planned-mode-other-family",
+      "statement": "Without -a, bulk-list runs a planned mode: a two-level delimiter listing discovers folders and packs them across processes; with a prior listing's weights (-W) it can first cut a hot folder into name ranges at boundaries precomputed from a sample of that listing. It divides the work before listing starts and never donates a range at run time, unlike the adaptive mode.",
+      "scope": "mechanism",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Source reading at the pinned commit; mechanism only, no run observed it. The study does not run the planned mode.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk.py",
+          "lines": "205-255"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/find/bulk.py",
+          "lines": "483-560"
+        }
+      ]
+    },
+    {
+      "id": "upstream-throughput-figures",
+      "statement": "disky's --help states that one process saturates at about 8,000 keys/s and quotes 8.3K, 17.1K, 34.5K, 68.1K and 89.8K keys/s at 1, 2, 4, 8 and 16 processes, measured on CoreWeave; these are upstream's figures, not the study's.",
+      "scope": "performance",
+      "status": "supported",
+      "disposition": "retained",
+      "qualification": "Supports only that upstream states the figures (help text at the pinned commit). They were not measured on the study's fixtures or machines and are not comparable to any study row.",
+      "evidence": [
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/Open-Athena/disky",
+          "commit": "1e0b516a57c1eeac994ab158c1634f990333170f",
+          "path": "src/disk_tree/cli/bulk_list.py",
+          "lines": "46"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-1e0b516/build/bulk-list-help.txt"
+        }
+      ]
+    },
+    {
+      "id": "throughput-unverified",
+      "statement": "disky's listing rate, CPU use and wall time at the study's fixture sizes are unknown.",
+      "scope": "performance",
+      "status": "unverified",
+      "disposition": "retained",
+      "qualification": "No study run has timed disky; the local observations make no timing claim.",
+      "evidence": [
+        {
+          "kind": "none",
+          "reason": "no committed run record times disky"
+        }
+      ]
+    },
+    {
+      "id": "memory-scaling-unverified",
+      "statement": "How disky's peak memory, including the closing DuckDB duplicate check, grows with the listing, -P and -w is unknown.",
+      "scope": "performance",
+      "status": "unverified",
+      "disposition": "retained",
+      "qualification": "Scale-dependent behaviour cannot be settled at observation scale.",
+      "evidence": [
+        {
+          "kind": "none",
+          "reason": "no run has measured disky's memory at scale"
+        }
+      ]
+    },
+    {
+      "id": "completeness-at-scale-unverified",
+      "statement": "Whether disky's adaptive listing of a large bucket is complete and free of duplicates on AWS S3 is unknown.",
+      "scope": "correctness",
+      "status": "unverified",
+      "disposition": "retained",
+      "qualification": "The local observations cover a 6,031-object bucket; no verifier verdict exists.",
+      "evidence": [
+        {
+          "kind": "none",
+          "reason": "no run on AWS S3 or at scale, and no verifier verdict"
+        }
+      ]
+    }
+  ]
+}
