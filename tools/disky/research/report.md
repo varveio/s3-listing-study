@@ -15,7 +15,7 @@ to the file at that commit.
 | Field | Value |
 | --- | --- |
 | Repository | [`Open-Athena/disky`](https://github.com/Open-Athena/disky). The same history is also published as `runsascoded/disky`, which was renamed from `runsascoded/disk-tree` (the old URL redirects). The command, Python package and environment variables keep the old name: `disk-tree`, `disk_tree`, `DT_*`. |
-| Branch carrying the lister | `cloud`. The default branch, `front-door`, holds the public site and documentation. The deployment branches (`cw`, `gcs`, `hf`, `r2`) merge `cloud`. |
+| Branch carrying the lister | `cloud`. The default branch, `front-door`, holds the public site and documentation. The deployment branches (`cw`, `gcs`, `hf`, `r2`) merge from `cloud`. All four contain the last change to the listing modules (`336ebb33d`), and `cw` also contains the pinned commit. |
 | Pinned commit | `1e0b516a57c1eeac994ab158c1634f990333170f`, committed 2026-12-15 19:10 −05:00. `cloud` still pointed at it when fetched on 2026-12-16. |
 | Release | **None for the lister.** GitHub lists no releases on `Open-Athena/disky`, and its tags mark archives and site builds. PyPI's `disk-tree` 0.0.1 and 0.0.2 date from 2023, before the cloud listers existed. `pyproject.toml` says `version = "0.1.0"`; that string is not a release. A capsule therefore pins a commit, not a tag. |
 | Listing code stability | `bulk_adaptive.py` and `bulk_s3.py` were last changed on 2026-10-22 (`336ebb33d`). `bulk_adaptive.py` first appeared on 2026-08-15. At the `cw` deployment branch head (`22d809a4c`, 2026-12-15) the listing files, `pyproject.toml` and `uv.lock` are identical to the pin. |
@@ -23,9 +23,12 @@ to the file at that commit.
 | Listing dependencies (locked) | boto3 and botocore 1.43.75, s3transfer 0.19.2 (the S3 client); s3fs 2026.9.0 with aiobotocore 3.9.1 and fsspec 2026.9.0 (prefix discovery in planned mode, and output paths); pandas 3.0.6 and pyarrow 26.0.1 (shards); duckdb 1.5.6 (the duplicate check). `uv sync --frozen --extra s3 --no-dev` installed exactly these versions. |
 | Licence | No LICENSE file in the tree; `pyproject.toml` declares `license = {text = "Apache License 2.0"}` [SRC pyproject.toml:7 @ 1e0b516a5](https://github.com/Open-Athena/disky/blob/1e0b516a57c1eeac994ab158c1634f990333170f/pyproject.toml#L7). |
 
-disky is a storage-usage analyser: scheduled scans of a store's buckets feed a
-treemap site with sizes over time, diffs between scans and owners. Listing is
-the first of two steps. `disk-tree bulk-list` writes one Parquet row per object
+disky describes itself as a cloud storage analyser: a scanning and indexing
+command-line tool for S3, R2 and GCS buckets, plus a treemap site over its
+indexes that can drill in, filter and diff between scans
+[SRC README.md:8 @ 1e0b516a5](https://github.com/Open-Athena/disky/blob/1e0b516a57c1eeac994ab158c1634f990333170f/README.md#L8);
+[SRC README.md:35 @ 1e0b516a5](https://github.com/Open-Athena/disky/blob/1e0b516a57c1eeac994ab158c1634f990333170f/README.md#L35).
+Listing is the first of two steps. `disk-tree bulk-list` writes one Parquet row per object
 ("layer 1"), and `disk-tree import` aggregates those rows per path for the site
 [SRC src/disk_tree/cli/bulk_list.py:1-12 @ 1e0b516a5](https://github.com/Open-Athena/disky/blob/1e0b516a57c1eeac994ab158c1634f990333170f/src/disk_tree/cli/bulk_list.py#L1-L12).
 The study's subject is the first step alone. It is a documented command with
@@ -40,7 +43,10 @@ default **planned** mode is described more briefly below.
 The Rust crate under `bench/full-scan/` is not a lister. Its manifest describes
 an in-memory interval store for the treemap's query path
 [SRC bench/full-scan/Cargo.toml:5 @ 1e0b516a5](https://github.com/Open-Athena/disky/blob/1e0b516a57c1eeac994ab158c1634f990333170f/bench/full-scan/Cargo.toml#L5),
-and its dependencies include no S3 or HTTP client.
+Its dependencies include no S3 client; its one HTTP crate, `tiny_http`, is a
+server
+[SRC bench/full-scan/Cargo.toml:17-31 @ 1e0b516a5](https://github.com/Open-Athena/disky/blob/1e0b516a57c1eeac994ab158c1634f990333170f/bench/full-scan/Cargo.toml#L17-L31).
+Its source never mentions `ListObjects` or `StartAfter`.
 
 ## Entry point and request shapes
 
