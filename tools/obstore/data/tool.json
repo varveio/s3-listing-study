@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../schemas/tool.schema.json",
+  "schema_version": 1,
+  "slug": "obstore",
+  "display_name": "obstore",
+  "entry_type": "runnable_lister",
+  "upstream": { "repository": "https://github.com/apache/arrow-rs-object-store" },
+  "language": "Python bindings over Rust (object_store)",
+  "license": "MIT",
+  "tested": {
+    "variant": "upstream",
+    "repository": "https://github.com/developmentseed/obstore",
+    "version": {
+      "value": "0.12.1",
+      "provenance": { "kind": "observation", "reference": "../receipts/observations-v0.12.1/build/version.txt" }
+    },
+    "revision": {
+      "value": "117240db630f181da49bc5297bb23ef3dece2b2b",
+      "provenance": { "kind": "documentation", "reference": "https://github.com/developmentseed/obstore/releases/tag/py-v0.12.1" }
+    }
+  },
+  "study": {
+    "groundwork_status": "in-progress",
+    "smoke_execution_status": "not-run",
+    "verification_status": "not-attempted",
+    "auth_status": "anonymous",
+    "benchmark_eligibility": "undecided"
+  },
+  "evidence_roots": ["../receipts/observations-v0.12.1"]
+}

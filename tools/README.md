@@ -43,6 +43,7 @@ a million sequential pages.
 | [`MinIO mc`](minio-mc/) | A serial client-side iterator | Completed 4.08M, count matched, in 419.7 s. Not carried further. |
 | [`s3kor`](s3kor/) | Serial listing; its parallelism is in transfers | Completed 4.08M, count matched, in 411.0 s; three other rows returned one row more. Not carried further. |
 | [`s5cmd`](s5cmd/) `ls` | One serial chain; see also "supplied partitions" below | Its serial arm ran on 4.08M only. |
+| [`obstore`](obstore/) (0.12.1) | A Python library over Rust `object_store`: one demand-driven `ListObjectsV2` chain, run through a small study-written launcher | No rows: registered after the release. Groundwork only: source research at the pinned tag and local observations against an S3 emulator and the Go replay server. |
 
 ### Prefix discovery
 
@@ -85,7 +86,6 @@ Source-only research entries, not runnable capsules, with no study run records o
 
 | candidate | pinned source | what it is | entry |
 | --- | --- | --- | --- |
-| obstore | `py-v0.12.1` @ `117240d`, Rust `object_store` 0.14.2 | Python bindings over Rust `object_store`; one serial `ListObjectsV2` chain streamed as Python dicts or Arrow batches | [`obstore/`](obstore/) |
 | Daft | v0.7.26 (`aad22b9`), latest stable on 2026-12-16 | `daft.from_glob_path` metadata DataFrame: a per-directory delimiter walk that falls back to one flat serial chain on wide directories; key and size only, marker objects filtered | [daft/](daft/) |
 | DataChain | 0.63.4 @ `8b7e923`; s3fs 2026.9.0, aiobotocore 3.10.0 | Python data library; `list_storage` streams a listing and `read_storage` writes or reuses a catalog snapshot; key-range splitting is enabled by default where supported, and occurs only when a listing is long enough and split points qualify | [`datachain/`](datachain/) |
 | disky | `Open-Athena/disky` branch `cloud` @ `1e0b516a5` (no release) | `disk-tree bulk-list -a`: adaptive range splitting with a `HeadObject` on each non-empty range start; Parquet output | [`disky/`](disky/) |
