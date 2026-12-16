@@ -1,0 +1,17 @@
+# What `campaign.py rules` reads for the Daft addendum plan beside it,
+# transcribing its header and adding nothing to it; plan_sha256 binds this file
+# to the plan's bytes.
+rules_version: 1
+plan: noaa-nws-fourcastnetgfs-pds.yaml
+plan_sha256: 2b792518fccd6515347250a618be704fd66f25b29e8b72628fbdfadb1846b0ad
+
+# Rule 1: the manifest's row total. Daft's glob filter drops none of this
+# fixture's keys (tools/daft/receipts/observations-v0.7.26/fourcast-filter-audit/):
+# no exclusion.
+staged_count: {rows: 4081170, source: manifest, exclusions: []}
+
+# Rule 2.
+accumulating:
+  - {tool: daft, mode: glob-jsonl, basis: "claim seen-paths-retained"}
+
+# Rule 3: none; glob-jsonl is not a single continuation chain.

@@ -163,7 +163,7 @@ RESOURCE_FIELDS = (*BOX_FIELDS, *PROCESS_FIELDS)
 SCHEDULE_FIELDS = ("reps", "timeout_s")
 
 # Whether the request is signed is a fact about the subject, not a plan's
-# preference: four of the eleven tools have no unsigned path and four can only
+# preference: four tools have no unsigned path and some can only
 # list anonymously, so each capsule declares what it can issue and the plan
 # supplies the role to sign *with* when signing is required. A role is an
 # identity — a signing case runs as the service account that may read the
@@ -219,8 +219,8 @@ ROW_CONFIG = "config"
 # the failures are the finding, so `retry` leaves them alone.
 STATISTICS = ("timing", "rate")
 
-# What a layer may state: what every case under it inherits. No `mode` — eleven
-# tools have eleven mode vocabularies, so nothing above a row has one to state.
+# What a layer may state: what every case under it inherits. No `mode` — each
+# tool has its own mode vocabulary, so nothing above a row has one to state.
 # `signed` is here as well as in a row, for a roster swept as one stratum.
 LAYER_FIELDS = (
     "signed",
@@ -571,7 +571,7 @@ def default_path(bucket: str) -> Path:
 class HeapConfig:
     """The share of the visible ceiling a managed runtime may use as heap.
 
-    Not part of a plan: nine of the eleven tools have no heap to size, so a
+    Not part of a plan: most tools have no heap to size, so a
     per-bucket setting would be a knob most cases ignore and every plan restates.
     The share travels to the capsule, which owns the translation into whatever
     variable its runtime reads (`capsule-contract.md` § *The ceiling, and the

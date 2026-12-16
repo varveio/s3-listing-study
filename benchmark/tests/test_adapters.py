@@ -18,21 +18,24 @@ from __future__ import annotations
 import base64
 import functools
 import hashlib
+import importlib.util
 import io
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
 
+from benchmark import adapters as harness_adapters
 from benchmark.runtime import duckdb_adapter
 from benchmark.runtime.contract import FIELD_COUNT, MTIME_RE, ContractViolation, Record, parse_line
 from benchmark.runtime.duckdb_adapter import emit_result, existing_input_path
@@ -46,6 +49,7 @@ from tests.adapters.equivalence import (
 
 PORTED = (
     "aws-cli",
+    "daft",
     "minio-mc",
     "obstore",
     "ps3",
@@ -81,6 +85,8 @@ def read_records(stream: io.BytesIO) -> Iterator[Record]:
 DATASET_MODES: set[tuple[str, str]] = {("swath", "list-dataset")}
 
 UNEXERCISED = {
+    # Observations only (receipts/observations-v0.7.26): no run.meta payload.
+    "daft": {"glob-jsonl"},
     "ps3": {"list-versions"},
     # The hinted mode's first live run (c-2026-08-17-large, noaa-rtma-pds)
     # postdates the committed corpus; no committed payload reaches it yet.
@@ -505,6 +511,28 @@ FIXTURES[("swath", "list-tsv-zst")] = (
     SWATH_KEYS,
 )
 
+# Daft's launcher writes one {"path", "size"} object per row, the path being
+# s3://<bucket>/<key> exactly as the SDK returned the key. Synthetic, in the
+# launcher's own json.dumps spelling (ASCII-escaped): the keys a URL parser would
+# rewrite -- a leading '/', a repeated '/', '#', '?', '%2F' -- and non-ASCII.
+DAFT_KEYS = [
+    "/lead",
+    "a//b",
+    "dir#1/f?x",
+    "pct%2Fdir/k",
+    "space dir/caf\u00e9/\U0001f600.txt",
+    "nonzero-slash/",
+    "x",
+]
+FIXTURES[("daft", "glob-jsonl")] = (
+    "".join(
+        json.dumps({"path": f"s3://bkt/{key}", "size": index}) + "\n"
+        for index, key in enumerate(DAFT_KEYS)
+    ).encode(),
+    "",
+    [key.encode("utf-8") for key in DAFT_KEYS],
+)
+
 # obstore 0.12.1's launcher output from the emulator observation: JSON lines,
 # keys already through object_store's path parser, so the expected keys are the
 # `path` members in the order the launcher wrote them.
@@ -870,6 +898,9 @@ LINE_IS_RECORD_MODES = {
     ("s3kor", "list"),
     ("s3kor", "list-versions"),
     ("obstore", "stream-jsonl"),
+    # One JSON object per physical line: the launcher writes nothing at all for
+    # an empty scope, and a blank line is not a row.
+    ("daft", "glob-jsonl"),
 }
 
 # Every (mode, empty payload) pair, minus the combinations that are not an
@@ -2560,6 +2591,260 @@ def test_swath_a_symlinked_text_input_is_judged_by_the_report_beside_its_name(
     (native / "listing.tsv.zst").symlink_to(elsewhere / "listing.tsv.zst")
     _report(native, lambda r: r["output"]["text"].__setitem__("rows", 1))
     assert _swath_agree("list-tsv-zst", native, reason="output.text.rows is 1") == "refuse"
+
+
+# ── daft: the launcher's JSON Lines ─────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("payload", "prefix", "reason"),
+    [
+        (b'{"path": "s3://b/k", "size": null}\n', "", "size is not an integer"),
+        (b'{"path": "s3://b/k", "size": -1}\n', "", "negative"),
+        (b'{"path": "s3://b/k", "size": true}\n', "", "size is not an integer"),
+        (b'{"path": "s3://b/k", "size": 1.0}\n', "", "size is not an integer"),
+        (b'{"path": "s3://b/k", "size": 1}\n{"path": "s3://c/k", "size": 1}\n', "", "bucket"),
+        (b'{"path": "s3://b/k", "size": 1}', "", "not terminated"),
+        (b'{"path": "s3://b/k", "size": 1}\n\n', "", "empty"),
+        (b'{"path": "s3://b/", "size": 1}\n', "", "empty key"),
+        (b'{"path": "s3://b", "size": 1}\n', "", "no bucket and key"),
+        (b'{"path": "gs://b/k", "size": 1}\n', "", "not an s3://"),
+        (b'{"path": "s3://b/k", "size": 1, "num_rows": null}\n', "", "exactly"),
+        (b'{"path": "s3://b/k", "path": "s3://b/j", "size": 1}\n', "", "twice"),
+        (b'["s3://b/k", 1]\n', "", "exactly"),
+        (b'{"path": "s3://b/a\\tb", "size": 1}\n', "", "TAB"),
+        (b'{"path": "s3://b/\\ud800", "size": 1}\n', "", "UTF-8"),
+        (b'{"path": "s3://b/q/k", "size": 1}\n', "p/", "outside the requested prefix"),
+        (b'{"path": "s3://b/p/k", "size": 1}\n', "p", "end with '/'"),
+    ],
+)
+def test_daft_refuses_what_it_cannot_represent(payload: bytes, prefix: str, reason: str) -> None:
+    """Normalising and counting refuse the same products, for the same reason.
+
+    The normaliser streams, so rows before the refused line may already be on
+    stdout; the harness discards the output of a normaliser that exits nonzero
+    (``adapters.normalize_to_path`` raises)."""
+    done = run("daft", "glob-jsonl", prefix, payload)
+    assert done.returncode != 0
+    assert b"ContractViolation" in done.stderr
+    assert reason.encode() in done.stderr
+    with pytest.raises(ValueError, match=reason):
+        load_adapter(REPO, "daft").count_rows(payload, "glob-jsonl", prefix=prefix)
+
+
+def test_daft_keeps_duplicates_and_a_key_equal_to_its_prefix() -> None:
+    """Rows are not added or removed: a duplicate path stays visible, and an
+    object whose key is exactly the prefix (a nonzero ``p/``) is a row."""
+    payload = (
+        b'{"path": "s3://b/p/", "size": 3}\n'
+        b'{"path": "s3://b/p/k", "size": 1}\n'
+        b'{"path": "s3://b/p/k", "size": 1}\n'
+    )
+    done = run("daft", "glob-jsonl", "p/", payload)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout == b"p/\t3\t-\t-\t-\np/k\t1\t-\t-\t-\np/k\t1\t-\t-\t-\n"
+    assert load_adapter(REPO, "daft").count_rows(payload, "glob-jsonl", prefix="p/") == 3
+
+
+DAFT_OPTION_PREFIXES = [
+    "-a/",
+    "-1/",
+    "-/",
+    "--help/",
+    "-h/",
+    "--input/",
+    "--config=x/",
+    "--/",
+    "--prefix=x/",
+    "=/",
+]
+
+
+@pytest.mark.parametrize("prefix", DAFT_OPTION_PREFIXES)
+def test_daft_normalizer_reads_an_option_shaped_prefix_as_the_prefix(
+    prefix: str, tmp_path: Path
+) -> None:
+    """The harness passes ``MODE PREFIX`` first; a prefix is never an option, and
+    the harness's normalise and count entry points agree on it."""
+    payload = json.dumps({"path": f"s3://b/{prefix}k", "size": 1}).encode() + b"\n"
+    done = run("daft", "glob-jsonl", prefix, payload)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout == f"{prefix}k\t1\t-\t-\t-\n".encode()
+    product = tmp_path / "listing.jsonl"
+    product.write_bytes(payload)
+    out = tmp_path / "normalized.txt"
+    adapter_dir = REPO / "tools/daft/adapter"
+    harness_adapters.normalize_to_path(
+        adapter_dir, "daft", "glob-jsonl", prefix, out, input_path=product
+    )
+    assert out.read_bytes() == done.stdout
+    assert (
+        harness_adapters.count_rows(adapter_dir, "daft", "glob-jsonl", prefix, product, tmp_path)
+        == 1
+    )
+
+
+@pytest.mark.parametrize("prefix", DAFT_OPTION_PREFIXES)
+def test_daft_launcher_reads_an_option_shaped_prefix_as_the_prefix(
+    prefix: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The adapter renders ``--prefix=VALUE``; the launcher's parser keeps the value."""
+    launcher = _daft_launcher(monkeypatch)
+    args = launcher._parser().parse_args(
+        ["--bucket=b", "--region=r", f"--prefix={prefix}", "--output=/o", "--max-connections", "8"]
+    )
+    assert args.prefix == prefix
+    assert launcher._refusal(args) is None
+    assert (
+        launcher._spelling_refusal(
+            ["--bucket=b", "--region=r", f"--prefix={prefix}", "--output=/o"], args
+        )
+        is None
+    )
+
+
+def _daft_launcher(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    """Load the launcher without leaving bytecode in ``build/``: every file there
+    is a build input, so a stray ``__pycache__`` would move ``tool_build_sha256``."""
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
+    path = REPO / "tools/daft/build/daft_list.py"
+    spec = importlib.util.spec_from_file_location("_daft_launcher", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert not (path.parent / "__pycache__").exists()
+    return module
+
+
+@pytest.mark.parametrize(
+    ("path", "bucket", "prefix", "inside"),
+    [
+        ("s3://b/k", "b", "", True),
+        ("s3://b//lead", "b", "", True),
+        ("s3://b/p/", "b", "p/", True),
+        ("s3://b/p/k", "b", "p/", True),
+        ("s3://bb/k", "b", "", False),
+        ("s3://c/k", "b", "", False),
+        ("s3://b/", "b", "", False),
+        ("s3://b/q/k", "b", "p/", False),
+        (None, "b", "", False),
+    ],
+)
+def test_daft_launcher_refuses_a_row_outside_the_requested_bucket(
+    path: object, bucket: str, prefix: str, inside: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The check the normaliser cannot make, since it is never handed the bucket."""
+    assert _daft_launcher(monkeypatch).in_scope(path, bucket, prefix) is inside
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--bucket=b", "--region=r", "--prefix=p", "--output=/o", "--max-connections", "8"],
+        ["--bucket=b", "--region=r", "--prefix=p*/", "--output=/o", "--max-connections", "8"],
+        ["--bucket=b/c", "--region=r", "--prefix=", "--output=/o", "--max-connections", "8"],
+        ["--bucket=b", "--region=r", "--prefix=", "--output=/o", "--max-connections", "0"],
+        ["--bucket=b", "--region=r", "--prefix=", "--output=/o", "--max-connections", str(2**32)],
+        # A string value not spelled --name=VALUE, or given twice, is refused.
+        ["--bucket=b", "--region=r", "--prefix", "x/", "--output=/o", "--max-connections", "8"],
+        # A bare spelling beside an = spelling: argparse would keep the last.
+        [
+            "--bucket=b",
+            "--region=r",
+            "--prefix",
+            "p/",
+            "--prefix=",
+            "--output=/o",
+            "--max-connections",
+            "8",
+        ],
+        [
+            "--bucket=b",
+            "--region=r",
+            "--prefix=",
+            "--prefix",
+            "p/",
+            "--output=/o",
+            "--max-connections",
+            "8",
+        ],
+        # Prefixes Daft's glob would rewrite by dropping empty fragments.
+        ["--bucket=b", "--region=r", "--prefix=/a/", "--output=/o", "--max-connections", "8"],
+        ["--bucket=b", "--region=r", "--prefix=a//b/", "--output=/o", "--max-connections", "8"],
+        ["--bucket=b", "--region=r", "--prefix=/", "--output=/o", "--max-connections", "8"],
+        [
+            "--bucket=b",
+            "--region=r",
+            "--prefix=a/",
+            "--prefix=b/",
+            "--output=/o",
+            "--max-connections",
+            "8",
+        ],
+    ],
+)
+def test_daft_launcher_refuses_a_request_before_importing_daft(
+    argv: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exit 2 without importing Daft, which is not installed in this environment."""
+    assert _daft_launcher(monkeypatch).main(argv) == 2
+
+
+def test_daft_observed_product_normalises_to_the_bucket_less_the_filtered_objects() -> None:
+    """The real v0.7.26 product from the emulator observation, through the
+    harness's normaliser: the 337 keys written less the ten the glob filter names."""
+    observed = REPO / "tools/daft/receipts/observations-v0.7.26/adapter-modes"
+    record = json.loads((observed / "summary.json").read_text())
+    payload = (observed / "awkward-listing.jsonl").read_bytes()
+    outputs = record["awkward"]["raw_outputs"]
+    assert hashlib.sha256(payload).hexdigest() == outputs["native/listing.jsonl"]["sha256"]
+    keys = record["daft_awkward_keys"]
+    done = run("daft", "glob-jsonl", "", payload)
+    assert done.returncode == 0, done.stderr
+    assert hashlib.sha256(done.stdout).hexdigest() == outputs["normalized.txt"]["sha256"]
+    records = list(read_records(io.BytesIO(done.stdout)))
+    emitted = {record.key: int(record.size or "-1") for record in records}
+    filtered = {
+        "_SUCCESS",
+        "dir-with-marker/",
+        "marker/",
+        "spark/.part-00000.parquet.crc",
+        "spark/Part-00001.CRC",
+        "spark/_COMMITTED_456",
+        "spark/_Common_Metadata",
+        "spark/_SUCCESS",
+        "spark/_metadata",
+        "spark/_started_123",
+    }
+    assert len(keys) == 337
+    assert emitted == {
+        row["key"].encode(): row["size"] for row in keys if row["key"] not in filtered
+    }
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    ["", "a/", "-a/", "--/", "=/", "/", "/a/", "a//b/", "a/b//", "//", "p", "p*/", "p[0]/", "q\\/"],
+)
+def test_daft_adapter_and_launcher_agree_on_every_prefix(
+    prefix: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One rule in two places: what the adapter compiles, the launcher accepts."""
+    from benchmark.runtime.command_adapter import (
+        CommandAdapterError,
+        CommandRequest,
+        load_command_adapter,
+    )
+
+    adapter = load_command_adapter(REPO / "tools/daft/adapter/command.py")
+    try:
+        adapter.compile(
+            CommandRequest("glob-jsonl", "b", "r", prefix, tool="daft", sink_dir="/sink")
+        )
+        compiled = True
+    except CommandAdapterError:
+        compiled = False
+    assert compiled == (_daft_launcher(monkeypatch).prefix_refusal(prefix) is None)
 
 
 # ── obstore: the launcher's JSON lines ───────────────────────────────────────

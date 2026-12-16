@@ -57,3 +57,32 @@ late_registrations:
         plan_sha256: 71f721464afbd911ad81cf055f55878ea865826cf092cc2e96f3c41c497acf9b
       - path: benchmark/plans/examples/repeatability/noaa-nws-rtofs-pds.yaml
         plan_sha256: 9a5ca8273adfc76d81fee5b29de7af79cb5765e3731c37fc1313d53bc824b02f
+  - tool: daft
+    reason: registered after these plans were written; it enters each rung that has run through an addendum
+    plans:
+      - path: benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml
+        plan_sha256: 6f01d6e891cab4396cb911d30d8ed299fb26eb7594a1c8a5192789cb531b9d5d
+      - path: benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-obstore/noaa-nws-fourcastnetgfs-pds.yaml
+        plan_sha256: 4612a84a30de5c39afa9b184b6e4535b9b08bb5dcf3ba682e04e201de7c96526
+      - path: benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml
+        plan_sha256: be9f8e4ace9f765ee4d37c23f563015e0750dfc90ee43ec7b8effa12a8af090d
+      - path: benchmark/plans/campaigns/fourcast-replay/tune-no-latency/noaa-nws-fourcastnetgfs-pds.yaml
+        plan_sha256: 6971e3047ecca0069cfffed16a6bc04d5c288c42164b9b190c5af30a55c85152
+      - path: benchmark/plans/campaigns/nara-replay/go-screen/nara-1950-census.yaml
+        plan_sha256: 7b1c7f5145e3151d62ffea2088fe131fde56dbd550fa968f430d8d0035ee5ce2
+      - path: benchmark/plans/campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml
+        plan_sha256: 6ddc2031521148cfabb8401cb9d8d8e8276ce3522ba7748db97a7a209c6dfec2
+      - path: benchmark/plans/campaigns/real-changesets-replay/go-screen/real-changesets.yaml
+        plan_sha256: fc3f0e0da48de686d14d45717c71a68c35f54c19909eaa8701ccaa243d0cd7d2
+      - path: benchmark/plans/canaries/go-replay/noaa-nws-fourcastnetgfs-pds.yaml
+        plan_sha256: 5be76a36b359546d2d0dc6b679ddc03d9ccc7d53ae10b1fdd5298af4eb6af5d4
+      - path: benchmark/plans/canaries/noaa-ghcn-pds.yaml
+        plan_sha256: 2e2d4c3e5e68756fe60fe83c6d5ef80b90e8539c3bc00b0f95a66eb16580180d
+      - path: benchmark/plans/canaries/runner-replay-canary.yaml
+        plan_sha256: 3f63d4ae4d60c82e8dd318de0c5786d39f214ecdac5992bf8a7f4dac1517e951
+      - path: benchmark/plans/examples/noaa-ghcn-pds.yaml
+        plan_sha256: d568b4a5efd212c2e10d375f201f5c30cf23858b7ca19da998898db805fc7aab
+      - path: benchmark/plans/examples/noaa-rtma-pds.yaml
+        plan_sha256: 71f721464afbd911ad81cf055f55878ea865826cf092cc2e96f3c41c497acf9b
+      - path: benchmark/plans/examples/repeatability/noaa-nws-rtofs-pds.yaml
+        plan_sha256: 9a5ca8273adfc76d81fee5b29de7af79cb5765e3731c37fc1313d53bc824b02f

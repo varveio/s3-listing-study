@@ -75,6 +75,8 @@ def select_stream(meta: dict[str, str], receipt: Path) -> tuple[str, str]:
 # Never adjust one to make a red gate go green.
 EXPECTED_PAYLOADS = {
     "aws-cli": 15,
+    # Observations only (receipts/observations-v0.7.26), no replayable run.meta.
+    "daft": 0,
     "minio-mc": 10,
     # Observations only (receipts/observations-v0.12.1), no replayable run.meta.
     "obstore": 0,

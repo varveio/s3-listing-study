@@ -76,9 +76,10 @@ def test_dockerfile_is_self_contained_and_checksum_pinned() -> None:
     assert "_PARENT" not in source
     assert "SHARED_BASE" not in source
     # obstore's stage fetches two wheels: the subject's and its one dependency's.
-    assert source.count("ADD --checksum=sha256:") == 13
+    assert source.count("ADD --checksum=sha256:") == 14
     for stage in (
         "aws_cli_install",
+        "daft_install",
         "minio_mc_install",
         "obstore_install",
         "ps3_install",
@@ -111,6 +112,9 @@ def test_toolbox_context_contains_only_runtime_adapters_and_exact_build_inputs()
         # The retired Java Swath capsule is history, not a subject: its adapter
         # stays out of the worker image.
         "tools/swath-java",
+        "!tools/daft/build/",
+        "!tools/daft/build/requirements.txt",
+        "!tools/daft/build/daft_list.py",
         "!tools/s3-fast-list/build/",
         "!tools/s3-fast-list/build/Cargo.lock",
         "!tools/obstore/build/",
@@ -125,6 +129,8 @@ def test_toolbox_context_contains_only_runtime_adapters_and_exact_build_inputs()
         "**/*.pyc",
     ]
     required_inputs = {
+        "tools/daft/build/requirements.txt",
+        "tools/daft/build/daft_list.py",
         "tools/obstore/build/requirements.txt",
         "tools/obstore/build/obstore_list.py",
         "tools/s3-fast-list/build/Cargo.lock",
