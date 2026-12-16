@@ -131,7 +131,9 @@ Current-object rows follow `swath/s3-objects/v1` (claim `s3-columns`); TSV
 is lossless with `\N` for null (claim `tsv-escaping-lossless`); TSV and
 JSONL print times in UTC with six fraction digits, truncated from the wire
 value (claim `mtime-microseconds-truncated`). Parquet fails on a key over
-1,024 bytes that reaches its writer; text has no such check (claim `parquet-key-cap-1024`).
+1,024 bytes that reaches its writer; text has no such check; and in dataset output an
+otherwise accepted key that reaches the pinned SeekParquet page writer can enter the
+STRING key column without UTF-8 validation (claim `parquet-key-cap-1024`).
 
 A text file is renamed into place after an error-free run, and later steps
 can still fail with it in place (claim `text-file-temp-rename`). Stdout has
@@ -148,8 +150,10 @@ directory sync (claim `manifest-visible-before-sync-failure`).
 
 Exit codes are in claim `exit-codes`. A detected broken pipe on stdout gives
 an OK outcome with `complete: false`, and exit 0 if the later report write
-succeeds (claim `stdout-close-exit-0`). The stall watchdog acts on unchanged
-sampled liveness and does not always warn first; `--max-duration` and `--spill-wait-timeout` set other stop
+succeeds (claim `stdout-close-exit-0`). The stall watchdog stops a run whose
+sampled liveness has stayed unchanged for the timeout, and warns once per idle
+period if a sample finds the idle time at or past half but below the timeout;
+`--max-duration` and `--spill-wait-timeout` set other stop
 causes (claim `stall-watchdog`). Signals and the forced exit are in claim
 `signal-handling`; an older report can remain at the `--report` path (claim
 `stale-report-at-path`). The report's request counters and what they count
@@ -177,7 +181,8 @@ triggers it is unverified. Ranked in
    `coverage-complete-is-not-a-check`).
 2. A page can lose an in-range key that follows its first key above `hi`
    without an error (claim `nonmonotonic-page-hides-keys`); an entry without
-   `Key` can pass the order checks as an empty first key (claim
+   `Key` can pass the order checks as an empty first key, which a dataset
+   run's Parquet writer refuses and the text writers accept (claim
    `absent-key-empty-string`); `KeyCount` is not compared with the entries
    (claim `keycount-discarded`); a result closed early with entries after it
    can be accepted as short (claim `trailing-content-after-root-ignored`).

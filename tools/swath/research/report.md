@@ -385,3 +385,46 @@ and key cap), `internal/order/durable_replay.go` (`replayCert`,
 hand-off, the AWS SDK and Go standard library beyond the options swath
 passes, other providers, the replay server and endpoint checker, the rest of
 `reader/`, `refresh/`, Windows shims, direct bucket output.
+
+## 11. Supplement: the pinned Parquet writer's key checks (2026-12-16)
+
+A source reading of the dataset writer's hand-off to its external Parquet
+module, at the v0.6.0 tag and at the module version its `go.mod` pins:
+`github.com/varveio/seekparquet/go v0.5.0` [SRC go.mod:22], go.sum hash
+`h1:UgF1yYBktuxJ8mPMLAtr2TxcID2ziyBvt5KQI/nB0Qk=`, which is commit
+`9b56eecfbe5fbb81ac6d9e106c58369c7d5070dc` at tag `go/v0.5.0` of
+`github.com/varveio/seekparquet`. The anchor checker resolves only the tested
+repository, so the module's lines below are cited as text, not as checked
+anchors.
+
+swath's dataset writer creates each part with the module's part writer, keys
+declared unique unless the schema groups versions
+[SRC internal/parquetout/writer.go:214-228], fills a page's key
+column with each row's key as raw bytes
+[SRC internal/parquetout/writer.go:237-245; internal/parquetout/binding.go:97-101],
+and hands a page to `WritePage` once it reaches the page's row or key-byte
+limit, returning its error [SRC internal/parquetout/writer.go:261-287]; the last, partial page is handed
+over when the part closes, and a failure there aborts the part
+[SRC internal/parquetout/writer.go:314-322]. swath's own per-row check before
+that is the key's length cap [SRC internal/parquetout/writer.go:290-302], and
+the S3 schema declares the key a required STRING column
+[SRC reader/schema.go:128,194].
+
+In the module, `WritePage` fills the key column first and checks those keys
+before encoding any column (`go/write/part.go` 456-470). `checkKeys` refuses a
+null or empty key, and a key below the one before it or repeated under unique
+keys, as profile violations; the errors it returns wrap `ErrProfile`
+(481-499, 42-46).
+`WritePage`'s documentation states that, unlike `WriteRows`, it does not check
+that a STRING key is valid UTF-8 (KEY-6), leaving that to the caller and to
+the module's profile-level validation (413-436).
+
+So in dataset output an empty key fails the page write and with it the run,
+while an otherwise accepted key that is not valid UTF-8 can enter the STRING
+key column unchecked. The text writers do not reject an empty key or a key
+that is not valid UTF-8: TSV escapes a backslash as `\\`, TAB, LF and CR as
+`\t`, `\n` and `\r`, and other ASCII control bytes and bytes of an invalid
+sequence as `\xHH`; JSONL checks UTF-8 and writes an invalid key with U+FFFD
+substitutions; and the table writes the key through the TSV escaper
+[SRC internal/textout/sink.go:192-202,218-229,250-255,389; internal/textout/textout.go:429-460]. Ledger:
+`absent-key-empty-string`, `parquet-key-cap-1024`. Neither case was observed.

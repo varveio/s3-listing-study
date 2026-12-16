@@ -651,11 +651,11 @@
     },
     {
       "id": "absent-key-empty-string",
-      "statement": "A Contents element without a Key decodes to an empty key. With an empty request prefix it passes fetch's prefix check, and as the first row of a chain whose cursor is empty it passes expandRange's order check; on a fresh run it can also be the first row the drainer hands on, which has nothing to be compared with.",
+      "statement": "A Contents element without a Key decodes to an empty key. With an empty request prefix it passes fetch's prefix check, and as the first row of a chain whose cursor is empty it passes expandRange's order check; on a fresh run it can also be the first row the drainer hands on, which has nothing to be compared with. A dataset run hands it to the pinned SeekParquet module's page writer, which refuses an empty key as a profile violation (its KEY-2), failing the write; the text writers (TSV, JSONL and the table) append it like any other key.",
       "scope": "correctness",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. What a sink then does with an empty key is not derived here; whether any store sends such an entry is unverified.",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. The SeekParquet part is a reading of the module v0.6.0's go.mod pins, github.com/varveio/seekparquet/go v0.5.0 (go.sum h1:UgF1yYBktuxJ8mPMLAtr2TxcID2ziyBvt5KQI/nB0Qk=; commit 9b56eecfbe5fbb81ac6d9e106c58369c7d5070dc, tag go/v0.5.0), at go/write/part.go 42-46, 456-462 and 481-491; the ledger's source evidence names only the tested repository, so those lines are cited here rather than as a checked anchor. Whether any store sends such an entry is unverified.",
       "evidence": [
         {
           "kind": "source",
@@ -688,6 +688,38 @@
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/order/order.go",
           "lines": "684-693,885-887"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/parquetout/writer.go",
+          "lines": "214-228,237-287,314-322"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/parquetout/binding.go",
+          "lines": "97-101"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/textout/sink.go",
+          "lines": "192-202,218-229,250-255,389"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "go.mod",
+          "lines": "22"
         }
       ]
     },
@@ -1345,11 +1377,11 @@
     },
     {
       "id": "parquet-key-cap-1024",
-      "statement": "The S3 schema binds a 1,024-byte key cap, and the Parquet writer's check fails the run on a longer key reaching it; the text writers append the key without a length check. Swath does not itself check that a key is UTF-8 before handing it to the external STRING column writer.",
+      "statement": "The S3 schema binds a 1,024-byte key cap, and the Parquet writer's check fails the run on a longer key reaching it; the text writers append the key without a length check. Swath does not itself check that a key is UTF-8 before handing it to the external STRING column writer. In dataset output, an otherwise accepted key that reaches the pinned SeekParquet module's page writer (WritePage) can enter the STRING key column without UTF-8 validation: that writer does not check UTF-8 (its KEY-6) and leaves the check to the caller and to the module's profile-level validation.",
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it. What the external writer does with invalid bytes is not derived here.",
+      "qualification": "Source reading at the v0.6.0 tag; mechanism only, no run observed it: the emulator could not store a key that is not UTF-8 or one over 1,024 bytes (the adapter-modes observation's probes: it stored probe-%FF-key with U+FFFD in place of the byte and refused a 1,100-byte key). The SeekParquet part is a reading of the module v0.6.0's go.mod pins, github.com/varveio/seekparquet/go v0.5.0 (go.sum h1:UgF1yYBktuxJ8mPMLAtr2TxcID2ziyBvt5KQI/nB0Qk=; commit 9b56eecfbe5fbb81ac6d9e106c58369c7d5070dc, tag go/v0.5.0), at go/write/part.go 413-436 and 456-462; the ledger's source evidence names only the tested repository, so those lines are cited here rather than as a checked anchor.",
       "evidence": [
         {
           "kind": "source",
@@ -1357,7 +1389,7 @@
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "reader/schema.go",
-          "lines": "125,194"
+          "lines": "125,128,194"
         },
         {
           "kind": "source",
@@ -1381,7 +1413,7 @@
           "repository": "https://github.com/varveio/swath",
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/textout/sink.go",
-          "lines": "192-202,218-229"
+          "lines": "192-202,218-229,250-255,389"
         },
         {
           "kind": "source",
@@ -1390,6 +1422,38 @@
           "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
           "path": "internal/source/s3/client/xml.go",
           "lines": "475-505,554-606,877-914"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/parquetout/writer.go",
+          "lines": "214-228,237-245,275-287,314-322"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "internal/parquetout/binding.go",
+          "lines": "97-101"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/varveio/swath",
+          "commit": "4428c7ce12e173acc46a7c6965e776a58f4f7c70",
+          "path": "go.mod",
+          "lines": "22"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/observation.md"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/key-probes.json"
         }
       ]
     },

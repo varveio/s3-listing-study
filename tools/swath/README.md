@@ -141,13 +141,16 @@ triggers the risky cases is unverified.
   finding an older key; a resume whose key's safe start shortens to empty can
   take the unchecked-end path when that interval is actually listed; and with
   an empty request prefix an entry without `Key` can pass the order checks as
-  an empty first key (`seed-shortcut-discards-delimiter-error`,
+  an empty first key, which a dataset run's Parquet writer refuses and the
+  text writers accept (`seed-shortcut-discards-delimiter-error`,
   `token-continuation-may-be-unchecked`, `young-witness-end-accepted`,
   `empty-safe-start-unchecked-end`, `absent-key-empty-string`).
 - **Output forms differ on long keys.** A key over 1,024 bytes that reaches
   the Parquet writer fails the dataset run, while the text writers append keys
-  without a length check (`parquet-key-cap-1024`); not observed, because the
-  emulator refused such a key.
+  without a length check; in dataset output, an otherwise accepted key that
+  reaches the Parquet page writer can enter the STRING key column without
+  UTF-8 validation (`parquet-key-cap-1024`). Neither case was observed: the emulator could not
+  store such keys.
 - **A resumed dataset can combine rows listed at different times**
   (`resume-not-point-in-time`).
 - The full ranked list is on
