@@ -167,10 +167,11 @@ unchecked).
 
 ### Harness and verifier blockers
 
-- **Standalone normalization of a plain-TSV product does not see the run
-  report.** The verifier stages `list-tsv` outside the sink, where no report
-  is found; it checks the worker's record first and does not compare an
-  attempt whose worker refused or failed to count its product.
+- **Normalizing a plain-TSV product does not require a run report.** A report
+  beside the file is checked when present. The verifier stages `list-tsv`
+  outside the sink, where no report is found; it checks the worker's record
+  first and does not compare an attempt whose worker refused or failed to
+  count its product.
   [`docs/running.md`](docs/running.md#what-the-normaliser-accepts-and-refuses)
 - **The worker's 5 s term grace is shorter than the 15 s after which Swath
   begins a forced exit if its graceful stop has not finished.** A timed-out

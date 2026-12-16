@@ -347,8 +347,9 @@ stages in the sink. It hands `list-tsv` a decompressed copy outside the
 attempt's tree, where no report can be found; for that one path normalization
 applies the content checks alone, and a `list-tsv` product with no report
 beside it is the one case where counting refuses and normalizing accepts
-(pinned by a test). Run on its own, `normalize.py` therefore does not apply
-the report check to a plain TSV. The verifier does not rely on it:
+(pinned by a test). Run on its own, `normalize.py` checks a report beside a
+plain TSV when one is present and applies the content checks alone when none
+is. The verifier does not rely on it:
 `verify.prepare_subject` reads the worker's record before staging or
 normalizing a product, and `check_worker_record` refuses the attempt as a
 `failed-worker` gap when `worker_exit_code` is missing or not 0, when
