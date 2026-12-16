@@ -1,0 +1,420 @@
+{
+  "image": "s3study-swath-v0.6.0-install:local",
+  "endpoint": "http://127.0.0.1:4566",
+  "bucket": "swath-adapter-fixture",
+  "empty/list-tsv": {
+    "argv": [
+      "/opt/swath/swath",
+      "list",
+      "s3://swath-adapter-fixture/nothing-here/",
+      "--format",
+      "tsv",
+      "-o",
+      "-",
+      "--s3-region",
+      "us-east-1",
+      "--anonymous",
+      "--workers",
+      "64",
+      "--endpoint-url",
+      "http://127.0.0.1:4566",
+      "--report",
+      "/sink/swath-report.json",
+      "--no-progress",
+      "--color",
+      "never"
+    ],
+    "env": {
+      "TMPDIR": "/sink"
+    },
+    "exit_code": 0,
+    "normalized_rows": 0,
+    "count_rows": 0,
+    "keys": [],
+    "report_outcome": {
+      "status": "written",
+      "complete": true,
+      "stop_reason": "end_of_scope",
+      "unreadable": 0,
+      "class": "ok",
+      "exit_code": 0,
+      "resumable": false
+    },
+    "report_invocation_source": "s3://swath-adapter-fixture/nothing-here/",
+    "report_output_text": {
+      "format": "tsv",
+      "destination": "-",
+      "compression": "none",
+      "rows": 0,
+      "bytes": 103
+    },
+    "sink_files": {
+      "listing.tsv": "682e18744753547476b67c46b32dff1a105c68ccca3fe668e964e53fa1fde8aa",
+      "swath-report.json": "04ec725768dde2b3942b49d2edd8eda47d15c69f6bc83b3564282cf9398c6166"
+    },
+    "keys_equal_populated_under_prefix": true
+  },
+  "empty/list-tsv-zst": {
+    "argv": [
+      "/opt/swath/swath",
+      "list",
+      "s3://swath-adapter-fixture/nothing-here/",
+      "-o",
+      "/sink/listing.tsv.zst",
+      "--s3-region",
+      "us-east-1",
+      "--anonymous",
+      "--workers",
+      "64",
+      "--endpoint-url",
+      "http://127.0.0.1:4566",
+      "--report",
+      "/sink/swath-report.json",
+      "--no-progress",
+      "--color",
+      "never"
+    ],
+    "env": {
+      "TMPDIR": "/sink"
+    },
+    "exit_code": 0,
+    "normalized_rows": 0,
+    "count_rows": 0,
+    "keys": [],
+    "report_outcome": {
+      "status": "written",
+      "complete": true,
+      "stop_reason": "end_of_scope",
+      "unreadable": 0,
+      "class": "ok",
+      "exit_code": 0,
+      "resumable": false
+    },
+    "report_invocation_source": "s3://swath-adapter-fixture/nothing-here/",
+    "report_output_text": {
+      "format": "tsv",
+      "destination": "/sink/listing.tsv.zst",
+      "compression": "zstd",
+      "rows": 0,
+      "bytes": 93
+    },
+    "sink_files": {
+      "listing.tsv.zst": "18db5e8d0d6e8aba39cb075e26122064196b1007a511c1b463bf294c42453ead",
+      "swath-report.json": "5dacf01077ed639f1b169b14886ec64861dd655cc0351d80104dcb018f65e084"
+    },
+    "keys_equal_populated_under_prefix": true
+  },
+  "empty/list-dataset": {
+    "argv": [
+      "/opt/swath/swath",
+      "list",
+      "s3://swath-adapter-fixture/nothing-here/",
+      "-o",
+      "/sink/listing",
+      "--s3-region",
+      "us-east-1",
+      "--anonymous",
+      "--workers",
+      "64",
+      "--endpoint-url",
+      "http://127.0.0.1:4566",
+      "--report",
+      "/sink/swath-report.json",
+      "--no-progress",
+      "--color",
+      "never"
+    ],
+    "env": {
+      "TMPDIR": "/sink"
+    },
+    "exit_code": 0,
+    "normalized_rows": 0,
+    "count_rows": 0,
+    "keys": [],
+    "report_outcome": {
+      "status": "committed",
+      "complete": true,
+      "stop_reason": "end_of_scope",
+      "unreadable": 0,
+      "class": "ok",
+      "exit_code": 0,
+      "resumable": false
+    },
+    "report_invocation_source": "s3://swath-adapter-fixture/nothing-here/",
+    "report_output_text": null,
+    "sink_files": {
+      "listing/.swath/journal": "b928704ce05519901c51fd66c904c363124901491ce79616f5cdb5cb85780a93",
+      "listing/.swath/lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "listing/.swath/progress.json": "38da0b5bc7dbcf90f8535fe227971da119026335c4a0b807460bb041841673e2",
+      "listing/manifest.json": "29c256dd26f94a9cde7145c48129fe05609cbc6d77d8ab20516f9d262d47df6f",
+      "listing/run.json": "994917447d8204156043be41c66e8584e391e08ff1d53b9a4fc3d762b71d1f6a",
+      "swath-report.json": "994917447d8204156043be41c66e8584e391e08ff1d53b9a4fc3d762b71d1f6a"
+    },
+    "manifest_parts": 0,
+    "manifest_source": {
+      "kind": "s3",
+      "uri": "s3://swath-adapter-fixture/nothing-here/",
+      "container": "swath-adapter-fixture"
+    },
+    "manifest_scope": {
+      "kind": "prefix",
+      "prefix": "nothing-here/"
+    },
+    "keys_equal_populated_under_prefix": true
+  },
+  "keys/list-tsv": {
+    "argv": [
+      "/opt/swath/swath",
+      "list",
+      "s3://swath-adapter-fixture/data/d01/",
+      "--format",
+      "tsv",
+      "-o",
+      "-",
+      "--s3-region",
+      "us-east-1",
+      "--anonymous",
+      "--workers",
+      "64",
+      "--endpoint-url",
+      "http://127.0.0.1:4566",
+      "--report",
+      "/sink/swath-report.json",
+      "--no-progress",
+      "--color",
+      "never"
+    ],
+    "env": {
+      "TMPDIR": "/sink"
+    },
+    "exit_code": 0,
+    "normalized_rows": 30,
+    "count_rows": 30,
+    "keys": [
+      "data/d01/f000.bin",
+      "data/d01/f001.bin",
+      "data/d01/f002.bin",
+      "data/d01/f003.bin",
+      "data/d01/f004.bin",
+      "data/d01/f005.bin",
+      "data/d01/f006.bin",
+      "data/d01/f007.bin",
+      "data/d01/f008.bin",
+      "data/d01/f009.bin",
+      "data/d01/f010.bin",
+      "data/d01/f011.bin",
+      "data/d01/f012.bin",
+      "data/d01/f013.bin",
+      "data/d01/f014.bin",
+      "data/d01/f015.bin",
+      "data/d01/f016.bin",
+      "data/d01/f017.bin",
+      "data/d01/f018.bin",
+      "data/d01/f019.bin",
+      "data/d01/f020.bin",
+      "data/d01/f021.bin",
+      "data/d01/f022.bin",
+      "data/d01/f023.bin",
+      "data/d01/f024.bin",
+      "data/d01/f025.bin",
+      "data/d01/f026.bin",
+      "data/d01/f027.bin",
+      "data/d01/f028.bin",
+      "data/d01/f029.bin"
+    ],
+    "report_outcome": {
+      "status": "written",
+      "complete": true,
+      "stop_reason": "end_of_scope",
+      "unreadable": 0,
+      "class": "ok",
+      "exit_code": 0,
+      "resumable": false
+    },
+    "report_invocation_source": "s3://swath-adapter-fixture/data/d01/",
+    "report_output_text": {
+      "format": "tsv",
+      "destination": "-",
+      "compression": "none",
+      "rows": 30,
+      "bytes": 3544
+    },
+    "sink_files": {
+      "listing.tsv": "53143f217f1e2d3904c941c2a1556080fb71cc330e4179f411bc77b218ceb173",
+      "swath-report.json": "b3ef13acd6ed13b541a66e7a44653c5ce76bd3ef033710928d44419a308b6db8"
+    },
+    "keys_equal_populated_under_prefix": true
+  },
+  "keys/list-tsv-zst": {
+    "argv": [
+      "/opt/swath/swath",
+      "list",
+      "s3://swath-adapter-fixture/data/d01/",
+      "-o",
+      "/sink/listing.tsv.zst",
+      "--s3-region",
+      "us-east-1",
+      "--anonymous",
+      "--workers",
+      "64",
+      "--endpoint-url",
+      "http://127.0.0.1:4566",
+      "--report",
+      "/sink/swath-report.json",
+      "--no-progress",
+      "--color",
+      "never"
+    ],
+    "env": {
+      "TMPDIR": "/sink"
+    },
+    "exit_code": 0,
+    "normalized_rows": 30,
+    "count_rows": 30,
+    "keys": [
+      "data/d01/f000.bin",
+      "data/d01/f001.bin",
+      "data/d01/f002.bin",
+      "data/d01/f003.bin",
+      "data/d01/f004.bin",
+      "data/d01/f005.bin",
+      "data/d01/f006.bin",
+      "data/d01/f007.bin",
+      "data/d01/f008.bin",
+      "data/d01/f009.bin",
+      "data/d01/f010.bin",
+      "data/d01/f011.bin",
+      "data/d01/f012.bin",
+      "data/d01/f013.bin",
+      "data/d01/f014.bin",
+      "data/d01/f015.bin",
+      "data/d01/f016.bin",
+      "data/d01/f017.bin",
+      "data/d01/f018.bin",
+      "data/d01/f019.bin",
+      "data/d01/f020.bin",
+      "data/d01/f021.bin",
+      "data/d01/f022.bin",
+      "data/d01/f023.bin",
+      "data/d01/f024.bin",
+      "data/d01/f025.bin",
+      "data/d01/f026.bin",
+      "data/d01/f027.bin",
+      "data/d01/f028.bin",
+      "data/d01/f029.bin"
+    ],
+    "report_outcome": {
+      "status": "written",
+      "complete": true,
+      "stop_reason": "end_of_scope",
+      "unreadable": 0,
+      "class": "ok",
+      "exit_code": 0,
+      "resumable": false
+    },
+    "report_invocation_source": "s3://swath-adapter-fixture/data/d01/",
+    "report_output_text": {
+      "format": "tsv",
+      "destination": "/sink/listing.tsv.zst",
+      "compression": "zstd",
+      "rows": 30,
+      "bytes": 868
+    },
+    "sink_files": {
+      "listing.tsv.zst": "e826cd6f075022c1ec1eef6fa16282d112d8612f4020a501c12b776589a44c80",
+      "swath-report.json": "67b959701e5bf8f5e1108b33929f0bb78cda87eafc1020e27ee92990527580ec"
+    },
+    "keys_equal_populated_under_prefix": true
+  },
+  "keys/list-dataset": {
+    "argv": [
+      "/opt/swath/swath",
+      "list",
+      "s3://swath-adapter-fixture/data/d01/",
+      "-o",
+      "/sink/listing",
+      "--s3-region",
+      "us-east-1",
+      "--anonymous",
+      "--workers",
+      "64",
+      "--endpoint-url",
+      "http://127.0.0.1:4566",
+      "--report",
+      "/sink/swath-report.json",
+      "--no-progress",
+      "--color",
+      "never"
+    ],
+    "env": {
+      "TMPDIR": "/sink"
+    },
+    "exit_code": 0,
+    "normalized_rows": 30,
+    "count_rows": 30,
+    "keys": [
+      "data/d01/f000.bin",
+      "data/d01/f001.bin",
+      "data/d01/f002.bin",
+      "data/d01/f003.bin",
+      "data/d01/f004.bin",
+      "data/d01/f005.bin",
+      "data/d01/f006.bin",
+      "data/d01/f007.bin",
+      "data/d01/f008.bin",
+      "data/d01/f009.bin",
+      "data/d01/f010.bin",
+      "data/d01/f011.bin",
+      "data/d01/f012.bin",
+      "data/d01/f013.bin",
+      "data/d01/f014.bin",
+      "data/d01/f015.bin",
+      "data/d01/f016.bin",
+      "data/d01/f017.bin",
+      "data/d01/f018.bin",
+      "data/d01/f019.bin",
+      "data/d01/f020.bin",
+      "data/d01/f021.bin",
+      "data/d01/f022.bin",
+      "data/d01/f023.bin",
+      "data/d01/f024.bin",
+      "data/d01/f025.bin",
+      "data/d01/f026.bin",
+      "data/d01/f027.bin",
+      "data/d01/f028.bin",
+      "data/d01/f029.bin"
+    ],
+    "report_outcome": {
+      "status": "committed",
+      "complete": true,
+      "stop_reason": "end_of_scope",
+      "unreadable": 0,
+      "class": "ok",
+      "exit_code": 0,
+      "resumable": false
+    },
+    "report_invocation_source": "s3://swath-adapter-fixture/data/d01/",
+    "report_output_text": null,
+    "sink_files": {
+      "listing/.swath/journal": "a42ed2a402c178cddd9b558184ed3bcf441e3b0dcaaf4cb42b33c22f005fbe40",
+      "listing/.swath/lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "listing/.swath/progress.json": "2fb9d942f92392b6d2cd741a63c92ef3b111e85ca9ff180e20874fed9692b7a4",
+      "listing/cuts.txt": "6f559931d1c76b7d7e75550311d074c403f3c8f42113e24b8666ecf0f3bf157c",
+      "listing/data/part-00000.parquet": "9ddab2ab3b0ed78848930bc6084b51c3315ee35b9c3bf910ee779e0028b18e47",
+      "listing/manifest.json": "02bda0c51f4c451f57b7aad27791c038a4606c94923ed456da6bf6f767e1a0c3",
+      "listing/run.json": "e0b5c33ce770a19eefd2d0eb87f3dcb1ca010d59b7d0cad42ec1851e57cc30f6",
+      "swath-report.json": "e0b5c33ce770a19eefd2d0eb87f3dcb1ca010d59b7d0cad42ec1851e57cc30f6"
+    },
+    "manifest_parts": 1,
+    "manifest_source": {
+      "kind": "s3",
+      "uri": "s3://swath-adapter-fixture/data/d01/",
+      "container": "swath-adapter-fixture"
+    },
+    "manifest_scope": {
+      "kind": "prefix",
+      "prefix": "data/d01/"
+    },
+    "keys_equal_populated_under_prefix": true
+  }
+}

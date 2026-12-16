@@ -112,9 +112,10 @@ therefore does not mean a complete text listing, and neither does
   `YYYY-MM-DDTHH:MM:SS.ffffffZ`, rows in ascending key-byte order. The `.zst`
   file decompresses to exactly the stdout TSV.
 - Data rows only are counted in `output.text.rows` (318, header excluded).
-- A prefix with no objects (checked separately against the same endpoint, not
-  kept here) produced a header-only TSV and a dataset whose manifest has no
-  parts; both normalize to nothing with exit 0.
+- What every mode does over a prefix with no objects, and over a populated
+  prefix, is its own observation with its run record and products kept:
+  [`../prefix-scopes-2026-12-16/observation.md`](../prefix-scopes-2026-12-16/observation.md).
+  An earlier unkept check of the empty case is no longer cited.
 
 ## Limits
 
