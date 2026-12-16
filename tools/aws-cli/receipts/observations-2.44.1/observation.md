@@ -4,9 +4,13 @@ NOT A RECEIPT. Direct `docker run` invocations made while the capsule was
 retargeted from 2.36.1 to 2.44.1, not through the benchmark worker: no attempt
 record, no secret-scan pipeline, no verifier verdict, no reference manifest, no
 memory sampling. Every probe below ran on **both** versions, back to back, on
-the same box, from images built the same way from the capsule's own
-`build/Dockerfile`, so the only variable between the two arms is the installer
-archive. The 2.36.1 smoke receipts under [`../smoke/`](../smoke/) are a
+the same box. The adapter round-trip, the retry probe and the `--help`/`--version`
+exit codes (`build/help-flag.txt`) ran in images built the same way from the
+capsule's own `build/Dockerfile`, as its user `10001`, so the only variable
+between the two arms is the installer archive. The rendered help pages
+(`build/help-<version>-*.txt`) are the exception: the capsule images cannot
+render help, so those came from the toolbox's `aws_cli_install` stage, run as
+root with `mandoc` added (§ 1). The 2.36.1 smoke receipts under [`../smoke/`](../smoke/) are a
 separate, older record and are not re-stated here.
 
 Date (UTC)   : 2026-12-16T11:58:16Z to 2026-12-16T12:00:23Z
@@ -19,7 +23,7 @@ Images       : `tools/aws-cli/build/Dockerfile` built locally on that base
 Self-report  : `aws-cli/2.44.1 Python/3.14.10 Linux/7.0.0-1017-gcp exe/x86_64.debian.12`
                `aws-cli/2.36.1 Python/3.14.6 Linux/7.0.0-1017-gcp exe/x86_64.debian.12`
 User-Agent   : 2.44.1 sends `aws-cli/2.44.1 md/awscrt#0.38.1 ua/2.1 ... lang/python#3.14.10 ... cfg/retry-mode#standard ...` (from the `--debug` streams in `retry-probe/`)
-Environment  : `AWS_EC2_METADATA_DISABLED=true`, `TZ=UTC`, `HOME=/nonexistent`, credential variables empty, credential and config files pointed at `/nonexistent`; `--cap-drop ALL --security-opt no-new-privileges:true`; the image's own user `10001:10001`
+Environment  : `AWS_EC2_METADATA_DISABLED=true`, `TZ=UTC`, `HOME=/nonexistent`, credential variables empty, credential and config files pointed at `/nonexistent`; `--cap-drop ALL --security-opt no-new-privileges:true`; the image's own user `10001:10001` — for the adapter round-trip and the retry probe. `build/help-flag.txt` used only `HOME=/nonexistent` and the same security options and user; the rendered help pages ran as root (§ 1)
 
 ## 1. Installed help (`build/`)
 
