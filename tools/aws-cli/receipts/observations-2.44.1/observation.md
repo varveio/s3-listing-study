@@ -46,13 +46,17 @@ Every mode `adapter/command.py` declares, compiled by
 The script is `adapter-modes/roundtrip.sh`; per-mode argv, exit codes, byte
 counts and digests are in `payload-2.44.1.hashes` and `payload-2.36.1.hashes`.
 Key-set sha256 = sha256 of the sorted distinct keys joined by LF with a trailing
-LF; normalized sha256 = sha256 of the normalizer's stdout.
+LF; normalized sha256 = sha256 of the normalizer's stdout. The one mode whose
+raw output differs between versions is compared line by line in
+`adapter-modes/yamlstream-raw.diff`: both streams are 659,574 bytes and 20,417
+lines, and all 8 changed lines are `ContinuationToken`/`NextContinuationToken`
+values; the two raw streams' sha256 match the hash files.
 
 | Mode | Exit 2.44.1 / 2.36.1 | Rows | Distinct keys | Key-set sha256 (16) | Normalized sha256 (16) | Raw stdout identical across versions |
 | --- | --- | ---: | ---: | --- | --- | --- |
 | `s3api-v2-text` | 0 / 0 | 2549 | 2549 | `e71289eb3c4e0dc0` | `b645b0f263571e2f` | yes |
 | `s3api-v2-json` | 0 / 0 | 2549 | 2549 | `e71289eb3c4e0dc0` | `b645b0f263571e2f` | yes |
-| `s3api-v2-yamlstream` | 0 / 0 | 2549 | 2549 | `e71289eb3c4e0dc0` | `b645b0f263571e2f` | no — only the server-issued continuation tokens differ |
+| `s3api-v2-yamlstream` | 0 / 0 | 2549 | 2549 | `e71289eb3c4e0dc0` | `b645b0f263571e2f` | no — only the server-issued continuation tokens differ (`adapter-modes/yamlstream-raw.diff`) |
 | `s3api-v1-text` | 0 / 0 | 2549 | 2549 | `e71289eb3c4e0dc0` | `b645b0f263571e2f` | yes |
 | `s3api-versions-text` | 0 / 0 | 2549 | 2549 | `e71289eb3c4e0dc0` | `b645b0f263571e2f` | yes |
 | `s3api-v2-delimiter` | 0 / 0 | 6 | 6 | `3b3428112df8b1f1` | `730abb731b25b977` | yes |
@@ -85,7 +89,8 @@ run is kept gzipped beside it. Result, verbatim from `summary.txt`:
 | 200 with `Content-Length` 200 bytes past the body, then close | 2.36.1 | 255 | 3 | 0.623, 0.709 | `attempt=1` |
 | 200 with `Content-Length` 200 bytes past the body, then close | 2.44.1 | 255 | 3 | 0.022, 0.081 | `attempt=1; max=3` |
 
-Both versions stop after three attempts. The truncated-body case fails on both
+Every run stops after three attempts (two retries) except 2.36.1 on the empty
+429, which stops after one. The truncated-body case fails on both
 with `urllib3.exceptions.IncompleteRead` surfacing as `ConnectionClosedError`,
 after retrying, and prints no rows. One run per cell: the gaps are single draws
 of a jittered delay and say nothing about a distribution; they are consistent

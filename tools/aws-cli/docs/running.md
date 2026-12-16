@@ -37,7 +37,9 @@ the full record is
   image, and read back through `adapter/normalize.py`. All exited 0; the
   recursive modes returned the registered 2,549 keys; normalised digests were
   identical across versions, and raw output differed only in
-  `s3api-v2-yamlstream`'s server-issued continuation tokens. No verifier ran.
+  `s3api-v2-yamlstream`'s server-issued continuation tokens (compared line by
+  line in `receipts/observations-2.44.1/adapter-modes/yamlstream-raw.diff`).
+  No verifier ran.
 - **Retry probe.** A local stand-in answering HTTP 500, an empty 429, or a
   truncated 200 — results in
   [`mechanism.md`](mechanism.md#retries-and-timeouts).
