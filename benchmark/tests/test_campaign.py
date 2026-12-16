@@ -2662,9 +2662,7 @@ def test_the_obstore_screen_addendum_is_one_serial_cell_on_the_same_backend(
     (case,) = plan.cases
     assert (case.purpose, case.reps, case.timeout_s) == ("diagnostic", 1, 1800)
     assert case.replay is not None and case.replay.capacity_status == "uncalibrated"
-    assert {c.replay.backend for c in screen.cases if c.replay is not None} == {
-        case.replay.backend
-    }
+    assert {c.replay.backend for c in screen.cases if c.replay is not None} == {case.replay.backend}
     assert {e.tool for e in plan.exclusions} == set(TOOLBOX_TOOLS) - {"obstore"}
     images = image_set(tmp_path)
     launch = context(plan, case, images)

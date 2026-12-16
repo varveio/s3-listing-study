@@ -22,9 +22,12 @@ token is read here, by hand, before argparse sees the rest: whatever follows
 ``--prefix=`` is the prefix, character for character, so a prefix shaped like
 an option or a separator (``--/``, ``-a/``, ``--help/``) is never
 reinterpreted. One final ``/`` is removed (obstore lists by path segment and
-appends it again); a prefix with no final ``/``, or nothing before it, is
-refused. No scope token, or more than one, is refused too: the launcher never
-falls back to listing the whole bucket.
+appends it again); a prefix with no final ``/``, or whose remainder
+``object_store``'s path parser would change (a leading or further trailing
+``/``, an empty, ``.`` or ``..`` segment, a control character), is refused,
+since it would list something other than what was asked. No scope token, or
+more than one, is refused too: the launcher never falls back to listing the
+whole bucket.
 
 The launcher stops at the first exception, whatever its class, with a non-zero
 exit and the message on stderr; it never iterates again. (For an error from
@@ -70,6 +73,27 @@ def split_scope(argv: list[str]) -> tuple[list[str], list[str]]:
     return scopes, [arg for arg in argv if arg not in scopes]
 
 
+def path_parse_unchanged(value: str) -> bool:
+    """Whether object_store's ``Path::parse`` returns ``value`` byte-identical.
+
+    ``Path::parse`` strips one leading and one trailing ``/`` and refuses an empty
+    segment, a ``.`` or ``..`` segment, or a segment holding an ASCII control
+    character (``src/path/mod.rs:178-202``, ``src/path/parts.rs:54-75`` @279572e),
+    and the list client drops an empty parsed prefix (``src/client/list.rs:70-72``),
+    so any other value would be listed as something other than what was asked.
+    The adapter applies the same predicate (``_path_parse_unchanged`` in
+    ``tools/obstore/adapter/command.py``); a test holds the two equal.
+    """
+    if not value or value.startswith("/") or value.endswith("/"):
+        return False
+    for segment in value.split("/"):
+        if segment in ("", ".", ".."):
+            return False
+        if any(ord(char) < 0x20 or ord(char) == 0x7F for char in segment):
+            return False
+    return True
+
+
 def scope_prefix(scopes: list[str]) -> str | None:
     """The obstore prefix the one scope token names, or None for the whole bucket."""
     if len(scopes) != 1:
@@ -81,8 +105,12 @@ def scope_prefix(scopes: list[str]) -> str | None:
         return None
     literal = scopes[0][len(PREFIX_TOKEN) :]
     stripped = literal.removesuffix("/")
-    if stripped == literal or not stripped:
-        raise ScopeError(f"a prefix must end in '/' after at least one character; got {literal!r}")
+    if stripped == literal or not path_parse_unchanged(stripped):
+        raise ScopeError(
+            "a prefix must end in '/' and, without exactly that one '/', be a path "
+            "object_store parses unchanged (no leading or further trailing '/', no empty, "
+            f"'.' or '..' segment, no control character); got {literal!r}"
+        )
     return stripped
 
 

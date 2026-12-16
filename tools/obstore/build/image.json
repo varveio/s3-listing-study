@@ -1,7 +1,7 @@
 {
   "tool": "obstore",
   "tool_version": "0.12.1",
-  "tool_build_sha256": "3c1388a826c4891ea12f0ba5b1e0812ce38a7f988643453e8b77450788c3979a",
+  "tool_build_sha256": "814d4a7a48cb4b523084fab0e67958b3f5cd1292ccbe3bcdc6e4cad177f4c5d7",
   "tool_artifact": {"kind":"release-archive","locator":"https://files.pythonhosted.org/packages/9f/de/dc6eb84ef8d1f96af626c83b3da436b1a4d6b89aa52b560d4451f9ca8ef8/obstore-0.12.1-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl","sha256":"d31b255aec88d37636d374a651f5efc684c89716ab64dea6ac89d75801933af2"},
   "subject_workdir": "/opt/obstore",
   "executable": [

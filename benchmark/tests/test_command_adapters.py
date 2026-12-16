@@ -1439,6 +1439,15 @@ def test_obstore_every_prefix_spelling_reaches_the_launcher_literally(prefix: st
         ("--prefix=/",),
         ("--prefix=abc",),
         ("--prefix", "a/"),
+        # Paths object_store's parser would change: listed as something else.
+        ("--prefix=//",),
+        ("--prefix=a//",),
+        ("--prefix=/a/",),
+        ("--prefix=/a//",),
+        ("--prefix=a/./",),
+        ("--prefix=a/../",),
+        ("--prefix=a\x01/",),
+        ("--prefix=a\x7f/",),
     ],
 )
 def test_obstore_launcher_refuses_any_scope_but_exactly_one(scope: tuple[str, ...]) -> None:
@@ -1448,3 +1457,34 @@ def test_obstore_launcher_refuses_any_scope_but_exactly_one(scope: tuple[str, ..
     with pytest.raises(SystemExit) as exited:
         _obstore_launcher()["parse_args"]([*base, *scope, "--chunk-size", "50"])
     assert exited.value.code == 2
+
+
+OBSTORE_PREFIX_SPELLINGS = (
+    "a/", "a/b/", "--/", "-/", "=/", "-a/", "--help/", "--prefix=x/", "-1/", "caf\u00e9/",
+    "a b/", "a", "/", "//", "a//", "/a/", "/a//", "a//b/", "./", "a/./", "a/../", "../",
+    "a\x01/", "a\x7f/", "a\t/",
+)  # fmt: skip
+
+
+@pytest.mark.parametrize("prefix", OBSTORE_PREFIX_SPELLINGS)
+def test_obstore_launcher_and_adapter_accept_exactly_the_same_prefixes(prefix: str) -> None:
+    """The launcher repeats the adapter's unchanged-path rule; on every spelling
+    the two agree, and what both accept the launcher passes on as the adapter
+    rendered it."""
+    from benchmark.runtime.command_adapter import CommandAdapterError as Refused
+
+    adapter = load_command_adapter(adapter_path("obstore"))
+    try:
+        adapter.compile(CommandRequest("stream-jsonl", BUCKET, REGION, prefix, tool="obstore"))
+        adapter_accepts = True
+    except Refused:
+        adapter_accepts = False
+    launcher = _obstore_launcher()
+    try:
+        parsed = launcher["scope_prefix"]([f"--prefix={prefix}"])
+        launcher_accepts = True
+    except launcher["ScopeError"]:
+        launcher_accepts = False
+    assert adapter_accepts == launcher_accepts
+    if launcher_accepts:
+        assert parsed == prefix.removesuffix("/")
