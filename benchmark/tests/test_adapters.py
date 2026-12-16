@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import functools
 import io
+import json
+import shutil
 import subprocess
 import tempfile
 import time
@@ -48,6 +50,7 @@ PORTED = (
     "s4cmd",
     "s5cmd",
     "s7cmd",
+    "swath",
 )
 
 
@@ -67,9 +70,9 @@ def read_records(stream: io.BytesIO) -> Iterator[Record]:
 # Modes whose output is a DIRECTORY dataset, not a stream. They take no stdin,
 # so the stdin-payload fixture harness cannot express them; they are exercised
 # through a published native/ directory instead.
-# None today: the retired Java Swath capsule's four dataset modes were the only
-# ones, and it is no longer a registered subject.
-DATASET_MODES: set[tuple[str, str]] = set()
+# The retired Java Swath capsule's four dataset modes were the earlier entries;
+# it is no longer a registered subject.
+DATASET_MODES: set[tuple[str, str]] = {("swath", "list-dataset")}
 
 UNEXERCISED = {
     "ps3": {"list-versions"},
@@ -89,6 +92,8 @@ UNEXERCISED = {
     # Streaming one-line output is new campaign coverage and has no committed
     # raw product in the capsule's immutable groundwork corpus yet.
     "s7cmd": {"recursive-one-nosort"},
+    # Observations only (receipts/observations-v0.6.0): no run.meta payload.
+    "swath": {"list-tsv", "list-tsv-zst", "list-dataset"},
 }
 
 # A mode whose input is a BINARY stream, where a lone newline is not an empty
@@ -99,9 +104,19 @@ BINARY_MODES = {
     ("s3-fast-list", "list"),
     ("s3-fast-list", "list-hinted"),
     ("s3-fast-list", "list-hinted-fixture"),
+    # A Zstandard file: 0 bytes is an empty listing, a lone newline is corrupt.
+    ("swath", "list-tsv-zst"),
 }
 
 REPO = repo_root()
+
+# Real v0.6.0 output, kept as an observation by the capsule (see its
+# `observation.md`): the products every swath fixture below is read from.
+SWATH_OBSERVED = REPO / "tools/swath/receipts/observations-v0.6.0/adapter-modes"
+SWATH_KEYS = [
+    json.loads(line).encode("utf-8")
+    for line in (SWATH_OBSERVED / "keys.jsonl").read_text().splitlines()
+]
 
 # s3kor's `list` capability probe, whose selected stream is the panic it exited
 # with — a payload the adapter refuses at its blank second line, before emit.
@@ -460,6 +475,18 @@ def parquet_payload() -> bytes:
         )
         return path.read_bytes()
 
+
+# Swath v0.6.0 prints FULL keys; these are the real products of the observation.
+FIXTURES[("swath", "list-tsv")] = (
+    (SWATH_OBSERVED / "list-tsv/native/listing.tsv").read_bytes(),
+    "",
+    SWATH_KEYS,
+)
+FIXTURES[("swath", "list-tsv-zst")] = (
+    (SWATH_OBSERVED / "list-tsv-zst/native/listing.tsv.zst").read_bytes(),
+    "",
+    SWATH_KEYS,
+)
 
 FIXTURES[("s3-fast-list", "list")] = (
     parquet_payload(),
@@ -1340,3 +1367,288 @@ def test_the_modes_no_committed_payload_reaches_are_the_known_ones(tool: str) ->
     a mode it used to.
     """
     assert unexercised_modes(REPO, tool) == UNEXERCISED.get(tool, set())
+
+
+# ── swath: the v0.6.0 capsule, against its real observed output ──────────
+
+
+def _swath_sink(tmp_path: Path, mode: str) -> Path:
+    """A writable copy of one observed mode's sink (``native/``)."""
+    native = tmp_path / "native"
+    shutil.copytree(SWATH_OBSERVED / mode / "native", native)
+    return native
+
+
+def _swath_dataset(native: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(
+        [str(adapter_path("swath")), "list-dataset", *args, "--dataset", str(native)],
+        capture_output=True,
+        check=False,
+    )
+
+
+def _rewrite_json(path: Path, change: object) -> None:
+    document = json.loads(path.read_text())
+    change(document)  # type: ignore[operator]
+    path.write_text(json.dumps(document))
+
+
+def test_swath_dataset_round_trips_the_observed_listing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The real dataset normalizes to the populated keys, from the dataset
+    directory or the sink root, and counts without reading a row."""
+    native = _swath_sink(tmp_path, "list-dataset")
+    by_root = _swath_dataset(native / "listing")
+    by_sink = _swath_dataset(native)
+    assert by_root.returncode == 0, by_root.stderr
+    assert by_sink.stdout == by_root.stdout
+    records = list(read_records(io.BytesIO(by_root.stdout)))
+    assert [record.key for record in records] == SWATH_KEYS
+    assert by_root.stdout == (SWATH_OBSERVED / "normalized.txt").read_bytes()
+
+    adapter = load_adapter(REPO, "swath")
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("dataset count selected or emitted contract records")
+
+    monkeypatch.setattr(duckdb_adapter, "Record", forbidden)
+    assert adapter.count_rows(b"", "list-dataset", native_root=str(native)) == len(SWATH_KEYS)
+
+
+def test_swath_dataset_reads_only_the_parts_its_manifest_names(tmp_path: Path) -> None:
+    native = _swath_sink(tmp_path, "list-dataset")
+    data = native / "listing" / "data"
+    shutil.copy(data / "part-00000.parquet", data / "part-00001.parquet")
+    done = _swath_dataset(native)
+    assert done.returncode == 0, done.stderr
+    assert len(done.stdout.splitlines()) == len(SWATH_KEYS)
+
+
+def _no_manifest(native: Path) -> None:
+    (native / "listing" / "manifest.json").unlink()
+
+
+def _current_pointer(native: Path) -> None:
+    (native / "listing" / "CURRENT").write_text("0" * 64 + "\n")
+
+
+def _patches(native: Path) -> None:
+    (native / "listing" / "patches").mkdir()
+
+
+def _error_json(native: Path) -> None:
+    (native / "listing" / "error.json").write_text("{}")
+
+
+def _manifest(native: Path, change: object) -> None:
+    _rewrite_json(native / "listing" / "manifest.json", change)
+
+
+def _report(native: Path, change: object) -> None:
+    _rewrite_json(native / "swath-report.json", change)
+
+
+def _coverage(name: str, value: object) -> object:
+    return lambda m: m["extensions"]["swath"]["coverage"].__setitem__(name, value)
+
+
+def _part(name: str, value: object) -> object:
+    return lambda m: m["parts"][0].__setitem__(name, value)
+
+
+def _part_rows_one(native: Path) -> None:
+    """Manifest and report agree on 1 row; the part's footer holds the real count."""
+    _manifest(native, _part("rows", 1))
+    _report(native, lambda r: r["output"].__setitem__("rows_committed", 1))
+
+
+SWATH_DATASET_REFUSALS = {
+    # A run that dies before commit leaves parts and no manifest: no dataset.
+    "no-manifest": (_no_manifest, b"manifest is missing"),
+    "current-pointer": (_current_pointer, b"CURRENT"),
+    "patches": (_patches, b"patches"),
+    "error-json": (_error_json, b"error.json"),
+    "draft-revision-2": (
+        lambda n: _manifest(n, lambda m: m.__setitem__("draft_revision", 2)),
+        b"draft revision 1",
+    ),
+    "versions-schema": (
+        lambda n: _manifest(n, lambda m: m.__setitem__("schema_id", "swath/s3-versions/v1")),
+        b"schema_id",
+    ),
+    "extension-version-2": (
+        lambda n: _manifest(n, lambda m: m["extensions"]["swath"].__setitem__("version", 2)),
+        b"extension version",
+    ),
+    "refresh-lineage": (
+        lambda n: _manifest(
+            n,
+            lambda m: m["extensions"]["swath"].__setitem__("initial_manifest_sha256", "0" * 64),
+        ),
+        b"lineage",
+    ),
+    "incomplete": (lambda n: _manifest(n, _coverage("complete", False)), b"not complete"),
+    "stopped-early": (
+        lambda n: _manifest(n, _coverage("stop_reason", "max_keys")),
+        b"stop_reason",
+    ),
+    "filtered": (
+        lambda n: _manifest(n, _coverage("filters", [{"filter": "include", "value": "a"}])),
+        b"filtered",
+    ),
+    "sliced-part": (lambda n: _manifest(n, _part("first_row", 0)), b"slice"),
+    "escaping-part": (
+        lambda n: _manifest(n, _part("path", "../listing/data/part-00000.parquet")),
+        b"path",
+    ),
+    "part-size": (lambda n: _manifest(n, _part("bytes", 1)), b"bytes"),
+    "part-digest": (lambda n: _manifest(n, _part("sha256", "0" * 64)), b"sha256"),
+    "part-rows": (lambda n: _part_rows_one(n), b"holds"),
+    "no-report": (lambda n: (n / "swath-report.json").unlink(), b"run report is missing"),
+    "report-rows": (
+        lambda n: _report(n, lambda r: r["output"].__setitem__("rows_committed", 1)),
+        b"output.rows_committed",
+    ),
+    "report-stopped": (
+        lambda n: _report(n, lambda r: r["outcome"].__setitem__("status", "stopped")),
+        b"not a complete committed listing",
+    ),
+    "report-resumed": (
+        lambda n: _report(n, lambda r: r["output"].__setitem__("rows_retained", 5)),
+        b"retained",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", sorted(SWATH_DATASET_REFUSALS))
+def test_swath_refuses_a_dataset_that_is_not_one_fresh_complete_listing(
+    tmp_path: Path, case: str
+) -> None:
+    """Refuse loudly, before any row: never a partial listing as success."""
+    damage, message = SWATH_DATASET_REFUSALS[case]
+    native = _swath_sink(tmp_path, "list-dataset")
+    damage(native)
+    done = _swath_dataset(native)
+    assert done.returncode == 1
+    assert done.stdout == b""
+    assert message in done.stderr
+    adapter = load_adapter(REPO, "swath")
+    if case not in {"part-digest"}:  # the worker's count does not hash parts
+        with pytest.raises(Exception, match=r"\w"):
+            adapter.count_rows(b"", "list-dataset", native_root=str(native))
+
+
+@pytest.mark.parametrize(
+    ("mode", "product"),
+    [("list-tsv", "listing.tsv"), ("list-tsv-zst", "listing.tsv.zst")],
+)
+def test_swath_text_count_requires_the_run_report_to_agree(
+    tmp_path: Path, mode: str, product: str
+) -> None:
+    """Exit 0 and a well-formed stream are not enough: the worker's count also
+    needs Swath's own report to say the listing completed with these rows."""
+    adapter = load_adapter(REPO, "swath")
+    native = _swath_sink(tmp_path, mode)
+    data = (native / product).read_bytes()
+    assert adapter.count_rows(data, mode, native_root=str(native)) == len(SWATH_KEYS)
+
+    report = native / "swath-report.json"
+    original = report.read_text()
+    _report(native, lambda r: r["output"]["text"].__setitem__("rows", 1))
+    with pytest.raises(Exception, match=r"output\.text\.rows is 1"):
+        adapter.count_rows(data, mode, native_root=str(native))
+
+    # The real report of a stream whose reader closed early: exit 0, stopped.
+    shutil.copy(SWATH_OBSERVED / "closed-early/native/swath-report.json", report)
+    if mode == "list-tsv":
+        with pytest.raises(Exception, match=r"status 'stopped'.*downstream_closed"):
+            adapter.count_rows(data, mode, native_root=str(native))
+
+    report.write_text(original)
+    _report(native, lambda r: r["outcome"].__setitem__("complete", False))
+    with pytest.raises(Exception, match="complete False"):
+        adapter.count_rows(data, mode, native_root=str(native))
+
+    report.unlink()
+    with pytest.raises(Exception, match="run report is missing"):
+        adapter.count_rows(data, mode, native_root=str(native))
+
+
+def test_swath_text_count_refuses_a_report_for_the_other_text_mode(tmp_path: Path) -> None:
+    adapter = load_adapter(REPO, "swath")
+    native = _swath_sink(tmp_path, "list-tsv")
+    shutil.copy(SWATH_OBSERVED / "list-tsv-zst/native/swath-report.json", native)
+    data = (native / "listing.tsv").read_bytes()
+    with pytest.raises(Exception, match="not tsv/none"):
+        adapter.count_rows(data, "list-tsv", native_root=str(native))
+
+
+HEADER = (
+    b"key\tsize\tlast_modified\tetag\tstorage_class\towner_id\towner_display_name"
+    b"\tchecksum_algorithm\tchecksum_type\n"
+)
+
+
+def _row(
+    key: bytes, *, mtime: bytes = b"2026-03-16T14:41:50.999999Z", sc: bytes = b"STANDARD"
+) -> bytes:
+    return key + b"\t1\t" + mtime + b"\tabc-2\t" + sc + b"\t\\N\t\\N\t\\N\t\\N\n"
+
+
+def test_swath_tsv_unescapes_keys_truncates_fractions_and_keeps_nulls() -> None:
+    payload = (
+        HEADER
+        + _row(b"a\\\\b")
+        + _row(b"c\\x01d")
+        + _row(b"\\\\N")
+        + _row(b"no-class", sc=b"\\N")
+        + _row(b"no-time", mtime=b"\\N")
+    )
+    done = run("swath", "list-tsv", "", payload)
+    assert done.returncode == 0, done.stderr
+    records = list(read_records(io.BytesIO(done.stdout)))
+    assert [record.key for record in records] == [
+        b"a\\b",
+        b"c\x01d",
+        b"\\N",
+        b"no-class",
+        b"no-time",
+    ]
+    assert records[0].mtime == "2026-03-16T14:41:50Z"
+    assert records[0].etag == "abc-2"
+    assert records[3].storage_class is None
+    assert records[4].mtime is None
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        (HEADER + _row(b"tab\\tkey"), b"ContractViolation"),
+        (HEADER + _row(b"bad\\qescape"), b"unknown escape"),
+        (HEADER + _row(b"upper\\xFFhex"), b"unknown escape"),
+        (HEADER + _row(b"dangling\\"), b"dangling backslash"),
+        (HEADER + b"short\t1\n", b"fields where the header names 9"),
+        (_row(b"no-header"), b"header"),
+        (HEADER.replace(b"\tchecksum_type", b"\tversion_id") + _row(b"v"), b"version columns"),
+        (HEADER + _row(b"k", mtime=b"2026-03-16 14:41:50"), b"not a Swath UTC timestamp"),
+        (HEADER + _row(b"a") + b"\n" + _row(b"b"), b"blank line"),
+    ],
+)
+def test_swath_tsv_refuses_what_swath_does_not_write(payload: bytes, message: bytes) -> None:
+    done = run("swath", "list-tsv", "", payload)
+    assert done.returncode == 1
+    assert message in done.stderr
+
+
+def test_swath_header_only_tsv_is_an_empty_listing() -> None:
+    done = run("swath", "list-tsv", "", HEADER)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout == b""
+    assert load_adapter(REPO, "swath").count_rows(HEADER, "list-tsv") == 0
+
+
+def test_swath_zst_refuses_a_stream_that_is_not_zstandard() -> None:
+    done = run("swath", "list-tsv-zst", "", HEADER)
+    assert done.returncode == 1
+    assert b"not a Zstandard frame" in done.stderr

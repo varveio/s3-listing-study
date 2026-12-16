@@ -33,10 +33,11 @@ HEAP_PERCENT = 75
 A methodology decision under the comparable-setup-effort rule, so it is stated
 once here rather than in eleven capsules that would each drift to their own
 number. The *translation* — which variable, which syntax — stays the capsule's:
-swath renders it into ``-XX:MaxRAMPercentage``, s3p into a V8 flag, and the
-other nine have no heap to size. A capsule that declares the ``heap_percent``
-axis must declare it ``Fixed(HEAP_PERCENT)``; the loader refuses any other
-number, which is what keeps this one decision one decision.
+s3p renders it into a V8 flag (the retired Java Swath capsule rendered
+``-XX:MaxRAMPercentage``), and the other ten have no heap to size. A capsule
+that declares the ``heap_percent`` axis must declare it ``Fixed(HEAP_PERCENT)``;
+the loader refuses any other number, which is what keeps this one decision one
+decision.
 """
 
 PRODUCTS = ("text", "parquet", "parquet-sorted")
@@ -135,8 +136,9 @@ class Ceiling:
     """Settable; the subject's own limit when unsilenced, and an upper bound.
 
     Exactly :class:`Default` plus one semantic: the recorded number is a bound
-    whose effective width is lower and data-dependent -- swath's AIMD starting at
-    ``min(4, N)``, s5cmd's ``min(numworkers, shards)``. So it carries the same
+    whose effective width is lower and data-dependent -- swath's adaptive
+    limit, lowered below ``--workers`` by throttling, and s5cmd's
+    ``min(numworkers, shards)``. So it carries the same
     provenance, for the same reason.
 
     The value is the *subject's* number, never the study's: what a campaign asks

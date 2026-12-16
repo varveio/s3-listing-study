@@ -65,8 +65,8 @@ Java build; that capsule moved byte-identical to `tools/swath-java/` as their
 record and left the roster, and the release is frozen at its tag
 (`release/2026-09-scale-diagnostics`), where its plans are reproduced. Rows
 are told apart by the tool slice each carries, not by version or date. The Go
-capsule takes `tools/swath/` as a new subject; until it lands the roster is ten
-tools. Wherever this file says "Swath" about a past run, it means the Java
+capsule takes `tools/swath/` as a new subject: Swath v0.6.0, registered the same
+day, which returns the roster to eleven tools and has no rows in that release. Wherever this file says "Swath" about a past run, it means the Java
 implementation.
 
 **Protocol note.** The comparative measurement plan predates comparative

@@ -75,7 +75,7 @@ def test_dockerfile_is_self_contained_and_checksum_pinned() -> None:
     source = (ROOT / "benchmark/build/Dockerfile").read_text()
     assert "_PARENT" not in source
     assert "SHARED_BASE" not in source
-    assert source.count("ADD --checksum=sha256:") == 10
+    assert source.count("ADD --checksum=sha256:") == 11
     for stage in (
         "aws_cli_install",
         "minio_mc_install",
@@ -86,6 +86,7 @@ def test_dockerfile_is_self_contained_and_checksum_pinned() -> None:
         "s3p_install",
         "s5cmd_install",
         "s7cmd_install",
+        "swath_install",
     ):
         assert f"AS {stage}" in source
     final_stage = source.index("FROM runtime_base AS toolbox")
