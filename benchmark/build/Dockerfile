@@ -25,9 +25,11 @@ RUN /usr/bin/python3 -m zipfile -e /tmp/aws.zip /tmp/aws \
     && chmod 0755 /tmp/aws/aws/install /tmp/aws/aws/dist/aws /tmp/aws/aws/dist/aws_completer \
     && /tmp/aws/aws/install --install-dir /opt/aws-cli --bin-dir /usr/local/bin
 
+# dl.min.io answers 410 Gone for this release (2026-12-16); the GitHub release
+# asset is the same file, verified by the same checksum. See tools/minio-mc.
 FROM runtime_base AS minio_mc_install
 ADD --checksum=sha256:01f866e9c5f9b87c2b09116fa5d7c06695b106242d829a8bb32990c00312e891 \
-    https://dl.min.io/client/mc/release/linux-amd64/archive/mc.RELEASE.2025-08-13T08-35-41Z /usr/bin/mc
+    https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.linux-amd64.RELEASE.2025-08-13T08-35-41Z /usr/bin/mc
 RUN chmod 0755 /usr/bin/mc
 
 FROM runtime_base AS ps3_install
