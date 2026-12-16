@@ -25,7 +25,6 @@ tools:
       - {mode: list, purpose: diagnostic}
 
 exclude:
-  - {tool: datachain, reason: representative runner canary already covers stdout and file subjects}
   - {tool: minio-mc, reason: representative runner canary already covers stdout and file subjects}
   - {tool: ps3, reason: representative runner canary already covers stdout and file subjects}
   - {tool: s3kor, reason: representative runner canary already covers stdout and file subjects}

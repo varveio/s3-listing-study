@@ -123,7 +123,6 @@ tools:
 
 exclude:
   - {tool: aws-cli, reason: "serial chain; rule 3 retires it after the FourCast rung"}
-  - {tool: datachain, reason: "registered after this rung was planned; it reaches a later rung only by passing FourCast (go-screen-addendum-datachain), through an addendum here"}
   - {tool: minio-mc, reason: "serial chain; rule 3 retires it after the FourCast rung"}
   - {tool: s3kor, reason: "serial chain; rule 3 retires it after the FourCast rung"}
   - {tool: s5cmd, reason: "recursive-with-dirs is a serial chain retired by rule 3; fanout-fixture-with-dirs is assisted, fills no selection place, and has no prefix to shard on here"}

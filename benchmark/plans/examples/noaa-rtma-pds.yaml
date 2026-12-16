@@ -36,8 +36,3 @@ tools:
   s3p:
   ps3:
   swath:
-
-# DataChain was registered after this example was written; it stays out so
-# the example's cases are unchanged.
-exclude:
-  - {tool: datachain, reason: registered after this example; its cases are unchanged}

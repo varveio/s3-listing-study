@@ -174,8 +174,7 @@ def test_the_committed_plan_loads() -> None:
     loaded = bench.Plan.load(bench.default_path("noaa-ghcn-pds"))
     assert loaded.bucket == "noaa-ghcn-pds"
     assert loaded.region == "us-east-1"
-    # Ten of the twelve registered tools; s4cmd is the shared owner exclusion and
-    # DataChain, registered after the example was written, its own.
+    # Ten of the eleven registered tools; s4cmd is the shared owner exclusion.
     assert len(loaded.tools()) == 10
     # Nine bare tools, plus s3-fast-list's two rows.
     assert len(loaded.cases) == 11
@@ -183,10 +182,6 @@ def test_the_committed_plan_loads() -> None:
         bench.Exclusion(
             tool="s4cmd",
             reason="owner decision — excluded from comparative and replay runs",
-        ),
-        bench.Exclusion(
-            tool="datachain",
-            reason="registered after this example; its cases are unchanged",
         ),
     )
     assert loaded.cases_for("swath")[0].mode == "list-tsv"
@@ -204,7 +199,7 @@ def test_the_repeatability_canary_keeps_the_full_roster() -> None:
     )
     loaded = bench.Plan.load(path, default_exclusions=exclusions)
     bench.check_roster(loaded, bench_cli.registered_tools())
-    assert len(loaded.cases) == 12
+    assert len(loaded.cases) == 11
     assert all(case.reps == 1 and case.purpose == "canary" for case in loaded.cases)
 
 

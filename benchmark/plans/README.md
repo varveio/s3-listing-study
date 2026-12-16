@@ -31,9 +31,6 @@ data keeps its bytes and its case ids; the first is
 [`fourcast-replay/go-screen-addendum-s7cmd-depth/`](campaigns/fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml),
 and a tool registered after a rung ran enters it the same way, as DataChain does
 in [`fourcast-replay/go-screen-addendum-datachain/`](campaigns/fourcast-replay/go-screen-addendum-datachain/noaa-nws-fourcastnetgfs-pds.yaml).
-Registering a tool is the one exception to keeping those bytes: the roster
-check requires every plan to name every registered tool, so the run rung gains
-the new tool's exclusion line, and its existing cells keep their case ids.
 Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.

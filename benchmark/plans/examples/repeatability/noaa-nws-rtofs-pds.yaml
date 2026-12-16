@@ -38,5 +38,3 @@ tools:
     cases: [{purpose: canary}]
   swath:
     cases: [{purpose: canary}]
-  datachain:
-    cases: [{purpose: canary}]

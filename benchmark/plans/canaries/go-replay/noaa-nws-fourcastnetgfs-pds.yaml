@@ -55,7 +55,6 @@ tools:
 
 exclude:
   - {tool: aws-cli, reason: signed stdout is covered by s3p}
-  - {tool: datachain, reason: stdout listing is covered by s3p and s7cmd}
   - {tool: minio-mc, reason: stdout listing is covered by s3p and s7cmd}
   - {tool: ps3, reason: signed stdout is covered by s3p}
   - {tool: rclone, reason: stdout listing is covered by s3p and s7cmd}

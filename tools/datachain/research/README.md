@@ -14,8 +14,8 @@ Where the built entry departs from the checklist, the current pages govern:
 the snapshot mode is `read-storage-snapshot`, whose product is DataChain's own
 SQLite catalog read back by the normaliser after the subject exits, rather than
 rows the launcher exports; the range switch is the config key `range_listing`
-with the values `"on"` and `"off"`; and plans exclude the tool one by one rather
-than through a shared exclusion.
+with the values `"on"` and `"off"`; and the plans that predate the tool are
+left as they are rather than edited to exclude it.
 
 The derivation is source reading only; no run record is part of it. Current
 explanation lives in [`../docs/mechanism.md`](../docs/mechanism.md) and the

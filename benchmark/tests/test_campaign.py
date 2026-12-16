@@ -2546,8 +2546,8 @@ GO_SCREEN_DATACHAIN_MATRIX = {
 def test_the_datachain_addendum_shares_the_go_screen_rung_and_declares_four_cells() -> None:
     """Both modes at DataChain's default (range listing on, the range-splitting
     cohort) and as one chain (off, the serial cohort), on the go-screen rung's own
-    fixture, backend, deadlines, schedule and boxes; every other tool is screened
-    by go-screen itself."""
+    fixture, backend, deadlines, schedule and boxes; go-screen itself is left as
+    it ran."""
     plan = Plan.load(GO_SCREEN_DATACHAIN)
     screen = Plan.load(GO_SCREEN)
     assert {_go_screen_cell(case) for case in plan.cases} == GO_SCREEN_DATACHAIN_MATRIX
@@ -2560,7 +2560,6 @@ def test_the_datachain_addendum_shares_the_go_screen_rung_and_declares_four_cell
     assert (plan.bucket, plan.region) == (screen.bucket, screen.region)
     assert list(plan.tools()) == ["datachain"]
     assert "datachain" not in screen.tools()
-    assert any(e.tool == "datachain" for e in screen.exclusions)
 
 
 def test_the_committed_datachain_addendum_renders_every_cell_on_spot(tmp_path: Path) -> None:
