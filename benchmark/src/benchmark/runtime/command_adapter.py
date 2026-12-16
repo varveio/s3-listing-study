@@ -270,7 +270,7 @@ class Mode:
     """One of :data:`PRODUCT_CHANNELS`: how :attr:`product_artifact` gets its bytes.
 
     ``stdout`` — the subject prints its listing and the worker redirects fd 1
-    into the declared path, which is the only channel nine of the eleven
+    into the declared path, which is the only channel nine of the twelve
     subjects offer. ``file`` — the subject has an output flag and the capsule
     points it at the declared path. ``dataset`` — the same, except what it
     writes is a directory of parts.

@@ -38,3 +38,6 @@ tools:
     cases: [{purpose: canary}]
   swath:
     cases: [{purpose: canary}]
+
+exclude:
+  - {tool: disky, reason: "registered after this canary was written, so its cells are unchanged"}

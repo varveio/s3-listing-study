@@ -75,7 +75,9 @@ def test_dockerfile_is_self_contained_and_checksum_pinned() -> None:
     source = (ROOT / "benchmark/build/Dockerfile").read_text()
     assert "_PARENT" not in source
     assert "SHARED_BASE" not in source
-    assert source.count("ADD --checksum=sha256:") == 11
+    # Twelve subject artifacts, plus the uv and CPython disky's stage fetches
+    # beside its source archive.
+    assert source.count("ADD --checksum=sha256:") == 14
     for stage in (
         "aws_cli_install",
         "minio_mc_install",
@@ -87,6 +89,7 @@ def test_dockerfile_is_self_contained_and_checksum_pinned() -> None:
         "s5cmd_install",
         "s7cmd_install",
         "swath_install",
+        "disky_install",
     ):
         assert f"AS {stage}" in source
     final_stage = source.index("FROM runtime_base AS toolbox")
@@ -116,6 +119,8 @@ def test_toolbox_context_contains_only_runtime_adapters_and_exact_build_inputs()
         "!tools/s3p/build/",
         "!tools/s3p/build/package.json",
         "!tools/s3p/build/package-lock.json",
+        "!tools/disky/build/",
+        "!tools/disky/build/build-constraints.txt",
         "**/__pycache__",
         "**/*.pyc",
     ]
@@ -123,6 +128,7 @@ def test_toolbox_context_contains_only_runtime_adapters_and_exact_build_inputs()
         "tools/s3-fast-list/build/Cargo.lock",
         "tools/s3p/build/package.json",
         "tools/s3p/build/package-lock.json",
+        "tools/disky/build/build-constraints.txt",
     }
     assert all((ROOT / path).is_file() for path in required_inputs)
     assert all((ROOT / "tools" / tool / "adapter").is_dir() for tool in TOOLBOX_TOOLS)

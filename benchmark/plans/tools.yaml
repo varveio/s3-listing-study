@@ -15,6 +15,7 @@ spec_version: 2
 
 default_modes:
   aws-cli: s3api-v2-text
+  disky: adaptive
   minio-mc: recursive
   ps3: list
   rclone: recursive-hierarchical
@@ -35,7 +36,7 @@ exclude:
 # Tools whose runtime must be told how much of its memory it may use as heap.
 #
 # Only a managed runtime appears here, which is why this is not a plan's
-# business: ten of the eleven toolbox tools have no heap to size, so a per-bucket
+# business: eleven of the twelve toolbox tools have no heap to size, so a per-bucket
 # `heap_percent` would have been a knob that most cases ignored and every plan
 # restated. Go, Rust and Python tools take what they take.
 #

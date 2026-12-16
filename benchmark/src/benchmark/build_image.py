@@ -29,6 +29,7 @@ SUPPORT_INPUTS = {
     "s3-fast-list": ("tools/s3-fast-list/build/Cargo.lock",),
     "s4cmd": ("tools/s4cmd/build/requirements.txt",),
     "s3p": ("tools/s3p/build/package.json", "tools/s3p/build/package-lock.json"),
+    "disky": ("tools/disky/build/build-constraints.txt",),
 }
 TOOL_STAGES = {
     "aws-cli": "aws_cli_install",
@@ -42,6 +43,7 @@ TOOL_STAGES = {
     "s5cmd": "s5cmd_install",
     "s7cmd": "s7cmd_install",
     "swath": "swath_install",
+    "disky": "disky_install",
 }
 SLICE_DOMAIN = b"s3-listing-study-image-slice-v1\0"
 TOOL_SLICE_FACTS = (

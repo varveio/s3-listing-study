@@ -55,6 +55,7 @@ TOOL_IMAGE_FIELDS = frozenset(
 TOOLBOX_TOOLS = frozenset(
     {
         "aws-cli",
+        "disky",
         "minio-mc",
         "ps3",
         "rclone",

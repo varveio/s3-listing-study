@@ -173,7 +173,7 @@ this table exists to prevent.
 ## Signing is declared, never assumed
 
 Whether a request is signed is a fact about the subject, not a plan's
-preference. Four of the eleven registered tools have no unsigned request path. So the
+preference. Five of the twelve registered tools have no unsigned request path. So the
 capsule declares what it can issue, and the resolver obeys:
 
 - no unsigned path → the case signs;
@@ -341,7 +341,7 @@ exactly the tuning asymmetry that rule prevents. The translation is tool
 knowledge the harness has no business holding — that s3p is V8 (and the
 retired Java Swath was a JVM) is a fact about those tools and nothing else.
 
-Neither is a plan's business. Ten of the eleven registered tools have no heap to size, so a
+Neither is a plan's business. Eleven of the twelve registered tools have no heap to size, so a
 per-bucket heap knob would be one most cases ignored and every plan restated;
 the Go, Rust and Python tools take what they take.
 
@@ -495,15 +495,15 @@ gzip applied to already-compressed columnar data, under a name that called it a
 log. `output_target` has been a hashed field of every measurement identity,
 fixed at `"file"`, the whole time.
 
-Only two of the eleven registered subjects can write a listing to a path
-(s3-fast-list, and swath outside its `list-tsv` mode), so
+Only three of the twelve registered subjects can write a listing to a path
+(s3-fast-list, swath outside its `list-tsv` mode, and disky), so
 `product_channel` says which mechanism this mode uses:
 
 | Channel | Who writes it | Subjects |
 | --- | --- | --- |
 | `stdout` | the worker redirects fd 1 into the declared path | the nine that only print — `aws-cli`, `s5cmd`, `rclone`, `minio-mc`, `s7cmd`, `s3kor`, `s3p`, `ps3`, `s4cmd` — plus swath's `list-tsv` (and the retired Java Swath's streaming modes: `recursive-tsv`, `recursive-jsonl`, `recursive-table`, `seed-none`) |
 | `file` | the capsule points the tool's own flag there | `s3-fast-list` (`--output-parquet-file`); swath's `list-tsv-zst` (`-o`) |
-| `dataset` | the same, except what it writes is a directory of parts | swath's `list-dataset` (`-o`); earlier, the retired Java Swath's directory modes (`-o`): `recursive-tsv-dataset`, `recursive-tsv-zstd`, `recursive-parquet`, `recursive-parquet-sorted` |
+| `dataset` | the same, except what it writes is a directory of parts | swath's `list-dataset` (`-o`); both disky modes (`-o`); earlier, the retired Java Swath's directory modes (`-o`): `recursive-tsv-dataset`, `recursive-tsv-zstd`, `recursive-parquet`, `recursive-parquet-sorted` |
 
 `aws-cli`'s `--output` is the *format* selector (`text`/`json`/`yaml-stream`),
 not a destination, which is why it sits in the first row.

@@ -46,6 +46,7 @@ from tests.adapters.equivalence import (
 
 PORTED = (
     "aws-cli",
+    "disky",
     "minio-mc",
     "ps3",
     "rclone",
@@ -77,7 +78,11 @@ def read_records(stream: io.BytesIO) -> Iterator[Record]:
 # through a published native/ directory instead.
 # The retired Java Swath capsule's four dataset modes were the earlier entries;
 # it is no longer a registered subject.
-DATASET_MODES: set[tuple[str, str]] = {("swath", "list-dataset")}
+DATASET_MODES: set[tuple[str, str]] = {
+    ("swath", "list-dataset"),
+    ("disky", "adaptive"),
+    ("disky", "serial"),
+}
 
 UNEXERCISED = {
     "ps3": {"list-versions"},
@@ -99,6 +104,8 @@ UNEXERCISED = {
     "s7cmd": {"recursive-one-nosort"},
     # Observations only (receipts/observations-v0.6.0): no run.meta payload.
     "swath": {"list-tsv", "list-tsv-zst", "list-dataset"},
+    # Observations only (receipts/observations-1e0b516): no run.meta payload.
+    "disky": {"adaptive", "serial"},
 }
 
 # A mode whose input is a BINARY stream, where a lone newline is not an empty
@@ -784,7 +791,9 @@ def test_aws_large_buffered_formats_keep_counting_out_of_the_python_parser_slow_
     assert time.perf_counter() - started < 1.0
 
 
-@pytest.mark.parametrize("tool", PORTED)
+@pytest.mark.parametrize(
+    "tool", [tool for tool in PORTED if any(fixture[0] == tool for fixture in FIXTURES)]
+)
 def test_normalizer_can_read_an_existing_raw_path_without_stdin(tool: str, tmp_path: Path) -> None:
     """The worker path uses the same adapters without staging listing bytes."""
     mode = next(mode for fixture_tool, mode in FIXTURES if fixture_tool == tool)
@@ -811,17 +820,21 @@ def test_the_config_blob_reaches_the_normalizer(tool: str, monkeypatch: pytest.M
     depends on a config key can parse its own output later.
     """
     adapter = load_adapter(REPO, tool)
-    mode = next(mode for fixture_tool, mode in FIXTURES if fixture_tool == tool)
+    # A tool whose every mode writes a directory (disky) is handed one instead.
+    stream = [mode for fixture_tool, mode in FIXTURES if fixture_tool == tool]
+    mode = stream[0] if stream else next(m for t, m in sorted(DATASET_MODES) if t == tool)
+    dataset = [] if stream else ["--dataset", "listing"]
     captured: list[object] = []
 
-    def capture(*_args: object, config: object = None, **_kwargs: object) -> int:
-        captured.append(config)
+    def capture(*args: object, config: object = None, **_kwargs: object) -> int:
+        # A dataset mode is handed its directory, then the config, positionally.
+        captured.append(args[5] if config is None and len(args) > 5 else config)
         return 0
 
     monkeypatch.setattr(adapter, "normalize", capture)
     monkeypatch.setattr(adapter.sys, "stdin", SimpleNamespace(buffer=io.BytesIO(b"")))
     monkeypatch.setattr(adapter.sys, "stdout", SimpleNamespace(buffer=io.BytesIO()))
-    assert adapter.main([mode, "", "--config", '{"mode": "x", "concurrency": 4}']) == 0
+    assert adapter.main([mode, "", *dataset, "--config", '{"mode": "x", "concurrency": 4}']) == 0
     assert captured == [{"mode": "x", "concurrency": 4}]
 
 
@@ -2539,3 +2552,207 @@ def test_swath_a_symlinked_text_input_is_judged_by_the_report_beside_its_name(
     (native / "listing.tsv.zst").symlink_to(elsewhere / "listing.tsv.zst")
     _report(native, lambda r: r["output"]["text"].__setitem__("rows", 1))
     assert _swath_agree("list-tsv-zst", native, reason="output.text.rows is 1") == "refuse"
+
+
+# ── disky: the 1e0b516 capsule, against its real observed output ──────────
+
+DISKY_OBSERVED = REPO / "tools/disky/receipts/observations-1e0b516"
+DISKY_KEYS = [
+    json.loads(line).encode()
+    for line in (DISKY_OBSERVED / "localstack/keys.jsonl").read_text().splitlines()
+]
+
+
+def _disky_sink(tmp_path: Path, run: str = "localstack/adaptive") -> Path:
+    """A writable copy of one observed run's sink (``native/``)."""
+    native = tmp_path / "native"
+    shutil.copytree(DISKY_OBSERVED / run / "native", native)
+    return native
+
+
+def _disky(
+    native: Path, mode: str = "adaptive", prefix: str = ""
+) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(
+        [str(adapter_path("disky")), mode, prefix, "--dataset", str(native / "listing")],
+        capture_output=True,
+        check=False,
+    )
+
+
+def _disky_marker(native: Path, change: Callable[[dict[str, Any]], None]) -> None:
+    _rewrite_json(native / "listing" / "_SUCCESS.json", change)
+
+
+@pytest.mark.parametrize(
+    ("run", "mode"), [("localstack/adaptive", "adaptive"), ("replay/serial", "serial")]
+)
+def test_disky_round_trips_the_observed_listing(tmp_path: Path, run: str, mode: str) -> None:
+    """Both entry points read the real product to the populated keys, in key order."""
+    native = _disky_sink(tmp_path, run)
+    done = _disky(native, mode)
+    assert done.returncode == 0, done.stderr
+    records = list(read_records(io.BytesIO(done.stdout)))
+    assert [record.key for record in records] == DISKY_KEYS
+    assert all(record.storage_class is None for record in records)
+    # Every complete whole-bucket run normalised to these bytes; one copy is kept.
+    assert done.stdout == (DISKY_OBSERVED / "localstack/adaptive/normalized.txt").read_bytes()
+    adapter = load_adapter(REPO, "disky")
+    assert adapter.count_rows(b"", mode, native_root=str(native)) == len(DISKY_KEYS)
+
+
+def _write_disky_listing(native: Path, rows: list[tuple[Any, ...]], **marker: Any) -> None:
+    """A one-shard listing in disky's schema, and its marker, built from scratch."""
+    import duckdb
+
+    listing = native / "listing"
+    listing.mkdir(parents=True)
+    with duckdb.connect() as connection:
+        connection.execute(
+            "CREATE TABLE t (bucket VARCHAR, name VARCHAR, size_bytes BIGINT, "
+            "created TIMESTAMPTZ, storage_class_id BIGINT, generation BIGINT, version VARCHAR)"
+        )
+        if rows:
+            connection.executemany("INSERT INTO t VALUES (?, ?, ?, ?, ?, ?, ?)", rows)
+        connection.execute("COPY t TO ? (FORMAT PARQUET)", [str(listing / "shard-00-0000.parquet")])
+    document = {
+        "bucket": "b",
+        "prefix": None,
+        "objects": len(rows),
+        "mode": "adaptive",
+        "ranges": [["", None, len(rows)]],
+        "started": "2026-12-16T00:00:00+00:00",
+        "finished": "2026-12-16T00:00:01+00:00",
+        **marker,
+    }
+    (listing / "_SUCCESS.json").write_text(json.dumps(document))
+
+
+def _disky_row(
+    key: str, etag: str | None = '"e"', generation: int | None = None
+) -> tuple[Any, ...]:
+    return ("b", key, 1, "2026-12-16 10:11:12.987654+00", 1, generation, etag)
+
+
+def test_disky_an_empty_listing_normalises_to_nothing(tmp_path: Path) -> None:
+    native = tmp_path / "native"
+    _write_disky_listing(native, [])
+    done = _disky(native)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout == b""
+    assert load_adapter(REPO, "disky").count_rows(b"", "adaptive", native_root=str(native)) == 0
+
+
+def test_disky_truncates_the_time_and_unquotes_the_etag(tmp_path: Path) -> None:
+    native = tmp_path / "native"
+    _write_disky_listing(native, [_disky_row("k")])
+    done = _disky(native)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout == b"k\t1\te\t2026-12-16T10:11:12Z\t-\n"
+
+
+def _first_shard(native: Path, worker: str) -> Path:
+    return next((native / "listing").glob(f"shard-{worker}-*.parquet"))
+
+
+DISKY_REFUSALS: dict[str, tuple[Callable[[Path], object], bytes]] = {
+    # A failed run, and one whose duplicate check fired, both leave shards only.
+    "no-marker": (lambda n: (n / "listing/_SUCCESS.json").unlink(), b"no _SUCCESS.json"),
+    "stray-file": (lambda n: (n / "listing/notes.txt").write_text("x"), b"unexpected entry"),
+    "extra-member": (
+        lambda n: _disky_marker(n, lambda m: m.__setitem__("x", 1)),
+        b"members are",
+    ),
+    "planned-mode": (
+        lambda n: _disky_marker(n, lambda m: m.__setitem__("mode", "planned")),
+        b"mode is",
+    ),
+    "other-prefix": (
+        lambda n: _disky_marker(n, lambda m: m.__setitem__("prefix", "data/")),
+        b"lists prefix",
+    ),
+    "range-gap": (
+        lambda n: _disky_marker(n, lambda m: m["ranges"][1].__setitem__(0, "g")),
+        b"starts at",
+    ),
+    "range-short": (
+        lambda n: _disky_marker(n, lambda m: m["ranges"][-1].__setitem__(1, "z")),
+        b"ranges end at",
+    ),
+    "objects-miscounted": (
+        lambda n: _disky_marker(n, lambda m: m.__setitem__("objects", m["objects"] + 1)),
+        b"ranges hold",
+    ),
+    "shard-missing": (lambda n: _first_shard(n, "01").unlink(), b"the shards hold"),
+    "shard-repeated": (
+        lambda n: shutil.copy(_first_shard(n, "01"), n / "listing/shard-02-0000.parquet"),
+        b"listed more than once",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", sorted(DISKY_REFUSALS))
+def test_disky_refuses_a_listing_it_cannot_vouch_for(tmp_path: Path, case: str) -> None:
+    """Both entry points refuse the same product for the same reason."""
+    native = _disky_sink(tmp_path)
+    change, message = DISKY_REFUSALS[case]
+    change(native)
+    done = _disky(native)
+    assert done.returncode == 1
+    assert message in done.stderr
+    with pytest.raises(ValueError, match=re.escape(message.decode())):
+        load_adapter(REPO, "disky").count_rows(b"", "adaptive", native_root=str(native))
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        ([_disky_row("a\tb")], b"ContractViolation"),
+        ([_disky_row("k", etag="e")], b"not one quoted value"),
+        ([_disky_row("k", generation=7)], b"carries a generation"),
+        ([("other", "k", 1, "2026-12-16 00:00:00+00", 1, None, '"e"')], b"names bucket"),
+    ],
+)
+def test_disky_refuses_a_row_it_cannot_represent(
+    tmp_path: Path, rows: list[tuple[Any, ...]], message: bytes
+) -> None:
+    native = tmp_path / "native"
+    _write_disky_listing(native, rows)
+    done = _disky(native)
+    assert done.returncode == 1
+    assert message in done.stderr
+
+
+def test_disky_refuses_a_key_outside_the_requested_prefix(tmp_path: Path) -> None:
+    native = tmp_path / "native"
+    _write_disky_listing(
+        native, [_disky_row("p/a"), _disky_row("q")], prefix="p/", ranges=[["p/", "p0", 2]]
+    )
+    done = _disky(native, prefix="p/")
+    assert done.returncode == 1
+    assert b"outside the prefix" in done.stderr
+
+
+@pytest.mark.parametrize(
+    ("run", "mode", "prefix"),
+    [
+        ("localstack/adaptive-prefix-option", "adaptive", "-a/"),
+        ("localstack/serial-prefix-option", "serial", "--help/"),
+    ],
+)
+def test_disky_option_shaped_prefixes_count_and_normalise_alike(
+    tmp_path: Path, run: str, mode: str, prefix: str
+) -> None:
+    """The harness's two entry points read a prefix spelled like an option literally."""
+    from benchmark import adapters
+
+    native = _disky_sink(tmp_path, run)
+    adapter_dir = REPO / "tools/disky/adapter"
+    out = tmp_path / "normalized.txt"
+    adapters.normalize_to_path(adapter_dir, "disky", mode, prefix, out, dataset=native / "listing")
+    keys = [record.key for record in read_records(io.BytesIO(out.read_bytes()))]
+    assert keys == [key for key in DISKY_KEYS if key.startswith(prefix.encode())]
+    assert len(keys) == 1
+    stdout = tmp_path / "stdout.log"
+    stdout.touch()
+    assert adapters.count_rows(adapter_dir, "disky", mode, prefix, stdout, native) == len(keys)

@@ -36,3 +36,6 @@ tools:
   s3p:
   ps3:
   swath:
+
+exclude:
+  - {tool: disky, reason: "registered after this example was written, so its cells are unchanged"}
