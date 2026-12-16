@@ -10,6 +10,13 @@ a continuation token) and records each request's method, target and header
 names, plus whether an Authorization header was present. Then runs the
 adapter's argv unsigned, signed (dummy credential), and with a prefix, in the
 subject image, as observe_replay.py does. Header values are not recorded.
+
+``prefix-spellings`` compiles the adapter's argv for prefixes shaped like options
+or separators and runs each in the image, by the image's own interpreter, so
+the query the stub received shows what prefix each spelling reached S3 as; a
+spelling the adapter refuses records the refusal. ``launcher-refusals`` runs
+the launcher directly with scope tokens the adapter never writes, and records
+its exit code and that no request reached the stub.
 """
 
 from __future__ import annotations
@@ -90,21 +97,21 @@ class Handler(BaseHTTPRequestHandler):
         return
 
 
-def run(image: str, name: str, **request: object) -> dict[str, object]:
-    Handler.seen = []
-    argv, capsule_env = adapters.compile_command(
-        ADAPTER,
-        "obstore",
-        mode="stream-jsonl",
-        bucket=BUCKET,
-        region="us-east-1",
-        endpoint_url=f"http://127.0.0.1:{PORT}",
-        **request,  # type: ignore[arg-type]
-    )
-    env = {**SUBJECT_ENV, **capsule_env}
-    if request.get("signed"):
-        env |= {"AWS_ACCESS_KEY_ID": "test", "AWS_SECRET_ACCESS_KEY": "test"}
-    done = subprocess.run(
+PREFIX_SPELLINGS = ("", "--/", "--", "-/", "=/", "-a/", "--help/", "--prefix=x/", "-1/")
+LAUNCHER = ("/opt/obstore-venv/bin/python", "-I", "/opt/obstore/obstore_list.py")
+REFUSED_SCOPES = {
+    "no-scope-token": (),
+    "prefix-without-final-slash": ("--prefix=--",),
+    "empty-prefix": ("--prefix=",),
+    "prefix-of-only-a-slash": ("--prefix=/",),
+    "two-scope-tokens": ("--whole-bucket", "--prefix=a/"),
+}
+
+
+def docker_run(
+    image: str, env: dict[str, str], argv: tuple[str, ...]
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
         [
             "docker",
             "run",
@@ -121,6 +128,51 @@ def run(image: str, name: str, **request: object) -> dict[str, object]:
         text=True,
         check=False,
     )
+
+
+def prefix_spellings(image: str) -> dict[str, object]:
+    record: dict[str, object] = {}
+    for prefix in PREFIX_SPELLINGS:
+        try:
+            record[prefix] = run(image, "prefix", prefix=prefix)
+        except adapters.AdapterError as exc:
+            record[prefix] = {"adapter_refused": str(exc)}
+    return record
+
+
+def launcher_refusals(image: str) -> dict[str, object]:
+    record: dict[str, object] = {}
+    base = (
+        *LAUNCHER, "--mode", "stream", "--bucket", BUCKET, "--region", "us-east-1",
+        "--endpoint", f"http://127.0.0.1:{PORT}", "--unsigned", "--chunk-size", "50",
+    )  # fmt: skip
+    for name, scope in REFUSED_SCOPES.items():
+        Handler.seen = []
+        done = docker_run(image, SUBJECT_ENV, (*base, *scope))
+        record[name] = {
+            "argv": [*base, *scope],
+            "exit_code": done.returncode,
+            "stderr": done.stderr,
+            "requests": list(Handler.seen),
+        }
+    return record
+
+
+def run(image: str, name: str, **request: object) -> dict[str, object]:
+    Handler.seen = []
+    argv, capsule_env = adapters.compile_command(
+        ADAPTER,
+        "obstore",
+        mode="stream-jsonl",
+        bucket=BUCKET,
+        region="us-east-1",
+        endpoint_url=f"http://127.0.0.1:{PORT}",
+        **request,  # type: ignore[arg-type]
+    )
+    env = {**SUBJECT_ENV, **capsule_env}
+    if request.get("signed"):
+        env |= {"AWS_ACCESS_KEY_ID": "test", "AWS_SECRET_ACCESS_KEY": "test"}
+    done = docker_run(image, env, argv)
     return {
         "argv": list(argv),
         "exit_code": done.returncode,
@@ -138,6 +190,8 @@ def main(image: str, out: str) -> int:
             "unsigned": run(image, "unsigned"),
             "signed-dummy-credential": run(image, "signed", signed=True),
             "unsigned-prefix": run(image, "prefix", prefix="dir/sub/"),
+            "prefix-spellings": prefix_spellings(image),
+            "launcher-refusals": launcher_refusals(image),
         }
     finally:
         server.shutdown()

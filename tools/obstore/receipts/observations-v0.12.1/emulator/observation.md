@@ -14,7 +14,7 @@ Date (UTC): 2026-12-16.
 
 | | |
 | --- | --- |
-| Subject image | `s3study-obstore-0.12.1-install:local`, image ID `sha256:f2fcfbb09564aa2b2e6a6967eea5557aad9a3163ffc8eba01004235f730d9958` — see [`../build/observation.md`](../build/observation.md) |
+| Subject image | `s3study-obstore-0.12.1-install:local`, image ID `sha256:7ca66dc5a231935ee796cf163439640023575dbdfc53a2cf38497450281c034a` — see [`../build/observation.md`](../build/observation.md) |
 | Endpoint | LocalStack 4.8.1, image `localstack/localstack:4.8.1` (image ID `sha256:8c9756bddc44625cd6e890f5e4bcc29b045eebe108b268482b848f4f832ec153`), S3 service only, `http://127.0.0.1:4588`, started fresh with `docker run -d --rm --name obstore-obs-localstack -p 127.0.0.1:4588:4566 -e SERVICES=s3 localstack/localstack:4.8.1` |
 | Buckets | populated by [`populate.py`](populate.py) (boto3 1.40.76); the keys each one stored, read back sorted, are [`keys-adapter-fixture.jsonl`](keys-adapter-fixture.jsonl) (321) and [`keys-bad-keys.jsonl`](keys-bad-keys.jsonl) (1,531) |
 | Subject allocation | `docker run --cpus 2 --memory 2g`, uid 10001, the worker's base subject environment (`benchmark.measure.SUBJECT_ENV` plus `AWS_REGION`/`AWS_DEFAULT_REGION`), host networking |
@@ -66,12 +66,13 @@ The unsigned argv:
 
 ```text
 /opt/obstore-venv/bin/python -I /opt/obstore/obstore_list.py --mode stream
-  --bucket obstore-adapter-fixture --region us-east-1
+  --bucket obstore-adapter-fixture --region us-east-1 --whole-bucket
   --endpoint http://127.0.0.1:4588 --unsigned --chunk-size 50
 ```
 
-A prefix is rendered as one token, `--prefix=VALUE`, with its final `/`
-removed.
+A prefix replaces `--whole-bucket` with one token, `--prefix=PREFIX/`, the
+literal S3 prefix; the launcher reads it without argparse and removes the
+final `/`.
 
 | Run | Exit | Rows written | Normalized | `count_rows` |
 | --- | --- | ---: | ---: | ---: |
@@ -79,11 +80,11 @@ removed.
 | `fixture-signed` (`--signed`, dummy `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`) | 0 | 321 | 321 | 321 |
 | `fixture-chunk-size-1` (`config: {chunk_size: 1}`) | 0 | 321 | 321 | 321 |
 | `fixture-chunk-size-50-stated` | 0 | 321 | 321 | 321 |
-| `fixture-prefix-data-d03` (`data/d03/`, sent as `--prefix=data/d03`) | 0 | 30 | 30 | 30 |
+| `fixture-prefix-data-d03` (`data/d03/`, sent as `--prefix=data/d03/`) | 0 | 30 | 30 | 30 |
 | `fixture-prefix-unicode` (`unicode/café/`) | 0 | 1 | 1 | 1 |
 | `fixture-prefix-none-match` (`absent/`) | 0 | 0 | 0 | 0 |
-| `fixture-prefix-dash-a` (`-a/`, sent as `--prefix=-a`) | 0 | 1 | 1 | 1 |
-| `fixture-prefix-dash-dash-help` (`--help/`, sent as `--prefix=--help`) | 0 | 1 | 1 | 1 |
+| `fixture-prefix-dash-a` (`-a/`, sent as `--prefix=-a/`) | 0 | 1 | 1 | 1 |
+| `fixture-prefix-dash-dash-help` (`--help/`, sent as `--prefix=--help/`) | 0 | 1 | 1 | 1 |
 | `bad-empty-segment` | 1 | 0 | 0 | 0 |
 | `bad-dot-segment` | 1 | 0 | 0 | 0 |
 | `bad-dotdot-segment` | 1 | 0 | 0 | 0 |
@@ -95,7 +96,7 @@ removed.
 
 - The four fixture runs over the whole bucket produced byte-identical
   normalized output (SHA-256
-  `5b0ae2a580dfe1b652bcec2db88983c611d941c7c0de130e3e1290809da17e69`): signing
+  `90add7c50d38148d61993a354f3e7055bb53e0d78eb2c12bb975cdf2c43f29fe`): signing
   and `chunk_size` changed nothing in it. LocalStack accepts any signature, so
   the signed run shows only that the signed argv lists.
 - Its 321 keys equal the 321 stored keys with one leading and one trailing
@@ -142,8 +143,8 @@ second step raised `StopIteration`, the ordinary end of a stream.
 
 LocalStack is not AWS S3: it accepts any signature and its times are whole
 seconds. A key that is exactly `/` was not exercised. Every run had a 2 GiB
-container memory limit, which no listing here came near testing; peak memory
-was not measured. Nothing here exercises the replay server (see
+container memory limit; peak memory, and so how close any run came to that
+limit, was not measured, and memory pressure was not deliberately tested. Nothing here exercises the replay server (see
 [`../replay/observation.md`](../replay/observation.md)), request counts,
 throttling, retries, memory pressure, a listing beyond 1,531 objects, or
 real-S3 behaviour.

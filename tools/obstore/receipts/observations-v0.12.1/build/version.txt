@@ -9,21 +9,23 @@ pip==23.0.1
 setuptools==66.1.1
 typing_extensions==4.16.0
 $ sha256sum /opt/obstore/obstore_list.py /tmp/obstore-wheels/*.whl  (as root: the fetched wheels are mode 0600)
-a5fd6da2624ec4a63cdc42e9ad800470fe4c78ffae0cd3f50d939c3b2331abf5  /opt/obstore/obstore_list.py
+920fcf1fb6d0d820c2e1994d0050842442eab4ccd7c2a87853abbaa127e9fe2f  /opt/obstore/obstore_list.py
 d31b255aec88d37636d374a651f5efc684c89716ab64dea6ac89d75801933af2  /tmp/obstore-wheels/obstore-0.12.1-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
 481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8  /tmp/obstore-wheels/typing_extensions-4.16.0-py3-none-any.whl
 $ /opt/obstore-venv/bin/python -I /opt/obstore/obstore_list.py --help
 usage: obstore_list [-h] --mode {stream} --bucket BUCKET --region REGION
-                    [--prefix PREFIX] [--endpoint ENDPOINT]
-                    (--unsigned | --signed) --chunk-size CHUNK_SIZE
+                    [--endpoint ENDPOINT] (--unsigned | --signed) --chunk-size
+                    CHUNK_SIZE
 
 options:
   -h, --help            show this help message and exit
   --mode {stream}
   --bucket BUCKET
   --region REGION
-  --prefix PREFIX       already in obstore's path form
   --endpoint ENDPOINT
   --unsigned
   --signed
   --chunk-size CHUNK_SIZE
+
+scope, exactly one, read before the options above: --whole-bucket, or
+--prefix=PREFIX/ with the literal S3 prefix ending in '/'

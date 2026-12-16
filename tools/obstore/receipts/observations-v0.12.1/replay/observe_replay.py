@@ -54,8 +54,9 @@ TOOL = "obstore"
 MODE = "stream-jsonl"
 REGION = "us-east-1"
 BUCKET = "obstore-replay-fixture"
-PORT = 47190
-METRICS_PORT = 47192
+# Overridable: another process on a shared host may already hold the default.
+PORT = int(os.environ.get("OBSTORE_OBS_REPLAY_PORT", "47190"))
+METRICS_PORT = PORT + 2
 ENDPOINT = f"http://127.0.0.1:{PORT}"
 METRICS = f"http://127.0.0.1:{METRICS_PORT}"
 DEADLINES = "worker_page=85ms,pivot_probe=35ms,structure_probe=37ms"
