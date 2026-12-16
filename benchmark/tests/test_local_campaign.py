@@ -236,19 +236,32 @@ CLEAN_WORKER: dict[str, object] = {
             id="uncounted-product",
         ),
         pytest.param({}, "FAILED", "worker exit code is missing", id="no-worker-record"),
+        pytest.param(
+            {"worker_exit_code": 0},
+            "FAILED",
+            "subject exit code is missing",
+            id="worker-exit-alone",
+        ),
+        pytest.param(
+            {"worker_exit_code": 0, "exit_code": 0, "row_count": None},
+            "FAILED",
+            "subject timeout is missing",
+            id="no-timeout-record",
+        ),
+        pytest.param("[" * 100_000, "FAILED", "unreadable", id="too-deep-to-decode"),
     ],
 )
 def test_local_close_refuses_to_fail_a_running_row_with_complete_evidence(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    marker: dict[str, object],
+    marker: dict[str, object] | str,
     settled: str,
     detail: str,
 ) -> None:
     state = tmp_path / "campaign.db"
     result = tmp_path / "results" / "attempt"
     result.mkdir(parents=True)
-    (result / "result.json").write_text(json.dumps(marker))
+    (result / "result.json").write_text(marker if isinstance(marker, str) else json.dumps(marker))
     con = ledger.open_ledger(str(state), suite=SUITE)
     attempt = _journal_attempt(
         con,

@@ -47,11 +47,20 @@ def local_interruption_policy() -> dict[str, object]:
 
     Built fresh on each call so the frozen document can never be mutated
     through a shared module-level object.
+
+    Version 2 states the condition `local-close --settle-complete` applies to
+    a row whose `result.json` is present. A schedule frozen before it carries
+    no `version` and declared `complete_row_state` unconditionally; the
+    document is write-only, so it is kept as written, and `local-close`
+    settles such a group under the version 2 rule like any other.
     """
     return {
+        "version": 2,
         "interrupted_row_state": INTERRUPTED_ROW_STATE,
         "unstarted_row_state": UNSTARTED_ROW_STATE,
         "complete_row_state": COMPLETE_ROW_STATE,
+        "complete_row_condition": "result.json records a clean worker",
+        "complete_unclean_row_state": INTERRUPTED_ROW_STATE,
         "replace_within_group": False,
         "replacement": "new group with a new seed",
     }
@@ -682,8 +691,8 @@ def _worker_refusal(row: Any) -> str | None:
     """
     try:
         result = json.loads((Path(row["result_prefix"]) / "result.json").read_bytes())
-    except (OSError, ValueError) as exc:
-        return f"result.json is unreadable: {exc}"
+    except (OSError, ValueError, RecursionError) as exc:
+        return f"result.json is unreadable: {type(exc).__name__}: {exc}"[:300]
     if not isinstance(result, dict):
         return "result.json is not an object"
     return verify.check_worker_record(result, purpose=str(row["purpose"]))

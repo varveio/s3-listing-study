@@ -152,7 +152,12 @@ the worker writes its final exit into it before publishing, so the row is
 settled the way the live session would have settled it: `SUCCEEDED` only where
 `result.json` records a clean worker (the record `verify` requires; see
 [Verify](#verify)), and `FAILED` with the reason otherwise. Either way the row
-detail states that the Docker exit code is unknown.
+detail states that the Docker exit code is unknown. A marker too malformed to
+read settles `FAILED` the same way. Each group's frozen schedule declares this
+rule in its `interruption_policy` (`version` 2). A schedule frozen before then
+carries no `version` and declares `SUCCEEDED` for complete evidence
+unconditionally; nothing reads the schedule back, so it stays as written, and
+`local-close` settles that group under the clean-worker rule too.
 Until then the group cannot be receipted, because it still holds a
 non-terminal row.
 Replacement is a new group with a new seed, as predeclared in that group's
