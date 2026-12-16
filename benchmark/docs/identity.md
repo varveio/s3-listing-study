@@ -253,9 +253,9 @@ stage bodies**, because the pinned base of a stage is part of what ran:
 The closure requirement is load-bearing, and the obvious implementation misses
 it. Capturing a stage body *after* its `FROM` line would leave three externally
 pinned bases outside both slices: `rust@sha256:cf9dd0…` (s3-fast-list),
-`node@sha256:2cf067cf…` (s3p), and
-`ghcr.io/varveio/swath@sha256:776e7882…`, which is the direct base of the single
-`swath_install` stage. A Swath image bump would then change nothing about
+`node@sha256:2cf067cf…` (s3p), and, while the Java Swath capsule was registered,
+`ghcr.io/varveio/swath@sha256:776e7882…`, the direct base of its single
+`swath_install` stage. A Swath image bump would then have changed nothing about
 swath's identity, which is the unrepairable direction of error.
 
 **Attribution is what keeps the roster additive.** Hash the final stage whole
@@ -276,7 +276,8 @@ Three rules, and a refusal when they do not cover the file.
 per tool; the slice is that stage plus every stage reachable from it by `FROM`,
 including the `FROM` lines themselves. Following the edge is what picks up
 the `rust` and `node` bases, while including the selected stage's own `FROM`
-line picks up Swath's digest-pinned image. A stage reachable from more than one
+line picks up a subject image pinned as the stage's base, as the Java Swath
+stage was. A stage reachable from more than one
 tool — `runtime_base`, which nine of them build on — belongs to the platform,
 because a change there really does affect all of them.
 
@@ -314,6 +315,20 @@ cannot bind evidence to what produced it, and the adapter bundle — which sits
 outside the manifest — is exactly the edit that could otherwise change the
 subject's behaviour without changing anything the controller verifies. The tool
 slice closes that.
+
+## When a tool id outlives its implementation
+
+`tool` is not a hash input, and nothing on a row says which implementation of a
+tool ran it: Swath's Java and Go builds both run as `swath`, and seven of the
+2026-09 release's Java rows report no version at all. The slices tell two
+builds apart but cannot say which capsule a slice came from. So the boundary is
+declared rather than inferred: `benchmark.contract.RETIRED_CAPSULES` names the
+retired capsule directory, the id, and the cutover instant, and a row of that id
+whose `recorded_at` precedes the cutover is treated as the retired
+implementation's. The exporter and the chart renderer refuse such rows rather
+than file them under the current capsule (`publishing.md`), and a campaign
+refuses an image set whose build for that id is not the one registered now, so
+no row after the cutover can come from an older image.
 
 ## Executor strata
 

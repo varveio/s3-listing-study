@@ -126,11 +126,12 @@ Our tool set is an unusually good natural experiment:
 | Go | s5cmd, rclone, mc, s3kor |
 | Rust | s3ls-rs, s3-fast-list |
 | Node | S3P |
-| Java | Swath |
+| Java | Swath (through 0.3.2; since rewritten in Go) |
 
 If the hypothesis holds, it predicts a language-tier stratification in the
-results that's roughly independent of algorithm — and it puts the single JVM
-entrant (ours) in an interesting spot. See [`../tools/pure-storage/`](../tools/pure-storage/).
+results that's roughly independent of algorithm — and it put the single JVM
+entrant (ours, the Java Swath of the 2026-09 release) in an interesting spot;
+the Go rewrite moves Swath into the Go tier. See [`../tools/pure-storage/`](../tools/pure-storage/).
 
 Related comparative hypotheses moved here from the Swath-only ledger remain
 `unverified` and retain no evidence beyond the reasons stated:

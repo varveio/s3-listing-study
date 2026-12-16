@@ -317,6 +317,12 @@ is refused.
 
 ## Cases are an ordered union
 
+The `swath` examples below use the retired Java capsule's mode names and
+illustrate plan syntax only. That capsule is the record at
+[`tools/swath-java/`](../../tools/swath-java/README.md), not a registered
+subject, so they will not resolve as written; the plans that ran it are bound
+to the `2026-09-scale-diagnostics` release and are reproduced at its tag.
+
 Each entry in `cases` is either one literal row or an explicit `product`
 generator. Entries form an ordered union and each generator expands in place.
 Literal rows stay the direct way to describe ragged cases:
@@ -421,9 +427,9 @@ ceiling larger than the box is refused, since it would constrain nothing.
 
 How much of that a managed runtime may use as heap is set once, in
 [`tools.yaml`](tools.yaml) beside the policies it configures — **not** in a
-plan. Only swath's JVM and s3p's V8 are told; the Go, Rust and Python tools have
-no such ceiling, so a per-bucket setting would be a knob nine cases in eleven
-ignore and every plan restates. It matters at all because both runtimes default
+plan. Only s3p's V8 is told today (the retired Java Swath's JVM was the other);
+the Go, Rust and Python tools have no such ceiling, so a per-bucket setting
+would be a knob nine cases in ten ignore and every plan restates. It matters at all because both runtimes default
 to a *fraction* of the memory they can see, so leaving them alone would make the
 runtime own heuristic the independent variable rather than the memory the case
 asked for.

@@ -23,7 +23,7 @@ group did it. Do not promote a step because a neighbouring step worked.
 
 | Step | Exercised against real Batch? |
 | --- | --- |
-| Toolbox build + eleven-executable check | **yes** — the `benchmark-toolbox` workflow, Docker |
+| Toolbox build + per-executable check | **yes** — the `benchmark-toolbox` workflow, Docker |
 | `submit` | **yes** — historical bounded three-tool bundled-fixture replay canary; current staged-fixture plan no |
 | `poll` / `status` | **yes** — same canary |
 | `retry` / `cancel` / `accept-failure` | no |
@@ -198,7 +198,7 @@ from `resolve-plan --json` and pair it with the tool:
 ```sh
 uv run python benchmark/src/benchmark/campaign.py submit \
   ... \
-  --case 'swath:recursive-parquet.purpose-diagnostic.concurrency-64...'
+  --case 's3-fast-list:list-hinted.segments-16...'
 ```
 
 Repeat `--case TOOL:LABEL` to select more than one row. Selection happens only

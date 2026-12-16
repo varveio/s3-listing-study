@@ -8,7 +8,9 @@ without reproducing the historical image byte-for-byte.
 **Status (2026-08-02): receipts are committed and internally hash-consistent,
 but the complete public evidence package is not yet available.**
 
-> **Swath's subject was retired on 2026-08-02.** Its capsule was retargeted from
+> **Swath's subject was retired on 2026-08-02.** Its capsule (the Java capsule,
+> itself retired on 2026-12-16 and kept byte-identical at `tools/swath-java/` as
+> the record behind the 2026-09 release's Swath rows) was retargeted from
 > a v0.1.0-era subject to v0.2.0, and the earlier subject — never released — was
 > retired wholesale under the subject-retirement rule in
 > [`tool-structure.md`](tool-structure.md) § Lifecycle: its receipts, derivation
@@ -94,7 +96,7 @@ describes the recorded provenance, not a new registry pull or rebuild test.
 | minio-mc | Public upstream digest reference | Not needed | Registry bytes identified by digest |
 | s7cmd | Local-only image | No recipe in this repository | No |
 | s3-fast-list | Local-only image | Yes | No; dependency/toolchain closure differs from upstream |
-| Swath | **Public upstream digest reference** (`ghcr.io/varveio/swath@sha256:776e788200a1e70f30206897303a34e4faabd56c591e1c9562277677085c4f60`, pulled anonymously) | Not needed | Registry bytes identified by digest (committed observation); an unreceipted observation found the `org.opencontainers.image.revision` label equal to the tested commit |
+| Swath (Java; retired record at `tools/swath-java/`) | **Public upstream digest reference** (`ghcr.io/varveio/swath@sha256:776e788200a1e70f30206897303a34e4faabd56c591e1c9562277677085c4f60`, pulled anonymously) | Not needed | Registry bytes identified by digest (committed observation); an unreceipted observation found the `org.opencontainers.image.revision` label equal to the tested commit |
 | s3p | Local-only study image | Yes | No; dependency closure is not locked |
 | s3kor | Local-only study image | Yes | No exact-byte rebuild demonstrated |
 | s4cmd | Throwaway local-registry image | Yes | No exact-byte rebuild demonstrated |

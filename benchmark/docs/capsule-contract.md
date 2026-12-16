@@ -48,10 +48,12 @@ The complete resolved config blob reaches **both** capsule entry points,
 `command.py` and `normalize.py`, and is recorded with the final argv. The runner
 does not define a least-common-denominator flag set. Each capsule may expose its
 tool's full supported tuning surface through `CONFIG_KEYS`, validate those
-values, and translate them into argv or functional environment. Swath currently
-uses this capacity more deeply than the other subjects; the mechanism is not
-Swath-specific, and another tool adds an argument without adding a runner
-branch.
+values, and translate them into argv or functional environment. The retired
+Java Swath capsule used this capacity more deeply than the other subjects; the
+mechanism is not Swath-specific, and another tool adds an argument without
+adding a runner branch. (Examples on this page that name `swath` describe that
+Java capsule, now the record at `tools/swath-java/`; it is not a registered
+subject.)
 
 Opaque does not mean unrecorded shell text. A plan supplies typed JSON values,
 the capsule compiles argv, and both inputs and result argv remain bound evidence.
@@ -315,15 +317,15 @@ tangled there, with different owners:
 | The value | What it is | Owner |
 | --- | --- | --- |
 | The share — `75` percent | How much of the visible ceiling a managed runtime may take, chosen once so tuned and untuned tools are compared on equal terms | harness |
-| The translation — `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage={percent}` | How *this* runtime is told: which variable, which syntax, proportion or absolute MiB | capsule |
+| The translation — `NODE_OPTIONS=--max-old-space-size={MiB}` for s3p's V8 (the retired Java Swath capsule rendered `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage={percent}`) | How *this* runtime is told: which variable, which syntax, proportion or absolute MiB | capsule |
 
 The share is a methodology decision under the comparable-setup-effort rule:
 pushing it into eleven capsules would let each drift to its own number, which is
 exactly the tuning asymmetry that rule prevents. The translation is tool
-knowledge the harness has no business holding — that swath is a JVM and s3p is
-V8 is a fact about those two tools and nothing else.
+knowledge the harness has no business holding — that s3p is V8 (and the
+retired Java Swath was a JVM) is a fact about those tools and nothing else.
 
-Neither is a plan's business. Nine of eleven tools have no heap to size, so a
+Neither is a plan's business. Nine of the ten registered tools have no heap to size, so a
 per-bucket heap knob would be one most cases ignored and every plan restated;
 the Go, Rust and Python tools take what they take.
 

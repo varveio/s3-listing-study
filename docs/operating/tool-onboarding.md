@@ -117,6 +117,12 @@ than patched. Only the seams that differ from the sequence above:
 
 Validation and review are unchanged from step 4 above.
 
+A **reimplementation** — upstream replacing the code under the same name, as
+Swath did when it moved from Java to Go — is not a version bump. The released
+capsule is moved aside as a retired record and the new implementation is
+onboarded as a new subject; the procedure is
+[`tool-structure.md`](tool-structure.md#reimplementation-under-one-id).
+
 ## What this page deliberately does not contain
 
 Directory trees, README outlines, claim-field tables, receipt rules, review

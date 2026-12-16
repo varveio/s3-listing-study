@@ -24,7 +24,10 @@ The server, `swath-replay`, is part of the [Swath](https://github.com/varveio/sw
 repository. It serves path-style `ListObjectsV2` only: no authentication, no
 `GetObject`, no versions, listing metadata only. A fixture is a sorted Parquet
 copy of a bucket's listing, captured by one Swath run against the live bucket
-and identified by digest.
+and identified by digest. Every capture behind the `2026-09-scale-diagnostics`
+fixtures was a run of the Java implementation of Swath, since retired upstream
+in favour of a Go rewrite; the server itself ships with Swath and is described
+here as it ran in that release.
 
 Every request is classified into one of three shapes by its syntax:
 

@@ -102,6 +102,16 @@ until the exporter runs again. The validator will say so.
   be shown to derive from one bound original.
 - **Gaps are recorded, not filled.** A datum the ledger and the evidence do not
   carry exports as `null` and is named in `manifest.disclosures`.
+- **Classification is refused, not nulled.** A row whose `(tool, mode)` the
+  capsule at `tools/<tool>/` no longer declares has no product or fields this
+  tree can give it, and the export stops rather than publishing them as `null`.
+- **One implementation per tool name.** A tool id can outlive the code it named
+  (`benchmark.contract.RETIRED_CAPSULES`). A row of such an id recorded before
+  the retirement cutover belongs to the retired implementation or cannot be told
+  apart from it — version does not route it, since some rows report none — so
+  the export refuses it and names the release and tag that publish it. The
+  chart renderer likewise refuses a figure whose rows for one tool name fall on
+  both sides of a cutover.
 
 ## What the validator checks
 
@@ -165,6 +175,23 @@ or reseal freely. After it, correct by publishing a new release that names
 what it supersedes; do not touch the old directory, its manifest included.
 Prose and links already published elsewhere would silently change their
 evidence.
+
+### Freezing a release at its tag
+
+The tag is the commit at which a release is reproduced: its plans resolve, its
+rows classify and its files reseal against the capsules and harness of that
+commit. Before tagging, `public_validate` passes on the release directory, and
+every plan in the spec's `plans:` hashes to the `plan_sha256` its rows carry.
+Name the tag `release/<release-id>` and annotate it; the owner creates it.
+
+Then set `frozen_at_tag: release/<release-id>` in the release spec. From that
+commit on, `Plan.load` refuses every plan the spec binds (by path, or a
+byte-identical copy by digest) and names the tag, and `public_export` and
+`public_reseal` refuse the spec. The plans stay where they are, byte for byte:
+the rows' `source.plan_path` and `source.plan_sha256` cite both. A change that
+would make HEAD's capsules disagree with a published release's — retiring an
+implementation whose id a later one reuses is the case that introduced this —
+waits for the freeze.
 
 ### Resealing without the ledger
 
