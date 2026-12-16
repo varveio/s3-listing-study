@@ -5,6 +5,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/xml"
+	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -139,6 +142,45 @@ func TestParseListingRefusesWhatItCannotPlace(t *testing.T) {
 	}
 }
 
+func TestTheScannerRefusesFormsTheServerNeverWrites(t *testing.T) {
+	root := string(testdata(t, "structure-root.xml"))
+	mutations := map[string]string{
+		"comment splitting a prefix": strings.Replace(root, "<Prefix>d07/</Prefix>", "<Prefix>d07/<!--split-->z</Prefix>", 1),
+		"CDATA inside a prefix":      strings.Replace(root, "<Prefix>d07/</Prefix>", "<Prefix>d07/<![CDATA[z]]></Prefix>", 1),
+		"a second Prefix with tag whitespace": strings.Replace(root, "<Prefix>d07/</Prefix>",
+			"<Prefix>d07/</Prefix><Prefix\n>d07z/</Prefix\n>", 1),
+		"an attribute":              strings.Replace(root, "<KeyCount>", `<KeyCount a="1">`, 1),
+		"a self-closing element":    strings.Replace(root, "<Delimiter>/</Delimiter>", "<Delimiter/>", 1),
+		"text beside an element":    strings.Replace(root, "<CommonPrefixes><Prefix>d07/", "<CommonPrefixes>x<Prefix>d07/", 1),
+		"a processing instruction":  strings.Replace(root, "<KeyCount>", "<?pi x?><KeyCount>", 1),
+		"whitespace after the root": root + "\n",
+	}
+	for name, body := range mutations {
+		if body == root {
+			t.Fatalf("%s: the mutation did not apply", name)
+		}
+		if got, err := parseListing([]byte(body)); err == nil {
+			t.Errorf("%s: parsed as %+v", name, got)
+		}
+	}
+	// Each of the first two is a different listing to a conforming parser,
+	// which is why accepting them would have been a false match.
+	for _, name := range []string{"comment splitting a prefix", "CDATA inside a prefix"} {
+		if ref := referenceListing(t, []byte(mutations[name])); ref.PrefixesSHA256 == mustParse(t, root).PrefixesSHA256 {
+			t.Errorf("%s: encoding/xml reads it as the true answer", name)
+		}
+	}
+}
+
+func mustParse(t *testing.T, body string) listing {
+	t.Helper()
+	got, err := parseListing([]byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
 // Every corruption here keeps the count, the first and the last entry, so
 // only the entry digests and the order check can catch it.
 func TestTheKnownAnswerCatchesEveryInteriorCorruption(t *testing.T) {
@@ -180,7 +222,7 @@ func testDesign() design {
 		Phases:            []phaseDesign{{Name: "worker_page", Mix: map[string]int{"worker_page": 1}}},
 		Loads:             []string{"serial", "half", "target"},
 		WarmupS:           0.1,
-		DurationS:         map[string]float64{"serial": 0.2, "half": 0.2, "target": 0.4},
+		DurationS:         map[string]map[string]float64{"worker_page": {"serial": 0.2, "half": 0.2, "target": 0.4}},
 		StartStaggerMs:    20,
 		MinObservations:   1,
 		ConnectionPolicy:  connectionPolicy,
@@ -323,6 +365,12 @@ func TestMeanConcurrencyCountsEveryIntervalInsideTheWindow(t *testing.T) {
 func TestAStageIsDrainedAtBothBoundaries(t *testing.T) {
 	body := testdata(t, "pivot.xml")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/metrics" {
+			// A slow scrape: it must not land inside the CPU window.
+			time.Sleep(300 * time.Millisecond)
+			_, _ = w.Write([]byte(`{"meters":[]}`))
+			return
+		}
 		time.Sleep(10 * time.Millisecond)
 		_, _ = w.Write(body)
 	}))
@@ -333,18 +381,20 @@ func TestAStageIsDrainedAtBothBoundaries(t *testing.T) {
 	}
 	pivot := planRequest{ID: "q", Shape: "pivot_probe", StartAfter: "d00/s00/k00000.bin", MaxKeys: 1, Expect: asExpectation(listed)}
 	d := testDesign()
+	d.Phases = []phaseDesign{{Name: "pivot_probe", Mix: map[string]int{"pivot_probe": 1}}}
+	d.DurationS = map[string]map[string]float64{"pivot_probe": {"serial": 0.2, "half": 0.2, "target": 0.4}}
 	p := newProber(t, server.URL, d)
 	p.o.metricsURL = server.URL + "/metrics"
 	p.o.procStat = ""
 	p.plan.Requests = map[string][]planRequest{"pivot_probe": {pivot}}
 	seq := newSequence(p.plan, map[string]int{"pivot_probe": 1})
-	stage := p.runStage(phaseDesign{Name: "pivot_probe", Mix: map[string]int{"pivot_probe": 1}}, "target", seq)
+	stage := p.runStage(d.Phases[0], "target", seq)
 	all := stage.All
 	if all.Count < 80 || all.Errors != 0 || all.Mismatches != 0 || all.NewConnections != 0 {
 		t.Errorf("stage %+v", all)
 	}
-	if stage.Warmup.NewConnections != 4 {
-		t.Errorf("the warm-up opened %d connections, want 4", stage.Warmup.NewConnections)
+	if stage.Warmup.NewConnections != 4 || stage.Sent["pivot_probe"] != stage.Run.Count || stage.Run.Count < all.Count {
+		t.Errorf("warm-up %+v, sent %v, run %+v", stage.Warmup, stage.Sent, stage.Run)
 	}
 	if stage.AchievedMean < 3.5 || stage.AchievedMean > 4.0001 {
 		t.Errorf("achieved %v in flight, target 4", stage.AchievedMean)
@@ -352,17 +402,102 @@ func TestAStageIsDrainedAtBothBoundaries(t *testing.T) {
 	if stage.StopNs-stage.StartNs != int64(400*time.Millisecond) {
 		t.Errorf("measured window %d ns", stage.StopNs-stage.StartNs)
 	}
-	for _, b := range []*boundary{stage.AtStart, stage.AtEnd} {
-		if b.CPUSeconds == nil || b.Server == nil || b.Server.StartNs < b.CPUAtNs {
-			t.Errorf("boundary %+v", b)
-		}
+	open, end := stage.AtStart, stage.AtEnd
+	if open.CPUSeconds == nil || end.CPUSeconds == nil || open.Server == nil || end.Server == nil {
+		t.Fatalf("boundaries %+v %+v", open, end)
 	}
-	if stage.AtStart.CPUAtNs > stage.StartNs || stage.AtEnd.CPUAtNs < stage.DrainedNs {
-		t.Errorf("CPU readings %d/%d outside the stage %d..%d", stage.AtStart.CPUAtNs, stage.AtEnd.CPUAtNs, stage.StartNs, stage.DrainedNs)
+	// The opening scrape ends before the CPU baseline; the closing one starts
+	// after the closing CPU reading; the CPU window is the load, not the scrapes.
+	if open.Server.EndNs > open.CPUAtNs || end.Server.StartNs < end.CPUAtNs {
+		t.Errorf("scrapes inside the CPU window: %+v %+v", open.Server, end.Server)
+	}
+	if open.Server.EndNs-open.Server.StartNs < int64(300*time.Millisecond) {
+		t.Errorf("the stand-in's scrape delay did not happen: %+v", open.Server)
+	}
+	window := end.CPUAtNs - open.CPUAtNs
+	load := stage.DrainedNs - stage.StartNs
+	if open.CPUAtNs > stage.StartNs || end.CPUAtNs < stage.DrainedNs || window-load > int64(20*time.Millisecond) {
+		t.Errorf("CPU window %d ns around a %d ns stage", window, load)
 	}
 	for _, c := range p.conns {
 		if c != nil {
 			t.Error("a connection outlived its stage")
 		}
+	}
+}
+
+// rawServer answers every request on one connection with the given bytes.
+func rawServer(t *testing.T, answer string) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	go func() {
+		for {
+			c, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer c.Close()
+				br := bufio.NewReader(c)
+				for {
+					if _, err := http.ReadRequest(br); err != nil {
+						return
+					}
+					_, _ = io.WriteString(c, answer)
+				}
+			}()
+		}
+	}()
+	return "http://" + listener.Addr().String()
+}
+
+func TestFramingOtherThanTheServersIsAProtocolError(t *testing.T) {
+	body := string(testdata(t, "pivot.xml"))
+	listed, _ := parseListing([]byte(body))
+	pivot := planRequest{ID: "q", Shape: "pivot_probe", StartAfter: "x", MaxKeys: 1, Expect: asExpectation(listed)}
+	good := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%s", len(body), body)
+	cases := map[string]string{
+		"length and chunked": "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nTransfer-Encoding: chunked\r\n\r\n" +
+			fmt.Sprintf("%x\r\n%s\r\n0\r\n\r\n", len(body), body),
+		"bytes after the body": good + "EXTRA",
+		"no length":            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + fmt.Sprintf("%x\r\n%s\r\n0\r\n\r\n", len(body), body),
+	}
+	if r := newProber(t, rawServer(t, good), testDesign()).do(0, pivot); !r.Match {
+		t.Fatalf("the server's own framing: %+v", r)
+	}
+	for name, answer := range cases {
+		p := newProber(t, rawServer(t, answer), testDesign())
+		r := p.do(0, pivot)
+		if r.ErrorKind != "protocol" || r.Match || p.conns[0] != nil {
+			t.Errorf("%s: %+v", name, r)
+		}
+	}
+}
+
+func TestATimeoutIsATimeoutAtEveryStep(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	go func() {
+		for {
+			c, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			// Half a header block, then silence.
+			_, _ = io.WriteString(c, "HTTP/1.1 200 OK\r\nContent-Le")
+			defer c.Close()
+		}
+	}()
+	p := newProber(t, "http://"+listener.Addr().String(), testDesign())
+	p.o.timeout = 200 * time.Millisecond
+	if r := p.do(0, page("p", "x", 0)); r.ErrorKind != "timeout" {
+		t.Errorf("a stalled header block: %+v", r)
 	}
 }

@@ -37,14 +37,14 @@ type phaseDesign struct {
 }
 
 type design struct {
-	TargetConcurrency int                `json:"target_concurrency"`
-	Phases            []phaseDesign      `json:"phases"`
-	Loads             []string           `json:"loads"`
-	WarmupS           float64            `json:"warmup_s"`
-	DurationS         map[string]float64 `json:"duration_s"`
-	StartStaggerMs    float64            `json:"start_stagger_ms"`
-	MinObservations   int                `json:"min_observations"`
-	ConnectionPolicy  string             `json:"connection_policy"`
+	TargetConcurrency int                           `json:"target_concurrency"`
+	Phases            []phaseDesign                 `json:"phases"`
+	Loads             []string                      `json:"loads"`
+	WarmupS           float64                       `json:"warmup_s"`
+	DurationS         map[string]map[string]float64 `json:"duration_s"`
+	StartStaggerMs    float64                       `json:"start_stagger_ms"`
+	MinObservations   int                           `json:"min_observations"`
+	ConnectionPolicy  string                        `json:"connection_policy"`
 }
 
 // connectionPolicy is the only one this program implements; a plan states it
@@ -169,19 +169,25 @@ func parsePlan(raw []byte) (*plan, error) {
 }
 
 func (d *design) validate(requests map[string][]planRequest) error {
-	if d.TargetConcurrency < 2 {
-		return errors.New("target_concurrency must be at least 2, so half differs from serial")
+	if d.TargetConcurrency < 4 {
+		return errors.New("target_concurrency must be at least 4, so half the target differs from both serial and the target")
 	}
 	if strings.Join(d.Loads, ",") != strings.Join(loadNames, ",") {
 		return fmt.Errorf("loads must be %v", loadNames)
 	}
-	for _, load := range d.Loads {
-		if d.DurationS[load] <= 0 {
-			return fmt.Errorf("duration_s.%s must be positive", load)
-		}
-	}
-	if len(d.DurationS) != len(d.Loads) || d.WarmupS <= 0 || d.StartStaggerMs < 0 || d.MinObservations < 1 {
+	if d.WarmupS <= 0 || d.StartStaggerMs < 0 || d.MinObservations < 1 || len(d.DurationS) != len(d.Phases) {
 		return errors.New("warmup_s, start_stagger_ms, min_observations or duration_s is out of range")
+	}
+	for _, ph := range d.Phases {
+		lengths := d.DurationS[ph.Name]
+		if len(lengths) != len(d.Loads) {
+			return fmt.Errorf("duration_s.%s must give every load a length", ph.Name)
+		}
+		for _, load := range d.Loads {
+			if lengths[load] <= 0 {
+				return fmt.Errorf("duration_s.%s.%s must be positive", ph.Name, load)
+			}
+		}
 	}
 	if d.ConnectionPolicy != connectionPolicy {
 		return fmt.Errorf("connection_policy %q is not the one this program implements", d.ConnectionPolicy)
@@ -335,125 +341,142 @@ func (d entryDigest) add(entry string) {
 
 func (d entryDigest) hex() string { return hex.EncodeToString(d.h.Sum(nil)) }
 
-// parseListing reads a ListObjectsV2 body in one pass over its tags. It is a
-// scanner of its own rather than encoding/xml, which spent several
-// milliseconds of CPU on a 1,000-key page, enough to make the client the
-// bottleneck it is meant to rule out; main_test.go checks the two agree on
-// real server answers.
-//
-// It refuses: a document that is not exactly one ListBucketResult ending the
-// body; KeyCount, IsTruncated or EncodingType absent or repeated, or a
-// NextContinuationToken that is not present exactly when the page is
-// truncated; an answer that is not url-encoded (every request asks for it);
-// a Contents or CommonPrefixes element that is nested, unterminated or does
-// not hold exactly one Key or Prefix; an unterminated tag; and an entity
-// inside a key. It does not establish XML well-formedness beyond that, the
-// order of elements, or that a key's percent-encoding is canonical (a key
-// escaped differently but decoding alike is accepted).
+// The frozen v0.6.0 renderer's fixed prolog and root (internal/replay/s3
+// xml.go xmlDecl and listOpen). Every element it writes is <Name>text</Name>
+// or <Name> children </Name>, with no whitespace, attributes, comments, CDATA
+// or processing instructions anywhere after the prolog.
+const (
+	xmlProlog = `<?xml version="1.0" encoding="UTF-8"?>` + "\n"
+	listOpen  = `<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">`
+	listClose = "</ListBucketResult>"
+)
+
+// parseListing reads a ListObjectsV2 body in one pass. It accepts exactly the
+// forms the frozen server's renderer emits and refuses anything else as a
+// protocol error, rather than interpret XML the server never writes: the
+// fixed prolog and root, then only <Name> and </Name> tags with a name of
+// letters, properly nested, with text only directly inside a leaf element.
+// A comment, CDATA section, processing instruction, entity in a key, tag
+// whitespace or attribute, self-closing tag, or text beside an element is
+// refused. On top of that grammar it requires exactly one KeyCount,
+// IsTruncated and EncodingType=url under the root, a NextContinuationToken
+// exactly when the page is truncated, and exactly one Key or Prefix in each
+// Contents or CommonPrefixes. It does not check that a key's
+// percent-encoding is canonical (a key escaped differently but decoding alike
+// is accepted). main_test.go checks it against encoding/xml on real answers
+// and against mutations encoding/xml would read differently.
 //
 // Objects and common prefixes are one sequence in S3's byte order, so first
 // and last are the smallest and largest of either kind.
 func parseListing(body []byte) (listing, error) {
-	doc := bytes.TrimSpace(body)
+	if !bytes.HasPrefix(body, []byte(xmlProlog+listOpen)) || !bytes.HasSuffix(body, []byte(listClose)) {
+		return listing{}, errors.New("not the server's prolog, root and end")
+	}
+	doc := body[len(xmlProlog)+len(listOpen) : len(body)-len(listClose)]
 	out := listing{Ordered: true}
-	opened := map[string]int{}
+	counts := map[string]int{}
 	text := map[string]string{}
 	digests := map[string]entryDigest{"Contents": newEntryDigest(), "CommonPrefixes": newEntryDigest()}
 	previous := map[string]string{}
-	block, value, values := "", "", 0
-	closedRoot := false
-	textOf := func(i int) string {
-		content := doc[i:]
-		if next := bytes.IndexByte(content, '<'); next >= 0 {
-			content = content[:next]
-		}
-		return string(content)
-	}
-	for i := 0; ; {
+	var stack []string
+	var value string
+	values := 0
+	lastOpen := ""
+	textStart := 0
+	for i := 0; i < len(doc); {
 		lt := bytes.IndexByte(doc[i:], '<')
 		if lt < 0 {
-			break
+			return listing{}, errors.New("text after the last element")
 		}
 		lt += i
-		if closedRoot {
-			return listing{}, errors.New("content after </ListBucketResult>")
-		}
 		gt := bytes.IndexByte(doc[lt:], '>')
 		if gt < 0 {
 			return listing{}, errors.New("unterminated tag")
 		}
 		gt += lt
 		tag := doc[lt+1 : gt]
-		i = gt + 1
-		if len(tag) == 0 || tag[0] == '?' {
-			continue
+		closing := len(tag) > 0 && tag[0] == '/'
+		name := tag
+		if closing {
+			name = tag[1:]
 		}
-		if tag[0] == '/' {
-			switch name := string(tag[1:]); name {
-			case "ListBucketResult":
-				closedRoot = true
-			case "Contents", "CommonPrefixes":
-				if block != name || values != 1 {
-					return listing{}, fmt.Errorf("a %s that is unbalanced or does not hold one entry", name)
+		if len(name) == 0 {
+			return listing{}, errors.New("an empty tag")
+		}
+		for _, c := range name {
+			if !('A' <= c && c <= 'Z' || 'a' <= c && c <= 'z') {
+				return listing{}, fmt.Errorf("a tag the server does not write: %q", tag)
+			}
+		}
+		content := doc[textStart:lt]
+		leaf := closing && lastOpen == string(name)
+		if len(content) > 0 && !leaf {
+			return listing{}, fmt.Errorf("text outside a leaf element before %q", tag)
+		}
+		i, textStart = gt+1, gt+1
+		if !closing {
+			stack = append(stack, string(name))
+			lastOpen = string(name)
+			switch {
+			case string(name) == "Contents" || string(name) == "CommonPrefixes":
+				if len(stack) != 1 {
+					return listing{}, fmt.Errorf("%s below the root's children", name)
 				}
-				if strings.ContainsRune(value, '&') {
-					return listing{}, fmt.Errorf("entity in a url-encoded %s entry", name)
-				}
-				entry, err := url.QueryUnescape(value)
-				if err != nil {
-					return listing{}, err
-				}
-				if p, seen := previous[name]; seen && entry <= p {
-					out.Ordered = false
-				}
-				previous[name] = entry
-				if out.First == "" || entry < out.First {
-					out.First = entry
-				}
-				if entry > out.Last {
-					out.Last = entry
-				}
-				digests[name].add(entry)
-				if name == "Contents" {
-					out.Objects++
-				} else {
-					out.Prefixes++
-				}
-				block = ""
+				values = 0
+			case len(stack) == 1:
+				counts[string(name)]++
 			}
 			continue
 		}
-		name := bytes.TrimSuffix(tag, []byte("/"))
-		if space := bytes.IndexByte(name, ' '); space >= 0 {
-			name = name[:space]
+		if len(stack) == 0 || stack[len(stack)-1] != string(name) {
+			return listing{}, fmt.Errorf("</%s> does not close the open element", name)
 		}
-		switch string(name) {
-		case "Contents", "CommonPrefixes":
-			if block != "" {
-				return listing{}, fmt.Errorf("%s inside %s", name, block)
+		stack = stack[:len(stack)-1]
+		lastOpen = ""
+		switch {
+		case len(stack) == 0 && (string(name) == "Contents" || string(name) == "CommonPrefixes"):
+			if values != 1 {
+				return listing{}, fmt.Errorf("a %s that does not hold exactly one entry", name)
 			}
-			block, values = string(name), 0
-		case "Key", "Prefix":
-			if (block == "Contents") == (string(name) == "Key") && block != "" {
-				value = textOf(i)
-				values++
+			entry, err := url.QueryUnescape(value)
+			if err != nil {
+				return listing{}, err
 			}
-		case "ListBucketResult", "KeyCount", "IsTruncated", "EncodingType", "NextContinuationToken":
-			if block != "" {
-				return listing{}, fmt.Errorf("%s inside %s", name, block)
+			block := string(name)
+			if p, seen := previous[block]; seen && entry <= p {
+				out.Ordered = false
 			}
-			opened[string(name)]++
+			previous[block] = entry
+			if out.First == "" || entry < out.First {
+				out.First = entry
+			}
+			if entry > out.Last {
+				out.Last = entry
+			}
+			digests[block].add(entry)
+			if block == "Contents" {
+				out.Objects++
+			} else {
+				out.Prefixes++
+			}
+		case len(stack) == 1 && ((string(name) == "Key" && stack[0] == "Contents") || (string(name) == "Prefix" && stack[0] == "CommonPrefixes")):
+			if bytes.ContainsAny(content, "&") {
+				return listing{}, fmt.Errorf("entity in a url-encoded %s", name)
+			}
+			value = string(content)
+			values++
+		case len(stack) == 0:
 			if _, seen := text[string(name)]; !seen {
-				text[string(name)] = textOf(i)
+				text[string(name)] = string(content)
 			}
 		}
 	}
-	if !closedRoot || opened["ListBucketResult"] != 1 || !bytes.HasSuffix(doc, []byte("</ListBucketResult>")) || block != "" {
-		return listing{}, errors.New("not exactly one complete ListBucketResult document")
+	if len(stack) != 0 {
+		return listing{}, fmt.Errorf("unclosed %s", stack[len(stack)-1])
 	}
 	for _, name := range []string{"KeyCount", "IsTruncated", "EncodingType"} {
-		if opened[name] != 1 {
-			return listing{}, fmt.Errorf("%d %s elements", opened[name], name)
+		if counts[name] != 1 {
+			return listing{}, fmt.Errorf("%d %s elements", counts[name], name)
 		}
 	}
 	declared, err := strconv.Atoi(text["KeyCount"])
@@ -464,10 +487,10 @@ func parseListing(body []byte) (listing, error) {
 	if truncated != "true" && truncated != "false" {
 		return listing{}, fmt.Errorf("IsTruncated %q", truncated)
 	}
-	if !strings.EqualFold(text["EncodingType"], "url") {
+	if text["EncodingType"] != "url" {
 		return listing{}, fmt.Errorf("EncodingType %q, not url", text["EncodingType"])
 	}
-	if tokens := opened["NextContinuationToken"]; tokens > 1 || (tokens == 1) != (truncated == "true") {
+	if tokens := counts["NextContinuationToken"]; tokens > 1 || (tokens == 1) != (truncated == "true") {
 		return listing{}, fmt.Errorf("%d NextContinuationToken elements on a page with IsTruncated %s", tokens, truncated)
 	}
 	out.Truncated = truncated == "true"

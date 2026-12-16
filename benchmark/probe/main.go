@@ -36,6 +36,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -180,12 +181,16 @@ func (p *prober) closeAll() {
 
 // do sends one planned request on the worker's connection and reads its
 // answer to the last byte before parsing it, so parse time is never inside
-// the latency. Any failure closes the connection and is recorded; nothing is
+// the latency. The request's one absolute deadline governs dialing, writing
+// and reading. Any failure closes the connection and is recorded; nothing is
 // re-sent.
 func (p *prober) do(worker int, req planRequest) *record {
 	r := &record{Shape: req.Shape, PlanID: req.ID, Worker: worker}
 	fail := func(kind string, err error) *record {
 		r.LastByteNs = p.now()
+		if timeoutKind := errorKind(err, kind); timeoutKind == "timeout" {
+			kind = timeoutKind
+		}
 		r.ErrorKind, r.Error = kind, err.Error()
 		p.closeConn(worker)
 		return r
@@ -197,7 +202,9 @@ func (p *prober) do(worker int, req planRequest) *record {
 	c := p.conns[worker]
 	if c == nil {
 		r.NewConnection = true
-		nc, err := p.dialer.Dial("tcp", p.host)
+		dialer := p.dialer
+		dialer.Deadline = deadline
+		nc, err := dialer.Dial("tcp", p.host)
 		r.ConnectedNs = p.now()
 		if err != nil {
 			return fail(errorKind(err, "connect"), err)
@@ -205,7 +212,9 @@ func (p *prober) do(worker int, req planRequest) *record {
 		c = &conn{c: nc, br: bufio.NewReaderSize(nc, 64*1024)}
 		p.conns[worker] = c
 	}
-	_ = c.c.SetDeadline(deadline)
+	if err := c.c.SetDeadline(deadline); err != nil {
+		return fail("connect", err)
+	}
 	request := "GET " + p.path + "?" + req.query() + " HTTP/1.1\r\nHost: " + p.host +
 		"\r\nUser-Agent: s3-listing-study-replay-probe\r\nAccept-Encoding: identity\r\n\r\n"
 	if _, err := io.WriteString(c.c, request); err != nil {
@@ -216,6 +225,9 @@ func (p *prober) do(worker int, req planRequest) *record {
 		return fail(errorKind(err, "reset"), err)
 	}
 	r.FirstByteNs = p.now()
+	if err := checkFraming(c.br); err != nil {
+		return fail("protocol", err)
+	}
 	resp, err := http.ReadResponse(c.br, nil)
 	if err != nil {
 		return fail("protocol", err)
@@ -225,13 +237,14 @@ func (p *prober) do(worker int, req planRequest) *record {
 	r.Status = resp.StatusCode
 	r.ServerError = resp.Header.Get("x-swath-replay-error")
 	if err != nil {
-		kind := "short_read"
-		if errorKind(err, "") == "timeout" {
-			kind = "timeout"
-		}
-		return fail(kind, err)
+		return fail("short_read", err)
 	}
 	r.LastByteNs = p.now()
+	if extra := c.br.Buffered(); extra > 0 {
+		// Bytes past the declared body belong to no request; left in the
+		// buffer they would be read as the next answer.
+		return fail("protocol", fmt.Errorf("%d bytes after the declared body", extra))
+	}
 	if resp.Close {
 		p.closeConn(worker)
 	}
@@ -248,6 +261,43 @@ func (p *prober) do(worker int, req planRequest) *record {
 	r.Mismatch = mismatch(req.Expect, got)
 	r.Match = r.Mismatch == ""
 	return r
+}
+
+// checkFraming reads the response's header block as sent, before net/http
+// normalises it, and refuses any framing but the frozen server's: exactly one
+// Content-Length and no Transfer-Encoding (route.go write sets the length on
+// every answer).
+func checkFraming(br *bufio.Reader) error {
+	var head []byte
+	for {
+		// Only what has arrived: peeking further would wait for bytes a
+		// short answer never sends.
+		peeked, _ := br.Peek(br.Buffered())
+		if end := bytes.Index(peeked, []byte("\r\n\r\n")); end >= 0 {
+			head = peeked[:end]
+			break
+		}
+		if br.Buffered() == br.Size() {
+			return fmt.Errorf("no complete header block within %d bytes", br.Size())
+		}
+		if _, err := br.Peek(br.Buffered() + 1); err != nil {
+			return fmt.Errorf("the header block ended early: %w", err)
+		}
+	}
+	lengths := 0
+	for _, line := range bytes.Split(head, []byte("\r\n"))[1:] {
+		name, _, _ := bytes.Cut(line, []byte(":"))
+		switch strings.ToLower(string(bytes.TrimSpace(name))) {
+		case "content-length":
+			lengths++
+		case "transfer-encoding":
+			return errors.New("a Transfer-Encoding header")
+		}
+	}
+	if lengths != 1 {
+		return fmt.Errorf("%d Content-Length headers", lengths)
+	}
+	return nil
 }
 
 func errorKind(err error, otherwise string) string {
@@ -327,8 +377,11 @@ func (p *prober) scrape() *scrape {
 }
 
 // boundary is what the probe reads at a measured stage's start or end, with
-// nothing in flight: its own CPU time, timestamped on its own, then the
-// host's per-CPU counters, then the server's metrics.
+// nothing in flight: the server's metrics, the host's per-CPU counters and
+// its own CPU time, each timestamped. At the start the scrape comes first and
+// the CPU reading last, immediately before load; at the end the CPU reading
+// comes first, immediately after the drain, and the scrape last. So a slow
+// scrape never sits inside the window the CPU shares are computed over.
 type boundary struct {
 	CPUAtNs    int64    `json:"cpu_at_ns"`
 	CPUSeconds *float64 `json:"cpu_seconds"`
@@ -338,30 +391,46 @@ type boundary struct {
 	Server     *scrape  `json:"server,omitempty"`
 }
 
-func (p *prober) boundary() *boundary {
+func (p *prober) boundary(opening bool) *boundary {
 	b := &boundary{}
+	if opening {
+		b.Server = p.scrape()
+		p.readProcStat(b)
+		p.readCPU(b)
+	} else {
+		p.readCPU(b)
+		p.readProcStat(b)
+		b.Server = p.scrape()
+	}
+	return b
+}
+
+func (p *prober) readCPU(b *boundary) {
 	var u syscall.Rusage
 	err := syscall.Getrusage(syscall.RUSAGE_SELF, &u)
 	b.CPUAtNs = p.now()
 	if err != nil {
 		b.CPUError = err.Error()
-	} else {
-		seconds := float64(u.Utime.Nano()+u.Stime.Nano()) / 1e9
-		b.CPUSeconds = &seconds
+		return
 	}
-	if p.o.procStat != "" {
-		raw, err := os.ReadFile(p.o.procStat)
-		b.ProcStatNs = p.now()
-		if err == nil {
-			for _, line := range strings.Split(string(raw), "\n") {
-				if strings.HasPrefix(line, "cpu") && !strings.HasPrefix(line, "cpu ") {
-					b.ProcStat = append(b.ProcStat, line)
-				}
-			}
+	seconds := float64(u.Utime.Nano()+u.Stime.Nano()) / 1e9
+	b.CPUSeconds = &seconds
+}
+
+func (p *prober) readProcStat(b *boundary) {
+	if p.o.procStat == "" {
+		return
+	}
+	raw, err := os.ReadFile(p.o.procStat)
+	b.ProcStatNs = p.now()
+	if err != nil {
+		return
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.HasPrefix(line, "cpu") && !strings.HasPrefix(line, "cpu ") {
+			b.ProcStat = append(b.ProcStat, line)
 		}
 	}
-	b.Server = p.scrape()
-	return b
 }
 
 type latency struct {
@@ -397,8 +466,13 @@ type stageSummary struct {
 	AchievedMean float64                `json:"achieved_mean_concurrency"`
 	Shapes       map[string]*shapeStats `json:"shapes"`
 	All          *shapeStats            `json:"all"`
-	AtStart      *boundary              `json:"at_start"`
-	AtEnd        *boundary              `json:"at_end"`
+	// Run is every request of the measured run, those sent after the window
+	// included: what the server's meters between the boundaries saw. Sent is
+	// its count per shape.
+	Run     *shapeStats    `json:"run"`
+	Sent    map[string]int `json:"sent"`
+	AtStart *boundary      `json:"at_start"`
+	AtEnd   *boundary      `json:"at_end"`
 }
 
 // nearestRank is the p-th percentile of sorted values by nearest rank.
@@ -508,16 +582,20 @@ func (p *prober) runStage(phase phaseDesign, load string, seq *sequence) *stageS
 	sum := &stageSummary{Phase: phase.Name, Load: load, Concurrency: workers}
 	warm := p.drive(phase.Name, load, "warmup", workers, stagger, p.now()+int64(d.WarmupS*1e9), seq)
 	sum.Warmup = stats(warm)
-	sum.AtStart = p.boundary()
+	sum.AtStart = p.boundary(true)
 	sum.StartNs = p.now()
-	sum.StopNs = sum.StartNs + int64(d.DurationS[load]*1e9)
+	sum.StopNs = sum.StartNs + int64(d.DurationS[phase.Name][load]*1e9)
 	measured := p.drive(phase.Name, load, "measured", workers, stagger, sum.StopNs, seq)
 	sum.DrainedNs = p.now()
-	sum.AtEnd = p.boundary()
+	sum.AtEnd = p.boundary(false)
 	p.closeAll()
 	sum.AchievedMean = meanConcurrency(measured, sum.StartNs, sum.StopNs)
 	var kept []*record
 	byShape := map[string][]*record{}
+	sum.Run, sum.Sent = stats(measured), map[string]int{}
+	for _, r := range measured {
+		sum.Sent[r.Shape]++
+	}
 	for _, r := range measured {
 		if r.Stage != "measured" {
 			sum.AfterStop++
