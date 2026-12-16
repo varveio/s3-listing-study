@@ -94,10 +94,12 @@ listing is never marked not-found-if-empty), and on a static bucket every
 directory the walk visits came from a common prefix, so a whole-bucket listing
 that happened reports none; a missing bucket reports one. A prefix that holds no
 keys is reported exactly like a missing bucket when the HEAD Daft sends for its
-exact key finds nothing, so the launcher cannot tell such an empty prefix from a
-missing bucket and treats both as failure (exit 4). When that HEAD finds an
-object (an empty `p/` beside an object `p`), Daft reports nothing and the run
-exits 0 with no rows (claim `empty-prefix-reported-not-found`). That is
+exact key finds nothing and no listing page returns an entry, so the launcher
+cannot tell such an empty prefix from a missing bucket and treats both as
+failure (exit 4). When that HEAD finds an object (an empty `p/` beside an
+object `p`), Daft logs no `File not found` warning, only `No matching file
+found by glob paths`, and the run exits 0 with no rows (claim
+`empty-prefix-reported-not-found`). That is
 deliberate: the study lists whole buckets and prefixes that hold keys, so for
 the study an empty result with a not-found report is a listing that did not
 happen, and failing it is safer than recording a missing bucket as an empty
@@ -209,7 +211,8 @@ the screen fixture. Each has its own page under
 **Build** ([`build/observation.md`](../receipts/observations-v0.7.26/build/observation.md)).
 The `daft_install` stage built; inside it Daft reports 0.7.26, build type
 `release`, the native runner; the virtual environment holds exactly the locked
-distributions; the installed wheel's SBOM lists `aws-sdk-s3` 1.124.0.
+distributions plus the `pip` and `setuptools` that `python3 -m venv` seeds; the
+installed wheel's SBOM lists `aws-sdk-s3` 1.124.0.
 
 **LocalStack** ([`adapter-modes/observation.md`](../receipts/observations-v0.7.26/adapter-modes/observation.md)).
 Through the adapter, the worker's environment and the harness's normaliser and
@@ -222,7 +225,8 @@ counter, against six buckets on LocalStack 4.8.1:
   Scoped runs under `spark/` and `-a/` returned their keys. An empty scope
   with no object at its exact key drained with no rows and a not-found
   warning, so the launcher exited 4; an empty `p/` beside an object `p`
-  drained with no rows and no warning, exit 0 (claim
+  drained with no rows and no `File not found` warning (Daft logged only
+  `No matching file found by glob paths`), exit 0 (claim
   `empty-prefix-reported-not-found`).
 - 1,100 top-level prefixes, past the fan-out limit, listed completely.
 - A bucket holding a U+0001 key failed with an XML parse error, exit 1 (claim
@@ -255,9 +259,9 @@ the FourCast screen's deadlines, on a docker network with no route out:
   request, Daft drained with no rows and a not-found warning, and the launcher
   exited 4.
 - The `a//b` and `/lead` fixtures wrote no row before the 60-second timeout;
-  the server had counted 1,571 and 1,570 delimiter requests by then.
+  the server had counted 1,576 and 1,574 delimiter requests by then.
 - A packet capture of every case's network namespace held, over IPv4, only TCP
-  to the replay servers' port 9000, besides ARP and 11 IPv6 ICMPv6 packets
+  to the replay servers' port 9000, besides ARP and 10 IPv6 ICMPv6 packets
   (neighbour discovery and multicast listener reports, link-local or
   unspecified source to multicast), and no DNS question over either; a
   control, `import daft` with the opt-out unset, asked DNS for both telemetry
@@ -286,12 +290,13 @@ unsigned and signed against the local server (which checks no signature). In
 those runs every request the server counted had a listing shape and a 2xx
 status, and the product normalised and counted through the harness. A prefix
 holding no keys and a bucket the server does not serve each drew one request
-answered 4xx. Two instrument interactions
+with no recorded listing shape, answered 4xx. Two instrument interactions
 to keep in view: every directory listing is a delimiter request, which the
 server prices at the structure deadline, so Daft's cost model on replay differs
 from a flat chain's (see [`docs/instrument.md`](../../../docs/instrument.md#known-skews));
 and a prefix with no keys fails on replay with exit 1 (a refused request),
-where on the emulator Daft reports it not found and the launcher exits 4.
+where on the emulator it exited 4 when no object sat at its exact key and 0
+when one did.
 
 The screen addendum is
 [`benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-daft/`](../../../benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-daft/noaa-nws-fourcastnetgfs-pds.yaml):

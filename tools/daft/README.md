@@ -74,9 +74,9 @@ Claim IDs resolve in [`data/claims.json`](data/claims.json).
 - **Daft lists a missing bucket as empty, without an error.** A not-found
   answer is logged and dropped rather than failing the scan, observed on
   LocalStack and on the replay server; the study's launcher counts that warning
-  and fails the run. A prefix holding no keys is reported the same way unless an
-  object sits at the exact key without the slash, in which case it drains to
-  zero rows with no report.
+  and fails the run. A prefix with no entries on any listing page is reported
+  the same way unless an object sits at the exact key without the slash, in
+  which case it drains to zero rows with no `File not found` warning.
   [`Errors`](docs/mechanism.md#errors)
   · `missing-bucket-lists-empty`, `notfound-dropped-other-errors-fail`
 
@@ -85,9 +85,10 @@ Claim IDs resolve in [`data/claims.json`](data/claims.json).
   every request the server counted had a listing shape and a 2xx status, and a
   model of the walk from source matched the counts on three fixtures; each
   directory listing is a delimiter request, which the server prices at its
-  structure deadline. Two runs did send something else, each one request
-  answered 4xx: a prefix holding no keys (by source and a recording stub, a HEAD
-  of the exact key) and a bucket the server does not serve.
+  structure deadline. Two other runs each drew one request with no recorded
+  listing shape, answered 4xx: a prefix holding no keys, where source and a
+  request-recording stub identify it as the HEAD of the exact key, and a bucket
+  the server does not serve, where the meters record nothing more.
   [`The local observations`](docs/running.md#the-local-observations)
   · `replay-request-shapes`, `walk-model-matches-replay`
 

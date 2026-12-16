@@ -105,9 +105,10 @@ A not-found from any listing is logged and dropped, and a modeled
 `NoSuchBucket` is converted to not-found; every other error ends the scan
 (claim `notfound-dropped-other-errors-fail`). So Daft lists a missing bucket
 as an empty result without raising (claim `missing-bucket-lists-empty`). A
-prefix holding no keys is reported the same way when the HEAD of its exact key
-finds nothing, and drains to zero rows with no report when that HEAD finds an
-object (claim `empty-prefix-reported-not-found`). The study's launcher turns any such report
+prefix with no entries on any listing page is reported the same way when the
+HEAD of its exact key finds nothing, and drains to zero rows with no
+`File not found` warning when that HEAD finds an object (claim
+`empty-prefix-reported-not-found`). The study's launcher turns any such report
 into a failed run ([`running.md`](running.md#the-launcher)).
 
 ## Source-derived risks

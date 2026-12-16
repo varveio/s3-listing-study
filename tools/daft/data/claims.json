@@ -99,7 +99,7 @@
    "scope": "mechanism",
    "status": "supported",
    "disposition": "retained",
-   "qualification": "Source reading at the v0.7.26 tag. In the replay observation every whole-bucket run issued only ListObjectsV2 requests.",
+   "qualification": "Source reading at the v0.7.26 tag. In the replay observation, in the whole-bucket fixture listings that completed, every request the server counted had a listing shape (replay-request-shapes); two other runs, a prefix holding no keys and a bucket the server does not serve, each drew one request with no recorded listing shape.",
    "evidence": [
     {
      "kind": "source",
@@ -453,7 +453,7 @@
   },
   {
    "id": "replay-request-shapes",
-   "statement": "Against the Go replay server's local fixtures, in every whole-bucket run that completed (unsigned, and signed against a server that checks no signature), the server's HTTP request total equalled its count of listing requests by shape, all in the 2xx class, with no pivot probe: 34 delimiter requests for the 337-object awkward fixture, 2 delimiter and 2 plain pages for the 1,100-prefix fixture, 111 delimiter and 10 plain pages for the 32,000-key tree fixture at widths 8 and 32 alike. Two other runs each drew one request without a listing shape, answered 4xx: a prefix holding no keys, and a bucket the server does not serve.",
+   "statement": "Against the Go replay server's local fixtures, in every whole-bucket run that completed (unsigned, and signed against a server that checks no signature), the server's HTTP request total equalled its count of listing requests by shape, all in the 2xx class, with no pivot probe: 34 delimiter requests for the 337-object awkward fixture, 2 delimiter and 2 plain pages for the 1,100-prefix fixture, 111 delimiter and 10 plain pages for the 32,000-key tree fixture at widths 8 and 32 alike. Two other runs each drew one request with no recorded listing shape, answered 4xx: a prefix holding no keys (by source and a request-recording stub, the HEAD of its exact key), and a bucket the server does not serve (the meters record nothing more).",
    "scope": "compatibility",
    "status": "supported",
    "disposition": "retained",
@@ -771,7 +771,7 @@
   },
   {
    "id": "adapter-sends-nothing-off-endpoint",
-   "statement": "With the adapter's environment and launcher, a capture of the observed replay runs' whole network namespace held, over IPv4, only TCP to the replay servers' port 9000; the rest was ARP and eleven IPv6 ICMPv6 packets (neighbour discovery and multicast listener reports, from a link-local or the unspecified address to multicast), and no DNS question over IPv4 or IPv6.",
+   "statement": "With the adapter's environment and launcher, a capture of the observed replay runs' whole network namespace held, over IPv4, only TCP to the replay servers' port 9000; the rest was ARP and ten IPv6 ICMPv6 packets (neighbour discovery and multicast listener reports, from a link-local or the unspecified address to multicast), and no DNS question over IPv4 or IPv6.",
    "scope": "operability",
    "status": "supported",
    "disposition": "retained",
@@ -869,7 +869,7 @@
    "scope": "correctness",
    "status": "supported",
    "disposition": "retained",
-   "qualification": "Observed once each against LocalStack 4.8.1 and the Go replay server, both answering 4xx for the bucket; what AWS S3 answers was not observed. The study's launcher counts the not-found warning and exits 4, so through the adapter such a run fails rather than passing as empty.",
+   "qualification": "Observed twice against LocalStack 4.8.1 (once with an inherited DAFT_LOG=error), whose retained artifacts record no HTTP status, and once against the Go replay server, whose meters record one request answered 4xx with no listing shape; what AWS S3 answers was not observed. The study's launcher counts the not-found warning and exits 4, so through the adapter such a run fails rather than passing as empty.",
    "evidence": [
     {
      "kind": "observation",
@@ -907,11 +907,11 @@
   },
   {
    "id": "empty-prefix-reported-not-found",
-   "statement": "For a non-empty prefix whose first delimiter page is empty, Daft HEADs the exact key without the trailing slash: if that HEAD finds nothing, the listing ends in NotFound and is reported exactly as a missing bucket is; if it finds an object, that object is returned instead, the glob does not match it, and the scope drains to zero rows with no report. The root listing of an existing empty bucket is never reported as not found.",
+   "statement": "For a non-empty prefix whose first delimiter page is empty, Daft HEADs the exact key without the trailing slash, and it still follows the listing's continuation token. When no page returns an entry and that HEAD finds nothing, the listing ends in NotFound and is reported exactly as a missing bucket is ('File not found'); when no page returns an entry and the HEAD finds an object, that object is returned, the glob does not match it, and the scope drains to zero rows with no 'File not found' warning (Daft still logs 'No matching file found by glob paths'). Entries on a later page are listed as usual. The root listing of an existing empty bucket is never reported as not found.",
    "scope": "correctness",
    "status": "supported",
    "disposition": "retained",
-   "qualification": "Source reading at the v0.7.26 tag. Observed on LocalStack: an empty prefix with no object at the exact key drained with no rows and a 'File not found' warning (the launcher exits 4); an empty prefix p/ beside an object p drained with no rows and no warning (exit 0). On the replay server the HEAD is refused instead (empty-prefix-fails-on-replay).",
+   "qualification": "Source reading at the v0.7.26 tag. Observed on LocalStack, single-page listings only: an empty prefix with no object at the exact key drained with no rows and a 'File not found' warning (the launcher exits 4); an empty prefix p/ beside an object p drained with no rows, no 'File not found' warning and the 'No matching file found by glob paths' warning (exit 0). On the replay server the request after the empty page is refused instead (empty-prefix-fails-on-replay).",
    "evidence": [
     {
      "kind": "source",
@@ -930,6 +930,14 @@
      "lines": "355-389"
     },
     {
+     "kind": "source",
+     "subject": "upstream",
+     "repository": "https://github.com/Eventual-Inc/Daft",
+     "commit": "aad22b926e340b09449b4bcc61d95d9964473d31",
+     "path": "src/daft-local-execution/src/sources/glob_scan.rs",
+     "lines": "180-186"
+    },
+    {
      "kind": "observation",
      "artifact": "../receipts/observations-v0.7.26/adapter-modes/summary.json"
     },
@@ -945,7 +953,7 @@
    "scope": "correctness",
    "status": "supported",
    "disposition": "retained",
-   "qualification": "Source reading at the v0.7.26 tag. Observed on a one-key bucket holding a//b: the run wrote no row before the observer's 60 s timeout on the local emulator and on the replay server, where the server had counted 1,571 delimiter requests by then; that the walk never ends is derived from source, not observed. With siblings beside a//, the source reading predicts repeated work and then a fallback; that variant was not run.",
+   "qualification": "Source reading at the v0.7.26 tag. Observed on a one-key bucket holding a//b: the run wrote no row before the observer's 60 s timeout on the local emulator and on the replay server, where the server had counted 1,576 delimiter requests by then; that the walk never ends is derived from source, not observed. With siblings beside a//, the source reading predicts repeated work and then a fallback; that variant was not run.",
    "evidence": [
     {
      "kind": "source",
@@ -1003,7 +1011,7 @@
    "scope": "correctness",
    "status": "supported",
    "disposition": "retained",
-   "qualification": "Source reading at the v0.7.26 tag. Observed on a one-key bucket holding /lead: no row before the observer's 60 s timeout on the local emulator and on the replay server, where the server had counted 1,570 delimiter requests by then; that the walk never ends is derived from source, not observed.",
+   "qualification": "Source reading at the v0.7.26 tag. Observed on a one-key bucket holding /lead: no row before the observer's 60 s timeout on the local emulator and on the replay server, where the server had counted 1,574 delimiter requests by then; that the walk never ends is derived from source, not observed.",
    "evidence": [
     {
      "kind": "source",
