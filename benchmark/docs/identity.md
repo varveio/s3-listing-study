@@ -237,7 +237,7 @@ obviously right within one launch, explicit across launches.
 
 The toolbox is one image holding all eleven registered tools, so its digest is the wrong
 granularity: bump rclone, rebuild, and every tool's hash would change — new
-prefixes and lost comparability for nine tools that did not change.
+prefixes and lost comparability for ten tools that did not change.
 
 Two digests carry that instead. **Both are defined over stage closures, not
 stage bodies**, because the pinned base of a stage is part of what ran:

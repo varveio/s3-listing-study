@@ -65,10 +65,12 @@ and the other discovery options off (:meth:`Dataset.records`).
 
 The run report. Swath's ``--report`` (``swath-report.json`` at the sink root,
 ``docs/reference/run-report.md`` @4428c7ce) is the only record that a listing
-finished: a stream whose reader closed early exits 0 and leaves a valid-looking
-prefix of rows. :func:`check_report` requires it to be Swath 0.6.0's report of
-a fresh, complete, unfiltered listing of exactly the requested prefix in this
-mode, with exit 0 and its row accounting reconciled, and to agree with the
+finished: when a stream's error is detected as a broken pipe the run is
+``stopped`` and exits 0 if the report write succeeds (claim
+``stdout-close-exit-0``), leaving a valid-looking prefix of rows.
+:func:`check_report` requires it to be Swath 0.6.0's report of a fresh,
+complete, unfiltered listing of exactly the requested prefix in this mode, with
+exit 0 and its row accounting reconciled, and to agree with the
 product (rows and delivered bytes for text; rows, parts, bytes, source, times
 and the dataset's own ``run.json`` for a dataset). The worker's
 ``count_rows`` always has the sink and always requires it. ``normalize``
@@ -80,7 +82,8 @@ path, a ``list-tsv`` product with no report beside it, is where counting and
 normalizing can differ; ``../docs/running.md`` states the consequence.
 
 What these checks are, and are not. ``complete``, ``end_of_scope`` and the
-row counters are Swath's own account of its run (claim
+row counters are Swath's own account of its run; ``complete`` is the absence
+of a ``--max-keys`` truncation, not a completeness verification (claim
 ``coverage-complete-is-not-a-check`` in ``../data/claims.json``). They let this
 adapter refuse a run Swath itself reports as stopped, filtered, resumed or
 miscounted; they do not make an accepted listing complete.
@@ -660,8 +663,10 @@ def check_report(
     """Refuse unless Swath's run report says this exact listing completed.
 
     Fields are those of report version 1 (``docs/reference/run-report.md``
-    @4428c7ce). ``output.text.rows`` counts rows handed to the writer (a reader
-    that closed early left 318 rows and 0 bytes), so it is compared only once
+    @4428c7ce). ``output.text.rows`` is credited by writes into the writer's
+    buffer and can differ from rows delivered (claim
+    ``text-rows-counts-buffered``; a reader that closed early left 318 rows and
+    0 bytes), so it is compared only once
     the outcome says ``written``, and ``output.text.bytes`` — bytes delivered,
     after compression (``internal/inventory/report.go:434``) — must equal the
     product's length. On a successful fresh run fetched minus filtered equals

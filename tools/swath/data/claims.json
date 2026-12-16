@@ -1053,7 +1053,7 @@
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading at the v0.6.0 tag. With TMPDIR set to the sink, one local observation of stdout text recorded its spill directory as <sink>/swath-<attempt>/spill on ext4; nothing spilled. The dataset and text-file locations and the tmpfs warning were not observed. Observations are preserved under receipts/ and are not run receipts.",
+      "qualification": "Source reading at the v0.6.0 tag. With TMPDIR set to the sink, one local observation's reports recorded the spill directory each mode selected: <sink>/swath-<attempt>/spill for stdout text, a hidden .listing.tsv.zst.swath-<attempt>/spill beside the text file, and listing/.swath/spill for the dataset. All three recorded zero spilled rows, so they show the directories selected, not spilling; the tmpfs warning was not observed. Observations are preserved under receipts/ and are not run receipts.",
       "evidence": [
         {
           "kind": "source",
@@ -1102,6 +1102,14 @@
         {
           "kind": "observation",
           "artifact": "../receipts/observations-v0.6.0/adapter-modes/observation.md"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/list-tsv-zst/native/swath-report.json"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/adapter-modes/list-dataset/native/swath-report.json"
         }
       ]
     },
@@ -2211,7 +2219,7 @@
       "evidence": [
         {
           "kind": "none",
-          "reason": "The released artifact was not run in this derivation."
+          "reason": "The linux/amd64 release binary's list --help was captured (receipts/observations-v0.6.0/build/list-help.txt); agreement across the released binaries and with the source defaults has not been checked."
         }
       ]
     }

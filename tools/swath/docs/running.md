@@ -71,7 +71,7 @@ compiles each request into one argv:
 | `list-dataset` | `-o <sink>/listing` | a sorted Parquet dataset directory (product `parquet-sorted`) | the directory, as a dataset |
 
 The file name selects the form: `.tsv.zst` is one Zstandard-compressed TSV
-file, and a name with no data extension is a dataset directory (claim
+file, and other names are validated as dataset directories or refused (claim
 `stdout-format-auto`). `list-tsv` is the default mode in
 [`../../../benchmark/plans/tools.yaml`](../../../benchmark/plans/tools.yaml).
 Each row carries the nine-column `swath/s3-objects/v1` schema, of which the
@@ -90,12 +90,15 @@ The rest of the argv:
   achieved is in its report's `diagnostics`, not in its configuration.
 - **`--anonymous`** is sent when the request is unsigned; a signed request
   omits it. No run has exercised the signed path.
-- **`--s3-region`** is the signing region. An answer that names the bucket's
-  other region is classified `region_redirect` and mapped to an invalid
+- **`--s3-region`** is the signing region. A non-transient S3 error that
+  carries the bucket's region (read from `X-Amz-Bucket-Region` on an HTTP 301,
+  `AuthorizationHeaderMalformed` or `PermanentRedirect` answer) and matches no
+  earlier code rule is classified `region_redirect` and mapped to an invalid
   request rather than retried, so the plan's region has to be the bucket's
-  [SRC internal/source/s3/client/classify.go:26-31; internal/source/objhttp/listing.go:27-28 @ 4428c7c].
+  [SRC internal/source/s3/client/client.go:486-499; internal/source/s3/client/classify.go:17-31; internal/source/objhttp/listing.go:27-28 @ 4428c7c].
 - **`--endpoint-url`** is set for a replay server or emulator; a custom
-  endpoint turns on path-style addressing (claim `endpoint-and-path-style`).
+  endpoint turns on path-style addressing unless a path-style flag was given
+  (claim `endpoint-and-path-style`).
 - **`--report`** is requested in every mode, at the sink root and outside the
   dataset directory. The run-report file name `swath-report.json` is
   registered with the worker, which keeps the file with the attempt's
@@ -109,11 +112,12 @@ budget `--sort-buffer` (claim `sort-buffer-default`), the encoder count
 `--encoders`, and the spill cap `--spill-budget` (claim `spill-cap-default`);
 the report's `invocation` and `diagnostics` record what each resolved to.
 The others keep their fixed defaults, as the released binary's help states
-them: Parquet parts of 64 MiB, also cut after 30 s, a 30 s request timeout
-[OBS build/list-help.txt], a 10-minute stall timeout that exits 75 (claim
-`stall-watchdog`), no `--max-duration`, no request rate
-cap, the adaptive limit on, and key-range listing except on Cloudflare R2
-(claim `tree-mode-selection`). A plan that sets any of these is tuning, and is
+them: a 64 MiB target Parquet part size, a part with rows also closed after
+30 s, a 30 s per-request timeout [OBS build/list-help.txt]; a 10-minute stall
+timeout, whose stop maps to exit 75 when no higher-precedence error applies
+(claim `stall-watchdog`); no `--max-duration`, no request rate cap, the
+adaptive limit on, and key-range listing unless the store resolves to
+Cloudflare R2 (claim `tree-mode-selection`). A plan that sets any of these is tuning, and is
 disclosed wherever its result appears.
 
 Not offered as modes: JSONL, which writes a key that is not valid UTF-8 with
@@ -124,17 +128,21 @@ and `swath resume`.
 ## Functional environment: `TMPDIR` on the sink
 
 The capsule's `build_env` sets `TMPDIR` to the sink directory in every mode.
-Swath spills rows the reorder budget cannot hold: a dataset under its own
-`.swath/` directory, a text file in a hidden scratch directory beside it, and
-stdout text under `$TMPDIR` (claim `spill-locations`). Setting `TMPDIR` puts
-the stdout mode's spill on the same filesystem as the other two, the one the
-harness provisions for output. Left at the container's `/tmp`, the spill would
-land on the container's root filesystem instead; that this is the overlay on
-a Batch VM is inferred from the drivers, which mount no tmpfs there, and was
-not checked on one. Were it a tmpfs, Swath would only warn that spilled rows
-are held in memory outside the peak RSS (claim `spill-locations`).
+Every writing run goes through the ordering stage, which can spill buffered
+rows (claim `all-outputs-through-order-stage`): a dataset under its output's
+`.swath/spill` directory, a text file in a hidden scratch directory beside it,
+and stdout text in a scratch directory under `os.TempDir()`, which is `$TMPDIR`
+on Unix (claim `spill-locations`). Setting `TMPDIR` puts any stdout spill on
+the same filesystem as the other two, the one the harness provisions for
+output. Left at the container's `/tmp`, it would land on the container's root
+filesystem instead; that this is the overlay on a Batch VM is inferred from
+the drivers, which mount no tmpfs there, and was not checked on one. On tmpfs
+or ramfs, and when the run has a warning sink, Swath warns at the first
+successful spill of rows that they are held in memory outside the peak RSS
+(claim `spill-locations`).
 
-Two consequences follow. The default spill cap follows the sink filesystem's
+Two consequences follow. Unless `--spill-budget` is set, and when free space
+can be measured at the start, the spill cap follows the spill filesystem's
 free space (claim `spill-cap-default`), so the size of the sink disk is an
 input to a run. And upstream's comment on the text scratch directory says a
 killed attempt leaves it, with any spill in it, for the user to delete
@@ -158,17 +166,18 @@ verifier's normalization run one pipeline: every row is decoded and validated
 as a contract record in both, so a product one refuses the other refuses,
 with the one exception stated under **Known gap**.
 
-**Its boundary.** The normaliser is meant to be right for everything the
-v0.6.0 binary can write and for every way the harness invokes it: an
-incomplete, truncated, stale, wrong-scope or wrong-attempt product is refused
-and a legitimate one accepted, by counting and normalizing alike. It is not a
-defence against a product hand-crafted, with valid footer stamps and a
-consistent report, to deceive it; the checks bind a product to Swath's own
-account of the run it records, not to an independent observation of the
-bucket. Its one gap is the detached plain-TSV path described under **Known
-gap**.
+**Its boundary.** The normaliser accepts a product when every row is
+representable as a contract row and the product passes every check it can
+make: its own format, the requested prefix, and Swath's report for the attempt
+where that report is beside it. It refuses the inconsistencies those checks
+detect, and it also refuses some products Swath writes legitimately, such as a
+key holding a TAB, which the contract cannot carry. It does not establish
+that a listing is complete, it cannot tell apart products whose recorded facts
+coincide (see the cross-check below), and it is no defence against a product
+crafted to be consistent; its checks bind a product to Swath's own account of
+the run, not to an independent observation of the bucket.
 
-Two rules keep it right for every way it is invoked. The harness calls it as
+Two rules concern how it is invoked. The harness calls it as
 `normalize.py MODE PREFIX` followed by options, with the prefix always
 present; whatever follows the mode is taken as the prefix literally, so a
 prefix spelled like one of its options (`--input`, `--config=x/`, `-h`) is
@@ -201,8 +210,10 @@ row whose field count differs from the header's; a blank line inside the
 stream; a last record with no terminating LF (a product cut short); a time that
 is not a valid UTC instant with exactly six fraction digits; a size, ETag or
 storage class that is not ASCII; a key over 1,024 bytes, outside the requested
-prefix, or not strictly after the previous key (Swath emits unique keys in
-ascending byte order, claim `order-and-prefix-violations-fatal`); a key that unescapes to
+prefix, or not strictly after the previous key (the adapter's own
+requirement: the schema declares the key unique, claim `s3-columns`, and
+Swath's order checks cover particular paths, claim
+`order-and-prefix-violations-fatal`); a key that unescapes to
 TAB, LF or CR, which the contract cannot carry; and, for `.zst`, an input that
 is not Zstandard, a frame that declares no content checksum, fails it, or ends
 before its end. Any number of frames, with or without a declared content
@@ -244,10 +255,11 @@ format allows. The rules are upstream's `docs/format/manifest.md`,
 and `reader/schema.go` at the tag, cited in the normaliser. The rows' sizes
 must also sum to the manifest's committed object bytes.
 
-**The run-report cross-check.** Exit 0 does not mean a complete listing: a
-stdout reader that closes early also exits 0, with the report saying
-`stopped` and `downstream_closed` (claim `stdout-close-exit-0`), and rows
-already written to stdout carry nothing that marks them incomplete (claim
+**The run-report cross-check.** Exit 0 does not mean a complete listing:
+when a stdout run's error is detected as a broken pipe, Swath reports
+`stopped` and `downstream_closed` and exits 0 if the later report write also
+succeeds (claim `stdout-close-exit-0`), and rows a failed or stopped run has
+already delivered to stdout carry nothing that marks them incomplete (claim
 `stdout-partial-on-failure`). So `swath-report.json` must be report version 1
 (an integer) from Swath 0.6.0, with well-formed attempt and run ids, and record
 outcome `written` (text) or `committed` (dataset), class `ok`, `complete`,
@@ -271,8 +283,9 @@ dataset's own `run.json`, which is the same report written after the commit,
 must match it in its stable sections (version, build, attempt, run, arguments
 hash, invocation, outcome, output), compared as JSON so a `false` never equals
 a `0`, which binds the report to the attempt that committed those parts. The rows counter is compared only after the outcome
-check because `output.text.rows` counts rows handed to the writer, not rows
-delivered (claim `text-rows-counts-buffered`). The worker always has the sink
+check because `output.text.rows` is credited by writes into the text writer's
+buffer, before the flush, and can differ from rows delivered (claim
+`text-rows-counts-buffered`). The worker always has the sink
 and requires the report in every mode; any disagreement, or a missing report,
 leaves the attempt with no row count and the refusal recorded. The bucket name
 itself is not checked: neither entry point is told it. What remains: a text
@@ -381,10 +394,11 @@ What it shows, for that bucket and that endpoint:
   `text-rows-counts-buffered`). The cross-check refuses that report.
 - The resolved reorder budget was 519,870,464 bytes, 1/16 of the host's
   physical memory (claim `sort-buffer-default`); the spill cap was bound by
-  half the free disk with a 1 GiB reserve (claim `spill-cap-default`); the
-  stdout spill directory was `/sink/swath-<attempt>/spill` (claim
-  `spill-locations`). Nothing spilled, and no scratch directory remained in
-  any sink afterwards [OBS adapter-modes/observation.md].
+  half the free disk with a 1 GiB reserve (claim `spill-cap-default`); each
+  report recorded the spill directory its mode selected, the stdout one being
+  `/sink/swath-<attempt>/spill` (claim `spill-locations`). Each recorded zero
+  spilled rows, and no scratch directory remained in any sink afterwards
+  [OBS adapter-modes/observation.md].
 - The dataset directory held, beside `manifest.json` and its one part, a
   `run.json` byte-identical to the `--report` file, a `cuts.txt`, and Swath's
   `.swath/` workspace with `journal`, `lock` and `progress.json` (claim
@@ -410,8 +424,10 @@ What it does not show:
 - The signed path, throttling, a spill, the stall watchdog, a timeout, a
   signal, a resume, or real S3 behaviour. LocalStack's times are whole
   seconds and it reports checksum columns AWS may not.
-- Any timing or memory figure. The summary records container wall-clock times;
-  they are facts of one emulator run, not results.
+- Any timing or memory result. The native reports carry timings and
+  `process.peak_rss_bytes`, and the summary records container wall-clock
+  times; these observations establish no comparative timing, no
+  scale-dependent memory behaviour and no benchmark result.
 
 ## Not run
 
@@ -429,26 +445,29 @@ keys are recorded as `unverified` (claims `request-count-unmeasured`,
 The worker ends a timed-out attempt by sending SIGTERM to the subject's
 process group, waiting `--term-grace` (5 s by default) and then sending
 SIGKILL; the attempt's exit is recorded as 124 (the worker's
-[`measure.py`](../../../benchmark/src/benchmark/measure.py)). Swath answers the first SIGTERM with a
-graceful stop and forces an exit only 15 s later, with a further 5 s backstop,
-writing the outcome and report of a forced exit only on a best-effort basis
-(claim `signal-handling`); a process killed with SIGKILL writes nothing. The
-5 s grace is shorter than that stop, so a timed-out attempt can be killed
-before its report exists, a dataset can be left with parts and no manifest
-(claim `manifest-is-commit`), and a text run's scratch stays in the sink. A
+[`measure.py`](../../../benchmark/src/benchmark/measure.py)). Swath's first
+SIGTERM cancels the run gracefully; if the run has not finished 15 s later, a
+forced exit begins with a further 5 s backstop, and its outcome and report
+are written only on a best-effort basis (claim `signal-handling`); a process
+killed with SIGKILL writes nothing. The 5 s grace is shorter than that 15 s
+threshold, so a timed-out attempt whose graceful stop takes longer than 5 s
+can be killed before its report exists, an interrupted journaled dataset can
+be left with parts and no manifest (claim `manifest-is-commit`), and a text
+run's scratch can stay in the sink. A
 timed-out attempt gets no row count in any case: the worker skips counting
 for every timeout, report or not (the timeout branch of `measure.py`). This is inferred from the two
-sources and has not been observed. Outside the timeout path, a Swath that
-stops on a signal re-raises it on itself (claim `signal-handling`), so
-the worker records a death by signal rather than exit 130 or 143, unless
-Swath's 1 s fallback exits with the code instead.
+sources and has not been observed. Outside the timeout path, on Unix a run
+whose exit code is 130, 143 or 129 re-raises the corresponding signal, with
+`os.Exit` after 1 s as a fallback (claim `signal-handling`), so the worker can
+record a death by signal rather than the exit code.
 
-A related bound: a range-engine or tree-mode request that keeps failing
-retryably is asked again while its call's context is live (claim
-`requeue-forever`), and the stall watchdog stops the run only once its sampled
-liveness has stayed unchanged for 10 minutes (claim `stall-watchdog`). A harness timeout shorter than that, or a run in which
-other ranges keep progressing, ends such an attempt by timeout rather than by
-Swath's own failure.
+A related bound: on the range engine and in tree mode, a list call that
+returns an exhausted retryable failure is asked again while its context is
+live and the requeue policy applies (claim `requeue-forever`), and with a
+positive `--stall-timeout` the watchdog stops a run whose sampled liveness has
+stayed unchanged that long (claim `stall-watchdog`). If retryable exhaustion
+persists, the call stays live and nothing else ends the run, a harness timeout
+shorter than the stall timeout can end the attempt first.
 
 ## Reproduce
 
