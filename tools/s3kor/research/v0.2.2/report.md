@@ -65,11 +65,13 @@ of `--help` [SRC s3kor.go:299-301 @ f6531dc]. The version string is
 ### Session, credentials, endpoint
 
 `getAwsSession` calls `config.LoadDefaultConfig` with a retryer, an optional region and an optional
-profile [SRC s3kor.go:262-275 @ f6531dc]. Every S3 client is made by `awsSession.s3Client`, which
+profile [SRC s3kor.go:262-275 @ f6531dc]. The listing client is made by `awsSession.s3Client`, which
 sets `BaseEndpoint` from `--custom-endpoint-url`, forces path-style addressing whenever any base
 endpoint is set (the flag, or one the SDK config loaded — a profile's `endpoint_url` or the
 `AWS_ENDPOINT_URL*` variables, as the README says [SRC README.md:119-122 @ f6531dc]) and sets
-`UseAccelerate` [SRC s3kor.go:199-212 @ f6531dc]. It never sets credentials, so every listing
+`UseAccelerate` [SRC s3kor.go:199-212 @ f6531dc]; not every client is (the region probe's anonymous
+client is built directly with `s3.NewFromConfig` [SRC common.go:59-62 @ f6531dc], as is one in the
+copy path [SRC multicopy.go:210 @ f6531dc]). `s3Client` never sets credentials, so every listing
 request is signed with whatever the default chain resolves. There is still no flag or code path that
 lists unsigned. The single `aws.AnonymousCredentials` use left in the non-test sources is the
 HeadBucket region probe below, and that client is returned to the lister only together with an error
@@ -106,8 +108,11 @@ flag, whenever no region is configured anywhere. The README now names the flag c
 `ls` builds one `ListObjectsV2Input` with the bucket and, if the URI has a path, a `Prefix`; no
 `Delimiter`, `MaxKeys`, `StartAfter` or `EncodingType` is set [SRC list.go:198-208 @ f6531dc]. It is
 driven by SDK v2's `NewListObjectsV2Paginator` in one loop that calls `NextPage` once per iteration
-and stops at the first error [SRC list.go:212-225 @ f6531dc]. One request is in flight at a time;
-continuation tokens chain serially. `--all-versions` does the same with
+and stops at the first error [SRC list.go:212-225 @ f6531dc]. s3kor issues no request outside that
+loop and starts the next `NextPage` only after the previous one returned, so continuation tokens
+chain serially; that each `NextPage` call is one blocking request is an aws-sdk-go-v2 property this
+record did not audit, consistent with the local endpoint's three requests per three-page listing.
+`--all-versions` does the same with
 `NewListObjectVersionsPaginator` [SRC list.go:138-168 @ f6531dc], whose `NextPage` gets
 `context.Background()` rather than the lister's cancellable context [SRC list.go:159 @ f6531dc]. The
 URI is parsed with `url.Parse`, so a prefix carrying `?`, `#` or a `%` escape is read as URL syntax,
@@ -134,8 +139,10 @@ knob, and the adapter does not expose it (see [Adapter](#adapter-against-the-rea
 
 Because each page is sent by its own goroutine, two pages waiting to be sent can be delivered in
 either order: the source does not guarantee that keys print in listing order **across pages**.
-Within a page the order is kept [SRC list.go:180-196 @ f6531dc]. The same holds at v0.0.37. It does
-not affect a key-set comparison.
+Within a plain `ls` page the order is kept [SRC list.go:180-196 @ f6531dc]. In `--all-versions`
+each page is rebuilt as all of its versions followed by all of its delete markers
+[SRC list.go:68-87 @ f6531dc], so within a page that mode does not keep the response's interleaved
+order either. The same holds at v0.0.37. Neither affects a key-set comparison.
 
 ### The printer and the old shutdown race
 
@@ -158,6 +165,14 @@ at v0.2.2: the endpoint notice, errors and the log-file notice go to stderr
 also printed to stdout before `logger.Fatal` [SRC list.go:198-211 @ 844fe3d]. Go's `os.Stdout` is
 unbuffered, so each key is one `write(2)`. Keys are printed as the SDK decoded them; a key containing
 a newline cannot be framed.
+
+The printer now reads fields through `aws.ToString` [SRC list.go:185; list.go:191 @ f6531dc] where
+v0.0.37 dereferenced pointers [SRC list.go:159; list.go:165 @ 844fe3d]. If the SDK leaves a `Key`
+or `VersionId` unset, v0.2.2 prints an empty line, or a version line with an empty id, where
+v0.0.37 would have panicked on the nil pointer. A well-formed response carries a key on every entry
+(the S3 API reference's account, not checked here), so this only changes what a malformed response
+looks like; the adapter refuses such lines rather than
+skipping them (see [Adapter](#adapter-against-the-real-cli)).
 
 ### Retries
 
@@ -211,16 +226,29 @@ archive member's. `--version` self-reports `0.2.2 f6531dcc7d4d63e1be856025a2adbd
 
 Every flag [`../../adapter/command.py`](../../adapter/command.py) emits — `ls`, `--all-versions`,
 `--region`, `--custom-endpoint-url` — is present in the v0.2.2 `ls --help`, with unchanged meaning.
-The argv did not change. Two things in the adapter did:
+The flags did not change. Four things in the adapter did, the first three after an independent
+review of the first version of this retarget:
 
-- **The endpoint notice.** [`../../adapter/normalize.py`](../../adapter/normalize.py) discards a
-  leading stdout line of the form `Using custom endpoint [...] on region [...]`, because v0.0.37
-  printed it there. v0.2.2 prints it on stderr, so the rule no longer fires on v0.2.2 output; it was
-  kept so the adapter still reads the committed v0.0.37 payloads the shared adapter tests replay, and
-  its docstring now says which version needs it. The residual risk is a bucket whose first listed key
-  is literally such a line, which would be dropped.
-- **`-c`.** Not exposed. On `ls` it sets only the page channel's capacity and changes no request
-  and no output byte, so it is not the listing-concurrency axis the harness reserves, and exposing it
+- **The prefix is percent-encoded.** s3kor `url.Parse`-decodes its S3Uri, and the adapter had
+  interpolated the prefix literally. Against the v0.2.2 image a literal `#` or `?` listed the
+  parent, a literal `%2F` listed under `a/b/`, and a literal `%zz` failed URL parsing (exit 2); the
+  spelling `quote(prefix, safe="/")` listed exactly the prefix in all nine probed cases
+  ([`../../receipts/observations-v0.2.2/prefix-spelling/`](../../receipts/observations-v0.2.2/prefix-spelling/)).
+  A prefix of unreserved characters and `/` renders unchanged.
+- **No first-line filter.** [`../../adapter/normalize.py`](../../adapter/normalize.py) used to
+  discard a leading stdout line shaped like `Using custom endpoint [...] on region [...]`, which
+  v0.0.37 printed there. v0.2.2 prints it on stderr, so on v0.2.2 output such a line can only be a
+  key, and the filter would have dropped it silently; it is removed. No committed payload carries
+  the notice, and the adapter bundle is bound to the image it ships with, so no versioned path for
+  v0.0.37 output was kept.
+- **Non-record lines are refused.** Every physical line but the empty remainder after the final LF
+  is now a record; an empty line, a `list-versions` line without a space, with an empty version id
+  or with an empty key is refused in both counting and normalization instead of being skipped. The
+  committed v0.0.37 panic probes are therefore refused in both modes (before, `list-versions`
+  normalized six of the trace's lines as keys).
+- **`-c`.** Not exposed. On `ls` it sets only the page channel's capacity and changes neither
+  request concurrency nor the output format, so it is not the listing-concurrency axis the harness
+  reserves, and exposing it
   as a capsule knob would invite a sweep with nothing to find. The default invocation is unchanged
   (no `-c`), which means it now runs with upstream's default buffer of 30 pages instead of v0.0.37's
   fixed 50. That difference is the subject's, not a tuning choice, and it is recorded here and in
@@ -236,23 +264,27 @@ a local S3-compatible server (moto 5.1.4) with a seeded 2,500-key prefix, using 
 [`../../receipts/observations-v0.2.2/local-endpoint/observation.md`](../../receipts/observations-v0.2.2/local-endpoint/observation.md).
 In short, each a single run:
 
-- `list` (adapter argv), `list-versions` (hand-inserted endpoint), `-c 1`, `-c 1000` and four
-  repeats of `list` each printed exactly the 2,500 seeded keys, sorted, and nothing else on stdout;
-  the normalizer read 2,500 rows with the seeded key set in every case.
-- The endpoint saw three ListObjectsV2 requests per listing (initial plus two continuations) and
-  none carried `max-keys`, `delimiter` or `encoding-type`.
-- The endpoint notice was on stderr.
+- The seven plain listings — `list` (adapter argv), `-c 1`, `-c 1000` and four repeats of `list` —
+  each printed exactly the 2,500 seeded keys, sorted, and nothing else on stdout (byte-identical,
+  sha256 equal to the seed digest). `list-versions` (hand-inserted endpoint) printed 2,500
+  `null <key>` lines; its stdout differs by construction and its normalized key set equals the
+  seed set. The normalizer read 2,500 rows in all eight.
+- The endpoint logged three ListObjectsV2 requests per plain listing (initial plus two
+  continuations) and none carried `max-keys`, `delimiter` or `encoding-type`; the log has
+  second-resolution timestamps and no durations.
+- The endpoint notice was on stderr in every case that got past argument parsing.
 - With no credential in the environment, `ls` exited 1 with
   `get identity: get credentials: failed to refresh cached credentials, no EC2 IMDS role found`;
   under the retired smoke wrapper's credential-starved environment it exited 2 with
   `s3kor: error: role ARN is not set` and no stack trace, against both the local endpoint and AWS S3.
-  The failing cases sent no request to the local endpoint.
+  The local endpoint logged no request during the three failing cases that targeted it; the AWS
+  probe had no request capture.
 - `-c 0` was refused at parsing, exit 2.
 
 What was not run: anything against AWS S3 with a credential, any listing of more than three pages,
 the replay instrument, the benchmark worker, `--detect-region`, and `list-versions` under the starved
-environment. These observations are not receipts and confirm nothing; they support the claims that
-cite them, as observations.
+environment. Peak memory was not collected. These observations are not receipts and confirm
+nothing; they support the claims that cite them, as observations.
 
 ## Per-claim verdicts
 
@@ -294,3 +326,21 @@ No claim was added. The capsule carries a frozen migration stratum, and every cl
 legacy origin it conserves; findings that are new at v0.2.2 and fit no existing proposition — the
 endpoint notice moving to stderr, the retry configuration, the explicit exit codes — are carried as
 anchored prose in `docs/mechanism.md` rather than given an invented origin.
+
+## Corrections after independent review
+
+A first independent review of this retarget found the following, all corrected in place above, in
+the ledger, the current pages, the adapter and the local-endpoint observation record:
+
+- The endpoint request log cited by two claims had not been committed (the repository ignores
+  `*.log`); it is now tracked byte-for-byte.
+- The adapter's first-line filter, prefix interpolation and handling of malformed lines, as
+  described under [Adapter](#adapter-against-the-real-cli).
+- The `aws.ToString` change in the printer had been missed (see [Output](#output)).
+- Overstatements: stdout byte equality had been claimed for `list-versions`, the endpoint notice for
+  the `-c 0` parse failure, a zero-request count for the AWS probe, and `-c` output invariance
+  beyond the tested fixture; within-page order had been claimed for `list-versions`; every S3 client
+  had been said to come from `awsSession.s3Client`; and the README and adapter dated `ls -c` to v0.2.0. `ls`
+  has taken `-c` since v0.1.1 (commit `efc0b00`).
+- The current pages had dropped the v0.0.37 authenticated amd64 diagnostic attempts under
+  `receipts/smoke/list/`; they are disclosed again in `docs/running.md` and the README.

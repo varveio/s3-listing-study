@@ -34,9 +34,9 @@ Current subject: s3kor **v0.2.2**, retargeted on 2026-12-16. The current release
 
 | Question | Current answer |
 | --- | --- |
-| Tested subject | Upstream s3kor at release tag `v0.2.2`, commit `f6531dc`, installed from the official GoReleaser Linux amd64 archive (upstream ships no image or Dockerfile). The binary self-reports `0.2.2 f6531dcc7d4d… 2026-12-15T15:25:19Z`. The groundwork receipts describe the earlier pin `v0.0.37` (`844fe3d`). Canonical identity is in [`data/tool.json`](data/tool.json). |
-| Exercised coverage | v0.2.2: one local observation against a local S3-compatible server (2,500 keys, three pages), both modes, plus credential and flag edge cases; no run against AWS S3 with a credential, no listing longer than three pages, no release row. v0.0.37: the groundwork smoke (blocked anonymously) and the release's `list` rows to 4.08M objects (section above). |
-| Correctness | No verdict for v0.2.2. In the local observation every listing's key set equalled the seeded set, which is agreement with a seed list, not verification against a manifest. |
+| Tested subject | Upstream s3kor at release tag `v0.2.2`, commit `f6531dc`, installed from the official GoReleaser Linux amd64 archive (no upstream image or Dockerfile was found). The binary self-reports `0.2.2 f6531dcc7d4d… 2026-12-15T15:25:19Z`. The groundwork receipts describe the earlier pin `v0.0.37` (`844fe3d`). Canonical identity is in [`data/tool.json`](data/tool.json). |
+| Exercised coverage | v0.2.2: one local observation against a local S3-compatible server (2,500 keys, three pages), both modes, plus credential, flag and prefix-spelling edge cases; no credentialed listing against AWS S3 (one credential-starved probe against AWS S3 failed before listing), no listing longer than three pages, no release row. v0.0.37: the anonymous groundwork smoke (blocked, arm64), three authenticated `list` diagnostic attempts on amd64 over `s3://noaa-normals-pds/normals-hourly/` (each exit 0, 2,549 lines, no verifier verdict), and the release's `list` rows to 4.08M objects (section above). |
+| Correctness | No verdict for either version. In the v0.2.2 local observation every listing's normalized key set equalled the seeded set, which is agreement with a seed list, not verification against a manifest. The v0.0.37 authenticated attempts produced listings that nothing audited against a reference manifest. |
 | Observation | At v0.2.2, under the study's retired credential-starved environment, `ls` exits 2 with `role ARN is not set` and no panic; with no credential at all it exits 1. Single local runs, not receipts. |
 | Results | No calibrated benchmark or comparative result exists in this study. The current release's rows (section above) are diagnostic and ran v0.0.37. |
 
@@ -54,7 +54,7 @@ stdout; notices and errors go to stderr. Full detail: [`docs/mechanism.md`](docs
 
 | Mode | Upstream purpose | What this study exercised |
 | --- | --- | --- |
-| `list` | Recursively list a bucket or prefix through ListObjectsV2, printing one key per line. | v0.2.2: the adapter's argv against a local S3-compatible server, once plus four repeats (observation, not a receipt). v0.0.37: anonymously **blocked** in groundwork; **Release:** ran in `2026-09-scale-diagnostics` (fixtures to 4.08M objects; section above). |
+| `list` | Recursively list a bucket or prefix through ListObjectsV2, printing one key per line. | v0.2.2: the adapter's argv against a local S3-compatible server, once plus four repeats (observation, not a receipt). v0.0.37: anonymously **blocked** in groundwork, then three authenticated diagnostic attempts (exit 0, unverified); **Release:** ran in `2026-09-scale-diagnostics` (fixtures to 4.08M objects; section above). |
 | `list-versions` | List every object version and delete marker via ListObjectVersions (`--all-versions`), printing `<versionId> <key>`. | v0.2.2: once against a local S3-compatible server on an unversioned bucket (observation). v0.0.37: anonymously **blocked** in groundwork; not run in the release. |
 
 s3kor's transfer subcommands (`cp`, `sync`, `rm`) are out of listing scope and were not exercised.
@@ -73,9 +73,10 @@ resolve in [`data/claims.json`](data/claims.json).
   · `no-unsigned-listing-path`, `credential-starved-listing-blocked`, `session-build-panic`
 
 - **Listing is one serial paginator, and `-c` does not change that.** `ls`
-  walks a single ListObjectsV2 chain with only a bucket and prefix. Since v0.2.0
+  walks a single ListObjectsV2 chain with only a bucket and prefix. Since v0.1.1
   `ls` accepts `-c/--concurrent`, but it only sizes the buffer of fetched pages;
-  one local observation found `-c 1` and `-c 1000` printing identical bytes.
+  one local observation found `-c 1` and `-c 1000` printing identical bytes on a
+  three-page fixture.
   Whether serial listing is a scale weakness is a benchmark question.
   [`Listing is one serial paginator`](docs/mechanism.md#listing-is-one-serial-paginator)
   · `listing-is-serial-paginator`, `transfer-concurrency-flags-not-listing`, `serial-listing-scale-cost-unverified`
@@ -109,17 +110,19 @@ resolve in [`data/claims.json`](data/claims.json).
 
 ### Coverage gaps
 
-- Nothing has run v0.2.2 against AWS S3 or the replay instrument, and no
-  release row describes it; its coverage is one local observation of at most
-  three pages per listing.
+- No credentialed v0.2.2 listing has run against AWS S3 or the replay
+  instrument, and no release row describes it; its coverage is local
+  observations of at most three pages per listing, plus one credential-starved
+  probe against AWS S3 that failed before listing.
 - Every listing mode is blocked without credentials. A scoped, list-only
   credential is the minimal grant needed to run at all.
   **Release update:** the release ran v0.0.37's `list` under such a credential; `list-versions` did not run.
 - `list-versions` is manifest-comparable only on an unversioned bucket, and
   `normalize.py` does not enforce that. Canonical claim
   `list-versions-manifest-comparable-only-unversioned`.
-- The v0.0.37 groundwork smoke ran arm64; v0.2.2 ships native amd64 and arm64
-  binaries and was observed on amd64. Canonical claims `amd64-native-support`,
+- The v0.0.37 anonymous capability probes ran arm64 and its authenticated
+  diagnostic attempts amd64; v0.2.2 ships native amd64 and arm64 binaries and
+  was observed on amd64. Canonical claims `amd64-native-support`,
   `smoke-ran-arm64-native`.
 
 ### Harness and verifier blocker

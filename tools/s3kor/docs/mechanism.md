@@ -22,8 +22,10 @@ commands were not read beyond their flags; this page is about `ls`.
 
 `ls` builds one `ListObjectsV2Input` with the bucket and, when the URI has a path, a `Prefix`, and
 drives `aws-sdk-go-v2`'s ListObjectsV2 paginator in a single loop: fetch a page, hand it off, fetch
-the next with the continuation token (claim `listing-is-serial-paginator`). One LIST request is in
-flight at a time. The loop stops at the first error [SRC list.go:212-225].
+the next with the continuation token (claim `listing-is-serial-paginator`). s3kor starts the next
+page only after the previous one returned, so one LIST request is in flight at a time provided each
+`NextPage` call is one blocking request — an aws-sdk-go-v2 property this study did not audit
+[INFERRED]. The loop stops at the first error [SRC list.go:212-225].
 
 | Mode | Invocation | API | Output |
 | --- | --- | --- | --- |
@@ -52,7 +54,7 @@ Whether a serial chain is a weakness at 10^6–10^8 keys is a benchmark question
 | `--detect-region` | off | Probe the bucket region first: signed `GetBucketLocation`, then an unsigned `HeadBucket` fallback [SRC common.go:44-75]. The probe also runs without the flag when no region is configured anywhere |
 | `--custom-endpoint-url U` | unset | Base endpoint with path-style addressing; region `customendpoint` if none is given [SRC s3kor.go:199-212; s3kor.go:224-243]. A profile's `endpoint_url` or `AWS_ENDPOINT_URL*` have the same effect [DOC README.md:119-122] |
 | `--profile P` | unset | Shared-config profile for the default credential chain [SRC s3kor.go:262-275] |
-| `-c, --concurrent N` | 30 | Capacity of the channel of fetched pages waiting for the printer; not request concurrency, not output (claim `transfer-concurrency-flags-not-listing`) |
+| `-c, --concurrent N` | 30 | Capacity of the channel of fetched pages waiting for the printer; not request concurrency, not the output format (claim `transfer-concurrency-flags-not-listing`) |
 | `--verbose`, `--log-file` | off | Debug or info log file; no request trace (claim `verbose-logs-to-temp-file`) |
 
 Nothing on the CLI changes the request pattern beyond the region probe. Page size, retries and
@@ -69,8 +71,9 @@ send.
   the printer, waits on the printer's own done channel, and leaves the WaitGroup to page goroutines
   (claim `ls-concurrency-race-source`).
 - **Order across pages is not guaranteed by the source.** Two page goroutines waiting to send can
-  be released in either order; within a page the order is kept (claim
-  `ls-concurrency-race-source`). A key-set comparison is unaffected.
+  be released in either order (claim `ls-concurrency-race-source`). Within a plain `ls` page the
+  order is kept; in `--all-versions` each page prints its versions first and then its delete
+  markers, so that mode regroups a page [SRC list.go:68-87]. A key-set comparison is unaffected.
 - **Runtime behaviour at scale is open.** Whether the hand-off ever hangs, panics, reorders or
   loses rows on a large listing has not been observed either way (claim
   `ls-race-runtime-behavior-unverified`).
@@ -91,6 +94,13 @@ unbuffered [SRC list.go:180-196] [INFERRED — Go runtime property]. Nothing els
 the `ls` path: the custom-endpoint notice, errors and the log-file notice all go to stderr
 [SRC s3kor.go:234; s3kor.go:165-167; errors.go:87-102]. A key containing a newline cannot be
 framed.
+
+Fields are printed through `aws.ToString` [SRC list.go:185; list.go:191], so an object entry whose
+`Key` the SDK left unset prints as an empty line, and a version whose `VersionId` is unset prints
+with an empty id; v0.0.37 dereferenced the pointers and would have panicked instead
+[INFERRED — from the v0.0.37 source, see the derivation report]. A well-formed response carries
+a key on every entry [INFERRED — S3 API reference, not checked here], so this only shapes a
+malformed response; the adapter refuses such lines.
 
 ## Credentials: no unsigned path
 

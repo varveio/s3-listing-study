@@ -11,7 +11,7 @@ This directory is history, not current state. Current facts live in
 | [`reconciliation.md`](reconciliation.md) | v0.0.37 | How the inherited one-line seed compared with the groundwork evidence, row by row. |
 | [`codex-review.md`](codex-review.md) | v0.0.37 | The earlier independent review and the resolution of each finding. |
 | [`tool-page.md`](tool-page.md) | v0.0.37 | The frozen pre-restructure landing page (migration stratum). |
-| [`claims-migration.md`](claims-migration.md) | — | The frozen conservation map from the legacy ledger to the claim IDs, which every later version keeps. |
+| [`claims-migration.md`](claims-migration.md) | v0.0.37 | The frozen conservation map from the legacy ledger to the claim IDs, written at v0.0.37; its ID mapping persists, because every later version keeps those IDs. |
 
 ## How the current ledger descends
 

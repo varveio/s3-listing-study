@@ -15,8 +15,8 @@ subject, and **v0.0.37** (`844fe3d`), the subject of the groundwork receipts und
 `s3kor_0.2.2_Linux_amd64.tar.gz`, sha256
 `d0ac96d21d0922d8551274b33285a754b19d2c08f946ba8e7b1446e228e01b92`, and the toolbox's
 `s3kor_install` stage in [`../../../benchmark/build/Dockerfile`](../../../benchmark/build/Dockerfile)
-installs its single static binary at `/usr/local/bin/s3kor`. Upstream publishes no container image
-and no Dockerfile (claim `no-upstream-image-or-dockerfile`); shared toolbox assembly is described in
+installs its single static binary at `/usr/local/bin/s3kor`. No upstream container image or
+Dockerfile was found in the channels checked (claim `no-upstream-image-or-dockerfile`); shared toolbox assembly is described in
 [`tool-structure.md`](../../../docs/operating/tool-structure.md).
 
 The stage was built alone on 2026-12-16; the installed binary's hash equals the archive member's,
@@ -31,46 +31,61 @@ No toolbox image containing v0.2.2 has been built or pushed.
 
 | Mode | Argv |
 | --- | --- |
-| `list` | `ls --region <region> [--custom-endpoint-url <url>] s3://<bucket>[/<prefix>]` |
-| `list-versions` | `ls --all-versions --region <region> s3://<bucket>[/<prefix>]` (refused with an endpoint: the replay instrument serves no ListObjectVersions) |
+| `list` | `ls --region <region> [--custom-endpoint-url <url>] s3://<bucket>[/<encoded-prefix>]` |
+| `list-versions` | `ls --all-versions --region <region> s3://<bucket>[/<encoded-prefix>]` (refused with an endpoint: the replay instrument serves no ListObjectVersions) |
 
-Every flag it emits exists in the v0.2.2 `ls --help` with the same meaning; the argv is unchanged
-from v0.0.37. Two disclosures follow from the version move:
+Every flag it emits exists in the v0.2.2 `ls --help` with the same meaning. The prefix is
+percent-encoded as URL path data with `/` kept, because s3kor `url.Parse`-decodes its S3Uri: spelled
+literally, a `#` or `?` listed the parent, `%2F` listed a different prefix and a stray `%` failed
+setup, while the encoded spelling listed exactly the prefix in every probed case [OBS
+[`../receipts/observations-v0.2.2/prefix-spelling/observation.md`](../receipts/observations-v0.2.2/prefix-spelling/observation.md)].
+A prefix of unreserved characters and `/` is rendered as before. Disclosures that follow from the
+version move:
 
-- **`-c` is not emitted and not exposed.** On `ls` it sizes only the page buffer and changes no
-  request or output (claim `transfer-concurrency-flags-not-listing`). The default invocation
+- **`-c` is not emitted and not exposed.** On `ls` it sizes only the page buffer and changes
+  neither request concurrency nor the output format (claim
+  `transfer-concurrency-flags-not-listing`). The default invocation
   therefore runs with upstream's default buffer of 30 pages, where v0.0.37 hard-coded 50. That is a
   property of the subject, not a tuning choice; any row that runs v0.2.2 inherits it. Whether to
   expose `-c` as a capsule knob is an open owner decision, and if it is exposed it must be disclosed
   wherever such a row appears.
-- **The endpoint notice moved to stderr.** [`../adapter/normalize.py`](../adapter/normalize.py)
-  still discards a leading `Using custom endpoint [...] on region [...]` stdout line, which only
-  v0.0.37 printed there; on v0.2.2 output the rule cannot fire unless the first listed key is spelled
-  exactly like that notice.
+- **Every stdout line is a record.** v0.2.2 prints the custom-endpoint notice on stderr, so
+  [`../adapter/normalize.py`](../adapter/normalize.py) no longer drops a first line shaped like it,
+  as the v0.0.37-era adapter did. It refuses, in counting and normalization alike, an empty line and
+  a `list-versions` line without a non-empty version id and key — shapes that v0.2.2's
+  `aws.ToString` printing can produce from a malformed response.
 
 The normalizer emits the key and `-` for size, ETag, mtime and storage class in both modes; neither
 mode prints anything else.
 
 ## What has run at v0.2.2
 
-No receipt exists for v0.2.2, and no v0.2.2 row exists in any release. What exists is one local
-observation, not a receipt, made on 2026-12-16 with direct `docker run` calls against a local
+No receipt exists for v0.2.2, and no v0.2.2 row exists in any release. What exists is local
+observation, not receipts, made on 2026-12-16 with direct `docker run` calls against a local
 S3-compatible server (moto 5.1.4) holding a seeded, unversioned 2,500-key prefix
 [OBS [`../receipts/observations-v0.2.2/local-endpoint/observation.md`](../receipts/observations-v0.2.2/local-endpoint/observation.md)]:
 
 | Case | Exit | Result |
 | --- | ---: | --- |
-| `list`, the adapter's argv, dummy key pair | 0 | 2,500 keys, equal to the seeded set; normalizer read 2,500 rows |
-| `list-versions`, endpoint inserted by hand | 0 | same key set |
-| `-c 1`, `-c 1000` | 0 | stdout byte-identical to the default |
-| `list` repeated four more times | 0 each | same bytes; printed order sorted in every run |
-| no credential, IMDS disabled | 1 | fails at credential resolution; no request reached the endpoint |
-| retired credential-starved environment, local endpoint and AWS S3 | 2 | `role ARN is not set`, no panic; no request reached the local endpoint |
+| `list`, the adapter's argv, dummy key pair | 0 | 2,500 keys, sorted, stdout equal to the seeded set's bytes; normalizer read 2,500 rows |
+| `list-versions`, endpoint inserted by hand | 0 | 2,500 `null <key>` lines; normalized key set equal to the seeded set |
+| `-c 1`, `-c 1000` | 0 | stdout byte-identical to the default on this fixture |
+| `list` repeated four more times | 0 each | same bytes |
+| no credential, IMDS disabled | 1 | fails while resolving the request's credentials; the endpoint logged no request |
+| retired credential-starved environment, local endpoint | 2 | `role ARN is not set`, no panic; the endpoint logged no request |
+| retired credential-starved environment, AWS S3 | 2 | `role ARN is not set`, no panic; no request capture was made |
 | `-c 0` | 2 | refused at argument parsing |
 
 What this does not cover: any run with a real credential against AWS S3, any listing longer than
 three pages, the replay instrument, the benchmark worker, `--detect-region`, and `list-versions`
-under the starved environment. It is not a completeness check and not a measurement.
+under the starved environment. Peak memory was not collected. It is not a completeness check and
+not a measurement.
+
+The study states in [`../data/tool.json`](../data/tool.json) describe v0.2.2 as follows: smoke
+`ran` rests on these observations; verification is `blocked` because auditing a listing against a
+reference manifest is not yet implemented in the harness (see
+[`capsule-authoring.md`](../../../docs/operating/capsule-authoring.md) § Evidence rules, applied),
+not because a verifier ran and failed; no verifier outcome from v0.0.37 carries over.
 
 ## What a credentialed run needs
 
@@ -159,6 +174,13 @@ aws-sdk-go v1.30.16 with `SharedConfigEnable` read a token file with an empty `A
 request (claim `session-build-panic`, which records that v0.2.2 no longer panics). The verifier was
 not run: there was no output to verify.
 
+**Authenticated diagnostic attempts.** Three later `list` attempts under
+[`../receipts/smoke/list/`](../receipts/smoke/list/) ran authenticated on x86_64, argv
+`ls --region us-east-1 s3://noaa-normals-pds/normals-hourly/`, each exit 0 with 118,254 bytes of
+stdout; `attempt-3/collected.json` records 2,549 rows, and only `attempt-3/result.json` records the
+tool version, v0.0.37 (the other two record none). They are diagnostic `result.json` attempts, not
+receipts, and no verifier verdict exists for any of them.
+
 **Adapter self-test.** The adapter was self-tested on synthetic fixtures for both modes, including
 keys containing spaces [OBS `../receipts/smoke/_adapter/self-test.txt`; host self-tests].
 
@@ -171,9 +193,10 @@ A rerun adds a new record rather than editing an existing one.
 
 | Channel | amd64 | arm64 | Notes |
 | --- | --- | --- | --- |
-| Upstream published image | — | — | none exists |
+| Upstream published image | — | — | none found in the channels checked |
 | GoReleaser release archives, v0.2.2 | native | native | Linux also 386, armv6, armv7; Darwin amd64 and arm64; Windows amd64 and arm64 (claim `amd64-native-support`) |
 | Source build (Go) | native | native | pure Go, CGO off |
 
-The v0.2.2 observations ran the amd64 image on an amd64 host. The v0.0.37 groundwork smoke ran
-natively on arm64 (claim `smoke-ran-arm64-native`).
+The v0.2.2 observations ran the amd64 image on an amd64 host. Of the v0.0.37 groundwork, the
+anonymous capability probes ran natively on arm64 (claim `smoke-ran-arm64-native`) and the
+authenticated diagnostic attempts on x86_64.

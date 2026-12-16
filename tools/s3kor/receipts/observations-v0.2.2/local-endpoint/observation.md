@@ -27,7 +27,11 @@ Container    : `docker run --rm --network host --user 10001:10001 -e AWS_EC2_MET
 Normalizer   : `uv run python tools/s3kor/adapter/normalize.py <mode> p/` on the captured stdout, from
                the working tree on branch `retarget/s3kor-v0.2.2` (adapter bundle sha256
                bbfc384fe4603346e5acd3ad7bfbde055bee66c1cc1d1827337dfe44cfb48698; this retarget
-               changed only the adapter's comments and docstring, not its rules)
+               changed only the adapter's comments and docstring, not its rules). The adapter was
+               changed afterwards (prefix percent-encoding, no first-line filter, refusal of
+               non-record lines); none of those changes alters the argv or the result for this
+               fixture, whose prefix `p/` encodes to itself and whose stdout has no notice line
+               and no malformed line, but this run did not exercise the later adapter.
 
 Argv source: `list` is exactly what `adapter/command.py` renders for
 `CommandRequest("list", "s3kor-obs", "us-east-1", prefix="p/", endpoint_url="http://127.0.0.1:5055")`.
@@ -55,17 +59,26 @@ emits `-c`.
 
 What the cases show, each from one run unless stated:
 
-- Every listing case wrote exactly the 2,500 seeded keys to stdout, one per line; stdout's sha256 equals
-  the seed digest, so the bytes were the sorted keys and nothing else. `-c 1` and `-c 1000` produced the
-  same stdout bytes as the default. In all eight `ls` listings the printed order was the sorted order.
+- The seven plain `ls` listings (`list`, `list-c1`, `list-c1000`, `list-repeat-2` to `-5`) each wrote
+  exactly the 2,500 seeded keys to stdout, one per line: stdout was 30,250 bytes and its sha256 equals
+  the seed digest, so the bytes were the sorted keys and nothing else. `-c 1` and `-c 1000` therefore
+  produced the same stdout bytes as the default, on this fixture and at these settings.
+- `list-versions` wrote 2,500 `<versionId> <key>` lines (42,750 bytes, sha256 `a64ab9a9…`, every
+  version id `null` on this unversioned bucket); its stdout differs from the plain listings by
+  construction, and after normalization its key set equals the seed set.
+- In all eight listings the normalized keys came out in sorted order.
 - The `Using custom endpoint [http://127.0.0.1:5055] on region [us-east-1]` notice appeared on
-  **stderr** in every endpoint case ([`stderr.list.txt`](stderr.list.txt)); stdout carried no notice.
+  **stderr** in every endpoint case that got past argument parsing
+  ([`stderr.list.txt`](stderr.list.txt)); `-c 0` failed at parsing and printed only the parse
+  error. No stdout carried the notice.
 - [`endpoint-requests.log`](endpoint-requests.log) is the endpoint's own log of every `GET` on the
-  bucket during the session: 24 requests, all 200. That is three ListObjectsV2 requests (one initial,
-  two with a continuation token) for each of the seven `ls` listings and three ListObjectVersions
-  requests (one initial, two with `key-marker`) for `list-versions`; requests are path-style, carry
-  `prefix=p/`, and none carries `max-keys`, `delimiter` or `encoding-type`. The four failing cases
-  sent no request to the endpoint.
+  bucket during the session: 24 request lines, all 200, with second-resolution timestamps and no
+  duration, so it cannot show whether requests overlapped. Each of the seven `ls` listings made three
+  ListObjectsV2 requests (`list-type=2&prefix=p/`, then two more adding `continuation-token`), and
+  `list-versions` made three ListObjectVersions requests (`prefix=p/&versions=`, then two adding
+  `key-marker` and `version-id-marker=null`). Requests are path-style, and none carries `max-keys`,
+  `delimiter` or `encoding-type`. The endpoint logged no request during the three failing cases that
+  targeted it (`list-no-credentials`, `list-starved-env-endpoint`, `list-c0`).
 - With no credentials, the run exited 1 after the endpoint notice with
   `s3kor: error: listing s3://s3kor-obs: operation error S3: ListObjectsV2, get identity: get credentials: failed to refresh cached credentials, no EC2 IMDS role found, …`
   ([`stderr.list-no-credentials.txt`](stderr.list-no-credentials.txt)).
@@ -78,4 +91,4 @@ What the cases show, each from one run unless stated:
   ([`stderr.list-c0.txt`](stderr.list-c0.txt)).
 
 Wall times are in `summary.json`; they are single samples against a local process and are not
-measurements of anything.
+measurements of anything. Peak memory was not collected for any case: unavailable, not zero.

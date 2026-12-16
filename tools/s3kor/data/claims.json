@@ -91,18 +91,19 @@
     },
     {
       "id": "credential-starved-listing-blocked",
-      "statement": "Under the study's credential-starved environment s3kor cannot list: at v0.2.2 ls exits 2 with no listing output and sends no request, and the v0.0.37 groundwork receipts record the same blocked outcome, exit 2 with zero S3 requests, for both listing modes.",
+      "statement": "Under the study's credential-starved environment s3kor cannot list: at v0.2.2 ls exits 2 with no listing output, failing while it loads its AWS configuration, and the v0.0.37 groundwork receipts record the same blocked outcome, exit 2 with zero S3 requests, for both listing modes.",
       "scope": "runtime",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The v0.2.2 facts are one local observation of the list argv under the retired smoke wrapper's environment, against a local endpoint that logged no request and against AWS S3, where the request count was not captured; list-versions was not observed under that environment at v0.2.2. The v0.0.37 facts are receipt-backed but describe that subject only. This settles that s3kor cannot list under CREDS=none, not any correctness verdict.",
+      "qualification": "The v0.2.2 facts are one local observation of the list argv under the retired smoke wrapper's environment: against a local endpoint, which logged no request during the run, and against AWS S3, where no request capture was made. That the failure precedes any request is source-supported (the configuration error is returned before a client exists), not observed on the AWS probe. list-versions was not run under that environment at v0.2.2. The v0.0.37 facts are receipt-backed but describe that subject only. This settles that s3kor cannot list under CREDS=none, not any correctness verdict.",
       "legacy_origins": ["M5", "N1"],
       "evidence": [
         {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/observation.md"},
         {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/endpoint-requests.log"},
         {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/stderr.list-starved-env-aws.txt"},
         {"kind": "run", "receipt": "../receipts/smoke/_capability/list", "artifact": "../receipts/smoke/_capability/list/receipt.md"},
-        {"kind": "run", "receipt": "../receipts/smoke/_capability/list-versions", "artifact": "../receipts/smoke/_capability/list-versions/receipt.md"}
+        {"kind": "run", "receipt": "../receipts/smoke/_capability/list-versions", "artifact": "../receipts/smoke/_capability/list-versions/receipt.md"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "305-311"}
       ]
     },
     {
@@ -111,7 +112,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source establishes the absence of an unsigned listing path at v0.2.2 on aws-sdk-go-v2. At v0.0.37 a second anonymous client, in the S3-to-S3 copy download, also existed and was not the listing client either. A local observation shows the consequence: with no credential in the environment, ls exits 1 at credential resolution before any request.",
+      "qualification": "Source establishes the absence of an unsigned listing path at v0.2.2 on aws-sdk-go-v2. At v0.0.37 a second anonymous client, in the S3-to-S3 copy download, also existed and was not the listing client either. A local observation shows the consequence: with no credential in the environment, ls exits 1 with an error raised while resolving the request's credentials, and the local endpoint logged no request.",
       "legacy_origins": ["N1"],
       "evidence": [
         {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "199-212"},
@@ -123,11 +124,11 @@
     },
     {
       "id": "session-build-panic",
-      "statement": "At v0.2.2 the credential-starved environment no longer causes a panic: the session-build error (role ARN is not set) is returned and reported on stderr as a setup error with exit 2 before any request, whereas the panic the v0.0.37 groundwork receipts record came from session.Must, which v0.2.2 no longer calls.",
+      "statement": "At v0.2.2 the credential-starved environment no longer causes a panic: the configuration-load error (role ARN is not set) is returned and reported on stderr as a setup error with exit 2, whereas the panic the v0.0.37 groundwork receipts record came from session.Must, which v0.2.2 no longer calls.",
       "scope": "runtime",
       "status": "supported",
       "disposition": "contradicted",
-      "qualification": "The v0.2.2 behaviour is source plus one local observation, against a local endpoint and against AWS S3; the v0.0.37 panic is receipt-backed for that subject only. The error is specific to an environment that sets a web-identity token file with an empty role ARN; with no credential source at all, ls instead fails at request time with exit 1.",
+      "qualification": "The v0.2.2 behaviour is source plus one local observation each against a local endpoint, which logged no request, and against AWS S3, where no request capture was made; the v0.0.37 panic is receipt-backed for that subject only. The error is specific to an environment that sets a web-identity token file with an empty role ARN; with no credential source at all, ls instead fails when the listing request resolves credentials, with exit 1.",
       "legacy_origins": ["N2"],
       "evidence": [
         {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "262-275"},
@@ -153,11 +154,11 @@
     },
     {
       "id": "transfer-concurrency-flags-not-listing",
-      "statement": "At v0.2.2 every command, ls included, takes -c/--concurrent with a default of 30; on ls the value only sizes the channel of fetched pages waiting for the printer and changes neither request concurrency nor output, and the transfer worker code was not read.",
+      "statement": "At v0.2.2 every command, ls included, takes -c/--concurrent with a default of 30; on ls the value only sizes the channel of fetched pages waiting for the printer and changes neither request concurrency nor the output format, and the transfer worker code was not read.",
       "scope": "operability",
       "status": "supported",
       "disposition": "contradicted",
-      "qualification": "This contradicts the v0.0.37 finding that ls had no concurrency flag (cp defaulted to 30, sync to 20, and ls's page buffer was hard-coded at 50). The ls semantics are source-established and the upstream README says the same; one local observation found -c 1, the default and -c 1000 printing byte-identical output over three pages. The transfer-side meaning is documentation-attested only and out of listing scope.",
+      "qualification": "This contradicts the v0.0.37 finding that ls had no concurrency flag (cp defaulted to 30, sync to 20, and ls's page buffer was hard-coded at 50); ls has taken -c since v0.1.1. The ls semantics are source-established and the upstream README says the same. One local observation found -c 1, the default and -c 1000 printing byte-identical output on a 2,500-key, three-page fixture; because pages reach the printer through unordered goroutine sends, that equality is not established for other fixtures or settings. The transfer-side meaning is documentation-attested only and out of listing scope.",
       "legacy_origins": ["X2", "D3", "S1"],
       "evidence": [
         {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "concurrency.go", "lines": "13-39"},
@@ -174,7 +175,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source establishes the serial mechanism at v0.2.2, as it did for ListObjectsV2Pages at v0.0.37, upgrading the inherited analogy-only hypothesis. A local endpoint logged one initial and two continuation ListObjectsV2 requests per three-page listing, carrying only prefix and continuation token; the log has no timing, so it does not by itself show one request in flight. Neither settles serial listing's cost at scale.",
+      "qualification": "Source establishes the serial loop at v0.2.2, as it did for ListObjectsV2Pages at v0.0.37, upgrading the inherited analogy-only hypothesis; that each NextPage call issues one request is an aws-sdk-go-v2 property this study did not audit. A local endpoint logged three ListObjectsV2 requests per three-page listing, the first with list-type=2 and prefix and the next two adding continuation-token; the log has second-resolution timestamps and no durations, so it cannot show whether requests overlapped. Neither settles serial listing's cost at scale.",
       "legacy_origins": ["X3", "D1", "W1", "V1"],
       "evidence": [
         {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "198-237"},
@@ -226,7 +227,7 @@
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "The inherited quick-check sub-hypothesis is unrun; both listing modes were credential-blocked, so no comparison exists.",
+      "qualification": "The inherited quick-check sub-hypothesis is unrun. At v0.0.37 both modes were blocked in the anonymous capability probes; at v0.2.2 both ran once against a local endpoint, with no performance comparison made.",
       "legacy_origins": ["D2"],
       "evidence": [{"kind": "none", "reason": "No performance comparison between the modes was run at any version; at v0.2.2 list-versions ran once, over three pages against a local endpoint."}]
     },
@@ -259,12 +260,14 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "contradicted",
-      "qualification": "This contradicts the v0.0.37 reading, where List started the printer before reassigning the channel it ranged over and mis-sequenced a shared WaitGroup, giving an abandoned-channel hang or a Done-before-Add panic. The removal is source-established. In eight local listings of three pages each the printed order was the sorted order, which neither confirms nor rules out reordering at scale.",
+      "qualification": "This contradicts the v0.0.37 reading, where List started the printer before reassigning the channel it ranged over and mis-sequenced a shared WaitGroup, giving an abandoned-channel hang or a Done-before-Add panic. The removal is source-established. In list-versions each page prints its versions first and then its delete markers, so within a page that mode does not keep the response's interleaved order. In eight local listings of three pages each the normalized keys came out in sorted order, which neither confirms nor rules out reordering at scale.",
       "legacy_origins": ["N3"],
       "evidence": [
         {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "240-265"},
         {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "221-224"},
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "110-115"}
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "110-115"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/summary.json"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "68-87"}
       ]
     },
     {
@@ -318,11 +321,11 @@
     },
     {
       "id": "no-upstream-image-or-dockerfile",
-      "statement": "Upstream ships neither a published container image nor a Dockerfile; distribution is GoReleaser release archives, a Homebrew cask and a Scoop manifest, and the study installs the official Linux amd64 release archive.",
+      "statement": "No upstream container image or Dockerfile was found: the repository has no Dockerfile, the release configuration builds none, and distribution is GoReleaser release archives, a Homebrew cask and a Scoop manifest; the study installs the official Linux amd64 release archive.",
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The distribution channels are source-visible at v0.2.2. The absence of an image is an absence-of-evidence check (docker manifest inspect of ghcr.io/sethkor/s3kor and docker.io/sethkor/s3kor found no image on 2026-12-16), not a cited document. The groundwork-era image was built from source with go install.",
+      "qualification": "The distribution channels are source-visible at v0.2.2. The absence of an image is an absence-of-evidence check limited to the channels checked on 2026-12-16: docker manifest inspect of ghcr.io/sethkor/s3kor:latest returned manifest unknown and of docker.io/sethkor/s3kor:latest returned access denied, which does not distinguish a missing repository from a private one. The groundwork-era image was built from source with go install.",
       "legacy_origins": ["N7"],
       "evidence": [
         {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": ".goreleaser.yml", "lines": "1-82"},
