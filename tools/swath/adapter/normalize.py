@@ -7,77 +7,78 @@ one record per line::
     key<TAB>size<TAB>etag<TAB>mtime<TAB>storage_class   (`-` where null)
 
 Every mode carries the S3 current-object row schema ``swath/s3-objects/v1``;
-the contract takes five of its nine columns and ignores the owner and checksum
-columns. Keys are FULL bucket keys in every mode; ``prefix`` (argv[2]) is the
-listed prefix, and a key outside it is refused.
+the contract takes five of its nine columns. Keys are FULL bucket keys in every
+mode; ``prefix`` (argv[2]) is the listed prefix the harness asked for, and the
+product must be a listing of exactly that prefix.
+
+BOUNDARY. This adapter is right for everything the v0.6.0 binary can write and
+for every way the harness invokes it: an incomplete, truncated, stale,
+wrong-scope or wrong-attempt product is refused, and a legitimate one is
+accepted, by counting and normalizing alike. It is not a defence against a
+product hand-crafted, with valid stamps and a consistent report, to deceive
+it. The one place the two entry points can differ is stated under "The run
+report" below.
 
 ONE VALIDATION, TWO ENTRY POINTS. ``count_rows`` (the worker, after the clock
 stops) and ``normalize`` (the verifier) run the same pipeline over the same
 bytes: every row is decoded and validated as a contract record in both, the
 product is checked for truncation in both, and the run report is checked by
-the same function wherever it can be reached. They can only differ where one
-of them cannot see the report — see "The run report" below.
+the same function wherever it can be reached.
 
-Text (``list-tsv`` on stdin, ``list-tsv-zst`` as the file Swath compressed).
-TSV starts with one header line of column names; columns are located by NAME
-from it (``docs/reference/text-rows.md`` @4428c7ce), and a header lacking a
-contract column, or carrying a versions column, is refused. A field that is
-exactly ``\\N`` is null (a null storage class stays null: no STANDARD is
-invented). Swath escapes ``\\\\``, ``\\t``, ``\\n``, ``\\r`` and ``\\xHH``
-(lowercase hex) inside a field; they are undone to the bytes they stand for,
-and any other backslash sequence is refused rather than guessed at. A key that
-unescapes to TAB, LF or CR is then refused at the contract's emit boundary —
-never re-escaped into a key the bucket does not hold. Every record, the last
-included, ends in LF: a product that stops mid-record is refused. A ``.zst``
-product is decoded frame by frame; every frame must carry a content checksum,
-verify against it, and end — a product that stops mid-frame is refused.
+Text (``list-tsv``, ``list-tsv-zst``). TSV starts with one header line of
+column names; columns are located by NAME from it (``docs/reference/text-rows.md``
+@4428c7ce), and a header lacking a contract column, or carrying a versions
+column, is refused. A field that is exactly ``\\N`` is null (a null storage
+class stays null: no STANDARD is invented). Swath escapes ``\\\\``, ``\\t``,
+``\\n``, ``\\r`` and ``\\xHH`` (lowercase hex) inside a field; every field of
+every row, projected or not, must use only those, and the projected ones are
+undone to the bytes they stand for. A key that unescapes to TAB, LF or CR is
+refused at the contract's emit boundary — never re-escaped into a key the
+bucket does not hold. Every record, the last included, ends in LF; keys ascend
+strictly; times are valid UTC instants with exactly six fraction digits. A
+``.zst`` product is decoded frame by frame; every frame must declare a content
+checksum, verify against it, and end.
 
 Empty input. A 0-byte stream (and, for the plain-text mode, a lone newline) is
 an empty listing, exactly as for every other capsule. Swath itself always
-writes the TSV header, even for zero rows; a stream with rows and no header is
-refused.
+writes the TSV header, even for zero rows.
 
-mtime. Swath writes every time in UTC with six fraction digits
-(``2026-01-01T00:00:00.123000Z``). Contract v2 has no sub-second field, so the
-fraction is DROPPED (truncated, never rounded) and the instant restamped
-``YYYY-MM-DDTHH:MM:SSZ``. That is exact for AWS S3, whose LastModified is
-whole-second, and the same treatment every other capsule gives a fraction.
+mtime. Swath writes every time in UTC with six fraction digits. Contract v2 has
+no sub-second field, so the fraction is DROPPED (truncated, never rounded) and
+the instant restamped ``YYYY-MM-DDTHH:MM:SSZ``, exact for AWS S3, whose
+LastModified is whole-second, and the treatment every other capsule gives a
+fraction.
 
-Dataset (``list-dataset``, ``--dataset DIR``). A SeekParquet dataset is the
-parts its manifest names and nothing else (``docs/format/manifest.md``
-@4428c7ce), so this reads ``manifest.json`` and refuses anything that is not a
-fresh, complete, unfiltered snapshot of an S3 current-object listing written
-by Swath 0.6.0: a refreshed dataset (``CURRENT``, ``manifests/``,
-``patches/``) or a failed one (``error.json``); a manifest that is not exactly
-SeekParquet format 0 draft revision 1 with a unique ``key`` declaration and
-schema ``swath/s3-objects/v1``; a scope that contradicts its source; coverage
-that is not complete, unfiltered and unexcluded; a part entry that is a slice,
-an unsafe path, or lacks its key bounds; a part file whose size, SHA-256,
-footer stamps, physical schema or row count disagree with the manifest; and
-any row whose key is null, over 1,024 bytes, out of ascending order, outside
-the part's bounds or outside the scope's prefix. Parts are read in manifest
-order, each by its own path — never a glob over ``data/``.
+Dataset (``list-dataset``). A SeekParquet dataset is the parts its manifest
+names and nothing else (``docs/format/manifest.md`` @4428c7ce). This reads the
+fresh, local, draft-1 snapshot Swath 0.6.0 commits and refuses anything else:
+a refreshed or failed dataset; a manifest outside the format's exact member
+sets and integer types (``docs/dataset.md``, "Layer" table and the paragraph
+after it); a scope other than the requested prefix; coverage that is not
+complete, unfiltered and unexcluded; parts not named ``data/part-NNNNN.parquet``
+densely from 0; a part whose size, SHA-256, footer stamps, top-level
+registered schema or row count disagree; and any row whose key is null, over
+1,024 bytes, out of ascending order or outside its part's bounds. Each part is
+opened by its exact path, which the canonical name keeps free of glob syntax.
 
 The run report. Swath's ``--report`` (``swath-report.json`` at the sink root,
 ``docs/reference/run-report.md`` @4428c7ce) is the only record that a listing
 finished: a stream whose reader closed early exits 0 and leaves a valid-looking
-prefix of rows. :func:`check_report` requires the report to be Swath 0.6.0's,
-for a fresh unfiltered listing of this schema in this mode, with a complete
-outcome and exit 0, and to agree with the product: ``output.text.rows`` and
-``output.text.bytes`` (delivered bytes, compressed) for text;
-``output.rows_committed``, ``output.output_bytes``, the committed object
-bytes, the source and the attempt (bound to the dataset's own ``run.json``)
-for a dataset. The worker's ``count_rows`` always has the sink and always
-requires the report. ``normalize`` requires it for a dataset (it sits beside
-the dataset) and checks it for text whenever one sits beside the ``--input``
-file; the verifier hands ``list-tsv`` a decompressed copy outside the sink,
-where no report can be found, so for that one path the content checks above
-are all that ``normalize`` can apply. That gap is the harness's, and is stated
-in ``../docs/running.md``.
+prefix of rows. :func:`check_report` requires it to be Swath 0.6.0's report of
+a fresh, complete, unfiltered listing of exactly the requested prefix in this
+mode, with exit 0 and its row accounting reconciled, and to agree with the
+product (rows and delivered bytes for text; rows, parts, bytes, source, times
+and the dataset's own ``run.json`` for a dataset). The worker's
+``count_rows`` always has the sink and always requires it. ``normalize``
+requires it for a dataset and for a ``list-tsv-zst`` file (both sit beside it
+in the sink the verifier stages); for ``list-tsv`` it checks one beside the
+``--input`` file when there is one, because the verifier hands that mode a
+decompressed copy outside the sink, where no report can be found. That one
+path, a ``list-tsv`` product with no report beside it, is where counting and
+normalizing can differ; ``../docs/running.md`` states the consequence.
 
 What these checks are, and are not. ``complete``, ``end_of_scope`` and the
-row counters are Swath's own account of its run: for the S3 range engine
-``complete`` is true on every run that returns without an error (claim
+row counters are Swath's own account of its run (claim
 ``coverage-complete-is-not-a-check`` in ``../data/claims.json``). They let this
 adapter refuse a run Swath itself reports as stopped, filtered, resumed or
 miscounted; they do not make an accepted listing complete.
@@ -89,6 +90,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import datetime
 import functools
 import hashlib
 import io
@@ -114,6 +116,8 @@ MODES = TEXT_MODES | DATASET_MODES
 committed payload exercises."""
 
 COMPRESSED_MODES = frozenset({"list-tsv-zst"})
+REPORT_REQUIRED_BESIDE_INPUT = frozenset({"list-tsv-zst"})
+"""Text modes whose product the verifier stages in the sink, beside its report."""
 
 DATASET_NAME = "listing"
 RUN_REPORT_NAME = "swath-report.json"
@@ -133,20 +137,34 @@ VERSION_COLUMNS = frozenset({"version_id", "is_latest", "is_delete_marker"})
 
 NULL = b"\\N"
 TIMESTAMP_RE = re.compile(
-    rb"\A([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\.[0-9]+)?Z\Z"
+    r"\A(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})\.(\d{6})Z\Z", re.ASCII
 )
+"""``docs/reference/text-rows.md:28`` @4428c7ce: every time in UTC with six
+fraction digits; the report and manifest times are written the same way
+(``docs/reference/run-report.md``, "Identity and invocation")."""
+ID_RE = re.compile(r"\A[0-9a-f]{32}\Z")
+"""``attempt.id`` and ``run.id``: random 128-bit hex (``run-report.md``)."""
 ESCAPES = {ord("\\"): b"\\", ord("t"): b"\t", ord("n"): b"\n", ord("r"): b"\r"}
 HEX = frozenset(b"0123456789abcdef")
 CHUNK = 1024 * 1024
 ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
 ZSTD_MAX_FRAME_HEADER = 18
 
-# ``docs/format/manifest.md`` @4428c7ce, "Read the selected entries": part paths
-# are literal, root-relative and slash-separated; refuse an empty segment, ``.``,
-# ``..``, a leading slash, backslash, U+0000-001F and U+007F, and (Swath) the
-# case-folded reserved first segments.
-PART_PATH_RE = re.compile(r"\A[^/\\\x00-\x1f\x7f]+(?:/[^/\\\x00-\x1f\x7f]+)*\Z")
-RESERVED_FIRST_SEGMENTS = frozenset({"current", "manifest.json", "manifests", "patches"})
+# The fresh local writer's part names (``docs/format/manifest.md`` @4428c7ce,
+# "Read the selected entries": ``data/part-00000.parquet`` upward, at most
+# 100,000 parts). Literal names with no glob syntax, so the file hashed is the
+# file read.
+PART_PATH = "data/part-{:05d}.parquet"
+MAX_PARTS = 100_000
+
+# ``docs/dataset.md`` @4428c7ce: only SeekParquet's defined members at the top
+# level, in ``key`` and in each part entry; these are the sets a fresh draft-1
+# snapshot carries (``docs/format/manifest.md``, "Read the selected entries").
+MANIFEST_MEMBERS = frozenset(
+    {"format", "format_version", "draft_revision", "schema_id", "key", "parts", "extensions"}
+)
+KEY_MEMBERS = frozenset({"column", "unique"})
+PART_MEMBERS = frozenset({"path", "rows", "bytes", "min_key_base64", "max_key_base64", "sha256"})
 
 # ``docs/dataset.md`` @4428c7ce, "Footer stamps": every part declares these
 # exactly once, with the canonical string values, matching the manifest.
@@ -160,9 +178,11 @@ FOOTER_STAMPS = {
 
 # ``reader/schema.go:128`` (``textKey``, required) and ``:134-143``
 # (``s3Columns``, all nullable) @4428c7ce, with the physical types of
-# ``docs/format/schemas.md`` "Schema registry": STRING is BYTE_ARRAY (STRING),
-# int64 is INT64 unannotated or INT(64, signed), timestamp is INT64
-# TIMESTAMP(MICROS, UTC). Unknown columns are ignored.
+# ``docs/format/schemas.md`` "Schema registry": top-level, non-repeated;
+# STRING is BYTE_ARRAY (STRING), int64 is INT64 unannotated or INT(64, signed),
+# timestamp is INT64 TIMESTAMP(MICROS, UTC). Unknown columns are ignored
+# (``reader/schema_check.go:64-97``) unless their name collides with a
+# registered one under case folding, which the SQL reader would confuse.
 STRING, INT64, TIMESTAMP = "string", "int64", "timestamp"
 REGISTERED_COLUMNS = {
     "key": (STRING, True),
@@ -198,6 +218,9 @@ FORBIDDEN_OPTIONS = frozenset(
     }
 )
 
+CLI_OPTIONS = frozenset({"--input", "--dataset", "--config", "--help", "-h"})
+"""The normalizer CLI's own options (``benchmark.runtime.normalizer_cli``)."""
+
 
 class SwathOutputError(ValueError):
     """Native output this adapter refuses to normalize."""
@@ -210,6 +233,10 @@ def _require(condition: bool, message: str) -> None:
 
 def _int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _count(value: Any) -> bool:
+    return _int(value) and value >= 0
 
 
 def _reject_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -231,6 +258,17 @@ def _read_json(path: Path, what: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise SwathOutputError(f"{what} is not a JSON object: {path}")
     return value
+
+
+def _instant(value: Any, what: str) -> datetime.datetime:
+    """A Swath UTC time with six fraction digits, as a valid calendar instant."""
+    match = TIMESTAMP_RE.fullmatch(value) if isinstance(value, str) else None
+    _require(match is not None, f"{what} is not a Swath UTC time: {value!r}")
+    assert match is not None
+    try:
+        return datetime.datetime(*(int(part) for part in match.groups()), tzinfo=datetime.UTC)
+    except ValueError:
+        raise SwathOutputError(f"{what} is not a valid instant: {value!r}") from None
 
 
 def _check_key(key: bytes, prefix: bytes) -> None:
@@ -280,17 +318,19 @@ def unescape(field: bytes) -> bytes:
 def _mtime(value: bytes | None) -> str | None:
     if value is None:
         return None
-    match = TIMESTAMP_RE.fullmatch(value)
-    if match is None:
-        raise SwathOutputError(f"last_modified is not a Swath UTC timestamp: {value!r}")
-    return match.group(1).decode("ascii") + "Z"
+    try:
+        text = value.decode("ascii")
+    except UnicodeDecodeError:
+        raise SwathOutputError(f"last_modified is not ASCII: {value!r}") from None
+    instant = _instant(text, "last_modified")
+    return instant.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _ascii(value: bytes | None, column: str) -> str | None:
     if value is None:
         return None
     try:
-        return unescape(value).decode("ascii")
+        return value.decode("ascii")
     except UnicodeDecodeError:
         raise SwathOutputError(f"{column} is not ASCII: {value!r}") from None
 
@@ -344,7 +384,8 @@ def _zstd_chunks(reader: _Counting) -> Iterator[bytes]:
     without complaint (a product missing its 4 checksum bytes decodes in full),
     so each frame is decoded with its own ``decompressobj`` and must reach
     ``eof``; libzstd verifies the XXH64 content checksum there, and a frame
-    whose header declares none is refused.
+    whose header declares none is refused. A frame need not declare its
+    content size, and any number of frames may follow one another.
     """
     import zstandard
 
@@ -450,16 +491,18 @@ class TextProduct:
             len(fields) == header.width,
             f"line {number}: {len(fields)} fields where the header names {header.width}",
         )
+        # Every field's escapes are Swath's, projected or not; only the
+        # projected ones are kept.
+        decoded = [None if field == NULL else unescape(field) for field in fields]
         key, size, etag, last_modified, storage_class = (
-            None if fields[position] == NULL else fields[position] for position in header.positions
+            decoded[position] for position in header.positions
         )
         _require(key is not None, f"line {number}: a Swath TSV row has a null key")
         assert key is not None
-        decoded = unescape(key)
-        _check_key(decoded, self._prefix)
+        _check_key(key, self._prefix)
         try:
             return Record(
-                key=decoded,
+                key=key,
                 size=_ascii(size, "size"),
                 etag=_ascii(etag, "etag"),
                 mtime=_mtime(last_modified),
@@ -479,38 +522,67 @@ TEXT_PRODUCT = {
 """Per text mode: what ``output.text.destination`` is (or ends with) and its
 ``output.text.compression``."""
 
+STABLE_REPORT_SECTIONS = (
+    "report_version",
+    "build",
+    "attempt",
+    "run",
+    "args_hash",
+    "invocation",
+    "outcome",
+    "output",
+)
+"""The report's stable core (``run-report.md``: version 1 "covers the stable
+core"; diagnostics, timings, requests and cost follow the implementation)."""
 
-def _options(argv: list[Any]) -> dict[str, list[str]]:
+
+def _options(argv: list[Any]) -> tuple[dict[str, list[str]], list[str]]:
     options: dict[str, list[str]] = {}
+    positionals: list[str] = []
     for token in argv:
         _require(isinstance(token, str), f"run report argv holds a non-string: {token!r}")
         if token.startswith("--"):
             name, _, value = token[2:].partition("=")
             options.setdefault(name, []).append(value)
-    return options
+        else:
+            positionals.append(token)
+    return options, positionals
+
+
+def source_prefix(source: str) -> tuple[str, str]:
+    """``s3://BUCKET`` or ``s3://BUCKET/PREFIX`` as (bucket, literal prefix)."""
+    _require(source.startswith("s3://"), f"not an S3 address: {source!r}")
+    bucket, slash, prefix = source[len("s3://") :].partition("/")
+    _require(bucket != "" and (slash == "" or prefix != ""), f"not an S3 listing root: {source!r}")
+    return bucket, prefix
 
 
 def check_report(
     path: Path,
     mode: str,
     rows: int,
+    prefix: str,
     *,
     product_bytes: int | None = None,
     dataset: Dataset | None = None,
-) -> None:
+) -> dict[str, Any]:
     """Refuse unless Swath's run report says this exact listing completed.
 
     Fields are those of report version 1 (``docs/reference/run-report.md``
-    @4428c7ce). ``rows_emitted`` is not an output count and is never compared;
-    ``output.text.rows`` counts rows handed to the writer (a reader that closed
-    early left 318 rows and 0 bytes), so it is compared only once the outcome
-    says ``written``, and ``output.text.bytes`` — bytes delivered, after
-    compression (``internal/inventory/report.go:434``) — must equal the
-    product's length.
+    @4428c7ce). ``output.text.rows`` counts rows handed to the writer (a reader
+    that closed early left 318 rows and 0 bytes), so it is compared only once
+    the outcome says ``written``, and ``output.text.bytes`` — bytes delivered,
+    after compression (``internal/inventory/report.go:434``) — must equal the
+    product's length. On a successful fresh run fetched minus filtered equals
+    emitted, and a new commit holds retained plus emitted rows
+    (``run-report.md``, "Output"); both are required.
     """
     report = _read_json(path, "run report")
     where = f"run report {path.name}"
-    _require(report.get("report_version") == 1, f"{where}: report_version is not 1")
+    _require(
+        _int(report.get("report_version")) and report.get("report_version") == 1,
+        f"{where}: report_version is not 1",
+    )
     build = report.get("build")
     _require(
         isinstance(build, dict)
@@ -518,6 +590,18 @@ def check_report(
         and build.get("version") == SWATH_VERSION,
         f"{where}: not written by swath {SWATH_VERSION}: {build!r}",
     )
+    attempt, run = report.get("attempt"), report.get("run")
+    _require(
+        isinstance(attempt, dict)
+        and isinstance(attempt.get("id"), str)
+        and ID_RE.fullmatch(attempt["id"]) is not None
+        and isinstance(run, dict)
+        and isinstance(run.get("id"), str)
+        and ID_RE.fullmatch(run["id"]) is not None,
+        f"{where}: attempt and run ids are not 128-bit hex",
+    )
+    assert isinstance(attempt, dict)
+    started = _instant(attempt.get("started_at"), f"{where} attempt.started_at")
     outcome = report.get("outcome")
     output = report.get("output")
     invocation = report.get("invocation")
@@ -525,38 +609,48 @@ def check_report(
         isinstance(outcome, dict) and isinstance(output, dict) and isinstance(invocation, dict),
         f"{where} has no outcome, output or invocation",
     )
+    assert isinstance(outcome, dict) and isinstance(output, dict) and isinstance(invocation, dict)
     status = "committed" if mode in DATASET_MODES else "written"
     _require(
         outcome.get("status") == status
         and outcome.get("class") == "ok"
         and outcome.get("complete") is True
         and outcome.get("stop_reason") == "end_of_scope"
+        and _int(outcome.get("unreadable"))
         and outcome.get("unreadable") == 0
-        and outcome.get("exit_code") == 0,
+        and _int(outcome.get("exit_code"))
+        and outcome.get("exit_code") == 0
+        and outcome.get("resumable") is False,
         f"{where} outcome is not a complete {status} listing: status "
         f"{outcome.get('status')!r}, class {outcome.get('class')!r}, complete "
         f"{outcome.get('complete')!r}, stop_reason {outcome.get('stop_reason')!r}, "
         f"unreadable {outcome.get('unreadable')!r}, exit_code {outcome.get('exit_code')!r}",
     )
-    # A fresh, unfiltered current-object listing of S3, in this mode.
+    # A fresh, unfiltered current-object listing of exactly the requested prefix.
     _require(
         invocation.get("schema_id") == SCHEMA_ID,
         f"{where} invocation.schema_id is {invocation.get('schema_id')!r}",
     )
-    _require(not invocation.get("resume"), f"{where} records a resumed run")
+    _require(invocation.get("resume") in (None, False), f"{where} records a resumed run")
     _require(
         invocation.get("narrowing") is None and invocation.get("prior") is None,
         f"{where} records include-narrowing or a seed",
     )
-    source = invocation.get("source")
-    _require(
-        isinstance(source, str) and source.startswith("s3://"),
-        f"{where} invocation.source is not an S3 address: {source!r}",
-    )
     argv = invocation.get("argv")
     _require(isinstance(argv, list) and argv[:1] == ["list"], f"{where} is not a `list` run")
     assert isinstance(argv, list)
-    options = _options(argv)
+    options, positionals = _options(argv[1:])
+    source = invocation.get("source")
+    _require(
+        isinstance(source, str) and positionals == [source],
+        f"{where} invocation.source {source!r} is not the listed address {positionals!r}",
+    )
+    assert isinstance(source, str)
+    _bucket, listed = source_prefix(source)
+    _require(
+        listed == prefix,
+        f"{where} lists the prefix {listed!r}; the harness asked for {prefix!r}",
+    )
     forbidden = sorted(FORBIDDEN_OPTIONS & set(options))
     _require(not forbidden, f"{where} argv carries {', '.join(forbidden)}")
     reports = options.get("report", [])
@@ -564,13 +658,31 @@ def check_report(
         len(reports) == 1 and reports[0].endswith(f"/{RUN_REPORT_NAME}"),
         f"{where} argv does not name {RUN_REPORT_NAME} as its report: {reports!r}",
     )
+    counters = {
+        name: output.get(name)
+        for name in (
+            "rows_fetched",
+            "rows_filtered",
+            "rows_emitted",
+            "rows_retained",
+            "rows_committed",
+            "rows_durable",
+            "parts_written",
+            "parts_retained",
+            "output_bytes",
+        )
+    }
     _require(
-        output.get("rows_filtered") == 0
-        and output.get("rows_retained") == 0
-        and not output.get("replaced"),
-        f"{where} records filtered or retained rows, or a replaced dataset: not one fresh "
-        f"unfiltered attempt (rows_filtered {output.get('rows_filtered')!r}, rows_retained "
-        f"{output.get('rows_retained')!r})",
+        all(_count(value) for value in counters.values()),
+        f"{where} output counters are not exact counts: {counters}",
+    )
+    _require(
+        counters["rows_filtered"] == 0
+        and counters["rows_retained"] == 0
+        and counters["parts_retained"] == 0
+        and not output.get("replaced")
+        and counters["rows_fetched"] - counters["rows_filtered"] == counters["rows_emitted"],
+        f"{where} is not one fresh unfiltered attempt whose rows reconcile: {counters}",
     )
     outputs = options.get("output", [])
     if mode in DATASET_MODES:
@@ -585,23 +697,31 @@ def check_report(
             source == dataset.source_uri,
             f"{where} lists {source!r}; the dataset records {dataset.source_uri!r}",
         )
-        run = _read_json(dataset.root / "run.json", "dataset run.json")
-        attempt = report.get("attempt")
-        _require(
-            isinstance(attempt, dict)
-            and isinstance(attempt.get("id"), str)
-            and attempt == run.get("attempt")
-            and report.get("run") == run.get("run"),
-            f"{where} is not the attempt that committed this dataset (its run.json)",
+        timings = report.get("timings")
+        finished = _instant(
+            timings.get("finished_at") if isinstance(timings, dict) else None,
+            f"{where} timings.finished_at",
         )
-        counters = (
-            ("output.rows_committed", output.get("rows_committed"), rows),
-            ("output.output_bytes", output.get("output_bytes"), dataset.part_bytes),
-            (
-                "output.committed_object_bytes",
-                output.get("committed_object_bytes"),
-                dataset.committed_object_bytes,
-            ),
+        _require(
+            started <= dataset.listing_started <= dataset.listing_finished
+            and dataset.listing_finished <= dataset.published <= finished,
+            f"{where}: the manifest's listing and publication times do not fall inside "
+            f"this attempt ({started.isoformat()} .. {finished.isoformat()})",
+        )
+        expected = {
+            "rows_emitted": rows,
+            "rows_committed": rows,
+            "rows_durable": rows,
+            "parts_written": len(dataset.parts),
+            "output_bytes": dataset.part_bytes,
+        }
+        expected_text: dict[str, int] = {}
+        _require(
+            output.get("committed_object_bytes") == dataset.committed_object_bytes
+            and _count(output.get("committed_object_bytes")),
+            f"{where} output.committed_object_bytes is "
+            f"{output.get('committed_object_bytes')!r}; the manifest records "
+            f"{dataset.committed_object_bytes}",
         )
     else:
         text = output.get("text")
@@ -621,25 +741,30 @@ def check_report(
             f"{where} output.text is {text.get('format')!r}/{text.get('compression')!r} to "
             f"{text.get('destination')!r}, not tsv/{compression} to {destination!r}",
         )
-        counters = (("output.text.rows", text.get("rows"), rows),)
+        expected = {
+            "rows_emitted": rows,
+            "rows_committed": 0,
+            "rows_durable": 0,
+            "parts_written": 0,
+            "output_bytes": 0,
+        }
+        expected_text = {"rows": rows}
         if product_bytes is not None:
-            counters += (("output.text.bytes", text.get("bytes"), product_bytes),)
-    for counter, reported, found in counters:
+            expected_text["bytes"] = product_bytes
+        for name, found in expected_text.items():
+            _require(
+                _count(text.get(name)) and text.get(name) == found,
+                f"{where} output.text.{name} is {text.get(name)!r}; the product holds {found}",
+            )
+    for name, found in expected.items():
         _require(
-            _int(reported) and reported == found,
-            f"{where} {counter} is {reported!r}; the product holds {found}",
+            counters[name] == found,
+            f"{where} output.{name} is {counters[name]!r}; the product holds {found}",
         )
+    return report
 
 
 # --- dataset -----------------------------------------------------------------
-
-
-def dataset_root(path: str) -> Path:
-    """The dataset directory: ``path`` itself, or its ``listing`` child (a sink root)."""
-    root = Path(path)
-    if not (root / "manifest.json").exists() and (root / DATASET_NAME).is_dir():
-        root = root / DATASET_NAME
-    return root
 
 
 def _base64_key(entry: dict[str, Any], name: str, where: str) -> bytes:
@@ -661,18 +786,16 @@ class Part:
     def __init__(self, root: Path, entry: Any, index: int) -> None:
         where = f"manifest parts[{index}]"
         _require(isinstance(entry, dict), f"{where} is not an object")
-        sliced = {"first_row", "file_rows"} & set(entry)
-        _require(not sliced, f"{where} is a slice ({', '.join(sorted(sliced))})")
-        path, rows, size, digest = (entry.get(name) for name in ("path", "rows", "bytes", "sha256"))
+        assert isinstance(entry, dict)
         _require(
-            isinstance(path, str) and PART_PATH_RE.fullmatch(path) is not None,
-            f"{where} path is not a safe relative path: {path!r}",
+            set(entry) == PART_MEMBERS,
+            f"{where} members are {sorted(entry)}, not {sorted(PART_MEMBERS)} (a slice, or "
+            "not a fresh draft-1 entry)",
         )
-        segments = path.split("/")
+        path, rows, size, digest = (entry[name] for name in ("path", "rows", "bytes", "sha256"))
         _require(
-            all(segment not in {".", ".."} for segment in segments)
-            and segments[0].casefold() not in RESERVED_FIRST_SEGMENTS,
-            f"{where} path is reserved or traverses: {path!r}",
+            path == PART_PATH.format(index),
+            f"{where} path is {path!r}, not the fresh writer's {PART_PATH.format(index)!r}",
         )
         # A committed part holds rows: an empty listing has no parts at all.
         _require(_int(rows) and rows > 0, f"{where} rows is not a positive count: {rows!r}")
@@ -713,7 +836,7 @@ class Part:
         )
 
     def check_footer(self, connection: Any) -> None:
-        """Footer stamps, registered physical schema and row count."""
+        """Footer stamps, registered top-level physical schema and row count."""
         path = {"path": str(self.path)}
         stamps: dict[str, list[str]] = {}
         for key, value in connection.execute(
@@ -727,17 +850,39 @@ class Part:
             {name: stamps.get(name) for name in FOOTER_STAMPS} == expected,
             f"part {self.relative} footer stamps are not exactly {FOOTER_STAMPS}: {stamps}",
         )
-        columns: dict[str, tuple[Any, ...]] = {}
-        for row in connection.execute(
+        nodes = connection.execute(
             "SELECT name, type, repetition_type, num_children, converted_type, logical_type "
             "FROM parquet_schema($path)",
             path,
-        ).fetchall()[1:]:
-            _require(row[0] not in columns, f"part {self.relative} repeats column {row[0]!r}")
-            columns[row[0]] = row
+        ).fetchall()
+        _require(bool(nodes), f"part {self.relative} has no schema")
+        top_level: dict[str, tuple[Any, ...]] = {}
+        # Depth-first, as the footer lists it: the root, then each field with
+        # its children after it. Only the root's direct children are top level.
+        remaining = [nodes[0][3] or 0]
+        for node in nodes[1:]:
+            while remaining and remaining[-1] == 0:
+                remaining.pop()
+            _require(bool(remaining), f"part {self.relative} schema tree is malformed")
+            if len(remaining) == 1:
+                top_level.setdefault(node[0], node)
+                _require(
+                    top_level[node[0]] is node,
+                    f"part {self.relative} repeats top-level column {node[0]!r}",
+                )
+            remaining[-1] -= 1
+            if node[3]:
+                remaining.append(node[3])
+        folded: dict[str, list[str]] = {}
+        for name in top_level:
+            folded.setdefault(str(name).casefold(), []).append(str(name))
         for name, (kind, required) in REGISTERED_COLUMNS.items():
-            _require(name in columns, f"part {self.relative} lacks registered column {name!r}")
-            _, physical, repetition, children, converted, logical = columns[name]
+            _require(
+                folded.get(name.casefold()) == [name],
+                f"part {self.relative} top-level columns named like {name!r} are "
+                f"{folded.get(name.casefold())}, not exactly [{name!r}]",
+            )
+            _, physical, repetition, children, converted, logical = top_level[name]
             logical = str(logical or "")
             _require(
                 children is None and repetition in {"REQUIRED", "OPTIONAL"},
@@ -764,7 +909,9 @@ class Part:
                     and "isAdjustedToUTC=1" in logical
                     and "MICROS=MicroSeconds()" in logical
                 )
-            _require(typed, f"part {self.relative} column {name!r} is not {kind}: {columns[name]}")
+            _require(
+                typed, f"part {self.relative} column {name!r} is not {kind}: {top_level[name]}"
+            )
         row = connection.execute(
             "SELECT sum(num_rows) FROM parquet_file_metadata($path)", path
         ).fetchone()
@@ -775,11 +922,20 @@ class Part:
         )
 
 
+def _member_types(document: Any, types: dict[str, Any], where: str) -> None:
+    """Known members must have their types; unknown members are ignored."""
+    _require(isinstance(document, dict), f"{where} is not an object")
+    for name, kind in types.items():
+        if name in document:
+            value = document[name]
+            ok = _count(value) if kind is int else isinstance(value, kind)
+            _require(ok, f"{where}.{name} is not {getattr(kind, '__name__', kind)}: {value!r}")
+
+
 class Dataset:
     """A validated fresh listing snapshot, its parts and its run report."""
 
-    def __init__(self, path: str) -> None:
-        root = dataset_root(path)
+    def __init__(self, root: Path, prefix: str) -> None:
         _require(root.is_dir(), f"dataset directory is missing: {root}")
         for name in ("CURRENT", "manifests", "patches"):
             _require(
@@ -794,31 +950,92 @@ class Dataset:
         # is no dataset (``docs/format/manifest.md``, "What is in a dataset").
         manifest = _read_json(root / "manifest.json", "manifest")
         _require(
-            manifest.get("format") == "seekparquet"
-            and _int(manifest.get("format_version"))
-            and manifest.get("format_version") == 0
-            and _int(manifest.get("draft_revision"))
-            and manifest.get("draft_revision") == 1,
-            "manifest is not SeekParquet format 0 draft revision 1: "
-            f"{manifest.get('format')!r} {manifest.get('format_version')!r} "
-            f"{manifest.get('draft_revision')!r}",
+            set(manifest) == MANIFEST_MEMBERS,
+            f"manifest members are {sorted(manifest)}, not {sorted(MANIFEST_MEMBERS)}",
         )
         _require(
-            manifest.get("schema_id") == SCHEMA_ID,
-            f"manifest schema_id is {manifest.get('schema_id')!r}, not {SCHEMA_ID}",
+            manifest["format"] == "seekparquet"
+            and _int(manifest["format_version"])
+            and manifest["format_version"] == 0
+            and _int(manifest["draft_revision"])
+            and manifest["draft_revision"] == 1,
+            "manifest is not SeekParquet format 0 draft revision 1: "
+            f"{manifest['format']!r} {manifest['format_version']!r} "
+            f"{manifest['draft_revision']!r}",
+        )
+        _require(
+            manifest["schema_id"] == SCHEMA_ID,
+            f"manifest schema_id is {manifest['schema_id']!r}, not {SCHEMA_ID}",
         )
         # ``swath/s3-objects/v1`` keys are unique (``docs/format/schemas.md``,
         # ``reader/schema.go:194``); ``reader/schema_check.go:56`` refuses a
         # declaration that disagrees.
-        key = manifest.get("key")
+        key = manifest["key"]
         _require(
-            isinstance(key, dict) and key.get("column") == "key" and key.get("unique") is True,
+            isinstance(key, dict)
+            and set(key) == KEY_MEMBERS
+            and key["column"] == "key"
+            and key["unique"] is True,
             f"manifest key declaration is not {{'column': 'key', 'unique': true}}: {key!r}",
         )
-        extensions = manifest.get("extensions")
-        swath = extensions.get("swath") if isinstance(extensions, dict) else None
-        _require(isinstance(swath, dict), "manifest has no swath extension")
-        assert isinstance(swath, dict)
+        extensions = manifest["extensions"]
+        _require(
+            isinstance(extensions, dict) and set(extensions) == {"swath"},
+            f"manifest extensions are not Swath's alone: {extensions!r}",
+        )
+        swath = extensions["swath"]
+        self._extension(swath)
+        self.source_uri, scope_prefix = self._scope(swath)
+        _require(
+            scope_prefix == prefix,
+            f"dataset scope is the prefix {scope_prefix!r}; the harness asked for {prefix!r}",
+        )
+        self.prefix = prefix.encode("utf-8")
+        entries = manifest["parts"]
+        _require(
+            isinstance(entries, list) and len(entries) <= MAX_PARTS,
+            "manifest parts is not a list of at most 100,000 entries",
+        )
+        self.parts = [Part(root, entry, index) for index, entry in enumerate(entries)]
+        for previous, part in zip(self.parts, self.parts[1:], strict=False):
+            _require(
+                previous.max_key < part.min_key,
+                f"part {part.relative} does not start after {previous.relative} ends",
+            )
+        for part in self.parts:
+            part.check_file()
+        self.root = root
+        self.rows = sum(part.rows for part in self.parts)
+        self.part_bytes = sum(part.bytes for part in self.parts)
+        report = check_report(
+            root.parent / RUN_REPORT_NAME, "list-dataset", self.rows, prefix, dataset=self
+        )
+        # ``run.json`` is the same report, written into the dataset after the
+        # commit (``internal/inventory/report.go:21-27``): its stable core must
+        # be the external report's.
+        run = _read_json(root / "run.json", "dataset run.json")
+        differing = [name for name in STABLE_REPORT_SECTIONS if run.get(name) != report.get(name)]
+        _require(
+            not differing,
+            f"dataset run.json differs from the run report in {', '.join(differing)}",
+        )
+
+    def _extension(self, swath: Any) -> None:
+        """``docs/format/swath-metadata.md`` @4428c7ce: integer version 1,
+        known members of their types, and a complete, unfiltered coverage."""
+        _member_types(
+            swath,
+            {
+                "source": dict,
+                "scope": dict,
+                "coverage": dict,
+                "collected": dict,
+                "written_by": dict,
+                "committed_object_bytes": int,
+                "published_at": str,
+            },
+            "swath extension",
+        )
         _require(
             _int(swath.get("version")) and swath.get("version") == 1,
             f"swath extension version is {swath.get('version')!r}, not 1",
@@ -832,17 +1049,28 @@ class Dataset:
         )
         lineage = sorted({"initial_manifest_sha256", "refreshed_ranges"} & set(swath))
         _require(not lineage, f"manifest carries refresh lineage: {', '.join(lineage)}")
-        self.source_uri, self.prefix = self._scope(swath)
         coverage = swath.get("coverage")
         _require(isinstance(coverage, dict), "manifest records no coverage")
         assert isinstance(coverage, dict)
+        _member_types(
+            coverage,
+            {
+                "complete": bool,
+                "stop_reason": str,
+                "unreadable": int,
+                "exclusions": list,
+                "filters": list,
+                "unread_recorded": bool,
+            },
+            "coverage",
+        )
         _require(coverage.get("complete") is True, "coverage is not complete")
         _require(
             coverage.get("stop_reason") == "end_of_scope",
             f"coverage stop_reason is {coverage.get('stop_reason')!r}, not end_of_scope",
         )
         _require(
-            coverage.get("unreadable") == 0,
+            _int(coverage.get("unreadable")) and coverage.get("unreadable") == 0,
             f"coverage unreadable is {coverage.get('unreadable')!r}",
         )
         _require(
@@ -852,30 +1080,25 @@ class Dataset:
             coverage.get("exclusions") == [],
             f"listing has exclusions: {coverage.get('exclusions')!r}",
         )
+        self.listing_started = _instant(
+            coverage.get("listing_started_at"), "coverage.listing_started_at"
+        )
+        self.listing_finished = _instant(
+            coverage.get("listing_finished_at"), "coverage.listing_finished_at"
+        )
+        self.published = _instant(swath.get("published_at"), "published_at")
+        collected = swath.get("collected")
+        _require(
+            collected is None or collected.get("columns") in (None, []),
+            f"the listing collected optional columns: {collected!r}",
+        )
         committed = swath.get("committed_object_bytes")
-        _require(_int(committed), f"manifest committed_object_bytes is {committed!r}")
+        _require(_count(committed), f"manifest committed_object_bytes is {committed!r}")
         self.committed_object_bytes: int = committed
-        entries = manifest.get("parts")
-        _require(isinstance(entries, list), "manifest parts is not a list")
-        assert isinstance(entries, list)
-        self.parts = [Part(root, entry, index) for index, entry in enumerate(entries)]
-        relatives = [part.relative for part in self.parts]
-        _require(len(set(relatives)) == len(relatives), "manifest names one part twice")
-        for previous, part in zip(self.parts, self.parts[1:], strict=False):
-            _require(
-                previous.max_key < part.min_key,
-                f"part {part.relative} does not start after {previous.relative} ends",
-            )
-        for part in self.parts:
-            part.check_file()
-        self.root = root
-        self.rows = sum(part.rows for part in self.parts)
-        self.part_bytes = sum(part.bytes for part in self.parts)
-        check_report(root.parent / RUN_REPORT_NAME, "list-dataset", self.rows, dataset=self)
 
     @staticmethod
-    def _scope(swath: dict[str, Any]) -> tuple[str, bytes]:
-        """The listed address and prefix, consistent with each other
+    def _scope(swath: dict[str, Any]) -> tuple[str, str]:
+        """The listed address and its prefix, consistent with each other
         (``docs/format/swath-metadata.md`` @4428c7ce: ``whole`` omits the
         empty prefix; ``prefix`` starts every key)."""
         source, scope = swath.get("source"), swath.get("scope")
@@ -890,6 +1113,7 @@ class Dataset:
             isinstance(container, str) and container != "" and isinstance(uri, str),
             f"dataset source has no bucket or address: {source!r}",
         )
+        assert isinstance(uri, str)
         prefix = scope.get("prefix")
         if scope.get("kind") == "whole":
             _require(prefix is None, f"a whole-bucket scope carries a prefix: {prefix!r}")
@@ -901,11 +1125,11 @@ class Dataset:
             )
             expected = f"s3://{container}/{prefix}"
         _require(uri == expected, f"dataset source {uri!r} contradicts its scope ({expected!r})")
-        return uri, prefix.encode("utf-8")
+        assert isinstance(prefix, str)
+        return uri, prefix
 
-    def records(self, prefix: str) -> Iterator[Record]:
+    def records(self) -> Iterator[Record]:
         """Every row, in manifest order, validated; one bounded batch at a time."""
-        listed = prefix.encode("utf-8")
         connection = connect()
         connection.execute("SET TimeZone = 'UTC'")
         previous: bytes | None = None
@@ -924,7 +1148,6 @@ class Dataset:
                     _require(key is not None, f"part {part.relative} has a null key")
                     raw = key.encode("utf-8") if isinstance(key, str) else bytes(key)
                     _check_key(raw, self.prefix)
-                    _check_key(raw, listed)
                     _require(
                         previous is None or previous < raw,
                         f"part {part.relative}: key {raw!r} does not sort after {previous!r}",
@@ -957,29 +1180,29 @@ PART_QUERY = """
 # --- entry points ------------------------------------------------------------
 
 
-def _text_report(product: TextProduct, mode: str, rows: int, report: Path | None) -> None:
-    if report is not None:
-        check_report(report, mode, rows, product_bytes=product.size)
-
-
 def _records(
-    data: Any, mode: str, prefix: str, sink: Path | None, *, require_report: bool
+    data: Any, mode: str, prefix: str, location: Path | None, *, require_report: bool
 ) -> Iterator[Record]:
-    """The one pipeline both entry points run: rows, then the report check."""
+    """The one pipeline both entry points run: rows, then the report check.
+
+    ``location`` is the dataset directory for a dataset, and for text the
+    directory where the product's report would sit (``None``: nowhere).
+    """
     if mode in TEXT_MODES:
         product = TextProduct(data, mode, prefix)
         rows = 0
         for record in product.records():
             rows += 1
             yield record
-        report = None if sink is None else sink / RUN_REPORT_NAME
+        report = None if location is None else location / RUN_REPORT_NAME
         if report is not None and not require_report and not report.exists():
             report = None
-        _text_report(product, mode, rows, report)
+        if report is not None:
+            check_report(report, mode, rows, prefix, product_bytes=product.size)
         return
-    _require(sink is not None, "a dataset is read from its directory")
-    assert sink is not None
-    yield from Dataset(str(sink)).records(prefix)
+    _require(location is not None, "a dataset is read from its directory")
+    assert location is not None
+    yield from Dataset(location, prefix).records()
 
 
 def count_rows(data: Any, mode: str, prefix: str = "", native_root: str = "") -> int:
@@ -987,12 +1210,14 @@ def count_rows(data: Any, mode: str, prefix: str = "", native_root: str = "") ->
 
     Every row is decoded and validated exactly as ``normalize`` does, so a
     product one refuses the other refuses. Given the sink (``native_root``), the
-    run report is required in every mode.
+    run report is required in every mode, and the dataset is the sink's
+    declared ``listing`` directory.
     """
     if mode not in MODES:
         raise ValueError(f"unknown mode: {mode}")
     sink = Path(native_root) if native_root else None
-    return sum(1 for _record in _records(data, mode, prefix, sink, require_report=True))
+    location = sink / DATASET_NAME if sink is not None and mode in DATASET_MODES else sink
+    return sum(1 for _record in _records(data, mode, prefix, location, require_report=True))
 
 
 def _write(out: IO[bytes], records: Iterator[Record]) -> None:
@@ -1015,28 +1240,54 @@ def normalize(
     config: Mapping[str, object] | None = None,
     report_dir: Path | None = None,
 ) -> int:
-    """Write contract records; ``report_dir`` is where a text product's report
-    may sit (the ``--input`` file's directory), checked when one is there."""
+    """Write contract records.
+
+    ``dataset`` is the dataset directory itself (the verifier hands the
+    published ``listing``); ``report_dir`` is the ``--input`` file's directory,
+    where a text product's report sits when it was staged in its sink.
+    """
     if mode not in MODES:
         print(f"normalize.py: unknown mode {mode}", file=sys.stderr)
         return UNKNOWN_MODE_EXIT
-    sink = Path(dataset) if mode in DATASET_MODES else report_dir
+    location = Path(dataset) if mode in DATASET_MODES else report_dir
+    required = mode in DATASET_MODES or (
+        report_dir is not None and mode in REPORT_REQUIRED_BESIDE_INPUT
+    )
     try:
-        _write(out, _records(data, mode, prefix, sink, require_report=mode in DATASET_MODES))
+        _write(out, _records(data, mode, prefix, location, require_report=required))
     except (SwathOutputError, ContractViolation) as exc:
         print(f"normalize.py: {mode}: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
     return 0
 
 
+def _positional_first(argv: list[str]) -> list[str]:
+    """Let a prefix that starts with ``-`` through as the positional it is.
+
+    The harness invokes ``normalize.py MODE PREFIX --input|--dataset … --config
+    …`` (``benchmark/src/benchmark/adapters.py``), and argparse would read a
+    prefix such as ``-a/`` as an option. When the first two arguments are a
+    mode and something other than one of this CLI's options, they are moved
+    behind ``--``, where argparse takes them as positionals.
+    """
+    if len(argv) >= 2 and argv[0] in MODES:
+        second = argv[1]
+        if second.partition("=")[0] not in CLI_OPTIONS:
+            return [*argv[2:], "--", argv[0], second]
+    return argv
+
+
 def main(argv: list[str] | None = None) -> int:
-    parsed, _ = build_parser("swath normalize", MODES, UNKNOWN_MODE_EXIT).parse_known_args(argv)
+    arguments = _positional_first(list(sys.argv[1:] if argv is None else argv))
+    parsed, _ = build_parser("swath normalize", MODES, UNKNOWN_MODE_EXIT).parse_known_args(
+        arguments
+    )
     report_dir = Path(parsed.input).resolve().parent if parsed.input else None
     return normalizer_main(
         functools.partial(normalize, report_dir=report_dir),
         modes=MODES,
         prog="swath normalize",
-        argv=argv,
+        argv=arguments,
         error_exit=UNKNOWN_MODE_EXIT,
         dataset_modes=DATASET_MODES,
     )
