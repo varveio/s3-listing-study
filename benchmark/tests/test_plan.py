@@ -16,6 +16,7 @@ import yaml
 
 import benchmark.plan as bench
 import benchmark.plan_cli as bench_cli
+import benchmark.replay as replay_contract
 from benchmark.contract import TOOLBOX_TOOLS
 from benchmark.runtime import command_adapter as capsule
 
@@ -1020,6 +1021,9 @@ def test_every_key_a_row_may_state_changes_the_case_it_resolves_to(tmp_path: Pat
         "replay_prefetch_max_windows": (96, 1024),
         "replay_heap_percent": (50, 75),
         "replay_delimiter_connections": (16, 32),
+        "replay_response_buffer_budget_bytes": (268435456, 1073741824),
+        "replay_list_index": (False, True),
+        "replay_list_index_max_bytes": (33554432, 67108864),
     }
     assert set(pairs) == set(bench.ROW_FIELDS), "a row key with no coverage here"
 
@@ -1110,8 +1114,18 @@ def test_every_key_a_row_may_state_changes_the_case_it_resolves_to(tmp_path: Pat
         document = document.replace("spec_version: 2", "spec_version: 3")
         document = document.replace("  vcpus: 2\n  memory_gb: 8\n", "  vcpus: 4\n  memory_gb: 16\n")
         document = document.replace("tools:\n", case_defaults + "tools:\n", 1)
+        # A Go-only key is refused for the Java server, so its rows state Go,
+        # which serves only a staged fixture.
+        go = field in replay_contract.GO_ONLY_ALLOCATION_FIELDS
+        backend = (
+            replay_block
+            + "  server_implementation: go\n"
+            + "  fixture_uri: gs://fixtures/b/part-*.parquet\n"
+            if go
+            else replay_block
+        )
         path.write_text(
-            "auth_role: fixture-role\n" + replay_block + document,
+            "auth_role: fixture-role\n" + backend + document,
             encoding="utf-8",
         )
         return load(path, adapters=adapters, instances={**INSTANCES, (6, 16): "six-vcpu"}).cases[0]
@@ -1331,7 +1345,7 @@ def test_a_tool_body_is_the_defaults_vocabulary_plus_its_rows() -> None:
     assert set(bench.ROW_FIELDS) & set(bench.LAYER_FIELDS) == {
         *bench.RESOURCE_FIELDS,
         *bench.REPLAY_FIELDS,
-        *bench.REPLAY_OPTIONAL_INTEGER_FIELDS,
+        *bench.REPLAY_OPTIONAL_ALLOCATION_FIELDS,
         "signed",
     }
 
@@ -1456,3 +1470,11 @@ def test_every_registered_tool_is_discoverable() -> None:
     """
     assert bench_cli.registered_tools() == set(TOOLBOX_TOOLS)
     assert "swath-java" not in bench_cli.registered_tools()
+
+
+def test_the_frozen_release_tag_and_the_java_replay_refusal_name_one_tag() -> None:
+    """Load-time and render-time refusals send an operator to the same place."""
+    from benchmark.drivers import gcp_batch
+
+    assert bench.frozen_releases()[FROZEN_RELEASE].tag == gcp_batch.JAVA_REPLAY_RELEASE_TAG
+    assert FROZEN_TAG == gcp_batch.JAVA_REPLAY_RELEASE_TAG

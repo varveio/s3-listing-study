@@ -19,6 +19,9 @@ from benchmark.fixture_bundle import (
     _generate_s5cmd_shards,
     _physical_order_validation,
 )
+from benchmark.replay import APPROVED_GO_REPLAY_IMAGES
+
+GO_REPLAY_IMAGE = "ghcr.io/varveio/swath-replay@" + next(iter(APPROVED_GO_REPLAY_IMAGES))
 
 
 def _write_fixture(data_dir: Path, keys: tuple[str, ...]) -> None:
@@ -137,13 +140,32 @@ def test_dataset_uri_replaces_the_capture(tmp_path: Path) -> None:
             "--dataset-uri",
             "gs://results/scale-study/real-changesets/swath.abc.s1/native/listing",
             "--replay-image",
-            "ghcr.io/varveio/swath-replay@sha256:" + "0" * 64,
+            GO_REPLAY_IMAGE,
             "--cpuset",
             "0-3",
         ]
     )
     assert args.swath_image is None
     assert args.dataset_uri.endswith("/native/listing")
+
+    # The sorted-serving check runs only a replay image the harness has approved.
+    with pytest.raises(SystemExit):
+        parse_args(
+            [
+                "--bucket",
+                "real-changesets",
+                "--region",
+                "us-west-2",
+                "--output",
+                str(tmp_path / "unapproved"),
+                "--dataset-uri",
+                "gs://results/scale-study/real-changesets/swath.abc.s1/native/listing",
+                "--replay-image",
+                "ghcr.io/varveio/swath-replay@sha256:" + "0" * 64,
+                "--cpuset",
+                "0-3",
+            ]
+        )
 
     with pytest.raises(SystemExit):
         parse_args(
@@ -155,11 +177,38 @@ def test_dataset_uri_replaces_the_capture(tmp_path: Path) -> None:
                 "--output",
                 str(tmp_path / "other"),
                 "--replay-image",
-                "ghcr.io/varveio/swath-replay@sha256:" + "0" * 64,
+                GO_REPLAY_IMAGE,
                 "--cpuset",
                 "0-3",
             ]
         )
+
+
+def test_the_sorted_serving_launch_refuses_an_unapproved_image(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A programmatic caller that skips parse_args still cannot launch the
+    release's Java image: the check sits at the docker launch too."""
+    import argparse
+    import subprocess
+
+    from benchmark import fixture_bundle
+
+    launched: list[object] = []
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: launched.append(a))
+    args = argparse.Namespace(
+        bucket="real-changesets",
+        replay_image="ghcr.io/varveio/swath-replay@sha256:"
+        "3955f242f25294d3ebc6d63d3cf23e2a2694f7f1c9a5334dc6ec1054b0a69097",
+        replay_memory_gb=4,
+        validation_port=29090,
+        validation_metrics_port=29192,
+        ready_timeout_s=1,
+    )
+    latency = {"deadlines_ms": {"worker_page": 1, "pivot_probe": 1, "structure_probe": 1}}
+    with pytest.raises(FixtureBundleError, match="not an approved Go replay image"):
+        fixture_bundle._validate_sorted_serving(args, tmp_path, latency, tmp_path / "log")
+    assert launched == []
 
 
 def test_string_annotated_keys_are_read_as_bytes(tmp_path: Path) -> None:

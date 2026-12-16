@@ -12,6 +12,8 @@ import argparse
 import hashlib
 import json
 import sqlite3
+import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -30,7 +32,10 @@ from benchmark.runtime.command_adapter import HEAP_PERCENT
 
 ROOT = Path(__file__).parents[2]
 PLAN_PATH = ROOT / "benchmark/plans/examples/noaa-ghcn-pds.yaml"
-REPLAY_CANARY = ROOT / "benchmark/plans/canaries/runner-replay-canary.yaml"
+# The replay instrument at HEAD is the Go server; its canary is the replay plan
+# these tests render. The Java-era runner canary still loads but is refused at render.
+REPLAY_CANARY = ROOT / "benchmark/plans/canaries/go-replay/noaa-nws-fourcastnetgfs-pds.yaml"
+JAVA_RUNNER_CANARY = ROOT / "benchmark/plans/canaries/runner-replay-canary.yaml"
 DIGEST = "a" * 64
 PLATFORM = "9" * 64
 AUTH_SECRET = "projects/p/secrets/aws-credentials/versions/1"
@@ -215,8 +220,8 @@ def test_replay_case_slot_attempt_and_request_keep_one_canonical_document(
     stage, initializer, server, subject = task["runnables"]
     assert stage["container"]["commands"][0] == "-ceu"
     assert (
-        "gs://s3-listing-study-results-29c02004/fixtures/runner-replay-canary/"
-        "6e1c2d47a92bbd1062469fb323f95b1d0f127b4e601b93f0d94576ab16d7c8b4/"
+        "gs://s3-listing-study-results-29c02004/fixtures/noaa-nws-fourcastnetgfs-pds/"
+        "1b8be9d08d1006a5dc15dd0f190862c3871d664d3a8b68b4f7d2ddd7be8b0ad4/"
         "part-00000.parquet" in stage["container"]["commands"][1]
     )
     assert initializer["container"] == {
@@ -235,7 +240,7 @@ def test_replay_case_slot_attempt_and_request_keep_one_canonical_document(
             "--fixture",
             "/fixtures/source",
             "--bucket",
-            "runner-replay-canary",
+            "noaa-nws-fourcastnetgfs-pds",
             "--host",
             "127.0.0.1",
             "--port",
@@ -243,24 +248,25 @@ def test_replay_case_slot_attempt_and_request_keep_one_canonical_document(
             "--metrics-port",
             "19192",
             "--serving-mode",
-            "duckdb",
+            "sorted",
             "--parquet-connections",
-            "4",
+            "8",
             "--max-concurrent-requests",
-            "16",
+            "512",
+            "--prefetch-window-rows",
+            "12500",
+            "--prefetch-max-windows",
+            "192",
         ],
         "options": (
-            "--network host --cpuset-cpus=0,2 --memory=2g --memory-swap=2g "
+            "--network host --cpuset-cpus=0-1,4-5 --memory=4g --memory-swap=4g "
             "--volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
         ),
     }
+    # One scheduler thread per replay vCPU; 75% of the 4 GiB ceiling as the
+    # runtime's soft limit. No JVM options: HEAD launches no Java server.
     assert server["environment"] == {
-        "variables": {
-            "JAVA_TOOL_OPTIONS": (
-                "-XX:MaxRAMPercentage=75 -Dswath.replay.prefetch.enabled=false "
-                "-Dswath.replay.prefetch.max-windows=96"
-            )
-        }
+        "variables": {"GOMAXPROCS": "4", "GOMEMLIMIT": str(4 * 1024**3 * 75 // 100)}
     }
     subject_commands = subject["container"]["commands"]
     assert subject_commands[-4:] == [
@@ -270,7 +276,7 @@ def test_replay_case_slot_attempt_and_request_keep_one_canonical_document(
         expected,
     ]
     assert subject["container"]["options"] == (
-        "--network host --cpuset-cpus=1 --memory=2g --memory-swap=2g "
+        "--network host --cpuset-cpus=2,6 --memory=6g --memory-swap=6g "
         "--volume=/mnt/stateful_partition/attempt:/tmp/attempt"
     )
     uncapped = replace(attempt, container_memory_gb=None)
@@ -279,7 +285,7 @@ def test_replay_case_slot_attempt_and_request_keep_one_canonical_document(
     )
     uncapped_subject = uncapped_request["taskGroups"][0]["taskSpec"]["runnables"][-1]
     assert uncapped_subject["container"]["options"] == (
-        "--network host --cpuset-cpus=1 --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+        "--network host --cpuset-cpus=2,6 --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
     )
     uncapped_commands = uncapped_subject["container"]["commands"]
     assert uncapped_commands[uncapped_commands.index("--container-memory-gb") + 1] == "none"
@@ -294,8 +300,8 @@ def test_replay_case_slot_attempt_and_request_keep_one_canonical_document(
     assert "environment" not in signed_task
     assert "secretVariables" not in signed_server["environment"]
     assert signed_subject["environment"] == {"secretVariables": {CREDENTIAL_ENV_VAR: AUTH_SECRET}}
-    assert task["computeResource"] == {"cpuMilli": "4000", "memoryMib": "8192"}
-    assert task["maxRunDuration"] == "1505s"
+    assert task["computeResource"] == {"cpuMilli": "8000", "memoryMib": "16384"}
+    assert task["maxRunDuration"] == "2105s"
     retried = gcp_batch.retry_request_document(
         request,
         job_name="retry-job",
@@ -309,7 +315,7 @@ def test_replay_case_slot_attempt_and_request_keep_one_canonical_document(
 
 
 def test_runner_canary_disables_artificial_latency(tmp_path: Path) -> None:
-    plan = Plan.load(ROOT / "benchmark/plans/canaries/runner-replay-canary.yaml")
+    plan = Plan.load(REPLAY_CANARY)
     case = plan.cases[0]
     images = image_set(tmp_path)
     launch = context(plan, case, images)
@@ -326,7 +332,7 @@ def test_runner_canary_disables_artificial_latency(tmp_path: Path) -> None:
 def test_uri_fixture_is_staged_before_the_server_and_never_put_in_its_image(
     tmp_path: Path,
 ) -> None:
-    plan = Plan.load(ROOT / "benchmark/plans/canaries/runner-replay-canary.yaml")
+    plan = Plan.load(REPLAY_CANARY)
     base = plan.cases[0]
     assert base.replay is not None
     backend = replace(
@@ -438,51 +444,28 @@ def _fixture_backed_attempt(
     return respelled, images, context(plan, base, images).options, plan
 
 
-def _without_fixture_uri(attempt: ledger.Attempt) -> ledger.Attempt:
-    """Respell an attempt's resolved replay onto an image-baked backend."""
-    assert attempt.replay is not None
-    document = json.loads(attempt.replay)
-    del document["backend"]["fixture_uri"]
-    return replace(attempt, replay=json.dumps(document, sort_keys=True, separators=(",", ":")))
-
-
-def test_a_fixture_companion_mode_without_a_staged_fixture_is_refused_at_render_time(
+def test_a_replay_case_without_a_staged_fixture_is_refused_at_render_time(
     tmp_path: Path,
 ) -> None:
-    """A plan pairing list-hinted-fixture with an image-baked replay backend --
-    no fixture_uri, so staging never runs and the companion is never mounted --
-    must be refused here, before a VM is ever submitted to die on the missing
-    /fixtures/source path.
+    """The released Go image holds the binary alone, so a case with no
+    fixture_uri would start a server with nothing to serve -- and a
+    fixture-companion subject would die on a path staging never mounted. It is
+    refused here, before a VM is submitted.
     """
-    attempt, images, options, _ = _fixture_backed_attempt(
-        tmp_path, tool="s3-fast-list", mode="list-hinted-fixture"
-    )
-    config = json.loads(attempt.config)
-    config["hints_file_sha256"] = "a" * 64
-    attempt = _without_fixture_uri(
-        replace(attempt, config=json.dumps(config, sort_keys=True, separators=(",", ":")))
-    )
-
-    with pytest.raises(ledger.CampaignError, match="fixture-companion mode"):
-        gcp_batch.render_batch_job(
-            attempt, images.image_for("s3-fast-list"), suite=SUITE, options=options
-        )
-
-
-def test_fixture_backed_s5cmd_without_a_staged_fixture_is_refused_at_render_time(
-    tmp_path: Path,
-) -> None:
     attempt, images, options, _ = _fixture_backed_attempt(
         tmp_path, tool="s5cmd", mode="fanout-fixture-with-dirs"
     )
-    config = json.loads(attempt.config)
-    config["shard_file_sha256"] = "b" * 64
-    attempt = _without_fixture_uri(
-        replace(attempt, config=json.dumps(config, sort_keys=True, separators=(",", ":")))
+    assert attempt.replay is not None
+    document = json.loads(attempt.replay)
+    del document["backend"]["fixture_uri"]
+    image_baked = replace(
+        attempt, replay=json.dumps(document, sort_keys=True, separators=(",", ":"))
     )
 
-    with pytest.raises(ledger.CampaignError, match="fixture-companion mode"):
-        gcp_batch.render_batch_job(attempt, images.image_for("s5cmd"), suite=SUITE, options=options)
+    with pytest.raises(ledger.CampaignError, match="malformed resolved replay"):
+        gcp_batch.render_batch_job(
+            image_baked, images.image_for("s5cmd"), suite=SUITE, options=options
+        )
 
 
 def test_fixture_hints_mode_without_a_declared_digest_is_refused_at_render_time(
@@ -730,6 +713,31 @@ def test_a_dry_run_renders_every_planned_attempt_and_writes_nothing(
         "slot dry-run/1 s3-fast-list list-hinted measurement awaiting step 1 (s3-fast-list list)"
     ]
     assert not state.exists()
+
+
+def test_a_dry_run_renders_repetitions_at_the_ordinals_a_first_launch_gives_them(
+    tmp_path: Path,
+) -> None:
+    """`reps: 3` is three jobs; a dry run that printed one attempt three times hid two."""
+    plan = Plan.load(REPLAY_CANARY)
+    repeated = replace(plan.cases[0], reps=3)
+    images = image_set(tmp_path)
+    lines = campaign.render_launch(
+        campaign.expand_launch((repeated,), plan.adapters),
+        suite=SUITE,
+        group_id="dry-run",
+        plan=plan,
+        image_set=images,
+        results_bucket="results",
+        options=options(),
+    )
+    rendered = [line.split(" ", 2) for line in lines]
+    assert [attempt.rsplit(".", 1)[1] for attempt, _, _ in rendered] == [
+        f"s{ordinal}" for ordinal in range(1, repeated.reps + 1)
+    ]
+    assert len({job for _, job, _ in rendered}) == repeated.reps
+    for attempt, _, request in rendered:
+        assert gcp_batch.request_argument(json.loads(request), "--attempt-id") == attempt
 
 
 def test_submit_case_selector_names_one_fully_validated_plan_row(
@@ -2090,29 +2098,217 @@ def test_a_slot_abandons_only_once_every_candidate_is_gone(
     assert [slot["state"] for slot in ledger.pending_rows(con)] == ["ABANDONED", "ABANDONED"]
 
 
-def test_renderer_passes_a_stated_delimiter_width_to_the_server(tmp_path: Path) -> None:
+def _respelled_replay(attempt: ledger.Attempt, **allocation: object) -> ledger.Attempt:
+    document = json.loads(attempt.replay or "null")
+    document["allocation"].update(allocation)
+    return replace(attempt, replay=json.dumps(document, sort_keys=True, separators=(",", ":")))
+
+
+@pytest.mark.parametrize("prefetch,window_rows", [(True, "12500"), (False, "0")])
+def test_go_renderer_states_only_the_go_flags_the_case_states(
+    tmp_path: Path, prefetch: bool, window_rows: str
+) -> None:
+    """Every flag rendered here was accepted by the released v0.6.0 binary;
+    optional controls stay off the argv unless the case states them, so the
+    server's own default applies and the identity does not move."""
     plan = Plan.load(REPLAY_CANARY)
     case = plan.cases[0]
     images = image_set(tmp_path)
-    attempt = campaign.planned_attempt(case, context(plan, case, images))[2](1)[0]
-    replay = json.loads(attempt.replay or "null")
-    replay["allocation"]["replay_delimiter_connections"] = 128
-    stated = replace(attempt, replay=json.dumps(replay, sort_keys=True, separators=(",", ":")))
+    launch = context(plan, case, images)
+    attempt = campaign.planned_attempt(case, launch)[2](1)[0]
 
-    request = gcp_batch.render_batch_job(
-        stated,
-        images.image_for(case.tool),
-        suite=SUITE,
-        options=context(plan, case, images).options,
-    )
-    server = request["taskGroups"][0]["taskSpec"]["runnables"][2]
-    commands = server["container"]["commands"]
-    assert commands[commands.index("--delimiter-connections") + 1] == "128"
-    assert "--delimiter-connections" not in json.dumps(
-        gcp_batch.render_batch_job(
+    def server_commands(candidate: ledger.Attempt) -> list[str]:
+        request = gcp_batch.render_batch_job(
+            candidate, images.image_for(case.tool), suite=SUITE, options=launch.options
+        )
+        return list(request["taskGroups"][0]["taskSpec"]["runnables"][2]["container"]["commands"])
+
+    plain = server_commands(_respelled_replay(attempt, replay_prefetch=prefetch))
+    assert plain[plain.index("--prefetch-window-rows") + 1] == window_rows
+    for flag in ("--response-buffer-budget", "--list-index", "--list-index-max-bytes"):
+        assert not any(item.startswith(flag) for item in plain)
+    stated = server_commands(
+        _respelled_replay(
             attempt,
-            images.image_for(case.tool),
-            suite=SUITE,
-            options=context(plan, case, images).options,
+            replay_response_buffer_budget_bytes=1073741824,
+            replay_list_index=False,
         )
     )
+    assert stated[stated.index("--response-buffer-budget") + 1] == "1073741824"
+    # A separate "false" after a Go boolean flag is a positional argument.
+    assert "--list-index=false" in stated
+    with pytest.raises(ledger.CampaignError, match="malformed resolved replay"):
+        server_commands(_respelled_replay(attempt, replay_delimiter_connections=16))
+
+
+def test_a_java_replay_plan_the_release_binds_is_refused_already_at_load() -> None:
+    """The 2026-09 release's own plans never reach render: the freeze refuses them
+    at load (benchmark.plan.frozen_binding), naming the same tag."""
+    frozen = (
+        ROOT
+        / "benchmark/plans/campaigns/fourcast-replay/screen-s3-latency"
+        / "noaa-nws-fourcastnetgfs-pds.yaml"
+    )
+    with pytest.raises(bench.PlanError, match=gcp_batch.JAVA_REPLAY_RELEASE_TAG):
+        Plan.load(frozen)
+
+
+@pytest.mark.parametrize("plan_path", [JAVA_RUNNER_CANARY])
+def test_a_java_replay_plan_loads_but_is_refused_before_anything_is_launched(
+    tmp_path: Path, plan_path: Path
+) -> None:
+    """Java-era plans the release does not bind, and recorded attempts, stay
+    readable at HEAD; launching one would run on a server this harness no longer
+    describes, so the render that every submit, dry run and retry goes through
+    refuses it and names the tag."""
+    plan = Plan.load(plan_path)
+    case = plan.cases[0]
+    assert case.replay is not None and not case.replay.backend.is_go
+    images = image_set(tmp_path)
+    with pytest.raises(ledger.CampaignError, match=gcp_batch.JAVA_REPLAY_RELEASE_TAG):
+        campaign.planned_attempt(case, context(plan, case, images))[2](1)
+
+
+def _seekparquet_dataset(root: Path, parts: int = 2) -> str:
+    """A dataset shaped like v0.6.0 `sort-fixture` output; returns its manifest digest."""
+    (root / "data").mkdir(parents=True)
+    entries = []
+    for index in range(parts):
+        name = f"part-{index:05d}.parquet"
+        body = b"seekparquet part %d" % index
+        (root / "data" / name).write_bytes(body)
+        entries.append(
+            {
+                "path": f"data/{name}",
+                "rows": 1,
+                "bytes": len(body),
+                "sha256": hashlib.sha256(body).hexdigest(),
+            }
+        )
+    raw = json.dumps({"format": "seekparquet", "format_version": 0, "parts": entries}).encode()
+    (root / "manifest.json").write_bytes(raw)
+    return hashlib.sha256(raw).hexdigest()
+
+
+def test_a_seekparquet_fixture_is_staged_manifest_first_with_companions_at_its_root(
+    tmp_path: Path,
+) -> None:
+    attempt, images, options, _ = _fixture_backed_attempt(
+        tmp_path, tool="s3-fast-list", mode="list-hinted-fixture"
+    )
+    document = json.loads(attempt.replay or "null")
+    document["backend"].update(
+        fixture_uri="gs://fixtures/case/seekparquet/manifest.json", fixture_sha256="d" * 64
+    )
+    config = json.loads(attempt.config)
+    config["hints_file_sha256"] = "c" * 64
+    staged = replace(
+        attempt,
+        replay=json.dumps(document, sort_keys=True, separators=(",", ":")),
+        config=json.dumps(config, sort_keys=True, separators=(",", ":")),
+    )
+    request = gcp_batch.render_batch_job(
+        staged, images.image_for("s3-fast-list"), suite=SUITE, options=options
+    )
+    script = request["taskGroups"][0]["taskSpec"]["runnables"][0]["container"]["commands"][1]
+    manifest_check = script.index('[[ "$actual" == ' + "d" * 64)
+    # Nothing the manifest names is fetched before its digest is checked.
+    assert script.index("--read-paths-from-stdin") > manifest_check
+    assert "gcloud storage cp gs://fixtures/case/seekparquet/s3-fast-list-hints.input" in script
+
+
+def test_the_seekparquet_staging_check_refuses_parts_outside_the_manifest(tmp_path: Path) -> None:
+    """The embedded staging script is run, not just rendered."""
+    dataset = tmp_path / "dataset"
+    _seekparquet_dataset(dataset)
+
+    def run(*args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-c", gcp_batch.SEEKPARQUET_STAGING_PY, *args],
+            capture_output=True,
+            text=True,
+        )
+
+    listed = run("list", "gs://fixtures/ds/", str(dataset))
+    assert listed.stdout.split() == [
+        "gs://fixtures/ds/data/part-00000.parquet",
+        "gs://fixtures/ds/data/part-00001.parquet",
+    ]
+    assert run("verify", str(dataset)).returncode == 0
+    (dataset / "data" / "part-00001.parquet").write_bytes(b"tampered")
+    assert "does not match" in run("verify", str(dataset)).stderr
+    (dataset / "data" / "part-00001.parquet").unlink()
+    assert "differ from the manifest" in run("verify", str(dataset)).stderr
+
+    # A refreshed snapshot or a sliced part serves rows other than its parts'
+    # whole files; staging refuses it before downloading anything it names.
+    manifest = json.loads((dataset / "manifest.json").read_text())
+    for refreshed in (
+        {**manifest, "extensions": {"swath": {"initial_manifest_sha256": "a" * 64}}},
+        {**manifest, "parts": [{**manifest["parts"][0], "first_row": 0, "file_rows": 9}]},
+    ):
+        (dataset / "manifest.json").write_text(json.dumps(refreshed))
+        listed = run("list", "gs://fixtures/ds/", str(dataset))
+        assert listed.returncode != 0 and listed.stdout == ""
+        assert "refused" in listed.stderr
+
+
+def test_staging_refuses_case_variant_lineage_and_a_symlinked_root(tmp_path: Path) -> None:
+    """The staging half of the paired regressions in test_replay."""
+    dataset = tmp_path / "dataset"
+    _seekparquet_dataset(dataset)
+
+    def run(*args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-c", gcp_batch.SEEKPARQUET_STAGING_PY, *args],
+            capture_output=True,
+            text=True,
+        )
+
+    link = tmp_path / "link"
+    link.symlink_to(dataset, target_is_directory=True)
+    for command in (("list", "gs://fixtures/ds/", str(link)), ("verify", str(link))):
+        refused = run(*command)
+        assert refused.returncode == 1 and "not a directory" in refused.stderr
+    manifest = json.loads((dataset / "manifest.json").read_text())
+    manifest["extensions"] = {"swath": {"INITIAL_MANIFEST_SHA256": "a" * 64}}
+    (dataset / "manifest.json").write_text(json.dumps(manifest))
+    for command in (("list", "gs://fixtures/ds/", str(dataset)), ("verify", str(dataset))):
+        refused = run(*command)
+        assert refused.returncode == 1 and "refreshed snapshot" in refused.stderr
+
+
+def test_a_go_case_on_an_unapproved_image_is_refused_at_render_time(tmp_path: Path) -> None:
+    """Stating Go is a claim about the image: the release's Java image under a Go
+    label must not launch."""
+    plan = Plan.load(REPLAY_CANARY)
+    case = plan.cases[0]
+    images = image_set(tmp_path)
+    launch = context(plan, case, images)
+    attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+    document = json.loads(attempt.replay or "null")
+    document["backend"]["server_image_uri"] = (
+        "ghcr.io/varveio/swath-replay@sha256:"
+        "3955f242f25294d3ebc6d63d3cf23e2a2694f7f1c9a5334dc6ec1054b0a69097"
+    )
+    relabelled = replace(
+        attempt, replay=json.dumps(document, sort_keys=True, separators=(",", ":"))
+    )
+    with pytest.raises(ledger.CampaignError, match="not an approved Go replay image"):
+        gcp_batch.render_batch_job(
+            relabelled, images.image_for(case.tool), suite=SUITE, options=launch.options
+        )
+
+
+def test_the_go_canary_launches_the_released_go_image_by_digest() -> None:
+    plan = Plan.load(REPLAY_CANARY)
+    backends = {case.replay.backend for case in plan.cases if case.replay is not None}
+    assert len(backends) == 1 and len(plan.cases) == 3
+    (backend,) = backends
+    assert backend.is_go
+    assert backend.server_image_uri == (
+        "ghcr.io/varveio/swath-replay@sha256:"
+        "47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d"
+    )
+    assert backend.latency_deadlines_ms is None
+    assert all(case.purpose == "canary" for case in plan.cases)

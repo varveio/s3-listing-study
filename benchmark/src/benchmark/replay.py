@@ -21,7 +21,35 @@ REPLAY_BLOCK_FIELDS = (
     "latency_model",
 )
 REPLAY_FIXTURE_FIELDS = ("fixture_sha256", "fixture_uri")
-REPLAY_OPTIONAL_FIELDS = ("warmup",)
+REPLAY_OPTIONAL_FIELDS = ("warmup", "server_implementation")
+# Absent is the Java server, the only one before this field existed, so every
+# earlier identity holds. Stating ``java`` is refused: one server, one spelling.
+GO_SERVER = "go"
+SERVER_IMPLEMENTATIONS = (GO_SERVER,)
+# The Go server refuses fewer concurrent requests than this at startup.
+GO_MIN_CONCURRENT_REQUESTS = 8
+# ...and more than this (swath v0.6.0 internal/replay/server/server.go Validate).
+GO_MAX_CONCURRENT_REQUESTS = 1 << 30
+# The response budget must hold one largest response; the harness leaves the
+# server's --max-response-bytes at its 64 MiB default.
+GO_MAX_RESPONSE_BYTES = 64 * 1024 * 1024
+GO_DEFAULT_RESPONSE_BUFFER_BUDGET = 256 * 1024 * 1024
+_INT64_MAX = (1 << 63) - 1
+# The listing index's retained-bytes budget when a case leaves it to the server
+# (`--list-index-max-bytes` default, swath v0.6.0 serve --help).
+GO_DEFAULT_LIST_INDEX_MAX_BYTES = 64 * 1024 * 1024
+# Each scrape states its sample time (wall clock) and uptime (monotonic since
+# start); their difference is the process start. Scrapes of one process agree on
+# it to within rounding and wall-clock adjustment.
+GO_START_TOLERANCE_MS = 1000
+# The Go replay images this harness launches, by image-index digest, with the
+# release each one is. Stating `server_implementation: go` is a claim about the
+# image; this table is what backs it. A new server release is one reviewed line.
+APPROVED_GO_REPLAY_IMAGES = {
+    "sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d": (
+        "ghcr.io/varveio/swath-replay:0.6.0 (swath v0.6.0)"
+    ),
+}
 LATENCY_MODEL_FIELDS = ("deadlines_ms", "scale", "jitter")
 WARMUP_COUNT_FIELDS = ("structure_probes", "pivot_probes", "worker_pages")
 WARMUP_FIELDS = (*WARMUP_COUNT_FIELDS, "in_flight")
@@ -40,12 +68,52 @@ REPLAY_BOOLEAN_FIELDS = ("replay_prefetch",)
 REPLAY_FIELDS = (*REPLAY_INTEGER_FIELDS, *REPLAY_BOOLEAN_FIELDS)
 # Stated only when a case pins it; absent means the server's own default, and an
 # absent field is omitted from the identity so every earlier identity holds.
-REPLAY_OPTIONAL_INTEGER_FIELDS = ("replay_delimiter_connections",)
+REPLAY_OPTIONAL_INTEGER_FIELDS = (
+    "replay_delimiter_connections",
+    "replay_response_buffer_budget_bytes",
+    "replay_list_index_max_bytes",
+)
+REPLAY_OPTIONAL_BOOLEAN_FIELDS = ("replay_list_index",)
+REPLAY_OPTIONAL_ALLOCATION_FIELDS = (
+    *REPLAY_OPTIONAL_INTEGER_FIELDS,
+    *REPLAY_OPTIONAL_BOOLEAN_FIELDS,
+)
+# Each server takes flags the other does not have; a case stating one for the
+# wrong server is refused rather than silently dropped from the argv.
+JAVA_ONLY_ALLOCATION_FIELDS = ("replay_delimiter_connections",)
+GO_ONLY_ALLOCATION_FIELDS = (
+    "replay_response_buffer_budget_bytes",
+    "replay_list_index",
+    "replay_list_index_max_bytes",
+)
 CAPACITY_STATUSES = ("uncalibrated", "calibrated")
 _HEX64_RE = re.compile(r"[0-9a-f]{64}")
 _PINNED_IMAGE_RE = re.compile(r"[^\s@]+@sha256:[0-9a-f]{64}")
 _GCS_PATTERN_META = frozenset("*?[]")
+# A staged fixture is either Java-era sorted Parquet parts (one object or the
+# bounded ``part-*.parquet`` set) or one SeekParquet dataset, named by its
+# ``manifest.json``; the dataset's parts are the ``data/`` objects it lists.
+FIXTURE_LAYOUT_PARTS = "parts"
+FIXTURE_LAYOUT_SEEKPARQUET = "seekparquet"
+SEEKPARQUET_MANIFEST_NAME = "manifest.json"
 REQUEST_COUNTER = "swath.replay.http.requests"
+# The Go server's SeekParquet listing index. Its build gauges are set once at
+# startup; skips and declines count while the subject runs. The Java server
+# publishes none of them.
+LIST_INDEX_SKIPS_COUNTER = "swath.replay.delimiter.index.skips"
+LIST_INDEX_DECLINES_COUNTER = "swath.replay.delimiter.index.declines"
+LIST_INDEX_DECLINE_REASONS = ("missing_group", "dense_page", "unsafe_run")
+LIST_INDEX_BUILD_LATENCY_TIMER = "swath.replay.delimiter.index.build.latency"
+LIST_INDEX_BUILD_GAUGES: tuple[tuple[str, str, dict[str, str]], ...] = (
+    ("groups_indexed", "swath.replay.delimiter.index.build.groups", {"outcome": "indexed"}),
+    ("groups_skipped", "swath.replay.delimiter.index.build.groups", {"outcome": "skipped"}),
+    ("groups_failed", "swath.replay.delimiter.index.build.groups", {"outcome": "failed"}),
+    ("pages", "swath.replay.delimiter.index.build.pages", {}),
+    ("entries", "swath.replay.delimiter.index.entries", {}),
+    ("bytes", "swath.replay.delimiter.index.bytes", {}),
+    ("max_bytes", "swath.replay.delimiter.index.max_bytes", {}),
+    ("budget_exhausted", "swath.replay.delimiter.index.budget_exhausted", {}),
+)
 ERROR_COUNTER = "swath.replay.http.errors"
 REQUEST_LATENCY_TIMER = "swath.replay.request.latency"
 INJECT_OVERRUN_COUNTER = "swath.replay.inject.overrun"
@@ -93,6 +161,17 @@ class ReplayBackend:
     latency_scale: float | None
     latency_jitter: str | None
     warmup: tuple[tuple[str, int], ...] | None = None
+    server_implementation: str | None = None
+
+    @property
+    def is_go(self) -> bool:
+        """The plan states the Go server; absent means the Java one."""
+        return self.server_implementation == GO_SERVER
+
+    @property
+    def fixture_layout(self) -> str | None:
+        """How a staged fixture is laid out, or ``None`` for an image-bundled one."""
+        return None if self.fixture_uri is None else fixture_layout(self.fixture_uri)
 
     @property
     def profile_spec(self) -> str | None:
@@ -118,6 +197,9 @@ class ReplayBackend:
         }
         if self.fixture_uri is not None:
             document["fixture_uri"] = self.fixture_uri
+        if self.server_implementation is not None:
+            # Absent is the Java server, so every Java-era identity holds.
+            document["server_implementation"] = self.server_implementation
         if self.warmup is not None:
             # Declared warm-up is part of the treatment: a warmed server is a different
             # instrument from a cold one. Absent means none, so earlier identities hold.
@@ -138,10 +220,13 @@ class ReplayAllocation:
     replay_prefetch_max_windows: int
     replay_prefetch: bool
     replay_delimiter_connections: int | None = None
+    replay_response_buffer_budget_bytes: int | None = None
+    replay_list_index_max_bytes: int | None = None
+    replay_list_index: bool | None = None
 
     def as_dict(self) -> dict[str, object]:
         document: dict[str, object] = {field: getattr(self, field) for field in REPLAY_FIELDS}
-        for field in REPLAY_OPTIONAL_INTEGER_FIELDS:
+        for field in REPLAY_OPTIONAL_ALLOCATION_FIELDS:
             value = getattr(self, field)
             if value is not None:
                 document[field] = value
@@ -163,6 +248,66 @@ class ReplayConfig:
     backend: ReplayBackend
     allocation: ReplayAllocation
     capacity_status: str
+
+    def __post_init__(self) -> None:
+        allocation = self.allocation
+        if self.backend.is_go:
+            for field in JAVA_ONLY_ALLOCATION_FIELDS:
+                if getattr(allocation, field) is not None:
+                    raise ReplayError(f"{field} is a Java replay flag; Go replay has none")
+            if not (
+                GO_MIN_CONCURRENT_REQUESTS
+                <= allocation.replay_max_concurrent_requests
+                <= GO_MAX_CONCURRENT_REQUESTS
+            ):
+                raise ReplayError(
+                    f"Go replay requires {GO_MIN_CONCURRENT_REQUESTS} to "
+                    f"{GO_MAX_CONCURRENT_REQUESTS} concurrent requests"
+                )
+            budget = allocation.replay_response_buffer_budget_bytes
+            if budget is not None and budget < GO_MAX_RESPONSE_BYTES:
+                raise ReplayError(
+                    "replay_response_buffer_budget_bytes must hold one largest response "
+                    f"({GO_MAX_RESPONSE_BYTES} bytes)"
+                )
+            # The server reads every integer flag as a signed 64-bit value.
+            for field in (
+                "replay_parquet_connections",
+                "replay_prefetch_max_windows",
+                "replay_response_buffer_budget_bytes",
+                "replay_list_index_max_bytes",
+            ):
+                value = getattr(allocation, field)
+                if value is not None and value > _INT64_MAX:
+                    raise ReplayError(f"{field} exceeds the server's 64-bit range")
+            index_budget = allocation.replay_list_index_max_bytes
+            if index_budget is not None and float(index_budget) != index_budget:
+                # The server reports the budget as a float64 gauge; a value it
+                # cannot represent exactly could never be confirmed.
+                raise ReplayError(
+                    "replay_list_index_max_bytes must be exactly representable as a float64"
+                )
+            if (
+                allocation.replay_list_index is False
+                and allocation.replay_list_index_max_bytes is not None
+            ):
+                raise ReplayError("replay_list_index_max_bytes requires replay_list_index on")
+        else:
+            for field in GO_ONLY_ALLOCATION_FIELDS:
+                if getattr(allocation, field) is not None:
+                    raise ReplayError(f"{field} requires Go replay")
+            if self.backend.fixture_layout == FIXTURE_LAYOUT_SEEKPARQUET:
+                raise ReplayError("a SeekParquet dataset fixture requires Go replay")
+
+    @property
+    def list_index_requested(self) -> bool:
+        """Whether the Go server is asked to build its SeekParquet listing index.
+
+        Go builds it unless the case turns it off; Java has none. Over Java-era
+        parts the server reports ``state=unsupported``, so this is the request,
+        not the outcome.
+        """
+        return self.backend.is_go and self.allocation.replay_list_index is not False
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -195,27 +340,25 @@ def counter_value(observation: object, name: str) -> float | None:
     meters = metrics.get("meters")
     if not isinstance(meters, Sequence) or isinstance(meters, str | bytes):
         return None
-    matches: list[float] = []
-    for meter in meters:
-        if not isinstance(meter, Mapping):
-            continue
-        count = meter.get("count")
-        if (
-            meter.get("name") == name
-            and meter.get("type") == "counter"
-            and meter.get("tags") == {}
-            and isinstance(count, int | float)
-            and not isinstance(count, bool)
-            and math.isfinite(count)
-            and count >= 0
-        ):
-            matches.append(float(count))
-    return matches[0] if len(matches) == 1 else None
+    # Identity first, value second: a duplicate with a malformed count is still
+    # a duplicate, and makes the counter ambiguous.
+    matches = [
+        meter
+        for meter in meters
+        if isinstance(meter, Mapping)
+        and meter.get("name") == name
+        and meter.get("type") == "counter"
+        and meter.get("tags") == {}
+    ]
+    if len(matches) != 1:
+        return None
+    return _finite_nonnegative(matches[0].get("count"))
 
 
-def _meter(
+def _meter_matches(
     observation: object, name: str, kind: str, tags: Mapping[str, str]
-) -> Mapping[str, object] | None:
+) -> list[Mapping[str, object]] | None:
+    """Every meter of this identity in one observation; ``None`` if the observation is malformed."""
     if not isinstance(observation, Mapping):
         return None
     metrics = observation.get("metrics")
@@ -224,7 +367,7 @@ def _meter(
     meters = metrics.get("meters")
     if not isinstance(meters, Sequence) or isinstance(meters, str | bytes):
         return None
-    matches = [
+    return [
         meter
         for meter in meters
         if isinstance(meter, Mapping)
@@ -232,18 +375,30 @@ def _meter(
         and meter.get("type") == kind
         and meter.get("tags") == tags
     ]
-    return matches[0] if len(matches) == 1 else None
+
+
+def _meter(
+    observation: object, name: str, kind: str, tags: Mapping[str, str]
+) -> Mapping[str, object] | None:
+    matches = _meter_matches(observation, name, kind, tags)
+    return matches[0] if matches is not None and len(matches) == 1 else None
+
+
+def _as_float(value: object) -> float | None:
+    """A JSON number as a finite float; ``None`` for anything else, an oversized
+    integer included (``float()`` of one raises instead of saturating)."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
+    return number if math.isfinite(number) else None
 
 
 def _finite_nonnegative(value: object) -> float | None:
-    if (
-        isinstance(value, int | float)
-        and not isinstance(value, bool)
-        and math.isfinite(value)
-        and value >= 0
-    ):
-        return float(value)
-    return None
+    number = _as_float(value)
+    return number if number is not None and number >= 0 else None
 
 
 def _meter_delta(
@@ -258,10 +413,15 @@ def _meter_delta(
 ) -> float | None:
     values: list[float] = []
     for observation in (before, after):
-        meter = _meter(observation, name, kind, tags)
-        if meter is None and absent_is_zero:
+        matches = _meter_matches(observation, name, kind, tags)
+        if matches is None or len(matches) > 1:
+            # A malformed observation or a duplicated meter is not evidence of
+            # zero; only a meter the server legitimately omits may be absent.
+            return None
+        if not matches and absent_is_zero:
             values.append(0.0)
             continue
+        meter = matches[0] if matches else None
         value = _finite_nonnegative(meter.get(field) if meter is not None else None)
         if value is None:
             return None
@@ -270,7 +430,226 @@ def _meter_delta(
     return delta if delta >= 0 else None
 
 
-def replay_timing_assessment(config: ReplayConfig, evidence: object) -> dict[str, object]:
+def served_deadline_ns(base_ms: int, scale: float) -> int:
+    """The hold a server applies for a declared deadline, in nanoseconds.
+
+    Both servers divide every injected delay by ``--latency-scale`` (Go v0.6.0
+    ``internal/replay/latency/latency.go`` ``divide``; Java v0.3.x
+    ``ServeOptions --latency-scale``), and Go truncates toward zero when it
+    converts the quotient to a duration. Go saturates a quotient past the int64
+    range at about 292 years; such a treatment is refused here rather than
+    graded against a deadline no run can meet.
+    """
+    if base_ms * 1_000_000 >= 1 << 63:
+        # Go's parseDuration saturates the declared deadline itself before
+        # dividing (latency.go), so the hold would not be base / scale at all.
+        raise ReplayError(f"a {base_ms} ms deadline saturates the server's duration range")
+    quotient = base_ms * 1_000_000 / scale
+    if not math.isfinite(quotient) or quotient >= float(1 << 63):
+        raise ReplayError(
+            f"a {base_ms} ms deadline at scale {scale} saturates the server's duration range"
+        )
+    return int(quotient)
+
+
+def require_approved_go_image(image_uri: str) -> None:
+    """Refuse a Go launch whose image is not one this harness has approved."""
+    digest = image_uri.rpartition("@")[2]
+    if digest not in APPROVED_GO_REPLAY_IMAGES:
+        approved = "; ".join(
+            f"{name} @{value}" for value, name in sorted(APPROVED_GO_REPLAY_IMAGES.items())
+        )
+        raise ReplayError(
+            f"replay server {image_uri} is not an approved Go replay image (approved: {approved})"
+        )
+
+
+def _go_payload(observation: object) -> Mapping[str, object] | None:
+    metrics = observation.get("metrics") if isinstance(observation, Mapping) else None
+    return metrics if isinstance(metrics, Mapping) else None
+
+
+def _go_observations(evidence: Mapping[str, object]) -> tuple[list[tuple[str, object]], list[str]]:
+    """Every retained scrape in server order: before, each interval sample, after."""
+    errors: list[str] = []
+    samples = evidence.get("samples", [])
+    if not isinstance(samples, list):
+        errors.append("replay interval samples is not a list")
+        samples = []
+    observations: list[tuple[str, object]] = [("before", evidence.get("before"))]
+    observations.extend((f"sample {index}", sample) for index, sample in enumerate(samples))
+    observations.append(("after", evidence.get("after")))
+    return observations, errors
+
+
+def _nonnegative_int(value: object) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value
+
+
+def go_serving_errors(
+    config: ReplayConfig, evidence: object, *, bucket: str | None = None
+) -> list[str]:
+    """Where the Go server's own account of what it served contradicts the case.
+
+    The schema-2 ``/metrics`` payload states the server's serving configuration
+    (swath v0.6.0 ``internal/replay/server/endpoint.go`` ``Snapshot``). Every
+    retained scrape (before, each interval sample, after) must be that payload
+    and state this case's serving mode, injection, request ceiling, response
+    budget and response cap (and bucket, when the caller knows it); all must
+    name one fixture identity and one process start. A scrape that is missing,
+    malformed or contradictory is an error, and so is any contradiction the
+    list-index meters prove. Empty for Java.
+
+    Restart detection rests on the start time each scrape implies (sample time
+    minus uptime): it cannot see a restart whose new start falls within
+    ``GO_START_TOLERANCE_MS`` of the old one, or a wall-clock step of that size
+    that hides one. Counters reset by a restart are caught separately, as
+    non-monotonic.
+    """
+    if not config.backend.is_go or not isinstance(evidence, Mapping):
+        return []
+    allocation = config.allocation
+    budget = allocation.replay_response_buffer_budget_bytes
+    expected: dict[str, object] = {
+        "latency_injection": "off" if config.backend.latency_deadlines_ms is None else "shape",
+        "max_concurrent_requests": allocation.replay_max_concurrent_requests,
+        "response_buffer_budget": GO_DEFAULT_RESPONSE_BUFFER_BUDGET if budget is None else budget,
+        "max_response_bytes": GO_MAX_RESPONSE_BYTES,
+        "protocols": ["s3"],
+    }
+    if bucket is not None:
+        expected["bucket"] = bucket
+    observations, errors = _go_observations(evidence)
+    identities: set[str] = set()
+    starts: list[int] = []
+    previous_uptime = -1
+    for phase, observation in observations:
+        payload = _go_payload(observation)
+        serving = payload.get("serving") if payload is not None else None
+        if (
+            payload is None
+            or payload.get("schema_version") != 2
+            or not isinstance(serving, Mapping)
+        ):
+            errors.append(f"{phase} scrape is not the Go server's schema-2 metrics payload")
+            continue
+        if payload.get("serving_mode") != "SORTED":
+            errors.append(f"{phase} scrape serves {payload.get('serving_mode')!r}, not SORTED")
+        for field, value in expected.items():
+            if serving.get(field) != value:
+                stated = serving.get(field)
+                errors.append(f"{phase} scrape states {field}={stated!r}, the case asked {value!r}")
+        identity = serving.get("fixture_identity")
+        if not isinstance(identity, str) or not identity:
+            errors.append(f"{phase} scrape states no fixture identity")
+        else:
+            identities.add(identity)
+        uptime = _nonnegative_int(payload.get("uptime_ms"))
+        sampled = _nonnegative_int(payload.get("sampled_at_epoch_ms"))
+        if uptime is None or sampled is None or sampled == 0 or uptime > sampled:
+            errors.append(f"{phase} scrape has no valid uptime_ms and sampled_at_epoch_ms")
+            continue
+        if uptime < previous_uptime:
+            errors.append(f"{phase} scrape's uptime runs backwards")
+        previous_uptime = uptime
+        starts.append(sampled - uptime)
+    if len(identities) > 1:
+        errors.append("the fixture identity changed between scrapes")
+    if starts and max(starts) - min(starts) > GO_START_TOLERANCE_MS:
+        errors.append(
+            "the scrapes imply different server start times: the server restarted "
+            f"(spread {max(starts) - min(starts)} ms > {GO_START_TOLERANCE_MS} ms)"
+        )
+    errors.extend(_go_meter_errors(observations))
+    summary = list_index_summary(config, evidence)
+    reasons = summary.get("reasons") if summary is not None else None
+    if isinstance(reasons, list):
+        errors.extend(f"list index: {reason}" for reason in reasons)
+    return errors
+
+
+def _go_cumulative_meters() -> list[tuple[str, str, dict[str, str], tuple[str, ...], bool]]:
+    """``(name, kind, tags, fields, may_be_absent)`` of every cumulative meter read.
+
+    All are published from server startup (swath v0.6.0 ``server/server.go``,
+    ``server/storemeters.go``) except the per-shape overrun counter, which
+    appears at its first event (``metrics/defs.go``) and is zero until then.
+    """
+    meters: list[tuple[str, str, dict[str, str], tuple[str, ...], bool]] = [
+        (REQUEST_COUNTER, "counter", {}, ("count",), False),
+        (ERROR_COUNTER, "counter", {}, ("count",), False),
+        (LIST_INDEX_SKIPS_COUNTER, "counter", {}, ("count",), False),
+    ]
+    for reason in LIST_INDEX_DECLINE_REASONS:
+        meters.append(
+            (LIST_INDEX_DECLINES_COUNTER, "counter", {"reason": reason}, ("count",), False)
+        )
+    for shape in INJECT_SHAPES:
+        tags = {"shape": shape}
+        meters.append((REQUEST_LATENCY_TIMER, "timer", tags, ("count", "sum_ms"), False))
+        meters.append((INJECT_OVERRUN_COUNTER, "counter", tags, ("count",), True))
+    return meters
+
+
+def _go_meter_errors(observations: list[tuple[str, object]]) -> list[str]:
+    """Every retained scrape carries each required cumulative meter exactly once,
+    well formed, and no value falls from one scrape to the next.
+
+    This is the one meter rule for Go evidence; acceptance and the timing grade
+    both receive its errors through ``go_serving_errors``.
+    """
+    errors: list[str] = []
+    previous: dict[tuple[str, str, str], tuple[str, float]] = {}
+    for phase, observation in observations:
+        for name, kind, tags, fields, may_be_absent in _go_cumulative_meters():
+            matches = _meter_matches(observation, name, kind, tags)
+            if matches is None:
+                break  # the payload itself is refused by the serving checks
+            label = name + (
+                "{" + ",".join(f"{k}={v}" for k, v in tags.items()) + "}" if tags else ""
+            )
+            if len(matches) > 1:
+                errors.append(f"{phase} scrape has {len(matches)} {label} meters")
+                continue
+            if not matches and not may_be_absent:
+                errors.append(f"{phase} scrape has no {label}")
+                continue
+            for field in fields:
+                value = 0.0 if not matches else _finite_nonnegative(matches[0].get(field))
+                # Go emits every count as an integer; only a timer's sum is fractional.
+                if value is None or (field == "count" and not value.is_integer()):
+                    errors.append(f"{phase} scrape's {label} {field} is malformed")
+                    continue
+                key = (name, ",".join(f"{k}={v}" for k, v in sorted(tags.items())), field)
+                if key in previous and value < previous[key][1]:
+                    errors.append(f"{label} {field} falls from {previous[key][0]} to {phase}")
+                previous[key] = (phase, value)
+    return errors
+
+
+def _counter_errors(evidence: Mapping[str, object]) -> list[str]:
+    """The request and error counters every replay server publishes from startup."""
+    errors: list[str] = []
+    before_requests = counter_value(evidence.get("before"), REQUEST_COUNTER)
+    after_requests = counter_value(evidence.get("after"), REQUEST_COUNTER)
+    if before_requests is None or after_requests is None:
+        errors.append("replay request counter is missing or ambiguous")
+    elif after_requests <= before_requests:
+        errors.append("replay request counter did not increase during the subject interval")
+    before_errors = counter_value(evidence.get("before"), ERROR_COUNTER)
+    after_errors = counter_value(evidence.get("after"), ERROR_COUNTER)
+    if before_errors is None or after_errors is None:
+        errors.append("replay error counter is missing or ambiguous")
+    elif after_errors != before_errors:
+        errors.append("replay error counter changed during the subject interval")
+    return errors
+
+
+def replay_timing_assessment(
+    config: ReplayConfig, evidence: object, *, bucket: str | None = None
+) -> dict[str, object]:
     """Classify replay pressure without changing the attempt's functional verdict.
 
     This is a derived reporting gate over the raw meters retained in
@@ -296,12 +675,18 @@ def replay_timing_assessment(config: ReplayConfig, evidence: object) -> dict[str
         reasons.append("replay evidence errors is not a list")
     elif recorded_errors:
         reasons.append("replay evidence records collection errors")
+    # A Go server that says it served something other than the case, or whose
+    # index meters contradict the request, cannot be graded at all.
+    reasons.extend(go_serving_errors(config, evidence, bucket=bucket))
+    # Missing, duplicated or contradictory required meters refuse the evidence
+    # and therefore the grade too.
+    reasons.extend(_counter_errors(evidence))
 
     before, after = evidence.get("before"), evidence.get("after")
     shapes: dict[str, object] = {}
     assert config.backend.latency_scale is not None
     for shape, base_deadline_ms in deadlines:
-        requested_ms = base_deadline_ms * config.backend.latency_scale
+        requested_ms = served_deadline_ns(base_deadline_ms, config.backend.latency_scale) / 1e6
         tags = {"shape": shape}
         requests = _meter_delta(
             before,
@@ -326,9 +711,11 @@ def replay_timing_assessment(config: ReplayConfig, evidence: object) -> dict[str
             kind="counter",
             tags=tags,
             field="count",
-            # Micrometer does not publish a tagged counter until its first
-            # event. Absence on either boundary therefore means zero overruns,
-            # not missing evidence; the request timer is the activity proof.
+            # The one meter a server legitimately omits: Micrometer (Java) and
+            # Go v0.6.0 (metrics/defs.go, "on first use") publish a tagged
+            # overrun counter only at its first event. Absence means zero; a
+            # duplicate is still refused. Every other meter read here is
+            # published from startup, so its absence is missing evidence.
             absent_is_zero=True,
         )
         if requests is None or total_ms is None or overruns is None:
@@ -401,7 +788,135 @@ def replay_timing_assessment(config: ReplayConfig, evidence: object) -> dict[str
     return assessment
 
 
-def evidence_errors(config: ReplayConfig, evidence: object, *, purpose: str) -> tuple[str, ...]:
+def _gauge(observation: object, name: str, tags: Mapping[str, str]) -> int | float | None:
+    meter = _meter(observation, name, "gauge", tags)
+    value = _finite_nonnegative(meter.get("value") if meter is not None else None)
+    if value is None:
+        return None
+    return int(value) if value.is_integer() else value
+
+
+def _index_startup(observation: object) -> dict[str, object] | None:
+    """The startup-fixed index meters of one scrape, or ``None`` if any is missing."""
+    build: dict[str, object] = {}
+    for field, name, tags in LIST_INDEX_BUILD_GAUGES:
+        value = _gauge(observation, name, tags)
+        if value is None:
+            return None
+        build[field] = value
+    latency = _meter(observation, LIST_INDEX_BUILD_LATENCY_TIMER, "timer", {})
+    recorded = _finite_nonnegative(latency.get("count") if latency is not None else None)
+    total_ms = _finite_nonnegative(latency.get("sum_ms") if latency is not None else None)
+    if recorded is None or total_ms is None or not recorded.is_integer():
+        return None
+    build["builds_recorded"] = int(recorded)
+    build["sum_ms"] = total_ms
+    return build
+
+
+def list_index_summary(config: ReplayConfig, evidence: object) -> dict[str, object] | None:
+    """The Go server's listing index as the retained raw meters show it.
+
+    Derived, like the timing assessment, from the observations the worker
+    already keeps; never persisted as a verdict. The build gauges and build
+    timer are fixed at server startup (swath v0.6.0
+    ``server/storemeters.go`` ``initListIndexMeters``), so every scrape must
+    carry them, and carry the same values; skips and declines are published
+    from startup and read as deltas over the subject run. ``None`` for the Java
+    server, which has no listing index.
+
+    The build timer records a failed build as well as a completed one, so the
+    meters can show that a build ran but not that it succeeded: that is the
+    server's ``list_index`` stderr line, which reaches the job's Cloud Logging
+    and not the worker. ``reasons`` lists only contradictions the meters prove.
+    """
+    if not config.backend.is_go:
+        return None
+    observations: list[tuple[str, object]] = [("before", None), ("after", None)]
+    if isinstance(evidence, Mapping):
+        observations, _ = _go_observations(evidence)
+    before, after = observations[0][1], observations[-1][1]
+    reasons: list[str] = []
+    startups = [(phase, _index_startup(observation)) for phase, observation in observations]
+    missing = [phase for phase, startup in startups if startup is None]
+    if missing:
+        reasons.append(f"list-index build meters are missing in {', '.join(missing)}")
+    distinct = {
+        tuple(sorted(startup.items())) for _phase, startup in startups if startup is not None
+    }
+    if len(distinct) > 1:
+        reasons.append("list-index build meters change between scrapes")
+    build = dict(startups[0][1] or {})
+    total_ms = build.pop("sum_ms", None)
+    recorded = build.get("builds_recorded")
+    build["seconds"] = (
+        round(float(total_ms) / 1000, 6) if recorded == 1 and isinstance(total_ms, float) else None
+    )
+    skips = _meter_delta(
+        before, after, name=LIST_INDEX_SKIPS_COUNTER, kind="counter", tags={}, field="count"
+    )
+    declines = {
+        reason: _meter_delta(
+            before,
+            after,
+            name=LIST_INDEX_DECLINES_COUNTER,
+            kind="counter",
+            tags={"reason": reason},
+            field="count",
+        )
+        for reason in LIST_INDEX_DECLINE_REASONS
+    }
+    interval: dict[str, object] = {"skips": skips, "declines": declines}
+    if skips is None or any(value is None for value in declines.values()):
+        reasons.append("list-index skip or decline counters are missing or non-monotonic")
+    requested_max = config.allocation.replay_list_index_max_bytes
+    seekparquet = config.backend.fixture_layout == FIXTURE_LAYOUT_SEEKPARQUET
+    expects_build = config.list_index_requested and seekparquet
+    if not missing:
+        if expects_build and recorded != 1:
+            reasons.append("list index was requested over a SeekParquet dataset but no build ran")
+        elif not expects_build:
+            # Off, or a Java-era fixture: the server builds nothing, so every
+            # build gauge is zero and no rollup can skip through an index.
+            if recorded != 0:
+                reasons.append("the server recorded a list-index build that was not requested")
+            if any(build[field] != 0 for field, _name, _tags in LIST_INDEX_BUILD_GAUGES):
+                reasons.append("list-index build gauges are not zero without a build")
+            counted = [
+                _finite_nonnegative(meter.get("count"))
+                for _phase, observation in observations
+                for name, tags in [(LIST_INDEX_SKIPS_COUNTER, {})]
+                + [(LIST_INDEX_DECLINES_COUNTER, {"reason": r}) for r in LIST_INDEX_DECLINE_REASONS]
+                for meter in (_meter_matches(observation, name, "counter", tags) or [])
+            ]
+            if any(value != 0 for value in counted):
+                reasons.append("the server reports index skips or declines without an index")
+        else:
+            budget = GO_DEFAULT_LIST_INDEX_MAX_BYTES if requested_max is None else requested_max
+            if build["max_bytes"] != budget:
+                reasons.append(
+                    f"list-index max_bytes is {build['max_bytes']}, the case's budget is {budget}"
+                )
+    return {
+        "requested": {
+            "enabled": config.list_index_requested,
+            "max_bytes": requested_max,
+            "seekparquet": seekparquet,
+        },
+        "build": build,
+        "interval": interval,
+        "reasons": reasons,
+        "provenance": (
+            "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; "
+            "whether a build that ran succeeded is on the server's list_index line "
+            "in the job's Cloud Logging"
+        ),
+    }
+
+
+def evidence_errors(
+    config: ReplayConfig, evidence: object, *, purpose: str, bucket: str | None = None
+) -> tuple[str, ...]:
     """Return every reason raw replay evidence cannot support this attempt.
 
     This is the one acceptance rule shared by the worker and readers. Raw
@@ -419,20 +934,8 @@ def evidence_errors(config: ReplayConfig, evidence: object, *, purpose: str) -> 
         errors.append("replay evidence errors is not a list")
     elif recorded_errors:
         errors.append("replay evidence records collection errors")
-
-    before_requests = counter_value(evidence.get("before"), REQUEST_COUNTER)
-    after_requests = counter_value(evidence.get("after"), REQUEST_COUNTER)
-    if before_requests is None or after_requests is None:
-        errors.append("replay request counter is missing or ambiguous")
-    elif after_requests <= before_requests:
-        errors.append("replay request counter did not increase during the subject interval")
-
-    before_errors = counter_value(evidence.get("before"), ERROR_COUNTER)
-    after_errors = counter_value(evidence.get("after"), ERROR_COUNTER)
-    if before_errors is None or after_errors is None:
-        errors.append("replay error counter is missing or ambiguous")
-    elif after_errors != before_errors:
-        errors.append("replay error counter changed during the subject interval")
+    errors.extend(go_serving_errors(config, evidence, bucket=bucket))
+    errors.extend(_counter_errors(evidence))
 
     if purpose == "measurement" and config.capacity_status == "calibrated":
         samples = evidence.get("samples")
@@ -465,10 +968,56 @@ def replay_refusals(
     evidence: object,
     *,
     purpose: str,
+    bucket: str | None = None,
 ) -> tuple[str, ...]:
     """Parse recorded replay intent and return its evidence refusals."""
     config = document if isinstance(document, ReplayConfig) else parse_document(document)
-    return evidence_errors(config, evidence, purpose=purpose)
+    return evidence_errors(config, evidence, purpose=purpose, bucket=bucket)
+
+
+def fixture_layout(uri: str) -> str:
+    """``seekparquet`` for a dataset named by its ``manifest.json``, else ``parts``."""
+    if uri.endswith("/" + SEEKPARQUET_MANIFEST_NAME):
+        return FIXTURE_LAYOUT_SEEKPARQUET
+    return FIXTURE_LAYOUT_PARTS
+
+
+def fixture_root(uri: str) -> str:
+    """The directory a staged fixture's objects and companions live in, with a trailing slash.
+
+    For Java-era parts it is the parts' parent; for a SeekParquet dataset it is
+    the dataset root that holds ``manifest.json`` and ``data/``.
+    """
+    if fixture_layout(uri) == FIXTURE_LAYOUT_SEEKPARQUET:
+        return uri.removesuffix(SEEKPARQUET_MANIFEST_NAME)
+    parent, separator, _leaf = uri.rpartition("/")
+    if not separator:
+        raise ReplayError("replay fixture_uri has no parent directory")
+    return parent + "/"
+
+
+def _valid_fixture_uri(uri: object) -> bool:
+    if (
+        not isinstance(uri, str)
+        or not uri.startswith("gs://")
+        or any(character.isspace() for character in uri)
+    ):
+        return False
+    pattern_meta = {character for character in uri if character in _GCS_PATTERN_META}
+    if fixture_layout(uri) == FIXTURE_LAYOUT_SEEKPARQUET:
+        # One dataset root below a bucket: no wildcard, no empty or dot segment.
+        root = uri.removeprefix("gs://").removesuffix("/" + SEEKPARQUET_MANIFEST_NAME)
+        segments = root.split("/")
+        return (
+            not pattern_meta
+            and len(segments) >= 2
+            and all(segment not in ("", ".", "..") for segment in segments)
+        )
+    if not uri.endswith(".parquet"):
+        return False
+    return not pattern_meta or (
+        pattern_meta == {"*"} and uri.count("*") == 1 and uri.endswith("/part-*.parquet")
+    )
 
 
 def parse_backend(value: object) -> ReplayBackend:
@@ -489,30 +1038,23 @@ def parse_backend(value: object) -> ReplayBackend:
     fixture_uri = value.get("fixture_uri")
     if not isinstance(fixture_sha256, str) or _HEX64_RE.fullmatch(fixture_sha256) is None:
         raise ReplayError("replay fixture_sha256 is not a sha256 digest")
-    if fixture_uri is not None:
-        valid_uri = (
-            isinstance(fixture_uri, str)
-            and fixture_uri.startswith("gs://")
-            and fixture_uri.endswith(".parquet")
-            and not any(character.isspace() for character in fixture_uri)
+    if fixture_uri is not None and not _valid_fixture_uri(fixture_uri):
+        raise ReplayError(
+            "replay fixture_uri must name one exact gs://*.parquet object, one bounded "
+            "gs://.../part-*.parquet set, or one SeekParquet dataset's gs://.../manifest.json"
         )
-        if valid_uri:
-            pattern_meta = {
-                character for character in fixture_uri if character in _GCS_PATTERN_META
-            }
-            valid_uri = not pattern_meta or (
-                pattern_meta == {"*"}
-                and fixture_uri.count("*") == 1
-                and fixture_uri.endswith("/part-*.parquet")
-            )
-        if not valid_uri:
-            raise ReplayError(
-                "replay fixture_uri must name one exact gs://*.parquet object or one "
-                "bounded gs://.../part-*.parquet set"
-            )
     mode = value.get("serving_mode")
     if mode not in SERVING_MODES:
         raise ReplayError(f"replay serving_mode must be one of {', '.join(SERVING_MODES)}")
+    implementation = value.get("server_implementation")
+    if "server_implementation" in value and implementation not in SERVER_IMPLEMENTATIONS:
+        raise ReplayError("replay server_implementation must be 'go'; omit it for the Java server")
+    if implementation == GO_SERVER:
+        if mode != "sorted":
+            raise ReplayError("Go replay serves only sorted fixtures")
+        if fixture_uri is None:
+            # The released Go image is the binary alone: no fixture is bundled.
+            raise ReplayError("Go replay requires a staged fixture_uri")
     latency = value.get("latency_model")
     if latency == "none":
         return ReplayBackend(
@@ -524,6 +1066,7 @@ def parse_backend(value: object) -> ReplayBackend:
             latency_scale=None,
             latency_jitter=None,
             warmup=warmup,
+            server_implementation=implementation,
         )
     if not isinstance(latency, Mapping) or set(latency) != set(LATENCY_MODEL_FIELDS):
         raise ReplayError("replay latency_model has invalid fields")
@@ -533,14 +1076,16 @@ def parse_backend(value: object) -> ReplayBackend:
     deadlines = tuple(
         (shape, _positive(profile[shape], f"latency deadline {shape}")) for shape in INJECT_SHAPES
     )
-    scale = latency.get("scale")
-    if (
-        isinstance(scale, bool)
-        or not isinstance(scale, int | float)
-        or not math.isfinite(scale)
-        or scale <= 0
-    ):
+    scale = _as_float(latency.get("scale"))
+    if scale is None or scale <= 0:
         raise ReplayError("replay latency_model.scale must be finite and positive")
+    for shape, deadline in deadlines:
+        # The server divides by the scale; a hold under a millisecond is no
+        # treatment, and one that truncates to zero injects nothing at all.
+        if served_deadline_ns(deadline, float(scale)) < 1_000_000:
+            raise ReplayError(
+                f"replay {shape} deadline {deadline} ms at scale {scale} is served as under 1 ms"
+            )
     if latency.get("jitter") != "none":
         raise ReplayError("replay latency_model.jitter must be 'none'")
     return ReplayBackend(
@@ -552,6 +1097,7 @@ def parse_backend(value: object) -> ReplayBackend:
         latency_scale=float(scale),
         latency_jitter="none",
         warmup=warmup,
+        server_implementation=implementation,
     )
 
 
@@ -582,7 +1128,7 @@ def parse_warmup(value: object) -> tuple[tuple[str, int], ...] | None:
 
 def parse_allocation(value: object) -> ReplayAllocation:
     if not isinstance(value, Mapping) or not (
-        set(REPLAY_FIELDS) <= set(value) <= {*REPLAY_FIELDS, *REPLAY_OPTIONAL_INTEGER_FIELDS}
+        set(REPLAY_FIELDS) <= set(value) <= {*REPLAY_FIELDS, *REPLAY_OPTIONAL_ALLOCATION_FIELDS}
     ):
         raise ReplayError("replay allocation has invalid fields")
     integers = {field: _positive(value[field], field) for field in REPLAY_INTEGER_FIELDS}
@@ -591,11 +1137,17 @@ def parse_allocation(value: object) -> ReplayAllocation:
         for field in REPLAY_OPTIONAL_INTEGER_FIELDS
         if field in value
     }
-    if not isinstance(value["replay_prefetch"], bool):
-        raise ReplayError("replay_prefetch must be a boolean")
+    for field in ("replay_prefetch", *REPLAY_OPTIONAL_BOOLEAN_FIELDS):
+        if field in value and not isinstance(value[field], bool):
+            raise ReplayError(f"{field} must be a boolean")
     if integers["replay_heap_percent"] > 100:
         raise ReplayError("replay_heap_percent must be between 1 and 100")
-    return ReplayAllocation(**integers, **optional, replay_prefetch=value["replay_prefetch"])
+    return ReplayAllocation(
+        **integers,
+        **optional,
+        replay_prefetch=value["replay_prefetch"],
+        replay_list_index=value.get("replay_list_index"),
+    )
 
 
 def parse_document(raw: str | Mapping[str, object]) -> ReplayConfig:

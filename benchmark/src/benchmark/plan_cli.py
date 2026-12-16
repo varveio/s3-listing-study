@@ -80,6 +80,9 @@ def _replay_projection(
     backend, allocation = config.backend, config.allocation
     image = backend.server_image_uri.rsplit("@sha256:", 1)
     image_summary = f"{image[0].rsplit('/', 1)[-1]}@sha256:{image[1][:12]}…"
+    if backend.is_go:
+        # Both servers ship as `swath-replay`; the name alone does not say which.
+        image_summary += "[go]"
     if backend.latency_deadlines_ms is None:
         latency = "none"
     else:

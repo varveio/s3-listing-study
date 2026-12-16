@@ -777,7 +777,10 @@ def rate_subject_succeeded(subject: Subject) -> bool:
             and (
                 subject.replay is None
                 or not replay_contract.replay_refusals(
-                    subject.replay, result.get("replay_evidence"), purpose=subject.purpose
+                    subject.replay,
+                    result.get("replay_evidence"),
+                    purpose=subject.purpose,
+                    bucket=subject.target_bucket,
                 )
             )
         )

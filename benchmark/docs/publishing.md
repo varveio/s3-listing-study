@@ -295,6 +295,17 @@ would make HEAD's capsules disagree with a published release's — retiring an
 implementation whose id a later one reuses is the case that introduced this —
 waits for the freeze.
 
+**Where Java-era runs are reproduced.** One tag, `release/2026-09-scale-diagnostics`,
+holds everything the Java era needs: the Java Swath capsule at `tools/swath/`,
+the Java replay launch path, and the release's plans. Two refusals at HEAD
+send an operator there, and they cover different plans. The 24 plans the
+release binds are refused when they are **loaded** (`frozen_at_tag` above), so
+they never reach a launch. Any other replay plan that does not state
+`server_implementation: go` (the old runner canary, say) loads, but is refused
+when a submit, dry run or retry **renders** it (`docs/instrument.md`). Both
+messages name the same tag; `benchmark.drivers.gcp_batch.JAVA_REPLAY_RELEASE_TAG`
+and the spec's `frozen_at_tag` are held equal by a test.
+
 ### What the write guard does and does not do
 
 The protection of record for a frozen release is the committed tree, its
