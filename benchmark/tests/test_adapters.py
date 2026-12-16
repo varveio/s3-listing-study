@@ -1391,7 +1391,7 @@ def _swath_dataset(native: Path, *args: str) -> subprocess.CompletedProcess[byte
     """Normalize the sink's dataset the way the verifier does: by its directory."""
     listing = native if native.name == "listing" else native / "listing"
     return subprocess.run(
-        [str(adapter_path("swath")), "list-dataset", *args, "--dataset", str(listing)],
+        [str(adapter_path("swath")), "list-dataset", "", *args, "--dataset", str(listing)],
         capture_output=True,
         check=False,
     )
@@ -1446,7 +1446,10 @@ def _manifest(native: Path, change: object) -> None:
 
 
 def _report(native: Path, change: object) -> None:
+    """Change the run report, and the dataset's ``run.json`` copy of it, alike."""
     _rewrite_json(native / "swath-report.json", change)
+    if (native / "listing" / "run.json").exists():
+        _rewrite_json(native / "listing" / "run.json", change)
 
 
 def _coverage(name: str, value: object) -> object:
@@ -1460,6 +1463,8 @@ def _part(name: str, value: object) -> object:
 def _part_rows_one(native: Path) -> None:
     """Manifest and report agree on 1 row; the part's footer holds the real count."""
     _manifest(native, _part("rows", 1))
+    for name in ("rows_fetched", "rows_emitted", "rows_durable"):
+        _report(native, _set(f"output.{name}", 1))
     _report(native, lambda r: r["output"].__setitem__("rows_committed", 1))
 
 
@@ -1811,6 +1816,8 @@ SWATH_TEXT_PAYLOADS: dict[str, Any] = {
     "report-version-true": _text_report(_set("report_version", True)),
     "report-exit-code-false": _text_report(_set("outcome.exit_code", False)),
     "report-resumable": _text_report(_set("outcome.resumable", True)),
+    "size-changed-same-length": _content(lambda p: p.replace(b"\t6\t", b"\t7\t", 1)),
+    "year-0001": _content(lambda p: p.replace(b"2026-12-16T", b"0001-01-01T")),
     "report-closed-early": lambda native, mode: shutil.copy(
         SWATH_OBSERVED / "closed-early/native/swath-report.json", native / "swath-report.json"
     ),
@@ -1831,7 +1838,61 @@ SWATH_TEXT_CASES = [
     for name in sorted(SWATH_TEXT_PAYLOADS)
     + (sorted({**SWATH_ZST_PAYLOADS, **SWATH_ZST_VALID}) if mode == "list-tsv-zst" else [])
 ]
-SWATH_ACCEPTED = {"valid", *SWATH_ZST_VALID}
+SWATH_ACCEPTED = {"valid", "year-0001", *SWATH_ZST_VALID}
+
+SWATH_TEXT_REASONS: dict[str, str | dict[str, str]] = {
+    "escaped-tab-in-key": "key contains",
+    "malformed-hex": "unknown escape",
+    "uppercase-hex": "unknown escape",
+    "dangling-backslash": "dangling backslash",
+    "null-key": "null key",
+    "bad-timestamp": "not a Swath UTC time",
+    "non-ascii-storage-class": "storage_class is not ASCII",
+    "extra-field": "fields where the header names",
+    "blank-line": "blank line",
+    "key-over-1024-bytes": "exceeds the S3 schema",
+    "unterminated-last-record": "no terminating LF",
+    "cut-mid-record": "no terminating LF",
+    "no-header": "header",
+    "truncated-10-bytes": {"list-tsv": "no terminating LF", "list-tsv-zst": "inside a frame"},
+    "one-byte-appended": {"list-tsv": "blank line", "list-tsv-zst": "not a Zstandard frame"},
+    "hour-99": "not a valid instant",
+    "february-30": "not a valid instant",
+    "five-fraction-digits": "not a Swath UTC time",
+    "bad-escape-in-unprojected-column": "unknown escape",
+    "last-row-dropped-text-counters-adjusted": "output.rows_emitted is 318",
+    "size-changed-same-length": "output.object_bytes",
+    "report-stopped": "status 'stopped'",
+    "report-incomplete": "complete False",
+    "report-exit-3": "exit_code 3",
+    "report-exit-code-false": "exit_code False",
+    "report-unreadable": "unreadable 1",
+    "report-unreadable-false": "unreadable False",
+    "report-resumable": "not a complete written listing",
+    "report-resumed": "resumed run",
+    "report-filtered-rows": "rows reconcile",
+    "report-retained-rows": "rows reconcile",
+    "report-versions-schema": "invocation.schema_id",
+    "report-not-s3": "is not the listed address",
+    "report-other-source": "is not the listed address",
+    "report-other-positional": "is not the listed address",
+    "report-other-release": "not written by swath",
+    "report-version-2": "report_version",
+    "report-version-true": "report_version",
+    "report-include-filter": "argv carries include",
+    "report-all-versions": "argv carries all-versions",
+    "report-rows-off": "output.text.rows is 317",
+    "report-bytes-off": "output.text.bytes is 1",
+    "report-format-jsonl": "output.text is 'jsonl'",
+    "report-closed-early": "status 'stopped'",
+    "zst-without-final-checksum-byte": "ends inside a frame",
+    "zst-checksum-flipped": "does not decode",
+    "zst-frame-without-checksum": "no content checksum",
+    "zst-second-frame-cut": "ends inside a frame",
+}
+"""Why each text payload is refused; per mode where the plain and compressed
+products fail differently (a cut record or a cut frame, a stray byte or a
+stray frame)."""
 
 
 def _swath_count(mode: str, native: Path, prefix: str) -> tuple[str, object]:
@@ -1860,10 +1921,15 @@ def _swath_normalize(mode: str, native: Path, prefix: str) -> tuple[str, object]
     return "refuse", done.stderr.decode(errors="replace")
 
 
-def _swath_agree(mode: str, native: Path, prefix: str = "", rows: int | None = None) -> str:
+def _swath_agree(
+    mode: str, native: Path, prefix: str = "", rows: int | None = None, reason: str = ""
+) -> str:
     counted = _swath_count(mode, native, prefix)
     normalized = _swath_normalize(mode, native, prefix)
     assert counted[0] == normalized[0], (counted, normalized)
+    if counted[0] == "refuse" and reason:
+        assert reason in str(counted[1]), (reason, counted[1])
+        assert reason in str(normalized[1]), (reason, normalized[1])
     if counted[0] == "accept":
         assert counted[1] == normalized[1] == (len(SWATH_KEYS) if rows is None else rows)
     return counted[0]
@@ -1876,7 +1942,11 @@ def test_swath_count_and_normalize_agree_on_every_text_payload(
     native = _swath_sink(tmp_path, mode)
     damage = {**SWATH_TEXT_PAYLOADS, **SWATH_ZST_PAYLOADS, **SWATH_ZST_VALID}[name]
     damage(native, mode)
-    assert _swath_agree(mode, native) == ("accept" if name in SWATH_ACCEPTED else "refuse")
+    expected = SWATH_TEXT_REASONS.get(name, "")
+    reason = expected[mode] if isinstance(expected, dict) else expected
+    outcome = _swath_agree(mode, native, reason=reason)
+    assert outcome == ("accept" if name in SWATH_ACCEPTED else "refuse")
+    assert name in SWATH_ACCEPTED or reason, f"{name} names no expected refusal reason"
 
 
 @pytest.mark.parametrize("mode", [*sorted(SWATH_TEXT_PRODUCTS), "list-dataset"])
@@ -1921,8 +1991,10 @@ def _two_parts(native: Path, *, overlapping: bool) -> None:
 
     _manifest(native, second)
     size = (listing / "data/part-00000.parquet").stat().st_size
-    _report(native, lambda r: r["output"].__setitem__("rows_committed", 2 * len(SWATH_KEYS)))
-    _report(native, lambda r: r["output"].__setitem__("output_bytes", 2 * size))
+    for name in ("rows_fetched", "rows_emitted", "rows_committed", "rows_durable"):
+        _report(native, _set(f"output.{name}", 2 * len(SWATH_KEYS)))
+    _report(native, _set("output.parts_written", 2))
+    _report(native, _set("output.output_bytes", 2 * size))
 
 
 def _bad_ids(native: Path) -> None:
@@ -1998,7 +2070,9 @@ SWATH_DATASET_PAYLOADS: dict[str, Any] = {
     "footer-without-stamps": lambda n: _foreign_part(n, stamps=False),
     "footer-key-not-required": lambda n: _foreign_part(n, stamps=True),
     "report-other-source": lambda n: _report(n, _set("invocation.source", "s3://other")),
-    "report-other-attempt": lambda n: _report(n, _set("attempt.id", "0" * 32)),
+    "report-other-attempt": lambda n: _rewrite_json(
+        n / "swath-report.json", _set("attempt.id", "0" * 32)
+    ),
     "report-resumed": lambda n: _report(n, _set("invocation.resume", True)),
     "report-filtered-rows": lambda n: _report(n, _set("output.rows_filtered", 1)),
     "report-versions-schema": lambda n: _report(
@@ -2032,6 +2106,41 @@ SWATH_DATASET_PAYLOADS: dict[str, Any] = {
 }
 
 
+SWATH_DATASET_REASONS = {
+    **{name: message.decode() for name, (_damage, message) in SWATH_DATASET_REFUSALS.items()},
+    "key-not-unique": "key declaration",
+    "draft-revision-true": "draft revision 1",
+    "missing-min-key": "members are",
+    "wrong-max-key": "manifest bounds",
+    "scope-contradicts-source": "contradicts its scope",
+    "written-by-other-release": "not written by swath",
+    "overlapping-parts": "does not start after",
+    "rows-outside-part-bounds": "does not sort after",
+    "footer-without-stamps": "footer stamps",
+    "footer-key-not-required": "not physically required",
+    "report-other-source": "is not the listed address",
+    "report-other-attempt": "differs from the run report in attempt",
+    "report-resumed": "resumed run",
+    "report-filtered-rows": "rows reconcile",
+    "report-versions-schema": "invocation.schema_id",
+    "report-output-bytes-off": "output.output_bytes is 1",
+    "report-object-bytes-off": "output.committed_object_bytes is 1",
+    "report-exit-3": "exit_code 3",
+    "run-json-missing": "run.json is missing",
+    "run-json-stopped": "differs from the run report in outcome",
+    "report-and-run-json-bad-ids": "128-bit hex",
+    "glob-part-path": "not the fresh writer's",
+    "coverage-unreadable-false": "coverage.unreadable is not int",
+    "published-before-attempt": "do not fall inside",
+    "published-not-a-time": "published_at is not a Swath UTC time",
+    "extra-key-member": "key declaration",
+    "extra-manifest-member": "manifest members",
+    "extra-part-member": "members are",
+    "report-rows-fetched-off": "rows reconcile",
+    "report-parts-written-off": "output.parts_written is 2",
+}
+
+
 @pytest.mark.parametrize("name", sorted(SWATH_DATASET_PAYLOADS))
 def test_swath_count_and_normalize_agree_on_every_dataset_payload(
     tmp_path: Path, name: str
@@ -2039,7 +2148,10 @@ def test_swath_count_and_normalize_agree_on_every_dataset_payload(
     native = _swath_sink(tmp_path, "list-dataset")
     SWATH_DATASET_PAYLOADS[name](native)
     accepted = {"valid", "extra-manifest-at-sink-root"}
-    assert _swath_agree("list-dataset", native) == ("accept" if name in accepted else "refuse")
+    reason = SWATH_DATASET_REASONS.get(name, "")
+    outcome = _swath_agree("list-dataset", native, reason=reason)
+    assert outcome == ("accept" if name in accepted else "refuse")
+    assert name in accepted or reason, f"{name} names no expected refusal reason"
 
 
 # ── swath: real v0.6.0 products at the edges ────────────────────────────────
@@ -2170,7 +2282,7 @@ def _check_schema(nodes: list[tuple[Any, ...]]) -> str:
     module = load_adapter(REPO, "swath")
     part = SimpleNamespace(path=Path("p"), relative="data/part-00000.parquet", rows=1)
     try:
-        module.Part.check_footer(part, _Schema(nodes))
+        module.Part.check_footer(part, _Schema(nodes), Path("p"))
     except module.SwathOutputError as exc:
         return str(exc)
     return "accept"
@@ -2196,3 +2308,101 @@ def test_swath_schema_binding_accepts_unknown_columns_and_refuses_collisions() -
     # The key must be physically required.
     optional_key = [_leaf("key"), *fields[1:]]
     assert "not physically required" in _check_schema(tree(*optional_key, top=9))
+
+
+# ── swath: DuckDB reads exactly the bytes hashed ─────────────────────────────
+
+
+@pytest.mark.parametrize("parent", ["size=42", "storage_class=GLACIER", "etag=xyz", "key=cde"])
+def test_swath_a_dataset_under_a_column_named_directory_reads_its_own_values(
+    tmp_path: Path, parent: str
+) -> None:
+    """A directory named like ``column=value`` must not become a column."""
+    native = _swath_sink(tmp_path / parent, "list-dataset")
+    done = _swath_dataset(native)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout == (SWATH_OBSERVED / "normalized.txt").read_bytes()
+    assert _swath_agree("list-dataset", native) == "accept"
+
+
+def test_swath_a_dataset_under_a_glob_shaped_directory_reads_its_own_part(
+    tmp_path: Path,
+) -> None:
+    """``evidence[1]`` is a glob that matches ``evidence1``: the part read must be
+    the part hashed, not its sibling's."""
+    native = _swath_sink(tmp_path / "evidence[1]", "list-dataset")
+    sibling = tmp_path / "evidence1" / "native"
+    shutil.copytree(SWATH_PREFIXES / "keys/list-dataset/native", sibling)
+    done = _swath_dataset(native)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout == (SWATH_OBSERVED / "normalized.txt").read_bytes()
+    assert _swath_agree("list-dataset", native) == "accept"
+
+
+# ── swath: any prefix reaches the capsule as the prefix ──────────────────────
+
+SWATH_OPTIONS = REPO / "tools/swath/receipts/observations-v0.6.0/option-prefixes-2026-12-16"
+SWATH_OPTION_PREFIXES = {
+    "--input": ("opt-input", 1),
+    "--dataset": ("opt-dataset", 1),
+    "--config": ("opt-config", 2),
+    "--help": ("opt-help", 1),
+    "-h": ("opt-h", 1),
+    "--config=x/": ("opt-config-assign", 1),
+}
+
+
+@pytest.mark.parametrize("mode", [*sorted(SWATH_TEXT_PRODUCTS), "list-dataset"])
+@pytest.mark.parametrize("prefix", sorted(SWATH_OPTION_PREFIXES))
+def test_swath_option_shaped_prefixes_through_the_harness_invocation(
+    tmp_path: Path, mode: str, prefix: str
+) -> None:
+    from benchmark import adapters
+
+    directory, rows = SWATH_OPTION_PREFIXES[prefix]
+    native = _swath_copy(SWATH_OPTIONS / directory / mode, tmp_path)
+    adapter_dir = REPO / "tools/swath/adapter"
+    manifest = adapters.mode_manifest(adapter_dir, "swath", mode)
+    product = native / manifest.product_file
+    dataset = product if manifest.product_channel == "dataset" else None
+    out = tmp_path / "normalized.txt"
+    adapters.normalize_to_path(
+        adapter_dir,
+        "swath",
+        mode,
+        prefix,
+        out,
+        input_path=None if dataset else product,
+        dataset=dataset,
+    )
+    assert len(out.read_bytes().splitlines()) == rows
+    assert _swath_agree(mode, native, prefix, rows=rows) == "accept"
+    # The same product offered for a prefix it does not list, option-shaped or not.
+    for other in ("--config=x/", "--input", ""):
+        if other != prefix:
+            assert _swath_agree(mode, native, other, reason="prefix") == "refuse"
+
+
+@pytest.mark.parametrize("mode", [*sorted(SWATH_TEXT_PRODUCTS), "list-dataset"])
+def test_swath_an_option_shaped_prefix_cannot_select_a_whole_bucket_product(
+    tmp_path: Path, mode: str
+) -> None:
+    native = _swath_sink(tmp_path, mode)
+    for prefix in ("--config=x/", "--input", "--dataset", "--help", "-h"):
+        assert _swath_agree(mode, native, prefix, reason="prefix") == "refuse"
+
+
+# ── swath: early years ───────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("text", "micros"),
+    [
+        ("0001-01-01T00:00:00.000000Z", -62135596800000000),
+        ("0987-01-01T11:11:12.456000Z", -31020410927544000),
+    ],
+)
+def test_swath_text_and_dataset_render_an_early_year_alike(text: str, micros: int) -> None:
+    module = load_adapter(REPO, "swath")
+    assert module._mtime(text.encode()) == text[:19] + "Z"
+    assert module._epoch_us(micros) == text[:19] + "Z"

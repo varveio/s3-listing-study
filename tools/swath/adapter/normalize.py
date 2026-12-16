@@ -99,6 +99,7 @@ import os
 import re
 import stat
 import sys
+import tempfile
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import IO, Any
@@ -218,9 +219,6 @@ FORBIDDEN_OPTIONS = frozenset(
     }
 )
 
-CLI_OPTIONS = frozenset({"--input", "--dataset", "--config", "--help", "-h"})
-"""The normalizer CLI's own options (``benchmark.runtime.normalizer_cli``)."""
-
 
 class SwathOutputError(ValueError):
     """Native output this adapter refuses to normalize."""
@@ -258,6 +256,10 @@ def _read_json(path: Path, what: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise SwathOutputError(f"{what} is not a JSON object: {path}")
     return value
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"))
 
 
 def _instant(value: Any, what: str) -> datetime.datetime:
@@ -322,8 +324,27 @@ def _mtime(value: bytes | None) -> str | None:
         text = value.decode("ascii")
     except UnicodeDecodeError:
         raise SwathOutputError(f"last_modified is not ASCII: {value!r}") from None
-    instant = _instant(text, "last_modified")
-    return instant.strftime("%Y-%m-%dT%H:%M:%SZ")
+    _instant(text, "last_modified")
+    # The validated text's own first 19 characters: Swath writes a four-digit
+    # year (``internal/textout/textout.go:349-353``), and a formatter would not
+    # keep the leading zeroes of a year below 1000 on every platform.
+    return text[:19] + "Z"
+
+
+EPOCH = datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC)
+
+
+def _epoch_us(value: Any) -> str | None:
+    """A dataset timestamp (epoch microseconds) in the contract's form, with the
+    same four-digit year the text modes carry."""
+    if value is None:
+        return None
+    _require(_int(value), f"last_modified is not epoch microseconds: {value!r}")
+    try:
+        instant = EPOCH + datetime.timedelta(microseconds=value)
+    except OverflowError:
+        raise SwathOutputError(f"last_modified is out of range: {value!r}") from None
+    return instant.isoformat(timespec="seconds").removesuffix("+00:00") + "Z"
 
 
 def _ascii(value: bytes | None, column: str) -> str | None:
@@ -435,17 +456,33 @@ def _lines(chunks: Iterator[bytes]) -> Iterator[bytes]:
     yield buffered
 
 
+class ObjectBytes:
+    """The sum of the object sizes a traversal saw, as the report sums them:
+    ``None`` once any size is null (``internal/inventory/report.go:390-397``)."""
+
+    def __init__(self) -> None:
+        self.total: int | None = 0
+
+    def add(self, size: str | None) -> None:
+        if size is None:
+            self.total = None
+        elif self.total is not None:
+            self.total += int(size)
+
+
 class TextProduct:
     """One text product, decoded and validated once, row by row.
 
     ``records()`` is the only path from bytes to rows, for counting and for
-    normalizing alike; ``size`` is the product's byte length once read.
+    normalizing alike; ``size`` is the product's byte length and
+    ``object_bytes`` the sum of its object sizes, once read.
     """
 
     def __init__(self, data: Any, mode: str, prefix: str) -> None:
         self._reader = _Counting(data)
         self._mode = mode
         self._prefix = prefix.encode("utf-8")
+        self.object_bytes = ObjectBytes()
 
     @property
     def size(self) -> int:
@@ -479,6 +516,7 @@ class TextProduct:
                 f"line {number}: key {record.key!r} does not sort after {previous!r}",
             )
             previous = record.key
+            self.object_bytes.add(record.size)
             yield record
         _require(
             terminated,
@@ -564,6 +602,7 @@ def check_report(
     prefix: str,
     *,
     product_bytes: int | None = None,
+    object_bytes: int | None = None,
     dataset: Dataset | None = None,
 ) -> dict[str, Any]:
     """Refuse unless Swath's run report says this exact listing completed.
@@ -575,7 +614,14 @@ def check_report(
     after compression (``internal/inventory/report.go:434``) — must equal the
     product's length. On a successful fresh run fetched minus filtered equals
     emitted, and a new commit holds retained plus emitted rows
-    (``run-report.md``, "Output"); both are required.
+    (``run-report.md``, "Output"); both are required. ``output.object_bytes``
+    sums the sizes of exactly the emitted rows on a committed or written run
+    and is absent when a size is unknown (``internal/inventory/report.go:390-397``),
+    so it must equal the sum of the product's own sizes (``object_bytes`` for
+    text; the manifest's committed object bytes, themselves checked against
+    the rows, for a dataset). That binds a report to its product beyond row
+    count and length; a text product from another attempt whose rows, length
+    and object sizes all coincide cannot be told apart from it.
     """
     report = _read_json(path, "run report")
     where = f"run report {path.name}"
@@ -761,6 +807,18 @@ def check_report(
             counters[name] == found,
             f"{where} output.{name} is {counters[name]!r}; the product holds {found}",
         )
+    known = dataset.committed_object_bytes if dataset is not None else object_bytes
+    reported = output.get("object_bytes")
+    if known is None:
+        _require(
+            "object_bytes" not in output,
+            f"{where} output.object_bytes is {reported!r}; the product has an unknown size",
+        )
+    else:
+        _require(
+            _count(reported) and reported == known,
+            f"{where} output.object_bytes is {reported!r}; the product's sizes sum to {known}",
+        )
     return report
 
 
@@ -814,7 +872,7 @@ class Part:
         self.sha256: str = digest
 
     def check_file(self) -> None:
-        """Size and SHA-256 of the whole file, read in bounded chunks."""
+        """The file is a regular file of the manifest's size."""
         try:
             info = os.lstat(self.path)
         except FileNotFoundError:
@@ -826,18 +884,42 @@ class Part:
             info.st_size == self.bytes,
             f"part {self.relative} is {info.st_size} bytes; the manifest records {self.bytes}",
         )
+
+    def stage(self, staged: Path) -> None:
+        """Copy the part to ``staged`` while hashing the bytes copied.
+
+        DuckDB interprets the path it is given: glob syntax anywhere in it
+        selects other files, and ``key=value`` directories add or override
+        columns. So the bytes read are never read from the dataset's own path:
+        they are the bytes just hashed, at a literal staged path.
+        """
         hasher = hashlib.sha256()
-        with open(self.path, "rb") as handle:
+        size = 0
+        try:
+            source = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW)
+        except OSError as exc:
+            raise SwathOutputError(f"part {self.relative} cannot be opened: {exc}") from None
+        with open(source, "rb") as handle, open(staged, "wb") as copy:
+            _require(
+                stat.S_ISREG(os.fstat(handle.fileno()).st_mode),
+                f"part is not a regular file: {self.relative}",
+            )
             for chunk in iter(lambda: handle.read(CHUNK), b""):
                 hasher.update(chunk)
+                copy.write(chunk)
+                size += len(chunk)
+        _require(
+            size == self.bytes,
+            f"part {self.relative} is {size} bytes; the manifest records {self.bytes}",
+        )
         _require(
             hasher.hexdigest() == self.sha256,
             f"part {self.relative} does not hash to the manifest's sha256",
         )
 
-    def check_footer(self, connection: Any) -> None:
+    def check_footer(self, connection: Any, staged: Path) -> None:
         """Footer stamps, registered top-level physical schema and row count."""
-        path = {"path": str(self.path)}
+        path = {"path": str(staged)}
         stamps: dict[str, list[str]] = {}
         for key, value in connection.execute(
             "SELECT key, value FROM parquet_kv_metadata($path)", path
@@ -1014,7 +1096,12 @@ class Dataset:
         # commit (``internal/inventory/report.go:21-27``): its stable core must
         # be the external report's.
         run = _read_json(root / "run.json", "dataset run.json")
-        differing = [name for name in STABLE_REPORT_SECTIONS if run.get(name) != report.get(name)]
+        # Compared as canonical JSON, so ``false`` never equals ``0``.
+        differing = [
+            name
+            for name in STABLE_REPORT_SECTIONS
+            if _canonical(run.get(name)) != _canonical(report.get(name))
+        ]
         _require(
             not differing,
             f"dataset run.json differs from the run report in {', '.join(differing)}",
@@ -1041,6 +1128,8 @@ class Dataset:
             f"swath extension version is {swath.get('version')!r}, not 1",
         )
         written_by = swath.get("written_by")
+        if isinstance(written_by, dict):
+            _member_types(written_by, {"tool": str, "version": str, "revision": str}, "written_by")
         _require(
             isinstance(written_by, dict)
             and written_by.get("tool") == "swath"
@@ -1061,6 +1150,9 @@ class Dataset:
                 "exclusions": list,
                 "filters": list,
                 "unread_recorded": bool,
+                "unread_truncated": bool,
+                "unread": list,
+                "vanished_dirs": int,
             },
             "coverage",
         )
@@ -1129,22 +1221,38 @@ class Dataset:
         return uri, prefix
 
     def records(self) -> Iterator[Record]:
-        """Every row, in manifest order, validated; one bounded batch at a time."""
+        """Every row, in manifest order, validated; one bounded batch at a time.
+
+        Each part is copied and hashed into a private directory and read from
+        there, so DuckDB opens exactly the bytes that matched the manifest's
+        digest, under a path with nothing in it to interpret.
+        """
+        with tempfile.TemporaryDirectory(prefix="swath-part-") as staging:
+            staged = Path(staging) / "part.parquet"
+            _require(
+                SAFE_STAGING_RE.fullmatch(str(staged)) is not None,
+                f"the temporary directory {staging!r} has characters DuckDB would "
+                "interpret; point TMPDIR at a plain path",
+            )
+            yield from self._records(staged)
+
+    def _records(self, staged: Path) -> Iterator[Record]:
         connection = connect()
-        connection.execute("SET TimeZone = 'UTC'")
         previous: bytes | None = None
         emitted = 0
+        sizes = ObjectBytes()
         for part in self.parts:
+            part.stage(staged)
             try:
-                part.check_footer(connection)
-                result = connection.execute(PART_QUERY, {"path": str(part.path)})
+                part.check_footer(connection, staged)
+                result = connection.execute(PART_QUERY, {"path": str(staged)})
             except SwathOutputError:
                 raise
             except Exception as exc:  # DuckDB's error classes are not importable here
                 raise SwathOutputError(f"part {part.relative} is unreadable: {exc}") from None
             first: bytes | None = None
             while rows := result.fetchmany(FETCH_BATCH):
-                for key, size, etag, mtime, storage_class in rows:
+                for key, size, etag, micros, storage_class in rows:
                     _require(key is not None, f"part {part.relative} has a null key")
                     raw = key.encode("utf-8") if isinstance(key, str) else bytes(key)
                     _check_key(raw, self.prefix)
@@ -1156,25 +1264,46 @@ class Dataset:
                         first = raw
                     previous = raw
                     emitted += 1
-                    yield Record(
-                        key=raw, size=size, etag=etag, mtime=mtime, storage_class=storage_class
+                    record = Record(
+                        key=raw,
+                        size=size,
+                        etag=etag,
+                        mtime=_epoch_us(micros),
+                        storage_class=storage_class,
                     )
+                    sizes.add(record.size)
+                    yield record
             _require(
                 first == part.min_key and previous == part.max_key,
                 f"part {part.relative} rows run {first!r}..{previous!r}; the manifest "
                 f"bounds are {part.min_key!r}..{part.max_key!r}",
             )
         _require(emitted == self.rows, f"read {emitted} rows; the manifest records {self.rows}")
+        _require(
+            sizes.total == self.committed_object_bytes,
+            f"the rows' sizes sum to {sizes.total}; the manifest records "
+            f"{self.committed_object_bytes} committed object bytes",
+        )
 
 
+# Every option that would let DuckDB find, rename or add columns or files is
+# off: the staged path is one literal file.
 PART_QUERY = """
     SELECT "key",
            CAST("size" AS VARCHAR),
            "etag",
-           strftime("last_modified" AT TIME ZONE 'UTC', '%Y-%m-%dT%H:%M:%SZ'),
+           epoch_us("last_modified"),
            "storage_class"
-    FROM read_parquet($path)
+    FROM read_parquet(
+        $path,
+        hive_partitioning = false,
+        union_by_name = false,
+        filename = false,
+        file_row_number = false
+    )
 """
+SAFE_STAGING_RE = re.compile(r"\A[A-Za-z0-9/_.-]+\Z")
+"""A staged path DuckDB reads literally: no glob syntax, no ``=``."""
 
 
 # --- entry points ------------------------------------------------------------
@@ -1198,7 +1327,14 @@ def _records(
         if report is not None and not require_report and not report.exists():
             report = None
         if report is not None:
-            check_report(report, mode, rows, prefix, product_bytes=product.size)
+            check_report(
+                report,
+                mode,
+                rows,
+                prefix,
+                product_bytes=product.size,
+                object_bytes=product.object_bytes.total,
+            )
         return
     _require(location is not None, "a dataset is read from its directory")
     assert location is not None
@@ -1262,18 +1398,18 @@ def normalize(
 
 
 def _positional_first(argv: list[str]) -> list[str]:
-    """Let a prefix that starts with ``-`` through as the positional it is.
+    """Read the harness's layout: ``MODE PREFIX`` first, then options.
 
-    The harness invokes ``normalize.py MODE PREFIX --input|--dataset … --config
-    …`` (``benchmark/src/benchmark/adapters.py``), and argparse would read a
-    prefix such as ``-a/`` as an option. When the first two arguments are a
-    mode and something other than one of this CLI's options, they are moved
-    behind ``--``, where argparse takes them as positionals.
+    The harness always invokes ``normalize.py MODE PREFIX --input|--dataset …
+    --config …`` (``_normalizer_command`` in ``benchmark/src/benchmark/adapters.py``),
+    with the prefix present even when empty. An S3 prefix can be any string —
+    ``-a/``, ``--config=x/``, ``--input`` — so whatever follows a mode is the
+    prefix, taken literally: the two are moved behind ``--``, where argparse
+    reads them as positionals and never as options. A mode followed by nothing
+    is left as it is.
     """
     if len(argv) >= 2 and argv[0] in MODES:
-        second = argv[1]
-        if second.partition("=")[0] not in CLI_OPTIONS:
-            return [*argv[2:], "--", argv[0], second]
+        return [*argv[2:], "--", argv[0], argv[1]]
     return argv
 
 
