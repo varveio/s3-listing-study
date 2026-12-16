@@ -383,7 +383,131 @@ none of which exists yet for the Go server: evidence of admission headroom
 (the queue before the shape clock), an independent client-side latency check,
 and the paired materially overprovisioned replay control that
 [`methodology.md`](methodology.md) requires before `capacity_status:
-calibrated`. Until then
+calibrated`. The study now has a tool for the second, the client-side probe
+below, but no qualification has been run with it. Until then
 `TIMING_VALID` means the server kept its own work inside the deadline, not that
 the treatment was delivered; it never means the treatment matches S3. The
 thresholds are in [`methodology.md`](methodology.md).
+
+## The client-side probe
+
+The grade above reads the server's own meters, and the list of what they
+cannot see is the reason for a second, independent reading: a client that
+sends requests of each shape at a controlled concurrency, knows what every
+answer must contain, and times each request from send to last byte. That is
+the probe, [`benchmark/probe`](../benchmark/probe/main.go). **No qualification
+has been run with it.**
+
+**Who owns it, and why.** Varve, which maintains this study, builds both
+Swath and the replay server. A load generator from Varve's own repository
+certifying Varve's server would be self-certification, so the probe is the
+study's: a Go program on the standard library alone, sharing no code with
+Swath, its replay server or its benchmark tools. What it assumes about the
+server comes from the v0.6.0 source and documentation, cited where it is used,
+and is restated rather than imported.
+
+**The plan.** Every request the probe sends, and the answer it must get, is
+fixed in advance by a plan derived offline from the fixture's own key listing
+with DuckDB (`python -m benchmark.replay_probe plan FIXTURE OUT --seed N`), no
+Swath code involved. A plan is JSON lines: a header naming the fixture digest
+it was derived from (computed as a case's `fixture_sha256` is), the seed, the
+counts and the SHA-256 of the request lines, which the probe checks byte for
+byte before it starts. It holds three kinds of request, drawn from seeded
+strata spread across the keyspace:
+
+| shape | the request | its known answer |
+| --- | --- | --- |
+| `worker_page` | `max-keys=1000`, `start-after` an existing key (the first one from the start of the listing) | the next 1,000 keys in byte order |
+| `pivot_probe` | `max-keys=1`, `start-after` an existing key | its successor |
+| `structure_probe` | `delimiter=/`, `max-keys=1000`, the root or a directory prefix up to three levels deep | S3's rollup: common prefixes and bare objects, first page |
+
+Each answer is checked for its entry count, the split between objects and
+common prefixes, the first and last entry, the truncation flag, `KeyCount`,
+and ascending order. Every request asks for `encoding-type=url`. A request's
+shape is the one its syntax gives under the server's documented rule (a
+delimiter makes a structure probe; otherwise `max-keys` of at most 1 a pivot
+probe; anything else a worker page: v0.6.0 `internal/replay/latency/latency.go`
+`Classify`, called from `internal/replay/server/route.go` with `max-keys` as
+sent), and the probe refuses a plan line whose declared shape disagrees. The
+plan generator's rollup is tested against an independent listing written in
+plain Python (`benchmark/tests/test_replay_probe.py`).
+
+**A run.** For each phase, each shape alone and then a mixture (8:1:1 pages,
+pivots and structure probes by default), the probe runs serially, then at the
+target concurrency after a warm-up that it records and excludes. It writes one
+line per request (shape, phase, stage, send, first-byte and last-byte times on
+its monotonic clock, HTTP status, entries, first and last entry, whether the
+answer matched, and the kind of error), samples requests in flight, reads its
+own CPU time at every stage boundary, computes the achieved mean concurrency
+exactly from the requests' intervals, and saves the server's raw metrics
+document at the start and end of every measured stage, so that the server's
+timers and the client's clock describe the same intervals. It never retries: a
+5xx, a refused or reset connection, a short read, a timeout or a wrong answer
+is a line saying so. Go's HTTP client re-sends a GET on its own when a reused
+connection dies before answering; the probe cannot switch that off, so it
+counts every request that needed a second connection rather than hiding it.
+
+**On the harness.** A probe job takes the place of one unsigned Go replay
+case: `python -m benchmark.replay_probe_job render --plan PLAN --case
+TOOL:LABEL ...` renders that case's own Batch request, as `campaign.py submit
+--dry-run` would, and replaces only the subject container's command, so the
+fixture staging, the server's argv and environment, both cpusets, the machine
+and the run duration are the case's. Inside the toolbox the probe's worker
+drives the replay evidence as the measurement worker does for a subject
+(readiness, the replay plan's declared warm-up, the `before` scrape, the
+interval and cpuset sampler, the `after` scrape), runs the probe between them,
+and publishes the probe's files and a `result.json` that carries both the server-side grade
+over that interval and the client-side acceptance table, create-only and
+marker last. The probe is not a capsule: registering it as one would put it in
+the toolbox roster that every plan must run or exclude and would require a
+listing product, a normaliser and a row count it does not have. Its binary is
+built in the toolbox's `replay_probe_build` stage, which no tool reaches, so it
+is part of the platform slice and of no tool's
+([`identity.md`](../benchmark/docs/identity.md#the-tool-and-platform-slices)).
+A probe job is not a case: it has no case identity, no ledger row and no place
+in any roster, report or release. The command prints the request and submits
+nothing; submitting one, and recording it as a run, is the next step.
+
+**Acceptance arithmetic.** `benchmark.replay_probe.acceptance` reads a probe
+summary against the deadlines the server applies (declared, divided by the
+plan's `scale`) and returns one row per stage and shape with every check and a
+verdict. Its tolerances are parameters, recorded in its output:
+
+| check | default |
+| --- | --- |
+| injection seen | client median at least 0.98 × deadline |
+| median within | client median in [0.98, 1.05] × deadline |
+| p99 within | client p99 at most 1.15 × deadline |
+| clean | no errors and no mismatches |
+| concurrency reached | achieved mean in flight at least 95% of the target |
+| client not bound | probe CPU under 80% of its allocation; otherwise the row is `void`, because its latencies then measure the client |
+
+The table decides nothing about the instrument by itself; what a qualification
+requires of it is for the plan that runs one to state before it runs.
+
+**What it adds** to the server-side grade: the wait for an execution slot,
+request parsing, rendering, sleep overshoot, the response write and the
+loopback transport are all inside a client's send-to-last-byte time, and the
+answers are checked for correctness under concurrent load, not only counted.
+
+**What it still cannot see.**
+
+- It shares the VM, the kernel and the loopback interface with the server, as a
+  subject does. A loopback round trip is not a network path, and time a request
+  spends in the probe's own runtime and kernel before its bytes leave counts as
+  latency; the CPU check catches a saturated client, not every scheduling delay.
+- It replaces the subject, so it qualifies the server at an allocation under
+  the probe's load, not under any tool's. Its requests repeat a fixed cycle,
+  which the server's window cache sees, and it pages by `start-after` only:
+  continuation tokens, and the server's continuation-anchor path, are not
+  exercised. It asks only for first pages of delimiter listings.
+- A plan's expectations hold for the one fixture digest it names.
+- Its timing is as good as the host's clock and scheduler; no number from it
+  says anything about S3.
+
+The probe has been run only locally, against the released v0.6.0 image on a
+shared four-vCPU development host serving a 50,006-key synthetic dataset, to
+check that plan, probe, worker and acceptance work together end to end,
+including against a deliberately overloaded server. That was a functional
+check, not a run record, and it supports no statement about the server's
+timing.

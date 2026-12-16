@@ -247,8 +247,11 @@ stage bodies**, because the pinned base of a stage is part of what ran:
   pinned digests on those `FROM` lines*, and the lines of the final stage that
   install or configure it.
 - **platform slice** — the `runtime_base` digest, the APT snapshot pin, the
-  worker's pinned Python requirements, the harness revision, and the remainder
-  of the final stage.
+  worker's pinned Python requirements, the harness revision, the build stages
+  no tool reaches (today only the replay probe's, `replay_probe_build`, which
+  is instrument rather than subject; see
+  [`docs/instrument.md`](../../docs/instrument.md#the-client-side-probe)), and
+  the remainder of the final stage.
 
 The closure requirement is load-bearing, and the obvious implementation misses
 it. Capturing a stage body *after* its `FROM` line would leave three externally
