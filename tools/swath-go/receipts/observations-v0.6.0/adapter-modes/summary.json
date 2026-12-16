@@ -1,0 +1,260 @@
+{
+  "image": "s3study-swath-v0.6.0-install:local",
+  "endpoint": "http://127.0.0.1:4566",
+  "bucket": "swath-adapter-fixture",
+  "list-tsv": {
+    "argv": [
+      "/opt/swath/swath",
+      "list",
+      "s3://swath-adapter-fixture",
+      "--format",
+      "tsv",
+      "-o",
+      "-",
+      "--s3-region",
+      "us-east-1",
+      "--anonymous",
+      "--workers",
+      "64",
+      "--endpoint-url",
+      "http://127.0.0.1:4566",
+      "--report",
+      "/sink/swath-report.json",
+      "--no-progress",
+      "--color",
+      "never"
+    ],
+    "env": {
+      "TMPDIR": "/sink"
+    },
+    "allocation": [
+      "memory.max=max",
+      "nproc=4",
+      "ext4 206900281344 83237105664"
+    ],
+    "exit_code": 0,
+    "container_wall_s": 0.633,
+    "normalized_rows": 318,
+    "count_rows": 318,
+    "keys_equal_populated": true,
+    "fields_populated": {
+      "size": 318,
+      "etag": 318,
+      "mtime": 318,
+      "storage_class": 318
+    },
+    "report_outcome": {
+      "status": "written",
+      "complete": true,
+      "stop_reason": "end_of_scope",
+      "unreadable": 0,
+      "class": "ok",
+      "exit_code": 0,
+      "resumable": false
+    },
+    "report_invocation": {
+      "argv": [
+        "list",
+        "--format=tsv",
+        "--output=-",
+        "--s3-region=us-east-1",
+        "--anonymous",
+        "--workers=64",
+        "--endpoint-url=http://127.0.0.1:4566",
+        "--report=/sink/swath-report.json",
+        "--no-progress",
+        "--color=never",
+        "s3://swath-adapter-fixture"
+      ],
+      "source": "s3://swath-adapter-fixture",
+      "schema_id": "swath/s3-objects/v1",
+      "workers": 64,
+      "encoders": 4,
+      "sort_buffer_bytes": 519870464,
+      "part_size_bytes": 67108864
+    },
+    "normalized_sha256": "36aa5bf925b7c4a55a30f83c73829e279eb9d099a34ee77a3267bc5ba6fab9ee",
+    "sink_files": {
+      "listing.tsv": "314a30d2d1a687954509911f68517a64412f4bfc426345fb7358110a50bc83c7",
+      "swath-report.json": "e5562f918f9312519c69a80724bbfcacfd9566e768a2b41037af6d097b211b86"
+    }
+  },
+  "list-tsv-zst": {
+    "argv": [
+      "/opt/swath/swath",
+      "list",
+      "s3://swath-adapter-fixture",
+      "-o",
+      "/sink/listing.tsv.zst",
+      "--s3-region",
+      "us-east-1",
+      "--anonymous",
+      "--workers",
+      "64",
+      "--endpoint-url",
+      "http://127.0.0.1:4566",
+      "--report",
+      "/sink/swath-report.json",
+      "--no-progress",
+      "--color",
+      "never"
+    ],
+    "env": {
+      "TMPDIR": "/sink"
+    },
+    "allocation": [
+      "memory.max=max",
+      "nproc=4",
+      "ext4 206900281344 83236388864"
+    ],
+    "exit_code": 0,
+    "container_wall_s": 0.405,
+    "normalized_rows": 318,
+    "count_rows": 318,
+    "keys_equal_populated": true,
+    "fields_populated": {
+      "size": 318,
+      "etag": 318,
+      "mtime": 318,
+      "storage_class": 318
+    },
+    "report_outcome": {
+      "status": "written",
+      "complete": true,
+      "stop_reason": "end_of_scope",
+      "unreadable": 0,
+      "class": "ok",
+      "exit_code": 0,
+      "resumable": false
+    },
+    "report_invocation": {
+      "argv": [
+        "list",
+        "--output=/sink/listing.tsv.zst",
+        "--s3-region=us-east-1",
+        "--anonymous",
+        "--workers=64",
+        "--endpoint-url=http://127.0.0.1:4566",
+        "--report=/sink/swath-report.json",
+        "--no-progress",
+        "--color=never",
+        "s3://swath-adapter-fixture"
+      ],
+      "source": "s3://swath-adapter-fixture",
+      "schema_id": "swath/s3-objects/v1",
+      "workers": 64,
+      "encoders": 4,
+      "sort_buffer_bytes": 519870464,
+      "part_size_bytes": 67108864
+    },
+    "normalized_sha256": "36aa5bf925b7c4a55a30f83c73829e279eb9d099a34ee77a3267bc5ba6fab9ee",
+    "sink_files": {
+      "listing.tsv.zst": "35e9658cd8295f5baa8692c003d61d0104e25ebf58434a539b1bfad1d5de11f4",
+      "swath-report.json": "623589e68c3934e72d247ed1f389e6f2f50b750ebdcdc505f06bbebc06b4e5c2"
+    }
+  },
+  "list-dataset": {
+    "argv": [
+      "/opt/swath/swath",
+      "list",
+      "s3://swath-adapter-fixture",
+      "-o",
+      "/sink/listing",
+      "--s3-region",
+      "us-east-1",
+      "--anonymous",
+      "--workers",
+      "64",
+      "--endpoint-url",
+      "http://127.0.0.1:4566",
+      "--report",
+      "/sink/swath-report.json",
+      "--no-progress",
+      "--color",
+      "never"
+    ],
+    "env": {
+      "TMPDIR": "/sink"
+    },
+    "allocation": [
+      "memory.max=max",
+      "nproc=4",
+      "ext4 206900281344 83235037184"
+    ],
+    "exit_code": 0,
+    "container_wall_s": 0.45,
+    "normalized_rows": 318,
+    "count_rows": 318,
+    "keys_equal_populated": true,
+    "fields_populated": {
+      "size": 318,
+      "etag": 318,
+      "mtime": 318,
+      "storage_class": 318
+    },
+    "report_outcome": {
+      "status": "committed",
+      "complete": true,
+      "stop_reason": "end_of_scope",
+      "unreadable": 0,
+      "class": "ok",
+      "exit_code": 0,
+      "resumable": false
+    },
+    "report_invocation": {
+      "argv": [
+        "list",
+        "--output=/sink/listing",
+        "--s3-region=us-east-1",
+        "--anonymous",
+        "--workers=64",
+        "--endpoint-url=http://127.0.0.1:4566",
+        "--report=/sink/swath-report.json",
+        "--no-progress",
+        "--color=never",
+        "s3://swath-adapter-fixture"
+      ],
+      "source": "s3://swath-adapter-fixture",
+      "out": "/sink/listing",
+      "schema_id": "swath/s3-objects/v1",
+      "workers": 64,
+      "encoders": 4,
+      "sort_buffer_bytes": 519870464,
+      "part_size_bytes": 67108864
+    },
+    "normalized_sha256": "36aa5bf925b7c4a55a30f83c73829e279eb9d099a34ee77a3267bc5ba6fab9ee",
+    "sink_files": {
+      "listing/.swath/journal": "5a9474c9bc8f0cec85212b631a8521a001a4e3cd1ca39d54bb48a456d90576f1",
+      "listing/.swath/lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "listing/.swath/progress.json": "071ed6b5eccf707acdb8b8a6c9db00a93089ff5243885a2403295a8cf692a72b",
+      "listing/cuts.txt": "459747b75d917b70e49e52940bb799048ca395b150816471c28d3808aad2bf5f",
+      "listing/data/part-00000.parquet": "e3efb1ddf090fcd35e03c8bcbda5185f1487d4c104e6c136a649ebdff5e905e7",
+      "listing/manifest.json": "af2745a5f12c5fc04888584395cff49cc1dfa7d61ff64025e01781a60d7780b2",
+      "listing/run.json": "ab1bc3a6d26cbfc1a34f5d459f877e4ed131015a1eb59c44bf9f934dbd67dca9",
+      "swath-report.json": "ab1bc3a6d26cbfc1a34f5d459f877e4ed131015a1eb59c44bf9f934dbd67dca9"
+    }
+  },
+  "cross_mode_keys_agree": true,
+  "cross_mode_normalized_identical": true,
+  "closed-early": {
+    "script": "set -o pipefail; /opt/swath/swath list s3://swath-adapter-fixture --format tsv -o - --s3-region us-east-1 --anonymous --workers 64 --endpoint-url http://127.0.0.1:4566 --report /sink/swath-report.json --no-progress --color never | true; echo exits=${PIPESTATUS[*]}",
+    "stdout": "exits=0 0\n",
+    "stderr": "",
+    "report_outcome": {
+      "status": "stopped",
+      "complete": false,
+      "stop_reason": "downstream_closed",
+      "unreadable": 0,
+      "class": "ok",
+      "exit_code": 0,
+      "resumable": false
+    },
+    "report_output_text": {
+      "format": "tsv",
+      "destination": "-",
+      "compression": "none",
+      "rows": 318,
+      "bytes": 0
+    }
+  }
+}
