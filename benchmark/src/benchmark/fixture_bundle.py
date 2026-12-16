@@ -22,7 +22,7 @@ import duckdb
 from google.cloud import storage
 
 from benchmark.contract import canonical_json
-from benchmark.replay import ReplayError
+from benchmark.replay import ReplayError, require_approved_go_image
 from benchmark.replay_fixture import fixture_manifest
 
 HINTS_NAME = "s3-fast-list-hints.input"
@@ -744,7 +744,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         if args.swath_image is not None:
             args.swath_image = _require_image(args.swath_image, "--swath-image")
         args.replay_image = _require_image(args.replay_image, "--replay-image")
-    except FixtureBundleError as exc:
+        # The sorted-serving check is only as good as the server it runs; it
+        # runs the one this harness launches for campaigns.
+        require_approved_go_image(args.replay_image)
+    except (FixtureBundleError, ReplayError) as exc:
         parser.error(str(exc))
     return args
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import inspect
 import json
 import re
 import shlex
@@ -17,7 +18,7 @@ from typing import Any
 from google.api_core.exceptions import GoogleAPIError
 from google.cloud import batch_v1
 
-from benchmark import batch_client, identity
+from benchmark import batch_client, identity, seekparquet_check
 from benchmark import replay as replay_contract
 from benchmark.campaign import (
     EXECUTOR,
@@ -215,48 +216,12 @@ def _subject_ulimit(tool: str) -> tuple[str, ...]:
     return ("--ulimit", S7CMD_NOFILE) if tool == "s7cmd" else ()
 
 
-# Checks a staged SeekParquet dataset against its own manifest, whose digest the
-# script has already checked. Runs in the staging image under its bundled
-# interpreter (``CLOUDSDK_PYTHON``). ``list ROOT_URI DIR`` prints the URI of every
-# part the manifest names; ``verify DIR`` refuses a staged ``data/`` whose parts
-# are not exactly the manifest's, by name, size and SHA-256.
-SEEKPARQUET_STAGING_PY = r"""
-import hashlib, json, os, re, sys
-
-command, root = sys.argv[1], sys.argv[-1]
-with open(os.path.join(root, "manifest.json"), "rb") as source:
-    manifest = json.load(source)
-if manifest.get("format") != "seekparquet":
-    sys.exit("fixture manifest is not a SeekParquet manifest")
-parts = manifest.get("parts")
-if not isinstance(parts, list) or not parts:
-    sys.exit("fixture manifest names no parts")
-names = []
-for part in parts:
-    path = part.get("path") if isinstance(part, dict) else None
-    if not isinstance(path, str) or not re.fullmatch(r"data/[A-Za-z0-9._-]+\.parquet", path):
-        sys.exit("fixture manifest part path is not data/<name>.parquet: %r" % (path,))
-    names.append(path)
-if len(set(names)) != len(names):
-    sys.exit("fixture manifest names a part twice")
-if command == "list":
-    print("\n".join(sys.argv[2] + name for name in names))
-    sys.exit(0)
-staged = sorted(
-    "data/" + name for name in os.listdir(os.path.join(root, "data")) if name.endswith(".parquet")
-)
-if staged != sorted(names):
-    sys.exit("staged data/ parts differ from the manifest: %r" % (staged,))
-for part in parts:
-    path = os.path.join(root, part["path"])
-    digest = hashlib.sha256()
-    with open(path, "rb") as source:
-        for chunk in iter(lambda: source.read(1 << 20), b""):
-            digest.update(chunk)
-    if os.path.getsize(path) != part.get("bytes") or digest.hexdigest() != part.get("sha256"):
-        sys.exit("fixture part %s does not match its manifest entry" % part["path"])
-print("seekparquet fixture verified: %d part(s)" % len(parts))
-"""
+# The SeekParquet staging check, run in the staging image under its bundled
+# interpreter (``CLOUDSDK_PYTHON``). It is the source of the one module
+# ``replay_fixture`` also calls, so local identity and job staging accept the
+# same datasets: ``list ROOT_URI DIR`` prints each part's URI, ``verify DIR``
+# refuses a staged dataset that is not exactly its manifest's.
+SEEKPARQUET_STAGING_PY = inspect.getsource(seekparquet_check)
 
 
 def _parts_staging_commands(destination: str, uri: str, expected_sha256: str) -> list[str]:
@@ -387,7 +352,7 @@ def _fixture_hints_uri(uri: str) -> str:
     return _fixture_companion_uri(uri, REPLAY_FIXTURE_HINTS_NAME)
 
 
-JAVA_REPLAY_RELEASE_TAG = "2026-09-scale-diagnostics"
+JAVA_REPLAY_RELEASE_TAG = "release/2026-09-scale-diagnostics"
 """Where the Java replay server's launch path lives on.
 
 HEAD launches only the Go server. A plan or recorded attempt that names the
@@ -497,6 +462,11 @@ def render_batch_job(
                 "(replay.server_implementation: go). Java-era plans and attempts run from "
                 f"the {JAVA_REPLAY_RELEASE_TAG} tag."
             )
+        # Stating Go is a claim about the image; only an approved digest backs it.
+        try:
+            replay_contract.require_approved_go_image(backend.server_image_uri)
+        except replay_contract.ReplayError as exc:
+            raise CampaignError(str(exc)) from None
         # The Go contract refuses a case without a staged fixture.
         assert backend.fixture_uri is not None
         allocation = replay.allocation

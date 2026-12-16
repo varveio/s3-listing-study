@@ -28,6 +28,21 @@ GO_SERVER = "go"
 SERVER_IMPLEMENTATIONS = (GO_SERVER,)
 # The Go server refuses fewer concurrent requests than this at startup.
 GO_MIN_CONCURRENT_REQUESTS = 8
+# ...and more than this (swath v0.6.0 internal/replay/server/server.go Validate).
+GO_MAX_CONCURRENT_REQUESTS = 1 << 30
+# The response budget must hold one largest response; the harness leaves the
+# server's --max-response-bytes at its 64 MiB default.
+GO_MAX_RESPONSE_BYTES = 64 * 1024 * 1024
+GO_DEFAULT_RESPONSE_BUFFER_BUDGET = 256 * 1024 * 1024
+_INT64_MAX = (1 << 63) - 1
+# The Go replay images this harness launches, by image-index digest, with the
+# release each one is. Stating `server_implementation: go` is a claim about the
+# image; this table is what backs it. A new server release is one reviewed line.
+APPROVED_GO_REPLAY_IMAGES = {
+    "sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d": (
+        "ghcr.io/varveio/swath-replay:0.6.0 (swath v0.6.0)"
+    ),
+}
 LATENCY_MODEL_FIELDS = ("deadlines_ms", "scale", "jitter")
 WARMUP_COUNT_FIELDS = ("structure_probes", "pivot_probes", "worker_pages")
 WARMUP_FIELDS = (*WARMUP_COUNT_FIELDS, "in_flight")
@@ -92,7 +107,6 @@ LIST_INDEX_BUILD_GAUGES: tuple[tuple[str, str, dict[str, str]], ...] = (
     ("max_bytes", "swath.replay.delimiter.index.max_bytes", {}),
     ("budget_exhausted", "swath.replay.delimiter.index.budget_exhausted", {}),
 )
-LIST_INDEX_LINE_PREFIX = "swath_replay list_index "
 ERROR_COUNTER = "swath.replay.http.errors"
 REQUEST_LATENCY_TIMER = "swath.replay.request.latency"
 INJECT_OVERRUN_COUNTER = "swath.replay.inject.overrun"
@@ -234,10 +248,31 @@ class ReplayConfig:
             for field in JAVA_ONLY_ALLOCATION_FIELDS:
                 if getattr(allocation, field) is not None:
                     raise ReplayError(f"{field} is a Java replay flag; Go replay has none")
-            if allocation.replay_max_concurrent_requests < GO_MIN_CONCURRENT_REQUESTS:
+            if not (
+                GO_MIN_CONCURRENT_REQUESTS
+                <= allocation.replay_max_concurrent_requests
+                <= GO_MAX_CONCURRENT_REQUESTS
+            ):
                 raise ReplayError(
-                    f"Go replay requires at least {GO_MIN_CONCURRENT_REQUESTS} concurrent requests"
+                    f"Go replay requires {GO_MIN_CONCURRENT_REQUESTS} to "
+                    f"{GO_MAX_CONCURRENT_REQUESTS} concurrent requests"
                 )
+            budget = allocation.replay_response_buffer_budget_bytes
+            if budget is not None and budget < GO_MAX_RESPONSE_BYTES:
+                raise ReplayError(
+                    "replay_response_buffer_budget_bytes must hold one largest response "
+                    f"({GO_MAX_RESPONSE_BYTES} bytes)"
+                )
+            # The server reads every integer flag as a signed 64-bit value.
+            for field in (
+                "replay_parquet_connections",
+                "replay_prefetch_max_windows",
+                "replay_response_buffer_budget_bytes",
+                "replay_list_index_max_bytes",
+            ):
+                value = getattr(allocation, field)
+                if value is not None and value > _INT64_MAX:
+                    raise ReplayError(f"{field} exceeds the server's 64-bit range")
             if (
                 allocation.replay_list_index is False
                 and allocation.replay_list_index_max_bytes is not None
@@ -366,7 +401,102 @@ def _meter_delta(
     return delta if delta >= 0 else None
 
 
-def replay_timing_assessment(config: ReplayConfig, evidence: object) -> dict[str, object]:
+def served_deadline_ns(base_ms: int, scale: float) -> int:
+    """The hold a server applies for a declared deadline, in nanoseconds.
+
+    Both servers divide every injected delay by ``--latency-scale`` (Go v0.6.0
+    ``internal/replay/latency/latency.go`` ``divide``; Java v0.3.x
+    ``ServeOptions --latency-scale``), and Go truncates toward zero when it
+    converts the quotient to a duration.
+    """
+    return int(base_ms * 1_000_000 / scale)
+
+
+def require_approved_go_image(image_uri: str) -> None:
+    """Refuse a Go launch whose image is not one this harness has approved."""
+    digest = image_uri.rpartition("@")[2]
+    if digest not in APPROVED_GO_REPLAY_IMAGES:
+        approved = "; ".join(
+            f"{name} @{value}" for value, name in sorted(APPROVED_GO_REPLAY_IMAGES.items())
+        )
+        raise ReplayError(
+            f"replay server {image_uri} is not an approved Go replay image (approved: {approved})"
+        )
+
+
+def _go_payload(observation: object) -> Mapping[str, object] | None:
+    metrics = observation.get("metrics") if isinstance(observation, Mapping) else None
+    return metrics if isinstance(metrics, Mapping) else None
+
+
+def go_serving_errors(
+    config: ReplayConfig, evidence: object, *, bucket: str | None = None
+) -> list[str]:
+    """Where the Go server's own account of what it served contradicts the case.
+
+    The schema-2 ``/metrics`` payload states the server's serving configuration
+    (swath v0.6.0 ``internal/replay/server/endpoint.go`` ``Snapshot``). Each of
+    the ``before``/``after`` scrapes must state this case's serving mode,
+    injection, request ceiling and response budget (and bucket, when the caller
+    knows it), and both must come from one server process over one fixture. A
+    contradiction the list-index meters prove is included. A missing scrape is
+    not reported here; the counter checks already refuse it. Empty for Java.
+    """
+    if not config.backend.is_go or not isinstance(evidence, Mapping):
+        return []
+    allocation = config.allocation
+    budget = allocation.replay_response_buffer_budget_bytes
+    expected: dict[str, object] = {
+        "latency_injection": "off" if config.backend.latency_deadlines_ms is None else "shape",
+        "max_concurrent_requests": allocation.replay_max_concurrent_requests,
+        "response_buffer_budget": GO_DEFAULT_RESPONSE_BUFFER_BUDGET if budget is None else budget,
+        "protocols": ["s3"],
+    }
+    if bucket is not None:
+        expected["bucket"] = bucket
+    errors: list[str] = []
+    identities: list[object] = []
+    uptimes: list[object] = []
+    for phase in ("before", "after"):
+        payload = _go_payload(evidence.get(phase))
+        if payload is None:
+            continue
+        serving = payload.get("serving")
+        if payload.get("schema_version") != 2 or not isinstance(serving, Mapping):
+            errors.append(f"{phase} scrape is not the Go server's schema-2 metrics payload")
+            continue
+        if payload.get("serving_mode") != "SORTED":
+            errors.append(f"{phase} scrape serves {payload.get('serving_mode')!r}, not SORTED")
+        for field, value in expected.items():
+            if serving.get(field) != value:
+                stated = serving.get(field)
+                errors.append(f"{phase} scrape states {field}={stated!r}, the case asked {value!r}")
+        identities.append(serving.get("fixture_identity"))
+        uptimes.append(payload.get("uptime_ms"))
+    if len(identities) == 2:
+        if not all(isinstance(value, str) and value for value in identities):
+            errors.append("a scrape states no fixture identity")
+        elif identities[0] != identities[1]:
+            errors.append("the fixture identity changed between the before and after scrapes")
+        before_up, after_up = uptimes
+        if (
+            not isinstance(before_up, int)
+            or not isinstance(after_up, int)
+            or isinstance(before_up, bool)
+            or isinstance(after_up, bool)
+            or after_up < before_up
+        ):
+            errors.append("the server's uptime does not continue from before to after")
+    summary = list_index_summary(config, evidence)
+    reasons = summary.get("reasons") if summary is not None else None
+    if isinstance(reasons, list):
+        errors.extend(f"list index: {reason}" for reason in reasons)
+    return errors
+
+
+def replay_timing_assessment(
+    config: ReplayConfig, evidence: object, *, bucket: str | None = None
+) -> dict[str, object]:
     """Classify replay pressure without changing the attempt's functional verdict.
 
     This is a derived reporting gate over the raw meters retained in
@@ -392,12 +522,15 @@ def replay_timing_assessment(config: ReplayConfig, evidence: object) -> dict[str
         reasons.append("replay evidence errors is not a list")
     elif recorded_errors:
         reasons.append("replay evidence records collection errors")
+    # A Go server that says it served something other than the case, or whose
+    # index meters contradict the request, cannot be graded at all.
+    reasons.extend(go_serving_errors(config, evidence, bucket=bucket))
 
     before, after = evidence.get("before"), evidence.get("after")
     shapes: dict[str, object] = {}
     assert config.backend.latency_scale is not None
     for shape, base_deadline_ms in deadlines:
-        requested_ms = base_deadline_ms * config.backend.latency_scale
+        requested_ms = served_deadline_ns(base_deadline_ms, config.backend.latency_scale) / 1e6
         tags = {"shape": shape}
         requests = _meter_delta(
             before,
@@ -497,90 +630,6 @@ def replay_timing_assessment(config: ReplayConfig, evidence: object) -> dict[str
     return assessment
 
 
-_LIST_INDEX_PAIR_RE = re.compile(r'([a-z_]+)=("(?:[^"\\]|\\.)*"|\S+)')
-# The Go server's ``list_index`` line, in the order it prints the keys
-# (swath v0.6.0 ``cmd/swath-replay`` ``listIndexLine``); ``error`` follows only
-# a failed build.
-_LIST_INDEX_INT_FIELDS = (
-    "max_bytes",
-    "workers",
-    "groups_indexed",
-    "groups_skipped",
-    "groups_failed",
-    "parts_failed",
-    "pages",
-    "entries",
-    "bytes",
-)
-_LIST_INDEX_KEYS = (
-    "state",
-    *_LIST_INDEX_INT_FIELDS,
-    "budget_exhausted",
-    "has_index",
-    "seconds",
-)
-LIST_INDEX_STATES = ("built", "off", "unsupported", "failed")
-
-
-def _line_boolean(raw: Mapping[str, str], field: str) -> bool:
-    value = raw[field]
-    if value not in ("true", "false"):
-        raise ReplayError(f"list_index {field} is not a boolean: {value!r}")
-    return value == "true"
-
-
-def parse_list_index_line(text: str) -> dict[str, object] | None:
-    """The Go server's one ``swath_replay list_index ...`` stderr line, typed.
-
-    ``text`` is server output as exported from the job's logs, where an
-    exporter may prefix each line, so the line is found by its marker. No line
-    returns ``None`` (the Java server prints none); more than one, a key out of
-    place, a missing or unknown key, or a malformed value is refused rather
-    than guessed at.
-    """
-    found = [
-        line[line.index(LIST_INDEX_LINE_PREFIX) + len(LIST_INDEX_LINE_PREFIX) :]
-        for line in text.splitlines()
-        if LIST_INDEX_LINE_PREFIX in line
-    ]
-    if not found:
-        return None
-    if len(found) != 1:
-        raise ReplayError(f"server output has {len(found)} list_index lines, expected one")
-    body = found[0].strip()
-    pairs = _LIST_INDEX_PAIR_RE.findall(body)
-    if " ".join(f"{key}={value}" for key, value in pairs) != body:
-        raise ReplayError("list_index line is not a sequence of key=value pairs")
-    keys = tuple(key for key, _value in pairs)
-    state = dict(pairs).get("state")
-    expected = (*_LIST_INDEX_KEYS, "error") if state == "failed" else _LIST_INDEX_KEYS
-    if keys != expected:
-        raise ReplayError(
-            f"list_index line keys are {' '.join(keys)}, expected {' '.join(expected)}"
-        )
-    raw = dict(pairs)
-    if raw["state"] not in LIST_INDEX_STATES:
-        raise ReplayError(f"list_index state {raw['state']!r} is not one of the server's states")
-    parsed: dict[str, object] = {"line": LIST_INDEX_LINE_PREFIX + body, "state": raw["state"]}
-    for field in _LIST_INDEX_INT_FIELDS:
-        if re.fullmatch(r"0|[1-9][0-9]*", raw[field]) is None:
-            raise ReplayError(f"list_index {field} is not a non-negative integer: {raw[field]!r}")
-        parsed[field] = int(raw[field])
-    parsed["budget_exhausted"] = _line_boolean(raw, "budget_exhausted")
-    parsed["has_index"] = _line_boolean(raw, "has_index")
-    if re.fullmatch(r"[0-9]+\.[0-9]{3}", raw["seconds"]) is None:
-        raise ReplayError(f"list_index seconds is not a duration: {raw['seconds']!r}")
-    parsed["seconds"] = float(raw["seconds"])
-    if "error" in raw:
-        quoted = raw["error"]
-        try:
-            # Go's strconv.Quote; JSON reads every escape but \x and \U.
-            parsed["error"] = json.loads(quoted)
-        except json.JSONDecodeError:
-            parsed["error"] = quoted
-    return parsed
-
-
 def _gauge(observation: object, name: str, tags: Mapping[str, str]) -> int | float | None:
     meter = _meter(observation, name, "gauge", tags)
     value = _finite_nonnegative(meter.get("value") if meter is not None else None)
@@ -661,7 +710,9 @@ def list_index_summary(config: ReplayConfig, evidence: object) -> dict[str, obje
     }
 
 
-def evidence_errors(config: ReplayConfig, evidence: object, *, purpose: str) -> tuple[str, ...]:
+def evidence_errors(
+    config: ReplayConfig, evidence: object, *, purpose: str, bucket: str | None = None
+) -> tuple[str, ...]:
     """Return every reason raw replay evidence cannot support this attempt.
 
     This is the one acceptance rule shared by the worker and readers. Raw
@@ -679,6 +730,7 @@ def evidence_errors(config: ReplayConfig, evidence: object, *, purpose: str) -> 
         errors.append("replay evidence errors is not a list")
     elif recorded_errors:
         errors.append("replay evidence records collection errors")
+    errors.extend(go_serving_errors(config, evidence, bucket=bucket))
 
     before_requests = counter_value(evidence.get("before"), REQUEST_COUNTER)
     after_requests = counter_value(evidence.get("after"), REQUEST_COUNTER)
@@ -725,10 +777,11 @@ def replay_refusals(
     evidence: object,
     *,
     purpose: str,
+    bucket: str | None = None,
 ) -> tuple[str, ...]:
     """Parse recorded replay intent and return its evidence refusals."""
     config = document if isinstance(document, ReplayConfig) else parse_document(document)
-    return evidence_errors(config, evidence, purpose=purpose)
+    return evidence_errors(config, evidence, purpose=purpose, bucket=bucket)
 
 
 def fixture_layout(uri: str) -> str:
@@ -840,6 +893,13 @@ def parse_backend(value: object) -> ReplayBackend:
         or scale <= 0
     ):
         raise ReplayError("replay latency_model.scale must be finite and positive")
+    for shape, deadline in deadlines:
+        # The server divides by the scale; a hold under a millisecond is no
+        # treatment, and one that truncates to zero injects nothing at all.
+        if served_deadline_ns(deadline, float(scale)) < 1_000_000:
+            raise ReplayError(
+                f"replay {shape} deadline {deadline} ms at scale {scale} is served as under 1 ms"
+            )
     if latency.get("jitter") != "none":
         raise ReplayError("replay latency_model.jitter must be 'none'")
     return ReplayBackend(

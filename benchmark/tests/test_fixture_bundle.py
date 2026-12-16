@@ -19,6 +19,9 @@ from benchmark.fixture_bundle import (
     _generate_s5cmd_shards,
     _physical_order_validation,
 )
+from benchmark.replay import APPROVED_GO_REPLAY_IMAGES
+
+GO_REPLAY_IMAGE = "ghcr.io/varveio/swath-replay@" + next(iter(APPROVED_GO_REPLAY_IMAGES))
 
 
 def _write_fixture(data_dir: Path, keys: tuple[str, ...]) -> None:
@@ -137,13 +140,32 @@ def test_dataset_uri_replaces_the_capture(tmp_path: Path) -> None:
             "--dataset-uri",
             "gs://results/scale-study/real-changesets/swath.abc.s1/native/listing",
             "--replay-image",
-            "ghcr.io/varveio/swath-replay@sha256:" + "0" * 64,
+            GO_REPLAY_IMAGE,
             "--cpuset",
             "0-3",
         ]
     )
     assert args.swath_image is None
     assert args.dataset_uri.endswith("/native/listing")
+
+    # The sorted-serving check runs only a replay image the harness has approved.
+    with pytest.raises(SystemExit):
+        parse_args(
+            [
+                "--bucket",
+                "real-changesets",
+                "--region",
+                "us-west-2",
+                "--output",
+                str(tmp_path / "unapproved"),
+                "--dataset-uri",
+                "gs://results/scale-study/real-changesets/swath.abc.s1/native/listing",
+                "--replay-image",
+                "ghcr.io/varveio/swath-replay@sha256:" + "0" * 64,
+                "--cpuset",
+                "0-3",
+            ]
+        )
 
     with pytest.raises(SystemExit):
         parse_args(
@@ -155,7 +177,7 @@ def test_dataset_uri_replaces_the_capture(tmp_path: Path) -> None:
                 "--output",
                 str(tmp_path / "other"),
                 "--replay-image",
-                "ghcr.io/varveio/swath-replay@sha256:" + "0" * 64,
+                GO_REPLAY_IMAGE,
                 "--cpuset",
                 "0-3",
             ]

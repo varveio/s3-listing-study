@@ -10,6 +10,7 @@ from pathlib import Path
 
 import duckdb
 
+from benchmark import seekparquet_check
 from benchmark.replay import SEEKPARQUET_MANIFEST_NAME, ReplayError
 
 DUCKDB_WRITER_VERSION = "1.5.5"
@@ -36,27 +37,17 @@ def seekparquet_identity(directory: Path) -> str:
     """Return a SeekParquet dataset's ``fixture_sha256``: the SHA-256 of its ``manifest.json``.
 
     The manifest names every part's path, size and SHA-256, so the digest of its
-    bytes identifies the dataset. Each part under ``data/`` is checked against
-    its entry here, exactly as job staging checks it, so a digest is never
-    printed for a dataset that would fail to stage.
+    bytes identifies the dataset. The dataset is checked by the same code job
+    staging runs (``benchmark.seekparquet_check``), so a digest is never printed
+    for a dataset that would fail to stage: a refreshed or sliced manifest, a
+    part outside ``data/<name>.parquet``, a symlink, or a part that does not
+    match its entry is refused.
     """
-    manifest_path = directory / SEEKPARQUET_MANIFEST_NAME
-    raw = manifest_path.read_bytes()
-    manifest = json.loads(raw)
-    if not isinstance(manifest, dict) or manifest.get("format") != "seekparquet":
-        raise ReplayError(f"{manifest_path} is not a SeekParquet manifest")
-    parts = manifest.get("parts")
-    if not isinstance(parts, list) or not parts or not all(isinstance(p, dict) for p in parts):
-        raise ReplayError(f"{manifest_path} names no parts")
-    named = sorted(str(part.get("path")) for part in parts)
-    staged = sorted(f"data/{path.name}" for path in (directory / "data").glob("*.parquet"))
-    if named != staged or len(set(named)) != len(named):
-        raise ReplayError(f"{directory}/data parts differ from the manifest")
-    for part in parts:
-        path = directory / str(part["path"])
-        if path.stat().st_size != part.get("bytes") or _sha256_file(path) != part.get("sha256"):
-            raise ReplayError(f"{path} does not match its manifest entry")
-    return hashlib.sha256(raw).hexdigest()
+    try:
+        seekparquet_check.verify_dataset(str(directory))
+    except seekparquet_check.ManifestError as exc:
+        raise ReplayError(str(exc)) from None
+    return hashlib.sha256((directory / SEEKPARQUET_MANIFEST_NAME).read_bytes()).hexdigest()
 
 
 def generate_parquet(query_path: Path, output_path: Path) -> None:

@@ -256,7 +256,7 @@ def test_replay_case_slot_attempt_and_request_keep_one_canonical_document(
             "--prefetch-window-rows",
             "12500",
             "--prefetch-max-windows",
-            "96",
+            "192",
         ],
         "options": (
             "--network host --cpuset-cpus=0-1,4-5 --memory=4g --memory-swap=4g "
@@ -2232,6 +2232,40 @@ def test_the_seekparquet_staging_check_refuses_parts_outside_the_manifest(tmp_pa
     assert "does not match" in run("verify", str(dataset)).stderr
     (dataset / "data" / "part-00001.parquet").unlink()
     assert "differ from the manifest" in run("verify", str(dataset)).stderr
+
+    # A refreshed snapshot or a sliced part serves rows other than its parts'
+    # whole files; staging refuses it before downloading anything it names.
+    manifest = json.loads((dataset / "manifest.json").read_text())
+    for refreshed in (
+        {**manifest, "extensions": {"swath": {"initial_manifest_sha256": "a" * 64}}},
+        {**manifest, "parts": [{**manifest["parts"][0], "first_row": 0, "file_rows": 9}]},
+    ):
+        (dataset / "manifest.json").write_text(json.dumps(refreshed))
+        listed = run("list", "gs://fixtures/ds/", str(dataset))
+        assert listed.returncode != 0 and listed.stdout == ""
+        assert "refused" in listed.stderr
+
+
+def test_a_go_case_on_an_unapproved_image_is_refused_at_render_time(tmp_path: Path) -> None:
+    """Stating Go is a claim about the image: the release's Java image under a Go
+    label must not launch."""
+    plan = Plan.load(REPLAY_CANARY)
+    case = plan.cases[0]
+    images = image_set(tmp_path)
+    launch = context(plan, case, images)
+    attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+    document = json.loads(attempt.replay or "null")
+    document["backend"]["server_image_uri"] = (
+        "ghcr.io/varveio/swath-replay@sha256:"
+        "3955f242f25294d3ebc6d63d3cf23e2a2694f7f1c9a5334dc6ec1054b0a69097"
+    )
+    relabelled = replace(
+        attempt, replay=json.dumps(document, sort_keys=True, separators=(",", ":"))
+    )
+    with pytest.raises(ledger.CampaignError, match="not an approved Go replay image"):
+        gcp_batch.render_batch_job(
+            relabelled, images.image_for(case.tool), suite=SUITE, options=launch.options
+        )
 
 
 def test_the_go_canary_launches_the_released_go_image_by_digest() -> None:

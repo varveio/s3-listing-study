@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -400,7 +401,7 @@ def test_a_recorded_java_document_keeps_its_bytes_and_go_is_its_own_identity() -
         ({"serving_mode": "duckdb"}, "only sorted"),
         ({"fixture_uri": None}, "staged fixture_uri"),
         ({"replay_delimiter_connections": 16}, "Java replay flag"),
-        ({"replay_max_concurrent_requests": 4}, "at least 8"),
+        ({"replay_max_concurrent_requests": 4}, "8 to"),
         ({"replay_list_index": False, "replay_list_index_max_bytes": 1024}, "requires"),
         ({"replay_list_index": 1}, "boolean"),
         ({"fixture_uri": FIXTURE_ROOT}, "manifest.json"),
@@ -438,49 +439,28 @@ def test_go_controls_are_refused_for_a_java_document(allocation: dict[str, objec
         replay.parse_document(java)
 
 
-def test_list_index_line_parser_reads_the_released_server_and_refuses_ambiguity() -> None:
-    golden = json.loads(GO_GOLDEN.read_text())
-    real = next(line for line in golden["server_lines"] if "list_index" in line)
-    parsed = replay.parse_list_index_line("2026-12-16T11:00:00Z " + real + "\n")
-    assert parsed is not None
-    assert (parsed["state"], parsed["groups_indexed"], parsed["has_index"]) == ("built", 1, True)
-    assert replay.parse_list_index_line("\n".join(golden["server_lines"][:1])) is None
-    failed = real.replace("state=built", "state=failed") + ' error="open: \\"x\\" gone"'
-    assert replay.parse_list_index_line(failed)["error"] == 'open: "x" gone'  # type: ignore[index]
-    unsupported = real.replace("state=built", "state=unsupported")
-    assert replay.parse_list_index_line(unsupported)["state"] == "unsupported"  # type: ignore[index]
-    for bad in (
-        real + "\n" + real,
-        real.replace("state=built", "state=maybe"),
-        real.replace(" pages=2", ""),
-        real.replace(" has_index=true", ""),
-        real + " surprise=1",
-        real + ' error="not failed"',
-        real.replace("state=built", "state=failed"),
-        real.replace("has_index=true", "has_index=1"),
-        real.replace("seconds=0.000", "seconds=NaN"),
-        real.replace("entries=16", "entries=-16"),
-    ):
-        with pytest.raises(replay.ReplayError):
-            replay.parse_list_index_line(bad)
+INJECTED = {
+    "deadlines_ms": {"worker_page": 40, "pivot_probe": 20, "structure_probe": 30},
+    "scale": 1.0,
+    "jitter": "none",
+}
 
 
-def test_the_released_go_server_meters_satisfy_the_evidence_contract() -> None:
-    """A real v0.6.0 scrape: the counters, timers and index meters the gate and
-    the list-index summary read are where the Java server kept them."""
+def golden_case(**changes: object) -> replay.ReplayConfig:
+    """The case the golden scrape's server was started for (see its provenance)."""
+    values: dict[str, object] = {
+        "latency_model": INJECTED,
+        "replay_max_concurrent_requests": 64,
+        "replay_list_index": True,
+        "replay_list_index_max_bytes": 67108864,
+    }
+    values.update(changes)
+    return replay.parse_document(go_document(**values))
+
+
+def golden_evidence() -> dict[str, Any]:
     golden = json.loads(GO_GOLDEN.read_text())
-    go = replay.parse_document(
-        go_document(
-            latency_model={
-                "deadlines_ms": {"worker_page": 40, "pivot_probe": 20, "structure_probe": 30},
-                "scale": 1.0,
-                "jitter": "none",
-            },
-            replay_list_index=True,
-            replay_list_index_max_bytes=67108864,
-        )
-    )
-    observed = {
+    return {
         "readiness": {"state": "ready"},
         "before": golden["before"],
         "after": golden["after"],
@@ -488,49 +468,186 @@ def test_the_released_go_server_meters_satisfy_the_evidence_contract() -> None:
         "resource_samples": [{"server_cpuset_utilization": 0.1}] * 5,
         "errors": [],
     }
-    assert replay.evidence_errors(go, observed, purpose="canary") == ()
+
+
+def test_the_released_go_server_meters_satisfy_the_evidence_contract() -> None:
+    """A real v0.6.0 scrape: the counters, timers, serving block and index meters
+    the gate reads are where the contract expects them, and agree with the case."""
+    go = golden_case()
+    observed = golden_evidence()
+    assert (
+        replay.evidence_errors(go, observed, purpose="canary", bucket="runner-replay-canary") == ()
+    )
     timing = replay.replay_timing_assessment(go, observed)
     assert timing["state"] == replay.TIMING_VALID
     shapes = timing["shapes"]
     assert isinstance(shapes, dict) and set(shapes) == set(replay.INJECT_SHAPES)
     summary = replay.list_index_summary(go, observed)
     assert summary is not None and summary["reasons"] == []
-    line = replay.parse_list_index_line("\n".join(golden["server_lines"]))
-    assert line is not None
     build = summary["build"]
-    assert isinstance(build, dict)
-    for field in ("groups_indexed", "pages", "entries", "bytes", "max_bytes"):
-        assert build[field] == line[field]
-    assert build["builds_recorded"] == 1
+    assert isinstance(build, dict) and build["builds_recorded"] == 1 and build["entries"] == 16
     interval = summary["interval"]
     assert isinstance(interval, dict) and interval["skips"] > 0
-    off = replay.parse_document(go_document(replay_list_index=False))
-    assert replay.list_index_summary(off, observed)["reasons"] == [  # type: ignore[index]
-        "the server recorded a list-index build that was not requested"
-    ]
     assert replay.list_index_summary(config(), observed) is None
+
+
+@pytest.mark.parametrize(
+    ("case", "edit", "reason"),
+    [
+        ({"latency_model": "none"}, None, "latency_injection='shape'"),
+        ({}, ("latency_injection", "off"), "latency_injection='off'"),
+        ({"replay_max_concurrent_requests": 512}, None, "max_concurrent_requests=64"),
+        ({"replay_response_buffer_budget_bytes": 1 << 30}, None, "response_buffer_budget"),
+        ({}, ("bucket", "another-bucket"), "bucket='another-bucket'"),
+        ({}, ("fixture_identity", "f" * 64), "fixture identity changed"),
+        ({"replay_list_index": False, "replay_list_index_max_bytes": None}, None, "list index"),
+    ],
+)
+def test_a_go_scrape_that_contradicts_the_case_is_refused_and_never_graded(
+    case: dict[str, object], edit: tuple[str, object] | None, reason: str
+) -> None:
+    """The server's own account of what it served must be the case; a proven
+    contradiction refuses the evidence and keeps the grade off TIMING_VALID."""
+    changes = dict(case)
+    if changes.get("replay_list_index_max_bytes", 0) is None:
+        changes.pop("replay_list_index_max_bytes")
+        document = go_document(
+            latency_model=INJECTED, replay_max_concurrent_requests=64, replay_list_index=False
+        )
+        go = replay.parse_document(document)
+    else:
+        go = golden_case(**changes)
+    observed = golden_evidence()
+    if edit is not None:
+        field, value = edit
+        observed["after"] = json.loads(json.dumps(observed["after"]))
+        observed["after"]["metrics"]["serving"][field] = value
+    errors = replay.evidence_errors(go, observed, purpose="canary", bucket="runner-replay-canary")
+    assert any(reason in error for error in errors), errors
+    timing = replay.replay_timing_assessment(go, observed, bucket="runner-replay-canary")
+    assert timing["state"] != replay.TIMING_VALID
+
+
+def test_a_go_launch_needs_an_approved_image_digest() -> None:
+    approved = "ghcr.io/varveio/swath-replay@" + next(iter(replay.APPROVED_GO_REPLAY_IMAGES))
+    replay.require_approved_go_image(approved)
+    release_java = (
+        "ghcr.io/varveio/swath-replay@sha256:"
+        "3955f242f25294d3ebc6d63d3cf23e2a2694f7f1c9a5334dc6ec1054b0a69097"
+    )
+    with pytest.raises(replay.ReplayError, match="not an approved Go replay image"):
+        replay.require_approved_go_image(release_java)
+
+
+@pytest.mark.parametrize(
+    ("scale", "served_ms"),
+    [(1.0, (100.0, 50.0, 50.0)), (2.0, (50.0, 25.0, 25.0)), (0.5, (200.0, 100.0, 100.0))],
+)
+def test_the_grade_reads_deadlines_as_the_server_serves_them(
+    scale: float, served_ms: tuple[float, float, float]
+) -> None:
+    """Both servers divide a deadline by the scale; the gate must judge the hold
+    the server applied, not the declared value times the scale."""
+    document = timing_config().as_dict()
+    backend = document["backend"]
+    assert isinstance(backend, dict) and isinstance(backend["latency_model"], dict)
+    backend["latency_model"]["scale"] = scale
+    scaled = replay.parse_document(document)
+    assessment = replay.replay_timing_assessment(
+        scaled, timing_evidence(mean_ratio=0.2, overruns=0, cpu=(0.1,) * 5)
+    )
+    shapes = assessment["shapes"]
+    assert isinstance(shapes, dict)
+    assert shapes["worker_page"]["requested_ms"] == served_ms[0]
+    for shape, served in zip(replay.INJECT_SHAPES, served_ms, strict=True):
+        assert (
+            replay.served_deadline_ns(dict(scaled.backend.latency_deadlines_ms or ())[shape], scale)
+            == served * 1e6
+        )
+    backend["latency_model"]["scale"] = 100.0
+    with pytest.raises(replay.ReplayError, match="under 1 ms"):
+        replay.parse_document(document)
+
+
+@pytest.mark.parametrize(
+    ("allocation", "match"),
+    [
+        ({"replay_max_concurrent_requests": (1 << 30) + 1}, "concurrent requests"),
+        ({"replay_response_buffer_budget_bytes": 32 * 1024 * 1024}, "one largest response"),
+        ({"replay_list_index_max_bytes": 1 << 63}, "64-bit"),
+        ({"replay_parquet_connections": 1 << 63}, "64-bit"),
+    ],
+)
+def test_go_allocations_outside_the_servers_bounds_are_refused_at_plan_time(
+    allocation: dict[str, object], match: str
+) -> None:
+    with pytest.raises(replay.ReplayError, match=match):
+        replay.parse_document(go_document(**allocation))
+
+
+def _dataset(root: Path, **manifest: object) -> str:
+    (root / "data").mkdir(parents=True)
+    body = b"one part"
+    (root / "data" / "part-00000.parquet").write_bytes(body)
+    entry = {
+        "path": "data/part-00000.parquet",
+        "bytes": len(body),
+        "sha256": hashlib.sha256(body).hexdigest(),
+    }
+    document: dict[str, object] = {"format": "seekparquet", "parts": [entry]}
+    for key, value in manifest.items():
+        if key == "part":
+            assert isinstance(value, dict)
+            entry.update(value)
+        else:
+            document[key] = value
+    raw = json.dumps(document).encode()
+    (root / "manifest.json").write_bytes(raw)
+    return hashlib.sha256(raw).hexdigest()
 
 
 def test_seekparquet_identity_is_the_manifest_digest_and_checks_every_part(
     tmp_path: Path,
 ) -> None:
     dataset = tmp_path / "dataset"
-    (dataset / "data").mkdir(parents=True)
-    body = b"one part"
-    entry = {
-        "path": "data/part-00000.parquet",
-        "bytes": len(body),
-        "sha256": hashlib.sha256(body).hexdigest(),
-    }
-    (dataset / "data" / "part-00000.parquet").write_bytes(body)
-    raw = json.dumps({"format": "seekparquet", "parts": [entry]}).encode()
-    (dataset / "manifest.json").write_bytes(raw)
-
-    assert replay_fixture.seekparquet_identity(dataset) == hashlib.sha256(raw).hexdigest()
-    assert replay_fixture.main([str(dataset), "--expect", hashlib.sha256(raw).hexdigest()]) == 0
+    digest = _dataset(dataset)
+    assert replay_fixture.seekparquet_identity(dataset) == digest
+    assert replay_fixture.main([str(dataset), "--expect", digest]) == 0
     (dataset / "data" / "part-00000.parquet").write_bytes(b"tampered")
     with pytest.raises(replay.ReplayError, match="does not match"):
         replay_fixture.seekparquet_identity(dataset)
-    (dataset / "data" / "part-00001.parquet").write_bytes(body)
+    (dataset / "data" / "part-00001.parquet").write_bytes(b"one part")
     with pytest.raises(replay.ReplayError, match="differ from the manifest"):
+        replay_fixture.seekparquet_identity(dataset)
+
+
+@pytest.mark.parametrize(
+    ("manifest", "match"),
+    [
+        ({"extensions": {"swath": {"initial_manifest_sha256": "a" * 64}}}, "refreshed snapshot"),
+        ({"extensions": {"swath": {"refreshed_ranges": []}}}, "refreshed snapshot"),
+        ({"part": {"first_row": 0, "file_rows": 1}}, "sliced"),
+        ({"part": {"file_rows": 1}}, "sliced"),
+        ({"part": {"path": "data/part 0.parquet"}}, "data/<name>.parquet"),
+        ({"part": {"path": "patches/part-00000.parquet"}}, "data/<name>.parquet"),
+    ],
+)
+def test_only_a_whole_first_snapshot_dataset_has_an_identity(
+    tmp_path: Path, manifest: dict[str, object], match: str
+) -> None:
+    """A refreshed or sliced manifest serves rows other than its parts' whole
+    files (Swath v0.6.0 reader/snapshot.go checkInitial); local identity and job
+    staging refuse it alike, because they are one check."""
+    _dataset(tmp_path / "dataset", **manifest)
+    with pytest.raises(replay.ReplayError, match=re.escape(match)):
+        replay_fixture.seekparquet_identity(tmp_path / "dataset")
+
+
+def test_a_symlinked_part_has_no_identity(tmp_path: Path) -> None:
+    dataset = tmp_path / "dataset"
+    _dataset(dataset)
+    outside = tmp_path / "outside.parquet"
+    (dataset / "data" / "part-00000.parquet").rename(outside)
+    (dataset / "data" / "part-00000.parquet").symlink_to(outside)
+    with pytest.raises(replay.ReplayError, match="not a regular file"):
         replay_fixture.seekparquet_identity(dataset)

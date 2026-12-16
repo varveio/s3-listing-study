@@ -53,7 +53,9 @@ def _replay_summary(row: sqlite3.Row, result: Mapping[str, object]) -> dict[str,
         return None
     evidence = result.get("replay_evidence")
     config = replay_contract.parse_document(str(row["replay"]))
-    refusals = replay_contract.replay_refusals(config, evidence, purpose=str(row["purpose"]))
+    refusals = replay_contract.replay_refusals(
+        config, evidence, purpose=str(row["purpose"]), bucket=str(row["target_bucket"])
+    )
     # The Go server's listing index, derived from the same retained meters; a
     # Java row has none and its receipt keeps exactly the keys it always had.
     list_index = replay_contract.list_index_summary(config, evidence)
