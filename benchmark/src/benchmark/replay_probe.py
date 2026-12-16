@@ -381,10 +381,8 @@ def design(
         raise ProbeError(f"deadlines_ms must give each of {SHAPES} a positive served deadline")
     if warmup_s <= 0 or start_stagger_ms < 0 or min_observations < 1 or floor_s <= 0:
         raise ProbeError("warmup_s, start_stagger_ms, min_observations or floor_s is out of range")
-    if start_stagger_ms / 1000 >= min(warmup_s, floor_s):
-        # Every worker then starts inside the warm-up and inside every
-        # measured window, so the stagger adds no time to the run.
-        raise ProbeError("start_stagger_ms must fit inside the warm-up and the shortest stage")
+    if start_stagger_ms / 1000 >= warmup_s:
+        raise ProbeError("start_stagger_ms must fit inside the warm-up")
     if set(mix) - set(SHAPES) or min(mix.values(), default=0) < 0 or not any(mix.values()):
         raise ProbeError(f"mix must weight some of {SHAPES}")
     mixes: dict[str, dict[str, int]] = {shape: {shape: 1} for shape in SHAPES}
@@ -410,6 +408,10 @@ def design(
                     f"{min_observations} observations of every shape, over {max_stage_s:.0f} s"
                 )
             durations[name][load] = seconds
+    if start_stagger_ms / 1000 >= min(min(loads.values()) for loads in durations.values()):
+        # Every worker then starts inside the warm-up and inside every
+        # measured window, so the stagger adds no time to the run.
+        raise ProbeError("start_stagger_ms must fit inside the shortest measured stage")
     return {
         "target_concurrency": target_concurrency,
         "phases": phases,
@@ -809,8 +811,8 @@ def acceptance(
     - ``insufficient``: the stage is missing or does not run the design's
       concurrency, it holds fewer than the design's minimum observations of
       the shape, a latency statistic is missing or not finite, a mandatory
-      server meter is missing, repeated, fractional or decreasing at a
-      boundary, the server's own counts disagree or do not reconcile with what
+      server meter is missing, repeated or decreasing at a boundary or
+      changes by a fractional count, the server's own counts disagree or do not reconcile with what
       the probe sent, the stage's totals do not add up, the probe's CPU
       readings are missing, decreasing or do not bracket the load, no deadline
       was injected for the shape, or the evidence is otherwise malformed;

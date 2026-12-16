@@ -115,17 +115,20 @@ type record struct {
 	// NewConnection is true when this request had to open its worker's
 	// connection: the first of a warm-up, or a reopening after a failure or a
 	// server close, which the stage counts.
-	NewConnection bool   `json:"new_connection"`
-	Status        int    `json:"status,omitempty"`
-	Entries       int    `json:"entries"`
-	First         string `json:"first"`
-	Last          string `json:"last"`
-	Truncated     bool   `json:"truncated"`
-	Match         bool   `json:"match"`
-	Error         string `json:"error,omitempty"`
-	ErrorKind     string `json:"error_kind,omitempty"`
-	Mismatch      string `json:"mismatch,omitempty"`
-	ServerError   string `json:"server_error,omitempty"`
+	NewConnection bool `json:"new_connection"`
+	// FailedDial is true when this request's connection attempt failed; such
+	// a request opened nothing and is a transport error.
+	FailedDial  bool   `json:"failed_dial,omitempty"`
+	Status      int    `json:"status,omitempty"`
+	Entries     int    `json:"entries"`
+	First       string `json:"first"`
+	Last        string `json:"last"`
+	Truncated   bool   `json:"truncated"`
+	Match       bool   `json:"match"`
+	Error       string `json:"error,omitempty"`
+	ErrorKind   string `json:"error_kind,omitempty"`
+	Mismatch    string `json:"mismatch,omitempty"`
+	ServerError string `json:"server_error,omitempty"`
 }
 
 // conn is one worker's connection. The probe speaks HTTP/1.1 itself, rather
@@ -211,14 +214,16 @@ func (p *prober) do(worker int, req planRequest) *record {
 		return fail("protocol", errors.New("bytes arrived on the idle connection before this request"))
 	}
 	if c == nil {
-		r.NewConnection = true
 		dialer := p.dialer
 		dialer.Deadline = deadline
 		nc, err := dialer.Dial("tcp", p.host)
-		r.ConnectedNs = p.now()
 		if err != nil {
+			// A dial that failed opened nothing: it is a transport error,
+			// counted apart from connections.
+			r.FailedDial = true
 			return fail(errorKind(err, "connect"), err)
 		}
+		r.NewConnection, r.ConnectedNs = true, p.now()
 		c = &conn{c: nc, br: bufio.NewReaderSize(nc, 64*1024)}
 		p.conns[worker] = c
 	}
@@ -545,6 +550,7 @@ type stageSummary struct {
 	// or nothing in the measured run, is counted apart: that is a concurrency
 	// shortfall, not a connection failure.
 	ReopenedConnections  int       `json:"reopened_connections"`
+	FailedDials          int       `json:"failed_dials"`
 	WorkersWithoutWarmup int       `json:"workers_without_warmup"`
 	WorkersNotMeasured   int       `json:"workers_not_measured"`
 	AtStart              *boundary `json:"at_start"`
@@ -668,7 +674,7 @@ func (p *prober) runStage(phase phaseDesign, load string, seq *sequence) *stageS
 	sum.AtEnd = p.boundary(false)
 	sum.UnsolicitedAtClose = p.closeAll()
 	sum.AchievedMean = meanConcurrency(measured, sum.StartNs, sum.StopNs)
-	sum.ReopenedConnections, sum.WorkersWithoutWarmup, sum.WorkersNotMeasured = connectionAccount(workers, warm, measured)
+	sum.ReopenedConnections, sum.FailedDials, sum.WorkersWithoutWarmup, sum.WorkersNotMeasured = connectionAccount(workers, warm, measured)
 	var kept []*record
 	byShape := map[string][]*record{}
 	sum.Run, sum.Sent = stats(measured), map[string]int{}
@@ -692,9 +698,9 @@ func (p *prober) runStage(phase phaseDesign, load string, seq *sequence) *stageS
 }
 
 // connectionAccount counts, per worker, the connections it opened after its
-// first, and the workers that sent nothing in the warm-up or in the measured
-// run.
-func connectionAccount(workers int, warm, measured []*record) (reopened, withoutWarmup, notMeasured int) {
+// first, the dials that failed (which opened nothing), and the workers that
+// sent nothing in the warm-up or in the measured run.
+func connectionAccount(workers int, warm, measured []*record) (reopened, failedDials, withoutWarmup, notMeasured int) {
 	opened := make([]int, workers)
 	warmed := make([]bool, workers)
 	ran := make([]bool, workers)
@@ -703,11 +709,17 @@ func connectionAccount(workers int, warm, measured []*record) (reopened, without
 		if r.NewConnection {
 			opened[r.Worker]++
 		}
+		if r.FailedDial {
+			failedDials++
+		}
 	}
 	for _, r := range measured {
 		ran[r.Worker] = true
 		if r.NewConnection {
 			opened[r.Worker]++
+		}
+		if r.FailedDial {
+			failedDials++
 		}
 	}
 	for w := 0; w < workers; w++ {
@@ -719,7 +731,7 @@ func connectionAccount(workers int, warm, measured []*record) (reopened, without
 			notMeasured++
 		}
 	}
-	return reopened, withoutWarmup, notMeasured
+	return reopened, failedDials, withoutWarmup, notMeasured
 }
 
 type inflightSample struct {

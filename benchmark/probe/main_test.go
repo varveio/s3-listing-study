@@ -388,19 +388,76 @@ func TestAFailedRequestIsRecordedOnceAndNeverResent(t *testing.T) {
 }
 
 // A worker's first connection is expected wherever it opens; only a later
-// one is a reopening, and a worker that missed a run is counted apart.
+// one is a reopening, a failed dial opens nothing, and a worker that missed a
+// run is counted apart.
 func TestConnectionsAreAccountedPerWorker(t *testing.T) {
-	warm := []*record{{Worker: 0, NewConnection: true}, {Worker: 0}}
-	measured := []*record{
+	warm := []*record{
+		{Worker: 0, FailedDial: true}, {Worker: 0, FailedDial: true}, {Worker: 0, FailedDial: true},
+		{Worker: 0, NewConnection: true}, // its first
 		{Worker: 0},
-		{Worker: 1, NewConnection: true}, // missed the warm-up: its first, not a reopening
-		{Worker: 1},
-		{Worker: 2, NewConnection: true},
-		{Worker: 2, NewConnection: true}, // a reopening
 	}
-	reopened, withoutWarmup, notMeasured := connectionAccount(4, warm, measured)
-	if reopened != 1 || withoutWarmup != 3 || notMeasured != 1 {
-		t.Errorf("reopened %d, without warm-up %d, not measured %d", reopened, withoutWarmup, notMeasured)
+	measured := []*record{
+		{Worker: 0, NewConnection: true}, // a genuine reopening
+		{Worker: 1, NewConnection: true}, // missed the warm-up: its first, not a reopening
+	}
+	reopened, failed, withoutWarmup, notMeasured := connectionAccount(4, warm, measured)
+	if reopened != 1 || failed != 3 || withoutWarmup != 3 || notMeasured != 2 {
+		t.Errorf("reopened %d, failed dials %d, without warm-up %d, not measured %d", reopened, failed, withoutWarmup, notMeasured)
+	}
+}
+
+// Refused dials against a stopped server, then the first connection, then a
+// reopening after the server closes it: three failed dials, one reopening.
+func TestAFailedDialOpensNothing(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := listener.Addr().String()
+	_ = listener.Close() // nothing listens: dials are refused
+	p := newProber(t, "http://"+address, testDesign())
+	body := string(testdata(t, "pivot.xml"))
+	listed, _ := parseListing([]byte(body))
+	pivot := planRequest{ID: "q", Shape: "pivot_probe", StartAfter: "x", MaxKeys: 1, Expect: asExpectation(listed)}
+	var records []*record
+	for i := 0; i < 3; i++ {
+		r := p.do(0, pivot)
+		if !r.FailedDial || r.NewConnection || r.ConnectedNs != 0 || r.ErrorKind != "refused" {
+			t.Fatalf("refused dial: %+v", r)
+		}
+		records = append(records, r)
+	}
+	listener, err = net.Listen("tcp", address)
+	if err != nil {
+		t.Skipf("the port was taken meanwhile: %v", err)
+	}
+	defer listener.Close()
+	answer := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", len(body), body)
+	go func() {
+		for {
+			c, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer c.Close()
+				// Answer once and close: the next request must reopen.
+				if _, err := http.ReadRequest(bufio.NewReader(c)); err == nil {
+					_, _ = io.WriteString(c, answer)
+				}
+			}()
+		}
+	}()
+	for i := 0; i < 2; i++ {
+		r := p.do(0, pivot)
+		if !r.Match || !r.NewConnection || r.FailedDial || r.ConnectedNs == 0 {
+			t.Fatalf("connected request %d: %+v", i, r)
+		}
+		records = append(records, r)
+	}
+	reopened, failed, _, _ := connectionAccount(1, records, nil)
+	if failed != 3 || reopened != 1 {
+		t.Errorf("failed dials %d, reopened %d; want 3 and 1", failed, reopened)
 	}
 }
 

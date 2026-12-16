@@ -463,15 +463,24 @@ def test_the_accept_command_reads_a_cut_short_summary_as_insufficient(
     assert json.loads(capsys.readouterr().out)["overall"] == "insufficient"
 
 
-def test_the_stagger_must_fit_inside_the_warm_up() -> None:
-    with pytest.raises(replay_probe.ProbeError, match="stagger"):
-        replay_probe.design(
+def test_the_stagger_must_fit_inside_the_warm_up_and_the_shortest_sized_stage() -> None:
+    def sized(warmup_s: float, stagger_ms: float, floor_s: float) -> dict[str, Any]:
+        return replay_probe.design(
             target_concurrency=4,
             deadlines_ms=FOURCAST,
-            warmup_s=1,
-            start_stagger_ms=120_000,
+            warmup_s=warmup_s,
+            start_stagger_ms=stagger_ms,
             min_observations=1,
+            floor_s=floor_s,
         )
+
+    with pytest.raises(replay_probe.ProbeError, match="inside the warm-up"):
+        sized(1, 120_000, 60)
+    with pytest.raises(replay_probe.ProbeError, match="shortest measured stage"):
+        sized(20, 12_000, 2)  # stages round up to 10 s
+    # Two seconds fits a five-second warm-up and ten-second stages, whatever
+    # the floor below them.
+    assert sized(5, 2_000, 10)["start_stagger_ms"] == 2_000
 
 
 def test_a_missing_stage_is_a_row_and_each_row_reports_this_stage() -> None:
