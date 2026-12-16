@@ -61,9 +61,14 @@ then look exhausted.
 | `collect-jsonl` | `list(...).collect()` then write | same; materializing | Optional; same memory budget as other materializing products |
 
 - **Prefix rule:** obstore prefixes are path segments, while
-  `CommandRequest.prefix` is a literal S3 prefix. Pass an empty prefix as none.
-  Pass a prefix ending in `/` with the slash removed. **Refuse** any other
-  prefix with `CommandAdapterError` rather than silently widening it.
+  `CommandRequest.prefix` is a literal S3 prefix. An empty prefix is passed as
+  none. A non-empty prefix is accepted only if it ends in `/` and, with exactly
+  that one final slash removed, is non-empty and survives `Path::parse`
+  unchanged. Pass that stripped form. Refuse every other non-empty prefix with
+  `CommandAdapterError`. The rule rejects `foo` (not segment-terminated), `/`
+  (would become a whole-bucket listing), `/foo/` (the leading slash is
+  stripped) and `foo//` (the trailing slash is stripped), as well as anything
+  with an empty, `.` or `..` segment or a control character.
 - **Endpoint:** a non-empty `endpoint_url` is rendered explicitly, path-style,
   with `allow_http` only for `http:` URLs. Empty leaves argv byte-identical.
 - **Signing:** `SUPPORTS_UNSIGNED = True` via `skip_signature=True`. Signed
@@ -71,10 +76,18 @@ then look exhausted.
   `S3Store` reads through `from_env`. The adapter never puts a secret in argv.
   Do not offer `request_payer` with unsigned runs; it is ineffective there.
 - **Axes and config:** there is no concurrency knob, so the `concurrency` axis
-  is absent, not `Inert`. `CONFIG_KEYS = ("chunk_size",)` with
-  `Default(50, "source@117240d")`. Retry and timeout settings stay at upstream
-  defaults unless the owner approves an explored knob, and are then declared
-  per mode.
+  is absent, not `Inert`. `CONFIG_KEYS = frozenset({"chunk_size"})`, since
+  `load_command_adapter` requires a `frozenset[str]`. `chunk_size` is not one of
+  `RESERVED_AXES` (`concurrency`, `heap_percent`, `segments`), so `Mode.axes`
+  cannot declare it and `Default(...)` cannot record it. Instead, follow s7cmd's
+  `parallel_depth` pattern. `build_command` reads
+  `request.config.get("chunk_size", 50)` (upstream default, source@117240d),
+  validates it as a positive int, and always renders `--chunk-size N`
+  explicitly, so the recorded exact command carries the value. The provenance
+  goes in a module docstring. The cost: an omitted key and an explicit `50`
+  produce different config blobs. Reserving a new axis name instead is an
+  owner decision, not part of this step. Retry and timeout settings stay at
+  upstream defaults unless the owner approves an explored knob.
 
 ## Five-field normalization (`adapter/normalize.py`)
 
