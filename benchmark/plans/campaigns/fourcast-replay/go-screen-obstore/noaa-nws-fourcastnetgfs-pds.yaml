@@ -7,8 +7,10 @@
 # row is an uncalibrated functional screen under the methodology's 2026-12-16
 # screening change (docs/methodology.md, Stage 1): it decides capability,
 # completion, count, memory and budget, never selection or comparison by wall
-# time. It adds one cell for obstore, registered after go-screen was written;
-# every other tool is screened there and excluded here.
+# time. It adds one cell for obstore, registered after go-screen was written.
+# The ten other tools go-screen runs are excluded here by name; s4cmd, also
+# registered, is in the shared exclusion in tools.yaml (and excluded in
+# go-screen).
 #
 # Cohort: serial. n4-highcpu-4, subject 2 vCPU / 2 GiB, replay 1 vCPU / 4 GiB,
 # 1 vCPU and 2 GiB left to the host, as go-screen's serial rows. Whether the
@@ -31,8 +33,9 @@
 # Single continuation chain (rule 3), with no request of the other two shapes
 # declared:
 #   obstore stream-jsonl        list-is-one-serial-chain
-# Locally against this server image it sent ceil(N/1000) worker-page requests
-# and nothing else (claim replay-pages-only). On FourCast it must show 4,082
+# Locally against this server image each completed listing reached the server
+# as ceil(N/1000) requests in all, every one a 2xx worker page (claim
+# replay-pages-only). On FourCast it must show 4,082
 # worker-page requests, no pivot or structure probe, and no HTTP error.
 #
 # Selection category: serial, in neither category. Documented default width:

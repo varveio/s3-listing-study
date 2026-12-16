@@ -5,11 +5,11 @@
   "claims": [
     {
       "id": "subject-is-0-12-1-over-object-store-0-14-2",
-      "statement": "The subject is the official obstore 0.12.1 cp311-abi3 manylinux x86_64 wheel (sha256 d31b255a...933af2), built from tag py-v0.12.1; its extension module reports object_store 0.14.2 from the crates.io registry.",
+      "statement": "The subject is the obstore 0.12.1 cp311-abi3 manylinux x86_64 wheel PyPI publishes for that release (sha256 d31b255a...933af2); the release is tagged py-v0.12.1 at commit 117240d, and the wheel's extension module reports object_store 0.14.2 from the crates.io registry.",
       "scope": "structure",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The version constants are what the wheel's build recorded from obstore's lockfile (obstore/build.rs), read inside the built toolbox stage. They identify the lock entry the build saw, not a byte-level proof of the compiled code; wheels are built without --locked.",
+      "qualification": "That the wheel was built from commit 117240d is not verified: no build provenance or attestation was checked, and the study's source anchors describe the tagged tree, not the wheel's bytes. The version constants are what the wheel's build recorded from obstore's lockfile (obstore/build.rs), read inside the built toolbox stage; they identify the lock entry the build saw, not the compiled code, and wheels are built without --locked.",
       "evidence": [
         {
           "kind": "source",
@@ -101,11 +101,11 @@
     },
     {
       "id": "replay-pages-only",
-      "statement": "Against the pinned Go replay server (swath-replay 0.6.0) the stream-jsonl mode issued exactly ceil(N/1000) worker-page requests for N listed objects, no pivot or structure probe, and every answer was 2xx: 3 requests for 2,048 objects, 3 for exactly 3,000 (no fourth request after a full last page), 1 for a 128-object prefix.",
+      "statement": "Against the pinned Go replay server (swath-replay 0.6.0) each completed stream-jsonl listing of N objects reached the server as ceil(N/1000) requests in all, every one of the worker-page shape and answered 2xx, with no pivot or structure probe: 3 requests for 2,048 objects, 3 for exactly 3,000 (no fourth request after the full last page), 1 for a 128-object prefix.",
       "scope": "compatibility",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "A local observation on two small generated fixtures with latency injected at the FourCast deadlines; the counts are the server's own counter changes around each run. It does not show page sizes, chain continuity, or behaviour at FourCast scale.",
+      "qualification": "A local observation on two small generated fixtures with latency injected at the FourCast deadlines; the counts are the server's own aggregate counter changes around each run. Aggregates do not show page sizes, chain continuity, how pagination ended (a missing and an empty token both end it), or a client-side retry of a request the server never received, nor anything at FourCast scale.",
       "evidence": [
         {
           "kind": "observation",
@@ -265,7 +265,7 @@
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading, and the emulator run, which listed 319 objects to 319 rows whose keys equal the populated keys with those slashes removed, including one duplicated key. A key that is exactly / (emitted as the empty string) could not be stored on the emulator and was not observed.",
+      "qualification": "Source reading, and the emulator run, which listed 321 objects to 321 rows whose keys equal the populated keys with those slashes removed, including one duplicated key. A key that is exactly / (which the parser would turn into the empty string) was not exercised.",
       "evidence": [
         {
           "kind": "source",
@@ -295,11 +295,11 @@
     },
     {
       "id": "bad-key-ends-listing",
-      "statement": "A returned key with an empty interior segment, a . or .. segment, or an ASCII control character (including 0x7f) fails its whole page and ends the listing with InvalidPathError: rows of earlier pages are delivered, no row of the failing page is.",
+      "statement": "A returned key with an empty interior segment, a . or .. segment, or an ASCII control character (including 0x7f) fails its whole page and ends the listing with InvalidPathError. No row of the failing page is delivered; of earlier pages, every chunk of chunk_size rows completed before the error is delivered, and the unfinished chunk the error interrupts is discarded with it.",
       "scope": "runtime",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading, and the emulator run: each of the five key classes under a prefix with five good keys sorting before it produced no rows and exit 1; with the bad key on the second 1,000-key page, exactly the first 1,000 rows were written. Upstream issue developmentseed/obstore#429 reports the empty-segment case; object_store 0.14.3 does not change Path::parse or the page conversion.",
+      "qualification": "Source reading, and the emulator run. Each of the five key classes, under a prefix with five good keys on the same page, produced no rows and exit 1; the good keys sort before the bad key only in the empty-segment case (they sort after it in the other four), so that case and the next one show loss of preceding good keys. With the bad key on the second 1,000-key page, 1,000 rows were written at chunk_size 50 (the chunks end on the page boundary) and 960 at chunk_size 60 (sixteen chunks; the forty rows of the unfinished chunk were discarded). Upstream issue developmentseed/obstore#429 reports the empty-segment case; object_store 0.14.3 does not change Path::parse or the page conversion.",
       "evidence": [
         {
           "kind": "source",
@@ -345,11 +345,11 @@
     },
     {
       "id": "stream-ends-cleanly-after-error",
-      "statement": "After the list stream raises, iterating it again ends with StopIteration, so a consumer that catches the error and continues sees what looks like a complete listing.",
+      "statement": "After the list stream raises an error that came from the listing itself (a failed request or response, or a key that does not parse, such as InvalidPathError), iterating it again ends with StopIteration, so a consumer that catches the error and continues sees what looks like a complete listing.",
       "scope": "runtime",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading (the stream is fused and pagination is Done after an error) and a direct probe in the built image that iterated once more after InvalidPathError. The launcher never iterates after an error.",
+      "qualification": "Source reading (the stream is fused, and pagination is Done after an error from the paginated listing) and a direct probe in the built image that iterated once more after InvalidPathError. An error raised later, while a chunk is converted to Python objects, leaves pagination as it was and is not covered; no such error was exercised. The launcher never iterates after any error.",
       "evidence": [
         {
           "kind": "source",

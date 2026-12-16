@@ -5,8 +5,10 @@ to the first rung of the 2026-12 functional screen, for obstore, which was
 registered after the [go-screen plan](../go-screen/noaa-nws-fourcastnetgfs-pds.yaml)
 was written. It serves the same fixture with the same deadlines, timeout, Spot
 capacity, single attempt and `purpose: diagnostic`; the fixture's provenance
-and checks are in [go-screen's README](../go-screen/README.md). Every other
-registered tool is screened there and excluded here. Not yet run.
+and checks are in [go-screen's README](../go-screen/README.md). The other ten
+registered tools that go-screen runs are excluded here by name; s4cmd, the
+twelfth, is in the shared exclusion in `benchmark/plans/tools.yaml` (and
+excluded in go-screen too). Not yet run.
 
 | | |
 | --- | --- |
@@ -24,5 +26,5 @@ is the only one this mode runs; later rungs are projected from it by
 arithmetic and never become rows
 ([`docs/methodology.md`](../../../../../docs/methodology.md#stage-1--controlled-replay-screening)).
 Locally, against this server image and two small fixtures, the mode sent
-`ceil(N/1000)` worker-page requests and nothing else
+`ceil(N/1000)` requests in all, every one a 2xx worker page
 ([observation](../../../../../tools/obstore/receipts/observations-v0.12.1/replay/observation.md)).

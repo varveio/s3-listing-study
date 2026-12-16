@@ -92,8 +92,11 @@ The argv:
   absence means the tool has no such setting, not that it was left unasked. A
   plan that states `concurrency` for obstore is refused.
 - **`chunk_size`** is the one config key (`CONFIG_KEYS`): how many rows obstore
-  hands Python per step. It changes no request (claim
-  `chunk-size-is-conversion-only`). `build_command` always renders it,
+  hands Python per step, a 64-bit unsigned integer in the binding, so a value
+  above 2^64 − 1 is refused. It changes no request (claim
+  `chunk-size-is-conversion-only`), but it decides how many rows of earlier
+  pages a failed listing loses with its unfinished chunk (claim
+  `bad-key-ends-listing`). `build_command` always renders it,
   defaulting to obstore's own 50, so the recorded argv carries the value. It
   is not a reserved axis, so a plan that states `chunk_size: 50` and one that
   omits it produce different config blobs for the same argv. Any other value
@@ -113,6 +116,8 @@ The argv:
   character. The stripped form is passed and obstore re-appends the `/`, so
   the request carries exactly the literal prefix asked for. Every other prefix
   (`foo`, `/`, `/foo/`, `foo//` and the like) is refused before anything runs.
+  The prefix travels as one token, `--prefix=VALUE`, so one that begins with
+  `-` (`-a/`, `--help/`) is read as a value, not an option.
 - **Functional environment:** none. **Heap:** none; obstore is Python over
   Rust with no managed heap to size.
 
@@ -145,17 +150,18 @@ All four are local, preserved observations, not run records:
 - **Build**: the closure's digests, the stage build, and what the image
   reports about itself:
   [`build/observation.md`](../receipts/observations-v0.12.1/build/observation.md).
-- **Emulator**: the adapter end to end against LocalStack. A 319-object bucket
+- **Emulator**: the adapter end to end against LocalStack. A 321-object bucket
   of awkward keys listed to exit 0 unsigned, signed (dummy credential), with
   `chunk_size` 1 and 50, with byte-identical normalized output across those
-  four runs, and under three prefixes; the rewritten keys; each class of
+  four runs, and under five prefixes, two of them option-shaped; the rewritten keys; each class of
   unparseable key ending its listing; the adapter's prefix refusals; and the
   stream ending cleanly when iterated after an error:
   [`emulator/observation.md`](../receipts/observations-v0.12.1/emulator/observation.md).
-- **Replay**: the adapter against the pinned Go replay server, which answered
-  every request it was sent: `ceil(N/1000)` worker-page requests and nothing
-  else on fixtures of 2,048 and exactly 3,000 objects and a 128-object prefix;
-  a missing bucket raised `GenericError` after one request; plus a stub-server
+- **Replay**: the adapter against the pinned Go replay server. Each completed
+  listing reached the server as `ceil(N/1000)` requests in all, every one a
+  2xx worker page, on fixtures of 2,048 and exactly 3,000 objects and a
+  128-object prefix; a missing bucket drew one 404 request and
+  `GenericError`; plus a stub-server
   capture of every request's target and header names:
   [`replay/observation.md`](../receipts/observations-v0.12.1/replay/observation.md).
 - **The screen fixture's keys**: a query, not a run, over the FourCast fixture
@@ -165,9 +171,9 @@ All four are local, preserved observations, not run records:
 
 ## On the replay instrument
 
-obstore can run on the Go replay server as the harness configures it: the
-server answered everything the mode sent (claims `replay-pages-only`,
-`no-probe-requests`). The mode is a single continuation chain with no width
+obstore can run on the Go replay server as the harness configures it: every
+request the mode sent locally was a ListObjectsV2 page the server answered 2xx
+(claims `replay-pages-only`, `no-probe-requests`). The mode is a single continuation chain with no width
 setting (claim `list-is-one-serial-chain`), so under the 2026-12-16 screening
 change ([`docs/methodology.md`](../../../docs/methodology.md#stage-1--controlled-replay-screening))
 it is in the serial class: it fills neither selection category, runs only on
@@ -180,8 +186,10 @@ On FourCast the mode must show 4,082 worker-page requests and no other shape.
 Every other plan that loads at HEAD excludes obstore by name, so registering
 it added no cell to any of them; the 24 plans the 2026-09 release binds are
 frozen at its tag and were not touched. The obstore stage and its toolbox
-lines are attributed to obstore's own tool slice, so the platform slice and
-every other tool's slice, and with them those plans' case ids, are unchanged.
+lines are attributed to obstore's own tool slice, so, evaluated at the same
+harness revision, the platform slice, every other tool's slice and those
+plans' case ids are unchanged. The harness revision is itself a platform
+input, so any new commit moves every case id, with or without this entry.
 
 ## Reproduction
 

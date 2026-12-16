@@ -23,10 +23,10 @@ pinned release and local observations of it.
 
 | Question | Current answer |
 | --- | --- |
-| Tested subject | Upstream obstore `0.12.1`, tag `py-v0.12.1`, commit `117240d`, unmodified: the official cp311-abi3 manylinux x86_64 wheel from PyPI, pinned by its SHA-256, with `typing-extensions` 4.16.0, both hash-locked. Its extension module reports `object_store` 0.14.2. Run through this study's launcher and adapter. Canonical record: [`data/tool.json`](data/tool.json). |
-| Exercised coverage | Groundwork: the one adapter mode, `stream-jsonl`, ran locally against an S3 emulator (a 319-object bucket of awkward keys, unsigned and signed, three prefixes, and a bucket of keys the library cannot parse) and against the pinned Go replay server (fixtures of 2,048 and 3,000 objects and a 128-object prefix). Nothing ran on AWS S3 or on GCP Batch. Release: none (section above). |
+| Tested subject | Upstream obstore `0.12.1` (release tag `py-v0.12.1`, commit `117240d`), unmodified: the cp311-abi3 manylinux x86_64 wheel PyPI publishes for that release, pinned by its SHA-256, with `typing-extensions` 4.16.0, both hash-locked; that the wheel was built from that commit is not verified. Its extension module reports `object_store` 0.14.2. Run through this study's launcher and adapter. Canonical record: [`data/tool.json`](data/tool.json). |
+| Exercised coverage | Groundwork: the one adapter mode, `stream-jsonl`, ran locally against an S3 emulator (a 321-object bucket of awkward keys, unsigned and signed, five prefixes, and a bucket of keys the library cannot parse) and against the pinned Go replay server (fixtures of 2,048 and 3,000 objects and a 128-object prefix). Nothing ran on AWS S3 or on GCP Batch. Release: none (section above). |
 | Correctness and verifier | No verifier verdict exists. Locally, normalized keys matched the fixture keys one for one where the library leaves keys unchanged. |
-| Smoke observation | Groundwork, one local run: the replay server counted 3 page requests, and nothing else, for a 2,048-object listing that the adapter normalized to 2,048 rows. A single local observation, not study smoke, not a receipt and not a benchmark result. |
+| Smoke observation | Groundwork, one local run: the replay server counted 3 requests in all, each a 2xx page request, for a 2,048-object listing that the adapter normalized to 2,048 rows. A single local observation, not study smoke, not a receipt and not a benchmark result. |
 | Results | No benchmark or comparative result exists for obstore. |
 
 ## How it works
@@ -57,7 +57,7 @@ Claim IDs resolve in [`data/claims.json`](data/claims.json).
 
 - **The listing is one serial chain.** One `ListObjectsV2` chain, one request
   in flight, no concurrency setting; on the replay server the mode asked for
-  one page per 1,000 objects, rounded up, and nothing else.
+  one request per 1,000 objects, rounded up, every one a plain page request.
   [`One continuation chain`](docs/mechanism.md#one-continuation-chain)
   · `list-is-one-serial-chain`, `replay-pages-only`
 
@@ -77,8 +77,9 @@ Claim IDs resolve in [`data/claims.json`](data/claims.json).
 
 - **One unparseable key ends the listing.** A key with an empty segment, a
   `.` or `..` segment, or a control character fails its whole page with
-  `InvalidPathError`; earlier pages are delivered, that page is not, and
-  iterating again afterwards looks like a clean end.
+  `InvalidPathError`; that page is not delivered, nor is the unfinished
+  chunk of earlier rows the error interrupts, and iterating again afterwards
+  looks like a clean end.
   [`Keys pass through a path parser`](docs/mechanism.md#keys-pass-through-a-path-parser)
   · `bad-key-ends-listing`, `stream-ends-cleanly-after-error`
 
@@ -116,8 +117,9 @@ Two propositions are recorded `unverified`: behaviour at millions of keys
 
 ### Coverage gaps and benchmark questions
 
-- Nothing has run on AWS S3, on GCP Batch, at scale, under a memory figure, or
-  through a retry; no verifier has produced a verdict.
+- Nothing has run on AWS S3, on GCP Batch, at scale, under memory pressure,
+  or through a retry; local runs had a 2 GiB container limit but their peak
+  memory was not measured. No verifier has produced a verdict.
 - The 2026-12 replay screen places obstore in the serial class, on the first
   rung only; its addendum plan has not run.
   [`docs/running.md`](docs/running.md#on-the-replay-instrument)
@@ -146,8 +148,9 @@ upstream comparisons were not used as evidence of behaviour.
 
 ## Evidence boundary
 
-`supported` claims rest on source at the pinned commits, most with a local
-observation beside them; none is `confirmed`, because confirming takes a
+`supported` claims rest on source at the pinned commits, on bounded local
+observations, or on both (`replay-pages-only` rests on an observation alone);
+none is `confirmed`, because confirming takes a
 committed run record of this exact build and none exists. The local
 observations show what emulator and local replay runs produced and are not
 receipts. `unverified` means nobody ran it. There is no smoke run against a

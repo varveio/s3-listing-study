@@ -1,10 +1,11 @@
 # How obstore lists
 
 Scope: what `obstore.list` does on an S3 store, for the subject this study
-runs: obstore **0.12.1** (tag `py-v0.12.1`, commit `117240d`), the official
-cp311-abi3 wheel, whose listing is Rust `object_store` **0.14.2** (tag
-`v0.14.2`, commit `279572e`) compiled into the extension module (claim
-`subject-is-0-12-1-over-object-store-0-14-2`). Identity:
+runs: the cp311-abi3 wheel PyPI publishes for obstore **0.12.1** (release
+tag `py-v0.12.1`, commit `117240d`), whose extension module reports Rust
+`object_store` **0.14.2** (tag `v0.14.2`, commit `279572e`) (claim
+`subject-is-0-12-1-over-object-store-0-14-2`). The source read here is the
+tagged tree; that the wheel was built from it is not verified. Identity:
 [`../data/tool.json`](../data/tool.json).
 
 Notation: "claim `some-id`" names a record in
@@ -79,9 +80,13 @@ and the parser is not an identity on S3 keys:
   keyed `a` (claim `path-parse-strips-slashes`).
 - **Some keys cannot be parsed at all.** A key with an empty interior segment
   (`a//b`), a `.` or `..` segment, or an ASCII control character fails the
-  conversion of its whole page: the listing ends with `InvalidPathError`, rows
-  of earlier pages have been delivered, and no row of the failing page is,
-  including the good keys before the bad one (claim `bad-key-ends-listing`).
+  conversion of its whole page: the listing ends with `InvalidPathError`, and
+  no row of the failing page is delivered, including good keys that precede
+  the bad one. Rows reach Python in chunks of `chunk_size`; chunks completed
+  before the error are delivered, but the unfinished chunk the error
+  interrupts is discarded with it, so rows of earlier pages can be lost too
+  unless a chunk happens to end on the page boundary (claim
+  `bad-key-ends-listing`).
   Upstream issue
   [developmentseed/obstore#429](https://github.com/developmentseed/obstore/issues/429)
   reports the empty-segment case.
@@ -112,11 +117,13 @@ retry repeats the same continuation token; it does not restart the chain.
 
 At `object_store` 0.14.2 every list-request failure reaches Python as
 `GenericError`, a missing bucket included (claim `list-errors-are-generic`);
-an unparseable key raises `InvalidPathError`. After any error the stream is
-finished: iterating it again raises `StopIteration`, so a consumer that catches
-the error and keeps going sees what looks like a complete listing (claim
-`stream-ends-cleanly-after-error`). The study's launcher therefore treats any
-exception as a failed listing.
+an unparseable key raises `InvalidPathError`. After an error from the
+listing itself (a failed request or response, or a key that does not parse)
+the stream is finished: iterating it again raises `StopIteration`, so a
+consumer that catches the error and keeps going sees what looks like a
+complete listing (claim `stream-ends-cleanly-after-error`). An error raised
+while a chunk is converted to Python objects is outside that claim and was not
+exercised. The study's launcher treats any exception as a failed listing.
 
 ## Source-derived risks
 
@@ -124,8 +131,8 @@ In order of how directly they can change what a listing returns:
 
 1. Keys are rewritten or collide when they begin or end with `/`, silently
    (`path-parse-strips-slashes`).
-2. One unparseable key discards its page and ends the listing
-   (`bad-key-ends-listing`); a consumer that resumes iteration after the error
+2. One unparseable key discards its page, and the unfinished chunk of earlier
+   rows, and ends the listing (`bad-key-ends-listing`); a consumer that resumes iteration after the error
    sees a clean end (`stream-ends-cleanly-after-error`).
 3. A page that is truncated but carries no token ends the listing without an
    error (`termination-reads-token-only`), and a `2xx` error body might too
