@@ -1,62 +1,59 @@
 # Running a screening campaign
 
 This is the loop of a functional replay screen, rung by rung, written so that
-an operator, or an agent following it, can run the next rung of the 2026-12
-campaign or re-run a rung when tools release new versions. The rules it applies
-are [`docs/methodology.md`](../methodology.md): the *Material screening change*,
-the *Screening addenda and ceiling* change and the *clarification for
-mechanical application*, all dated 2026-12-16. `campaign decide` applies them
-([`running.md`](../../benchmark/docs/running.md#decide-what-the-rules-send-forward));
-this page says when to run it and what to do with what it says. Command
-reference for every step: [`running.md`](../../benchmark/docs/running.md).
+an operator, a person or an agent, can run the next rung of the 2026-12
+campaign or re-run a rung when tools release new versions. The rules are
+[`docs/methodology.md`](../methodology.md): the *Material screening change*, the
+*Screening addenda and ceiling* change and the *clarification for mechanical
+application*, all dated 2026-12-16. Command reference for every step:
+[`running.md`](../../benchmark/docs/running.md).
 
-**What `decide` decides from.** A decision is given only from a complete,
-consistent campaign: the campaign file, every rung plan it names in order,
-the whole ledger, the evidence of every attempt and the provider's record of
-every job. Anything missing, partial, contradictory or ambiguous is
-`undetermined` for the cell it touches and for every decision that depends on
-it (entrants, selection, the reserve). An `undetermined` is a stop: find the
-missing input, do not work around it. `decide` dispatches nothing.
+**Who decides what.** The rule calculators (`campaign.py rules`,
+[`running.md`](../../benchmark/docs/running.md#screening-rule-calculators)) do the
+arithmetic and the per-attempt classification: each attempt's rule-1 class,
+rule 2's memory band, rule 3's projection, the seeded draw and the reserve.
+Everything else is assembled by the operator from those results, by the
+methodology's rules: which cells are owed their one replacement, each cell's
+outcome, which configurations enter the next rung, the selection, and the
+campaign's spend ledger. The operator writes those decisions, with the attempt
+ids and arithmetic they rest on, into the next rung's plan header (the NARA
+plan's header is the pattern), and **the plan's review is the gate**: nothing
+of a rung is dispatched until its plan, carrying those decisions, has been
+reviewed and merged. A calculator that says `undetermined` names a missing
+input; supply it, do not work around it.
 
 Account specifics (project, region and zone, network, service accounts, the
 credential secret, the registry, the results bucket) live in the operator's
-private playbook, not here. The examples below are Bash and take them from
-shell variables.
+private playbook. The examples are Bash and take them from shell variables.
 
 ## Before a rung
 
 A rung is committed and reviewed before any of its data exists:
 
-- its plan, whose header says in prose what the rules leave to it;
-- `<bucket>.decisions.yaml` beside the plan, the same declarations in the form
-  `decide` reads, with `plan_sha256` set to `sha256sum` of the plan
-  ([plan guide](../../benchmark/plans/README.md#a-screens-declarations-sit-beside-its-plan));
-- the fixture audit beside them where the fixture is new; the decisions
-  file's staged count is the audited count (the manifest total for a
-  SeekParquet fixture, which `decide` re-reads);
-- the plan's place in the campaign file
-  ([`screen-2026-12.campaign.yaml`](../../benchmark/plans/campaigns/screen-2026-12.campaign.yaml)):
-  a new rung, or an addendum plan inside an existing rung.
+- its plan, whose header records what the rules leave to it and, for a later
+  rung, the decisions that admit each row, with attempt ids;
+- `<bucket>.rules.yaml` beside the plan: its staged count and exclusions, its
+  accumulating and serial modes, with `plan_sha256` set to `sha256sum` of the
+  plan ([plan guide](../../benchmark/plans/README.md#a-screens-declarations-sit-beside-its-plan));
+- the fixture audit beside them where the fixture is new; an addendum to a rung
+  that has run goes in its own stage directory beside the rung's plan.
 
 Keep the campaign's state outside the repository: one directory with
-`campaign.db` (every rung of the campaign shares it, so the ceilings count all
-of them), the image set, each launch's dry-run render, the provider's job
-records, local manifest copies and the decision records.
+`campaign.db` (every rung shares it), the image set, each launch's dry-run
+render, every export of the provider's job records, local manifest copies, the
+calculators' outputs and the receipt drafts.
 
 ```bash
 # From the operator's private playbook.
 ST="/path/to/state/screen-2026-12"   # outside the repository
 SUITE=campaign-2026-12               # fixed for the life of the ledger
-CAMPAIGN=benchmark/plans/campaigns/screen-2026-12.campaign.yaml
+TERMS=benchmark/plans/campaigns/screen-2026-12.terms.yaml
 PLAN=benchmark/plans/campaigns/nara-replay/go-screen/nara-1950-census.yaml
 GROUP=nara-screen
 PROVIDER=(--project "$PROJECT" --location "$REGION" --zone "$ZONE" --provisioning SPOT
   --results-bucket "$RESULTS_BUCKET" --image-set "$ST/images.json"
   --anonymous-worker-sa "$ANON_SA" --authenticated-worker-sa "$AUTH_SA"
   --secret-resource "$SECRET_VERSION" --network "$NETWORK" --subnetwork "$SUBNETWORK")
-# Every decide call reads the whole campaign: all manifests, all job records.
-DECIDE=(--campaign "$CAMPAIGN" --batch-jobs "$ST/jobs.json"
-  --fixture-manifest "$ST/manifests/fourcast.json" --fixture-manifest "$ST/manifests/nara.json")
 ```
 
 ## The loop
@@ -81,8 +78,7 @@ uv run python benchmark/src/benchmark/build_image.py \
 
 ### 2. Preflight
 
-Each check is offline or read-only, and each must pass before anything is
-submitted.
+Each check must pass before the reserve is computed or anything is submitted.
 
 - **The plan loads**, every row resolves and the roster is complete:
 
@@ -90,40 +86,38 @@ submitted.
   uv run python -m benchmark.plan_cli --path "$PLAN"
   ```
 
-- **`decide` reads the campaign with this plan in it**, and says which
-  configurations are entitled to this rung (`## Entrants for the next rung`).
-  A plan row for a configuration that is not `in` (or, for an assisted mode,
-  `plan-decision`) is not dispatched; select the rows that are with `--case`.
+- **The plan's own dispatch preconditions hold**, as its header states them,
+  and are recorded. The flat rung, for one, is not dispatched until its
+  fixture's serial-control latency cross-check has been run and recorded.
+
+- **The rows to dispatch are named once.** Build the selectors from the
+  reviewed plan header's admitted rows (each `LABEL` is the row's `case` in
+  `plan_cli --path "$PLAN" --json`) and pass the same array, unchanged, to the
+  dry run and to the submission:
 
   ```bash
-  uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" decide \
-    "${DECIDE[@]}" --json "$ST/decision-before-$GROUP.json"
+  CASES=(--case "rclone:LABEL" --case "s7cmd:LABEL")   # the admitted rows only
   ```
 
-  Before a campaign's first launch there is no ledger; pass `--first-launch`.
-
-- **Every cell renders against the real image set.** Keep the render: the
-  reserve check reads it whole.
+- **Every admitted cell renders against the real image set.** Keep the render:
+  the reserve reads it whole.
 
   ```bash
   uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
-    --suite "$SUITE" --plan "$PLAN" --group "$GROUP" "${PROVIDER[@]}" --dry-run \
-    > "$ST/dryrun-$GROUP.txt"
-  ```
-
-  Its last line counts rows, attempts and slots; a screen has no slots. Every
-  request must be on Spot, carry the network and subnetwork, and say
-  `"maxRetryCount":0`; every signing case runs as the authenticated worker and
-  carries `"secretVariables"`:
-
-  ```bash
+    --suite "$SUITE" --plan "$PLAN" --group "$GROUP" "${CASES[@]}" "${PROVIDER[@]}" \
+    --dry-run > "$ST/dryrun-$GROUP.txt"
   grep -c '"provisioningModel":"SPOT"' "$ST/dryrun-$GROUP.txt"
   grep -o '"secretVariables"' "$ST/dryrun-$GROUP.txt" | wc -l
   ```
 
+  The last line counts rows, attempts and slots (a screen has no slots).
+  Every request is on Spot, carries the network and subnetwork and says
+  `"maxRetryCount":0`; every signing case runs as the authenticated worker
+  and carries `"secretVariables"`.
+
 - **The fixture hashes to what the plan binds.** Download the manifest and any
-  companions and compare them with the plan's `fixture_sha256` and the rows'
-  companion digests; keep the manifest for `decide`:
+  companions and compare them with `fixture_sha256` and the rows' companion
+  digests; keep the manifest for the calculators:
 
   ```bash
   gcloud storage cp "$FIXTURE_DIR/manifest.json" "$ST/manifests/nara.json"
@@ -133,119 +127,124 @@ submitted.
   `$FIXTURE_DIR` is the directory of the plan's `fixture_uri`. A Java-era
   parts fixture has no manifest; its count is the audit's.
 
-- **Signing cells have a credential.** The runner identity may not be able to
-  read the secret's metadata, by design; the evidence that it works is the last
-  signed attempt that succeeded, cited by attempt id when the launch is
-  reviewed.
+- **Signing cells have a credential.** The runner identity may not read the
+  secret's metadata, by design; cite the last signed attempt that succeeded
+  when the launch is reviewed.
 
 ### 3. Reserve
 
 ```bash
-uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" decide \
-  "${DECIDE[@]}" --propose-dry-run "$ST/dryrun-$GROUP.txt"
+uv run python benchmark/src/benchmark/campaign.py rules reserve --terms "$TERMS" \
+  --render "$ST/dryrun-$GROUP.txt" --spent-jobs "$ST/jobs.json" \
+  --outstanding n4-highcpu-8=3005 --attempts-used 21
 ```
 
-The *Spend* section must say `Fits: yes`: provider-recorded spend to date plus
-the reserve (each outstanding and each proposed job's `maxRunDuration` and
-ten minutes, at the Spot rate) within USD 25, and attempts used plus proposed
-within 100. `Fit undetermined` lists what is missing, usually a job record:
-export the records again (step 5) and repeat. If it does not fit, nothing is
-dispatched; the owner decides which configurations the ceiling sets aside, and
-the campaign file records each one under `set_aside_by_spend_ceiling`
-([below](#what-is-asked-of-the-owner)).
+The operator supplies what the reserve cannot know: spend to date (every
+settled job of the campaign, priced exactly from the provider's records with
+`--spent-jobs`, one file per export), every job still outstanding
+(`--outstanding MACHINE=MAX_RUN_SECONDS`, from its render), and the attempts
+used (every attempt row of the ledger:
+`campaign.py --state "$ST/campaign.db" status | grep -vc '^slot '`). `fits` must
+be true: spent plus every reserve within USD 25, and attempts used plus the
+proposal within 100, both compared exactly. If it is false, nothing is
+dispatched, and the owner decides what the ceiling sets aside.
+
+Before a campaign's first launch there is no ledger and nothing spent:
+
+```bash
+uv run python benchmark/src/benchmark/campaign.py rules reserve --terms "$TERMS" \
+  --render "$ST/dryrun-$GROUP.txt" --spent-usd 0 --attempts-used 0
+```
 
 ### 4. Submit
 
 ```bash
 uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
-  --suite "$SUITE" --plan "$PLAN" --group "$GROUP" "${PROVIDER[@]}"
+  --suite "$SUITE" --plan "$PLAN" --group "$GROUP" "${CASES[@]}" "${PROVIDER[@]}"
 ```
 
 ### 5. Monitor, and keep the provider's records
 
 ```bash
 uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" poll --watch --interval 60
-uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" status
 gcloud batch jobs list --project "$PROJECT" --location "$REGION" \
   --filter "labels.suite=$SUITE" --format json > "$ST/jobs.json"
 ```
 
 The job records are the only record of a Spot preemption and the basis of
-spend, so `$ST/jobs.json` must cover every job the ledger holds. Keep the
-listing cumulative: if older jobs have aged out of the provider's list, keep
-their earlier exports and pass each file with its own `--batch-jobs`.
+spend. Keep every export: jobs that age out of the provider's list stay in an
+earlier file, and each file is passed with its own `--batch-jobs` or
+`--spent-jobs`.
 
-### 6. Classify, and replace only what rule 1 allows
+### 6. Classify, then assemble each cell's outcome
 
 ```bash
-uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" decide \
-  "${DECIDE[@]}" --json "$ST/decision-$GROUP.json"
+uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" rules classify \
+  --plan "$PLAN" --group "$GROUP" --batch-jobs "$ST/jobs.json" \
+  --fixture-manifest "$ST/manifests/nara.json" > "$ST/classify-$GROUP.json"
 ```
 
-`decide` reads each attempt's `result.json` from its recorded prefix, so an
-absent marker there is a verified `MISSING_EVIDENCE`. A local mirror
-(`--evidence-dir`) is for offline review only: it must hold every attempt of
-the campaign, because an attempt it lacks is `NOT_READ`, not missing.
+`classify` reads each attempt's `result.json` from its recorded prefix, so an
+absent marker there is a verified `MISSING_EVIDENCE`; a local mirror
+(`--evidence-dir`) is for offline review and counts an attempt it lacks as
+`NOT_READ`. Each attempt gets its class and the facts behind it. The operator
+then applies rule 1 across each cell's attempts:
 
-Read the *Rule 1* tables. Then, in this order:
+- a first attempt that is `pass` or `tool-result` is the cell's outcome;
+- a first attempt that is `unresolved-infrastructure` or `inconclusive` is owed
+  one identical replacement, and the replacement's class is the outcome if it
+  is conclusive; if it is not, the cell is unresolved: it does not pass, both
+  attempts stay in the data, and nothing more is spent on it;
+- an `undetermined` attempt is a stop until its input is supplied.
 
-1. **Stop on `undetermined`.** A cell that is undetermined (a missing job
-   record, an unread marker, a history with a gap, a row still running) blocks
-   every decision that depends on it. Supply the input, or wait for the row,
-   and run `decide` again.
-2. **Enumerate what `retry` would sweep.** `retry --group` re-submits every
-   case whose latest attempt in the group is `FAILED` or `NOT_CREATED`.
-   `status --group "$GROUP"` lists them. Each must be the first attempt of a
-   cell `decide` says is `replacement-owed`. Every other one (a `FAILED`
-   attempt `decide` classes as the tool's result, or a replacement that
-   settled `FAILED`) is declared absent first, so `retry` cannot re-run it:
+The FourCast rung has one unresolved cell, ps3 at `prefix_count` 5000: its
+receipt ([`receipts/fourcast-go-screen-20261216/`](../../receipts/fourcast-go-screen-20261216/README.md))
+records `ps3.0b5e4e28d5ae.s1` without bound evidence and `ps3.0b5e4e28d5ae.s2`
+timed out, graded `PRESSURE_DEGRADED`.
+
+To replace, in this order:
+
+1. **See what `retry` would sweep.** `retry --group` re-submits every case
+   whose latest attempt in the group is `FAILED` or `NOT_CREATED`
+   (`campaign.py --state "$ST/campaign.db" status --group "$GROUP"` lists
+   them). Each must be a first attempt owed its replacement; accept every
+   other one first, so `retry` cannot re-run it:
 
    ```bash
    uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" \
      accept-failure --attempt ATTEMPT_ID
    ```
 
-3. **Reserve every replacement together**, one `--propose-replacement` per
-   owed cell (decide refuses any other):
-
-   ```bash
-   uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" decide \
-     "${DECIDE[@]}" --propose-replacement FIRST_ATTEMPT_ID --propose-replacement OTHER_ID
-   ```
-
-4. **Replace.** First attempts that settled `FAILED`:
+2. **Reserve every replacement together**: the retries with one
+   `--propose MACHINE=MAX_RUN_SECONDS` each (the first attempt's frozen
+   `maxRunDuration`), plus any repeat submissions' render.
+3. **Retry** the `FAILED` first attempts:
 
    ```bash
    uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" retry \
      --group "$GROUP" "${PROVIDER[@]}"
    ```
 
-   A first attempt that settled `SUCCEEDED` but is owed a replacement (an
-   unbound result, for instance) is re-submitted as its exact row in a new
-   group; `LABEL` is the row's `case` in `plan_cli --path "$PLAN" --json`. Its
-   dry run must name the first attempt's case id, which hashes the whole
-   treatment, and its rendered request must match the first attempt's frozen
-   request apart from the attempt's own identifiers. Then submit it:
+4. **Re-submit** first attempts that settled `SUCCEEDED` but are owed a
+   replacement (a timeout under instrument pressure, an unbound result): all
+   of them in one new group, with one array of their exact selectors, dry run
+   first. Its rendered case ids must be the first attempts' (the case id hashes
+   the whole treatment), and its requests must match the first attempts'
+   frozen requests apart from each attempt's own identifiers. A later round
+   takes a new group name; a group name is used once per ledger.
 
    ```bash
+   REPLACE=(--case "TOOL:LABEL")
    uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
-     --suite "$SUITE" --plan "$PLAN" --case "TOOL:LABEL" --repeat --group "$GROUP-r1" \
-     "${PROVIDER[@]}" --dry-run
+     --suite "$SUITE" --plan "$PLAN" --group "$GROUP-r1" "${REPLACE[@]}" --repeat \
+     "${PROVIDER[@]}" --dry-run > "$ST/dryrun-$GROUP-r1.txt"
    uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" submit \
-     --suite "$SUITE" --plan "$PLAN" --case "TOOL:LABEL" --repeat --group "$GROUP-r1" \
+     --suite "$SUITE" --plan "$PLAN" --group "$GROUP-r1" "${REPLACE[@]}" --repeat \
      "${PROVIDER[@]}"
    ```
 
-5. **Monitor and export the job records again** (step 5), then run `decide`
-   again. It reads the whole ledger, so the replacement group is in scope
-   without naming it; a cell with a second replacement is `undetermined`.
-
-A cell whose replacement is also unresolved or inconclusive is `unresolved`:
-it does not pass, both attempts stay in the data, and nothing more is spent on
-it. The FourCast rung has one such cell, ps3 at `prefix_count` 5000: in its
-receipt ([`receipts/fourcast-go-screen-20261216/`](../../receipts/fourcast-go-screen-20261216/README.md))
-`ps3.0b5e4e28d5ae.s1` has no bound evidence and `ps3.0b5e4e28d5ae.s2` timed
-out graded `PRESSURE_DEGRADED`.
+5. **Monitor, export the job records again, and classify the replacement
+   group** the same way, then reassemble the affected cells.
 
 ### 7. Report and receipt
 
@@ -253,50 +252,77 @@ out graded `PRESSURE_DEGRADED`.
 uv run python benchmark/src/benchmark/report.py --state "$ST/campaign.db" --group "$GROUP" \
   > "$ST/report-$GROUP.md"
 uv run python -m benchmark.receipt --state "$ST/campaign.db" --group "$GROUP" \
-  --output "receipts/<name>"
+  --output "$ST/receipt-$GROUP"
 ```
 
-`report.py` exits 1 unless the group is final and its subjects succeeded:
-every row terminal, every row `SUCCEEDED`, `CANCELLED` or `ACCEPTED` (a
-`FAILED` row stays `FAILED` even after a successful replacement, until it is
-accepted), and every `SUCCEEDED` row with bound evidence, a clean worker and a
-subject that exited 0 with a row count. A screen with a timeout or a
-preemption therefore exits 1 until those rows are accepted; the exit is about
-the group's bookkeeping, not about a tool. Report the replacement group the
-same way. The receipt goes into `receipts/` through a reviewed pull request,
-after the plans, declarations and audits it cites are on `main`; its grading
-extract follows the FourCast receipt's.
+`report.py` exits 1 unless every row is terminal and `SUCCEEDED`, `CANCELLED`
+or `ACCEPTED`, and every `SUCCEEDED` row has bound evidence, a clean worker and
+a subject that exited 0 with a row count. A `FAILED` row stays `FAILED` after a
+successful replacement until it is accepted. A timeout whose job the provider
+settled `SUCCEEDED` cannot be accepted (`accept-failure` takes only `FAILED`
+or `NOT_CREATED`), so it keeps the exit at 1 for good; that is bookkeeping, not
+a finding about the tool. Report each replacement group the same way.
 
-### 8. Decide, then write the next rung before its data
+The receipt is exported privately, into the state directory, never straight
+into the repository. Review it there; then, as the committed FourCast receipt
+documents, replace the study estate's identifiers in each frozen provider
+request (`attempts[].request`) with placeholders, change nothing else, and
+record both digests: the receipt as generated, kept privately, and as
+committed. Only then does it go into `receipts/` through a reviewed pull
+request, after the plans, rules files and audits it cites are on `main`, with
+a grading extract made as the FourCast receipt's was.
+
+### 8. Assemble the next rung, then commit it before its data
+
+For each passing cell of a mode the plan's rules file declares accumulating:
 
 ```bash
-uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" decide \
-  "${DECIDE[@]}" --json "$ST/decision-$GROUP.json"
+uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" rules project-memory \
+  --plan "$PLAN" --attempt ATTEMPT_ID --fixture-manifest "$ST/manifests/nara.json" \
+  --target flat=13868442
 ```
 
-The *Entrants* table is what the next rung may run: `in` (with `runs once to
-confirm` where rule 2 says so), `plan-decision` for an assisted mode, and
-nothing else. The next rung's plan, its decisions file and its place in the
-campaign file are written from that table, checked with `plan_cli --path` and
-step 2's preflight, reviewed and merged to `main` before any of it is
-submitted. The rule-3 rows are inputs to report prose, with the attempt ids
-and assumptions they carry; they never become rows.
+For each passing first-rung cell of a declared serial mode, rule 3's
+projection is a report-prose input, never a row:
 
-After the last selection rung, `decide`'s *Selection* names each category's
-configuration: five contract fields first, then every stated knob at its
-documented default, then `random.Random(20261216).choice` over the sorted
-first-rung case ids. A category with any unsettled configuration is withheld.
+```bash
+FIRST=benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml
+uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" rules project-serial \
+  --plan "$FIRST" --attempt ATTEMPT_ID --fixture-manifest "$ST/manifests/fourcast.json" \
+  --target nara=13540310@86
+```
+
+The targets' sizes and deadlines are the later rungs' audited counts and plan
+deadlines. From the classes and these results the operator assembles, by the
+methodology's rules, which configurations of each selection category enter
+the next rung (passed rule 1 on every rung entered; not stopped by rule 2,
+rule 3 or the spend ceiling), which assisted modes the next plan carries, and
+which conditional rows wait on an addendum. The next plan's header records
+each admitted and excluded configuration with the attempt ids and arithmetic
+behind it; its rules file and audit sit beside it. It is checked with
+`plan_cli --path` and step 2, reviewed against the calculators' outputs, and
+merged to `main` before any of it is submitted.
+
+After the last selection rung the operator lists each category's eligible
+configurations, keeps those with all five contract fields, then those with
+every stated knob at its documented default, and draws among what remains:
+
+```bash
+uv run python benchmark/src/benchmark/campaign.py rules draw --terms "$TERMS" CASE_ID CASE_ID
+```
+
+Each `CASE_ID` is the configuration's first-rung case id. The selection, with
+each step's list, is recorded and reviewed like a plan.
 
 ## What is asked of the owner
 
-`decide` never dispatches, and these are never the operator's to decide:
+These are never the operator's to decide:
 
 - any change to the methodology or its rules; exceeding a ceiling needs a
-  dated rule change first, and the campaign file follows it;
+  dated rule change first, and the terms file follows it;
 - adding a tool to the roster or dropping one, and every change under
   `tools/` (the review and merge sequence below);
-- which configurations the spend ceiling sets aside, recorded in the campaign
-  file;
+- which configurations the spend ceiling sets aside;
 - the live-S3 stage: one subject at a time, each settled before the next is
   dispatched, stopping on any `SlowDown`, an unexplained count mismatch, drift
   or a budget breach.
@@ -310,36 +336,38 @@ One variable at a time:
    [`tool-structure.md`](tool-structure.md)). The change goes through a pull
    request: an independent review by a reviewer other than its writer, then
    the owner's review, then a squash merge and the branch deleted. Give every
-   tool comparable setup effort: explore the same knobs a tuned tool got, and
-   disclose the tuning wherever its rows appear.
+   tool comparable setup effort, and disclose the tuning wherever its rows
+   appear.
 2. **Rebuild the toolbox and emit an image set** (step 1). A new version is a
-   new tool slice: every case of the tool gets a new case id, and `decide`
-   treats it as a new configuration with its own history. Nothing recorded for
-   the old version is rewritten.
+   new tool slice, so every case of the tool gets a new case id; nothing
+   recorded for the old version is rewritten.
 3. **Enter the first rung through an addendum**: a plan in its own stage
-   directory beside the rung's (`go-screen-addendum-<what>/`), on the same
-   fixture, allocation, replay settings, timeout and rules, with its decisions
-   file, added to that rung in the campaign file. Run it through the loop.
+   directory beside the rung's, on the same fixture, allocation, replay
+   settings, timeout and rules, with its rules file, reviewed before it runs.
 4. **Later rungs only for configurations that pass rule 1** on the first rung
-   at the new version, under the same rules.
+   at the new version, assembled and reviewed as in step 8.
 
 ## What stays a judgement
 
-`decide` applies rules to declared inputs and to grades the harness derives;
-it does not choose the inputs or interpret the grades. Each of these is
-decided by a person, recorded where the next run can reuse it, and reviewed.
+The calculators apply arithmetic and classification to declared inputs and to
+grades the harness derives. Everything below is decided by a person (or an
+agent acting as the operator), recorded where the next run can reuse it, and
+checked in review.
 
 | Judgement | Recorded in |
 | --- | --- |
-| Which modes and knobs represent a tool fairly, and its documented defaults | the tool's entry (`tools/<tool>/`), then the plan's rows and header and its decisions file |
-| Which modes accumulate their listing, and which are single continuation chains | the plan header and decisions file, citing the entry's claims |
+| Each cell's outcome and whether it is owed its one replacement | the next plan's header, with attempt ids |
+| Which configurations enter the next rung, and why each other one does not | the next plan's header and rows |
+| The selection, step by step | the release report, with the draw's inputs and output |
+| The campaign's spend ledger and attempt count | the reviewed launch record, priced with `rules reserve` |
+| Which modes and knobs represent a tool fairly, and its documented defaults | the tool's entry (`tools/<tool>/`) and the plan's rows and header |
+| Which modes accumulate their listing, and which are single continuation chains | the plan header and rules file, citing the entry's claims |
 | The box class per tool class | the plan header's cohort paragraph and its rows |
-| Whether a second knob setting deserves an arm | the plan's rows, with the reason in its header (the addenda change for s7cmd's depth) |
-| Which fixture a rung serves; its staged count and exclusions | the plan's `replay` block, its fixture audit, and its decisions file |
+| Whether a second knob setting deserves an arm | the plan's rows, with the reason in its header |
+| Which fixture a rung serves; its staged count and exclusions | the plan's `replay` block, its fixture audit, and its rules file |
 | Where a fixture's latency deadlines come from, and whether they are cross-checked | [`docs/instrument.md`](../instrument.md) and the plan header |
-| Whether to carry assisted modes further | the next plan's rows and header |
-| Which configurations the spend ceiling sets aside | the campaign file, after the owner's decision |
-| How to explain a timing grade's limits (a short run too sparse to grade, a run under pressure) | the release report's prose; the grade itself is derived and is not a judgement |
-| The assumptions behind a rule-3 projection, and how it is worded | the release report's prose, citing the attempt ids `decide` gives |
+| Which configurations the spend ceiling sets aside | the owner's decision, recorded in the next plan's header |
+| How to explain a timing grade's limits | the release report's prose; the grade itself is derived |
+| The assumptions behind a rule-3 projection, and how it is worded | the release report's prose, citing the attempt ids |
 | When calibration controls are owed before a measurement | [`docs/methodology.md`](../methodology.md) and the capacity canary's receipt |
-| The Spot rates the reserve uses | [`spot-rates.yaml`](../../benchmark/plans/spot-rates.yaml), dated, or `--spot-rate` with the rate and its source stated where the decision is reviewed |
+| The Spot rates the reserve uses | [`spot-rates.yaml`](../../benchmark/plans/spot-rates.yaml), dated, or `--spot-rate` with the rate and its source stated where the launch is reviewed |
