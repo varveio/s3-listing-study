@@ -1,0 +1,91 @@
+# A separate diagnostic revisit in the 2026-12 functional screen: one s7cmd
+# cell on the 66,405,936-row NBM fixture on the Go replay server (Swath
+# v0.6.0's swath-replay). NOT YET RUN. The fixture and the checks behind the
+# count below are in README.md beside this file.
+#
+# Why this cell: in the 2026-09 release every s7cmd arm on this fixture
+# returned no count (subject exit 1, s7cmd v1.5.0 on its old s3ls-rs 1.0.3
+# engine; results/2026-09-scale-diagnostics/attempts.jsonl:
+# s7cmd.430ec25e6903.s1, s7cmd.92ba852a317e.s1, s7cmd.e711928ed6c9.s1,
+# s7cmd.f79c156b4ae8.s1). The capsule has since moved to s7cmd v1.11.0
+# (s3ls-rs 1.4.3). One configuration revisits it: recursive-tsv-nosort depth 2
+# at c64, s7cmd's documented default width.
+#
+# This is not a selection rung. Under the methodology's 2026-12-16 addenda
+# change the cell is a separate diagnostic revisit: it is dispatched only after
+# selection is frozen, and its outcome does not enter eligibility. It is also
+# CONDITIONAL on that configuration having passed rule 1 (after any permitted
+# replacement) on every rung it entered, NARA and the flat rung; s7cmd is not
+# declared accumulating, so rule 2 does not apply. If the c64 configuration
+# does not qualify, the cell is not dispatched; no other configuration takes
+# its place. The row is an uncalibrated functional screen row in every other
+# respect (docs/methodology.md, Stage 1).
+#
+# The fixture is the 2026-09 release's NBM fixture: four Java-era sorted parts,
+# stamped by Java Swath's --sort, which the Go server opens through its legacy
+# reader. The listing index the screen requests (kept so the server settings do
+# not move) is not built over Java-era parts. Deadlines are the release's NBM
+# treatment (87 / 37 / 51 ms, docs/instrument.md). The timeout is the release's
+# own setting for this fixture, 7,200 s (timeout_s in
+# campaigns/nbm-replay/capacity/noaa-nbm-grib2-pds.yaml, the plan its s7cmd
+# arm ran from). Box and split are the screen's (n4-highcpu-8, subject 2 vCPU /
+# 8 GiB, replay 4 vCPU / 4 GiB, on Spot), unverified as a fit for 66.4 M rows
+# on a 4 GiB replay server.
+#
+# Staged count (rule 1): 66,405,936, the rows of the four staged parts (the
+# bundle's fixture.json and the audit's scan agree). No directory markers; the
+# cell must count 66,405,936.
+spec_version: 3
+
+bucket: noaa-nbm-grib2-pds
+region: us-east-1
+auth_role: public-read
+
+replay:
+  capacity_status: uncalibrated
+  server_implementation: go
+  # ghcr.io/varveio/swath-replay:0.6.0 (multi-platform index), swath v0.6.0.
+  server_image_uri: ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d
+  fixture_uri: gs://s3-listing-study-results-29c02004/fixtures/noaa-nbm-grib2-pds/current-eba31d9/part-*.parquet
+  fixture_sha256: de7e0487fe7237590b421299853ff7f88f27a006f5d8528ece23f3be26a2624a
+  serving_mode: sorted
+  latency_model:
+    deadlines_ms:
+      worker_page: 87
+      pivot_probe: 37
+      structure_probe: 51
+    scale: 1.0
+    jitter: none
+
+defaults:
+  reps: 1
+  timeout_s: 7200
+  vcpus: 8
+  memory_gb: 16
+  subject_vcpus: 2
+  container_memory_gb: 8
+  replay_vcpus: 4
+  replay_memory_gb: 4
+  replay_parquet_connections: 64
+  replay_max_concurrent_requests: 4096
+  replay_prefetch: true
+  replay_prefetch_max_windows: 192  # the Go server's own default, stated
+  replay_heap_percent: 75
+  replay_list_index: true  # not built over Java-era parts; reported unsupported
+
+tools:
+  s7cmd:
+    cases:
+      - {mode: recursive-tsv-nosort, concurrency: 64, config: {parallel_depth: 2}, purpose: diagnostic}
+
+exclude:
+  - {tool: aws-cli, reason: "serial chain; rule 3 retires it after the FourCast rung"}
+  - {tool: minio-mc, reason: "serial chain; rule 3 retires it after the FourCast rung"}
+  - {tool: s3kor, reason: "serial chain; rule 3 retires it after the FourCast rung"}
+  - {tool: s5cmd, reason: "recursive-with-dirs is a serial chain retired by rule 3; fanout-fixture-with-dirs is assisted and fills no selection place"}
+  - {tool: s3-fast-list, reason: "list stopped by rule 2 at NARA; list-hinted-fixture is assisted, fills no selection place, and rule 2 projects it above its ceiling here"}
+  - {tool: rclone, reason: "this diagnostic revisits s7cmd only"}
+  - {tool: ps3, reason: "this diagnostic revisits s7cmd only"}
+  - {tool: s3p, reason: "this diagnostic revisits s7cmd only"}
+  - {tool: swath, reason: "this diagnostic revisits s7cmd only"}
+  - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}
