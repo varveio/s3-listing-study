@@ -1129,7 +1129,7 @@ S7CMD_DATE = b"2026-03-16T14:41:50Z"
         ("all-versions", S7CMD_DATE + b"\tDELETE\t\t\t\tkey\n", b"malformed DELETE"),
         ("recursive-tsv", b"yesterday\t12\tSTANDARD\tetag\tkey\n", b"date/size"),
         ("recursive-tsv", S7CMD_DATE + b"\t1.2KiB\tSTANDARD\tetag\tkey\n", b"date/size"),
-        ("recursive-tsv", S7CMD_DATE + b"\t12\tSTANDARD\tetag\t\n", b"empty key"),
+        ("recursive-tsv", S7CMD_DATE + b"\t12\tSTANDARD\tetag\t\n", b"key is empty"),
         ("recursive-aligned", b"short row\n", b"too short"),
         (
             "recursive-aligned",
@@ -1174,6 +1174,46 @@ def test_s7cmd_text_modes_refuse_its_ambiguous_control_escape(mode: str, payload
     adapter = load_adapter(REPO, "s7cmd")
     with pytest.raises(ContractViolation, match="ambiguous"):
         adapter.count_rows(payload, mode)
+
+
+@pytest.mark.parametrize(
+    ("mode", "payload"),
+    [
+        # A correctly padded aligned row whose key holds a raw TAB.
+        ("recursive-aligned", f"{'2026-03-16T14:41:50Z':<25}  {12:>14}  a\tb\n".encode()),
+        # A five-field TSV row ending in CR LF: the CR stays in the key.
+        ("recursive-tsv", S7CMD_DATE + b"\t1\tSTANDARD\tetag\tkey\r\n"),
+        ("recursive-one", b"key\r\n"),
+        # An empty ETag or storage class passes framing but not contract v2.
+        ("recursive-tsv", S7CMD_DATE + b"\t1\tSTANDARD\t\tkey\n"),
+        ("recursive-tsv", S7CMD_DATE + b"\t1\t\tetag\tkey\n"),
+        # A year contract v2 cannot spell.
+        ("recursive-tsv", b"+12026-03-16T14:41:50Z\t1\tSTANDARD\tetag\tkey\n"),
+    ],
+)
+def test_s7cmd_count_and_normalize_refuse_the_same_contract_violations(
+    mode: str, payload: bytes
+) -> None:
+    # Counting used to accept these while normalizing refused them; both paths
+    # now consume one record parser, so both refuse.
+    done = run("s7cmd", mode, "", payload)
+    assert done.returncode != 0
+    assert done.stdout == b""
+    with pytest.raises(ContractViolation):
+        load_adapter(REPO, "s7cmd").count_rows(payload, mode)
+
+
+def test_s7cmd_json_count_matches_normalization_and_refuses_what_it_refuses() -> None:
+    adapter = load_adapter(REPO, "s7cmd")
+    good = (
+        b'{"ETag":"\\"8f60\\"","Key":"a","LastModified":"2026-03-16T14:41:50Z","Size":1,'
+        b'"StorageClass":"STANDARD"}\n{"Prefix":"dir/"}\n'
+    )
+    assert adapter.count_rows(good, "recursive-json") == 2
+    bad = b'{"Prefix":"dir\\tx/"}\n'
+    assert run("s7cmd", "recursive-json", "", bad).returncode != 0
+    with pytest.raises(ContractViolation):
+        adapter.count_rows(bad, "recursive-json")
 
 
 @pytest.mark.parametrize("key", [b"upper\\x0Akey", b"printable\\x41key", b"back\\slash"])

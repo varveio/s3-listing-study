@@ -1089,6 +1089,20 @@ def test_s7cmd_bounds_integer_controls_to_the_binary_parser_ranges(
             adapter.compile(request(bad))
 
 
+@pytest.mark.parametrize("mode", ["shallow-tsv", "bucket-list"])
+@pytest.mark.parametrize("key", ["concurrency", "parallel_depth"])
+def test_s7cmd_sequential_modes_refuse_out_of_range_controls_they_do_not_render(
+    mode: str, key: str
+) -> None:
+    # The sequential modes omit both flags from argv; a bad value is still a bad
+    # request, so it is refused rather than silently dropped.
+    adapter = load_command_adapter(adapter_path("s7cmd"))
+    ok = adapter.compile(CommandRequest(mode, BUCKET, REGION, tool="s7cmd", config={key: 65_535}))
+    assert "--max-parallel-listings" not in ok
+    with pytest.raises(CommandAdapterError, match=f"{key} must be an integer from 1"):
+        adapter.compile(CommandRequest(mode, BUCKET, REGION, tool="s7cmd", config={key: 65_536}))
+
+
 def test_swath_renders_retained_output_controls_and_refuses_the_wrong_mode() -> None:
     adapter = load_command_adapter(adapter_path("swath"))
     request = CommandRequest(

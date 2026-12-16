@@ -128,11 +128,14 @@ MODES = {
         artifacts=TSV,
         product_artifact=LISTING,
     ),
-    # `--max-depth 1` paginates the target prefix once, with delimiter `/`, and
-    # emits its common prefixes as boundary entries instead of recursing, so no
-    # child task is spawned; a prefix whose first level spans several pages
-    # still takes several calls. The knob is not inert -- the parallel path is
-    # armed -- but the walk never leaves the one root task.
+    # `--max-depth 1` takes two different paths. With concurrency above 1 the
+    # parallel path paginates the target prefix with delimiter `/` and emits its
+    # common prefixes as boundary entries instead of spawning children, so the
+    # walk never leaves the root task (one call per page of that level). With
+    # concurrency 1 dispatch is sequential with NO delimiter: every object
+    # beneath the prefix is paged, and each one deeper than the limit is
+    # replaced by a synthesized boundary prefix, emitted once (s3ls-rs
+    # storage/s3/mod.rs list_dispatch and send_listed_entries).
     "max-depth": Mode(
         product="text",
         fields=ALL_FIELDS,
@@ -204,24 +207,27 @@ def _build_tail(request: CommandRequest) -> tuple[str, ...]:
         )
     target = f"s3://{request.bucket}/{request.prefix}"
     obs = ("-vv", "--disable-color-tracing")
+    # Validated in every mode, so an out-of-range value is refused even where a
+    # sequential mode would not render it.
+    concurrency, depth = _concurrency(request), _parallel_depth(request)
     parallel = (
         ()
         if request.mode in SEQUENTIAL_MODES
         else (
             "--max-parallel-listings",
-            _concurrency(request),
+            concurrency,
             "--max-parallel-listing-max-depth",
-            _parallel_depth(request),
+            depth,
         )
     )
     stratum = () if request.signed else ("--target-no-sign-request",)
     # Inherited study setup, carried unchanged across the v1.11.0 retarget: a
     # 15 s connect timeout in place of the AWS SDK's 3.1 s default, which this
-    # capsule has used since the harness rework. The failures it was added for
-    # are not in any committed run record, so no cause is claimed here. It is
-    # one non-default setting this subject gets that the others do not, so it
-    # is disclosed wherever s7cmd results appear (docs/running.md) under the
-    # comparable-setup rule. Fixed rather than plan-tunable; every mode gets it.
+    # capsule has used since the harness rework. No committed run record says
+    # why it was chosen, so no cause is claimed. Under the comparable-setup rule
+    # it must be disclosed wherever s7cmd results appear (docs/running.md says
+    # so); that is an obligation, not a statement that every page does. Fixed
+    # rather than plan-tunable; every mode gets it.
     resilient = ("--connect-timeout-milliseconds", "15000")
     retry = _retry_flags(request)
     endpoint = (

@@ -6,9 +6,13 @@ one record per line::
 
     key<TAB>size<TAB>etag<TAB>mtime<TAB>storage_class   (`-` where unexposed)
 
-Every mode is a SELECT: the TSV family is tab-separated, ``--json`` is NDJSON,
-and the aligned and ``-1`` sinks are regular line formats one expression reaches.
-Framing and validation stay in ``contract`` via ``emit_result``.
+``--json`` is NDJSON and is read with one DuckDB SELECT through ``emit_result``.
+The text modes (the TSV family, the aligned default sink and ``-1``) are parsed
+line by line by :func:`text_records`, the one parser both ``count_rows`` and
+``normalize`` consume, so the two accept and refuse exactly the same payloads
+(the count applies the emit boundary's checks without constructing records);
+the JSON count likewise applies those checks in SQL to the rows the JSON
+normalization would emit.
 
 mtime is s7cmd's native ``YYYY-MM-DDTHH:MM:SSZ`` (whole-second RFC 3339, already
 zoned ``Z``; s3ls-rs 1.4 renders it with ``time`` where 1.0 used chrono, to the
@@ -37,7 +41,8 @@ bucket. A versioned corpus needs a version-aware manifest first
 Keys are compared as TEXT here rather than as bytes under ``LC_ALL=C``. Every key
 in every bucket the study lists is ASCII, so the two orderings agree.
 
-Framing is validated before anything is counted or emitted, in both paths. Every
+Framing and every contract-v2 field check run before a record is counted or
+emitted, in both paths; a key holding a raw TAB or CR is refused there. Every
 TSV row must have exactly the mode's field count (five, six under
 ``--all-versions``), a ``PRE`` row must carry empty date and metadata fields, a
 ``DELETE`` row (versions only) a date and a version id, and an object row a
@@ -63,13 +68,12 @@ from __future__ import annotations
 
 import re
 import sys
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import IO
 
-from benchmark.runtime.contract import ContractViolation
+from benchmark.runtime.contract import MTIME_RE, UNFRAMEABLE_BYTES, ContractViolation, emit
 from benchmark.runtime.duckdb_adapter import (
     connect,
-    count_query,
     emit_result,
     iter_lf_lines,
     staged,
@@ -91,79 +95,38 @@ ONE_MODES = frozenset({"recursive-one", "recursive-one-nosort"})
 # committed payload exercises — untested by construction, and invisible otherwise.
 MODES = TSV_MODES | ONE_MODES | {"recursive-aligned", "recursive-json"}
 
-LINES = "(SELECT unnest(str_split(content, chr(10))) AS line FROM read_text($path))"
-
-# Split on tabs rather than declaring CSV columns: the TSV family's column count
-# is 5 or 6 depending on `--all-versions`, and every row's key is its last field.
-TSV_FIELDS = f"""
-    (SELECT str_split(line, chr(9)) AS f FROM {LINES} WHERE line <> '')"""
-
-# Default sink: fixed-width DATE (25 chars), two-space separator, SIZE/PRE
-# (14 chars), two-space separator, then the unpadded key. Slice at the source
-# formatter's fixed boundary instead of parsing whitespace: the key may itself
-# begin with spaces, and splitting or a greedy separator would silently eat
-# them. A literal tab in the key reaches contract v2's emit boundary and is
-# refused there rather than rewritten into a different key.
-ALIGNED_ROWS = f"""
-    (SELECT line,
-            trim(substr(line, 1, 25)) AS date,
-            trim(substr(line, 28, 14)) AS size_or_marker,
-            substr(line, 44) AS key
-       FROM {LINES}
-      WHERE length(line) >= 43)"""
-
 S7CMD_JSON_COLUMNS = """{'Key': 'VARCHAR', 'Size': 'BIGINT', 'ETag': 'VARCHAR',
                          'LastModified': 'VARCHAR', 'StorageClass': 'VARCHAR',
                          'Prefix': 'VARCHAR'}"""
 
-QUERIES = {
-    # A `PRE` row is `(empty) PRE (empty) (empty) KEY` and exposes the key alone;
-    # a `DELETE` row (a delete marker in a versions listing) adds its timestamp.
-    "tsv": f"""
-        SELECT f[-1],
-               CASE WHEN f[2] NOT IN ('PRE', 'DELETE') THEN f[2] END,
-               CASE WHEN f[2] NOT IN ('PRE', 'DELETE') THEN f[4] END,
-               CASE WHEN f[2] <> 'PRE' THEN f[1] END,
-               CASE WHEN f[2] NOT IN ('PRE', 'DELETE') THEN f[3] END
-        FROM {TSV_FIELDS}
-    """,
-    "recursive-aligned": f"""
-        SELECT key,
-               CASE WHEN size_or_marker <> 'PRE' THEN size_or_marker END,
-               NULL,
-               CASE WHEN size_or_marker <> 'PRE' THEN date END,
-               NULL
-        FROM {ALIGNED_ROWS}
-        WHERE key <> '' AND (size_or_marker = 'PRE' OR (date <> '' AND size_or_marker <> ''))
-    """,
-    # NDJSON: one object per line, `{{"Key",…}}` or `{{"Prefix":…}}` for a common
-    # prefix. Columns are declared, not sniffed, so a payload of nothing but
-    # CommonPrefixes still binds every column the SELECT names.
-    "recursive-json": f"""
-        SELECT coalesce("Prefix", "Key"),
-               CASE WHEN "Prefix" IS NULL THEN CAST("Size" AS VARCHAR) END,
-               CASE WHEN "Prefix" IS NULL THEN replace("ETag", '"', '') END,
-               CASE WHEN "Prefix" IS NULL THEN "LastModified" END,
-               CASE WHEN "Prefix" IS NULL THEN "StorageClass" END
-        FROM read_json($path, format = 'newline_delimited', columns = {S7CMD_JSON_COLUMNS})
-    """,
-    # `-1`: the key (or prefix) alone, one per line.
-    "recursive-one": f"""
-        SELECT line, NULL, NULL, NULL, NULL FROM {LINES} WHERE line <> ''
-    """,
-}
+# NDJSON: one object per line, `{"Key",…}` or `{"Prefix":…}` for a common prefix.
+# Columns are declared, not sniffed, so a payload of nothing but CommonPrefixes
+# still binds every column the SELECT names. The text modes are parsed in Python
+# below instead, so that counting and normalizing share one record parser.
+JSON_ROWS = f"""
+    (SELECT coalesce("Prefix", "Key") AS k,
+            CASE WHEN "Prefix" IS NULL THEN CAST("Size" AS VARCHAR) END AS s,
+            CASE WHEN "Prefix" IS NULL THEN replace("ETag", '"', '') END AS e,
+            CASE WHEN "Prefix" IS NULL THEN "LastModified" END AS m,
+            CASE WHEN "Prefix" IS NULL THEN "StorageClass" END AS c
+       FROM read_json($path, format = 'newline_delimited', columns = {S7CMD_JSON_COLUMNS}))"""
+JSON_QUERY = f"SELECT k, s, e, m, c FROM {JSON_ROWS}"
 
-
-def _sql_for(mode: str) -> str | None:
-    # Every mode that count_rows counts cheaply (without SQL) must still have
-    # a query here: count_rows resolves the query before choosing a counter, so
-    # a count-only mode with no query would be refused instead of counted.
-    if mode in TSV_MODES:
-        return QUERIES["tsv"]
-    if mode in ONE_MODES:
-        return QUERIES["recursive-one"]
-    return QUERIES.get(mode)
-
+# The count gates the same contract-v2 checks the emit boundary applies to the
+# JSON query's rows, without constructing records: a row the normalization would
+# refuse makes the count refuse too, so the two paths agree.
+JSON_COUNT_QUERY = f"""
+    SELECT count(*),
+           count(*) FILTER (WHERE coalesce(k, '') = ''
+                               OR regexp_matches(k, '[\\t\\n\\r]')
+                               OR (s IS NOT NULL AND NOT regexp_full_match(s, '[0-9]+'))
+                               OR (e IS NOT NULL AND NOT regexp_full_match(e, '[!-~]+'))
+                               OR (m IS NOT NULL AND NOT regexp_full_match(
+                                   m, '[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}T[0-9]{{2}}:[0-9]{{2}}:'
+                                      '[0-9]{{2}}(Z|\\+00:00|\\+0000)'))
+                               OR (c IS NOT NULL AND NOT regexp_full_match(c, '[!-~]+')))
+    FROM {JSON_ROWS}
+"""
 
 CONTROL_ESCAPE = re.compile(rb"\\x(?:[01][0-9a-f]|7f)")
 """s7cmd's own spelling of an escaped control character: ``\\x`` and two lowercase
@@ -171,92 +134,152 @@ hex digits in U+0000-U+001F or U+007F (``format!("\\\\x{cp:02x}")``)."""
 
 DATE = re.compile(rb"[+-]?[0-9]{4,}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 SIZE = re.compile(rb"[0-9]+")
+TOKEN = re.compile(rb"[!-~]+")
+"""Contract v2's shape for an ETag or storage class: printable ASCII, no spaces."""
 
 ALIGNED_DATE_WIDTH = 25
 ALIGNED_SIZE_WIDTH = 14
 ALIGNED_KEY_START = ALIGNED_DATE_WIDTH + 2 + ALIGNED_SIZE_WIDTH + 2
 """W_DATE and W_SIZE in s3ls-rs ``display/aligned.rs``, joined by two-space separators."""
 
+Fields = tuple[bytes, str | None, str | None, str | None, str | None]
+"""One parsed record: key, size, etag, mtime, storage_class (``None`` = unexposed)."""
 
-def _refuse_ambiguous_key(key: bytes, number: int) -> None:
+
+def _refuse(number: int, message: str, field: str | None = None) -> ContractViolation:
+    return ContractViolation(message, field=field, line_number=number)
+
+
+def _fields(
+    number: int,
+    key: bytes,
+    size: bytes | None = None,
+    etag: bytes | None = None,
+    mtime: bytes | None = None,
+    storage_class: bytes | None = None,
+) -> Fields:
+    """Apply every contract-v2 check the emit boundary applies, without a Record.
+
+    Mirrors ``contract._check_*``: a non-empty key with no TAB, LF or CR; a
+    decimal size; an ETag and storage class of printable ASCII with no quote in
+    the ETag; an mtime matching ``MTIME_RE``. Plus the two text-mode rules: the
+    key must be UTF-8 (s7cmd prints Rust strings) and must not hold s7cmd's own
+    ``\\xNN`` escape, which is ambiguous with the same literal characters.
+    """
+    if not key:
+        raise _refuse(number, "key is empty", "key")
+    for byte in UNFRAMEABLE_BYTES:
+        if byte in key:
+            raise _refuse(
+                number, f"key contains {bytes([byte])!r}, which contract v2 cannot carry", "key"
+            )
+    try:
+        key.decode("utf-8")
+    except UnicodeDecodeError:
+        raise _refuse(number, "s7cmd prints keys as UTF-8 text; this one is not", "key") from None
     if CONTROL_ESCAPE.search(key):
-        raise ContractViolation(
-            f"line {number}: text-mode key carries s7cmd's \\xNN control escape, which is "
-            "ambiguous with the same literal characters; use recursive-json",
-            field="key",
+        raise _refuse(
+            number,
+            "text-mode key carries s7cmd's \\xNN control escape, which is ambiguous "
+            "with the same literal characters; use recursive-json",
+            "key",
+        )
+    if size is not None and not SIZE.fullmatch(size):
+        raise _refuse(number, f"size must be decimal digits: {size!r}", "size")
+    if etag is not None and (b'"' in etag or not TOKEN.fullmatch(etag)):
+        raise _refuse(number, f"etag must be unquoted printable ASCII: {etag!r}", "etag")
+    if mtime is not None and not MTIME_RE.fullmatch(mtime.decode("ascii", "replace")):
+        raise _refuse(number, f"mtime is not a contract-v2 instant: {mtime!r}", "mtime")
+    if storage_class is not None and not TOKEN.fullmatch(storage_class):
+        raise _refuse(
+            number, f"storage_class must be printable ASCII: {storage_class!r}", "storage_class"
         )
 
+    def text(value: bytes | None) -> str | None:
+        return None if value is None else value.decode("ascii")
 
-def _tsv_row(fields: list[bytes], mode: str, number: int) -> None:
+    return key, text(size), text(etag), text(mtime), text(storage_class)
+
+
+def _tsv_fields(fields: list[bytes], mode: str, number: int) -> Fields:
     expected = 6 if mode == "all-versions" else 5
     if len(fields) != expected:
-        raise ContractViolation(
-            f"native TSV line {number} has {len(fields)} fields, expected {expected}; "
+        raise _refuse(
+            number,
+            f"native TSV line has {len(fields)} fields, expected {expected}; "
             "a TAB in a key is unrepresentable",
-            field="key",
+            "key",
         )
-    date, size, key = fields[0], fields[1], fields[-1]
+    date, size, storage_class, etag, key = fields[0], fields[1], fields[2], fields[3], fields[-1]
     middle = fields[2:-1]
-    if not key:
-        raise ContractViolation(f"native TSV line {number} has an empty key", field="key")
     if size == b"PRE":
         if date or any(middle):
-            raise ContractViolation(f"native TSV line {number} is a malformed PRE row")
-    elif size == b"DELETE":
+            raise _refuse(number, "native TSV line is a malformed PRE row")
+        return _fields(number, key)
+    if size == b"DELETE":
         if mode != "all-versions" or not DATE.fullmatch(date) or any(middle[:2]) or not middle[2]:
-            raise ContractViolation(f"native TSV line {number} is a malformed DELETE row")
-    elif not (DATE.fullmatch(date) and SIZE.fullmatch(size)):
-        raise ContractViolation(f"native TSV line {number} is not a date/size object row")
-    _refuse_ambiguous_key(key, number)
+            raise _refuse(number, "native TSV line is a malformed DELETE row")
+        return _fields(number, key, mtime=date)
+    if not (DATE.fullmatch(date) and SIZE.fullmatch(size)):
+        raise _refuse(number, "native TSV line is not a date/size object row")
+    return _fields(number, key, size, etag, date, storage_class)
 
 
-def _aligned_row(line: bytes, number: int) -> None:
+def _aligned_fields(line: bytes, number: int) -> Fields:
     if len(line) <= ALIGNED_KEY_START:
-        raise ContractViolation(f"aligned line {number} is too short to carry a key")
+        raise _refuse(number, "aligned line is too short to carry a key")
     date_end = ALIGNED_DATE_WIDTH
     size_end = date_end + 2 + ALIGNED_SIZE_WIDTH
     if line[date_end : date_end + 2] != b"  " or line[size_end : size_end + 2] != b"  ":
-        raise ContractViolation(f"aligned line {number} has overflowing fixed-width columns")
+        raise _refuse(number, "aligned line has overflowing fixed-width columns")
     date = line[:date_end].rstrip(b" ")
     size = line[date_end + 2 : size_end].lstrip(b" ")
+    key = line[ALIGNED_KEY_START:]
     if size == b"PRE":
         if date:
-            raise ContractViolation(f"aligned line {number} is a malformed PRE row")
-    elif not (DATE.fullmatch(date) and SIZE.fullmatch(size)):
-        raise ContractViolation(f"aligned line {number} is not a date/size object row")
-    _refuse_ambiguous_key(line[ALIGNED_KEY_START:], number)
+            raise _refuse(number, "aligned line is a malformed PRE row")
+        return _fields(number, key)
+    if not (DATE.fullmatch(date) and SIZE.fullmatch(size)):
+        raise _refuse(number, "aligned line is not a date/size object row")
+    return _fields(number, key, size=size, mtime=date)
 
 
-def validate_text_framing(data: bytes, mode: str) -> int:
-    """Refuse malformed or ambiguous text rows; return the number of records.
+def text_records(data: bytes, mode: str) -> Iterator[Fields]:
+    """Parse and check every record of a text mode: the one parser both callers use.
 
-    Run before counting and before normalizing, so both paths accept and refuse
-    the same payloads. Empty lines are framing, not records.
+    ``count_rows`` counts what this yields and ``normalize`` emits what it yields,
+    so the two accept and refuse exactly the same payloads — framing (field
+    counts, ``PRE``/``DELETE``/object layouts, aligned separators), the ambiguous
+    ``\\xNN`` escape, and every contract-v2 field check (a key with a raw TAB or
+    CR, an empty ETag, an unspellable date) — without the count constructing a
+    record. Empty lines are framing, not records.
     """
-    if mode == "recursive-json":
-        raise ValueError("recursive-json is parsed as JSON, not text framing")
-    count = 0
     for number, line in enumerate(iter_lf_lines(data), 1):
         if not line:
             continue
         if mode in TSV_MODES:
-            _tsv_row(line.split(b"\t"), mode, number)
+            yield _tsv_fields(line.split(b"\t"), mode, number)
         elif mode == "recursive-aligned":
-            _aligned_row(line, number)
+            yield _aligned_fields(line, number)
         else:
-            _refuse_ambiguous_key(line, number)
-        count += 1
-    return count
+            yield _fields(number, line)
 
 
 def count_rows(data: bytes, mode: str, prefix: str = "", native_root: str = "") -> int:
-    sql = _sql_for(mode)
-    if sql is None:
+    if mode not in MODES:
         raise ValueError(f"unknown mode: {mode}")
     if mode == "recursive-json":
         with staged(data) as path:
-            return count_query(connect(), sql, {"path": path})
-    return validate_text_framing(data, mode)
+            row = connect().execute(JSON_COUNT_QUERY, {"path": path}).fetchone()
+        if row is None or not isinstance(row[0], int):  # pragma: no cover - DuckDB invariant
+            raise RuntimeError("DuckDB count query returned no integer row")
+        if row[1]:
+            raise ContractViolation(
+                f"{row[1]} NDJSON row(s) carry a value contract v2 refuses; "
+                "the normalization would refuse them too"
+            )
+        return int(row[0])
+    return sum(1 for _ in text_records(data, mode))
 
 
 def normalize(
@@ -266,14 +289,15 @@ def normalize(
     prefix: str = "",
     config: Mapping[str, object] | None = None,
 ) -> int:
-    sql = _sql_for(mode)
-    if sql is None:
+    if mode not in MODES:
         print(f"normalize.py: unknown mode {mode}", file=sys.stderr)
         return UNKNOWN_MODE_EXIT
-    if mode != "recursive-json":
-        validate_text_framing(data, mode)
-    with staged(data) as path:
-        emit_result(out, connect().execute(sql, {"path": path}))
+    if mode == "recursive-json":
+        with staged(data) as path:
+            emit_result(out, connect().execute(JSON_QUERY, {"path": path}))
+        return 0
+    for key, size, etag, mtime, storage_class in text_records(data, mode):
+        emit(out, key, size=size, etag=etag, mtime=mtime, storage_class=storage_class)
     return 0
 
 
