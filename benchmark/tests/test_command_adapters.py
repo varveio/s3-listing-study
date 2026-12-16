@@ -1421,3 +1421,19 @@ def test_disky_passes_an_option_shaped_prefix_as_one_argument(prefix: str) -> No
     argv = adapter.compile(_disky_request("serial", prefix))
     assert f"--prefix={prefix}" in argv
     assert prefix not in argv
+
+
+@pytest.mark.parametrize(
+    ("mode", "config", "match"),
+    [
+        ("serial", {"concurrency": 5}, "serial runs at -P 1"),
+        ("serial", {"concurrency": True}, "serial runs at -P 1"),
+        ("adaptive", {"concurrency": 1, "threads": 1}, "use mode serial"),
+    ],
+)
+def test_disky_keeps_the_one_thread_command_to_serial(
+    mode: str, config: dict[str, object], match: str
+) -> None:
+    adapter = load_command_adapter(adapter_path("disky"))
+    with pytest.raises(CommandAdapterError, match=match):
+        adapter.compile(_disky_request(mode, config=config))

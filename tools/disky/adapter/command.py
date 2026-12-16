@@ -159,6 +159,11 @@ def _widths(request: CommandRequest) -> tuple[str, str]:
     if request.mode == "serial":
         if "threads" in request.config:
             raise CommandAdapterError(f"{TOOL} serial runs at -w 1; it takes no threads")
+        concurrency = request.config.get("concurrency", 1)
+        if isinstance(concurrency, bool) or concurrency != 1:
+            raise CommandAdapterError(
+                f"{TOOL} serial runs at -P 1; got concurrency {concurrency!r}"
+            )
         return "1", "1"
     if request.mode != "adaptive":
         raise CommandAdapterError(f"unknown mode: {request.mode}")
@@ -166,6 +171,10 @@ def _widths(request: CommandRequest) -> tuple[str, str]:
         raise CommandAdapterError(f"{TOOL} adaptive needs a stated concurrency (-P)")
     procs = _positive(request.config["concurrency"], "concurrency (-P)")
     threads = _positive(request.config.get("threads", THREADS_DEFAULT), "threads (-w)")
+    if (procs, threads) == ("1", "1"):
+        # One thread in all never donates: that is the serial mode, with its own
+        # purpose ceiling and endpoint rule, and it is spelled only as such.
+        raise CommandAdapterError(f"{TOOL} adaptive at -P 1 -w 1 never splits; use mode serial")
     return procs, threads
 
 

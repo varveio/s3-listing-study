@@ -2683,7 +2683,7 @@ DISKY_REFUSALS: dict[str, tuple[Callable[[Path], object], bytes]] = {
         lambda n: _disky_marker(n, lambda m: m.__setitem__("objects", m["objects"] + 1)),
         b"ranges hold",
     ),
-    "shard-missing": (lambda n: _first_shard(n, "01").unlink(), b"the shards hold"),
+    "shard-missing": (lambda n: _first_shard(n, "01").unlink(), b"keys; _SUCCESS.json records"),
     "shard-repeated": (
         lambda n: shutil.copy(_first_shard(n, "01"), n / "listing/shard-02-0000.parquet"),
         b"listed more than once",
@@ -2769,3 +2769,65 @@ def test_disky_a_failed_run_neither_counts_nor_normalises(tmp_path: Path, run: s
     assert b"no _SUCCESS.json" in done.stderr
     with pytest.raises(ValueError, match=re.escape("no _SUCCESS.json")):
         load_adapter(REPO, "disky").count_rows(b"", "adaptive", native_root=str(native))
+
+
+def _rename_key(native: Path, old: str, new: str) -> None:
+    """Rewrite the shard holding ``old`` with ``new`` in its place, schema kept."""
+    import duckdb
+
+    for shard in (native / "listing").glob("shard-*.parquet"):
+        staged = shard.with_suffix(".tmp")
+        with duckdb.connect() as connection:
+            hits = connection.execute(
+                "SELECT count(*) FROM read_parquet(?) WHERE name = ?", [str(shard), old]
+            ).fetchone()
+            if not hits or not hits[0]:
+                continue
+            connection.execute(
+                "COPY (SELECT bucket, CASE WHEN name = $old THEN $new ELSE name END AS name, "
+                "size_bytes, created, storage_class_id, generation, version "
+                "FROM read_parquet($src)) TO $dst (FORMAT PARQUET)",
+                {"old": old, "new": new, "src": str(shard), "dst": str(staged)},
+            )
+        staged.replace(shard)
+
+
+def test_disky_refuses_a_key_moved_between_ranges(tmp_path: Path) -> None:
+    """Row totals can survive a substituted key; each range's own count cannot."""
+    native = _disky_sink(tmp_path)
+    _rename_key(native, "f", "z")
+    done = _disky(native)
+    assert done.returncode == 1
+    assert b"keys; _SUCCESS.json records" in done.stderr
+    with pytest.raises(ValueError, match=re.escape("keys; _SUCCESS.json records")):
+        load_adapter(REPO, "disky").count_rows(b"", "adaptive", native_root=str(native))
+
+
+def test_disky_serial_refuses_a_listing_of_several_ranges(tmp_path: Path) -> None:
+    native = _disky_sink(tmp_path)
+    done = _disky(native, "serial")
+    assert done.returncode == 1
+    assert b"a serial run records one" in done.stderr
+    with pytest.raises(ValueError, match="a serial run records one"):
+        load_adapter(REPO, "disky").count_rows(b"", "serial", native_root=str(native))
+
+
+def test_disky_refuses_a_row_without_a_size(tmp_path: Path) -> None:
+    native = tmp_path / "native"
+    _write_disky_listing(native, [("b", "k", None, "2026-12-16 00:00:00+00", 1, None, '"e"')])
+    done = _disky(native)
+    assert done.returncode == 1
+    assert b"has no size" in done.stderr
+    with pytest.raises(ValueError, match="has no size"):
+        load_adapter(REPO, "disky").count_rows(b"", "adaptive", native_root=str(native))
+
+
+def test_disky_normaliser_takes_an_omitted_prefix(tmp_path: Path) -> None:
+    native = _disky_sink(tmp_path, "replay/serial")
+    done = subprocess.run(
+        [str(adapter_path("disky")), "serial", "--dataset", str(native / "listing")],
+        capture_output=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert len(done.stdout.splitlines()) == len(DISKY_KEYS)

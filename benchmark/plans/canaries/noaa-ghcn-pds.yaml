@@ -32,4 +32,3 @@ exclude:
   - {tool: s5cmd, reason: representative runner canary already covers stdout and file subjects}
   - {tool: s7cmd, reason: representative runner canary already covers stdout and file subjects}
   - {tool: swath, reason: representative runner canary already covers stdout and file subjects}
-  - {tool: disky, reason: "registered after this canary was written; representative runner canary already covers stdout and file subjects"}
