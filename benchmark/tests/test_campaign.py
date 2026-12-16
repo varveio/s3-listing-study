@@ -2563,3 +2563,82 @@ def test_a_go_screen_copy_without_its_companion_digests_refuses_the_assisted_cel
             build(1)
         refused += 1
     assert refused == 4
+
+
+# The later rungs carry the non-assisted selection-category configurations that
+# FourCast passed; only the fixture (with its deadlines and, past NARA, timeout)
+# moves. Each: (fixture_sha256, fixture_uri suffix, deadlines, timeout, cells).
+_DEPTH2 = (("parallel_depth", 2),)
+_RUNG_CELLS = {
+    ("rclone", "recursive-walk", 8, (), False, WIDE_BOX),
+    ("rclone", "recursive-walk", 64, (), False, WIDE_BOX),
+    ("s7cmd", "recursive-tsv-nosort", 16, _DEPTH2, False, WIDE_BOX),
+    ("s7cmd", "recursive-tsv-nosort", 64, _DEPTH2, False, WIDE_BOX),
+    ("ps3", "list", 256, (("prefix_count", 500),), True, WIDE_BOX),
+    ("s3p", "ls-raw", 16, (), True, WIDE_BOX),
+    ("s3p", "ls-raw", 100, (), True, WIDE_BOX),
+    ("swath", "list-tsv", 16, (), False, WIDE_BOX),
+    ("swath", "list-tsv", 64, (), False, WIDE_BOX),
+}
+_DEPTH4_C64 = ("s7cmd", "recursive-tsv-nosort", 64, (("parallel_depth", 4),), False, WIDE_BOX)
+# Every configuration that can be eligible by the flat rung enters it.
+_FLAT_CELLS = _RUNG_CELLS | {_DEPTH4_C64}
+GO_SCREEN_RUNGS = {
+    "fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml": (
+        "eb0e7f5af5a2dca9bf1b733572dcb3deef8b6573478021280c0627b6401f6684",
+        "/noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2/manifest.json",
+        {"worker_page": 85, "pivot_probe": 35, "structure_probe": 37},
+        1800,
+        {_DEPTH4_C64},
+    ),
+    "nara-replay/go-screen/nara-1950-census.yaml": (
+        "6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0",
+        "/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json",
+        {"worker_page": 86, "pivot_probe": 44, "structure_probe": 50},
+        1800,
+        _RUNG_CELLS | {_DEPTH4_C64},
+    ),
+    "real-changesets-replay/go-screen/real-changesets.yaml": (
+        "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd",
+        "/real-changesets/current-2908fdf/part-*.parquet",
+        {"worker_page": 122, "pivot_probe": 88, "structure_probe": 88},
+        5400,
+        _FLAT_CELLS,
+    ),
+    "nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml": (
+        "de7e0487fe7237590b421299853ff7f88f27a006f5d8528ece23f3be26a2624a",
+        "/noaa-nbm-grib2-pds/current-eba31d9/part-*.parquet",
+        {"worker_page": 87, "pivot_probe": 37, "structure_probe": 51},
+        7200,
+        {("s7cmd", "recursive-tsv-nosort", 64, _DEPTH2, False, WIDE_BOX)},
+    ),
+}
+
+
+@pytest.mark.parametrize("relative", sorted(GO_SCREEN_RUNGS))
+def test_a_later_go_screen_rung_declares_its_cells_and_renders_each(
+    relative: str, tmp_path: Path
+) -> None:
+    digest, uri_suffix, deadlines, timeout, cells = GO_SCREEN_RUNGS[relative]
+    plan = Plan.load(ROOT / "benchmark/plans/campaigns" / relative)
+    assert {_go_screen_cell(case) for case in plan.cases} == cells
+    assert len(plan.cases) == len(cells)
+    assert {(case.purpose, case.reps, case.timeout_s) for case in plan.cases} == {
+        ("diagnostic", 1, timeout)
+    }
+    (backend,) = {case.replay.backend for case in plan.cases if case.replay is not None}
+    assert backend.is_go and backend.fixture_sha256 == digest
+    assert backend.fixture_uri is not None and backend.fixture_uri.endswith(uri_suffix)
+    assert dict(backend.latency_deadlines_ms or ()) == deadlines
+    assert (backend.latency_scale, backend.latency_jitter) == (1.0, "none")
+    images = image_set(tmp_path)
+    for case in plan.cases:
+        assert case.replay is not None and case.replay.capacity_status == "uncalibrated"
+        assert case.replay.allocation.replay_list_index is True
+        launch = context(plan, case, images)
+        attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+        request = gcp_batch.render_batch_job(
+            attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
+        )
+        policy = request["allocationPolicy"]["instances"][0]["policy"]
+        assert (policy["provisioningModel"], policy["machineType"]) == ("SPOT", "n4-highcpu-8")

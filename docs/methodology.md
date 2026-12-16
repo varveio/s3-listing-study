@@ -654,18 +654,68 @@ runs serialized, one subject at a time, each through terminal settlement before
 the next is dispatched, and stops on any `SlowDown`, an unexplained count
 mismatch, drift, or a budget breach. Every stage of the 2026-12 campaign runs
 on Spot capacity, under a hard ceiling of USD 10 or 46 attempts, whichever
-comes first. A job's cost is Spot compute over its accounting interval, from
+comes first (raised to USD 25 or 100 attempts by the addenda change below). A job's cost is Spot compute over its accounting interval, from
 its creation to its terminal state, at its host's Spot rate. Before each
 dispatch, every job already outstanding and the one about to go are each
 reserved their rendered `maxRunDuration` plus a ten-minute provisioning
 allowance at that rate (a subject timeout is not the worst case: an 1,800 s
 timeout renders a 3,005 s `maxRunDuration`). When spent cost plus that reserve
-would exceed USD 10, nothing further is dispatched, and outstanding jobs run to
-their own limits. USD 10 is therefore a limit on dispatch, not a guarantee on
+would exceed the USD ceiling, nothing further is dispatched, and outstanding jobs run to
+their own limits. The USD ceiling is therefore a limit on dispatch, not a guarantee on
 the final account: queueing and Spot provisioning before a task starts are not
 bounded by `maxRunDuration`, so a job can outlast its reserve, and any overrun
 is reported with the campaign's spend. Replacement attempts count against both
 ceilings.
+
+**Screening addenda and ceiling — 2026-12-16.** A tool registered after a rung
+has run enters that rung through an addendum: a plan of its own on the same
+fixture, cohort allocation, replay settings, timeout and rules, in a stage
+directory beside the rung's plan, which stays as it ran. Advancement is per
+configuration: each one joins a later rung only on its own pass of rule 1 on
+the earlier rung and the later gates that apply to it. A configuration added
+to a rung that has run enters the same way.
+
+One such configuration is declared before its data. On the first rung each of
+the five tools in the two selection categories (rclone's walk, s7cmd, ps3, s3p
+and Swath) ran at its documented default and one other setting of its main
+knob, as did the two assisted modes; the six serial chains have no width knob,
+and s4cmd did not run. At s7cmd's default discovery depth of 2, FourCast's
+`dataset/ufs/atmos` (2,590 pages) and `dataset/ufs/mom6` (1,280 pages) are each
+listed as one serial leaf scan (the fixture's structure and the tool's
+documented mechanism), so its width cannot change most of that listing. Its
+other documented discovery knob, `--max-parallel-listing-max-depth`, is
+therefore explored once, at c64 on FourCast and on NARA, at 4: the smallest
+depth at which FourCast has no leaf scan above 100 pages (at 3,
+`dataset/ufs/atmos/train` is still one 2,054-page scan). The other tools
+already have the equivalent: ps3's prefix count is explored, rclone's walk has
+no discovery depth (its `--max-depth` bounds the listing, not the walk), and
+s3p's bisection and Swath's range engine have no discovery-depth knob. Swath's
+range engine does carry a fixed implementation constant tuned on this first
+rung's bucket: a bounded range's structure probe covers at most two folder
+levels (`structureLevels = 2`) because "on fourcastnetgfs the first two levels
+gave 93 % of the folder pivots, so the probe stops there"
+(`internal/source/keyrange/structure.go:37-41`, applied at `:103-119`, at
+v0.6.0). The open frontier follows a separate rule that can probe the scope
+root and two further folders (`:78-94`, chosen at `:161-165`). The constant is
+not a command-line knob and no cell compensates for it; it is disclosed
+wherever Swath's screen rows appear. In the selection order, "documented
+default width" means every knob the plan states at its documented default, so
+a configuration that moves any knob, as this one moves depth, ranks with the
+non-default configurations.
+
+The NBM s7cmd cell is a separate diagnostic revisit of the 2026-09 release's
+failure on that fixture: it runs after selection is frozen, and its outcome
+does not enter eligibility.
+
+The campaign ceiling rises to USD 25 or 100 attempts, whichever comes first,
+with the same reserve and stop rules. It was set for eleven tools; the owner
+has since asked for four more (DataChain, disky, obstore and Daft) to be made
+runnable and screened, at about ten first-rung cells each plus their later
+rungs, and the rungs planned for the first eleven already take the count to
+43. The first rung took 21 attempts
+([receipt](../receipts/fourcast-go-screen-20261216/README.md)); spend to date
+is USD 0.46 (the campaign ledger, not a receipt field). Nothing else in the
+rules changes.
 
 ### Stage 2 — focused real-S3 validation
 
