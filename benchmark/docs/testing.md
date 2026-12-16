@@ -14,12 +14,12 @@ look verified.
 - **Identity determinism.** Case IDs, fingerprints, submission and job
   identifiers. A silent identity change files two different measurements in one
   place, which is unrecoverable after the fact.
-- **A parser against real input shapes.** The TAB framing contract, the eleven
-  capsule normalizers, credential payloads. A wrong answer here corrupts a
+- **A parser against real input shapes.** The TAB framing contract, the
+  registered capsule normalizers, credential payloads. A wrong answer here corrupts a
   result quietly instead of failing.
 - **A drift guard on a committed artifact.** The shipped plans still load, the
   declared modes still exist in the adapters, the pinned roster is still
-  eleven. These fail when a real file changes, which is the point.
+  the registered one. These fail when a real file changes, which is the point.
 
 **Delete on sight:**
 

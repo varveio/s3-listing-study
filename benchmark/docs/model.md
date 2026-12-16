@@ -48,8 +48,8 @@ when the bytes from the first two do not.
 ### Not every attempt is a measurement
 
 Some runs exist to prove a path works, or to produce something, and their
-timings must never reach a comparison. The signing paths in swath, s7cmd and
-s3-fast-list have code but have never executed, and the first thing to do with
+timings must never reach a comparison. The signing paths in swath (the retired
+Java capsule), s7cmd and s3-fast-list had code but had never executed, and the first thing to do with
 them is a canary — a real job, whose duration is meaningless. So `purpose`
 records what an attempt was for:
 
@@ -221,7 +221,7 @@ case may declare that its statistic is a **rate**, and for those:
 `reps` already allocates the repeats. What is new is only that completeness and
 retry stop treating a settled failure as something owed.
 
-What `purpose` is *not* is a mode. Swath's `recursive-parquet` versus
+What `purpose` is *not* is a mode. The Java Swath's `recursive-parquet` versus
 `recursive-parquet-sorted`, or TSV versus Parquet output, are the capsule's own
 vocabulary: they change what the subject does, they live in `config`, they are
 hashed, and each is a measurement in its own right. `purpose` answers "should
@@ -609,8 +609,8 @@ projection is the only way to get a queryable column without a duplicate.
 **`mode` and `concurrency` get one because they are the two axes a comparison is
 read along** — *what did it do* and *how wide did it go*. That is the return on
 reserving their key names in
-[`capsule-contract.md`](capsule-contract.md): a question asked across eleven
-tools wants a column, not eleven JSON paths. Every other config key stays in the
+[`capsule-contract.md`](capsule-contract.md): a question asked across every
+tool wants a column, not one JSON path per tool. Every other config key stays in the
 blob, where a report can reach it if it ever needs to.
 
 `NULL` is meaningful: a capsule with no such knob projects `NULL`, and the six
@@ -620,7 +620,7 @@ comparison has to declare a hole rather than assume a value.
 ### What was asked for, and what happened
 
 `config` records what a case *asked for*. For several subjects that is a ceiling
-rather than a setting: swath's `--concurrency` is an AIMD limit starting at
+rather than a setting: the Java Swath's `--concurrency` was an AIMD limit starting at
 `min(4, N)`, s5cmd's effective width is `min(numworkers, shards)`, and
 s3-fast-list's is `min(c, N+1)`. Writing the nominal number into a hashed blob
 and calling it *the* concurrency would be the same lie the axis states exist to

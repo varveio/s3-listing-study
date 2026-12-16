@@ -409,9 +409,11 @@ is:
    tool id its rows carry; its `build/image.json` keeps the
    `tool_build_sha256` recorded over the paths it had when registered.
 3. **Register the retirement** in `benchmark.contract.RETIRED_CAPSULES`: the
-   directory, the id, the release, and the cutover instant before which a row
-   of that id belongs to the retired implementation or cannot be told apart
-   from it. The validator then checks the directory under that id, CI keeps
+   directory, the id, the release, and every tool slice the retired
+   implementation's rows carry (the release's `subjects.json` lists them). Rows
+   are routed by slice, and a slice on no record is refused. The validator then
+   checks the directory under that id and its build metadata's structural
+   contract, CI keeps
    its links checked, and the roster, the toolbox, the worker image, the
    exporter and the chart renderer treat it as history.
 4. **Put a retirement notice at the top of its landing page** (the validator

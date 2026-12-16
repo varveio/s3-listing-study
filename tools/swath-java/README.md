@@ -4,9 +4,12 @@
 > directory is the study's capsule for the Java implementation of Swath, whose
 > final version was 0.3.2. Upstream has since rewritten Swath in Go and retired
 > the Java code. Every `swath` row in the `2026-09-scale-diagnostics` release ran
-> a Java build, and this capsule is kept as their record: apart from this
-> notice and the heading above it, every file here is byte-identical to the
-> capsule those rows ran with, and its data files keep the id `swath` the rows
+> a Java build, and this capsule is kept as their record. Apart from this notice
+> and the heading above it, every file here is byte-identical to `tools/swath/`
+> as it stood before the move: the final Java capsule, describing 0.3.2. Those
+> rows span several builds (0.2.5-SNAPSHOT to 0.3.2, eleven tool slices), so the
+> build any one row ran is the image digest and tool slice that row records, not
+> necessarily this directory's. Its data files keep the id `swath` the rows
 > carry. It is registered with no harness roster and will not be run again.
 > Reproduce or re-export those rows at the release tag
 > `release/2026-09-scale-diagnostics`, where this capsule is still

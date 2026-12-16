@@ -320,15 +320,22 @@ slice closes that.
 
 `tool` is not a hash input, and nothing on a row says which implementation of a
 tool ran it: Swath's Java and Go builds both run as `swath`, and seven of the
-2026-09 release's Java rows report no version at all. The slices tell two
-builds apart but cannot say which capsule a slice came from. So the boundary is
-declared rather than inferred: `benchmark.contract.RETIRED_CAPSULES` names the
-retired capsule directory, the id, and the cutover instant, and a row of that id
-whose `recorded_at` precedes the cutover is treated as the retired
-implementation's. The exporter and the chart renderer refuse such rows rather
-than file them under the current capsule (`publishing.md`), and a campaign
-refuses an image set whose build for that id is not the one registered now, so
-no row after the cutover can come from an older image.
+2026-09 release's Java rows report no version at all. The tool slice is on
+every row and moves with any change to what ran, but a slice alone does not
+say which capsule produced it, so the mapping is declared:
+`benchmark.contract.RETIRED_CAPSULES` records every slice the retired
+implementation's rows carry (for Swath, the eleven the release's
+`subjects.json` lists), and the current implementation is its registered
+build's slice, computed from the tree, plus any earlier slices verified and
+recorded there. `benchmark.contract.implementation` answers from that table and
+refuses a slice on no record. A clock cannot do this job: when a row was
+journaled says nothing about which executable it ran.
+
+Every reader that would consult an adapter asks first: reporting and
+verification leave another implementation's row unclassified, the exporter and
+chart renderer refuse it, receipts label it, and the ledger refuses to journal
+any new attempt, submitted, retried or resolved from a slot, whose slice is not
+the current implementation's.
 
 ## Executor strata
 

@@ -106,12 +106,15 @@ until the exporter runs again. The validator will say so.
   capsule at `tools/<tool>/` no longer declares has no product or fields this
   tree can give it, and the export stops rather than publishing them as `null`.
 - **One implementation per tool name.** A tool id can outlive the code it named
-  (`benchmark.contract.RETIRED_CAPSULES`). A row of such an id recorded before
-  the retirement cutover belongs to the retired implementation or cannot be told
-  apart from it — version does not route it, since some rows report none — so
-  the export refuses it and names the release and tag that publish it. The
-  chart renderer likewise refuses a figure whose rows for one tool name fall on
-  both sides of a cutover.
+  (`benchmark.contract.RETIRED_CAPSULES`). Every row carries the tool slice of
+  the build that ran it, and `benchmark.contract.implementation` maps a reused
+  id's slice to a capsule positively: a retired capsule's recorded slices, or
+  the current registered build's (plus any verified earlier ones). A retired
+  implementation's row is refused before any adapter classifies it, with the
+  release and tag that publish it; a slice on no record is refused as unknown.
+  Version does not route these rows: some report none. The chart renderer
+  refuses a figure whose rows for one tool name come from more than one
+  implementation, or from an unknown one.
 
 ## What the validator checks
 
@@ -168,6 +171,15 @@ tool pages, chart captions):
 No leaders, no survivors, no podium.
 
 ## Changing a release
+
+**A stated limitation.** The exporter takes every terminal attempt in the
+ledger (`include: all-terminal`). A cumulative ledger that still holds
+September's rows will therefore halt any later export at the guard above, by
+design. The next release needs a release-scoped input before it is cut: either
+a ledger snapshot holding only its campaigns, or an explicit group selection in
+its release spec (an `include` rule beside `all-terminal`, read by
+`public_export.load_release_spec`). Either way failed attempts inside the scope
+still export.
 
 A release directory is mutable while it lives on a draft branch and immutable
 once an annotated tag or GitHub Release names it. Before the tag, regenerate

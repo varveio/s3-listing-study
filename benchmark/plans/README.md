@@ -293,8 +293,8 @@ refused duplicate.
 ### Signing is the capsule's fact, not the plan's preference
 
 Whether a request is signed says nothing about whether the bucket is private —
-every target here is public. It is a fact about the subject: four of the eleven
-tools have no unsigned request path, and one (minio-mc) resolves credentials
+every target here is public. It is a fact about the subject: four of the ten
+registered tools have no unsigned request path, and one (minio-mc) resolves credentials
 from a static alias and cannot carry a per-request one. So each capsule declares
 what it can issue, and the plan does not get to overrule it:
 
@@ -476,11 +476,11 @@ gs://<results-bucket>/<suite>/<target-bucket>/<tool>.<hash>.s<attempt>/
 ```
 
 **The product is a file the mode declares, and stdout is a log.** Nine of the
-eleven subjects only print, so the worker lands fd 1 in the declared file and
-there is no separate stdout capture at all — those bytes *are* the product.
-The two with an output flag of their own (`s3-fast-list`, `swath`) are pointed
-at the same path by their capsule, and their stdout uploads beside it as the
-log it is. `result.json` records which channel applied, so no reader infers it
+ten registered subjects only print, so the worker lands fd 1 in the declared
+file and there is no separate stdout capture at all — those bytes *are* the
+product. The one with an output flag of its own (`s3-fast-list`; the retired
+Java Swath was the other) is pointed at the same path by its capsule, and its
+stdout uploads beside it as the log it is. `result.json` records which channel applied, so no reader infers it
 from which files happen to be there —
 [`../docs/model.md`](../docs/model.md) § *What an attempt publishes* has the
 block, and [`../docs/capsule-contract.md`](../docs/capsule-contract.md)

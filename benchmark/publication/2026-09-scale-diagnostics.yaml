@@ -15,7 +15,7 @@ status: diagnostic
 # whose capsule left tools/swath/ for tools/swath-java/ when Swath was rewritten
 # in Go, so the commit that resolves its plans and classifies its rows is the
 # tag, not HEAD. With this set, every plan under `plans:` is refused at HEAD
-# (benchmark.plan.frozen_binding) and the exporter and resealer refuse this
+# (benchmark.plan.frozen_binding) and the exporter, resealer and renderer refuse this
 # spec: reproduce, re-export or reseal it from a checkout of the tag.
 frozen_at_tag: release/2026-09-scale-diagnostics
 
