@@ -9,9 +9,13 @@ adopted. Varve maintains this study and builds Swath; Swath gets no different
 evidence standard, and where upstream compares itself with Swath that is reported
 as upstream's statement.
 
-Inline source labels (`SRC path:lines @ commit`, in square brackets) cite the frozen source. `8b7e923` is DataChain
-0.63.4; `4428c7c` is Swath v0.6.0, cited only in
-[Recovery and output responsibilities](#recovery-and-output-responsibilities).
+Inline source labels (`SRC path:lines @ commit`, in square brackets) cite frozen
+source. `8b7e923` is DataChain 0.63.4. Two listing dependencies are cited at the
+tags of the versions resolved below: `ece3056` is botocore 1.43.117 (tag
+`1.43.117`, `ece3056055b8891b9a3a57fee4017f37cca19907`) and `62f45e6` is s3fs
+2026.9.0 (tag `2026.9.0`, `62f45e6f667e1fe745b2f613d0217b296b2de0db`); the cited
+files are byte-identical to the installed wheels. `4428c7c` is Swath v0.6.0, cited
+only in [Recovery and output responsibilities](#recovery-and-output-responsibilities).
 Statements marked *inferred* follow from reading the code but are not spelled out
 in it.
 
@@ -97,8 +101,8 @@ At the start of each listing the S3 client settles the mode
 | `versions` | Before the first page | Listing API |
 | --- | --- | --- |
 | `False` / `None` | nothing | `ListObjectsV2` |
-| `True` (default) | `GetBucketVersioning`; if it is denied or unsupported, one `ListObjectVersions` with `MaxKeys=1` | `ListObjectsV2` when the bucket never had versioning (no `Status`), or on R2 and directory buckets; otherwise `ListObjectVersions`, filtered to current objects afterwards |
-| `"all"` | as `True`, but a denied version listing raises | `ListObjectVersions`, every retained version and delete marker |
+| `True` (default) | On R2 endpoints and directory buckets, nothing: the key-order check short-circuits the probe. Otherwise `GetBucketVersioning`; if that is denied or unsupported (`AccessDenied`, `NotImplemented`), one `ListObjectVersions` with `MaxKeys=1`. Any other error raises | `ListObjectsV2` on R2 and directory buckets, when the bucket never had versioning (no `Status`), or when both probes are denied or unsupported; otherwise `ListObjectVersions`, filtered to current objects afterwards |
+| `"all"` | As `True` | The same choice, except that a listing where both probes are denied or unsupported raises instead of falling back. On R2, directory buckets and never-versioned buckets it is still `ListObjectsV2` |
 
 So the default on a versioned or once-versioned bucket enumerates every version
 and discards the noncurrent ones `[SRC src/datachain/lib/dc/storage.py:502-516 @ 8b7e923]`;
@@ -117,63 +121,94 @@ site).
 **Other requests.** With `anon=None` the entry points may probe the bucket with
 `HeadBucket` first ([Credentials](#credentials-and-anonymous-access)). The S3
 filesystem turns on s3fs's per-bucket region cache unless `AWS_REGION` or
-`AWS_ENDPOINT_URL` is set `[SRC src/datachain/client/s3.py:872-876 @ 8b7e923]`;
-in s3fs 2026.9.0 that cache resolves a bucket's region with one `HeadBucket` and is
-disabled when a region or endpoint is configured (dependency source, not anchored).
-A URI that does not end in `/` and contains no glob is first checked as a single
-object `[SRC src/datachain/lib/listing.py:509-524 @ 8b7e923]`.
+`AWS_ENDPOINT_URL` is set `[SRC src/datachain/client/s3.py:872-876 @ 8b7e923]`.
+In s3fs 2026.9.0 a `region_name` or `endpoint_url` in the client configuration
+turns that cache off again `[SRC s3fs/core.py:668-690 @ 62f45e6]`; when it stays on,
+the first client for a bucket issues one `HeadBucket` and reads the region from
+its `x-amz-bucket-region` header
+`[SRC s3fs/core.py:452-456; s3fs/utils.py:30-55 @ 62f45e6]`.
 
-**Prefix semantics.** A plain URI is listed as a folder: `s3://b/logs` lists the
-keys under `logs/`, never `logs-old/x`
+**Single object or folder.** A URI that does not end in `/` and contains no glob is
+first checked as a single object; if that object exists, the URI selects just it
+and nothing is listed `[SRC src/datachain/lib/listing.py:509-524; src/datachain/lib/dc/storage.py:528-536 @ 8b7e923]`.
+
+**Prefix semantics.** Otherwise a plain URI is listed as a folder: when no object
+`logs` exists, `s3://b/logs` lists the keys under `logs/`, never `logs-old/x`
 `[SRC src/datachain/lib/listing.py:453-474; src/datachain/client/fsspec.py:978-982 @ 8b7e923]`.
-A glob such as `s3://b/logs*` narrows the request prefix to its literal head and
-filters the rows
-`[SRC src/datachain/lib/dc/storage_pattern.py:163-181; src/datachain/lib/dc/storage.py:518-557 @ 8b7e923]`.
-A study target prefix that is not on a `/` boundary therefore needs a glob, not a
-plain URI.
+A glob such as `s3://b/logs*` narrows `list_storage`'s request prefix to the
+glob's literal head and filters the rows
+`[SRC src/datachain/lib/dc/storage_pattern.py:163-181; src/datachain/lib/dc/storage.py:518-557 @ 8b7e923]`,
+but globs match folder by folder, so `logs*` alone selects one level. A study
+target prefix that is not on a `/` boundary therefore has no plain-URI spelling,
+and which glob reproduces a literal recursive S3 prefix is left to qualification.
 
 ## Parallel key-range listing
 
-`read_storage` and `list_storage` both reach `RangeListedClient._fetch_prefix`,
-which runs one `RangeListing` over the prefix
-`[SRC src/datachain/client/fsspec.py:955-1003; src/datachain/lib/listing.py:75-102 @ 8b7e923]`.
+A recursive listing, through either `read_storage` or `list_storage`, reaches
+`RangeListedClient._fetch_prefix`, which runs one `RangeListing` over the prefix
+with an optional child-process pool
+`[SRC src/datachain/client/fsspec.py:955-1003; src/datachain/lib/listing.py:75-121 @ 8b7e923]`.
+A one-level `list_storage` scope (`recursive=False`, or a glob that does not
+descend: no `/` and no `**` in the pattern)
+`[SRC src/datachain/lib/dc/storage_pattern.py:163-199; src/datachain/lib/listing.py:105-113 @ 8b7e923]`
+uses `_fetch_level` instead: the same engine with a `Delimiter` and no child
+processes `[SRC src/datachain/client/fsspec.py:1005-1011 @ 8b7e923]`.
 The engine's rules are stated in its docstring: ranges `(lo, hi]` cover the listing
 without overlap, `hi` only shrinks, and a token advances only after its page is
 accepted `[SRC src/datachain/client/ranges.py:167-177 @ 8b7e923]`.
 
 1. **One range to start.** The listing begins with the single range `("", open)`
    `[SRC src/datachain/client/ranges.py:179-206 @ 8b7e923]`.
-2. **Folder cut after the first page.** If the first page is truncated, one
-   listing request with `Delimiter="/"` starting after that page's last key names
-   the top-level folders. If that answer fits in one page, ranges start at those
-   folders (thinned to at most the range cap) and the first range ends at the first
-   folder. The cut is skipped if the folder page is truncated, and splitting is
-   turned off if the answer shows the server ignored the start key
+2. **Folder cut after the first page.** When the first page of the initial range
+   is truncated and splitting is on, one listing request with `Delimiter="/"`,
+   starting after that page's last key, asks for the top-level folders
+   `[SRC src/datachain/client/ranges.py:310-314 @ 8b7e923]`. The cut is skipped if
+   that request fails or its answer is truncated. If the answer lists a key or a
+   folder at or before the page's last key (other than the folder that key is in),
+   the server ignored the start key and splitting is turned off. Otherwise the
+   folders past that key, thinned by a stride to at most the range cap, become
+   range starts: each range runs from one kept folder to the next, the last is
+   open, and the initial range now ends at the first kept folder
    `[SRC src/datachain/client/ranges.py:269-301 @ 8b7e923]`.
-3. **Splitting as pages arrive.** After a range's first page, while fewer ranges
-   are open than the cap, it hands upper parts of itself to new ranges
-   `[SRC src/datachain/client/ranges.py:329-370 @ 8b7e923]`. A split key is the
-   shortest key strictly between the range's last key and `hi`, computed by
-   treating keys as numbers over the alphabet of characters seen so far; it
-   refuses splits closer than two page-widths and keys whose first character after
-   the prefix is a combining mark or similar
+3. **Splitting as pages arrive.** When a page with a continuation token arrives,
+   the range may hand upper parts of itself to new ranges, at most two at a time
+   and only while fewer ranges are open than the cap. The initial range does not
+   split on its first page (that is when it cuts); a range with a start key may
+   split on its own first page
+   `[SRC src/datachain/client/ranges.py:329-370 @ 8b7e923]`. A split key starts from
+   the numeric midpoint between the last key read and `hi` (or the end of the
+   prefix's key space when the range is open), treating keys as numbers over an
+   alphabet made of the characters of each page-ending key that advanced its range,
+   plus those of the bounds and the prefix; with a page-width measure it is capped at that many
+   widths ahead, and no split is made when less than two widths remain. The
+   midpoint is then shortened to its shortest prefix that still sorts after the
+   last key, and rejected unless it lies strictly inside the range, starts with
+   the listing prefix, and its first character after the prefix is not a
+   combining mark, format character or modifier
    `[SRC src/datachain/client/ranges.py:94-139 @ 8b7e923]`. A *young* range (four
-   pages or fewer, counting its parents') splits at most four page-widths ahead; an
-   older one splits at its age times the distance read from `lo`, then at its age
-   squared page-widths ahead
+   pages or fewer, counting its parents') splits at most four widths of its last
+   page ahead; an older one splits first at its age times the distance read from
+   its start key (a plain midpoint for the initial range, which has none), then at
+   its age squared widths of its last page ahead
    `[SRC src/datachain/client/ranges.py:25-26; src/datachain/client/ranges.py:142-164 @ 8b7e923]`.
-4. **Width.** A range has one request in flight, so the range cap is the request
-   cap: 16 when the listing runs in one process and 64 when a child-process pool
-   exists. Requests issued by the parent process itself are further limited to 16
-   by a semaphore
-   `[SRC src/datachain/client/ranges.py:18-20; src/datachain/client/ranges.py:196; src/datachain/client/ranges.py:205 @ 8b7e923]`.
-   The S3 connection pool defaults to 64 connections
-   `[SRC src/datachain/client/s3.py:867-870 @ 8b7e923]`. There is no public knob
-   for either number.
+4. **Width.** One worker task serves each range slot, and a range has one page
+   request in flight at a time, so the slot count caps page requests: 16 without a
+   child-process pool and 64 when a pool with at least one slot is configured,
+   even before its children start. Requests the parent issues itself, including
+   cut and seam probes, also pass a semaphore of 16
+   `[SRC src/datachain/client/ranges.py:18-20; src/datachain/client/ranges.py:196; src/datachain/client/ranges.py:205; src/datachain/client/ranges.py:208-209; src/datachain/client/ranges.py:236-257 @ 8b7e923]`.
+   The range cap has no public knob. The S3 connection pool size is different: it
+   defaults to 64 but a caller's `config_kwargs={"max_pool_connections": ...}` is
+   kept `[SRC src/datachain/client/s3.py:867-870 @ 8b7e923]`, and the client
+   configuration is passed to children too
+   `[SRC src/datachain/client/listing_worker.py:151-156 @ 8b7e923]`. A smaller pool
+   could throttle a process's requests; a larger one should add nothing beyond the
+   64 slots (*inferred*).
 5. **Child processes.** With more than one usable CPU (affinity and cgroup quota)
    the pool has `min(8, CPUs)` children
    `[SRC src/datachain/client/listing_worker.py:29-31; src/datachain/utils.py:482-495 @ 8b7e923]`.
-   They start once the listing has 10,000 rows and a range splits
+   They start the first time a range reaches its split step after the listing has
+   handed over at least 10,000 rows
    `[SRC src/datachain/client/ranges.py:21-24; src/datachain/client/ranges.py:349-352 @ 8b7e923]`.
    Each child is a new interpreter (`sys.executable -c`) in its own session, killed
    if the parent dies on Linux; it builds the parent's client, makes one warm-up
@@ -190,11 +225,23 @@ accepted `[SRC src/datachain/client/ranges.py:167-177 @ 8b7e923]`.
 **Guards that fail rather than return less.** Each page's keys are kept only if
 they lie in `(lo, hi]`; the first key past `lo` and past `hi` and whether keys
 arrived in order are recorded `[SRC src/datachain/client/ranges.py:42-67 @ 8b7e923]`.
-At each range boundary the first key seen from below must match the first key
-seen from above; when they disagree, two `MaxKeys=1` probes re-ask the server, and
-if a key was skipped the listing raises
-`[SRC src/datachain/client/ranges.py:263-266; src/datachain/client/ranges.py:372-396; src/datachain/client/fsspec.py:1035-1047 @ 8b7e923]`.
-Keys out of order turn splitting off, or raise if the listing has already split
+Each range boundary is checked once both sides have reported. The range below
+reports the first key it listed past the boundary; the range above reports the
+first key past the boundary in its own pages, or nothing if it ended without one
+`[SRC src/datachain/client/ranges.py:263-266 @ 8b7e923]`. If the upper side's key
+exists and sorts at or before the lower side's, nothing is missing. Otherwise the
+parent probes the server for the first key after the boundary. Only if that probe
+also comes back empty or later than the lower side's key does a second probe ask
+whether the lower side's key still exists; if it does, a key was skipped and the
+listing raises, and if it was deleted meanwhile the listing continues
+`[SRC src/datachain/client/ranges.py:372-396 @ 8b7e923]`. A probe asks for one key
+per request and follows continuation tokens until it gets one or the listing ends
+`[SRC src/datachain/client/fsspec.py:1035-1047 @ 8b7e923]`.
+A page whose first key sorts before its range's start key means the server ignored
+the start key: splitting is turned off without raising, and those keys are dropped
+by the `(lo, hi]` filter. Keys otherwise out of order (within a page, or a page
+starting before what its range already read) turn splitting off, or raise if the
+listing has already split
 `[SRC src/datachain/client/ranges.py:335-339; src/datachain/client/ranges.py:398-407 @ 8b7e923]`.
 A server that returns the token it was given raises instead of looping
 `[SRC src/datachain/client/ranges.py:258-262 @ 8b7e923]`. Splitting is never used
@@ -203,8 +250,9 @@ order `[SRC src/datachain/client/s3.py:1089-1093 @ 8b7e923]`, and
 `DATACHAIN_RANGE_LISTING=0` turns it off everywhere, leaving one pagination chain
 `[SRC src/datachain/client/ranges.py:200-201 @ 8b7e923]`.
 
-**Over-read.** S3 cannot end a request at `hi`, so the last page of each range
-reads keys belonging to the next range and drops them
+**Over-read.** S3 cannot end a request at `hi`, so the last page of a bounded
+range can read keys belonging to the next range; they make no rows, and the range
+stops once a page's last key is past `hi`
 `[SRC src/datachain/client/fsspec.py:1020-1033; src/datachain/client/ranges.py:341-345 @ 8b7e923]`.
 That costs requests, not rows: dropped keys are outside the range's `(lo, hi]` and
 are emitted by the range that owns them (*inferred* from the coverage invariant;
@@ -218,16 +266,33 @@ missing output.
 ## Response parsing
 
 Listing pages are parsed by DataChain's own parser installed in the aiobotocore
-session. A page shaped as S3 writes it is read by regular expressions straight into
-`FileRow` tuples; anything else (comments, CDATA, unknown fields, character
-references) falls back to ElementTree
+session. On a page shaped as S3 writes it, the entries are read by regular
+expressions straight into `FileRow` tuples and the rest of the page (truncation
+flag, tokens) by ElementTree. A page the patterns do not cover (a different XML
+declaration, comments, CDATA, processing instructions, character references
+other than the predefined entities and `&#34;`/`&#39;`, invalid characters, an unknown field in an entry,
+entries outside the root) is read entirely by ElementTree, as is a page whose
+fields do not convert
 `[SRC src/datachain/client/s3.py:204-305; src/datachain/client/s3.py:322-362 @ 8b7e923]`.
-After three consecutive declined pages a client stops trying the patterns
-`[SRC src/datachain/client/s3.py:1169-1188 @ 8b7e923]`. A page that does not parse,
-or whose root is an `Error`, is reported to botocore as an HTTP 500, which botocore
-retries `[SRC src/datachain/client/s3.py:365-394 @ 8b7e923]`. Keys arrive
-URL-encoded and are decoded with `unquote_plus`
-`[SRC src/datachain/client/s3.py:318-331 @ 8b7e923]`.
+The patterns are only tried while a client has not declined three pages: the
+count rises on each declined page until the first page the patterns read, which
+sets it to -1 and stops the counting, so a client gives up on the patterns only
+after three declines before any regex success
+`[SRC src/datachain/client/s3.py:1158; src/datachain/client/s3.py:1169-1176 @ 8b7e923]`.
+The count is per client object, so the parent and each child keep their own
+(*inferred* from the instance attribute). This parser sees only successful
+responses; botocore sends a status of 301 or more to its error parsers instead
+`[SRC botocore/parsers.py:257-267 @ ece3056]`. A successful response whose body
+does not parse at all, or whose root is an `Error`, is given status 500 by the
+parser `[SRC src/datachain/client/s3.py:365-387 @ 8b7e923]`; botocore copies the parsed
+status onto the HTTP response before deciding on a retry and treats 500 as
+transient `[SRC botocore/parsers.py:274-277; botocore/handlers.py:1341-1351; botocore/handlers.py:1600; botocore/retries/standard.py:491; botocore/retries/standard.py:513-520 @ ece3056]`.
+botocore asks S3 for URL-encoded keys
+`[SRC botocore/handlers.py:822-827; botocore/handlers.py:1567-1574 @ ece3056]`.
+On the pattern path DataChain decodes keys with `unquote_plus` when the page says
+`EncodingType=url` `[SRC src/datachain/client/s3.py:318-331 @ 8b7e923]`; on the
+ElementTree path botocore's after-call handlers decode them
+`[SRC botocore/handlers.py:847-857; botocore/handlers.py:860-879; botocore/handlers.py:882-895; botocore/handlers.py:1637-1638 @ ece3056]`.
 
 ## Buffers and memory
 
@@ -239,7 +304,12 @@ URL-encoded and are decoded with `unquote_plus`
 - **Per range**: the page being handed over plus the next page already requested
   `[SRC src/datachain/client/ranges.py:303-327 @ 8b7e923]`. With 64 ranges and a
   full queue that is on the order of 160 pages of 1,000 rows in the parent
-  (*inferred* bound; no measurement).
+  (*inferred* page bound; no measurement).
+- **Bookkeeping outside the pages**: the boundary record keeps an entry of up to two keys for
+  every boundary either side has reported and is never pruned, and the split alphabet keeps every
+  character of every page-ending key `[SRC src/datachain/client/ranges.py:197; src/datachain/client/ranges.py:346-347; src/datachain/client/ranges.py:203-204; src/datachain/client/ranges.py:372-379 @ 8b7e923]`.
+  Both grow with the number of splits and distinct characters rather than with the
+  row count (*inferred*); the page bound above does not include them.
 - **Children**: up to eight further Python interpreters, each with its own client
   and connection pool (*inferred* from the spawn path).
 - **Collecting calls** (`to_list`, `to_arrow`, `to_pandas`, `to_objects`) hold every
@@ -255,10 +325,16 @@ DataChain sets the botocore session's *default* retry mode to `adaptive` and its
 default maximum attempts to 11 `[SRC src/datachain/client/s3.py:706-712 @ 8b7e923]`.
 This came in with "S3 listing: retry SlowDown instead of failing"
 ([#2243](https://github.com/datachain-ai/datachain/pull/2243), first released in
-0.62.9). Because only the default provider is replaced, `AWS_RETRY_MODE`,
-`AWS_MAX_ATTEMPTS`, the AWS config file and an explicit
-`config_kwargs={"retries": ...}` still take precedence (botocore 1.43.117
-`ChainProvider.set_default_provider`; dependency source, not anchored). The
+0.62.9). `set_default_provider` replaces the trailing constant default of each
+setting's provider chain, or appends one where there is none (`max_attempts`), and a chain returns its first non-empty value, so
+`AWS_RETRY_MODE`, `AWS_MAX_ATTEMPTS` and the AWS config file, which come earlier
+in the chain, still win
+`[SRC botocore/configprovider.py:171; botocore/configprovider.py:175; botocore/configprovider.py:436-455; botocore/configprovider.py:730-749 @ ece3056]`.
+An explicit `config_kwargs={"retries": {...}}` with a `mode` or `max_attempts`
+overrides the configuration store entirely
+`[SRC botocore/args.py:610-621; botocore/args.py:632-644 @ ece3056]` (aiobotocore
+3.10.0 inherits this argument handling; read in the installed package, not
+anchored). The
 adaptive client-side rate limiter is per botocore client, so the parent and each
 child throttle independently (*inferred*). There is no DataChain-level retry of a
 failed page beyond botocore's, other than the parent re-issuing a page a child
@@ -316,17 +392,43 @@ Rows are produced in no global order: each range's pages arrive as they complete
   ([above](#which-requests-it-sends-on-s3)).
 - **Rows outside a glob** when the URI has one.
 
-A plain-prefix listing that finds no key at all raises `FileNotFoundError` rather
-than returning nothing `[SRC src/datachain/client/ranges.py:217-218 @ 8b7e923]`.
+A listing under a non-empty prefix that sees no key of any kind raises
+`FileNotFoundError` rather than returning nothing. A key the filter then drops,
+such as a lone folder marker, counts as seen, so that listing returns zero rows
+without raising, and an empty bucket-root listing (empty prefix) also returns
+nothing without raising
+`[SRC src/datachain/client/ranges.py:217-218; src/datachain/client/ranges.py:333-334; src/datachain/client/s3.py:1189-1190 @ 8b7e923]`.
 
 ## Interruption, resume and reuse
 
 There is no resume. Range state, the alphabet and the seams live in memory
-`[SRC src/datachain/client/ranges.py:179-206 @ 8b7e923]`; an interrupted
-`list_storage` iteration has saved nothing, and an interrupted `read_storage`
-listing releases its reservation and drops its temporary table
-`[SRC src/datachain/lib/listing.py:802-808 @ 8b7e923]`. A snapshot exists only
-complete. Re-running lists from the start.
+`[SRC src/datachain/client/ranges.py:179-206 @ 8b7e923]`, and an interrupted
+`list_storage` iteration has saved nothing. A snapshot is only renamed into place
+complete `[SRC src/datachain/lib/listing.py:797-801 @ 8b7e923]`. Re-running lists
+from the start.
+
+Cleanup depends on how the process stops:
+
+- **An interruption that unwinds Python**: a failure inside the listing ends it
+  through the engine's `finally`, which cancels its tasks, kills its children and
+  waits a few seconds for them
+  `[SRC src/datachain/client/ranges.py:219-234; src/datachain/client/listing_worker.py:246-257 @ 8b7e923]`.
+  When the caller stops instead (`KeyboardInterrupt` while it waits for a page, or
+  closing the iterator), the synchronous wrapper schedules that shutdown on the
+  event-loop thread without waiting for it
+  `[SRC src/datachain/asyn.py:226-231; src/datachain/client/fsspec.py:422-424 @ 8b7e923]`;
+  a `read_storage` listing also releases its reservation and drops its temporary
+  table `[SRC src/datachain/lib/listing.py:802-808 @ 8b7e923]`. Children ignore
+  SIGINT and run in their own sessions, so a terminal Ctrl-C reaches only the
+  parent `[SRC src/datachain/client/listing_worker.py:58-89 @ 8b7e923]`.
+- **Normal interpreter exit**: an `atexit` hook kills any children still alive
+  `[SRC src/datachain/client/listing_worker.py:110-114 @ 8b7e923]`.
+- **Abrupt termination** (SIGKILL, an out-of-memory kill): none of that Python
+  cleanup runs. On Linux the kernel still kills each child when its parent dies,
+  through `PR_SET_PDEATHSIG` set at child start
+  `[SRC src/datachain/client/listing_worker.py:67-70 @ 8b7e923]`. A `read_storage`
+  listing leaves its temporary table and its reserved dataset version behind; what
+  a later call does with them was not examined.
 
 ## Knobs
 
@@ -348,7 +450,9 @@ Accepted but **ineffective for the listing**:
 
 - `read_storage(settings=...)` (`parallel`, `workers`, `prefetch`, ...): the snapshot
   writer takes no settings `[SRC src/datachain/lib/listing.py:670-672 @ 8b7e923]`.
-- `max_pool_connections` above 64: the range cap stays 64 (*inferred*).
+- `max_pool_connections` above 64: the slot cap stays 64 (*inferred*). Below 64 it
+  is a live setting that can throttle a process
+  ([Width](#parallel-key-range-listing)).
 - `FETCH_WORKERS` (100) drives the older per-directory walk, which S3 no longer uses
   `[SRC src/datachain/client/fsspec.py:426-465; src/datachain/client/fsspec.py:978-982 @ 8b7e923]`.
 - `recursive=False` and globs are effective but change the product, so they are
@@ -367,7 +471,7 @@ and PR #2051 (database-free API). #2027 merged on 2026-10-21 and first shipped i
 | Released result queue unbounded; S3 page queue holds two pages | **Overturned.** One 32-page queue; one page held and one in flight per range |
 | `version_aware` defaults true; pass `client_config={"version_aware": False}` | **Corrected.** Still defaults true, but the public switch is `versions=False`; a never-versioned bucket uses `ListObjectsV2` even under the default (#2210) |
 | `_is_valid_key` rejects leading slash, trailing slash and `//` | **Corrected.** Interior `//` is kept (#2037); leading and trailing slash are still dropped |
-| Range engine: midpoint splitting, page-age rules, far splits that probe one key, bounded S3 splits that skip probing | **Re-derived.** Age rules and alphabet midpoints remain; there is no split-time probe. A folder cut seeds ranges after the first page (#2224), and probes are used only at range seams to detect skipped keys |
+| Range engine: midpoint splitting, page-age rules, far splits that probe one key, bounded S3 splits that skip probing | **Re-derived.** Age rules and alphabet midpoints remain; there is no split-time probe. A folder cut seeds ranges after the first page (#2224), and one-key probes are used at range boundaries to detect skipped keys (children also send a one-key warm-up request) |
 | Children hold a last-complete-key group and resume after a child death | **Overturned.** Children fetch single pages; the parent re-fetches a page a failed child did not answer |
 | `read_storage` builds the listing through a UDF | **Changed.** The snapshot is written directly, without a UDF (#2222), so chain settings do not reach it |
 | `dc.listing(uri)` is an unreleased experimental API | **Shipped** as `dc.list_storage()`, the database-free product |
@@ -442,7 +546,7 @@ Source-level risks, none observed:
 4. **Snapshot reuse** in `read_storage` across attempts unless `update=True` and the
    catalog directory is per attempt.
 5. **Request mix.** The folder cut is a `Delimiter="/"` request; seam checks and
-   `has_keys` are `MaxKeys=1` requests; `versions=True` adds `GetBucketVersioning`.
+   children's warm-ups are `MaxKeys=1` requests (as is the empty-folder check of a scoped `list_storage`); `versions=True` adds `GetBucketVersioning`.
    On the study's replay server these shapes are priced differently, and only
    `ListObjectsV2` is served ([onboarding checklist](onboarding.md)).
 6. **Child processes** run in their own sessions; the measured process tree and
@@ -450,7 +554,7 @@ Source-level risks, none observed:
 7. **Over-read** ([#2050](https://github.com/datachain-ai/datachain/issues/2050),
    open) inflates request counts by an amount upstream has measured only on its own
    workloads.
-8. **No public concurrency knob**: width is fixed by CPU count (16 or 64 ranges), so
+8. **No public concurrency knob**: the 16 or 64 range slots follow the CPU count, and the settable connection pool can only narrow them, so
    a concurrency sweep cannot be expressed.
 9. **Retry policy** is per process and adaptive; behaviour under sustained
    throttling across up to nine independent rate limiters is unknown.
