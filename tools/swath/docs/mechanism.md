@@ -10,7 +10,10 @@ Everything on this page is **source-derived**: it says what the code at
 that commit does under the stated conditions, not what any run observed.
 Claim IDs in backticks resolve in [`../data/claims.json`](../data/claims.json),
 which owns each proposition's anchors and status (`supported` from source,
-`unverified` where a run would be needed). The derivation, with anchors
+`unverified` where a run would be needed). A few `supported` claims also
+cite the one local observation of the released binary; what that
+observation does and does not show is in [`running.md`](running.md), and it
+changes nothing on this page. The derivation, with anchors
 inline and the questions settled while integrating it, is
 [`../research/report.md`](../research/report.md). "Default" below means a
 plain `swath list` run; switches that exist only under `swath diag list`
