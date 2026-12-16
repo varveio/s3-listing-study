@@ -206,12 +206,19 @@ def main(image: str, endpoint: str, out_dir: str) -> int:
         ("fixture-prefix-data-d03", {"bucket": FIXTURE, "prefix": "data/d03/"}),
         ("fixture-prefix-unicode", {"bucket": FIXTURE, "prefix": "unicode/café/"}),
         ("fixture-prefix-none-match", {"bucket": FIXTURE, "prefix": "absent/"}),
+        ("fixture-prefix-dash-a", {"bucket": FIXTURE, "prefix": "-a/"}),
+        ("fixture-prefix-dash-dash-help", {"bucket": FIXTURE, "prefix": "--help/"}),
         ("bad-empty-segment", {"bucket": BAD, "prefix": "empty-segment/"}),
         ("bad-dot-segment", {"bucket": BAD, "prefix": "dot-segment/"}),
         ("bad-dotdot-segment", {"bucket": BAD, "prefix": "dotdot-segment/"}),
         ("bad-control-0x01", {"bucket": BAD, "prefix": "control-0x01/"}),
         ("bad-control-0x7f", {"bucket": BAD, "prefix": "control-0x7f/"}),
         ("bad-page-two", {"bucket": BAD, "prefix": "page-two/"}),
+        # 1,000 is not a multiple of 60: the unfinished chunk is lost with the error.
+        (
+            "bad-page-two-chunk-size-60",
+            {"bucket": BAD, "prefix": "page-two/", "config": {"chunk_size": 60}},
+        ),
         ("bad-whole-bucket", {"bucket": BAD}),
     ]
     for name, options in plan:

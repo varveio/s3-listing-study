@@ -1,5 +1,7 @@
 "  leading and trailing  "
 "-"
+"--help/y"
+"-a/x"
 "/leading-slash"
 "a/b/c/d/e/f/g/h/deep.txt"
 "back\\slash\\key"

@@ -16,26 +16,27 @@ Date (UTC): 2026-12-16.
 | --- | --- |
 | Subject image | `s3study-obstore-0.12.1-install:local`, image ID `sha256:f2fcfbb09564aa2b2e6a6967eea5557aad9a3163ffc8eba01004235f730d9958` — see [`../build/observation.md`](../build/observation.md) |
 | Endpoint | LocalStack 4.8.1, image `localstack/localstack:4.8.1` (image ID `sha256:8c9756bddc44625cd6e890f5e4bcc29b045eebe108b268482b848f4f832ec153`), S3 service only, `http://127.0.0.1:4588`, started fresh with `docker run -d --rm --name obstore-obs-localstack -p 127.0.0.1:4588:4566 -e SERVICES=s3 localstack/localstack:4.8.1` |
-| Buckets | populated by [`populate.py`](populate.py) (boto3 1.40.76); the keys each one stored, read back sorted, are [`keys-adapter-fixture.jsonl`](keys-adapter-fixture.jsonl) (319) and [`keys-bad-keys.jsonl`](keys-bad-keys.jsonl) (1,531) |
+| Buckets | populated by [`populate.py`](populate.py) (boto3 1.40.76); the keys each one stored, read back sorted, are [`keys-adapter-fixture.jsonl`](keys-adapter-fixture.jsonl) (321) and [`keys-bad-keys.jsonl`](keys-bad-keys.jsonl) (1,531) |
 | Subject allocation | `docker run --cpus 2 --memory 2g`, uid 10001, the worker's base subject environment (`benchmark.measure.SUBJECT_ENV` plus `AWS_REGION`/`AWS_DEFAULT_REGION`), host networking |
 | Harness side | this repository's `benchmark` package, Python 3.13 under `uv` |
 
-`obstore-adapter-fixture` holds 300 plain keys under `data/` and nineteen
+`obstore-adapter-fixture` holds 300 plain keys under `data/` and twenty-one
 others: a space, leading and trailing blanks, multi-byte UTF-8 including a
 4-byte character, `#`, `?`, `#` with `?`, `=` and `&`, `%20` with `+` and `&`,
-XML specials `<`, `>` and `&`, quotes, backslashes, a key that is `-`, an
-eight-deep path, a zero-byte object, a GLACIER object, a two-part multipart
+XML specials `<`, `>` and `&`, quotes, backslashes, a key that is `-`, keys
+under the option-shaped prefixes `-a/` and `--help/`, an eight-deep path, a zero-byte object, a GLACIER object, a two-part multipart
 upload, and the three keys object_store rewrites: the zero-byte marker
 `marker/`, `/leading-slash`, and the pair `collide` and `collide/`.
 
 `obstore-bad-keys` holds one prefix per class of key object_store's
-`Path::parse` refuses, each with five keys `ok-0` to `ok-4` that sort before
-one bad key (`empty-segment/x//y`, `dot-segment/a/./b`,
-`dotdot-segment/a/../b`, `control-0x01/a<0x01>b`, `control-0x7f/a<0x7f>b`),
-and `page-two/`: 1,500 good keys `k0000` to `k1499` and
+`Path::parse` refuses, each with five good keys `ok-0` to `ok-4` on the same
+page as one bad key (`empty-segment/x//y`, `dot-segment/a/./b`,
+`dotdot-segment/a/../b`, `control-0x01/a<0x01>b`, `control-0x7f/a<0x7f>b`).
+The good keys sort before the bad key only under `empty-segment/`; in the other
+four the bad key sorts first ([`keys-bad-keys.jsonl`](keys-bad-keys.jsonl)).
+`page-two/` holds 1,500 good keys `k0000` to `k1499` and
 `page-two/k1200//bad`, which sorts inside the second 1,000-key page. A key that
-is exactly `/` could not be stored (the endpoint answered that PUT with 500),
-so nothing here observes it.
+is exactly `/` was not attempted, so nothing here observes it.
 
 ## What ran
 
@@ -69,29 +70,35 @@ The unsigned argv:
   --endpoint http://127.0.0.1:4588 --unsigned --chunk-size 50
 ```
 
+A prefix is rendered as one token, `--prefix=VALUE`, with its final `/`
+removed.
+
 | Run | Exit | Rows written | Normalized | `count_rows` |
 | --- | --- | ---: | ---: | ---: |
-| `fixture-unsigned` | 0 | 319 | 319 | 319 |
-| `fixture-signed` (`--signed`, dummy `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`) | 0 | 319 | 319 | 319 |
-| `fixture-chunk-size-1` (`config: {chunk_size: 1}`) | 0 | 319 | 319 | 319 |
-| `fixture-chunk-size-50-stated` | 0 | 319 | 319 | 319 |
-| `fixture-prefix-data-d03` (`data/d03/`, sent as `--prefix data/d03`) | 0 | 30 | 30 | 30 |
+| `fixture-unsigned` | 0 | 321 | 321 | 321 |
+| `fixture-signed` (`--signed`, dummy `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`) | 0 | 321 | 321 | 321 |
+| `fixture-chunk-size-1` (`config: {chunk_size: 1}`) | 0 | 321 | 321 | 321 |
+| `fixture-chunk-size-50-stated` | 0 | 321 | 321 | 321 |
+| `fixture-prefix-data-d03` (`data/d03/`, sent as `--prefix=data/d03`) | 0 | 30 | 30 | 30 |
 | `fixture-prefix-unicode` (`unicode/café/`) | 0 | 1 | 1 | 1 |
 | `fixture-prefix-none-match` (`absent/`) | 0 | 0 | 0 | 0 |
+| `fixture-prefix-dash-a` (`-a/`, sent as `--prefix=-a`) | 0 | 1 | 1 | 1 |
+| `fixture-prefix-dash-dash-help` (`--help/`, sent as `--prefix=--help`) | 0 | 1 | 1 | 1 |
 | `bad-empty-segment` | 1 | 0 | 0 | 0 |
 | `bad-dot-segment` | 1 | 0 | 0 | 0 |
 | `bad-dotdot-segment` | 1 | 0 | 0 | 0 |
 | `bad-control-0x01` | 1 | 0 | 0 | 0 |
 | `bad-control-0x7f` | 1 | 0 | 0 | 0 |
-| `bad-page-two` | 1 | 1,000 | 1,000 | 1,000 |
+| `bad-page-two` (`chunk_size` 50) | 1 | 1,000 | 1,000 | 1,000 |
+| `bad-page-two-chunk-size-60` | 1 | 960 | 960 | 960 |
 | `bad-whole-bucket` | 1 | 0 | 0 | 0 |
 
 - The four fixture runs over the whole bucket produced byte-identical
   normalized output (SHA-256
-  `000e06921118cc42f81a1c63d6285cd21f76ee0ba20745225f3e798f61fb4ae8`): signing
+  `5b0ae2a580dfe1b652bcec2db88983c611d941c7c0de130e3e1290809da17e69`): signing
   and `chunk_size` changed nothing in it. LocalStack accepts any signature, so
   the signed run shows only that the signed argv lists.
-- Its 319 keys equal the 319 stored keys with one leading and one trailing
+- Its 321 keys equal the 321 stored keys with one leading and one trailing
   `/` removed: `marker/` came back as `marker`, `/leading-slash` as
   `leading-slash`, and `collide` and `collide/` as two rows both keyed
   `collide` (sizes 5 and 0). Nothing reported the rewrite. Rows arrive in the
@@ -101,11 +108,18 @@ The unsigned argv:
   GLACIER object included. ETags arrive quoted and are unquoted by the
   normalizer; the multipart object's ETag ends `-2`.
 - Each bad-key run ended with `obstore.exceptions.InvalidPathError` naming the
-  key, after zero rows: the five good keys before each bad key, on the same
-  page, were not delivered. With the bad key on the second page, exactly the
-  first page's 1,000 rows were written before the error; the 201 good keys
-  that precede the bad key on page two were not. Listing the whole bucket
-  failed on its first page.
+  key, after zero rows: none of the five good keys on the bad key's page was
+  delivered. Only under `empty-segment/` do those good keys sort before the
+  bad key, so that run (and the next one) shows good keys that precede a bad
+  key being lost; in the other four the good keys follow it. Listing the whole
+  bucket failed on its first page.
+- With the bad key on the second page, the rows written before the error
+  depend on `chunk_size`, because rows reach Python in chunks and the chunk the
+  error interrupts is discarded with it: at 50 the chunks end on the page
+  boundary and all 1,000 rows of the first page were written; at 60, sixteen
+  chunks (960 rows) were written and the forty first-page rows of the
+  unfinished chunk were not. In neither run did any of the 201 good keys that
+  precede the bad key on page two arrive.
 - The launcher exited 1 with the error on stderr in every failed run, as its
   contract says. `count_rows` and the normalizer read the partial product
   without complaint: a partial listing is a failed attempt because the
@@ -126,8 +140,10 @@ second step raised `StopIteration`, the ordinary end of a stream.
 
 ## Limits
 
-LocalStack is not AWS S3: it accepts any signature, its times are whole
-seconds, and it could not store a key that is exactly `/`. Nothing here
-exercises the replay server (see [`../replay/observation.md`](../replay/observation.md)),
-request counts, throttling, retries, a memory-limited listing of any size, or
+LocalStack is not AWS S3: it accepts any signature and its times are whole
+seconds. A key that is exactly `/` was not exercised. Every run had a 2 GiB
+container memory limit, which no listing here came near testing; peak memory
+was not measured. Nothing here exercises the replay server (see
+[`../replay/observation.md`](../replay/observation.md)), request counts,
+throttling, retries, memory pressure, a listing beyond 1,531 objects, or
 real-S3 behaviour.

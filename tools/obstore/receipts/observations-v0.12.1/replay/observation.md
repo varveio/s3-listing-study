@@ -60,21 +60,24 @@ urllib and records the answers. `OUT` was a scratch directory; only
 | `canary`, bucket `no-such-bucket` | 1 | — | — | 0 | 0 | 0 | 1 | 1 × 4xx |
 | `f3000` whole bucket | 0 | 3,000 | yes | 3 | 0 | 0 | 3 | 3 × 2xx |
 
-- Every listing that completed sent exactly `ceil(N / 1000)` requests, all
-  classified `worker_page`, and nothing else: no pivot or structure probe, no
-  error, no second attempt of any request. On `f3000`, whose last page is
-  full, the server sent no continuation token after it and obstore asked for
-  no fourth page. The server's `swath.replay.protocol.objects{shape=page}`
-  counted 2,048, 128 and 3,000 objects served.
+- For every listing that completed, the server counted `ceil(N / 1000)`
+  HTTP requests in all, every one classified `worker_page` and answered 2xx,
+  and no pivot or structure probe. On `f3000`, whose last page is full, no
+  fourth request reached the server. The server's
+  `swath.replay.protocol.objects{shape=page}` counted 2,048, 128 and 3,000
+  objects served. These are aggregate counters: they do not show page sizes,
+  whether pagination ended on a missing or an empty token, or a client-side
+  retry of a request that never reached the server.
 - `normalize_to_path` and `count_rows` agreed with the rows written in every
   completed run; every row carried size, ETag and mtime and no storage class.
   The twelve `f3000` keys that XML has to escape came back unchanged.
-- Against a bucket the server does not serve, the one request drew 404
-  `NoSuchBucket`; obstore did not retry it and raised
+- Against a bucket the server does not serve, obstore sent one list request
+  (the server counted one request, 4xx) and it drew 404 `NoSuchBucket`;
+  obstore raised
   `obstore.exceptions.GenericError` ("Generic S3 error: Error performing list
   request … 404 Not Found"), and the launcher exited 1.
 
-### What the server answers that obstore does not ask
+### What the server answers to requests obstore does not send
 
 | Request (sent by the script, not by obstore) | Answer |
 | --- | --- |
@@ -85,9 +88,11 @@ urllib and records the answers. `OUT` was a scratch directory; only
 | `HEAD /obstore-replay-fixture` | 405, empty body |
 | `GET /no-such-bucket?list-type=2` | 404 `NoSuchBucket` |
 
-obstore sent none of these in any run, so no obstore run met a 400. A 400 on a
-list request would take the same path as the 404 above: object_store retries
-only 5xx, 429 and 408 answers (claim `retry-defaults`).
+In no run did obstore send any of the first five shapes, so no obstore run met
+a 400 or a 405. The last row is the same kind of request as the obstore run
+against `no-such-bucket` above, which did send it and met the 404. By source, a
+400 on a list request would take the same path as that 404: object_store
+retries only 5xx, 429 and 408 answers (claim `retry-defaults`).
 
 ## Exact requests
 
@@ -111,8 +116,9 @@ was sent, and no `HEAD`. Unsigned requests carried only `accept`, `host` and
 
 ## Limits
 
-Two fixtures of a few thousand keys on a shared local host. The counts show
-that obstore asked for what a single chain of full pages needs and nothing
-else; they do not show page sizes, that requests were serial, or anything at
-FourCast's 4,081,170 keys. Timers were not graded and no figure here is a
+Two fixtures of a few thousand keys on a shared local host. The counts are
+consistent with a single chain of full pages and show no other request shape;
+they do not show page sizes, that requests were serial, how pagination ended,
+or anything at FourCast's 4,081,170 keys. The subject ran under a 2 GiB
+container limit; its peak memory was not measured. Timers were not graded and no figure here is a
 measurement.

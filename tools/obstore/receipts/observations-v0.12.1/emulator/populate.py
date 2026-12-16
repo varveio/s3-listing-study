@@ -13,8 +13,8 @@ stored (read back with ListObjectsV2), one JSON string per line:
   ``Path::parse`` refuses, each with five good keys beside one bad key, and
   ``page-two/``, 1,500 good keys with one bad key on the second page.
 
-A key that is exactly ``/`` is not attempted: this endpoint refuses that PUT
-(500 InternalError), so nothing here observes what obstore does with it.
+A key that is exactly ``/`` is not attempted, so nothing here observes what
+obstore does with it.
 
 Every bucket gets a policy that allows anonymous listing, as the study lists
 public buckets.
@@ -92,6 +92,9 @@ awkward = [
     ("quote\"and'apostrophe", b"quotes", None),
     ("back\\slash\\key", b"backslash", None),
     ("-", b"dash", None),
+    # Under prefixes shaped like options, for the adapter's prefix rendering.
+    ("-a/x", b"opt", None),
+    ("--help/y", b"opt", None),
     ("a/b/c/d/e/f/g/h/deep.txt", b"deep", None),
     ("empty-object", b"", None),
     ("glacier-object", b"cold", "GLACIER"),

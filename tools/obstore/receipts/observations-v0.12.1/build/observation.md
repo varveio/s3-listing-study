@@ -43,7 +43,10 @@ docker build --platform=linux/amd64 --target obstore_install \
 ```
 
 Image ID `sha256:f2fcfbb09564aa2b2e6a6967eea5557aad9a3163ffc8eba01004235f730d9958`
-(a local build; not pushed). The stage's own last step imports the package
+(a local build; not pushed; every observation under this directory ran on it).
+Rebuilding the stage later from the same inputs gave a different local image ID,
+since the local exporter also writes an attestation manifest, and a
+byte-identical `version.txt`. The stage's own last step imports the package
 and fails the build unless it reports obstore 0.12.1 over object_store 0.14.2.
 The full toolbox image was not built: only this stage was needed to run the
 subject.
