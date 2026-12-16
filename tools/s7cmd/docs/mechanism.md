@@ -90,9 +90,14 @@ Upstream documents the flat-bucket limitation itself [DOC s3ls-rs README §High 
 
 Two depth concepts are easy to conflate: `--max-parallel-listing-max-depth` (internal fan-out
 depth, above) and the user-facing `--max-depth` (a content limit that emits a synthesized common
-prefix at the boundary instead of descending) (claim `two-depth-concepts`). `--max-depth 1` is one
-delimiter pagination of the target prefix with no child recursion, so it takes one call per page
-of that level. In the one recorded v1.5.0 run at the `noaa-normals-pds` root it logged
+prefix at the boundary instead of descending) (claim `two-depth-concepts`). How `--max-depth 1` lists
+depends on dispatch. With concurrency above 1 the parallel path paginates the target prefix with
+delimiter `/` and emits that level's common prefixes as boundary entries instead of spawning
+children, one call per page of the level [SRC src/storage/s3/mod.rs:728-748 @ b745ccf]. With
+concurrency 1 dispatch is sequential with no delimiter: every object beneath the prefix is paged,
+and each one deeper than the limit is replaced by a synthesized boundary prefix, emitted once
+[SRC src/storage/s3/mod.rs:361-394,467-476 @ b745ccf]. In the one recorded v1.5.0 run (concurrency
+16) at the `noaa-normals-pds` root it logged
 `api_calls=1` and printed `PRE` rows (claim `max-depth-one-emits-pre-one-call`)
 [RUN ../receipts/smoke/max-depth/root].
 
@@ -127,9 +132,9 @@ that still fails after the SDK's retries fails the run (claim `retry-uses-sdk-st
 Stalled-stream protection is on unless `--disable-stalled-stream-protection`. s3ls-rs sets a
 timeout configuration only when at least one `--*-timeout-milliseconds` option is given, and then
 only the fields given. Under that sits the SDK's own default, selected by
-`BehaviorVersion::latest()`: a 3.1 s connect timeout at both subjects, which is why every adapter
-mode passes `--connect-timeout-milliseconds 15000` (see
-[`running.md`](running.md#adapter-and-harness-contract)). "Latest" itself moved between them —
+`BehaviorVersion::latest()`: a 3.1 s connect timeout at both subjects. Every adapter mode
+replaces it with `--connect-timeout-milliseconds 15000`, inherited study setup whose reason no
+committed record states (see [`running.md`](running.md#adapter-and-harness-contract)). "Latest" itself moved between them —
 `v2026_01_12` under s7cmd v1.5.0, `v2026_11_17` under v1.11.0 — bringing a default read timeout
 that S3 does not apply and the SDK's Retry Behavior 2.1 defaults (a 50 ms backoff base for
 non-throttling errors, different retry-token costs, HTTP 5xx no longer poisoning the connection),
@@ -154,14 +159,12 @@ Exit codes are decided in s7cmd, not in the engine's pipeline
 
 `s7cmd ls` is one-shot: no checkpoint, no resume, no persisted state (claim `no-crash-resume`). At
 v1.11.0 a SIGINT during an object listing cancels the pipeline. Each page fetch races its request
-against cancellation in a `biased` select that polls the request first, so a request still pending
-is dropped (ending its retries), while a response already available is used and the loop stops at
-its next check. A sorted run cancelled while collecting prints nothing; one cancelled while
+against cancellation in a `biased` select that polls the request first. A request still pending when cancellation wins the select is dropped, ending its SDK retries. A result already ready when the select is polled wins instead, but `send_listed_entries` checks the token before every entry it sends, so that page can contribute some, all or none of its entries before its loop stops. A sorted run cancelled while collecting prints nothing; one cancelled while
 emitting stops between entries, so entries already forwarded can reach stdout. A `--no-sort` run
 stops forwarding, and the display writer flushes what it had already formatted. The process then
 exits 130 whatever the pipeline returned. v1.5.0 had no override: it awaited the in-flight request
-and exited through its ordinary mapping — 0 for success or the engine's `Cancelled` error,
-otherwise the error's code. Bucket listing (no target) returns before the handler is installed, so
+and exited through its ordinary mapping — 0 for success, for an error rooted in `BrokenPipe`, or
+for the engine's `Cancelled` error, otherwise the error's code [SRC src/ls_bin/mod.rs:61-83 @ d589df7]. Bucket listing (no target) returns before the handler is installed, so
 there SIGINT takes the signal's default action, as a harness SIGTERM or SIGKILL does everywhere.
 The quoted control flow is in
 [the derivation](../research/v1.11.0/report.md#the-control-flow-quoted). None of this has been run.
@@ -170,12 +173,15 @@ The quoted control flow is in
 
 Default sorted mode buffers every entry in one vector before sorting or emitting, so memory grows
 with object count. `--no-sort` keeps no listing-sized output buffer, but its memory is not held
-constant either. The three queues bound only the entries queued between stages, and fill when
-stdout is slower than the listing; outside them sit each discovery prefix's full list of common
+constant either. The three queues bound only the entries queued between stages, and can fill
+under sustained backpressure from the output path; outside them sit each discovery prefix's full list of common
 prefixes, one pending task per discovered prefix, every fetched page while its sends are blocked,
 and, under `--max-depth`, the set of boundary prefixes already emitted
 [SRC src/storage/s3/mod.rs:492,642-673,750-776 @ b745ccf] (claim `default-mode-buffers-all`,
-`corrected`). Total streaming memory is not established by source. Upstream's own figures — about 700–860 bytes per
+`corrected`). Source does not establish how streaming memory scales. Recorded samples exist:
+the v1.5.0 `--no-sort` smoke on 2,549 keys peaked at 22.4 MB, and the 21 `--no-sort` rows of
+`2026-09-scale-diagnostics` each carry a `max_rss_kb` (near 50,000 KiB on the 4.08M fixture);
+no memory was recorded at v1.11.0. Upstream's own figures — about 700–860 bytes per
 object sorted, about 84 MB streaming "regardless of object count" — are upstream's runs
 [DOC s3ls-rs README §Low memory usage]. The sort switches from the standard library's stable sort
 to rayon's parallel sort at or above `--parallel-sort-threshold` entries (default 1,000,000) (claim
@@ -202,8 +208,9 @@ sequential floor (148,917 keys / 1,000), the delimiter levels' pages adding to t
 (claim `full-bucket-took-204-page-fetches`); prefix shape shows in the counts — 10 fetches for a
 9,839-key leaf prefix, 19 for a 15,625-key branch, 1 for shallow and `--max-depth 1` root listings
 (claim `page-fetch-counts-track-prefix-shape`) [RUN ../receipts/smoke/recursive-tsv/full]. At
-v1.11.0 the 2,549-key `normals-hourly/` prefix logged 17 in every recursive adapter mode, as it did
-at v1.5.0 [OBS ../receipts/observations-v1.11.0/adapter-modes/observation.md].
+v1.11.0 the 2,549-key `normals-hourly/` prefix logged 17 in each of the seven unrestricted
+recursive listing modes, as it did at v1.5.0, while `max-depth` (which also passes `-r`) and
+`shallow-tsv` each logged 1 [OBS ../receipts/observations-v1.11.0/adapter-modes/observation.md].
 
 ## all-versions output contract
 

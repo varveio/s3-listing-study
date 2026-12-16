@@ -668,7 +668,7 @@
     },
     {
       "id": "modes-and-tunables-inventoried",
-      "statement": "The full s7cmd ls surface was inventoried, resolving the inherited empty modes/tunables table: four output formatters (aligned, TSV, one-line, NDJSON); the recursive, shallow-delimiter, all-versions, max-depth, and bucket-listing modes; and the concurrency, fan-out-depth, queue-size, sort-threshold, max-keys, rate-limit, retry, and timeout tunables. The twelve v1.5.0 smoke runs exercised the mode surface; at v1.11.0 the captured ls --help carries the same surface and defaults, and every adapter mode was run once against a 2,549-key public prefix: the seven recursive listing modes normalized to one 2,549-key set, max-depth and shallow-tsv to the same six common prefixes, and bucket-list (anonymous ListBuckets) exited 1 with no rows. The tunable sweeps are deferred to the benchmark phase.",
+      "statement": "The full s7cmd ls surface was inventoried, resolving the inherited empty modes/tunables table: four output formatters (aligned, TSV, one-line, NDJSON); the recursive, shallow-delimiter, all-versions, max-depth, and bucket-listing modes; and the concurrency, fan-out-depth, queue-size, sort-threshold, max-keys, rate-limit, retry, and timeout tunables. The twelve v1.5.0 smoke runs exercised the mode surface; at v1.11.0 the captured ls --help carries the same surface and defaults, and every adapter listing mode was run against a 2,549-key public prefix in an initial pass and again after the normalizer gained its framing checks, with the same outcome both times: the seven recursive listing modes normalized to one 2,549-key set, and max-depth and shallow-tsv to the same six common prefixes; the bucket-list capability probe, which takes no target, exited 1 on anonymous ListBuckets with no rows in both passes. The tunable sweeps are deferred to the benchmark phase.",
       "scope": "operability",
       "status": "supported",
       "disposition": "corrected",
@@ -1132,11 +1132,11 @@
     },
     {
       "id": "sequential-path-loop",
-      "statement": "The sequential listing path checks cancellation, applies the rate limit, counts and fetches a page, sends results, and loops while the response is truncated; at s3ls-rs 1.4.3 the page fetch is raced against cancellation, so a request in flight is abandoned when the pipeline is cancelled.",
+      "statement": "The sequential listing path checks cancellation, applies the rate limit, counts and fetches a page, sends results, and loops while the response is truncated; at s3ls-rs 1.4.3 the page fetch is raced against cancellation, so a request still pending when cancellation wins that race is abandoned.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "This is the single-level paginated path used for non-recursive and forced-sequential listings. At 1.0.3 the fetch was awaited to completion, including SDK retries, before cancellation was checked again.",
+      "qualification": "This is the single-level paginated path used for non-recursive and forced-sequential listings. A result that is already ready wins the biased race, but the token is checked again before each entry is sent, so such a page may contribute some, all or none of its entries. At 1.0.3 the fetch was awaited to completion, including SDK retries, before cancellation was checked again.",
       "legacy_origins": [
         "B5"
       ],
@@ -1156,6 +1156,14 @@
           "commit": "b745ccf",
           "path": "src/storage/s3/mod.rs",
           "lines": "331-355,481-595"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "361-370,520-526,667-670"
         }
       ]
     },
@@ -1210,7 +1218,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The two are easy to conflate but govern fan-out versus output depth respectively. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
+      "qualification": "On the parallel path the boundary entries are the common prefixes of the last level paginated; on the sequential path (concurrency 1) they are synthesized from the deeper objects as those are paged without a delimiter. The two are easy to conflate but govern fan-out versus output depth respectively. Re-read at s3ls-rs 1.4.3 (b745ccf): unchanged from 1.0.3 (bf42067), the engine of the v1.5.0 records.",
       "legacy_origins": [
         "B7"
       ],
@@ -1230,6 +1238,14 @@
           "commit": "b745ccf",
           "path": "src/storage/s3/mod.rs",
           "lines": "361-394,612-618,728-748"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "447-478"
         }
       ]
     },
@@ -1239,7 +1255,7 @@
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "One anonymous run; the receipt records api_calls=1 and the stdout records the boundary PRE rows. The general mechanism is one delimiter pagination of the target prefix with no child recursion, so a prefix whose first level spans several pages takes several calls. The v1.11.0 adapter round-trip observation's max-depth mode on normals-hourly/ also logged api_calls=1 (receipts/observations-v1.11.0/adapter-modes/observation.md).",
+      "qualification": "One anonymous run; the receipt records api_calls=1 and the stdout records the boundary PRE rows. The mechanism depends on dispatch. With concurrency above 1 (the recorded run used 16) the parallel path paginates the target prefix once with delimiter / and emits its common prefixes as boundary entries without spawning children, one call per page of that level. With concurrency 1 dispatch is sequential with no delimiter: every object beneath the prefix is paged, and each deeper object is replaced by a synthesized boundary prefix emitted once. The v1.11.0 adapter round-trip observation's max-depth mode on normals-hourly/ also logged api_calls=1 (receipts/observations-v1.11.0/adapter-modes/observation.md).",
       "legacy_origins": [
         "B7"
       ],
@@ -1253,6 +1269,14 @@
           "kind": "run",
           "receipt": "../receipts/smoke/max-depth/root",
           "artifact": "../receipts/smoke/max-depth/root/stdout.txt"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "361-394,447-475,728-748"
         }
       ]
     },
@@ -1835,11 +1859,11 @@
     },
     {
       "id": "no-crash-resume",
-      "statement": "s7cmd ls is a one-shot CLI with no persisted state and no resume or checkpoint of any kind. At v1.11.0 a SIGINT during an object listing cancels the pipeline, a page request still pending at that moment is abandoned, and the process exits 130 whatever the pipeline returned; v1.5.0 had no such override and mapped an interrupted run through its ordinary exit codes.",
+      "statement": "s7cmd ls is a one-shot CLI with no persisted state and no resume or checkpoint of any kind. At v1.11.0 a SIGINT during an object listing cancels the pipeline, a page request that is still pending when cancellation wins its select is abandoned, and the process exits 130 whatever the pipeline returned; v1.5.0 had no such override and mapped an interrupted run through its ordinary exit codes.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "The no-resume part confirms the inherited hypothesis from the wrapper source and the upstream Non-Goals and holds at both subjects. At 1.4.3 each page fetch races the request against the token with a biased select, so a response already available is still used, and a fetch is abandoned only while it is pending. A sorted run interrupted while collecting prints nothing; one interrupted while emitting keeps the entries already written, because emission checks the token between entries. v1.5.0 exited 0 when the interrupted pipeline returned success or the engine's Cancelled error, and an error's own code otherwise. The bucket-listing path (no target) returns before the SIGINT handler is installed, so it gets the signal's default action at both subjects, as does any harness SIGTERM or SIGKILL. Source only; interruption was never run.",
+      "qualification": "The no-resume part confirms the inherited hypothesis from the wrapper source and the upstream Non-Goals and holds at both subjects. At 1.4.3 each page fetch races the request against the token with a biased select, so a fetch is abandoned only when cancellation wins while the request is pending; a result already ready wins the select, but the token is checked before each entry is sent, so that page may still contribute none of its entries. A sorted run interrupted while collecting prints nothing; one interrupted while emitting keeps the entries already written, because emission checks the token between entries. v1.5.0 exited 0 when the interrupted pipeline returned success, an error rooted in BrokenPipe, or the engine's Cancelled error, and an error's own code otherwise. The bucket-listing path (no target) returns before the SIGINT handler is installed, so it gets the signal's default action at both subjects, as does any harness SIGTERM or SIGKILL. Source only; interruption was never run.",
       "legacy_origins": [
         "B19"
       ],
@@ -1895,6 +1919,14 @@
           "commit": "b745ccf",
           "path": "src/display_writer.rs",
           "lines": "49-53"
+        },
+        {
+          "kind": "source",
+          "subject": "upstream",
+          "repository": "https://github.com/nidor1998/s3ls-rs",
+          "commit": "b745ccf",
+          "path": "src/storage/s3/mod.rs",
+          "lines": "361-370,520-526,667-670"
         }
       ]
     },

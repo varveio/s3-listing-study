@@ -49,8 +49,9 @@ stderr, which is where the `api_calls` count appears), `--target-region <region>
 sets it.
 
 The 15,000 ms connect timeout is inherited study setup, carried unchanged into the v1.11.0
-retarget; it is not a demonstrated requirement of either version. No committed run record shows
-why it was added, so this page claims no cause. It replaces the AWS SDK's default of 3.1 s, which
+retarget; it is not a demonstrated requirement of either version. No committed run record states
+why it was chosen, so this page claims no cause. Every one of the 24 s7cmd rows in
+`2026-09-scale-diagnostics` carries it in its recorded argv. It replaces the AWS SDK's default of 3.1 s, which
 is the same at both subjects' behavior versions (read from the SDK crate source,
 [derivation](../research/v1.11.0/report.md#dependencies-on-the-request-path)). It is a
 non-default setting this subject gets and most others do not, so under the comparable-setup rule
@@ -63,16 +64,19 @@ s3ls-rs 1.4.3 it is an upper bound on concurrent logical page fetches, leaf scan
 but not the leaf scans themselves. In neither case is it the achieved width. A plan row's
 `concurrency` is what was asked for, not what was achieved.
 
-The adapter refuses `concurrency` and `parallel_depth` above 65,535 and `aws_max_attempts` above
-4,294,967,295, the `u16` and `u32` ranges s3ls-rs parses.
+The adapter refuses `concurrency` and `parallel_depth` outside 1–65,535 in every mode, including
+the two sequential modes that do not render them, and `aws_max_attempts` outside 1–4,294,967,295;
+these are the `u16` and `u32` ranges s3ls-rs parses.
 
 `all-versions` and `bucket-list` are refused against the replay endpoint, which serves only
 `ListObjectsV2`. [`../adapter/normalize.py`](../adapter/normalize.py) turns each listing mode's
 stdout into the five-field contract; the TSV and JSON modes carry key, size, ETag, mtime and
 storage class, the aligned mode key, size and mtime, and the `-1` modes the key alone. Counting and
-normalizing share one framing check: each TSV row must have the mode's exact field count (five, six
-under `--all-versions`) and a valid `PRE`, `DELETE` or object layout; aligned rows must keep their
-fixed separators. A text-mode key that holds s7cmd's own control escape (`\x` and two lowercase hex
+normalizing share one record parser, so they accept and refuse exactly the same payloads: each
+TSV row must have the mode's exact field count (five, six under `--all-versions`) and a valid
+`PRE`, `DELETE` or object layout; aligned rows must keep their fixed separators; and every
+contract-v2 field check (a key with a raw TAB or CR, an empty ETag, an unspellable date) applies
+before a record is counted or emitted. A text-mode key that holds s7cmd's own control escape (`\x` and two lowercase hex
 digits for U+0000-U+001F or U+007F) is refused as ambiguous; `recursive-json` carries such a key
 losslessly. These checks were added on 2026-12-16; earlier attempts ran without them (see
 [the derivation](../research/v1.11.0/report.md#the-adapter-against-the-real-binary)).
@@ -82,9 +86,11 @@ headroom for the parallel walk's sockets, not a plan axis.
 
 ## Modes at v1.11.0
 
-Every mode the adapter declares was run once on the v1.11.0 image against
+Every listing mode the adapter declares was run on the v1.11.0 image against
 `s3://noaa-normals-pds/normals-hourly/` (2,549 keys, anonymous) and read back through the
-normalizer [OBS ../receipts/observations-v1.11.0/adapter-modes/observation.md]:
+normalizer, in an initial pass and again after the normalizer gained its framing checks, with the
+same outcomes; `bucket-list` takes no target and ran as an anonymous `ListBuckets` probe in both
+passes [OBS ../receipts/observations-v1.11.0/adapter-modes/observation.md]:
 
 | Mode | Exit | Normalized rows | Note |
 | --- | ---: | ---: | --- |
@@ -121,14 +127,18 @@ only keys with at least three more `/` levels below the selected prefix reach it
   slashes, so a root walk can reach depth-3 leaves; it records 204 logical page fetches and
   count/uniqueness checks, not simultaneous request width, so it cannot qualify the change either.
 - **The prefix-scoped v1.5.0 smoke runs** start below the root and leave at most two relative
-  levels; the shallow runs do not recurse; and `--max-depth 1` stops at the content-depth gate
-  [SRC src/storage/s3/mod.rs:572-578 @ bf42067] [SRC src/storage/s3/mod.rs:612-618 @ b745ccf]
-  before depth 3. None reaches the branch.
+  levels; the shallow runs do not recurse. The `--max-depth 1` root run (concurrency 16, so
+  parallel dispatch) starts at depth 0, paginates the root, and then takes the boundary branch —
+  `depth + 1 >= max_depth` — which emits the root's common prefixes and returns without spawning
+  a child [SRC src/storage/s3/mod.rs:679-699 @ bf42067] [SRC src/storage/s3/mod.rs:728-748 @ b745ccf].
+  None reaches the leaf branch.
 - **The v1.11.0 `normals-hourly/` observation** is the same case: its keys sit at most two levels
   below the prefix.
 
 A fixture that could qualify the change must, decided and recorded before any run:
 
+- have its **fixture manifest recorded before the run**, together with the selected start prefix
+  and every flag below, so the walk's shape is fixed in advance;
 - select a start prefix with **more than two further directory levels** beneath it, so the walk
   reaches depth 3, and use recursive object listing, concurrency above 1, fan-out depth explicitly
   2, and no `--max-depth`;
@@ -136,8 +146,9 @@ A fixture that could qualify the change must, decided and recorded before any ru
   testing 64), each spanning **several pages**, so leaf scans overlap long enough to matter;
 - run the old and new subjects under **matched setup** (machine, endpoint, latency treatment,
   flags);
-- **instrument the requests actually in flight**, distinguishing retries, rather than reading
-  configured concurrency as achieved width; and
+- **instrument the requests actually in flight**, counting concurrent **leaf** `ListObjectsV2`
+  requests separately from discovery requests and from retries, rather than reading configured
+  concurrency as achieved width; and
 - verify keys and metadata as a **separate outcome**, so a width difference is not mistaken for a
   completeness one.
 

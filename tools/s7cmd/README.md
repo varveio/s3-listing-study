@@ -42,7 +42,10 @@ discovery, then serial pagination per leaf (from its source); on the skewed
 leaf was still draining is a diagnosis from the runner log, not a release
 field.
 
-No row of the report's "Where the setup was not equal" table names s7cmd.
+No row of the report's "Where the setup was not equal" table names s7cmd. Every s7cmd row's
+recorded argv does carry `--connect-timeout-milliseconds 15000`, a non-default connect timeout
+(the AWS SDK default is 3.1 s) that the capsule's adapter passes in every mode as inherited study
+setup.
 
 What `TIMING_VALID`, `PRESSURE_DEGRADED`, `CAPACITY_FAILED`,
 `INSUFFICIENT_EVIDENCE` and `NOT_APPLICABLE` mean is on
@@ -78,7 +81,7 @@ every release row in the section above.
 | Question | Current answer |
 | --- | --- |
 | Tested subject | s7cmd v1.11.0 (commit `1cb6a67`), installed unmodified from its official Linux x86-64 glibc release archive (pinned by sha256) and run anonymously; the `ls` engine is the s3ls-rs crate v1.4.3 (commit `b745ccf`). The groundwork receipts and the release rows are s7cmd v1.5.0 (commit `d589df7`) with s3ls-rs v1.0.3 (commit `bf42067`); the groundwork image was built from s7cmd's own Dockerfile (arm64, native). Full canonical identity is in [`data/tool.json`](data/tool.json). |
-| Exercised coverage | At v1.11.0: version and help captured, and every adapter mode run once against a 2,549-key public prefix (an observation, not a receipt): seven recursive listing modes gave one 2,549-key set, `max-depth` and `shallow-tsv` the same six common prefixes, and `bucket-list` exited 1. At v1.5.0, during groundwork: twelve `ls` mode/scope runs (recursive TSV/aligned/JSON/one-line, `--no-sort`, `--all-versions`, `--max-depth`, and shallow), plus a `_build` capture and a bucket-list capability probe; the release ran `recursive-one-nosort`, `recursive-tsv` and `recursive-tsv-nosort` on fixtures to 143M objects (section above). |
+| Exercised coverage | At v1.11.0: version and help captured, and every adapter listing mode run against a 2,549-key public prefix, in an initial pass and a repeat after the normalizer gained its framing checks (observations, not receipts): seven recursive listing modes gave one 2,549-key set, `max-depth` and `shallow-tsv` the same six common prefixes; the untargeted `bucket-list` probe exited 1 in both. At v1.5.0, during groundwork: twelve `ls` mode/scope runs (recursive TSV/aligned/JSON/one-line, `--no-sort`, `--all-versions`, `--max-depth`, and shallow), plus a `_build` capture and a bucket-list capability probe; the release ran `recursive-one-nosort`, `recursive-tsv` and `recursive-tsv-nosort` on fixtures to 143M objects (section above). |
 | Correctness | At v1.11.0 no verifier has run; in the one-prefix observation the seven recursive listing modes matched the registered count and agreed on one key set, which is not a completeness check. At v1.5.0, the verifier returned PASS on all twelve groundwork runs against `noaa-normals-pds`; canonical claim `smoke-modes-all-pass`. The release rows check the row count against a staged fixture count where one exists, and against the capture report's count in the study's working notes where none was staged; never key by key (section above). Anonymous `ListBuckets` is blocked (307, exit 1) at both versions, so that path is untested-for-that-reason, not skipped. See [`Running details`](docs/running.md#smoked-modes). |
 | Smoke observation | A single v1.5.0 recursive full-bucket run recorded 204 counted page fetches and a 120.8 MB peak RSS at 148,917 keys. These are facts of one groundwork run each, not benchmark results; the page-fetch figure is a page-fetch count, not a wire-level request count. |
 | Results | No calibrated benchmark or comparative result exists in this study. The current release's rows for this tool (section above) are diagnostic; smoke timing and memory values in this table describe single groundwork runs. |
@@ -103,7 +106,7 @@ actual coverage are shown in separate columns. Only `ls` is in study scope.
 
 | Mode | Upstream purpose | What this study exercised |
 | --- | --- | --- |
-| `ls` object listing | List a bucket or prefix, recursively or at one delimiter level, in aligned / TSV / one-line / JSON form. | v1.5.0 groundwork: twelve anonymous runs against one public bucket across a full scope and several prefixes; all PASSED the verifier. **Release (v1.5.0):** ran in `2026-09-scale-diagnostics` as adapter modes `recursive-one-nosort`, `recursive-tsv` and `recursive-tsv-nosort`, all `ls -r` (fixtures to 143M objects; section above). v1.11.0: every adapter mode run once on a 2,549-key prefix (seven listing modes agreeing on 2,549 keys, two one-level modes on six prefixes, `bucket-list` exit 1), an observation with no verifier. |
+| `ls` object listing | List a bucket or prefix, recursively or at one delimiter level, in aligned / TSV / one-line / JSON form. | v1.5.0 groundwork: twelve anonymous runs against one public bucket across a full scope and several prefixes; all PASSED the verifier. **Release (v1.5.0):** ran in `2026-09-scale-diagnostics` as adapter modes `recursive-one-nosort`, `recursive-tsv` and `recursive-tsv-nosort`, all `ls -r` (fixtures to 143M objects; section above). v1.11.0: every listing mode run on a 2,549-key prefix in two passes (seven listing modes agreeing on 2,549 keys, two one-level modes on six prefixes; the untargeted `bucket-list` probe exit 1), observations with no verifier. |
 | `ls --all-versions` | Switch the API to `ListObjectVersions`, adding `VersionId` and delete-marker rows. | Groundwork: run once; passed only because the smoke bucket has single null-version objects, so genuine multi-version collapse was never exercised; the v1.11.0 observation is the same case. Not run in the release: the adapter refuses this mode against the replay endpoint because it does not issue `ListObjectsV2` (from the adapter source). |
 | `ls` with no target | Call `ListBuckets` to enumerate buckets. | Groundwork: probed as a capability only; anonymous `ListBuckets` is blocked (307, exit 1), and was again at v1.11.0. Not run in the release, for the same adapter reason as `--all-versions`. |
 | `cp` / `mv` / `rm` / `sync` / `clean` and bucket admin | The umbrella's other subcommands, composing three sibling crates. | Out of scope; not exercised. |
@@ -239,8 +242,9 @@ resolve in [`data/claims.json`](data/claims.json).
 - Determine whether `zeroize` clears access keys on drop.
 - `--no-sort` memory is not constant: three 200,000-entry queues bound only
   the entries queued between stages, and prefix lists, pending tasks and
-  blocked pages sit outside them (claim `default-mode-buffers-all`); total
-  streaming memory has not been measured.
+  blocked pages sit outside them (claim `default-mode-buffers-all`). Peak RSS
+  was recorded for the v1.5.0 smoke and for the 21 `--no-sort` release rows;
+  how it scales is unverified, and nothing was recorded at v1.11.0.
 - An object returned without `LastModified` is dropped from the listing
   without a message, by source; harmless on Amazon S3, a risk on an endpoint
   that omits the field ([mechanism](docs/mechanism.md#pagination-and-anti-stuck-token-bails)).

@@ -219,9 +219,12 @@ Reading it in order:
   `biased` toward the request; a cancelled fetch returns `Ok(None)`, and every caller treats
   `None` as "stop, successfully". The pipeline's result is then overridden by s7cmd's SIGINT
   check, so a Ctrl+C run exits 130 even though the engine returned `Ok(())`.
-- A child that returns `Err` cancels the token and the parent returns that error at once; the
-  sibling tasks still in the dropped `JoinSet` are aborted when it is dropped, and those already
-  paging see the cancelled token at their next check.
+- A child's `Err` is not acted on at once. The parent first finishes spawning all its children,
+  then awaits them with `join_next`; when it receives the error it cancels the token and returns
+  it. Returning drops its `JoinSet`, which aborts the siblings still in it at their next await
+  point, without their running another token check; tasks elsewhere in the tree stop
+  cooperatively at their next token check. Ancestors see the error through their own
+  `join_next` in turn.
 
 **Dispatch** [SRC src/storage/s3/mod.rs:447-466 @ b745ccf]:
 
@@ -503,8 +506,10 @@ SDK; the engine itself does not retry a failed page, and one failed page fails t
 Since s3ls-rs 1.4.3 (s7cmd 1.11.0) a SIGINT during an object listing cancels the token, and each
 page fetch races its request against the token in a `biased` select that polls the request first
 [SRC src/storage/s3/mod.rs:319-355 @ b745ccf]. A request still pending when the token fires is
-dropped, which ends its SDK retries; a response that is already available when the select is polled
-is used, its entries are sent, and the loop stops at its next token check. Downstream, the stages
+dropped, which ends its SDK retries. A result already ready when the select is polled wins
+instead, but `send_listed_entries` checks the token before every entry it sends, so that page can
+contribute some, all or none of its entries before its loop stops
+[SRC src/storage/s3/mod.rs:361-370,520-526,667-670 @ b745ccf]. Downstream, the stages
 differ by phase [SRC src/aggregate.rs:76-131 @ b745ccf]: a sorted run cancelled while collecting
 returns without emitting; one cancelled after sorting stops between entries, so the entries it had
 already forwarded can reach stdout; the streaming path stops forwarding; the display writer, on its
@@ -542,13 +547,15 @@ Formatter selection is `--json`, else `-1`/`--one`, else `--tsv`, else aligned t
 - Sorted (default) mode holds every listed entry in one `Vec` until the end
   [SRC src/aggregate.rs:76-83 @ b745ccf]; memory grows with object count.
 - `--no-sort` keeps no listing-sized output buffer. Its queued entries between stages are bounded
-  by three channels of `--object-listing-queue-size` messages each, which fill when stdout is slower
-  than the listing [SRC src/pipeline.rs:57-59 @ b745ccf] [SRC src/lister.rs:26 @ b745ccf]. That bounds
+  by three channels of `--object-listing-queue-size` messages each, which can fill under sustained
+  backpressure from the output path [SRC src/pipeline.rs:57-59 @ b745ccf] [SRC src/lister.rs:26 @ b745ccf]. That bounds
   the queues, not streaming memory: each discovery level's `all_sub_prefixes` vector, one pending
   task per discovered prefix (spawned before it has a permit), every fetched page held while its
   sends are blocked, and, under `--max-depth`, the `emitted_prefixes` set are all outside it
-  [SRC src/storage/s3/mod.rs:492,520-539,642-673,750-776 @ b745ccf]. Total streaming memory is not
-  established by source. Upstream states streaming memory "stays at ~84 MB regardless of object
+  [SRC src/storage/s3/mod.rs:492,520-539,642-673,750-776 @ b745ccf]. How streaming memory scales is
+  not established by source. Recorded samples exist — the v1.5.0 `--no-sort` smoke peaked at
+  22.4 MB on 2,549 keys, and the 21 `--no-sort` rows of `2026-09-scale-diagnostics` each carry a
+  `max_rss_kb` — but no memory was recorded at v1.11.0. Upstream states streaming memory "stays at ~84 MB regardless of object
   count" from its own measurement [SRC README.md:217-230 @ b745ccf]; that is upstream's run, not
   this study's.
 
@@ -579,7 +586,8 @@ Comparison of the non-test code on the listing path, `v1.0.3..v1.4.3` (s3ls-rs) 
    was checked again.
 3. **SIGINT exit 130** (s3ls-rs 1.3.0, ported into s7cmd 1.8.0 `ls_bin`). At s7cmd v1.5.0 there
    was no SIGINT override: an interrupted `ls` exited through the ordinary mapping — 0 when the
-   pipeline returned success or the engine's `Cancelled` error, otherwise the error's own code.
+   pipeline returned success, an error rooted in `BrokenPipe`, or the engine's `Cancelled` error,
+   otherwise the error's own code [SRC src/ls_bin/mod.rs:61-83 @ d589df7].
 4. **`--rate-limit-api` exact rate** (s3ls-rs 1.1.0): the refill was `floor(rate / 10)` tokens per
    interval (one at rate 10); it is now scheduled to admit exactly the configured rate. This gates
    page fetches; SDK retries within a fetch are separate.
@@ -713,8 +721,9 @@ The docstrings were also corrected: what the concurrency ceiling bounds, `--max-
 pagination rather than one call, the `chrono` reference for the timestamp spelling, and the
 connect-timeout comment, which had reported failures no committed record holds.
 
-Every declared mode was then run once on the capsule image against
-`s3://noaa-normals-pds/normals-hourly/` and read back through the normalizer:
+Every declared listing mode was then run on the capsule image against
+`s3://noaa-normals-pds/normals-hourly/` and read back through the normalizer, and `bucket-list`,
+which takes no target, ran as an anonymous `ListBuckets` probe:
 [`../../receipts/observations-v1.11.0/adapter-modes/observation.md`](../../receipts/observations-v1.11.0/adapter-modes/observation.md).
 The outcomes fall into three groups: the seven recursive listing modes (`recursive-tsv`,
 `recursive-tsv-nosort`, `recursive-aligned`, `recursive-json`, `recursive-one`,
@@ -827,7 +836,8 @@ registered ledger. Agreement and differences:
 - **Fix version — agreed.** PR #33 placed the fix in s3ls-rs 1.1.0; the 1.1.0 release note and
   the non-test diff agree, and the 1.4.3 code still holds the permit through the scan.
 - **Exit 130 — agreed.** PR #33 recorded the changed Ctrl+C exit for 1.8.5; at 1.11.0 the same
-  code path also abandons the in-flight request (new in 1.4.3, after PR #33).
+  code path also abandons a page request that is still pending when cancellation wins its select
+  (new in 1.4.3, after PR #33).
 - **Not carried:** the 1.8.5 research file, its separate research ledger, and its 1.8.5-specific
   README, mechanism and running text. They describe a subject this capsule never registered.
 - **Carried after review:** PR #33's version-independent fixture-coverage analysis — why the
