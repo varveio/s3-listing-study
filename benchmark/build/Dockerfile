@@ -19,8 +19,8 @@ RUN test -f /etc/apt/sources.list.d/debian.sources \
     && rm -rf /var/lib/apt/lists/*
 
 FROM runtime_base AS aws_cli_install
-ADD --checksum=sha256:6b36b85980ab783db7ba0ff24ebb85924682fa6da1db7ca3c2fa6f27083c0f52 \
-    https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.36.1.zip /tmp/aws.zip
+ADD --checksum=sha256:d0117b7eb21882a67ff52e43dcf0a3c8f15153a1142a8b9756219501ec9be702 \
+    https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.44.1.zip /tmp/aws.zip
 RUN /usr/bin/python3 -m zipfile -e /tmp/aws.zip /tmp/aws \
     && chmod 0755 /tmp/aws/aws/install /tmp/aws/aws/dist/aws /tmp/aws/aws/dist/aws_completer \
     && /tmp/aws/aws/install --install-dir /opt/aws-cli --bin-dir /usr/local/bin
