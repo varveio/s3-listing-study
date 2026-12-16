@@ -22,8 +22,9 @@ neither supplies a streaming four-field listing. `datachain ls` prints names (wi
 `[SRC src/datachain/cli/parser/__init__.py:405-461; src/datachain/cli/parser/utils.py:9; src/datachain/catalog/catalog.py:2558-2612 @ 8b7e923]`.
 On their ordinary folder path both create or reuse a catalog listing with
 `versions=True` and read rows from it; a single object bypasses the listing, and
-`ls` on a bucket-root URL lists buckets instead
-`[SRC src/datachain/catalog/catalog.py:656-719; src/datachain/catalog/catalog.py:724-760; src/datachain/lib/listing.py:594-609; src/datachain/cli/commands/ls.py:166-183 @ 8b7e923]`.
+`ls` on the protocol root `s3://` lists buckets instead (`s3://bucket/` takes the
+ordinary listing path)
+`[SRC src/datachain/catalog/catalog.py:656-719; src/datachain/catalog/catalog.py:724-760; src/datachain/lib/listing.py:594-609; src/datachain/cli/commands/ls.py:166-183; src/datachain/client/fsspec.py:304-305 @ 8b7e923]`.
 Neither offers `versions=False` or emits ETag. The capsule therefore needs a small
 Python launcher that calls the library and writes rows.
 
@@ -78,8 +79,10 @@ to whole seconds with `Z`. `normalize.py` unescapes and emits through the shared
 contract, adding `-` for storage class. The worker records an adapter error
 as `row_count_error` only when `count_rows` itself raises
 (`benchmark/src/benchmark/adapters.py:196-217`,
-`benchmark/src/benchmark/measure.py:1024-1040,1633-1656`), and then ends with the
-postprocessing-failure code (`measure.py:698-699`). So `count_rows` and
+`benchmark/src/benchmark/measure.py:1024-1040,1633-1656`); after an otherwise
+clean execution with a usable product it then ends with the postprocessing-failure
+code, since process-tree failures, out-of-memory kills and product errors take
+precedence (`measure.py:692-699`). So `count_rows` and
 `normalize` must share one bounded decoder that unescapes each key and refuses
 TAB, LF and CR; a refusal only in normalize-to-path would not reach that field. A non-zero launcher exit would
 instead mark the subject failed and skip normalization
@@ -104,7 +107,7 @@ Follow the [onboarding sequence](../../../docs/operating/tool-onboarding.md),
 | `tools/datachain/docs/mechanism.md`, `docs/running.md`, `README.md` | Capsule pages replacing this candidate page; keep `research/report.md` and add a `research/README.md` router |
 | `tools/datachain/receipts/README.md` | Required directory (`src/s3_listing_study/repo/capsule.py:29-38,574-577`): tracked, with a README saying no authorized run record exists yet. No fabricated receipts |
 | `tools/datachain/build/datachain-list.py` | The launcher: URI, mode, signing, endpoint and region arguments; the two calls; escaped streaming output; exit 0 on a completed listing, non-zero on a DataChain error |
-| `tools/datachain/build/requirements.txt` | Hash-locked closure for CPython 3.11 on x86-64 Linux, excluding DataChain itself. The 2026-12-16 resolution was 145 packages (s3fs 2026.9.0, aiobotocore 3.10.0, botocore 1.43.117, fsspec 2026.9.0) |
+| `tools/datachain/build/requirements.txt` | Hash-locked closure for CPython 3.11 on x86-64 Linux, excluding DataChain itself. The 2026-12-16 resolution was 145 packages including DataChain, so 144 dependency entries (s3fs 2026.9.0, aiobotocore 3.10.0, botocore 1.43.117, fsspec 2026.9.0) |
 | `tools/datachain/build/image.json` | `tool_artifact`: `{"kind": "release-archive", "locator": "https://files.pythonhosted.org/packages/60/ed/05a8b1ac0257d9d2c2b285d321026318ed8734c1262c54ccf9bf4ead8eec/datachain-0.63.4-py3-none-any.whl", "sha256": "301956c6…2995"}` in full; `executable: ["/usr/local/bin/datachain-list"]` as an array (`benchmark/src/benchmark/runtime/build_selection.py:149-174`) |
 | `tools/datachain/build/Dockerfile` and the toolbox stage | `ADD --checksum=sha256:<wheel digest> <wheel URL>`; the toolbox stage must contain both the digest and the locator (`benchmark/src/benchmark/build_image.py:297-321`). Install the lock with `--require-hashes --no-deps`, then the downloaded wheel with `--no-deps`, into `/opt/datachain-venv` on the shared Python 3.11 base; install the launcher |
 | `tools/datachain/adapter/command.py` | `TOOL`, `EXECUTABLES`, `MODES` (each with `artifacts` and a `product_artifact`, as the s5cmd capsule does; `command_adapter.py:352-369`), `SUPPORTS_UNSIGNED = True`, `SUPPORTS_SIGNED = True`, the frozenset `CONFIG_KEYS`, and `build_env` returning `DATACHAIN_DIR`, the range switch and `DATACHAIN_NO_ANALYTICS=1` itself, since a custom `build_env` replaces the static `FUNCTIONAL_ENV` fallback (`command_adapter.py:905-913`); `build_command` applying the prefix rule |
@@ -113,8 +116,10 @@ Follow the [onboarding sequence](../../../docs/operating/tool-onboarding.md),
 | `benchmark/src/benchmark/build_image.py` | `TOOL_STAGES["datachain"]`; `SUPPORT_INPUTS["datachain"]` naming the lock file and launcher |
 | `benchmark/src/benchmark/contract.py` | `datachain` in `TOOLBOX_TOOLS` only once stage, adapter and capsule exist |
 | `benchmark/plans/tools.yaml` and plans | `default_modes: datachain: list-storage-tsv`. Every plan must then run or exclude every registered tool (`benchmark/src/benchmark/plan.py:1590-1605`). Owner's choice: one shared `exclude` entry in `tools.yaml` until qualification, or an explicit inclusion or exclusion in each campaign and canary plan |
-| `benchmark/tests/test_command_adapters.py`, `test_adapters.py` | Both rosters (`TOOLS`, `PORTED`); argv per mode signed and unsigned, empty and replay endpoint, bucket root, refused prefixes, escaped keys, range switch; an unframeable key with subject exit 0 must yield `row_count_error` and the postprocessing-failure exit, not a subject failure |
-| `benchmark/tests/test_build_image.py`, `test_plan.py` | Registration, default mode, and the roster check across existing plans |
+| `benchmark/tests/test_command_adapters.py` | Roster `TOOLS`; `EXPECTED` argv builders, `EXPECTED_MODES` and `FIXED_PREFIXES` entries; argv per mode signed and unsigned, empty and replay endpoint, bucket root, refused prefixes, range switch |
+| `benchmark/tests/test_adapters.py` | Roster `PORTED`; every implemented mode in `UNEXERCISED` (no receipts yet) and in `FIXTURES`; escaped keys; an unframeable key with subject exit 0, an otherwise clean execution and a usable product must yield `row_count_error` and the postprocessing-failure exit, not a subject failure |
+| `benchmark/tests/adapters/equivalence.py` | `EXPECTED_PAYLOADS["datachain"] = 0`, since the corpus check rejects a ported tool without a pinned count |
+| `benchmark/tests/test_build_image.py`, `test_plan.py` | Registration; the toolbox checksum count (`test_build_image.py:77`) and the exact Dockerignore list (`test_build_image.py:99-121`); default mode and the roster check across existing plans |
 | `tools/README.md` | Move the row from Research candidates to the roster |
 
 Every launcher or lock change alters build-input hashing; every adapter change
@@ -157,8 +162,8 @@ digests.
 ## Size estimate
 
 Inferred: about 300 lines of launcher and adapter code, a hash-locked lock of
-about 145 entries, one Dockerfile stage, registration in five harness files,
-plan entries per the owner's choice, test additions in four files, and a
+144 dependency entries, one Dockerfile stage, registration in five harness files,
+plan entries per the owner's choice, test additions in five files, and a
 born-canonical capsule of about 40 claims. The closure brings pandas, pyarrow,
 NumPy, litellm and huggingface_hub into the toolbox image; measure the growth at
 build time. One focused change plus two reviews; qualification and replay checks
