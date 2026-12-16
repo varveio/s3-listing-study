@@ -1,0 +1,1 @@
+{"bucket": "disky-fixture", "prefix": null, "objects": 6031, "mode": "adaptive", "ranges": [["", "f", 6016], ["f", "i", 5], ["i", "o", 4], ["o", "x", 6], ["x", null, 0]], "started": "2026-12-16T19:19:53.620654+00:00", "finished": "2026-12-16T19:19:56.308257+00:00"}

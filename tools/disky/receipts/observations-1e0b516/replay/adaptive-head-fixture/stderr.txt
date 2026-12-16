@@ -1,0 +1,5 @@
+disky-fixture: adaptive listing, 2 procs × 3 threads, 1 seed range(s)
+  [w1] done: 6,022 objects, 1 shards, 3 ranges
+  [w0] done: 9 objects, 1 shards, 2 ranges
+disky-fixture: 6,031 objects listed adaptively (5 final ranges) → /sink/listing
+listed 6,031 objects to /sink/listing

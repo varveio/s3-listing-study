@@ -1,0 +1,488 @@
+{
+  "image": "s3study-disky-install:local",
+  "endpoint": "http://127.0.0.1:4577",
+  "bucket": "disky-fixture",
+  "adaptive": {
+    "mode": "adaptive",
+    "prefix": "",
+    "config": {
+      "concurrency": 2
+    },
+    "argv": [
+      "/opt/disky-venv/bin/disk-tree",
+      "bulk-list",
+      "-a",
+      "s3://disky-fixture",
+      "-o",
+      "/sink/listing",
+      "-x",
+      "error",
+      "-P",
+      "2",
+      "-w",
+      "3",
+      "-r",
+      "us-east-1",
+      "-E",
+      "http://127.0.0.1:4577"
+    ],
+    "env": {
+      "DT_S3_ADDRESSING_STYLE": "path"
+    },
+    "adapter_refusal": "disky: could not compile command: disky adaptive sends HeadObject on each split range's start key; the ListObjectsV2-only replay endpoint cannot answer it",
+    "direct": true,
+    "threads_override": null,
+    "allocation": [
+      "memory.max=max",
+      "nproc=4"
+    ],
+    "exit_code": 0,
+    "container_wall_s": 3.521,
+    "sink_files": {
+      "listing/_SUCCESS.json": "aeecab9df276e7145c6b2f65d6d05e73c95912b0e2117d742edc26d671ab31e2",
+      "listing/shard-00-0000.parquet": "7fec50302b634031f485444a791bcdb1140989356e6ea78ac3b9b3ca930947f4",
+      "listing/shard-01-0000.parquet": "9258116989b6bfbdca73cbf82c3a6b1ee4c1a61f88f5670b6029cb3ce8ff2332"
+    },
+    "marker": {
+      "objects": 6031,
+      "prefix": null,
+      "range_starts": [
+        "",
+        "f",
+        "i",
+        "o",
+        "x"
+      ],
+      "range_rows": [
+        6016,
+        5,
+        4,
+        6,
+        0
+      ]
+    },
+    "normalize": {
+      "rows": 6031,
+      "count_rows": 6031,
+      "keys_equal_expected": true,
+      "missing": [],
+      "unexpected": [],
+      "fields_populated": {
+        "size": 6031,
+        "etag": 6031,
+        "mtime": 6031,
+        "storage_class": 0
+      },
+      "normalized_sha256": "83622ac37026ddb77dffebbfbdd617b8d6c4f06d42ad24eecb5549b13551ec61"
+    },
+    "requests": {
+      "s3.ListObjectsV2 => 200": 11,
+      "s3.HeadObject => 200": 3,
+      "s3.HeadObject => 404 (NoSuchKey)": 1
+    }
+  },
+  "serial": {
+    "mode": "serial",
+    "prefix": "",
+    "config": {},
+    "argv": [
+      "/opt/disky-venv/bin/disk-tree",
+      "bulk-list",
+      "-a",
+      "s3://disky-fixture",
+      "-o",
+      "/sink/listing",
+      "-x",
+      "error",
+      "-P",
+      "1",
+      "-w",
+      "1",
+      "-r",
+      "us-east-1",
+      "-E",
+      "http://127.0.0.1:4577"
+    ],
+    "env": {
+      "DT_S3_ADDRESSING_STYLE": "path"
+    },
+    "adapter_refusal": null,
+    "direct": false,
+    "threads_override": null,
+    "allocation": [
+      "memory.max=max",
+      "nproc=4"
+    ],
+    "exit_code": 0,
+    "container_wall_s": 3.088,
+    "sink_files": {
+      "listing/_SUCCESS.json": "620459dac87e0a6e3495ded3128e78432d23315f063dd19ed5dcf6dbc30a3104",
+      "listing/shard-00-0000.parquet": "bdb192abbee86789c39df82703be725a4a88ec7f4b3409ad4f82ead5f8795450"
+    },
+    "marker": {
+      "objects": 6031,
+      "prefix": null,
+      "range_starts": [
+        ""
+      ],
+      "range_rows": [
+        6031
+      ]
+    },
+    "normalize": {
+      "rows": 6031,
+      "count_rows": 6031,
+      "keys_equal_expected": true,
+      "missing": [],
+      "unexpected": [],
+      "fields_populated": {
+        "size": 6031,
+        "etag": 6031,
+        "mtime": 6031,
+        "storage_class": 0
+      },
+      "normalized_sha256": "83622ac37026ddb77dffebbfbdd617b8d6c4f06d42ad24eecb5549b13551ec61"
+    },
+    "requests": {
+      "s3.ListObjectsV2 => 200": 7
+    }
+  },
+  "adaptive-prefix-folder": {
+    "mode": "adaptive",
+    "prefix": "folder/",
+    "config": {
+      "concurrency": 2
+    },
+    "argv": [
+      "/opt/disky-venv/bin/disk-tree",
+      "bulk-list",
+      "-a",
+      "s3://disky-fixture",
+      "-o",
+      "/sink/listing",
+      "-x",
+      "error",
+      "-P",
+      "2",
+      "-w",
+      "3",
+      "-r",
+      "us-east-1",
+      "--prefix=folder/",
+      "-E",
+      "http://127.0.0.1:4577"
+    ],
+    "env": {
+      "DT_S3_ADDRESSING_STYLE": "path"
+    },
+    "adapter_refusal": "disky: could not compile command: disky adaptive sends HeadObject on each split range's start key; the ListObjectsV2-only replay endpoint cannot answer it",
+    "direct": true,
+    "threads_override": null,
+    "allocation": [
+      "memory.max=max",
+      "nproc=4"
+    ],
+    "exit_code": 0,
+    "container_wall_s": 3.174,
+    "sink_files": {
+      "listing/_SUCCESS.json": "c0bbb24d7835372f08a76f73362ff00375c77804cb306d72e20def9bbc333edd",
+      "listing/shard-01-0000.parquet": "0eca227e689e1744562b5dc1918405059e860bb8bd82ab97e11f3a681b7af590"
+    },
+    "marker": {
+      "objects": 2,
+      "prefix": "folder/",
+      "range_starts": [
+        "folder/",
+        "folder/r"
+      ],
+      "range_rows": [
+        2,
+        0
+      ]
+    },
+    "normalize": {
+      "rows": 2,
+      "count_rows": 2,
+      "keys_equal_expected": true,
+      "missing": [],
+      "unexpected": [],
+      "fields_populated": {
+        "size": 2,
+        "etag": 2,
+        "mtime": 2,
+        "storage_class": 0
+      },
+      "normalized_sha256": "dba60d9982e4c0f700d392c7dbda2356b24bb9c73d17e696acc5543802c3461f"
+    },
+    "requests": {
+      "s3.HeadObject => 200": 1,
+      "s3.ListObjectsV2 => 200": 2,
+      "s3.HeadObject => 404 (NoSuchKey)": 1
+    }
+  },
+  "adaptive-prefix-data": {
+    "mode": "adaptive",
+    "prefix": "data/",
+    "config": {
+      "concurrency": 2
+    },
+    "argv": [
+      "/opt/disky-venv/bin/disk-tree",
+      "bulk-list",
+      "-a",
+      "s3://disky-fixture",
+      "-o",
+      "/sink/listing",
+      "-x",
+      "error",
+      "-P",
+      "2",
+      "-w",
+      "3",
+      "-r",
+      "us-east-1",
+      "--prefix=data/",
+      "-E",
+      "http://127.0.0.1:4577"
+    ],
+    "env": {
+      "DT_S3_ADDRESSING_STYLE": "path"
+    },
+    "adapter_refusal": "disky: could not compile command: disky adaptive sends HeadObject on each split range's start key; the ListObjectsV2-only replay endpoint cannot answer it",
+    "direct": true,
+    "threads_override": null,
+    "allocation": [
+      "memory.max=max",
+      "nproc=4"
+    ],
+    "exit_code": 0,
+    "container_wall_s": 4.139,
+    "sink_files": {
+      "listing/_SUCCESS.json": "96430e47e0a1ec0d45226323fb568e01050694dc1a03606b6c8ed172beefdca3",
+      "listing/shard-00-0000.parquet": "d558010a325dab97dbe91d79d68914b016404e881b57840e4b2c7ef0b22fe465"
+    },
+    "marker": {
+      "objects": 6005,
+      "prefix": "data/",
+      "range_starts": [
+        "data/",
+        "data/f",
+        "data/i",
+        "data/o"
+      ],
+      "range_rows": [
+        6005,
+        0,
+        0,
+        0
+      ]
+    },
+    "normalize": {
+      "rows": 6005,
+      "count_rows": 6005,
+      "keys_equal_expected": true,
+      "missing": [],
+      "unexpected": [],
+      "fields_populated": {
+        "size": 6005,
+        "etag": 6005,
+        "mtime": 6005,
+        "storage_class": 0
+      },
+      "normalized_sha256": "ead074b6ca4d267448f7c1f3d90ad008287bd136c77d8b01bc577ee8ff47556c"
+    },
+    "requests": {
+      "s3.HeadObject => 404 (NoSuchKey)": 4,
+      "s3.ListObjectsV2 => 200": 10
+    }
+  },
+  "adaptive-prefix-option": {
+    "mode": "adaptive",
+    "prefix": "-a/",
+    "config": {
+      "concurrency": 2
+    },
+    "argv": [
+      "/opt/disky-venv/bin/disk-tree",
+      "bulk-list",
+      "-a",
+      "s3://disky-fixture",
+      "-o",
+      "/sink/listing",
+      "-x",
+      "error",
+      "-P",
+      "2",
+      "-w",
+      "3",
+      "-r",
+      "us-east-1",
+      "--prefix=-a/",
+      "-E",
+      "http://127.0.0.1:4577"
+    ],
+    "env": {
+      "DT_S3_ADDRESSING_STYLE": "path"
+    },
+    "adapter_refusal": "disky: could not compile command: disky adaptive sends HeadObject on each split range's start key; the ListObjectsV2-only replay endpoint cannot answer it",
+    "direct": true,
+    "threads_override": null,
+    "allocation": [
+      "memory.max=max",
+      "nproc=4"
+    ],
+    "exit_code": 0,
+    "container_wall_s": 2.685,
+    "sink_files": {
+      "listing/_SUCCESS.json": "46d0c4605202a8304618f427d2cd5f4c6659f55770993b9a05ea79eae13e8564",
+      "listing/shard-01-0000.parquet": "c84be2c825b5a6642ec570fb43db74ca5a211210206773eb138a859ec634e224"
+    },
+    "marker": {
+      "objects": 1,
+      "prefix": "-a/",
+      "range_starts": [
+        "-a/"
+      ],
+      "range_rows": [
+        1
+      ]
+    },
+    "normalize": {
+      "rows": 1,
+      "count_rows": 1,
+      "keys_equal_expected": true,
+      "missing": [],
+      "unexpected": [],
+      "fields_populated": {
+        "size": 1,
+        "etag": 1,
+        "mtime": 1,
+        "storage_class": 0
+      },
+      "normalized_sha256": "08fcaa2677142f4e9d6b5d3e30681b4cf1fc3cc43ae45328fbd24456376d2758"
+    },
+    "requests": {
+      "s3.HeadObject => 404 (NoSuchKey)": 1,
+      "s3.ListObjectsV2 => 200": 1
+    }
+  },
+  "serial-prefix-option": {
+    "mode": "serial",
+    "prefix": "--help/",
+    "config": {},
+    "argv": [
+      "/opt/disky-venv/bin/disk-tree",
+      "bulk-list",
+      "-a",
+      "s3://disky-fixture",
+      "-o",
+      "/sink/listing",
+      "-x",
+      "error",
+      "-P",
+      "1",
+      "-w",
+      "1",
+      "-r",
+      "us-east-1",
+      "--prefix=--help/",
+      "-E",
+      "http://127.0.0.1:4577"
+    ],
+    "env": {
+      "DT_S3_ADDRESSING_STYLE": "path"
+    },
+    "adapter_refusal": "disky: could not compile command: disky serial sends HeadObject on a prefix's seed key before listing it; the ListObjectsV2-only replay endpoint cannot answer it",
+    "direct": true,
+    "threads_override": null,
+    "allocation": [
+      "memory.max=max",
+      "nproc=4"
+    ],
+    "exit_code": 0,
+    "container_wall_s": 2.064,
+    "sink_files": {
+      "listing/_SUCCESS.json": "1309d09a963c55029ac5ef14a701de40328bc3aa08481a7d32cd13a1403ef01d",
+      "listing/shard-00-0000.parquet": "f16fa5c88e936761b7a52d43ba92a1b0dea24d544cd28c6e7d755e2d3d24d9da"
+    },
+    "marker": {
+      "objects": 1,
+      "prefix": "--help/",
+      "range_starts": [
+        "--help/"
+      ],
+      "range_rows": [
+        1
+      ]
+    },
+    "normalize": {
+      "rows": 1,
+      "count_rows": 1,
+      "keys_equal_expected": true,
+      "missing": [],
+      "unexpected": [],
+      "fields_populated": {
+        "size": 1,
+        "etag": 1,
+        "mtime": 1,
+        "storage_class": 0
+      },
+      "normalized_sha256": "9eb39e0e2af53a6ca5f9e2298dc2afc1501a28357e8d80d14d36529ee322c99b"
+    },
+    "requests": {
+      "s3.HeadObject => 404 (NoSuchKey)": 1,
+      "s3.ListObjectsV2 => 200": 1
+    }
+  },
+  "threads-0": {
+    "mode": "adaptive",
+    "prefix": "",
+    "config": {
+      "concurrency": 1
+    },
+    "argv": [
+      "/opt/disky-venv/bin/disk-tree",
+      "bulk-list",
+      "-a",
+      "s3://disky-fixture",
+      "-o",
+      "/sink/listing",
+      "-x",
+      "error",
+      "-P",
+      "1",
+      "-w",
+      "0",
+      "-r",
+      "us-east-1",
+      "-E",
+      "http://127.0.0.1:4577"
+    ],
+    "env": {
+      "DT_S3_ADDRESSING_STYLE": "path"
+    },
+    "adapter_refusal": "disky: could not compile command: disky adaptive sends HeadObject on each split range's start key; the ListObjectsV2-only replay endpoint cannot answer it",
+    "direct": true,
+    "threads_override": "0",
+    "allocation": [
+      "memory.max=max",
+      "nproc=4"
+    ],
+    "exit_code": 0,
+    "container_wall_s": 1.026,
+    "sink_files": {
+      "listing/_SUCCESS.json": "3672f61f4551746926b8f3dfe9fc47ee83bfc53516432100b0435cb6254fd4a6",
+      "listing/shard-00-0000.parquet": "0f0b4bbb768335ff65abaa4bf950175850089e2f7d0d76ab7abbf3bcfdc823ad"
+    },
+    "marker": {
+      "objects": 0,
+      "prefix": null,
+      "range_starts": [],
+      "range_rows": []
+    },
+    "normalize": {
+      "refused": "disky normalize.py (adaptive) exited 1: normalize.py: adaptive: DiskyOutputError: _SUCCESS.json records no range\n"
+    },
+    "requests": {}
+  }
+}

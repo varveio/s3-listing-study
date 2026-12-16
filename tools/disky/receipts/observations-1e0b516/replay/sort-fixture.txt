@@ -1,0 +1,1 @@
+sort_fixture rows=6031 objects=6031 skipped=0 parts=1 bytes=13853 schema=swath-replay/objects/v1 wall_ms=28 output=/w/fixture
