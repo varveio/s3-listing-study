@@ -1,0 +1,196 @@
+{
+  "unsigned": {
+    "argv": [
+      "/opt/obstore-venv/bin/python",
+      "-I",
+      "/opt/obstore/obstore_list.py",
+      "--mode",
+      "stream",
+      "--bucket",
+      "capture-bucket",
+      "--region",
+      "us-east-1",
+      "--endpoint",
+      "http://127.0.0.1:47193",
+      "--unsigned",
+      "--chunk-size",
+      "50"
+    ],
+    "exit_code": 0,
+    "stdout_lines": [
+      "{\"path\": \"a\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+      "{\"path\": \"b\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+      "{\"path\": \"c\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}"
+    ],
+    "stderr": "obstore_list: stream ended after 3 rows\n",
+    "requests": [
+      {
+        "method": "GET",
+        "target": "/capture-bucket?list-type=2",
+        "query": {
+          "list-type": [
+            "2"
+          ]
+        },
+        "header_names": [
+          "accept",
+          "host",
+          "user-agent"
+        ],
+        "authorization_present": false
+      },
+      {
+        "method": "GET",
+        "target": "/capture-bucket?continuation-token=token-1&list-type=2",
+        "query": {
+          "continuation-token": [
+            "token-1"
+          ],
+          "list-type": [
+            "2"
+          ]
+        },
+        "header_names": [
+          "accept",
+          "host",
+          "user-agent"
+        ],
+        "authorization_present": false
+      }
+    ]
+  },
+  "signed-dummy-credential": {
+    "argv": [
+      "/opt/obstore-venv/bin/python",
+      "-I",
+      "/opt/obstore/obstore_list.py",
+      "--mode",
+      "stream",
+      "--bucket",
+      "capture-bucket",
+      "--region",
+      "us-east-1",
+      "--endpoint",
+      "http://127.0.0.1:47193",
+      "--signed",
+      "--chunk-size",
+      "50"
+    ],
+    "exit_code": 0,
+    "stdout_lines": [
+      "{\"path\": \"a\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+      "{\"path\": \"b\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+      "{\"path\": \"c\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}"
+    ],
+    "stderr": "obstore_list: stream ended after 3 rows\n",
+    "requests": [
+      {
+        "method": "GET",
+        "target": "/capture-bucket?list-type=2",
+        "query": {
+          "list-type": [
+            "2"
+          ]
+        },
+        "header_names": [
+          "accept",
+          "authorization",
+          "host",
+          "user-agent",
+          "x-amz-content-sha256",
+          "x-amz-date"
+        ],
+        "authorization_present": true
+      },
+      {
+        "method": "GET",
+        "target": "/capture-bucket?continuation-token=token-1&list-type=2",
+        "query": {
+          "continuation-token": [
+            "token-1"
+          ],
+          "list-type": [
+            "2"
+          ]
+        },
+        "header_names": [
+          "accept",
+          "authorization",
+          "host",
+          "user-agent",
+          "x-amz-content-sha256",
+          "x-amz-date"
+        ],
+        "authorization_present": true
+      }
+    ]
+  },
+  "unsigned-prefix": {
+    "argv": [
+      "/opt/obstore-venv/bin/python",
+      "-I",
+      "/opt/obstore/obstore_list.py",
+      "--mode",
+      "stream",
+      "--bucket",
+      "capture-bucket",
+      "--region",
+      "us-east-1",
+      "--prefix",
+      "dir/sub",
+      "--endpoint",
+      "http://127.0.0.1:47193",
+      "--unsigned",
+      "--chunk-size",
+      "50"
+    ],
+    "exit_code": 0,
+    "stdout_lines": [
+      "{\"path\": \"dir/sub/a\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+      "{\"path\": \"dir/sub/b\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}",
+      "{\"path\": \"dir/sub/c\", \"size\": 1, \"e_tag\": \"\\\"0123456789abcdef0123456789abcdef\\\"\", \"last_modified\": \"2026-01-01T00:00:00+00:00\"}"
+    ],
+    "stderr": "obstore_list: stream ended after 3 rows\n",
+    "requests": [
+      {
+        "method": "GET",
+        "target": "/capture-bucket?list-type=2&prefix=dir%2Fsub%2F",
+        "query": {
+          "list-type": [
+            "2"
+          ],
+          "prefix": [
+            "dir/sub/"
+          ]
+        },
+        "header_names": [
+          "accept",
+          "host",
+          "user-agent"
+        ],
+        "authorization_present": false
+      },
+      {
+        "method": "GET",
+        "target": "/capture-bucket?continuation-token=token-1&list-type=2&prefix=dir%2Fsub%2F",
+        "query": {
+          "continuation-token": [
+            "token-1"
+          ],
+          "list-type": [
+            "2"
+          ],
+          "prefix": [
+            "dir/sub/"
+          ]
+        },
+        "header_names": [
+          "accept",
+          "host",
+          "user-agent"
+        ],
+        "authorization_present": false
+      }
+    ]
+  }
+}
