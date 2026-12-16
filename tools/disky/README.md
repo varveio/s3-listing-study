@@ -21,9 +21,9 @@ LICENSE file; `pyproject.toml` declares Apache-2.0.
 **How it lists, from source.**
 
 - On a cold run the scope starts as one key range.
-- After a page, a worker that is at least two pages into its range, or past
-  its last donation, and that sees an idle peer, puts the upper part of what
-  remains on a shared queue. It keeps its paginator for the lower part, so it
+- After a page, a worker that has read at least two pages since its range
+  started, or since its own last donation, and that sees an idle peer, puts
+  the upper part of what remains on a shared queue. It keeps its paginator for the lower part, so it
   does not open a new chain for it.
 - The split keys are synthesized by code-point bisection.
 - S3's `StartAfter` is exclusive, so a range whose start key is not empty

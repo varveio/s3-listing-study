@@ -72,9 +72,10 @@ run to fail `[inferred]`.
   stratum uses a credential that [`tools/README.md`](../../README.md)
   describes as list-only.
 - A disky run that sends a HEAD therefore needs `s3:GetObject` as well as
-  `s3:ListBucket`. Without it, the HEAD is expected to be refused and the run
-  to fail; that prediction follows from the documentation and the source and
-  has not been run.
+  `s3:ListBucket`. What a HEAD returns without it is not settled: for a
+  missing split key the answer may be a 404, which disky accepts. The run
+  fails at the first HEAD whose final answer is something other than 200,
+  `404` or `NoSuchKey`. Which HEAD that is, if any, has not been run.
 
 **Options and what each costs.**
 
@@ -114,7 +115,7 @@ Write `tools/disky/adapter/command.py` against
 | Mode | argv after the executable | Manifest |
 | --- | --- | --- |
 | `adaptive` | `bulk-list -a s3://{bucket} -o {sink_dir}/listing -x error -P {concurrency} -w {threads} -r {region}`, then `-p {prefix}` when a prefix is given, then `-E {endpoint_url}` when one is set | `product="parquet"` (not `parquet-sorted`: the shards are piecewise sorted). `product_channel="dataset"`. `artifacts={"listing": "listing"}`, `product_artifact="listing"`. `fields=("key", "size", "etag", "mtime")`. `concurrency` is `Stated`, with no default recorded. |
-| `serial` | `bulk-list -a s3://{bucket} -o {sink_dir}/listing -x error -P 1 -w 1 -r {region}`, plus `-E {endpoint_url}` when set | The same product, channel, artifacts and fields. `purpose_ceiling="diagnostic"`. `concurrency` is `Fixed(1)`. It shows disky's serial path only. |
+| `serial` | `bulk-list -a s3://{bucket} -o {sink_dir}/listing -x error -P 1 -w 1 -r {region}`, then `-p {prefix}` when a prefix is given, then `-E {endpoint_url}` when one is set | The same product, channel, artifacts and fields. `purpose_ceiling="diagnostic"`. `concurrency` is `Fixed(1)`. It shows disky's serial path only. |
 
 Rules `build_command` enforces:
 
@@ -130,8 +131,10 @@ Rules `build_command` enforces:
 - **`serial` refuses a `threads` value**, since its `-w` is fixed.
 - **`-x error` into a fresh sink.** `reuse` is not used: it can exit 0
   without listing.
-- **Prefixes.** disky rewrites a prefix `p` to `p.strip("/") + "/"`. Pass a
-  prefix with `-p` only when that rewrite leaves it unchanged: non-empty, no
+- **Prefixes.** disky rewrites a prefix `p` to `p.strip("/") + "/"`. In both
+  modes, an accepted prefix is always passed with `-p`; leaving it out would
+  widen the listing to the whole bucket. Accept a prefix only when that
+  rewrite leaves it unchanged: non-empty, no
   leading `/`, exactly one trailing `/`. Refuse any other prefix, since disky
   would list a different scope. The current plans set no prefix.
 - **Endpoints that refuse HEAD.** Until the owner's option enables HEAD on the
@@ -217,7 +220,7 @@ Write `tools/disky/adapter/normalize.py`, modelled on Swath's Parquet path
 | `benchmark/src/benchmark/build_image.py` | `TOOL_STAGES["disky"] = "disky_install"`. `SUPPORT_INPUTS` only if the capsule adds files beside the pinned source, such as a launcher. |
 | `benchmark/src/benchmark/contract.py` | Add `"disky"` to `TOOLBOX_TOOLS` once the stage builds. CI then runs `validate-capsule` on it. |
 | `benchmark/plans/tools.yaml` | `default_modes: {disky: adaptive}`. Add an `exclude` entry with its reason until the HEAD decision lands, so existing campaigns keep their populations. Removing that exclusion later means each existing plan either runs disky or excludes it explicitly. |
-| `benchmark/tests/test_command_adapters.py` | Roster, executables, the modes map, and argv/endpoint cases for both modes: the refused prefixes, the refused endpoint modes, the refused `threads` in `serial`, and refused non-positive `-P`/`-w`. |
+| `benchmark/tests/test_command_adapters.py` | Roster, executables, the modes map, and argv/endpoint cases for both modes: an accepted prefix appearing as `-p` in both modes' argv, the refused prefixes, the refused endpoint modes, the refused `threads` in `serial`, and refused non-positive `-P`/`-w`. |
 | `benchmark/tests/test_adapters.py` | Roster and normalizer cases: quoted ETag, sub-second `created`, shards without `_SUCCESS.json` refused, the empty-bucket shard. |
 | `benchmark/tests/test_plan.py` | `SIGNING["disky"] = (False, True)`; the exact exclusion tuple asserted for the loaded plan (lines 176–182 on `666ec62`) gains disky's entry; the registered-tool count asserted at line 1421 goes from 11 to 12. |
 | `benchmark/tests/test_build_image.py` | The stage list. |
