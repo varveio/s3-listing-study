@@ -29,8 +29,9 @@ Field by field:
 
 Counting and normalizing share one reader (:func:`_records`): every line is
 parsed and validated in both, so a product the normalizer would refuse is never
-counted. A line that is not one such object, a blank line, an unknown or
-missing member, and a final line with no LF (a truncated product) are refused.
+counted. A line that is not one such object, a blank line, an unknown, missing
+or repeated member, and a final line with no LF (a truncated product) are
+refused.
 An empty product is zero rows.
 
 LOSSY-KEY CAVEAT (tool-side, not adapter-side). obstore parses every returned
@@ -86,10 +87,20 @@ def _reject_constant(value: str) -> Any:
     raise ObstoreOutputError(f"non-finite JSON number {value}")
 
 
+def _reject_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """A member named twice is refused, not silently overwritten by the last one."""
+    names = [name for name, _value in pairs]
+    if len(set(names)) != len(names):
+        raise ObstoreOutputError(f"a JSON member is repeated: {sorted(names)}")
+    return dict(pairs)
+
+
 def _record(line: bytes, number: int) -> Record:
     where = f"line {number}"
     try:
-        value = json.loads(line, parse_constant=_reject_constant)
+        value = json.loads(
+            line, parse_constant=_reject_constant, object_pairs_hook=_reject_duplicates
+        )
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ObstoreOutputError(f"{where}: not a JSON object: {exc}") from None
     if not isinstance(value, dict) or set(value) != MEMBERS:
@@ -159,9 +170,28 @@ def normalize(
     return 0
 
 
+def _positional_first(argv: list[str]) -> list[str]:
+    """Read the harness's layout: ``MODE PREFIX`` first, then options.
+
+    The harness always invokes ``normalize.py MODE PREFIX --input … --config …``
+    (``_normalizer_command`` in ``benchmark/src/benchmark/adapters.py``), with the
+    prefix present even when empty. An S3 prefix can be any string (``-1/``,
+    ``--config=x/``), so whatever follows a mode is the prefix, taken literally:
+    the two are moved behind ``--``, where argparse reads them as positionals and
+    never as options. A mode followed by nothing is left as it is.
+    """
+    if len(argv) >= 2 and argv[0] in MODES:
+        return [*argv[2:], "--", argv[0], argv[1]]
+    return argv
+
+
 def main(argv: list[str] | None = None) -> int:
     return normalizer_main(
-        normalize, modes=MODES, prog="obstore normalize", argv=argv, error_exit=UNKNOWN_MODE_EXIT
+        normalize,
+        modes=MODES,
+        prog="obstore normalize",
+        argv=_positional_first(list(sys.argv[1:] if argv is None else argv)),
+        error_exit=UNKNOWN_MODE_EXIT,
     )
 
 

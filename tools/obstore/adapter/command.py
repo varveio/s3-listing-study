@@ -31,7 +31,10 @@ empty prefix lists the bucket. A non-empty prefix is accepted only when it ends
 in ``/`` and, with that one ``/`` removed, survives ``Path::parse`` unchanged;
 that stripped form is passed, and obstore sends it back with the ``/``
 re-appended (claim ``prefix-is-segment-wise``), so the request carries exactly
-the literal prefix asked for. Every other non-empty prefix is refused.
+the literal prefix asked for. Every other non-empty prefix is refused. The
+prefix is rendered as one ``--prefix=VALUE`` token, so a prefix that begins with
+``-`` (``-a/``, ``--help/``) reaches the launcher as a value, never as an
+option.
 """
 
 from benchmark.runtime.command_adapter import (
@@ -57,6 +60,11 @@ has exercised the signed path."""
 
 CHUNK_SIZE_DEFAULT = 50
 """obstore's own ``chunk_size`` default (``obstore/src/list.rs:351`` @117240d)."""
+
+CHUNK_SIZE_MAX = 2**64 - 1
+"""The binding takes ``chunk_size`` as a Rust ``usize`` (``obstore/src/list.rs:357``
+@117240d), 64 bits on linux/amd64; a larger value fails in the launcher with
+``OverflowError`` before any request, so it is refused here instead."""
 
 FIELDS = ("key", "size", "etag", "mtime")
 """object_store parses Key, Size, LastModified and ETag from a ListObjectsV2
@@ -109,7 +117,8 @@ def _prefix(request: CommandRequest) -> tuple[str, ...]:
             "'/', be a path obstore parses unchanged (no leading '/', no empty, '.' or '..' "
             f"segment, no control character); got: {request.prefix!r}"
         )
-    return ("--prefix", stripped)
+    # One token: argparse reads what follows "=" as the value whatever it looks like.
+    return (f"--prefix={stripped}",)
 
 
 def _endpoint(request: CommandRequest) -> tuple[str, ...]:
@@ -124,8 +133,11 @@ def _endpoint(request: CommandRequest) -> tuple[str, ...]:
 
 def _chunk_size(request: CommandRequest) -> str:
     value = request.config.get("chunk_size", CHUNK_SIZE_DEFAULT)
-    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-        raise CommandAdapterError(f"{TOOL} chunk_size must be a positive integer; got: {value!r}")
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= CHUNK_SIZE_MAX:
+        raise CommandAdapterError(
+            f"{TOOL} chunk_size must be a positive integer no larger than {CHUNK_SIZE_MAX} "
+            f"(a 64-bit usize); got: {value!r}"
+        )
     return str(value)
 
 

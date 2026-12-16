@@ -412,7 +412,7 @@ def _obstore(mode: str, prefix: str) -> tuple[str, ...]:
         BUCKET,
         "--region",
         REGION,
-        *(("--prefix", prefix.removesuffix("/")) if prefix else ()),
+        *((f"--prefix={prefix.removesuffix('/')}",) if prefix else ()),
         "--unsigned",
         "--chunk-size",
         "50",
@@ -1392,10 +1392,29 @@ def test_obstore_states_signing_endpoint_and_chunk_size_explicitly() -> None:
     assert argv()[-3:] == ("--unsigned", "--chunk-size", "50")
     assert argv(signed=True)[-3:] == ("--signed", "--chunk-size", "50")
     assert argv(config={"chunk_size": 1000})[-1] == "1000"
-    for bad in (0, -1, True, "50", 1.5):
+    assert argv(config={"chunk_size": 2**64 - 1})[-1] == str(2**64 - 1)
+    # Beyond a 64-bit usize the binding raises OverflowError before any request.
+    for bad in (0, -1, True, "50", 1.5, 2**64):
         with pytest.raises(CommandAdapterError, match="chunk_size"):
             argv(config={"chunk_size": bad})
     https = "https://s3.example.test"
     assert argv(endpoint_url=https)[-5:-3] == ("--endpoint", https)
     with pytest.raises(CommandAdapterError, match="http:// or https://"):
         argv(endpoint_url="127.0.0.1:19090")
+
+
+@pytest.mark.parametrize("prefix", ["-a/", "--help/", "--prefix=x/", "-1/", "--/"])
+def test_obstore_option_shaped_prefixes_reach_the_launcher_as_values(prefix: str) -> None:
+    """The real launcher's own parser reads the compiled argv: a prefix that looks
+    like an option arrives as the prefix, never as a flag (and never exits 2)."""
+    # Executed from source, not imported: an import would leave a __pycache__ in
+    # build/, whose every file is a hashed build input. parse_args needs no obstore.
+    path = ROOT / "tools/obstore/build/obstore_list.py"
+    launcher: dict[str, Any] = {"__name__": "_obstore_launcher"}
+    exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), launcher)
+    adapter = load_command_adapter(adapter_path("obstore"))
+    argv = adapter.compile(CommandRequest("stream-jsonl", BUCKET, REGION, prefix, tool="obstore"))
+    assert argv[:3] == FIXED_PREFIXES["obstore"]
+    parsed = launcher["parse_args"](list(argv[3:]))
+    assert parsed.prefix == prefix.removesuffix("/")
+    assert (parsed.bucket, parsed.region, parsed.unsigned) == (BUCKET, REGION, True)

@@ -2609,6 +2609,10 @@ def test_obstore_field_rules_null_etag_quotes_fraction_and_utf8_keys() -> None:
         pytest.param(_obstore_line(path="a\tb"), id="tab-in-key"),
         pytest.param(_obstore_line(path="a\ud800"), id="lone-surrogate"),
         pytest.param(_obstore_line(e_tag='"a"b"'), id="inner-quote-in-etag"),
+        pytest.param(
+            _obstore_line().replace(b'{"path": "a/b"', b'{"path": "x", "path": "a/b"'),
+            id="repeated-member",
+        ),
     ],
 )
 def test_obstore_count_and_normalize_refuse_the_same_products(payload: bytes) -> None:
@@ -2617,3 +2621,22 @@ def test_obstore_count_and_normalize_refuse_the_same_products(payload: bytes) ->
     assert done.returncode != 0
     with pytest.raises((ValueError, ContractViolation)):
         load_adapter(REPO, "obstore").count_rows(payload, "stream-jsonl")
+
+
+@pytest.mark.parametrize("prefix", ["-1/", "--config=x/", "--input", "-h"])
+def test_obstore_an_option_shaped_prefix_counts_and_normalizes_alike_through_the_harness(
+    tmp_path: Path, prefix: str
+) -> None:
+    """The harness passes the literal prefix before its options; the normaliser
+    reads it as the prefix, so the worker's count and the verifier's rows agree."""
+    from benchmark import adapters
+
+    product = tmp_path / "listing.jsonl"
+    product.write_bytes(_obstore_line(path="-1/a") + _obstore_line(path="-1/b"))
+    out = tmp_path / "normalized.txt"
+    adapter_dir = REPO / "tools/obstore/adapter"
+    adapters.normalize_to_path(
+        adapter_dir, "obstore", "stream-jsonl", prefix, out, input_path=product
+    )
+    counted = adapters.count_rows(adapter_dir, "obstore", "stream-jsonl", prefix, product, tmp_path)
+    assert counted == len(out.read_bytes().splitlines()) == 2
