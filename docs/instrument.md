@@ -238,9 +238,10 @@ differs from S3.
 request per shape, measured by the Swath run that captured the fixture, from
 the same GCP zone the campaigns run in. The capture runs held 64 to 128
 requests in flight, so the number was then checked two ways, below, for
-client-side and S3-side load effects. Both checks are internal controls
-recorded in the study's working notes; neither is a published receipt, and
-neither can be audited from this repository.
+client-side and S3-side load effects. The 2026-09 checks are internal
+controls recorded in the study's working notes; neither is a published receipt,
+and neither can be audited from this repository. The one later serial control,
+for real-changesets in 2026-12, is committed with its data (below).
 
 | fixture | region | worker / pivot / structure deadline (ms) | capture concurrency |
 | --- | --- | --- | --- |
@@ -261,7 +262,15 @@ between Swath's 86.0 and a same-day serial AWS CLI sample's 82 ms.
 requests in flight could load S3 in a way a one-at-a-time client never does,
 and Swath's own clock cannot see that. So on 2026-09-02 a serial control was
 run from the same zone: 100 unsigned 1,000-key pages, one at a time, over one
-keep-alive connection, timed from request sent to last byte.
+keep-alive connection, timed from request sent to last byte. The flat fixture,
+real-changesets, had none until 2026-12-16, when the same method ran against it
+before its rung of the 2026-12 screen, with the client counting every
+connection it opened; that record, unlike the earlier ones, is committed
+([`serial-control-20261216-counted/`](../benchmark/plans/campaigns/real-changesets-replay/go-screen/serial-control-20261216-counted/observation.md)).
+It opened two connections: the client treated the 100th response on the first
+as closing it (`will_close`) and opened a second for the next page; 99 of the
+100 timed pages reused a connection. An earlier attempt the same day,
+which did not count connections, is kept beside it.
 
 | fixture | deadline | serial p50 | serial mean | p90 | p99 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -269,9 +278,11 @@ keep-alive connection, timed from request sent to last byte.
 | NBM | 87 | 78.0 | 81.0 | 93 | 190 |
 | NARA | 86 | 92.3 | 95.6 | 104 | 320 |
 | blockchain | 94 | 95.8 | 101.1 | 112 | 423 |
+| real-changesets | 122 | 128.5 | 137.0 | 162 | 472 |
 
-Two deadlines sit 11–14% above the serial median (Virginia) and two sit 2–7%
-below it (Ohio). A deadline above the serial median is applied uniformly to
+Two deadlines sit 11–14% above the serial median (Virginia), two sit 2–7%
+below it (Ohio), and real-changesets' (Oregon, 2026-12-16) sits 5% below
+it. A deadline above the serial median is applied uniformly to
 every request; how much wall time it adds depends on each tool's request
 count, shapes and concurrency. One below it is optimistic for everyone.
 Capture load did not push the Ohio deadlines above what a serial client sees.
