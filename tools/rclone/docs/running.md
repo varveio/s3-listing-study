@@ -5,11 +5,38 @@ blocked, what the harness verified, and how to reproduce it. Canonical tested
 identity lives in [`../data/tool.json`](../data/tool.json); evidence labels and
 claim references are as in [`mechanism.md`](mechanism.md).
 
-## Comparative image prepared 2026-08-10 (not run evidence)
+## Retargeted to v1.76.1 on 2026-12-16
 
-[image.json](../build/image.json) selects rclone's official v1.74.4 Linux amd64 release archive. Shared assembly is defined once in [tool-structure.md](../../../docs/operating/tool-structure.md). Historical receipts below continue to describe the images and artifacts they name.
+[image.json](../build/image.json) selects rclone's official **v1.76.1** Linux
+amd64 release archive (`rclone-v1.76.1-linux-amd64.zip`, sha256
+`76e009a1…fa6c31`, tag `v1.76.1` at commit `90b51bb9b`), fetched by URL and
+checked by digest in [`../build/Dockerfile`](../build/Dockerfile) and the
+toolbox recipe. Shared assembly is defined once in
+[tool-structure.md](../../../docs/operating/tool-structure.md). From 2026-08-10
+until this change the same slot selected the v1.74.4 archive; that is the version
+the `2026-09-scale-diagnostics` release ran.
 
-## Image
+What the move rests on, and what it does not:
+
+- **Source:** a bounded delta of the listing path between v1.74.4 and v1.76.1,
+  [`../research/v1.76.1/report.md`](../research/v1.76.1/report.md); what changed
+  is summarised in [`mechanism.md`](mechanism.md#what-changed-at-v1761).
+- **Image identity** [OBS
+  `../receipts/observations-v1.76.1/build/observation.md`]: the built image
+  self-reports `rclone v1.76.1` (`go1.27.5`, static), and every flag the adapter
+  emits is in the new `--help`.
+- **Adapter round-trip** [OBS
+  `../receipts/observations-v1.76.1/adapter-modes/observation.md`]: all nine
+  adapter modes exited 0 on v1.76.1 against `normals-hourly/` and normalised to
+  the same rows and key-set digest as a v1.74.4 control run minutes apart;
+  `debug`, `walk-debug` and a plain `-R` header dump issued the same request lines
+  on both versions. This was a direct `docker run`, not the retired smoke
+  wrapper: no verifier verdict, no reference manifest, no memory sampling.
+- **Not run at v1.76.1:** any verifier-checked receipt, any full-bucket run, any
+  scale or memory run, and any benchmark row. Every receipt in the sections below
+  is a v1.74.4 run.
+
+## Groundwork image (v1.74.4)
 
 Upstream `rclone/rclone`, pinned by **manifest-list digest**:
 
@@ -18,9 +45,10 @@ rclone/rclone@sha256:c61954aaa32328a5486715dd063a81c7879f5195ad3505cd362deddd509
 ```
 
 This is upstream's own published multi-arch image (tag `1.74.4`) [DOC
-hub.docker.com/r/rclone/rclone], matching the normal packaged setup, so no
-self-built Dockerfile is staged (this capsule has no `build/`). Entrypoint is
-`["rclone"]`; `../adapter/command.py` preserves that fixed-prefix convention.
+hub.docker.com/r/rclone/rclone], matching the normal packaged setup, so the
+groundwork staged no self-built Dockerfile (`build/` came later, with the release
+archive). Entrypoint is `["rclone"]`; the adapter now names
+`/usr/local/bin/rclone` explicitly instead.
 
 **Tool version:** `rclone v1.74.4` in the image (`os/version: alpine 3.24.1`,
 `go/version: go1.26.5`, static) [RUN `../receipts/smoke/_build/version.md`] — the
@@ -147,14 +175,15 @@ corrected during groundwork and is conserved exactly:
   one directory", closed 2024-07-25) is chiefly an excess-memory report that
   **explicitly repeats the exit-0 allegation** and links #7966 [3P
   api.github.com/repos/rclone/rclone/issues/7966 & /7974, accessed 2026-07-17].
-- Both concern the **`sync`** path on **v1.67-era** code. The pinned v1.74.4
-  postdates that and carries the v1.70 `--list-cutoff` external-sort fix (claim
-  `list-cutoff-external-sort`), so a pure-`lsjson` cgroup test of this version cannot
+- Both concern the **`sync`** path on **v1.67-era** code. v1.74.4, which the
+  groundwork and the release ran, and v1.76.1, which the capsule now pins, both
+  postdate that and carry the v1.70 `--list-cutoff` external-sort fix (claim
+  `list-cutoff-external-sort`), so a pure-`lsjson` cgroup test of either cannot
   speak to the sync-path report.
 - Every run this phase exited 0 normally (no OOM induced); nothing here reproduces or
   refutes the report. Settling it needs a **sync-shaped** workload on a **scaled
   bucket** under a cgroup memory cap with a recorded exit code, and even a faithful
-  reproduction speaks to v1.74.4, not the reporter's v1.67.
+  reproduction speaks to the version run, not the reporter's v1.67.
 
 Only the citation provenance was corrected; the behavioral claim stays `unverified`.
 The related at-scale memory claim (`fast-list-memory-at-scale`) carries the same

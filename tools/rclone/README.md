@@ -58,14 +58,16 @@ this directory are groundwork evidence and do not cover the release rows.
 
 ## At a glance
 
-Groundwork subject: the pinned build, smoke runs and source study from August
-2026. The current release's rows are in the section above.
+Groundwork subject: v1.74.4, the version the smoke receipts, the source study
+and the current release all describe. The capsule now pins v1.76.1, moved there
+by a source delta of the listing path and a paired observation, not by new
+receipts. The current release's rows are in the section above.
 
 | Question | Current answer |
 | --- | --- |
-| Tested subject | Upstream's own published image `rclone/rclone@sha256:c619…dc4a1` (tag `1.74.4`), **unpatched**, tool self-reporting `rclone v1.74.4`, source pinned at commit `5bc93a2a7`, run anonymously. Full canonical identity is in [`data/tool.json`](data/tool.json). |
-| Exercised coverage | During groundwork: every S3 request pattern that changes the wire shape: flat `ListR`, the genuine hierarchical walk (`--disable ListR`), delimiter-shallow, legacy v1, and `lsf`. The `ListObjectVersions` API was not smoked during groundwork or in the release (bucket unversioned); scale behaviour was not exercised during groundwork; the release ran `recursive-walk`, `recursive-fastlist` and `recursive-hierarchical` on fixtures to 143M objects (section above). |
-| Correctness | Every smoke-era verifier-checked mode PASSed (0 duplicates / missing / extra / field mismatches) and the full bucket re-listed key-by-key against the manifest of 148,917 keys. The newer directory-preserving arm has parser coverage but no groundwork receipt and no release row. See [`docs/running.md`](docs/running.md#every-smoked-mode) and claim `smoke-listing-correct-all-modes`. |
+| Tested subject | **Pinned now:** upstream's official `linux-amd64` release archive for `v1.76.1` (commit `90b51bb9b`), **unpatched**, checked by digest and installed on the study's base image; the built binary self-reports `rclone v1.76.1`. **Groundwork receipts:** upstream's own image `rclone/rclone@sha256:c619…dc4a1` (tag `1.74.4`, commit `5bc93a2a7`), run anonymously. Full canonical identity is in [`data/tool.json`](data/tool.json); the move between them is [`research/v1.76.1/report.md`](research/v1.76.1/report.md). |
+| Exercised coverage | During groundwork: every S3 request pattern that changes the wire shape: flat `ListR`, the genuine hierarchical walk (`--disable ListR`), delimiter-shallow, legacy v1, and `lsf`. The `ListObjectVersions` API was not smoked during groundwork or in the release (bucket unversioned); scale behaviour was not exercised during groundwork; the release ran `recursive-walk`, `recursive-fastlist` and `recursive-hierarchical` on fixtures to 143M objects (section above). At v1.76.1 every adapter mode ran once against a 2,549-key prefix beside a v1.74.4 control, as an observation, not a receipt ([`docs/running.md`](docs/running.md#retargeted-to-v1761-on-2026-12-16)). |
+| Correctness | On v1.74.4, every smoke-era verifier-checked mode PASSed (0 duplicates / missing / extra / field mismatches) and the full bucket re-listed key-by-key against the manifest of 148,917 keys. The newer directory-preserving arm has parser coverage but no groundwork receipt and no release row. No verifier has run at v1.76.1. See [`docs/running.md`](docs/running.md#every-smoked-mode) and claim `smoke-listing-correct-all-modes`. |
 | Smoke observation | A receipted full-bucket run listed all 148,917 keys, exited 0 in 16.95 s, and peaked at 69.6 MB RSS. These are facts of single groundwork runs, not benchmark results. |
 | Results | No calibrated benchmark or comparative result exists in this study. The current release's rows for this tool (section above) are diagnostic; smoke timing and memory values in this table describe single groundwork runs. |
 
@@ -138,7 +140,7 @@ resolve in [`data/claims.json`](data/claims.json).
 - **The memory/OOM and exit-0 questions stay open at scale.** Smoke peaked near
   70 MB and settles nothing at 10^8 keys; the reported exit-0-after-OOM behaviour
   is an unsettled third-party report about the v1.67-era `sync` path, not the
-  pinned v1.74.4 listing path.
+  v1.74.4 listing path the release ran or the v1.76.1 one now pinned.
   [`The exit-0-on-OOM report and its caveats`](docs/running.md#the-exit-0-on-oom-report-and-its-caveats)
   · `fast-list-memory-at-scale`, `oom-exit-zero-report`
   **Release update:** on the flat 13.9M fixture the walk was killed at the
@@ -162,10 +164,24 @@ resolve in [`data/claims.json`](data/claims.json).
   default `--s3-list-chunk` ran; neither was swept. The release rows carry
   `recursive-walk` arms at several `--checkers` values (section above), as
   single runs, not a sweep.
+- v1.76.1 has no verifier-checked receipt and no release row. Its listing path
+  was bounded against v1.74.4 by source diff and by one paired observation on a
+  2,549-key prefix; the AWS SDK and Go toolchain moves underneath it were not
+  read ([`docs/mechanism.md`](docs/mechanism.md#what-changed-at-v1761)).
 - The directory-preserving recursive arm has no groundwork receipt and no
   release row. Rclone's `IsDir` output does not by itself distinguish a real
   trailing-slash object from synthesized hierarchy, so the mode is useful only
   with key-by-key missing/extra verification.
+
+### Tool risks
+
+- A key with a `.` or `..` path segment is printed in full-width form (`．．`)
+  by `lsjson` and `lsf`, not as stored; the adapter does not undo it, and no
+  bucket with such keys has been listed. Source reading, unchanged between
+  v1.74.4 and v1.76.1 ([`docs/mechanism.md`](docs/mechanism.md#what-changed-at-v1761)).
+- From v1.76.0 a listing whose `https://` endpoint redirects to plaintext HTTP
+  fails instead of following the redirect, unless `--allow-https-downgrade` is
+  set. Source reading.
 
 ### Harness and verifier notes
 
@@ -183,7 +199,7 @@ resolve in [`data/claims.json`](data/claims.json).
   fixture at 73,764 KiB peak RSS under an 8 GiB limit
   (`rclone.997236778cca.s3`); no larger fixture ran in that mode.
 - Can the exit-0-after-OOM report be reproduced with a sync-shaped workload — and
-  what does it say about v1.74.4 versus the reporter's v1.67?
+  what does it say about the pinned version versus the reporter's v1.67?
 - At what `--checkers` does the forced walk beat or lose to the flat `ListR`, and
   how do `--s3-list-chunk` and v1-vs-v2 trade off at scale?
   **Release update:** not answered; the release does not establish width
@@ -204,9 +220,10 @@ resolve in [`data/claims.json`](data/claims.json).
 | Inspect canonical identity, tested-subject, eligibility, and claim status data | [`data/tool.json`](data/tool.json) and [`data/claims.json`](data/claims.json) |
 | Integrate the subject with the shared harness | [`adapter/`](adapter/) |
 | Inspect registered inputs for the shared derived-image build | [`build/image.json`](build/image.json) |
+| See which research file describes which version, including the v1.74.4 → v1.76.1 delta | [`research/README.md`](research/README.md) |
 | Audit how every old ledger row and status-bearing prose claim became atomic current claims | [`research/claims-migration.md`](research/claims-migration.md) and the preserved reconciliation in [`research/`](research/) |
 | Read the historical pre-restructure landing page | [`research/tool-page.md`](research/tool-page.md) — frozen historical research, not the current entry point |
-| Inspect the immutable smoke receipts and capability probes | [`receipts/`](receipts/) |
+| Inspect the immutable v1.74.4 smoke receipts and capability probes, and the v1.76.1 observations | [`receipts/`](receipts/) |
 
 ## Provenance
 
@@ -214,7 +231,11 @@ resolve in [`data/claims.json`](data/claims.json).
 with inherited secondhand notes compiled from public sources.
 The seed was not a run record. See
 [`research/tool-page.md`](research/tool-page.md) and
-[`research/reconciliation.md`](research/reconciliation.md).
+[`research/reconciliation.md`](research/reconciliation.md). The groundwork was
+done at v1.74.4; the move to v1.76.1 on 2026-12-16 is a source delta and a
+paired observation recorded in
+[`research/v1.76.1/report.md`](research/v1.76.1/report.md), not a new run
+record.
 
 ## Evidence boundary
 

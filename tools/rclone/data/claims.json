@@ -24,7 +24,7 @@
       "qualification": "This contradicts the inherited framing that listing is merely an internal precursor to sync; the ls* commands are dedicated listing entry points.",
       "legacy_origins": ["M1"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"fs/operations/lsjson.go","lines":"248"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/operations/lsjson.go","lines":"249"}
       ]
     },
     {
@@ -33,14 +33,16 @@
       "scope": "mechanism",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "Both patterns were run and traced on the wire at smoke scale.",
+      "qualification": "Both patterns were run and traced on the wire at smoke scale. Receipted on v1.74.4 during groundwork. At v1.76.1 the request-issuing code is unchanged (research/v1.76.1/report.md), and a paired observation, not a receipt, traced the same two shapes on normals-hourly/.",
       "legacy_origins": ["M2", "T1"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"backend/s3/s3.go","lines":"2428-2432"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"backend/s3/s3.go","lines":"2472-2476"},
         {"kind":"run","receipt":"../receipts/smoke/recursive-fastlist"},
         {"kind":"run","receipt":"../receipts/smoke/recursive-walk"},
         {"kind":"run","receipt":"../receipts/smoke/_capability/debug"},
-        {"kind":"run","receipt":"../receipts/smoke/_capability/walk-debug"}
+        {"kind":"run","receipt":"../receipts/smoke/_capability/walk-debug"},
+        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/stderr.debug.txt"},
+        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/stderr.walk-debug.txt"}
       ]
     },
     {
@@ -52,8 +54,8 @@
       "qualification": "walk.ListR, called directly by lsjson/lsf/ls/lsl, never consults ci.UseListR; the --fast-list gate lives in the separate walk.Walk entry point used by sync/copy. This corrects the inherited model that the default is a delimiter walk selected by --fast-list.",
       "legacy_origins": ["M2", "T1", "ADD-5"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"fs/operations/lsjson.go","lines":"248"},
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"fs/walk/walk.go","lines":"149-163"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/operations/lsjson.go","lines":"249"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/walk/walk.go","lines":"149-163"}
       ]
     },
     {
@@ -62,12 +64,13 @@
       "scope": "mechanism",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "--disable ListR nils the ListR feature so walk.ListR falls back to the per-directory Walk.",
+      "qualification": "--disable ListR nils the ListR feature so walk.ListR falls back to the per-directory Walk. The counts above are from v1.74.4 groundwork receipts. At v1.76.1 a paired observation, not a receipt, traced 17 delimiter=%2F pages on normals-hourly/, matching v1.74.4 on the same prefix.",
       "legacy_origins": ["M2", "ADD-5"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"fs/walk/walk.go","lines":"152-160"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/walk/walk.go","lines":"152-160"},
         {"kind":"run","receipt":"../receipts/smoke/recursive-walk"},
-        {"kind":"run","receipt":"../receipts/smoke/_capability/walk-debug"}
+        {"kind":"run","receipt":"../receipts/smoke/_capability/walk-debug"},
+        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/stderr.walk-debug.txt"}
       ]
     },
     {
@@ -76,10 +79,12 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "This is an ad-hoc side-by-side trace recorded in the recursive-hierarchical receipt's correction block, not a committed --dump headers receipt, so it corroborates rather than independently confirms the runtime shape.",
+      "qualification": "The original is an ad-hoc side-by-side trace recorded in the recursive-hierarchical receipt's correction block on v1.74.4. On 2026-12-16 the same argv plus -vv --dump headers was captured on normals-hourly/ on v1.76.1 and on a v1.74.4 control: three undelimited pages and zero delimiter= requests on both. Those dumps are committed observations, not receipts, so the claim corroborates rather than independently confirms the runtime shape.",
       "legacy_origins": ["ADD-5"],
       "evidence": [
-        {"kind":"observation","artifact":"../receipts/smoke/recursive-hierarchical/receipt.md"}
+        {"kind":"observation","artifact":"../receipts/smoke/recursive-hierarchical/receipt.md"},
+        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/stderr.plain-r-dump.txt"},
+        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/stderr.plain-r-dump.v1.74.4-control.txt"}
       ]
     },
     {
@@ -88,12 +93,13 @@
       "scope": "mechanism",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "Traced on the wire and run as recursive-fastlist and lsf.",
+      "qualification": "Traced on the wire and run as recursive-fastlist and lsf. Receipted on v1.74.4 during groundwork. At v1.76.1 a paired observation, not a receipt, traced three undelimited list-type=2 pages chained by continuation-token on normals-hourly/.",
       "legacy_origins": ["M3", "T2"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"backend/s3/s3.go","lines":"2428-2432"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"backend/s3/s3.go","lines":"2472-2476"},
         {"kind":"run","receipt":"../receipts/smoke/_capability/debug"},
-        {"kind":"run","receipt":"../receipts/smoke/recursive-fastlist"}
+        {"kind":"run","receipt":"../receipts/smoke/recursive-fastlist"},
+        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/stderr.debug.txt"}
       ]
     },
     {
@@ -114,11 +120,11 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "This corrects the inherited 'nothing discarded until the listing finishes' framing at the source level and rebuts the W2 allegation that --fast-list holds the whole listing in RAM; whether memory stays bounded at scale is a separate unsettled question.",
+      "qualification": "This corrects the inherited 'nothing discarded until the listing finishes' framing at the source level and rebuts the W2 allegation that --fast-list holds the whole listing in RAM; whether memory stays bounded at scale is a separate unsettled question. From v1.76.0 listR also drops entries whose name escapes the listing root before the callback; it filters the tranche in place and retains nothing.",
       "legacy_origins": ["M4", "W2"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"backend/s3/s3.go","lines":"2745-2764"},
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"fs/walk/walk.go","lines":"256-346"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"backend/s3/s3.go","lines":"2788-2807"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/walk/walk.go","lines":"256-347"}
       ]
     },
     {
@@ -139,10 +145,10 @@
       "scope": "mechanism",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "Traced: the flat ListR is a single serial chain, and the walk's access/ directory paged serially in 10 continuation-token requests with no intra-directory sharding.",
+      "qualification": "Traced: the flat ListR is a single serial chain, and the walk's access/ directory paged serially in 10 continuation-token requests with no intra-directory sharding. Receipted on v1.74.4 during groundwork.",
       "legacy_origins": ["M5", "W1"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"fs/walk/walk.go","lines":"380,393"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/walk/walk.go","lines":"381,394"},
         {"kind":"run","receipt":"../receipts/smoke/_capability/debug"},
         {"kind":"run","receipt":"../receipts/smoke/_capability/walk-debug"}
       ]
@@ -153,10 +159,10 @@
       "scope": "mechanism",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "Traced on the wire as a chained continuation-token sequence; the page loop stops when IsTruncated is false.",
+      "qualification": "Traced on the wire as a chained continuation-token sequence; the page loop stops when IsTruncated is false. Receipted on v1.74.4 during groundwork. The page loop is unchanged at v1.76.1 apart from one error-type idiom in the XML-error retry (research/v1.76.1/report.md).",
       "legacy_origins": ["M5"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"backend/s3/s3.go","lines":"2472-2593"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"backend/s3/s3.go","lines":"2516-2636"},
         {"kind":"run","receipt":"../receipts/smoke/_capability/debug"}
       ]
     },
@@ -169,7 +175,7 @@
       "qualification": "Source-established; v1 was smoked for completeness but its serial marker chaining was not separately header-traced, so it is source-supported rather than receipt-confirmed.",
       "legacy_origins": ["M5"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"backend/s3/s3.go","lines":"2147-2162"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"backend/s3/s3.go","lines":"2160-2175"}
       ]
     },
     {
@@ -181,7 +187,7 @@
       "qualification": "This corrects the inherited 'AIMD on delay' characterization: the pacer reacts to explicit error signals, not response latency, and it uses the S3 calculator, not the Default calculator's floor-at-minSleep behavior.",
       "legacy_origins": ["M6", "W8"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"lib/pacer/pacers.go","lines":"220,233,270-294"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"lib/pacer/pacers.go","lines":"220,233,270-294"}
       ]
     },
     {
@@ -193,8 +199,8 @@
       "qualification": "This corrects the inherited claim that the pacer is an adaptive concurrency mechanism.",
       "legacy_origins": ["M7"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"lib/pacer/pacers.go","lines":"270-294"},
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"backend/s3/s3.go","lines":"2476"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"lib/pacer/pacers.go","lines":"270-294"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"backend/s3/s3.go","lines":"2520"}
       ]
     },
     {
@@ -203,11 +209,11 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "The walk's per-directory fan-out is run-traced; --checkers is the chan listJob worker-pool width. This corrects the inherited 'shouldn't affect pure listing' claim for --checkers on the walk while leaving it true for the flat path.",
+      "qualification": "The walk's per-directory fan-out is run-traced on v1.74.4; --checkers is the chan listJob worker-pool width, unchanged at v1.76.1 except that each worker now also exits on context cancellation. This corrects the inherited 'shouldn't affect pure listing' claim for --checkers on the walk while leaving it true for the flat path.",
       "legacy_origins": ["T3", "W1"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"fs/walk/walk.go","lines":"380,393"},
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"fs/config.go","lines":"60-61"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/walk/walk.go","lines":"381,394"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/config.go","lines":"76-77"},
         {"kind":"run","receipt":"../receipts/smoke/recursive-walk"},
         {"kind":"run","receipt":"../receipts/smoke/_capability/walk-debug"}
       ]
@@ -233,7 +239,7 @@
       "qualification": "Source-supported; corroborates the inherited expectation for --transfers.",
       "legacy_origins": ["T3"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"fs/config.go","lines":"65-66"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/config.go","lines":"81-82"}
       ]
     },
     {
@@ -242,11 +248,12 @@
       "scope": "mechanism",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "Only the default value was exercised.",
+      "qualification": "Only the default value was exercised. Receipted on v1.74.4 during groundwork. The v1.76.1 observation dumps show max-keys=1000 too.",
       "legacy_origins": ["T4"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"backend/s3/s3.go","lines":"426-434"},
-        {"kind":"run","receipt":"../receipts/smoke/_capability/debug"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"backend/s3/s3.go","lines":"425-433"},
+        {"kind":"run","receipt":"../receipts/smoke/_capability/debug"},
+        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/stderr.debug.txt"}
       ]
     },
     {
@@ -279,7 +286,7 @@
       "scope": "output",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "lsjson (JSON array) and lsf (delimited) were both run and verified.",
+      "qualification": "lsjson (JSON array) and lsf (delimited) were both run and verified. Receipted on v1.74.4 during groundwork.",
       "legacy_origins": ["T6", "STR-3"],
       "evidence": [
         {"kind":"run","receipt":"../receipts/smoke/lsf"},
@@ -316,7 +323,7 @@
       "scope": "performance",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "This is a main-process high-water mark from one smoke run, not a scale curve or benchmark result.",
+      "qualification": "This is a main-process high-water mark from one v1.74.4 smoke run, not a scale curve or benchmark result.",
       "legacy_origins": ["W2"],
       "evidence": [
         {"kind":"run","receipt":"../receipts/smoke/recursive-fastlist","artifact":"../receipts/smoke/recursive-fastlist/run.meta"}
@@ -324,15 +331,16 @@
     },
     {
       "id": "list-cutoff-external-sort",
-      "statement": "v1.74.4 carries the v1.70 --list-cutoff fix: directory listings above the default 1,000,000-entry threshold are sorted on disk (external sort) via github.com/lanrat/extsort rather than in RAM.",
+      "statement": "v1.74.4 and v1.76.1 carry the v1.70 --list-cutoff fix: directory listings above the default 1,000,000-entry threshold are sorted on disk (external sort) via github.com/lanrat/extsort rather than in RAM.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "This distinguishes the pinned version's listing memory behavior from the v1.67-era sync path the OOM reports concern.",
+      "qualification": "This distinguishes both versions' listing memory behavior from the v1.67-era sync path the OOM reports concern. From v1.76.0 an external-sort error that arrives after the output channel closes is returned rather than lost.",
       "legacy_origins": ["W2"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"fs/config.go","lines":"281"},
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"fs/list/sorter.go","lines":"26"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/config.go","lines":"302"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/list/sorter.go","lines":"26"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/list/sorter.go","lines":"308-312"}
       ]
     },
     {
@@ -341,10 +349,10 @@
       "scope": "runtime",
       "status": "unverified",
       "disposition": "corrected",
-      "qualification": "Sourced from two distinct GitHub issue records by the same reporter (#7966 and #7974) alleging exit 0 on the sync path in v1.67-era code, which the pinned v1.74.4 listing path postdates; only the citation provenance was corrected and the behavior is unsettled. The full record is owned by running.md, section The exit-0-on-OOM report and its caveats.",
+      "qualification": "Sourced from two distinct GitHub issue records by the same reporter (#7966 and #7974) alleging exit 0 on the sync path in v1.67-era code, which the v1.74.4 and v1.76.1 listing paths postdate; only the citation provenance was corrected and the behavior is unsettled. The full record is owned by running.md, section The exit-0-on-OOM report and its caveats.",
       "legacy_origins": ["W3"],
       "evidence": [
-        {"kind":"none","reason":"Not reproduced: no OOM was induced under a memory cap this phase and every groundwork run exited 0 normally. Settling it needs a sync-shaped workload on a scaled bucket under a cgroup memory cap with a recorded exit code, and even then it speaks to v1.74.4, not the reporter's v1.67."}
+        {"kind":"none","reason":"Not reproduced: no OOM was induced under a memory cap this phase and every groundwork run exited 0 normally. Settling it needs a sync-shaped workload on a scaled bucket under a cgroup memory cap with a recorded exit code, and even then it speaks to the version run, not the reporter's v1.67."}
       ]
     },
     {
@@ -380,7 +388,7 @@
       "qualification": "This is a source-level observation, not a runtime test.",
       "legacy_origins": ["W6"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"backend/s3/s3.go","lines":"2419-2609"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"backend/s3/s3.go","lines":"2463-2652"}
       ]
     },
     {
@@ -428,7 +436,7 @@
       "qualification": "The mechanism exists and is distinctive; its exact control law is stated in claim s3-pacer-is-error-driven, which corrects the inherited characterization.",
       "legacy_origins": ["STR-4"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"lib/pacer/pacers.go","lines":"220,233"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"lib/pacer/pacers.go","lines":"220,233"}
       ]
     },
     {
@@ -437,7 +445,7 @@
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "The suppressed correct path is receipt-backed; the study never ran rclone the wrong way. The two capability probes carry the flags but are verifier-exempt, so fields=0 is recorded on the seven verified runs only.",
+      "qualification": "The suppressed correct path is receipt-backed on v1.74.4; the study never ran rclone the wrong way, and the adapter still passes both flags at v1.76.1. The two capability probes carry the flags but are verifier-exempt, so fields=0 is recorded on the seven verified runs only.",
       "legacy_origins": ["ADD-1"],
       "evidence": [
         {"kind":"run","receipt":"../receipts/smoke/recursive-fastlist"},
@@ -460,8 +468,8 @@
       "qualification": "The HEAD-storm magnitude is source-established across three functions and inferred; it was never run, so there is no receipt for the wrong way.",
       "legacy_origins": ["ADD-1"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"backend/s3/s3.go"},
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"fs/operations/lsjson.go","lines":"181-185"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"backend/s3/s3.go"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/operations/lsjson.go","lines":"182-186"}
       ]
     },
     {
@@ -470,10 +478,10 @@
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "Anonymity is the absence of credentials; the wrapper empties every AWS_* value and points credential/config files at a nonexistent path. Wire-level confirmation that no request carried an Authorization header is the separate claim anonymous-no-authorization-on-wire, established only by the two header-inspecting probes.",
+      "qualification": "Receipted on v1.74.4 during groundwork. Anonymity is the absence of credentials; the wrapper empties every AWS_* value and points credential/config files at a nonexistent path. Wire-level confirmation that no request carried an Authorization header is the separate claim anonymous-no-authorization-on-wire, established only by the two header-inspecting probes.",
       "legacy_origins": ["ADD-2"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"backend/s3/s3.go","lines":"1508-1511"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"backend/s3/s3.go","lines":"1513-1516"},
         {"kind":"run","receipt":"../receipts/smoke/recursive-fastlist"},
         {"kind":"run","receipt":"../receipts/smoke/recursive-fastlist-monthly1991"},
         {"kind":"run","receipt":"../receipts/smoke/recursive-fastlist-access"},
@@ -492,11 +500,13 @@
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "Only the two --dump headers probes inspect the wire; the ordinary mode receipts record credential starvation but not request headers.",
+      "qualification": "Only the two --dump headers probes inspect the wire; the ordinary mode receipts record credential starvation but not request headers. Receipted on v1.74.4; the v1.76.1 observation dumps also carry no Authorization header.",
       "legacy_origins": ["ADD-2"],
       "evidence": [
         {"kind":"run","receipt":"../receipts/smoke/_capability/debug"},
-        {"kind":"run","receipt":"../receipts/smoke/_capability/walk-debug"}
+        {"kind":"run","receipt":"../receipts/smoke/_capability/walk-debug"},
+        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/stderr.debug.txt"},
+        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/stderr.walk-debug.txt"}
       ]
     },
     {
@@ -505,10 +515,10 @@
       "scope": "output",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "Confirmed on the full-bucket fast-list receipt with fields=0.",
+      "qualification": "Confirmed on the full-bucket fast-list receipt with fields=0. Receipted on v1.74.4 during groundwork.",
       "legacy_origins": ["ADD-3"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"fs/operations/lsjson.go"},
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"fs/operations/lsjson.go"},
         {"kind":"run","receipt":"../receipts/smoke/recursive-fastlist"}
       ]
     },
@@ -518,11 +528,12 @@
       "scope": "mechanism",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "The inherited tool page omitted this API; it is an additive finding.",
+      "qualification": "The inherited tool page omitted this API; it is an additive finding. Receipted on v1.74.4 during groundwork. At v1.76.1 the listv1 adapter mode exited 0 with the same 2,549 keys in a paired observation, not a receipt.",
       "legacy_origins": ["ADD-4"],
       "evidence": [
-        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"5bc93a2a7","path":"backend/s3/s3.go","lines":"2147-2162"},
-        {"kind":"run","receipt":"../receipts/smoke/listv1"}
+        {"kind":"source","subject":"tested-variant","repository":"https://github.com/rclone/rclone","commit":"90b51bb9b","path":"backend/s3/s3.go","lines":"2160-2175"},
+        {"kind":"run","receipt":"../receipts/smoke/listv1"},
+        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/observation.md"}
       ]
     },
     {
@@ -555,7 +566,7 @@
       "scope": "correctness",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "For lsjson modes the verifier checked key, size, mtime, and storage_class (etag exempt by adapter policy); lsf checked key and size only. These are single-run groundwork facts, not benchmark results.",
+      "qualification": "For lsjson modes the verifier checked key, size, mtime, and storage_class (etag exempt by adapter policy); lsf checked key and size only. These are single-run v1.74.4 groundwork facts, not benchmark results. At v1.76.1 no verifier has run; a paired observation without the verifier found every adapter mode's row count and key-set digest equal to v1.74.4's on the 2,549-key normals-hourly/ prefix, which is agreement, not completeness.",
       "legacy_origins": ["PROSE-1"],
       "evidence": [
         {"kind":"run","receipt":"../receipts/smoke/recursive-fastlist"},
@@ -565,7 +576,8 @@
         {"kind":"run","receipt":"../receipts/smoke/recursive-hierarchical"},
         {"kind":"run","receipt":"../receipts/smoke/delimiter-shallow"},
         {"kind":"run","receipt":"../receipts/smoke/listv1"},
-        {"kind":"run","receipt":"../receipts/smoke/lsf"}
+        {"kind":"run","receipt":"../receipts/smoke/lsf"},
+        {"kind":"observation","artifact":"../receipts/observations-v1.76.1/adapter-modes/observation.md"}
       ]
     },
     {

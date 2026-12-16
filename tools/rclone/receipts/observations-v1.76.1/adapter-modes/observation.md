@@ -59,10 +59,11 @@ versions.
 
 Kept here: the v1.76.1 stderr of `debug`, `walk-debug` and `_plain-r-dump`
 ([`stderr.debug.txt`](stderr.debug.txt), [`stderr.walk-debug.txt`](stderr.walk-debug.txt),
-[`stderr.plain-r-dump.txt`](stderr.plain-r-dump.txt)) and the v1.74.4 control's `debug` and
-`walk-debug` stderr ([`stderr.debug.v1.74.4-control.txt`](stderr.debug.v1.74.4-control.txt),
-[`stderr.walk-debug.v1.74.4-control.txt`](stderr.walk-debug.v1.74.4-control.txt)). The runs were
-anonymous, so the dumps carry no credential.
+[`stderr.plain-r-dump.txt`](stderr.plain-r-dump.txt)) and the v1.74.4 control's stderr for the
+same three ([`stderr.debug.v1.74.4-control.txt`](stderr.debug.v1.74.4-control.txt),
+[`stderr.walk-debug.v1.74.4-control.txt`](stderr.walk-debug.v1.74.4-control.txt),
+[`stderr.plain-r-dump.v1.74.4-control.txt`](stderr.plain-r-dump.v1.74.4-control.txt)). The runs
+were anonymous: no dumped request carries an `Authorization` header.
 
 Notes:
 

@@ -91,12 +91,12 @@ from `walk.Walk` with `--fast-list` (sync, check and similar), not from `walk.Li
 reaches the `--disable ListR` modes only, and changes behaviour only when the run is cancelled.
 
 **HTTPS→HTTP redirects are refused** unless `--allow-https-downgrade` is set
-[SRC fs/fshttp/http.go:638 @ 90b51bb9b; fs/config.go:151 @ 90b51bb9b], and the S3 client's
+[SRC fs/fshttp/http.go:638; fs/config.go:151 @ 90b51bb9b], and the S3 client's
 redirect policy now strips a wider set of secret headers on a cross-host hop
 [SRC backend/s3/s3.go:1380 @ 90b51bb9b]. A listing against an `https://` endpoint that answers
 with a plaintext redirect now fails where v1.74.4 followed it. Every request also passes a
 fault-injection hook that is nil unless a test installs it
-[SRC fs/fshttp/fault.go:38 @ 90b51bb9b; fs/fshttp/http.go:731 @ 90b51bb9b].
+[SRC fs/fshttp/fault.go:38; fs/fshttp/http.go:731 @ 90b51bb9b].
 
 **`--s3-versions` listings** now decode URL-encoded keys before merging delete markers and carry
 the storage class [SRC backend/s3/s3.go:2304,2415 @ 90b51bb9b]. No study mode lists versions.
