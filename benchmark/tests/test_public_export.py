@@ -2,20 +2,24 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 import sqlite3
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+import benchmark.contract as contract
 import benchmark.ledger as ledger
 import benchmark.public_export as public_export
 import benchmark.public_render as public_render
 import benchmark.public_reseal as public_reseal
 import benchmark.public_validate as public_validate
 import benchmark.report as report
+import benchmark.verify as verify
 from tests.test_report import (
     adapter_root,
     fixture_ledger,
@@ -373,6 +377,9 @@ def test_spec_disclosures_reach_the_manifest(tmp_path: Path) -> None:
 # ── guards against publishing a row under the wrong subject ──────────────────
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+FROZEN = "2026-09-scale-diagnostics"
+FROZEN_TAG = "release/2026-09-scale-diagnostics"
+JAVA_SLICE = "07cef940d84c4fafaf57b5e4997970f41005bdc88e903e157fe867ecac14ab03"
 
 
 def build(con: sqlite3.Connection, root: str, body: str = SPEC) -> public_export.Release:
@@ -385,20 +392,39 @@ def build(con: sqlite3.Connection, root: str, body: str = SPEC) -> public_export
     )
 
 
-def test_a_frozen_release_is_not_exported_or_resealed_here(tmp_path: Path) -> None:
+def reuse(
+    monkeypatch: pytest.MonkeyPatch, *, retired: set[str], successor: Iterable[str] = ()
+) -> None:
+    """Make `alpha` a reused id: a retired `alpha-old` capsule with these slices."""
+    record_ = contract.RetiredCapsule(
+        tool="alpha",
+        release=FROZEN,
+        tool_slices=frozenset(retired),
+        successor_slices=frozenset(successor),
+    )
+    monkeypatch.setattr(contract, "RETIRED_CAPSULES", {"alpha-old": record_})
+
+
+def test_a_frozen_release_is_not_exported_resealed_or_redrawn_here(tmp_path: Path) -> None:
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
     with pytest.raises(public_export.ExportError, match="frozen at tag release/x"):
-        export(tmp_path, tmp_path / "out", body=SPEC + "frozen_at_tag: release/x\n")
-    # The committed release itself: its spec names the tag, so a reseal at this
-    # commit is refused before it writes anything.
-    release = REPO_ROOT / "results" / "2026-09-scale-diagnostics"
-    before = {path.name: path.read_bytes() for path in release.iterdir() if path.is_file()}
-    with pytest.raises(public_export.ExportError, match="release/2026-09-scale-diagnostics"):
+        export(tmp_path / "a", tmp_path / "a" / "out", body=SPEC + "frozen_at_tag: release/x\n")
+    # An older copy of the spec without frozen_at_tag cannot reopen the release:
+    # the repository's frozen specs are consulted by release id.
+    stale = SPEC.replace("release_id: test-release", f"release_id: {FROZEN}")
+    with pytest.raises(public_export.ExportError, match=FROZEN_TAG):
+        export(tmp_path / "b", tmp_path / "b" / "out", body=stale)
+    release = REPO_ROOT / "results" / FROZEN
+    before = {path: path.read_bytes() for path in release.rglob("*") if path.is_file()}
+    with pytest.raises(public_export.ExportError, match=FROZEN_TAG):
         public_reseal.reseal(
             release,
-            spec_path=REPO_ROOT / "benchmark/publication/2026-09-scale-diagnostics.yaml",
+            spec_path=spec_at(tmp_path, stale),
             charts_path=REPO_ROOT / "benchmark/publication/charts.yaml",
         )
-    assert before == {path.name: path.read_bytes() for path in release.iterdir() if path.is_file()}
+    assert public_render.main(["--release-dir", str(release)]) == 1
+    assert before == {path: path.read_bytes() for path in release.rglob("*") if path.is_file()}
 
 
 def test_a_mode_the_current_capsule_does_not_declare_is_refused_not_nulled(
@@ -414,54 +440,118 @@ def test_a_mode_the_current_capsule_does_not_declare_is_refused_not_nulled(
         build(con, root)
 
 
-def _swath_row(con: sqlite3.Connection, tmp_path: Path, digest: str, recorded_at: str) -> None:
-    attempt = record(con, tmp_path, tool="swath", digest=digest, purpose="diagnostic")
-    write_evidence(attempt)
-    con.execute(
-        "UPDATE attempts SET recorded_at = ? WHERE case_id = ?", (recorded_at, attempt.case_id)
-    )
-    con.commit()
-
-
-def test_a_row_of_a_retired_implementation_is_refused_whatever_its_version(
-    tmp_path: Path,
+def test_a_reused_tool_id_is_routed_by_tool_slice_and_unknown_slices_fail_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Java and Go Swath share the id; nothing on a pre-cutover row separates them.
-
-    Seven of the 2026-09 Swath rows carry no reported version, so the rule is
-    the cutover instant, not the version.
-    """
+    """Java and Go Swath share the id; the slice every row carries tells them apart."""
     con = fixture_ledger(tmp_path)
-    root = adapter_root(tmp_path, "swath")
-    _swath_row(con, tmp_path, "after", "2027-01-05T10:00:00+00:00")
-    release = build(con, root)
-    assert [row["tool"]["name"] for row in release.rows] == ["swath"]
-    assert release.subjects["swath"]["capsule_path"] == "tools/swath/"
+    write_evidence(record(con, tmp_path, tool="alpha", digest="aaaa", purpose="diagnostic"))
+    root = adapter_root(tmp_path, "alpha")
 
-    _swath_row(con, tmp_path, "before", "2026-09-03T09:57:28.929852+00:00")
+    reuse(monkeypatch, retired={"a" * 64})
     with pytest.raises(public_export.ExportError) as refused:
         build(con, root)
-    message = str(refused.value)
-    assert "swath.before.s1" in message
-    assert "tools/swath-java/" in message
-    assert "at tag release/2026-09-scale-diagnostics" in message
+    assert "alpha.aaaa.s1" in str(refused.value)
+    assert "tools/alpha-old/" in str(refused.value)
+    assert f"at tag {FROZEN_TAG}" in str(refused.value)
+    # The current capsule is never consulted for it.
+    assert report.stratum_for(ledger.attempt_rows(con)[0], root) == ("-", "-")
+
+    reuse(monkeypatch, retired={"f" * 64})
+    with pytest.raises(public_export.ExportError, match="on no record"):
+        build(con, root)
+
+    reuse(monkeypatch, retired={"f" * 64}, successor={"a" * 64})
+    release = build(con, root)
+    assert release.subjects["alpha"]["capsule_path"] == "tools/alpha/"
 
 
-def test_chart_selection_does_not_cross_a_retired_implementation() -> None:
-    def row(attempt: str, recorded_at: str, wall: float) -> dict[str, Any]:
+def test_the_published_swath_rows_resolve_to_the_retired_capsule_by_slice() -> None:
+    rows = [
+        json.loads(line)
+        for line in (REPO_ROOT / "results" / FROZEN / "attempts.jsonl").read_text().splitlines()
+    ]
+    swath = [row for row in rows if row["tool"]["name"] == "swath"]
+    assert len(swath) == 163
+    assert sum(row["tool"]["version"] is None for row in swath) == 7
+    assert {
+        contract.implementation("swath", row["tool"]["tool_slice_sha256"]) for row in swath
+    } == {"tools/swath-java/"}
+    subjects = json.loads((REPO_ROOT / "results" / FROZEN / "subjects.json").read_text())
+    assert (
+        set(subjects["swath"]["tool_slice_sha256"])
+        == contract.RETIRED_CAPSULES["swath-java"].tool_slices
+    )
+
+
+def test_chart_selection_does_not_cross_implementations(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def row(attempt: str, tool_slice: str, wall: float) -> dict[str, Any]:
         return {
             "attempt_id": attempt,
-            "tool": {"name": "swath"},
-            "state": {"provider": "SUCCEEDED", "recorded_at": recorded_at},
+            "tool": {"name": "swath", "tool_slice_sha256": tool_slice},
+            "state": {"provider": "SUCCEEDED"},
             "outcome": {"wall_seconds": wall},
         }
 
-    java = row("swath.java.s1", "2026-09-03T09:57:28+00:00", 10.0)
-    current = row("swath.go.s1", "2027-01-05T10:00:00+00:00", 20.0)
+    java = row("swath.java.s1", JAVA_SLICE, 10.0)
+    go = row("swath.go.s1", "e" * 64, 20.0)
     chart = {"id": "c", "select": {"pick": "best-successful-wall-per-tool"}}
-    with pytest.raises(public_render.RenderError, match="both sides"):
-        public_render.select(chart, [java, current], {})
-    assert public_render.select(chart, [current], {}) == [current]
+    with pytest.raises(public_render.RenderError, match="neither a recorded slice"):
+        public_render.select(chart, [go], {})
+    record_ = contract.RETIRED_CAPSULES["swath-java"]
+    monkeypatch.setattr(
+        contract,
+        "RETIRED_CAPSULES",
+        {"swath-java": dataclasses.replace(record_, successor_slices=frozenset({"e" * 64}))},
+    )
+    assert public_render.select(chart, [go], {}) == [go]
+    with pytest.raises(public_render.RenderError, match="more than one implementation"):
+        public_render.select(chart, [java, go], {})
     explicit = {"id": "c", "select": {"attempt_ids": ["swath.java.s1", "swath.go.s1"]}}
-    with pytest.raises(public_render.RenderError, match="both sides"):
-        public_render.select(explicit, [java, current], {})
+    with pytest.raises(public_render.RenderError, match="more than one implementation"):
+        public_render.select(explicit, [java, go], {})
+
+
+def test_no_attempt_of_a_retired_or_unknown_implementation_is_journaled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Submit, retry, a resolved slot and the Docker session all journal through here."""
+    con = fixture_ledger(tmp_path)
+    reuse(monkeypatch, retired={"a" * 64})
+    with pytest.raises(
+        ledger.CampaignError, match="retired implementation kept at tools/alpha-old/"
+    ):
+        record(con, tmp_path, tool="alpha", digest="aaaa")
+    reuse(monkeypatch, retired={"f" * 64})
+    with pytest.raises(ledger.CampaignError, match="neither a recorded slice"):
+        record(con, tmp_path, tool="alpha", digest="bbbb")
+    assert ledger.attempt_rows(con) == []
+    # Swath itself, between implementations: no slice is current.
+    monkeypatch.undo()
+    with pytest.raises(ledger.CampaignError, match="swath"):
+        record(con, tmp_path, tool="swath", digest="cccc")
+
+
+def test_verify_does_not_normalize_another_implementations_row(tmp_path: Path) -> None:
+    subject = verify.Subject(
+        attempt_id="swath.java.s1",
+        case_id="swath.java",
+        tool="swath",
+        mode="recursive-tsv",
+        purpose="measurement",
+        statistic="timing",
+        state="SUCCEEDED",
+        target_bucket="b",
+        target_prefix="",
+        result_prefix=str(tmp_path / "nowhere"),
+        config={},
+        replay=None,
+        result_binding={},
+        tool_slice_sha256=JAVA_SLICE,
+    )
+    prepared, gap = verify.prepare_subject(subject, adapter_root="/nonexistent", work_dir=tmp_path)
+    assert prepared is None
+    assert gap is not None and gap["reason"] == "identity"
+    assert "tools/swath-java/" in str(gap["detail"])

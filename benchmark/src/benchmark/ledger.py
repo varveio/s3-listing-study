@@ -20,7 +20,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from benchmark import identity
+from benchmark import contract, identity
 
 STATE_FILENAME = "campaign.db"
 
@@ -517,6 +517,19 @@ def journal_intent(
             )
         ordinal = max((int(row["attempt"]) for row in rows), default=0) + 1
         attempt, request = build(ordinal)
+        # Every new attempt passes here: submit, retry, a resolved slot, the
+        # Docker session. A reused tool id runs only its current implementation,
+        # which a frozen request or an older image set would otherwise bypass.
+        try:
+            capsule = contract.implementation(attempt.tool, attempt.tool_slice_sha256)
+        except contract.LineageError as exc:
+            raise CampaignError(f"{attempt.attempt_id}: {exc}") from None
+        if capsule != f"tools/{attempt.tool}/":
+            raise CampaignError(
+                f"{attempt.attempt_id}: its image runs the retired implementation kept at "
+                f"{capsule}; {attempt.tool} runs only the build registered at "
+                f"tools/{attempt.tool}/"
+            )
         now = _now()
         con.execute(
             f"""

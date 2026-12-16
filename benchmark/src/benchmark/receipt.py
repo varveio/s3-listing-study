@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from benchmark import contract
 from benchmark import replay as replay_contract
 from benchmark.ledger import (
     STATE_FILENAME,
@@ -164,6 +165,7 @@ def build_receipt(con: sqlite3.Connection, group_id: str) -> dict[str, object]:
                 "case_id": case_id,
                 "group_id": row["group_id"],
                 "tool": row["tool"],
+                "implementation": _implementation(row),
                 "mode": row["mode"],
                 "purpose": row["purpose"],
                 "statistic": row["statistic"],
@@ -192,6 +194,18 @@ def build_receipt(con: sqlite3.Connection, group_id: str) -> dict[str, object]:
     }
 
 
+def _implementation(row: sqlite3.Row) -> str:
+    """The capsule whose implementation ran the attempt, by its tool slice.
+
+    A reused tool id (``RETIRED_CAPSULES``) would otherwise print bare, and a
+    receipt for a retired implementation's attempt would read as the current one.
+    """
+    try:
+        return contract.implementation(str(row["tool"]), row["tool_slice_sha256"])
+    except contract.LineageError:
+        return "unknown (tool slice on no record)"
+
+
 def render_markdown(document: Mapping[str, Any]) -> str:
     lines = [
         f"# Campaign receipt draft: {document['group_id']}",
@@ -201,16 +215,16 @@ def render_markdown(document: Mapping[str, Any]) -> str:
         f"- Resolved cases: {len(document['resolved_cases'])}",
         f"- Attempts: {len(document['attempts'])}",
         "",
-        "| attempt | tool | mode | purpose | provider | evidence | subject exit | "
-        "worker exit | rows | wall s |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| attempt | tool | implementation | mode | purpose | provider | evidence | "
+        "subject exit | worker exit | rows | wall s |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for attempt in document["attempts"]:
         evidence = attempt["evidence"]
         result = evidence.get("result", {})
         lines.append(
-            "| {attempt_id} | {tool} | {mode} | {purpose} | {state} | {evidence_state} | "
-            "{subject} | {worker} | {rows} | {wall} |".format(
+            "| {attempt_id} | {tool} | {implementation} | {mode} | {purpose} | {state} | "
+            "{evidence_state} | {subject} | {worker} | {rows} | {wall} |".format(
                 **attempt,
                 evidence_state=evidence["state"],
                 subject=result.get("exit_code", "-"),

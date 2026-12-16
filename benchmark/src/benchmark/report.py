@@ -40,7 +40,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from benchmark import adapters
+from benchmark import adapters, contract
 from benchmark import replay as replay_contract
 from benchmark.ledger import (
     STATE_FILENAME,
@@ -113,8 +113,17 @@ def stratum_for(row: sqlite3.Row, adapter_root: str) -> tuple[str, str]:
 
     Unresolvable -- a capsule that no longer declares the mode -- renders as "-"
     and drops the attempt out of every stratum: what cannot be classified must
-    not be ranked.
+    not be ranked. A row the capsule at ``tools/<tool>/`` did not produce (its
+    tool slice names a retired implementation, or none on record) is
+    unresolvable before any adapter is consulted, under any adapter root.
     """
+    try:
+        if contract.implementation(row["tool"], row["tool_slice_sha256"]) != (
+            f"tools/{row['tool']}/"
+        ):
+            return "-", "-"
+    except contract.LineageError:
+        return "-", "-"
     try:
         manifest = adapters.mode_manifest(
             adapters.adapter_dir_for(row["tool"], adapter_root), row["tool"], row["mode"]

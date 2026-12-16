@@ -25,7 +25,11 @@ except ImportError:
 
 
 from benchmark.contract import RETIRED_CAPSULES
-from benchmark.runtime.build_selection import BuildSelectionError, load_registered_selection
+from benchmark.runtime.build_selection import (
+    BuildSelectionError,
+    load_registered_selection,
+    load_staged_selection,
+)
 
 REQUIRED_DIRS = {"data", "docs", "adapter", "research", "receipts"}
 ALLOWED_ROOT = REQUIRED_DIRS | {"README.md", "build"}
@@ -616,13 +620,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     if build_exists and not any((capsule / "build" / name).is_file() for name in build_files):
         errors.append("build/ exists without Dockerfile or image.json")
     image_metadata = capsule / "build" / "image.json"
-    if image_metadata.is_file() and retired is not None:
-        # Not re-derived: tool_build_sha256 hashes repo-relative input paths, so
-        # the record of what the release rows ran cannot match a moved
-        # directory, and rewriting it would turn the record into a new claim.
-        recorded = load_json(image_metadata, errors)
-        if isinstance(recorded, dict) and recorded.get("tool") != tool_id:
-            errors.append(f"build/image.json tool is not the retired id {tool_id!r}")
+    if retired is not None:
+        # The full structural contract -- exact field set, the retired id, the
+        # adapter bundle digest over the preserved adapter, the adapter loading
+        # and its executable prefix -- but not tool_build_sha256, which hashes
+        # the repo-relative paths the capsule had when registered and so cannot
+        # match a moved directory; rewriting it would turn the record into a
+        # new claim. Missing metadata is an error, not a skip.
+        try:
+            load_staged_selection(image_metadata, capsule / "adapter", expected_tool=tool_id)
+        except BuildSelectionError as exc:
+            errors.append(f"build/image.json (retired record): {exc}")
     elif image_metadata.is_file():
         try:
             load_registered_selection(repo, args.tool)

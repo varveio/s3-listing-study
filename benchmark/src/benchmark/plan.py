@@ -65,7 +65,9 @@ import itertools
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import cache
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 import yaml
@@ -413,6 +415,42 @@ def publication_dir() -> Path:
 
 
 @dataclass(frozen=True)
+class FrozenRelease:
+    """A release reproduced only at its tag, and the plans it binds."""
+
+    release: str
+    tag: str
+    plans: Mapping[str, str]
+    """Repo-relative plan path -> sha256 of its bytes, which its rows cite."""
+
+
+@cache
+def frozen_releases() -> Mapping[str, FrozenRelease]:
+    """Every release spec under ``benchmark/publication`` that declares ``frozen_at_tag``.
+
+    Read once per process: the specs and the bound plans are committed files a
+    run does not change, and a plan load should not re-parse them.
+    """
+    repo = bench_dir().parents[1]
+    frozen: dict[str, FrozenRelease] = {}
+    for spec_path in sorted(publication_dir().glob("*.yaml")):
+        try:
+            spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
+            raise PlanError(f"release spec {spec_path} is not readable YAML: {exc}") from None
+        if not isinstance(spec, dict) or not spec.get("frozen_at_tag"):
+            continue
+        plans = {
+            plan_path: hashlib.sha256((repo / plan_path).read_bytes()).hexdigest()
+            for plan_path in sorted({str(value) for value in (spec.get("plans") or {}).values()})
+            if (repo / plan_path).is_file()
+        }
+        release = str(spec.get("release_id"))
+        frozen[release] = FrozenRelease(release, str(spec["frozen_at_tag"]), plans)
+    return MappingProxyType(frozen)
+
+
+@dataclass(frozen=True)
 class FrozenBinding:
     """A plan a frozen release is bound to, and where that release is reproduced."""
 
@@ -433,24 +471,10 @@ def frozen_binding(path: Path, raw: bytes | None = None) -> FrozenBinding | None
     repo = bench_dir().parents[1]
     digest = hashlib.sha256(path.read_bytes() if raw is None else raw).hexdigest()
     resolved = path.resolve()
-    for spec_path in sorted(publication_dir().glob("*.yaml")):
-        try:
-            spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
-            raise PlanError(f"release spec {spec_path} is not readable YAML: {exc}") from None
-        if not isinstance(spec, dict) or not spec.get("frozen_at_tag"):
-            continue
-        plans = spec.get("plans") or {}
-        for plan_path in sorted({str(value) for value in plans.values()}):
-            candidate = repo / plan_path
-            if candidate.resolve() == resolved or (
-                candidate.is_file() and hashlib.sha256(candidate.read_bytes()).hexdigest() == digest
-            ):
-                return FrozenBinding(
-                    release=str(spec.get("release_id")),
-                    tag=str(spec["frozen_at_tag"]),
-                    plan_path=plan_path,
-                )
+    for frozen in frozen_releases().values():
+        for plan_path, plan_digest in frozen.plans.items():
+            if plan_digest == digest or (repo / plan_path).resolve() == resolved:
+                return FrozenBinding(frozen.release, frozen.tag, plan_path)
     return None
 
 

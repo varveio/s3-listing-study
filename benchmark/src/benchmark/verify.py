@@ -70,7 +70,7 @@ from typing import Any
 
 import duckdb
 
-from benchmark import adapters, gcs
+from benchmark import adapters, contract, gcs
 from benchmark import replay as replay_contract
 from benchmark.contract import (
     EXIT_BINDING_MISMATCH,
@@ -375,6 +375,9 @@ class Subject:
     config: dict[str, object]
     replay: replay_contract.ReplayConfig | None
     result_binding: dict[str, object]
+    tool_slice_sha256: str | None = None
+    """Which build ran it: the one thing on a row that tells two implementations
+    of one tool id apart (``benchmark.contract.implementation``)."""
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Subject:
@@ -400,6 +403,7 @@ class Subject:
             config=json.loads(row["config"]),
             replay=replay,
             result_binding=expected_result_binding(row),
+            tool_slice_sha256=row["tool_slice_sha256"],
         )
 
 
@@ -801,6 +805,15 @@ def prepare_subject(
     subject: Subject, *, adapter_root: str, work_dir: Path
 ) -> tuple[Prepared | None, dict[str, object] | None]:
     """Bind one subject's evidence and normalize it, or report why it cannot be."""
+    # Before any adapter: a row the capsule at tools/<tool>/ did not produce is
+    # never normalized by it, so it can reach no verdict and no verify.json.
+    try:
+        capsule = contract.implementation(subject.tool, subject.tool_slice_sha256)
+    except contract.LineageError as exc:
+        return None, _gap(subject, "identity", str(exc))
+    if capsule != f"tools/{subject.tool}/":
+        detail = f"ran the retired implementation kept at {capsule}; not normalized here"
+        return None, _gap(subject, "identity", detail)
     if not has_result_marker(subject.result_prefix):
         detail = f"no result.json under {subject.result_prefix}"
         return None, _gap(subject, "missing-evidence", detail)

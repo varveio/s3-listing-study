@@ -28,7 +28,8 @@ from xml.sax.saxutils import escape
 
 import yaml
 
-from benchmark.contract import retired_lineage
+from benchmark import plan as bench
+from benchmark.contract import LineageError, implementation
 
 SPEC_VERSION = 1
 
@@ -75,24 +76,26 @@ def matches(row: Mapping[str, Any], where: Mapping[str, Any], fixtures: Mapping[
 
 
 def refuse_lineage_mix(chart: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> None:
-    """One tool name, one implementation per figure.
+    """One tool name, one implementation per figure, decided by each row's tool slice.
 
-    A tool id can outlive an implementation (:data:`RETIRED_CAPSULES`), and a
-    figure that drew or picked across that boundary would set two different
-    programs side by side under one label. The export refuses such rows
-    already; this holds for any committed release the renderer is pointed at.
+    A tool id can outlive an implementation (``RETIRED_CAPSULES``), and a figure
+    that drew or picked across that boundary would set two different programs
+    side by side under one label. Checked before any pick, for every selection
+    rule, on whatever committed release the renderer is pointed at.
     """
-    lineages: dict[str, set[bool]] = {}
+    lineages: dict[str, set[str]] = {}
     for row in rows:
         name = str(row["tool"]["name"])
-        recorded_at = (row.get("state") or {}).get("recorded_at")
-        retired = retired_lineage(name, recorded_at) is not None
-        lineages.setdefault(name, set()).add(retired)
+        try:
+            capsule = implementation(name, row["tool"].get("tool_slice_sha256"))
+        except LineageError as exc:
+            raise RenderError(f"chart {chart['id']}: {row['attempt_id']}: {exc}") from None
+        lineages.setdefault(name, set()).add(capsule)
     mixed = sorted(name for name, seen in lineages.items() if len(seen) > 1)
     if mixed:
         raise RenderError(
-            f"chart {chart['id']}: selects {', '.join(mixed)} rows from both sides of a "
-            "retired implementation's cutover; split the figure or narrow its selection"
+            f"chart {chart['id']}: selects {', '.join(mixed)} rows from more than one "
+            "implementation (by tool slice); split the figure or narrow its selection"
         )
 
 
@@ -415,6 +418,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
+        release_id = json.loads((args.release_dir / "manifest.json").read_text())["release_id"]
+        frozen = bench.frozen_releases().get(str(release_id))
+        if frozen is not None:
+            raise RenderError(
+                f"release {release_id} is frozen at tag {frozen.tag}; redraw it from a "
+                "checkout of that tag"
+            )
         rows = [
             json.loads(line)
             for line in (args.release_dir / "attempts.jsonl").read_text().splitlines()
@@ -424,7 +434,7 @@ def main(argv: list[str] | None = None) -> int:
         written = render_charts(
             args.charts, rows=rows, output_dir=args.release_dir / "charts", fixtures=fixtures
         )
-    except (OSError, RenderError, ValueError, yaml.YAMLError) as exc:
+    except (OSError, RenderError, ValueError, KeyError, yaml.YAMLError) as exc:
         print(f"public-render: {exc}", file=sys.stderr)
         return 1
     print(f"public-render: wrote {len(written)} file(s)")

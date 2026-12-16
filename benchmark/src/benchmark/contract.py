@@ -11,7 +11,7 @@ import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from functools import cache
 from pathlib import Path
 from types import MappingProxyType
 
@@ -81,11 +81,14 @@ class RetiredCapsule:
     """The tool id its data files and its published rows carry."""
     release: str
     """The release whose rows this capsule is the record behind."""
-    retired_at: str
-    """ISO-8601 instant the implementation left the roster. A ledger row of
-    ``tool`` recorded before it is this lineage or cannot be told apart from it:
-    seven of the release's rows carry no reported version, so neither version
-    nor anything else on the row separates the two implementations."""
+    tool_slices: frozenset[str]
+    """Every ``tool_slice_sha256`` a row of this implementation carries. The
+    slice is on every ledger row and every published row, including rows that
+    report no version, and it changes with any change to what ran."""
+    successor_slices: frozenset[str] = frozenset()
+    """Verified slices of the implementation now at ``tools/<tool>/`` beyond the
+    one its registered build computes: earlier builds of the current
+    implementation whose rows a release may still carry."""
 
 
 RETIRED_CAPSULES: Mapping[str, RetiredCapsule] = MappingProxyType(
@@ -93,29 +96,80 @@ RETIRED_CAPSULES: Mapping[str, RetiredCapsule] = MappingProxyType(
         "swath-java": RetiredCapsule(
             tool="swath",
             release="2026-09-scale-diagnostics",
-            retired_at="2026-12-16T00:00:00+00:00",
+            # The eleven slices results/2026-09-scale-diagnostics/subjects.json
+            # lists for swath; all 163 of its swath rows carry one of them.
+            tool_slices=frozenset(
+                {
+                    "07cef940d84c4fafaf57b5e4997970f41005bdc88e903e157fe867ecac14ab03",
+                    "0b7c91c88bff32fb90fe34dc0f4c4985605a85306ff4baee3071bb9dc72df871",
+                    "2aede465b57b2e6144fb24ad434d43026f6d91cdd4552e764a05049b5612c966",
+                    "52ed7d8880d61d8772b13b8850a61877487fadceb54dc6de0307d0313be0b93e",
+                    "602c1037dc1f21e3f3140b73d9e1733b2bf0df3f4b127206bd1258199b8c0af3",
+                    "8842dab3c9c8a949325fe903cd8ac7dfb4e3d4442fa2e94d39551e5fc3ff3bc8",
+                    "8cebd8bd016e801ccc512c21768eb9f61f3313e67c04f209f82d45da8ee44556",
+                    "9c30ed00b33bdaf7c934f5c933b91dfaee414118f9c91d47ff7e0d0aba7a98db",
+                    "a2afdc9fc37d85e139d487a31f5f2a3869454e107c8ec354dec8bcdeec0f5a14",
+                    "def380d6d128fbca857fea9d8821e1d3b06e1bcbe2802f4612c9b6c0be67618b",
+                    "ed124931dedb697b4a88fa85873274c2bc9bedfb46e8d1471fb37a8e894b04b3",
+                }
+            ),
         ),
     }
 )
 
 
-def retired_lineage(tool: str, recorded_at: str | None) -> tuple[str, RetiredCapsule] | None:
-    """The retired capsule a row of ``tool`` recorded at ``recorded_at`` may belong to.
+class LineageError(ValueError):
+    """A row of a reused tool id whose tool slice belongs to no known implementation."""
 
-    ``None`` means the row is the current lineage's. A row with no readable,
-    zone-qualified timestamp is treated as retired, since nothing then places it
-    after the cutover.
+
+@cache
+def registered_tool_slice(tool: str) -> str | None:
+    """The tool slice the registered build of ``tool`` computes now, or ``None``.
+
+    Offline and revision-independent: a tool slice covers the capsule's build
+    facts and its lines of the toolbox recipe, not the harness revision.
     """
-    for directory, retired in RETIRED_CAPSULES.items():
-        if retired.tool != tool:
-            continue
-        try:
-            when = datetime.fromisoformat(recorded_at) if recorded_at else None
-        except ValueError:
-            when = None
-        if when is None or when.tzinfo is None or when < datetime.fromisoformat(retired.retired_at):
-            return directory, retired
-    return None
+    if tool not in TOOLBOX_TOOLS:
+        return None
+    from benchmark import build_image  # build_image imports this module
+
+    root = Path(__file__).resolve().parents[3]
+    try:
+        manifest, _ = build_image.toolbox_manifest(
+            build_image.registered_selections(root), root, "0" * 40
+        )
+    except Exception:  # a tree that cannot compute it vouches for nothing
+        return None
+    tools = manifest["tools"]
+    entry = tools.get(tool) if isinstance(tools, dict) else None
+    return str(entry["tool_slice_sha256"]) if isinstance(entry, dict) else None
+
+
+def implementation(tool: str, tool_slice: str | None) -> str:
+    """The capsule directory, ``tools/<dir>/``, whose implementation ran a row.
+
+    A tool id no retired capsule reuses is its own directory. For a reused id
+    the row's tool slice decides, positively: a retired capsule's recorded
+    slice, or the current implementation's (its registered build's, or one in
+    ``successor_slices``). Any other slice is refused rather than guessed, so a
+    build nobody recorded, of either implementation, cannot pass as current.
+    """
+    reusing = [(name, record) for name, record in RETIRED_CAPSULES.items() if record.tool == tool]
+    if not reusing:
+        return f"tools/{tool}/"
+    for name, record in reusing:
+        if tool_slice in record.tool_slices:
+            return f"tools/{name}/"
+    if tool_slice is not None and (
+        tool_slice == registered_tool_slice(tool)
+        or any(tool_slice in record.successor_slices for _, record in reusing)
+    ):
+        return f"tools/{tool}/"
+    raise LineageError(
+        f"{tool} tool slice {str(tool_slice)[:12]} is neither a recorded slice of the retired "
+        f"implementation at tools/{reusing[0][0]}/ nor the current one's (the registered "
+        "build's, or benchmark.contract.RETIRED_CAPSULES successor_slices)"
+    )
 
 
 # The authenticated stratum's credential travels as ONE Batch secretVariable

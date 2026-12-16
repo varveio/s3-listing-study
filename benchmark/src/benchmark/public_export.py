@@ -45,6 +45,7 @@ from typing import Any
 import yaml
 
 from benchmark import contract, gcs, public_render, report
+from benchmark import plan as bench
 from benchmark import replay as replay_contract
 from benchmark.ledger import SCHEMA_VERSION as LEDGER_SCHEMA_VERSION
 from benchmark.ledger import STATE_FILENAME, TERMINAL_STATES, attempt_rows, ledger
@@ -440,56 +441,72 @@ def load_release_spec(path: Path) -> ReleaseSpec:
     )
 
 
-def refuse_frozen(spec: ReleaseSpec, action: str) -> None:
-    """A frozen release is exported and resealed only at its tag."""
-    if spec.frozen_at_tag:
+def refuse_frozen(release_id: str, spec: ReleaseSpec | None, action: str) -> None:
+    """A frozen release is exported, resealed and redrawn only at its tag.
+
+    The repository's own frozen specs are consulted by release id as well as
+    the spec in hand, so an older or edited copy of a spec that lacks
+    ``frozen_at_tag`` cannot reopen a frozen release.
+    """
+    frozen = bench.frozen_releases().get(release_id)
+    tag = (spec.frozen_at_tag if spec is not None else None) or (frozen.tag if frozen else None)
+    if tag:
         raise ExportError(
-            f"release {spec.release_id} is frozen at tag {spec.frozen_at_tag} "
-            f"({spec.path} frozen_at_tag); {action} it from a checkout of that tag, or "
-            "publish a new release that names what it supersedes"
+            f"release {release_id} is frozen at tag {tag}; {action} it from a checkout of "
+            "that tag, or publish a new release that names what it supersedes"
         )
 
 
-def refuse_misattribution(
-    bound_rows: Sequence[Mapping[str, Any]],
-    db_rows: Sequence[sqlite3.Row],
-    *,
-    repo_root: Path,
-) -> None:
-    """Refuse rows the current tree would publish under the wrong subject.
+def refuse_other_implementations(db_rows: Sequence[sqlite3.Row]) -> None:
+    """Refuse rows the current capsule at ``tools/<tool>/`` did not produce.
 
-    Two ways a row can be: its (tool, mode) no longer resolves against the
-    capsule at ``tools/<tool>/``, so its product and fields would export as
-    null; or its tool id now names a different implementation than the one
-    that ran it (:data:`benchmark.contract.RETIRED_CAPSULES`), so the current
-    capsule would classify it and ``subjects.json`` would file it under the
-    current capsule path. Both are refused rather than filled.
+    A tool id can outlive an implementation (``RETIRED_CAPSULES``); the row's
+    tool slice says which one ran it. Checked before anything consults an
+    adapter, so a retired implementation's row is never classified by the
+    current capsule, and a slice on no record is refused rather than guessed.
     """
+    historical: dict[str, list[str]] = {}
+    unknown: list[str] = []
+    for row in db_rows:
+        tool = str(row["tool"])
+        try:
+            capsule = contract.implementation(tool, row["tool_slice_sha256"])
+        except contract.LineageError:
+            unknown.append(str(row["attempt_id"]))
+            continue
+        if capsule != f"tools/{tool}/":
+            historical.setdefault(capsule, []).append(str(row["attempt_id"]))
+    if unknown:
+        raise ExportError(
+            f"{len(unknown)} row(s) of a reused tool id carry a tool slice on no record, so "
+            f"which implementation ran them is unknown: {_first(unknown)}"
+        )
+    for capsule, attempts in sorted(historical.items()):
+        record = contract.RETIRED_CAPSULES[capsule.split("/")[1]]
+        frozen = bench.frozen_releases().get(record.release)
+        where = f"at tag {frozen.tag}" if frozen else "at the commit that published it"
+        raise ExportError(
+            f"{len(attempts)} {record.tool} row(s) ran the retired implementation kept at "
+            f"{capsule} (by tool slice): {_first(attempts)}. They are published by release "
+            f"{record.release}, reproduced {where}; a release exported here carries only "
+            f"the implementation at tools/{record.tool}/"
+        )
+
+
+def refuse_unclassified(bound_rows: Sequence[Mapping[str, Any]]) -> None:
+    """A (tool, mode) the current capsule does not declare is refused, not nulled."""
     unresolved = sorted(str(row["attempt_id"]) for row in bound_rows if row["product"] == "-")
     if unresolved:
         raise ExportError(
             f"{len(unresolved)} row(s) name a (tool, mode) the capsule at tools/<tool>/ "
             f"does not declare, so their product and fields cannot be classified: "
-            f"{', '.join(unresolved[:10])}{' …' if len(unresolved) > 10 else ''}"
+            f"{_first(unresolved)}"
         )
-    retired: dict[str, list[str]] = {}
-    for row in db_rows:
-        found = contract.retired_lineage(str(row["tool"]), row["recorded_at"])
-        if found is not None:
-            retired.setdefault(found[0], []).append(str(row["attempt_id"]))
-    for directory, attempts in sorted(retired.items()):
-        record = contract.RETIRED_CAPSULES[directory]
-        spec_path = repo_root / "benchmark" / "publication" / f"{record.release}.yaml"
-        tag = load_release_spec(spec_path).frozen_at_tag if spec_path.is_file() else None
-        where = f"at tag {tag}" if tag else "at the commit that published it"
-        raise ExportError(
-            f"{len(attempts)} {record.tool} row(s) were recorded before "
-            f"{record.retired_at}, when the implementation now kept at tools/{directory}/ "
-            f"left the roster, so they belong to it or cannot be told apart from it: "
-            f"{', '.join(sorted(attempts)[:10])}{' …' if len(attempts) > 10 else ''}. "
-            f"They are published by release {record.release}, reproduced {where}; "
-            f"a release exported here carries only the current {record.tool}"
-        )
+
+
+def _first(attempts: Sequence[str]) -> str:
+    ordered = sorted(attempts)
+    return ", ".join(ordered[:10]) + (" …" if len(ordered) > 10 else "")
 
 
 # --------------------------------------------------------------------------
@@ -1234,13 +1251,14 @@ def build_release(
     releasable = [
         row for row in db_rows if str(row["target_bucket"]) not in spec.withheld_workloads
     ]
-    refuse_frozen(spec, "export")
+    refuse_frozen(spec.release_id, spec, "export")
     terminal = [row for row in releasable if row["state"] in TERMINAL_STATES]
     skipped = sorted(
         str(row["attempt_id"]) for row in releasable if row["state"] not in TERMINAL_STATES
     )
+    refuse_other_implementations(terminal)
     bound_rows = report.report_rows(list(terminal), adapter_root=adapter_root)
-    refuse_misattribution(bound_rows, terminal, repo_root=repo_root)
+    refuse_unclassified(bound_rows)
     bound_by_id = {str(bound["attempt_id"]): bound for bound in bound_rows}
 
     plan_digests: dict[str, str | None] = {}
