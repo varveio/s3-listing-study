@@ -80,9 +80,10 @@ MODES = {
         product_channel="dataset",
     ),
     # The same command at -P 1 -w 1: one thread holds the one range and is
-    # never idle, so it never splits and never sends HeadObject. Not how disky
-    # is meant to run: kept as a functional mode because it is the only
-    # configuration the replay instrument can serve at this pin. In no plan.
+    # never idle, so it never splits, and a cold whole-bucket run sends no
+    # HeadObject (a prefixed one still sends one on its seed). The one
+    # configuration the adapter permits on the replay endpoint, and only without
+    # a prefix. In no plan.
     "serial": Mode(
         product="parquet",
         fields=FIELDS,
@@ -117,9 +118,10 @@ process listed, so the dataset is piecewise sorted, not sorted."""
 # Requests. Besides ListObjectsV2, the adaptive path sends one HeadObject on
 # the start key of every range whose start is not empty, before that range's
 # first list request (`stream_pages`, `src/disk_tree/find/bulk_s3.py:173-183`
-# @1e0b516): every donated range, and a prefixed run's seed range. An answer
-# other than 200, 404 or NoSuchKey fails the range and the run exits non-zero
-# without `_SUCCESS.json`.
+# @1e0b516): every donated range, and a prefixed run's seed range. When
+# botocore, after its own retries, raises an error coded other than 404 or
+# NoSuchKey, the range fails unretried and the run exits non-zero without
+# `_SUCCESS.json`.
 
 
 def _positive(value: object, what: str) -> str:
