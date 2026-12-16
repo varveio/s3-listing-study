@@ -143,7 +143,7 @@ identifies the axis and explicitly not the semantics — `-c`, `--checkers` and
 | absent | This tool has no such knob | minio-mc concurrency |
 | `Fixed(v)` | Real, effective, and not settable | ps3 at 256 |
 | `Default(v)` | Settable; this is what it runs at unsilenced | s4cmd `-c` |
-| `Ceiling(v, provenance)` | Settable; the subject's own limit when unsilenced, and the effective width is lower and data-dependent | swath's 64, under an adaptive limit that throttling can lower; s5cmd's `min(numworkers, shards)` |
+| `Ceiling(v, provenance)` | Settable; the subject's own limit when unsilenced, and the effective width may be lower and is data-dependent | swath's 64, under an adaptive limit that throttling can lower; s5cmd's `min(numworkers, shards)` |
 | `Stated()` | Settable, and the capsule has no value of its own: the plan must state it | s3-fast-list `segments` |
 | `Inert` | Flag accepted, no effect **on this mode** | rclone `--checkers` on flat `ListR` |
 

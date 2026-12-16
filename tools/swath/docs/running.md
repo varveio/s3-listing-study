@@ -70,9 +70,10 @@ compiles each request into one argv:
 | `list-tsv-zst` | `-o <sink>/listing.tsv.zst` | the same TSV, compressed by Swath into one file it names | uploaded as written |
 | `list-dataset` | `-o <sink>/listing` | a sorted Parquet dataset directory (product `parquet-sorted`) | the directory, as a dataset |
 
-The file name selects the form: `.tsv.zst` is one Zstandard-compressed TSV
-file, and other names are validated as dataset directories or refused (claim
-`stdout-format-auto`). `list-tsv` is the default mode in
+The file name selects the form: a name ending `.tsv` or `.jsonl`, optionally
+followed by `.gz` or `.zst`, is one text file compressed as named, and other
+names are validated as dataset directories or refused (claim
+`stdout-format-auto`); the adapter writes `listing.tsv.zst` and `listing`. `list-tsv` is the default mode in
 [`../../../benchmark/plans/tools.yaml`](../../../benchmark/plans/tools.yaml).
 Each row carries the nine-column `swath/s3-objects/v1` schema, of which the
 study's contract takes key, size, ETag, modification time and storage class
@@ -240,7 +241,7 @@ as a string, `unreadable` and `vanished_dirs` as counts, `exclusions`,
 count; `published_at` as a string. Beyond these types, `source.container`,
 `source.uri` and `scope.prefix` are checked as the scope rule below says, and
 `published_at` and coverage's `listing_started_at` and `listing_finished_at`
-as valid instants; no other member is checked), whose version is not the
+as valid instants), whose version is not the
 integer 1, that was not written by Swath 0.6.0, carries refresh lineage, or
 collected optional columns; a scope other than the requested prefix, or one
 that contradicts the recorded source address; coverage not complete with

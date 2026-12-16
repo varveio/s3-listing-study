@@ -11,13 +11,15 @@ the contract takes five of its nine columns. Keys are FULL bucket keys in every
 mode; ``prefix`` (argv[2]) is the listed prefix the harness asked for, and the
 product must be a listing of exactly that prefix.
 
-BOUNDARY. This adapter is right for everything the v0.6.0 binary can write and
-for every way the harness invokes it: an incomplete, truncated, stale,
-wrong-scope or wrong-attempt product is refused, and a legitimate one is
-accepted, by counting and normalizing alike. It is not a defence against a
-product hand-crafted, with valid stamps and a consistent report, to deceive
-it. The one place the two entry points can differ is stated under "The run
-report" below.
+BOUNDARY. This adapter accepts a product when every row is representable as a
+contract row and the product passes every check it can make: its own format,
+the requested prefix, and Swath's report for the attempt where that report is
+beside it. It refuses the inconsistencies those checks detect, and it also
+refuses some products Swath writes legitimately (a key holding a TAB, a time
+whose year the contract cannot spell). It does not establish that a listing
+is complete, it cannot tell apart products whose recorded facts coincide, and
+it is no defence against a product crafted to be consistent. The one place
+the two entry points can differ is stated under "The run report" below.
 
 ONE VALIDATION, TWO ENTRY POINTS. ``count_rows`` (the worker, after the clock
 stops) and ``normalize`` (the verifier) run the same pipeline over the same
@@ -82,9 +84,12 @@ path, a ``list-tsv`` product with no report beside it, is where counting and
 normalizing can differ; ``../docs/running.md`` states the consequence.
 
 What these checks are, and are not. ``complete``, ``end_of_scope`` and the
-row counters are Swath's own account of its run; ``complete`` is the absence
-of a ``--max-keys`` truncation, not a completeness verification (claim
-``coverage-complete-is-not-a-check`` in ``../data/claims.json``). They let this
+row counters are Swath's own account of its run. In the range engine's source
+coverage ``complete`` is the absence of a ``--max-keys`` truncation, not a
+completeness verification, and the run's final accounting can override it
+(it clears it for outcomes other than OK and incomplete, and a detected stdout
+broken pipe sets it false); claim ``coverage-complete-is-not-a-check`` in
+``../data/claims.json``. They let this
 adapter refuse a run Swath itself reports as stopped, filtered, resumed or
 miscounted; they do not make an accepted listing complete.
 

@@ -1299,11 +1299,11 @@
     },
     {
       "id": "mtime-microseconds-truncated",
-      "statement": "LastModified is parsed to UTC microseconds, sub-microsecond digits truncated on the fast path, other RFC 3339 forms through time parsing; TSV and JSONL print it as RFC 3339 in UTC with six fraction digits and Z.",
+      "statement": "LastModified is parsed to UTC microseconds, sub-microsecond digits truncated on the fast path, other RFC 3339 forms through time parsing; TSV and JSONL print it in UTC with six fraction digits and Z, which is RFC 3339 when the UTC year is 0000 to 9999; the formatter writes other years as they fall (-0001, 10000).",
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The terminal table's local-time form is not derived here. One local observation printed every time with six fraction digits and Z; the endpoint's times were whole seconds, so truncation of finer digits was not observed. Observations are preserved under receipts/ and are not run receipts.",
+      "qualification": "The terminal table's local-time form is not derived here. One local observation printed every time with six fraction digits and Z; the endpoint's times were whole seconds, so truncation of finer digits was not observed. A stub endpoint serving chosen LastModified values showed the binary writing -0001-12-31T23:30:00.000000Z and 10000-01-01T00:30:00.000000Z after offset conversion. Observations are preserved under receipts/ and are not run receipts.",
       "evidence": [
         {
           "kind": "source",
@@ -1332,6 +1332,14 @@
         {
           "kind": "observation",
           "artifact": "../receipts/observations-v0.6.0/adapter-modes/list-tsv/native/listing.tsv"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/early-times-2026-12-16/u/list-tsv/native/listing.tsv"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-v0.6.0/early-times-2026-12-16/observation.md"
         }
       ]
     },

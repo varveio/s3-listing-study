@@ -35,7 +35,7 @@ and local observations of the released binary.
 | Question | Current answer |
 | --- | --- |
 | Tested subject | Upstream Swath `0.6.0`, tag commit `4428c7c`, unmodified: the published `swath_linux_amd64.tar.gz`, pinned by its SHA-256, with its checksum, cosign signature and build provenance checked by hand. Run anonymously through this study's adapter. Canonical record: [`data/tool.json`](data/tool.json). |
-| Exercised coverage | Groundwork: the three adapter modes (`list-tsv`, `list-tsv-zst`, `list-dataset`) ran against a local S3 emulator over a 318-object bucket, an empty and a 30-key prefix, a `-a/` prefix, a key holding a TAB and prefixes spelled like the normaliser's options, and against a stub endpoint serving timestamps at the year boundaries (years 0000 to 9999 accepted identically in all three modes; years outside that range, which the release binary wrote after offset conversion, refused because the contract cannot carry them); one `list-dataset` run added `--part-max-rows 100`, which the adapter does not set, to get three parts. Nothing ran on AWS S3, on the replay instrument or on GCP Batch. Release: none (section above). |
+| Exercised coverage | Groundwork: the three adapter modes (`list-tsv`, `list-tsv-zst`, `list-dataset`) ran against a local S3 emulator over a 318-object bucket, an empty and a 30-key prefix, a `-a/` prefix, a key holding a TAB and prefixes spelled like the normaliser's options, and against a stub endpoint serving chosen timestamps (times in the UTC years 0000, 0001, 0987 and 2026 accepted identically in all three modes; times the binary wrote as years -0001 and 10000 after offset conversion refused, since the contract's four-digit year can represent 0000 to 9999); one `list-dataset` run added `--part-max-rows 100`, which the adapter does not set, to get three parts. Nothing ran on AWS S3, on the replay instrument or on GCP Batch. Release: none (section above). |
 | Correctness and verifier | No verifier verdict exists. The worker's row count requires Swath's own run report to agree with the product; that report's `complete` flag is not a completeness check. |
 | Smoke observation | Groundwork, one run per mode against LocalStack: a 318-object bucket listed by all three modes to exit 0, with the same 318 normalized rows in each. This is a single local observation, not study smoke, not a receipt and not a benchmark result. |
 | Results | No benchmark or comparative result exists for this implementation. |
@@ -96,7 +96,8 @@ triggers the risky cases is unverified.
   On the range engine and in tree mode, a call that returns an exhausted
   retryable failure (an XML syntax failure in a 200, an `Error` document
   included) is asked again while its context is live and the requeue policy
-  applies, after a first sleep of 1–2 s doubling to 60 s; what ends the run is
+  applies, the first sleep uniform over 1–2 s and its upper bound doubling to
+  60 s; what ends the run is
   outside these claims.
   [`Retries and requeue`](docs/mechanism.md#retries-and-requeue)
   · `requeue-forever`, `unparseable-200-requeued-forever`

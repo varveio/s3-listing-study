@@ -170,7 +170,8 @@ def build_env(request: CommandRequest) -> dict[str, str]:
     `spill-locations`). Setting `TMPDIR` to the sink puts all three on the
     filesystem the harness provisions for output, rather than leaving the
     stream's spill on the container's root filesystem (or on a tmpfs, where
-    Swath warns that spilled rows are held in memory outside the peak RSS).
+    spilled rows would be held in memory outside the peak RSS; with a warning
+    sink, Swath warns at the first successful spill).
     Upstream's comment says a killed attempt leaves its text scratch directory
     (`internal/inventory/inventory.go:1400-1408` @4428c7ce); here that is the
     sink, which the worker uploads only when the
