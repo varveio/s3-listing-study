@@ -29,6 +29,14 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
+      - name: Vet and test the replay probe with the toolbox's pinned Go toolchain
+        run: |
+          set -euo pipefail
+          toolchain=$(sed -n 's/^FROM \(golang@sha256:[0-9a-f]*\) AS replay_probe_build$/\1/p' benchmark/build/Dockerfile)
+          test -n "$toolchain"
+          docker run --rm -e GOTOOLCHAIN=local -e GOCACHE=/tmp/go-cache \
+            -v "$PWD/benchmark/probe:/src:ro" -w /src "$toolchain" \
+            sh -c 'test -z "$(gofmt -l .)" && go vet ./... && go test -race -count=1 ./...'
       - name: Build the self-contained toolbox
         env:
           REQUESTED_REVISION: ${{ inputs.harness-revision }}

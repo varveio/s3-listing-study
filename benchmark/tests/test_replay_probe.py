@@ -1,4 +1,4 @@
-"""The replay probe's plan and its acceptance arithmetic."""
+"""The replay probe's plan, its acceptance arithmetic, and its job rendering."""
 
 from __future__ import annotations
 
@@ -10,7 +10,10 @@ from typing import Any
 import duckdb
 import pytest
 
-from benchmark import replay_fixture, replay_probe
+from benchmark import build_image, campaign, replay_fixture, replay_probe, replay_probe_job
+from benchmark.contract import TOOLBOX_TOOLS
+from benchmark.plan import Plan
+from tests.test_campaign import REPLAY_CANARY, SUITE, image_set_document, options
 
 KEYS = [
     *(f"d{i % 7}/s{i % 3}/k{i:05d}.bin" for i in range(2500)),
@@ -169,3 +172,105 @@ def test_tolerances_are_parameters_and_are_recorded() -> None:
     result = replay_probe.acceptance(summary, {"worker_page": 100.0}, tolerances=loose)
     assert result["tolerances"]["median_high"] == 1.005
     assert result["rows"][0]["checks"]["median_within"] is False
+
+
+def canary_request(tmp_path: Path, tool: str) -> tuple[campaign.ImageSet, dict[str, Any], str]:
+    plan = Plan.load(REPLAY_CANARY)
+    (case,) = plan.cases_for(tool)
+    path = tmp_path / "images.json"
+    path.write_text(json.dumps(image_set_document()))
+    images = campaign.load_image_set(path, set())
+    launch = campaign.LaunchContext.for_tool(
+        tool,
+        suite=SUITE,
+        group_id="replay-probe",
+        plan=plan,
+        image_set=images,
+        results_bucket="results",
+        options=options(),
+    )
+    _attempt, request = campaign.planned_attempt(case, launch)[2](1)
+    return images, json.loads(request), case.label
+
+
+def test_a_probe_job_is_the_cases_own_job_with_only_the_subject_replaced(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    images, request, label = canary_request(tmp_path, "s7cmd")
+    code = replay_probe_job.main(
+        [
+            "render",
+            *("--plan", str(REPLAY_CANARY), "--case", f"s7cmd:{label}", "--suite", SUITE),
+            *("--image-set", str(tmp_path / "images.json")),
+            *("--probe-plan-uri", "gs://results/probe/plan.jsonl"),
+            *("--probe-plan-sha256", "e" * 64, "--destination", "gs://results/probe/run-1"),
+            *("--project", "p", "--location", "us-east1", "--results-bucket", "results"),
+            *("--anonymous-worker-sa", "anon@example.test", "--concurrency", "64"),
+            *("--authenticated-worker-sa", "auth@example.test"),
+        ]
+    )
+    assert code == 0
+    probe = json.loads(capsys.readouterr().out)
+    before = request["taskGroups"][0]["taskSpec"]["runnables"]
+    after = probe["taskGroups"][0]["taskSpec"]["runnables"]
+    changed = [n for n, (old, new) in enumerate(zip(before, after, strict=True)) if old != new]
+    assert changed == [len(before) - 1]
+    subject = after[-1]["container"]
+    assert subject["imageUri"] == images.image_uri
+    assert subject["commands"][:3] == ["-m", "benchmark.replay_probe_job", "run"]
+    assert subject["options"] == before[-1]["container"]["options"] + (
+        " --entrypoint /usr/bin/python3"
+    )
+    assert probe["allocationPolicy"] == request["allocationPolicy"]
+    for key in ("computeResource", "maxRunDuration"):
+        assert probe["taskGroups"][0]["taskSpec"][key] == request["taskGroups"][0]["taskSpec"][key]
+
+
+def test_a_probe_job_refuses_a_signed_subject_and_an_overlong_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    images, signed, _label = canary_request(tmp_path, "s3p")
+    with pytest.raises(replay_probe_job.ProbeJobError, match="credential"):
+        replay_probe_job.swap_subject(signed, image_uri=images.image_uri, worker_arguments=[])
+    _images, _request, label = canary_request(tmp_path, "s7cmd")
+    code = replay_probe_job.main(
+        [
+            "render",
+            *("--plan", str(REPLAY_CANARY), "--case", f"s7cmd:{label}", "--suite", SUITE),
+            *("--image-set", str(tmp_path / "images.json")),
+            *("--probe-plan-uri", "gs://r/p", "--probe-plan-sha256", "e" * 64),
+            *("--destination", "gs://r/d", "--project", "p", "--location", "us-east1"),
+            *("--results-bucket", "r", "--anonymous-worker-sa", "a@example.test"),
+            *("--concurrency", "64", "--duration-s", "300"),
+        ]
+    )
+    assert code == 2
+    assert "does not fit" in capsys.readouterr().err
+
+
+def test_the_probe_worker_takes_the_probes_flags_after_a_separator() -> None:
+    args = replay_probe_job.parse_args(
+        [
+            "run",
+            *("--replay-config", "{}", "--bucket", "b", "--vcpus", "8"),
+            *("--machine-type", "n4-standard-8", "--image", "i", "--plan-uri", "gs://p"),
+            *("--plan-sha256", "e" * 64, "--timeout", "900", "--output", "/tmp/o"),
+            *("--destination", "gs://d", "--"),
+            *replay_probe_job.probe_arguments(
+                phases="mixed", concurrency=8, serial_s=1, warmup_s=1, duration_s=5, mix="x=1"
+            ),
+        ]
+    )
+    assert args.probe_arguments[:2] == ["-phases", "mixed"]
+
+
+def test_the_probe_is_built_into_the_platform_and_into_no_tool() -> None:
+    """The probe is instrument, not subject: it must not move a tool's identity or join a roster."""
+    recipe = (Path(__file__).parents[2] / "benchmark/build/Dockerfile").read_text()
+    slices = build_image.attribute_recipe(recipe)
+    assert "replay_probe_build" in slices.platform_stages
+    assert any("--from=replay_probe_build" in line for line in slices.platform_lines)
+    for tool in TOOLBOX_TOOLS:
+        assert "replay_probe_build" not in slices.tool_stages[tool]
+        assert not any("replay-probe" in line for line in slices.tool_lines[tool])
+    assert not any("probe" in tool for tool in TOOLBOX_TOOLS)
