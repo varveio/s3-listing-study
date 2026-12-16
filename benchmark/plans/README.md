@@ -29,6 +29,10 @@ a rung after it has run goes in an addendum plan in its own stage directory
 beside the rung's plan (`go-screen-addendum-<what>/`), so the plan that has
 data keeps its bytes and its case ids; the first is
 [`fourcast-replay/go-screen-addendum-s7cmd-depth/`](campaigns/fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml).
+A mode the replay instrument cannot serve runs on the first rung's real bucket
+instead (the methodology's live-only change), in
+[`fourcast-live-only/`](campaigns/fourcast-live-only/noaa-nws-fourcastnetgfs-pds.yaml):
+disky's adaptive mode, bracketed by an aws-cli reference listing.
 Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.
@@ -560,9 +564,9 @@ gs://<results-bucket>/<suite>/<target-bucket>/<tool>.<hash>.s<attempt>/
 **The product is a file the mode declares, and stdout is a log.** Most of the
 registered subjects only print, so the worker lands fd 1 in the declared
 file and there is no separate stdout capture at all — those bytes *are* the
-product. The two with an output flag of their own (`s3-fast-list`, and `swath`
-in its file and dataset modes; its `list-tsv` mode prints) are pointed at the
-same path by their capsule, and their stdout uploads beside it as the log it is. `result.json` records which channel applied, so no reader infers it
+product. The ones with an output flag of their own (`s3-fast-list`, `swath`
+in its file and dataset modes, its `list-tsv` mode printing, and `disky`,
+which writes a dataset directory) are pointed at the same path by their capsule, and their stdout uploads beside it as the log it is. `result.json` records which channel applied, so no reader infers it
 from which files happen to be there —
 [`../docs/model.md`](../docs/model.md) § *What an attempt publishes* has the
 block, and [`../docs/capsule-contract.md`](../docs/capsule-contract.md)
