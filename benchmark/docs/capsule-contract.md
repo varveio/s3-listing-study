@@ -301,14 +301,22 @@ Reserving a name costs a line in a capsule; discovering after a campaign that
 the axis was unrecorded costs the campaign.
 
 **A tool with no such knob is a different answer from a tool we did not ask.**
-The registered adapters declare the axis differently by tool and by mode:
-aws-cli, minio-mc and s3kor declare no `concurrency` axis on any mode; ps3
-pins it at `Fixed(256)` on `list` and declares none on its other modes;
-rclone, s3-fast-list, s5cmd and s7cmd make it settable on some modes and
-inert or absent on the rest; s3p and s4cmd make it settable on every mode.
-Where no axis is declared the tool lists at whatever its own default is, and
-the study does not currently know those numbers. That is an honest absent value
-rather than a hidden one — and unfinished work under the comparable-setup-effort
+The registered adapters declare the axis differently by tool and by mode, and
+three different things hide behind "no recorded axis":
+
+- **Structurally serial.** aws-cli, minio-mc and s3kor declare no
+  `concurrency` axis on any mode, and each adapter records why: its listing is
+  one continuation chain, one request at a time, so concurrency is 1 by
+  construction, not an unknown.
+- **Fixed or settable.** ps3 pins it at `Fixed(256)` on `list`; rclone,
+  s3-fast-list, s5cmd and s7cmd make it settable on some modes and inert or
+  absent on the rest; s3p and s4cmd make it settable on every mode.
+- **Unknown effective width.** A mode with no axis that is not documented as
+  serial lists at whatever its own default is, and even a declared ceiling or
+  default says what was asked, not what the run achieved. The study does not
+  currently know those effective numbers.
+
+That is an honest absent value rather than a hidden one — and unfinished work under the comparable-setup-effort
 rule in [`../../AGENTS.md`](../../AGENTS.md). Those defaults are facts about
 each tool, established by reading its source or running it and recorded on its
 tool page, never assumed.

@@ -358,20 +358,24 @@ What each reader does with a row its current capsule did not produce:
 
 These guards defend against stale, mixed or mistaken inputs produced by the
 harness's own tooling: an old image set, an old ledger row, a retry of a
-frozen request, a wrong or outdated release spec, a release directory reached
-by another spelling. They do not defend against a ledger, image set or release
-file someone edited by hand to carry identities it did not earn. Two things are
-deliberately not built, and are known limits:
+frozen request, a wrong or outdated release spec. They do not defend against a
+ledger, image set or release file someone edited by hand to carry identities it
+did not earn. Known limits, deliberately not built:
 
 - a slice is not bound to the image's immutable metadata at run time, so an
   image set whose recorded facts were all rewritten to the registered build's
   would pass the preflight;
 - public rows are not checked against the release tag's provenance when a
   release is rendered, so a hand-edited `attempts.jsonl` carrying a different
-  slice would be drawn as that slice says.
+  slice would be drawn as that slice says;
+- the publication writers' path guard checks the resolved path of every output
+  and cache destination against frozen release roots, and requires
+  single-component release and chart ids; it does not detect hard links to
+  frozen files or writes by other tools.
 
-The committed checksums and the release tag are what make such an edit
-visible (`publishing.md`).
+The protection of record is the committed tree, its checksum seal and the
+release tag; `git status -- results/` and `benchmark.public_validate` reveal a
+stray write (`publishing.md` § *What the write guard does and does not do*).
 
 ## Executor strata
 

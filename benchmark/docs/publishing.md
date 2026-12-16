@@ -116,8 +116,9 @@ until the exporter runs again. The validator will say so.
   report none. The chart renderer refuses a figure whose rows for one tool name
   come from more than one implementation, or from an unknown one. What these
   guards do and do not defend against is `identity.md` § *The trust boundary*.
-- **A release id is one path component.** No export, reseal or redraw writes
-  into a directory that resolves to a frozen release, whatever it is called.
+- **A release id is one path component**, and so is a chart id. What the
+  writers check before writing is in § *What the write guard does and does
+  not do*.
 
 ## What the validator checks
 
@@ -207,6 +208,27 @@ the rows' `source.plan_path` and `source.plan_sha256` cite both. A change that
 would make HEAD's capsules disagree with a published release's — retiring an
 implementation whose id a later one reuses is the case that introduced this —
 waits for the freeze.
+
+### What the write guard does and does not do
+
+The protection of record for a frozen release is the committed tree, its
+checksum seal and the release tag. A stray write into it shows up in
+
+```
+git status -- results/
+uv run python -m benchmark.public_validate --release-dir results/<release-id>
+```
+
+On top of that, the publication writers carry a convenience guard against
+ordinary mistakes. Before writing anything, `public_export`, `public_reseal`
+and `public_render` (and the exporter's evidence cache) check every
+destination they are about to write, each output file, chart file, directory,
+root-level index file and cache blob, and refuse if a component of the path as
+written or as resolved is named for a frozen release, or if it resolves to a
+frozen release's resolved root or below it. Release ids and chart ids must be
+one canonical path component, and directories are created along the resolved
+path that was checked. The guard follows symlinks; it does not detect hard
+links to frozen files, and it knows nothing of writes by other tools.
 
 ### Resealing without the ledger
 
