@@ -379,6 +379,22 @@ def load_spec(path: Path) -> list[Mapping[str, Any]]:
     return [dict(chart) for chart in document.get("charts") or []]
 
 
+def chart_paths(spec_path: Path, output_dir: Path) -> list[Path]:
+    """Every path drawing the spec's rendered charts would write, ids validated.
+
+    Exposed so a writer can check chart destinations with everything else it is
+    about to write, before it writes anything.
+    """
+    charts = [chart for chart in load_spec(spec_path) if chart.get("status") == "rendered"]
+    for chart in charts:
+        if not isinstance(chart.get("id"), str) or CHART_ID.fullmatch(chart["id"]) is None:
+            raise RenderError(f"chart id {chart.get('id')!r} is not one canonical path component")
+    return [
+        output_dir,
+        *(output_dir / f"{chart['id']}.{suffix}" for chart in charts for suffix in ("svg", "csv")),
+    ]
+
+
 def render_charts(
     spec_path: Path,
     *,
@@ -389,19 +405,13 @@ def render_charts(
     """Draw every chart whose spec entry is `status: rendered`."""
     fixtures = fixtures or {}
     charts = [chart for chart in load_spec(spec_path) if chart.get("status") == "rendered"]
-    for chart in charts:
-        if not isinstance(chart.get("id"), str) or CHART_ID.fullmatch(chart["id"]) is None:
-            raise RenderError(f"chart id {chart.get('id')!r} is not one canonical path component")
-    destinations = [
-        output_dir,
-        *(output_dir / f"{chart['id']}.{suffix}" for chart in charts for suffix in ("svg", "csv")),
-    ]
-    hit = bench.frozen_destination(destinations)
+    hit = bench.frozen_destination(chart_paths(spec_path, output_dir))
     if hit is not None:
         raise RenderError(
             f"{hit[0]} resolves inside the frozen release {hit[1].release} (tag {hit[1].tag}); "
             "redraw it from a checkout of that tag"
         )
+    output_dir = output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
     for chart in charts:

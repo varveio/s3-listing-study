@@ -325,11 +325,15 @@ def evidence_cache(directory: Path | None) -> Any:
     if directory is None:
         yield
         return
+    bench.refuse_frozen_writes([directory], "cache")
+    directory = directory.resolve()
     directory.mkdir(parents=True, exist_ok=True)
     download, exists = gcs.download_bytes, gcs.blob_exists
 
     def cached_download(uri: str) -> bytes:
         path = directory / f"{hashlib.sha256(uri.encode()).hexdigest()}.blob"
+        # Raises FrozenWriteError, which every evidence-read handler re-raises.
+        bench.refuse_frozen_writes([path], "cache")
         if path.exists():
             raw = path.read_bytes()
             if not raw:
@@ -346,6 +350,8 @@ def evidence_cache(directory: Path | None) -> Any:
     def cached_exists(uri: str) -> bool:
         try:
             return bool(cached_download(uri))
+        except bench.FrozenWriteError:
+            raise
         except Exception:
             return False
 
@@ -459,13 +465,10 @@ def canonical_release_id(value: object, where: Path) -> str:
 
 def refuse_frozen_destinations(paths: Sequence[Path], action: str) -> None:
     """Refuse before writing if any destination resolves inside a frozen release."""
-    hit = bench.frozen_destination(paths)
-    if hit is not None:
-        path, frozen = hit
-        raise ExportError(
-            f"{path} resolves inside the frozen release {frozen.release} (tag {frozen.tag}); "
-            f"{action} it from a checkout of that tag"
-        )
+    try:
+        bench.refuse_frozen_writes(paths, action)
+    except bench.FrozenWriteError as exc:
+        raise ExportError(str(exc)) from None
 
 
 def refuse_frozen(release_id: str, spec: ReleaseSpec | None, action: str) -> None:
@@ -1326,6 +1329,8 @@ def build_release(
             return None
         try:
             return dict(json.loads(gcs.download_bytes(_fixture_metadata_uri(uri))))
+        except bench.FrozenWriteError:
+            raise
         except Exception:
             return None
 
@@ -1630,9 +1635,18 @@ def render_release(release: Release, output_root: Path, *, chart_spec: Path | No
             output_root / "latest.json",
             output_root / "README.md",
             *(directory / name for name in (*RELEASE_FILES, "charts")),
+            *(
+                public_render.chart_paths(chart_spec, directory / "charts")
+                if chart_spec is not None
+                else ()
+            ),
         ],
         "export",
     )
+    # Validated, then resolved: directories are created along the path that
+    # was checked, never along a spelling whose `..` the check collapsed.
+    output_root = output_root.resolve()
+    directory = directory.resolve()
     directory.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
 
@@ -1731,7 +1745,7 @@ def main(argv: list[str] | None = None) -> int:
                 adapter_root=args.adapter_root,
             )
         written = render_release(release, args.output, chart_spec=args.charts)
-    except (ExportError, OSError, KeyError, ValueError) as exc:
+    except (ExportError, public_render.RenderError, OSError, KeyError, ValueError) as exc:
         print(f"public-export: {exc}", file=sys.stderr)
         return 1
     print(

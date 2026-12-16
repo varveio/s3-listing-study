@@ -51,6 +51,7 @@ from benchmark.ledger import (
     producer_summary,
     slot_owed_reason,
 )
+from benchmark.plan import FrozenWriteError
 from benchmark.verify import (
     expected_result_binding,
     has_result_marker,
@@ -102,6 +103,8 @@ def load_json_at(result_prefix: str, name: str) -> tuple[dict[str, object], byte
         raw = read_bytes_at(result_prefix, name)
         value = json.loads(raw)
         return (value, raw) if isinstance(value, dict) else None
+    except FrozenWriteError:  # a refused cache write is not an unavailable read
+        raise
     except Exception:
         # Any read failure degrades to "unavailable" rather than crashing a
         # summary over one bad prefix.

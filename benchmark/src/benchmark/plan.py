@@ -458,21 +458,43 @@ def frozen_releases() -> Mapping[str, FrozenRelease]:
     return MappingProxyType(frozen)
 
 
+class FrozenWriteError(ValueError):
+    """A write whose destination lands inside a frozen release."""
+
+
 def frozen_destination(paths: Iterable[Path]) -> tuple[Path, FrozenRelease] | None:
     """The first write destination that lands inside a frozen release, if any.
 
-    Each path is resolved first, so a symlinked file or directory, a nested
-    output root or a ``..`` in a name is judged by where the write would
-    actually go; any component of that location named for a frozen release
-    counts. The one check every publication writer (export, reseal, render)
-    runs over every file it is about to write, before writing any of them.
+    A convenience against ordinary mistakes, not the protection of record (that
+    is the tracked tree, its checksum seal and the release tag;
+    ``publishing.md``). A path counts if any component of it as written, or of
+    it resolved, is named for a frozen release, or if it resolves to a frozen
+    release's resolved root or below it. Resolution follows symlinks; hard
+    links are invisible to it.
     """
     frozen = frozen_releases()
+    repo = bench_dir().parents[1]
+    roots = {(repo / "results" / release).resolve(): record for release, record in frozen.items()}
     for path in paths:
-        for part in path.resolve().parts:
+        resolved = path.resolve()
+        for part in (*path.parts, *resolved.parts):
             if part in frozen:
                 return path, frozen[part]
+        for root, record in roots.items():
+            if resolved == root or root in resolved.parents:
+                return path, record
     return None
+
+
+def refuse_frozen_writes(paths: Iterable[Path], action: str) -> None:
+    """Raise :class:`FrozenWriteError` if any destination lands inside a frozen release."""
+    hit = frozen_destination(paths)
+    if hit is not None:
+        path, record = hit
+        raise FrozenWriteError(
+            f"{path} resolves inside the frozen release {record.release} (tag {record.tag}); "
+            f"{action} it from a checkout of that tag"
+        )
 
 
 @dataclass(frozen=True)

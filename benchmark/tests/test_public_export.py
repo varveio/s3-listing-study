@@ -771,3 +771,89 @@ def test_an_unclassified_success_is_an_attempt_but_not_a_successful_timing() -> 
     uncounted = report.summary_line([{**timing, "product": "-"}])
     assert "**1 attempt(s)**" in uncounted
     assert "0 successful timing(s)" in uncounted
+
+
+def test_the_evidence_cache_never_writes_into_a_frozen_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import benchmark.gcs as gcs
+    import benchmark.plan as bench
+
+    frozen = _frozen_dir(tmp_path)
+    before = _snapshot(frozen)
+    monkeypatch.setattr(gcs, "download_bytes", lambda uri: b'{"a": 1}')
+    with pytest.raises(bench.FrozenWriteError), public_export.evidence_cache(frozen / "cache"):
+        pass
+    assert not (frozen / "cache").exists()
+    # A dangling blob symlink inside an ordinary cache, pointing into the
+    # frozen release: the refusal propagates through every read handler.
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    uri = "gs://bucket/prefix/result.json"
+    blob = cache / f"{hashlib.sha256(uri.encode()).hexdigest()}.blob"
+    blob.symlink_to(frozen / "stolen.blob")
+    with public_export.evidence_cache(cache):
+        with pytest.raises(bench.FrozenWriteError):
+            gcs.blob_exists(uri)
+        with pytest.raises(bench.FrozenWriteError):
+            report.load_json_at("gs://bucket/prefix", "result.json")
+    assert _snapshot(frozen) == before
+
+
+def test_a_dotdot_through_a_frozen_release_creates_nothing_inside_it(tmp_path: Path) -> None:
+    frozen = _frozen_dir(tmp_path)
+    before = sorted(frozen.rglob("*"))
+    with pytest.raises(public_export.ExportError, match="frozen release"):
+        export(tmp_path, frozen / "newdir" / ".." / ".." / "other")
+    assert sorted(frozen.rglob("*")) == before
+
+
+def test_a_frozen_release_root_reached_through_a_symlink_is_still_frozen(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import benchmark.plan as bench
+
+    plans = tmp_path / "repo" / "benchmark" / "plans"
+    plans.mkdir(parents=True)
+    (tmp_path / "repo" / "benchmark" / "publication").mkdir()
+    (tmp_path / "repo" / "benchmark" / "publication" / "r1.yaml").write_text(
+        "release_id: r1\nfrozen_at_tag: release/r1\nplans: {}\n"
+    )
+    storage = tmp_path / "storage" / "blobstore"
+    storage.mkdir(parents=True)
+    (tmp_path / "repo" / "results").mkdir()
+    (tmp_path / "repo" / "results" / "r1").symlink_to(storage)
+    monkeypatch.setattr(bench, "bench_dir", lambda: plans)
+    bench.frozen_releases.cache_clear()
+    try:
+        hit = bench.frozen_destination([storage / "attempts.jsonl"])
+        assert hit is not None and hit[1].release == "r1"
+        assert bench.frozen_destination([tmp_path / "storage" / "other"]) is None
+    finally:
+        bench.frozen_releases.cache_clear()
+
+
+def test_chart_destinations_are_refused_before_any_release_file_is_written(
+    tmp_path: Path,
+) -> None:
+    bad = tmp_path / "bad-charts.yaml"
+    bad.write_text(CHARTS.replace("id: alpha-wall", "id: ../escape"))
+    con, root = tiny_campaign(tmp_path)
+    release = public_export.build_release(
+        ledger.attempt_rows(con),
+        spec=public_export.load_release_spec(spec_at(tmp_path)),
+        commit=COMMIT,
+        repo_root=Path(report.DEFAULT_ADAPTER_ROOT).parent.resolve(),
+        adapter_root=root,
+    )
+    with pytest.raises(public_render.RenderError, match="one canonical path component"):
+        public_export.render_release(release, tmp_path / "out", chart_spec=bad)
+    assert not (tmp_path / "out").exists()
+    # The reseal CLI refuses the same spec cleanly, before rewriting anything.
+    (tmp_path / "second").mkdir()
+    export(tmp_path / "second", tmp_path / "second" / "out")
+    sealed = tmp_path / "second" / "out" / "test-release"
+    before = _snapshot(sealed)
+    argv = ["--release-dir", str(sealed), "--spec", str(spec_at(tmp_path)), "--charts", str(bad)]
+    assert public_reseal.main(argv) == 1
+    assert _snapshot(sealed) == before

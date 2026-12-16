@@ -48,8 +48,14 @@ def reseal(release_dir: Path, *, spec_path: Path | None, charts_path: Path) -> l
         )
     public_export.refuse_frozen(release_id, spec, "reseal")
     public_export.refuse_frozen_destinations(
-        [release_dir, *(release_dir / name for name in (*GENERATED_HERE, "charts"))], "reseal"
+        [
+            release_dir,
+            *(release_dir / name for name in (*GENERATED_HERE, "charts")),
+            *public_render.chart_paths(charts_path, release_dir / "charts"),
+        ],
+        "reseal",
     )
+    release_dir = release_dir.resolve()
 
     (release_dir / "summary.csv").write_text(public_export.summary_csv(rows, fixtures))
     public_render.render_charts(
@@ -109,7 +115,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
         sealed = reseal(args.release_dir, spec_path=args.spec, charts_path=args.charts)
-    except (OSError, ValueError, KeyError, public_export.ExportError) as exc:
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        public_export.ExportError,
+        public_render.RenderError,
+    ) as exc:
         print(f"public-reseal: {exc}", file=sys.stderr)
         return 1
     print(f"public-reseal: resealed {len(sealed)} file(s) under {args.release_dir}")
