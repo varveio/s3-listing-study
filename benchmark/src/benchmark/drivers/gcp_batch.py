@@ -412,6 +412,13 @@ def _go_server_flags(allocation: replay_contract.ReplayAllocation) -> list[str]:
         flags.append(f"--list-index={'true' if allocation.replay_list_index else 'false'}")
     if allocation.replay_list_index_max_bytes is not None:
         flags.extend(("--list-index-max-bytes", str(allocation.replay_list_index_max_bytes)))
+    if allocation.replay_list_index_max_changes_per_page is not None:
+        flags.extend(
+            (
+                "--list-index-max-changes-per-page",
+                str(allocation.replay_list_index_max_changes_per_page),
+            )
+        )
     return flags
 
 
@@ -487,6 +494,7 @@ def render_batch_job(
         # Stating Go is a claim about the image; only an approved digest backs it.
         try:
             replay_contract.require_approved_go_image(backend.server_image_uri)
+            replay_contract.require_image_supports(replay)
         except replay_contract.ReplayError as exc:
             raise CampaignError(str(exc)) from None
         # The Go contract refuses a case without a staged fixture.
@@ -534,6 +542,10 @@ def render_batch_job(
             str(allocation.replay_max_concurrent_requests),
         ]
         server_commands.extend(_go_server_flags(allocation))
+        if backend.head_object:
+            # Answer HEAD on the S3 route; with injection the profile carries the
+            # case's head_object deadline (rendered in the spec below).
+            server_commands.append("--head-object=true")
         profile_spec = backend.profile_spec
         if profile_spec is not None:
             assert backend.latency_scale is not None

@@ -62,7 +62,7 @@ REPLAY_BLOCK_FIELDS = (
     "latency_model",
 )
 REPLAY_FIXTURE_FIELDS = ("fixture_sha256", "fixture_uri")
-REPLAY_OPTIONAL_FIELDS = ("warmup", "server_implementation")
+REPLAY_OPTIONAL_FIELDS = ("warmup", "server_implementation", "head_object")
 # Absent is the Java server, the only one before this field existed, so every
 # earlier identity holds. Stating ``java`` is refused: one server, one spelling.
 GO_SERVER = "go"
@@ -83,18 +83,78 @@ GO_DEFAULT_LIST_INDEX_MAX_BYTES = 64 * 1024 * 1024
 # start); their difference is the process start. Scrapes of one process agree on
 # it to within rounding and wall-clock adjustment.
 GO_START_TOLERANCE_MS = 1000
-# The Go replay images this harness launches, by image-index digest, with the
-# release each one is. Stating `server_implementation: go` is a claim about the
-# image; this table is what backs it. A new server release is one reviewed line.
-APPROVED_GO_REPLAY_IMAGES = {
-    "sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d": (
-        "ghcr.io/varveio/swath-replay:0.6.0 (swath v0.6.0)"
+# Where every Go replay image comes from, and the target of Swath's
+# Dockerfile that builds the server.
+SWATH_REPOSITORY = "https://github.com/varveio/swath"
+SWATH_REPLAY_TARGET = "swath-replay"
+# Server options newer than v0.6.0. A case may ask for one only on an image
+# whose entry below lists it, so a plan cannot ask a server for a flag it lacks.
+GO_REPLAY_OPTION_HEAD_OBJECT = "head_object"
+GO_REPLAY_OPTION_MAX_CHANGES = "replay_list_index_max_changes_per_page"
+GO_REPLAY_OPTIONS = (GO_REPLAY_OPTION_HEAD_OBJECT, GO_REPLAY_OPTION_MAX_CHANGES)
+_COMMIT_RE = re.compile(r"[0-9a-f]{40}")
+
+
+@dataclass(frozen=True)
+class ReplayImage:
+    """One Go replay image the harness may launch, and what it is.
+
+    ``swath`` is a release tag for an image Swath published, or the full commit
+    id for one the study built from ``SWATH_REPOSITORY`` itself (``released``
+    false), in which case ``build_command`` is the exact command that built it
+    from a checkout of that commit. ``options`` are the newer server options the
+    image accepts.
+    """
+
+    reference: str
+    swath: str
+    released: bool
+    options: frozenset[str] = frozenset()
+    build_command: str | None = None
+
+    def __post_init__(self) -> None:
+        unknown = sorted(self.options - set(GO_REPLAY_OPTIONS))
+        if unknown:
+            raise ValueError(f"unknown Go replay option(s): {', '.join(unknown)}")
+        if self.released:
+            if re.fullmatch(r"v\d+\.\d+\.\d+", self.swath) is None or self.build_command:
+                raise ValueError("a released image names its release tag and no build command")
+            return
+        if _COMMIT_RE.fullmatch(self.swath) is None:
+            raise ValueError("an unreleased image names the full commit it was built from")
+        command = self.build_command or ""
+        if self.swath not in command or f"--target {SWATH_REPLAY_TARGET}" not in command:
+            raise ValueError(
+                "an unreleased image records the exact build command, naming its commit "
+                f"and --target {SWATH_REPLAY_TARGET}"
+            )
+
+    def describe(self) -> str:
+        origin = (
+            f"swath {self.swath}"
+            if self.released
+            else f"built from {SWATH_REPOSITORY} at {self.swath}, unreleased"
+        )
+        return f"{self.reference} ({origin})"
+
+
+# The Go replay images this harness launches, by image digest. Stating
+# `server_implementation: go` is a claim about the image; this table is what
+# backs it. Adding an image is one entry here plus its build record in
+# docs/instrument.md (for an unreleased build). Entries are never removed while
+# a recorded attempt names them.
+APPROVED_GO_REPLAY_IMAGES: dict[str, ReplayImage] = {
+    "sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d": ReplayImage(
+        reference="ghcr.io/varveio/swath-replay:0.6.0", swath="v0.6.0", released=True
     ),
 }
 LATENCY_MODEL_FIELDS = ("deadlines_ms", "scale", "jitter")
 WARMUP_COUNT_FIELDS = ("structure_probes", "pivot_probes", "worker_pages")
 WARMUP_FIELDS = (*WARMUP_COUNT_FIELDS, "in_flight")
 INJECT_SHAPES = ("worker_page", "pivot_probe", "structure_probe")
+# The deadline a server answering HEAD (``head_object``) holds an object HEAD
+# to. It is rendered in the same profile but is not a graded listing shape.
+HEAD_OBJECT_SHAPE = "head_object"
 SERVING_MODES = ("sorted", "duckdb")
 REPLAY_INTEGER_FIELDS = (
     "subject_vcpus",
@@ -113,6 +173,7 @@ REPLAY_OPTIONAL_INTEGER_FIELDS = (
     "replay_delimiter_connections",
     "replay_response_buffer_budget_bytes",
     "replay_list_index_max_bytes",
+    "replay_list_index_max_changes_per_page",
 )
 REPLAY_OPTIONAL_BOOLEAN_FIELDS = ("replay_list_index",)
 REPLAY_OPTIONAL_ALLOCATION_FIELDS = (
@@ -126,6 +187,7 @@ GO_ONLY_ALLOCATION_FIELDS = (
     "replay_response_buffer_budget_bytes",
     "replay_list_index",
     "replay_list_index_max_bytes",
+    "replay_list_index_max_changes_per_page",
 )
 CAPACITY_STATUSES = ("uncalibrated", "calibrated")
 _HEX64_RE = re.compile(r"[0-9a-f]{64}")
@@ -145,6 +207,11 @@ LIST_INDEX_SKIPS_COUNTER = "swath.replay.delimiter.index.skips"
 LIST_INDEX_DECLINES_COUNTER = "swath.replay.delimiter.index.declines"
 LIST_INDEX_DECLINE_REASONS = ("missing_group", "dense_page", "unsafe_run")
 LIST_INDEX_BUILD_LATENCY_TIMER = "swath.replay.delimiter.index.build.latency"
+# Published from startup by servers that take --list-index-max-changes-per-page
+# (swath c78fa4f6d and later): the cap the build used, 0 without a build. A
+# v0.6.0 scrape has no such gauge, and its summary has no such key.
+LIST_INDEX_MAX_CHANGES_GAUGE = "swath.replay.delimiter.index.max_changes_per_page"
+GO_DEFAULT_LIST_INDEX_MAX_CHANGES_PER_PAGE = 8
 LIST_INDEX_BUILD_GAUGES: tuple[tuple[str, str, dict[str, str]], ...] = (
     ("groups_indexed", "swath.replay.delimiter.index.build.groups", {"outcome": "indexed"}),
     ("groups_skipped", "swath.replay.delimiter.index.build.groups", {"outcome": "skipped"}),
@@ -229,6 +296,10 @@ class ReplayBackend:
     latency_jitter: str | None
     warmup: tuple[tuple[str, int], ...] | None = None
     server_implementation: str | None = None
+    # ``--head-object``: the server answers HEAD on the S3 route. With latency
+    # injected it carries its own deadline (0 for none); never a default.
+    head_object: bool = False
+    head_object_deadline_ms: int | None = None
 
     @property
     def is_go(self) -> bool:
@@ -244,15 +315,21 @@ class ReplayBackend:
     def profile_spec(self) -> str | None:
         if self.latency_deadlines_ms is None:
             return None
-        return ",".join(f"{shape}={delay}ms" for shape, delay in self.latency_deadlines_ms)
+        deadlines = list(self.latency_deadlines_ms)
+        if self.head_object_deadline_ms is not None:
+            deadlines.append((HEAD_OBJECT_SHAPE, self.head_object_deadline_ms))
+        return ",".join(f"{shape}={delay}ms" for shape, delay in deadlines)
 
     def as_dict(self) -> dict[str, object]:
         latency_model: object
         if self.latency_deadlines_ms is None:
             latency_model = "none"
         else:
+            deadlines: dict[str, int] = dict(self.latency_deadlines_ms)
+            if self.head_object_deadline_ms is not None:
+                deadlines[HEAD_OBJECT_SHAPE] = self.head_object_deadline_ms
             latency_model = {
-                "deadlines_ms": dict(self.latency_deadlines_ms),
+                "deadlines_ms": deadlines,
                 "scale": self.latency_scale,
                 "jitter": self.latency_jitter,
             }
@@ -271,6 +348,9 @@ class ReplayBackend:
             # Declared warm-up is part of the treatment: a warmed server is a different
             # instrument from a cold one. Absent means none, so earlier identities hold.
             document["warmup"] = dict(self.warmup)
+        if self.head_object:
+            # Absent is off, so every earlier identity holds.
+            document["head_object"] = True
         return document
 
 
@@ -290,6 +370,7 @@ class ReplayAllocation:
     replay_response_buffer_budget_bytes: int | None = None
     replay_list_index_max_bytes: int | None = None
     replay_list_index: bool | None = None
+    replay_list_index_max_changes_per_page: int | None = None
 
     def as_dict(self) -> dict[str, object]:
         document: dict[str, object] = {field: getattr(self, field) for field in REPLAY_FIELDS}
@@ -343,6 +424,7 @@ class ReplayConfig:
                 "replay_prefetch_max_windows",
                 "replay_response_buffer_budget_bytes",
                 "replay_list_index_max_bytes",
+                "replay_list_index_max_changes_per_page",
             ):
                 value = getattr(allocation, field)
                 if value is not None and value > _INT64_MAX:
@@ -354,11 +436,9 @@ class ReplayConfig:
                 raise ReplayError(
                     "replay_list_index_max_bytes must be exactly representable as a float64"
                 )
-            if (
-                allocation.replay_list_index is False
-                and allocation.replay_list_index_max_bytes is not None
-            ):
-                raise ReplayError("replay_list_index_max_bytes requires replay_list_index on")
+            for field in ("replay_list_index_max_bytes", "replay_list_index_max_changes_per_page"):
+                if allocation.replay_list_index is False and getattr(allocation, field) is not None:
+                    raise ReplayError(f"{field} requires replay_list_index on")
         else:
             for field in GO_ONLY_ALLOCATION_FIELDS:
                 if getattr(allocation, field) is not None:
@@ -519,15 +599,46 @@ def served_deadline_ns(base_ms: int, scale: float) -> int:
     return int(quotient)
 
 
-def require_approved_go_image(image_uri: str) -> None:
+def require_approved_go_image(image_uri: str) -> ReplayImage:
     """Refuse a Go launch whose image is not one this harness has approved."""
     digest = image_uri.rpartition("@")[2]
-    if digest not in APPROVED_GO_REPLAY_IMAGES:
+    image = APPROVED_GO_REPLAY_IMAGES.get(digest)
+    if image is None:
         approved = "; ".join(
-            f"{name} @{value}" for value, name in sorted(APPROVED_GO_REPLAY_IMAGES.items())
+            f"{entry.describe()} @{value}"
+            for value, entry in sorted(APPROVED_GO_REPLAY_IMAGES.items())
         )
         raise ReplayError(
             f"replay server {image_uri} is not an approved Go replay image (approved: {approved})"
+        )
+    return image
+
+
+def requested_go_options(config: ReplayConfig) -> frozenset[str]:
+    """The newer server options a case asks for."""
+    options: set[str] = set()
+    if config.backend.head_object:
+        options.add(GO_REPLAY_OPTION_HEAD_OBJECT)
+    if config.allocation.replay_list_index_max_changes_per_page is not None:
+        options.add(GO_REPLAY_OPTION_MAX_CHANGES)
+    return frozenset(options)
+
+
+def require_image_supports(config: ReplayConfig) -> None:
+    """Refuse a case asking its image for an option that image does not take.
+
+    Applied when a plan resolves its cases and again at launch. A recorded
+    document is still parsed without it, so its evidence stays readable.
+    """
+    requested = requested_go_options(config)
+    if not requested:
+        return
+    image = require_approved_go_image(config.backend.server_image_uri)
+    missing = sorted(requested - image.options)
+    if missing:
+        raise ReplayError(
+            f"replay server {image.describe()} does not support {', '.join(missing)}; "
+            "name an approved image that lists it"
         )
 
 
@@ -586,6 +697,10 @@ def go_serving_errors(
         "max_response_bytes": GO_MAX_RESPONSE_BYTES,
         "protocols": ["s3"],
     }
+    if config.backend.head_object:
+        # Stated only when on (swath endpoint.go Snapshot); a server without
+        # --head-object, v0.6.0 included, omits the key.
+        expected["head_object"] = True
     if bucket is not None:
         expected["bucket"] = bucket
     observations, errors = _go_observations(evidence)
@@ -608,6 +723,8 @@ def go_serving_errors(
             if serving.get(field) != value:
                 stated = serving.get(field)
                 errors.append(f"{phase} scrape states {field}={stated!r}, the case asked {value!r}")
+        if not config.backend.head_object and "head_object" in serving:
+            errors.append(f"{phase} scrape states head_object, which the case did not ask for")
         identity = serving.get("fixture_identity")
         if not isinstance(identity, str) or not identity:
             errors.append(f"{phase} scrape states no fixture identity")
@@ -878,6 +995,12 @@ def _index_startup(observation: object) -> dict[str, object] | None:
         return None
     build["builds_recorded"] = int(recorded)
     build["sum_ms"] = total_ms
+    changes = _meter_matches(observation, LIST_INDEX_MAX_CHANGES_GAUGE, "gauge", {})
+    if changes:
+        value = _gauge(observation, LIST_INDEX_MAX_CHANGES_GAUGE, {})
+        if value is None:
+            return None
+        build["max_changes_per_page"] = value
     return build
 
 
@@ -951,7 +1074,9 @@ def list_index_summary(config: ReplayConfig, evidence: object) -> dict[str, obje
             # build gauge is zero and no rollup can skip through an index.
             if recorded != 0:
                 reasons.append("the server recorded a list-index build that was not requested")
-            if any(build[field] != 0 for field, _name, _tags in LIST_INDEX_BUILD_GAUGES):
+            if any(build[field] != 0 for field, _name, _tags in LIST_INDEX_BUILD_GAUGES) or (
+                build.get("max_changes_per_page", 0) != 0
+            ):
                 reasons.append("list-index build gauges are not zero without a build")
             counted = [
                 _finite_nonnegative(meter.get("count"))
@@ -968,6 +1093,24 @@ def list_index_summary(config: ReplayConfig, evidence: object) -> dict[str, obje
                 reasons.append(
                     f"list-index max_bytes is {build['max_bytes']}, the case's budget is {budget}"
                 )
+            requested_changes = config.allocation.replay_list_index_max_changes_per_page
+            if "max_changes_per_page" in build:
+                cap = (
+                    GO_DEFAULT_LIST_INDEX_MAX_CHANGES_PER_PAGE
+                    if requested_changes is None
+                    else requested_changes
+                )
+                if build["max_changes_per_page"] != cap:
+                    reasons.append(
+                        f"list-index max_changes_per_page is {build['max_changes_per_page']}, "
+                        f"the case asked {cap}"
+                    )
+    if (
+        not missing
+        and config.allocation.replay_list_index_max_changes_per_page is not None
+        and "max_changes_per_page" not in build
+    ):
+        reasons.append("the server reports no max_changes_per_page gauge for a case that set it")
     outcome: str | None = None
     if not reasons:
         # A failed build clears its retained gauges (seekparquet go v0.5.0
@@ -1424,6 +1567,12 @@ def parse_backend(value: object) -> ReplayBackend:
         if fixture_uri is None:
             # The released Go image is the binary alone: no fixture is bundled.
             raise ReplayError("Go replay requires a staged fixture_uri")
+    head_object = value.get("head_object")
+    if "head_object" in value:
+        if head_object is not True:
+            raise ReplayError("replay head_object must be true; omit it for a server without HEAD")
+        if implementation != GO_SERVER:
+            raise ReplayError("replay head_object requires Go replay")
     latency = value.get("latency_model")
     if latency == "none":
         return ReplayBackend(
@@ -1436,11 +1585,39 @@ def parse_backend(value: object) -> ReplayBackend:
             latency_jitter=None,
             warmup=warmup,
             server_implementation=implementation,
+            head_object=head_object is True,
         )
     if not isinstance(latency, Mapping) or set(latency) != set(LATENCY_MODEL_FIELDS):
         raise ReplayError("replay latency_model has invalid fields")
     profile = latency.get("deadlines_ms")
-    if not isinstance(profile, Mapping) or set(map(str, profile)) != set(INJECT_SHAPES):
+    if not isinstance(profile, Mapping):
+        raise ReplayError("replay latency_model.deadlines_ms has invalid shapes")
+    head_deadline: int | None = None
+    if HEAD_OBJECT_SHAPE in profile:
+        # The server refuses a head_object latency without --head-object.
+        if head_object is not True:
+            raise ReplayError(
+                "replay latency_model.deadlines_ms.head_object needs head_object: true"
+            )
+        head_deadline = profile[HEAD_OBJECT_SHAPE]
+        if (
+            isinstance(head_deadline, bool)
+            or not isinstance(head_deadline, int)
+            or head_deadline < 0
+        ):
+            raise ReplayError(
+                "replay head_object deadline must be a non-negative integer (0 for none)"
+            )
+        profile = {key: item for key, item in profile.items() if key != HEAD_OBJECT_SHAPE}
+    elif head_object is True:
+        # The server refuses --head-object with an injected profile that names no
+        # head_object deadline: there is no default, so the plan states one.
+        raise ReplayError(
+            "replay head_object with latency injection needs "
+            "latency_model.deadlines_ms.head_object (0 for none); the server will not "
+            "start without one"
+        )
+    if set(map(str, profile)) != set(INJECT_SHAPES):
         raise ReplayError("replay latency_model.deadlines_ms has invalid shapes")
     deadlines = tuple(
         (shape, _positive(profile[shape], f"latency deadline {shape}")) for shape in INJECT_SHAPES
@@ -1448,7 +1625,11 @@ def parse_backend(value: object) -> ReplayBackend:
     scale = _as_float(latency.get("scale"))
     if scale is None or scale <= 0:
         raise ReplayError("replay latency_model.scale must be finite and positive")
-    for shape, deadline in deadlines:
+    checked = list(deadlines)
+    if head_deadline:
+        # 0 asks for no HEAD delay; any other HEAD deadline meets the same floor.
+        checked.append((HEAD_OBJECT_SHAPE, head_deadline))
+    for shape, deadline in checked:
         # The server divides by the scale; a hold under a millisecond is no
         # treatment, and one that truncates to zero injects nothing at all.
         if served_deadline_ns(deadline, float(scale)) < 1_000_000:
@@ -1467,6 +1648,8 @@ def parse_backend(value: object) -> ReplayBackend:
         latency_jitter="none",
         warmup=warmup,
         server_implementation=implementation,
+        head_object=head_object is True,
+        head_object_deadline_ms=head_deadline,
     )
 
 
@@ -1572,11 +1755,14 @@ def parse_plan(value: object) -> ReplayPlan:
 
 
 def make_config(plan: ReplayPlan, values: Mapping[str, object]) -> ReplayConfig:
-    return ReplayConfig(
+    config = ReplayConfig(
         backend=plan.backend,
         allocation=parse_allocation(values),
         capacity_status=plan.capacity_status,
     )
+    # A plan cannot ask its image for an option the image does not take.
+    require_image_supports(config)
+    return config
 
 
 def allocation_summary(
