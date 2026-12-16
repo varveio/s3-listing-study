@@ -2,6 +2,7 @@
 
 [s3-fast-list](https://github.com/aws-samples/s3-fast-list) is an AWS Samples Rust tool that lists an S3 bucket through ListObjectsV2 and exports the object metadata to a Parquet file.
 Its distinctive trick is to split the keyspace into byte-range slices — supplied as a hints file — and list those slices concurrently instead of walking one serial pagination chain.
+This page now tracks unmodified upstream at commit `f36fe97`, which includes the `--no-sign-request` option this study's maintainer contributed upstream; the receipts here and the release rows below came from the study's earlier fork build of that same source tree (`6c72f59`).
 
 > **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
 > Completed the 66.4M-object fixture with a count that matched it, in 333.8 s, on harness-supplied cut-points (`s3-fast-list.246cf7252988.s1`); one other attempt was killed at 8 GiB and one failed at 16 GiB with exit 0.
@@ -14,7 +15,8 @@ Its distinctive trick is to split the keyspace into byte-range slices — suppli
 The release `2026-09-scale-diagnostics` is diagnostic: it settles what ran, what
 each run returned, and how much memory it used; no row in it is a calibrated
 measurement, and nothing here is a ranking. s3-fast-list `1.1.0` (the
-anonymous-access fork build) ran in the release in adapter modes `list`,
+anonymous-access fork build, checkout `6c72f59`; the commit is from this
+repository's recipe history, not a release field) ran in the release in adapter modes `list`,
 `list-hinted` and `list-hinted-fixture`.
 
 | fixture | attempts | outcomes | timing grades of completed rows | row cited in the report |
@@ -61,9 +63,9 @@ Groundwork subject: the pinned build, smoke runs and source study from August
 
 | Question | Current answer |
 | --- | --- |
-| Tested subject | An anonymous-access fork: upstream `b11e385` + the 51-line `--no-sign-request` patch, built at checkout `6c72f59` (version `1.1.0`) and run anonymously. Full canonical identity is in [`data/tool.json`](data/tool.json). |
+| Tested subject | Unmodified upstream at commit `f36fe97` (crate version `1.1.0`; upstream tags no releases), run anonymously with upstream's own `--no-sign-request`. Groundwork and the release built the study's fork instead — upstream `b11e385` plus the 51-line `--no-sign-request` patch, checkout `6c72f59` — which upstream merged unchanged; the two commits have the same source tree. The receipts here are fork-era and stay bound to `6c72f59`. Full canonical identity is in [`data/tool.json`](data/tool.json); the move is in [`docs/running.md`](docs/running.md#build). |
 | Exercised coverage | During groundwork: plain serial `list` only. The hinted path was not exercised during groundwork; the release ran `list`, `list-hinted` and `list-hinted-fixture` on fixtures to 66.4M objects (section above). `diff` and both `ks-tool` modes as standalone attempts were not exercised during groundwork or in the release. |
-| Correctness | The standard verifier was blocked because the harness capture was not binary-safe. A limited direct-capture diff matched the manifest on all four smoke scopes (148,917 keys for the full bucket); canonical claim `limited-direct-capture-manifest-match` records this as an observation, not a certified verdict. See [`Running details`](docs/running.md#the-harness-capture-incompatibility-and-the-direct-capture-procedure). |
+| Correctness | Groundwork, on the fork build: the standard verifier was blocked because the harness capture was not binary-safe. A limited direct-capture diff matched the manifest on all four smoke scopes (148,917 keys for the full bucket); canonical claim `limited-direct-capture-manifest-match` records this as an observation, not a certified verdict. No verifier has been attempted on the `f36fe97` build. See [`Running details`](docs/running.md#the-harness-capture-incompatibility-and-the-direct-capture-procedure). |
 | Smoke observation | A receipted harness run of the full bucket exited 0 in 20.06 s with a 65.1 MB main-process peak RSS. These are facts of single groundwork runs, not benchmark results, and are not execution-bound to the direct-capture comparison above. |
 | Results | No calibrated benchmark or comparative result exists in this study. The current release's rows for this tool (section above) are diagnostic; smoke timing and memory values in this table describe single groundwork runs. |
 
@@ -162,8 +164,10 @@ resolve in [`data/claims.json`](data/claims.json).
 - Exercise `diff`, `ks-tool split`, `ks-tool inventory`, filters, and custom
   endpoint behavior with inputs appropriate to each mode; none ran as a
   standalone attempt during groundwork or in the release.
-- Confirm the eventual upstream benchmark subject and common architecture; only
-  an arm64 fork image was built and run during groundwork.
+- No receipt exists for an upstream `f36fe97` build. The receipted groundwork
+  build and runs are of the arm64 fork image; the `f36fe97` build is covered
+  only by one local amd64 observation
+  ([`docs/running.md`](docs/running.md#upstream-f36fe97-build-and-adapter-check-2026-12-16)).
 
 ### Verifier and harness blocker
 
@@ -221,6 +225,16 @@ resolve in [`data/claims.json`](data/claims.json).
 work with inherited secondhand notes compiled from public sources. The seed was
 not a run record. See [`research/tool-page.md`](research/tool-page.md) and
 [`research/reconciliation.md`](research/reconciliation.md).
+
+**Two subjects, one source tree.** The groundwork derivation, its review and
+every receipt were made on the study's fork checkout `6c72f59`. On 2026-12-16
+the page moved to upstream `f36fe97` after upstream merged the fork's patch;
+the move was bounded by a git-tree comparison rather than re-derived, because
+the two commits carry the same tree, so no mechanism claim was re-read
+([`research/f36fe97/report.md`](research/f36fe97/report.md); which research
+file describes which subject is in [`research/README.md`](research/README.md)). The
+fork's patch, and so the anonymous-access path this study relies on, was
+written by this study's maintainer.
 
 ## Evidence boundary
 
