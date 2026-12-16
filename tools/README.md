@@ -80,12 +80,11 @@ bucket.
 
 ### Research candidates
 
-These source-only proposals are not runnable capsules and have no study run
-records or published results.
+Source-only research entries, not runnable capsules, with no study run records or published results.
 
-| Tool | Proposed scope | Study state |
-| --- | --- | --- |
-| [obstore](obstore/) | Native Python metadata streaming over Rust object_store; released 0.12.0 | Source research and onboarding proposal only; not executed or integrated. |
+| candidate | pinned source | what it is | entry |
+| --- | --- | --- | --- |
+| obstore | `py-v0.12.1` @ `117240d`, Rust `object_store` 0.14.2 | Python bindings over Rust `object_store`; one serial `ListObjectsV2` chain streamed as Python dicts or Arrow batches | [`obstore/`](obstore/) |
 
 ### Not run, kept for context
 
