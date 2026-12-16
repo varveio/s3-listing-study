@@ -267,8 +267,9 @@ real-changesets, had none until 2026-12-16, when the same method ran against it
 before its rung of the 2026-12 screen, with the client counting every
 connection it opened; that record, unlike the earlier ones, is committed
 ([`serial-control-20261216-counted/`](../benchmark/plans/campaigns/real-changesets-replay/go-screen/serial-control-20261216-counted/observation.md)).
-It opened two connections, because S3 closed the first after 100 requests; 99
-of the 100 timed pages reused a connection. An earlier attempt the same day,
+It opened two connections: the client treated the 100th response on the first
+as closing it (`will_close`) and opened a second for the next page; 99 of the
+100 timed pages reused a connection. An earlier attempt the same day,
 which did not count connections, is kept beside it.
 
 | fixture | deadline | serial p50 | serial mean | p90 | p99 |

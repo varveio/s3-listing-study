@@ -32,12 +32,12 @@ does not record the host; that the run came from the campaign runner's zone,
 
 All 105 responses were HTTP 200; the 100 timed pages returned 100,000 keys.
 The JSON's `reconnects: 0` counts only reconnects after an exception. A
-reconnect `http.client` makes silently after the server closes a connection is
-not counted, so this record does not establish single-connection reuse. In the
-later control the server closed the connection after its 100th request, and the
-next page (page 100) paid a new connection; here page 100 took 497.7 ms against
-a median of 114.2, which is consistent with the same close but does not show
-it.
+reconnect `http.client` makes silently for a later request is not counted, so
+this record does not establish single-connection reuse. In the later control
+the client treated the 100th response on its first connection as closing
+(`will_close`), and the next page (page 100) opened a new connection; here page
+100 took 497.7 ms against a median of 114.2, which is consistent with the same
+pattern but does not show it.
 
 | fixture | deadline | serial p50 | serial mean | p90 | p99 |
 | --- | ---: | ---: | ---: | ---: | ---: |
