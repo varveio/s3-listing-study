@@ -485,16 +485,21 @@ neither reaches the process's exit status, which stays `9`. Pass `--no-write`
 to compare without writing `verify.json` back under each compared attempt's own
 result prefix.
 
-A subject that exits 0 is not enough. Before a product reaches its capsule's
-normalizer, `verify` reads the worker's own record in `result.json` and refuses
-it as a `failed-worker` gap (code `10`) unless `worker_exit_code` is the integer
-`0`, `row_count_error` and `product_error` are null, the subject's `exit_code`
-is an integer and `timed_out` a boolean, and — where the worker had to count,
-which is every non-preparation attempt whose subject exited 0 inside its
-deadline — `row_count` is a non-negative integer. A rate success is held to the
+A subject that exits 0 is not enough. The subject is checked first: a subject
+that timed out or did not exit 0, including a marker whose `exit_code` or
+`timed_out` is missing, is a `failed-subject` gap. Only a subject that passes
+those checks has its worker's record read, before its product reaches the
+capsule's normalizer, and `verify` refuses that record as a `failed-worker` gap
+(code `10`) unless `worker_exit_code` is the integer `0`, `row_count_error` and
+`product_error` are null, the subject's `exit_code` is an integer and
+`timed_out` a boolean, and — where the worker had to count, which is every
+non-preparation attempt whose subject exited 0 inside its deadline —
+`row_count` is a non-negative integer. A rate success is held to the
 same record (`verify.check_worker_record`) and must also carry a row count, so
 a capsule normalizer is never the only check between a product the worker could
-not count and a comparison.
+not count and a comparison. That function is the one definition of a clean
+worker record: `report` and the chart renderer's `best-successful-wall-per-tool`
+pick read it too (below, and [`publishing.md`](publishing.md#adding-a-figure)).
 
 ## Report
 
@@ -510,16 +515,26 @@ Omit `--group` to report the whole ledger. Prints a Markdown summary of every
 attempt's state and evidence binding, and exits nonzero if the scope still
 owes a `BLOCKED` slot, any row is non-terminal, any row's state is outside
 `SUCCEEDED`/`CANCELLED`/`ACCEPTED` (a settled `FAILED`/`NOT_CREATED` must be
-retried or accepted first), or any `SUCCEEDED` row's evidence is not bound —
-or, outside preparation and rate cases, its subject did not complete with exit
-0 and a row count. A report that exits `0` is a report whose inputs agree with
-the ledger and whose canary/diagnostic/timing subjects succeeded.
+retried or accepted first), or any `SUCCEEDED` row's evidence is not bound or
+its worker record is not clean (`verify.check_worker_record`, as `verify`
+applies it) — or, outside preparation and rate cases, its subject did not
+complete with exit 0 and a row count. A report that exits `0` is a report whose
+inputs agree with the ledger and whose canary/diagnostic/timing subjects
+succeeded.
 
 For a replay attempt, `report` applies the same evidence acceptance rule as the
 worker: readiness, an increase in the untagged request counter, no increase in
 the error counter, and interval/cpuset samples for a calibrated measurement. It
 also renders both the subject exit and `worker_exit`; a clean subject whose
 postprocessing or replay evidence was refused is not shown as a clean worker.
+
+Beside `row_count`, `fixture_rows` is the number of objects the attempt's staged
+SeekParquet fixture serves, read when the report (or receipt) runs from the
+manifest that hashes to its `fixture_sha256`, with `rows_minus_fixture` the
+signed difference; it is information rather than a verdict (some modes
+legitimately omit directory markers or add common prefixes), it is not content
+verification, and it shows `unavailable` for a Java-era fixture or where the
+report cannot read the manifest within a few seconds.
 
 ## Export a receipt draft
 

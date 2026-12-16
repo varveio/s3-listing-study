@@ -617,10 +617,13 @@ def test_rate_success_requires_fully_bound_evidence(tmp_path: Path, malformation
     assert report["buckets"][0]["rates"][0]["successes"] == 0
 
 
-# Every marker shape the semantic checker accepts for a subject that reached the
-# worker, with what a rate success said before the shared worker rule (`before`)
-# and after it. The only change is a count recorded beside a count error, which
-# measure.py never writes with worker exit 0 and which is no success.
+# Representative marker shapes the semantic checker accepts for a subject that
+# reached the worker, not an exhaustive list. `after` is what a rate success says
+# now and is evaluated; `before` is the recorded historical expectation from
+# before the shared worker rule, kept as documentation (the earlier code is gone,
+# so it is not evaluated). The table only checks that the two differ where the
+# rule meant them to: a count recorded beside a count error, which measure.py
+# never writes with worker exit 0 and which is no success.
 RATE_TRUTH_TABLE = [
     pytest.param("measurement", {}, True, True, id="clean"),
     pytest.param("measurement", {"worker_exit_code": 1}, False, False, id="worker-nonzero"),

@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import Any
 
 from benchmark import adapters, contract
+from benchmark import fixture_rows as fixture_counts
 from benchmark import replay as replay_contract
 from benchmark.ledger import (
     STATE_FILENAME,
@@ -54,6 +55,7 @@ from benchmark.ledger import (
 )
 from benchmark.plan import FrozenWriteError
 from benchmark.verify import (
+    check_worker_record,
     expected_result_binding,
     has_result_marker,
     identity_errors,
@@ -86,6 +88,10 @@ COLUMNS = (
     "exit",
     "worker_exit",
     "row_count",
+    # Operator-side information beside the attempt's count, never a verdict
+    # (`attach_fixture_rows`); `-` where nothing derived it.
+    "fixture_rows",
+    "rows_minus_fixture",
     "wall_seconds",
     "prep_seconds",
     "max_rss_kb",
@@ -207,6 +213,9 @@ def row_for(row: sqlite3.Row, *, adapter_root: str) -> dict[str, Any]:
         "prep_seconds": "-",
         "max_rss_kb": "-",
         "max_rss_floor_kb": "-",
+        # Why the worker's record is not a clean one (`verify.check_worker_record`),
+        # or None when it is. Without a bound result there is no record to accept.
+        "worker_refusal": "no bound result.json",
     }
     if not has_result_marker(row["result_prefix"]):
         return {**base, "evidence_state": "MISSING_EVIDENCE"}
@@ -252,6 +261,7 @@ def row_for(row: sqlite3.Row, *, adapter_root: str) -> dict[str, Any]:
         "replay_timing_detail": replay_timing_detail,
         "exit": result.get("exit_code", "-"),
         "worker_exit": result.get("worker_exit_code", "-"),
+        "worker_refusal": check_worker_record(result, purpose=str(row["purpose"])),
         "row_count": result.get("row_count", "-"),
         "wall_seconds": result.get("wall_seconds", "-"),
         "max_rss_kb": result.get("max_rss_kb", "-"),
@@ -329,6 +339,13 @@ def is_publishable_measurement(row: Mapping[str, Any]) -> bool:
     and a live-S3 row fails closed, because nothing in the model yet records
     that the attempt ran isolated and that its listing passed correctness
     verification. Absent is `-` in a report row and `null` in a public one.
+
+    It is a gate on the instrument, not on the outcome, so it deliberately does
+    not ask whether the attempt succeeded (`subject_succeeded`, over
+    `verify.check_worker_record`): a failed attempt measured on a valid
+    instrument is a failed measurement, published with its exit codes, not a
+    refused one. The validator must also be able to recompute it from a public
+    row, which carries no worker record.
     """
     return bool(
         counts_as_measurement(row)
@@ -342,12 +359,17 @@ def is_timing(row: dict[str, Any]) -> bool:
 
 
 def subject_succeeded(row: dict[str, Any]) -> bool:
-    """Whether a settled listing produced one complete, accepted result."""
+    """Whether a settled listing produced one complete, accepted result.
+
+    The worker's acceptance is `verify.check_worker_record`, the one definition
+    the verifier, the rate check and `local-close` already apply, read when the
+    row was bound; the subject must also have exited 0.
+    """
     return bool(
         row["state"] == "SUCCEEDED"
         and row["evidence_state"] == "RESULT_BOUND"
         and row["exit"] == 0
-        and row["worker_exit"] == 0
+        and row["worker_refusal"] is None
         and row["replay_state"] in {"-", "COMPLETE"}
         and not isinstance(row["row_count"], bool)
         and isinstance(row["row_count"], int)
@@ -448,7 +470,54 @@ def slot_note(con: sqlite3.Connection, slot: sqlite3.Row) -> str:
     return f"{note} -- UNSATISFIABLE, nothing in this group can pay it: {reason}"
 
 
-def render_markdown(rows: list[dict[str, Any]], *, blocked: list[str]) -> str:
+FIXTURE_ROWS_LEGEND = (
+    "`fixture_rows` is the number of objects the attempt's staged SeekParquet fixture "
+    "serves, read when this report ran from the manifest its `fixture_sha256` names, and "
+    "`rows_minus_fixture` is the attempt's `row_count` minus it. It is information, not a "
+    "verdict: a mode that omits directory markers or adds common prefixes differs "
+    "legitimately, and agreement is not content verification."
+)
+
+
+def attach_fixture_rows(
+    rows: list[dict[str, Any]],
+    db_rows: list[sqlite3.Row],
+    fixtures: fixture_counts.FixtureRowCache,
+) -> None:
+    """Fill `fixture_rows` and `rows_minus_fixture` for every replay attempt.
+
+    Read from the fixture each attempt's replay document names, once per fixture,
+    and shown beside `row_count` without changing any classification. A fixture
+    the report cannot read (no cloud access, an image-bundled fixture) shows as
+    `unavailable`, and the fixture section says why.
+    """
+    for row, db_row in zip(rows, db_rows, strict=True):
+        fixture = fixtures.for_replay(db_row["replay"])
+        if fixture is None:
+            row["fixture_rows"] = row["rows_minus_fixture"] = "-"
+            continue
+        row["fixture_rows"] = "unavailable" if fixture.rows is None else fixture.rows
+        delta = fixture_counts.difference(row["row_count"], fixture)
+        row["rows_minus_fixture"] = "-" if delta is None else f"{delta:+d}"
+
+
+def fixture_lines(
+    fixtures: Mapping[tuple[str, str | None], fixture_counts.FixtureRows],
+) -> list[str]:
+    """One line per fixture this report read: its count and what was checked."""
+    lines = []
+    for (digest, _uri), fixture in sorted(fixtures.items(), key=lambda item: item[0][0]):
+        count = "unavailable" if fixture.rows is None else f"{fixture.rows:,} rows"
+        lines.append(f"- fixture `{digest[:12]}`: {count} — {fixture.note}")
+    return lines
+
+
+def render_markdown(
+    rows: list[dict[str, Any]],
+    *,
+    blocked: list[str],
+    fixtures: Mapping[tuple[str, str | None], fixture_counts.FixtureRows] | None = None,
+) -> str:
     header = "| " + " | ".join(COLUMNS) + " |"
     separator = "| " + " | ".join("---" for _ in COLUMNS) + " |"
     lines = [f"# Campaign report ({datetime.now(UTC).isoformat()})", ""]
@@ -459,7 +528,9 @@ def render_markdown(rows: list[dict[str, Any]], *, blocked: list[str]) -> str:
     for bucket in sorted({str(row["bucket"]) for row in rows}):
         members = [row for row in rows if row["bucket"] == bucket]
         lines.extend([f"## {bucket}", "", header, separator])
-        lines.extend("| " + " | ".join(str(row[c]) for c in COLUMNS) + " |" for row in members)
+        lines.extend(
+            "| " + " | ".join(str(row.get(c, "-")) for c in COLUMNS) + " |" for row in members
+        )
         for title, section in (
             ("Rate cases", rate_lines(members)),
             ("Preparations", preparation_lines(members)),
@@ -468,6 +539,9 @@ def render_markdown(rows: list[dict[str, Any]], *, blocked: list[str]) -> str:
             if section:
                 lines.extend(["", f"### {title}", "", *section])
         lines.append("")
+    if fixtures:
+        lines.extend(["## Fixture row counts", "", FIXTURE_ROWS_LEGEND, ""])
+        lines.extend([*fixture_lines(fixtures), ""])
     lines.append(summary_line(rows))
     return "\n".join(lines)
 
@@ -504,7 +578,7 @@ def report_exit_code(rows: list[dict[str, Any]], *, blocked: list[str]) -> int:
         return 1
     if any(
         row["state"] == "SUCCEEDED"
-        and (row["worker_exit"] != 0 or row["replay_state"] not in {"-", "COMPLETE"})
+        and (row["worker_refusal"] is not None or row["replay_state"] not in {"-", "COMPLETE"})
         for row in rows
     ):
         return 1
@@ -554,15 +628,18 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
+    fixtures = fixture_counts.FixtureRowCache()
     with ledger(args.state, readonly=True) as con:
-        rows = report_rows(attempt_rows(con, group_id=args.group), adapter_root=args.adapter_root)
+        db_rows = attempt_rows(con, group_id=args.group)
+        rows = report_rows(db_rows, adapter_root=args.adapter_root)
+        attach_fixture_rows(rows, db_rows, fixtures)
         blocked = [
             slot_note(con, slot)
             for slot in pending_rows(con, group_id=args.group)
             if slot["state"] == "BLOCKED"
         ]
 
-    print(render_markdown(rows, blocked=blocked))
+    print(render_markdown(rows, blocked=blocked, fixtures=fixtures.derived()))
     return report_exit_code(rows, blocked=blocked)
 
 
