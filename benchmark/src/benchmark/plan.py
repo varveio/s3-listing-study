@@ -407,6 +407,53 @@ def buckets_dir() -> Path:
     return bench_dir() / "examples"
 
 
+def publication_dir() -> Path:
+    """``benchmark/publication``: one release spec per public release."""
+    return bench_dir().parent / "publication"
+
+
+@dataclass(frozen=True)
+class FrozenBinding:
+    """A plan a frozen release is bound to, and where that release is reproduced."""
+
+    release: str
+    tag: str
+    plan_path: str
+
+
+def frozen_binding(path: Path, raw: bytes | None = None) -> FrozenBinding | None:
+    """The frozen release this plan is bound to, matched by path or by bytes.
+
+    A release spec that declares ``frozen_at_tag`` is reproduced only at that
+    tag. Every plan its ``plans:`` names keeps its bytes, because the release's
+    rows carry ``plan_sha256`` over them, and is refused here rather than
+    resolved against capsules that may no longer be the ones it ran with. A copy
+    elsewhere is caught by its digest; a plan whose bytes differ is a new plan.
+    """
+    repo = bench_dir().parents[1]
+    digest = hashlib.sha256(path.read_bytes() if raw is None else raw).hexdigest()
+    resolved = path.resolve()
+    for spec_path in sorted(publication_dir().glob("*.yaml")):
+        try:
+            spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
+            raise PlanError(f"release spec {spec_path} is not readable YAML: {exc}") from None
+        if not isinstance(spec, dict) or not spec.get("frozen_at_tag"):
+            continue
+        plans = spec.get("plans") or {}
+        for plan_path in sorted({str(value) for value in plans.values()}):
+            candidate = repo / plan_path
+            if candidate.resolve() == resolved or (
+                candidate.is_file() and hashlib.sha256(candidate.read_bytes()).hexdigest() == digest
+            ):
+                return FrozenBinding(
+                    release=str(spec.get("release_id")),
+                    tag=str(spec["frozen_at_tag"]),
+                    plan_path=plan_path,
+                )
+    return None
+
+
 def default_path(bucket: str) -> Path:
     return buckets_dir() / f"{bucket}.yaml"
 
@@ -535,6 +582,15 @@ def _load(
     adapters: Mapping[str, LoadedCommandAdapter] | None,
 ) -> Plan:
     raw, doc = _read_yaml_mapping(path, "plan")
+    frozen = frozen_binding(path, raw)
+    if frozen is not None:
+        raise PlanError(
+            f"plan {path} is bound to the published release {frozen.release} (as "
+            f"{frozen.plan_path}), which is frozen at tag {frozen.tag}: its rows cite these "
+            "bytes, and the capsules and harness that resolved them are the ones at that "
+            f"tag, not at this commit. Reproduce it from a checkout of {frozen.tag}; to run "
+            "its intent against today's capsules, write a new plan"
+        )
 
     _reject_unknown(doc, TOP_LEVEL, "plan", path)
     if doc.get("spec_version") not in {SPEC_VERSION, REPLAY_SPEC_VERSION}:

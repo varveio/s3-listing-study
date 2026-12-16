@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import textwrap
 from collections.abc import Mapping
 from pathlib import Path
@@ -10,6 +12,7 @@ from types import MappingProxyType
 from typing import TypedDict, Unpack
 
 import pytest
+import yaml
 
 import benchmark.plan as bench
 import benchmark.plan_cli as bench_cli
@@ -224,37 +227,74 @@ def test_runner_qualification_plans_keep_their_declared_rosters() -> None:
     assert all(case.purpose == "diagnostic" for case in real_s3.cases)
 
 
-def test_fourcast_capacity_treatments_keep_one_shared_shape() -> None:
-    base = ROOT / "benchmark/plans/campaigns/fourcast-replay"
-    no_latency = bench.Plan.load(base / "capacity-no-latency" / "noaa-nws-fourcastnetgfs-pds.yaml")
-    s3_latency = bench.Plan.load(base / "capacity-s3-latency" / "noaa-nws-fourcastnetgfs-pds.yaml")
+FROZEN_RELEASE = "2026-09-scale-diagnostics"
+FROZEN_TAG = "release/2026-09-scale-diagnostics"
 
-    assert {case.tool for case in no_latency.cases} == {"ps3", "swath"}
-    assert {case.tool for case in s3_latency.cases} == {"ps3", "swath"}
-    assert no_latency.replay is not None
-    assert s3_latency.replay is not None
-    assert no_latency.replay.backend.latency_deadlines_ms is None
-    assert dict(s3_latency.replay.backend.latency_deadlines_ms or ()) == {
-        "worker_page": 85,
-        "pivot_probe": 35,
-        "structure_probe": 37,
-    }
-    expected_replay = no_latency.cases[0].replay
-    assert expected_replay is not None
-    assert {
-        (
-            case.resources.vcpus,
-            case.resources.memory_gb,
-            case.replay.allocation if case.replay is not None else None,
-        )
-        for case in (*no_latency.cases, *s3_latency.cases)
-    } == {
-        (
-            16,
-            32,
-            expected_replay.allocation,
-        )
-    }
+
+def _frozen_release_plans() -> dict[str, str]:
+    """Plan path -> the plan_sha256 the published rows carry for it."""
+    rows = (ROOT / "results" / FROZEN_RELEASE / "attempts.jsonl").read_text().splitlines()
+    bound: dict[str, set[str]] = {}
+    for line in rows:
+        source = json.loads(line)["source"]
+        if source["plan_path"]:
+            bound.setdefault(source["plan_path"], set()).add(source["plan_sha256"])
+    assert all(len(digests) == 1 for digests in bound.values())
+    return {path: next(iter(digests)) for path, digests in sorted(bound.items())}
+
+
+FROZEN_PLANS = _frozen_release_plans()
+
+
+def test_the_frozen_release_binds_the_plans_its_spec_names() -> None:
+    spec = yaml.safe_load(
+        (ROOT / "benchmark/publication" / f"{FROZEN_RELEASE}.yaml").read_text(encoding="utf-8")
+    )
+    assert spec["frozen_at_tag"] == FROZEN_TAG
+    assert set(spec["plans"].values()) == set(FROZEN_PLANS)
+    assert len(FROZEN_PLANS) == 24
+
+
+@pytest.mark.parametrize("plan_path", sorted(FROZEN_PLANS))
+def test_a_plan_bound_to_a_frozen_release_keeps_its_bytes_and_is_refused_at_head(
+    plan_path: str,
+) -> None:
+    """The release's rows cite these bytes; HEAD's capsules are not the ones that ran them.
+
+    Most of these plans run Swath with Java modes and JVM config keys, and one
+    inherits its mode from the shared defaults, so against a later capsule at
+    tools/swath/ some would fail on an undeclared key and others would resolve
+    silently to a different implementation. Refusing every one, naming the tag,
+    is the only answer that cannot be wrong.
+    """
+    path = ROOT / plan_path
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == FROZEN_PLANS[plan_path]
+    with pytest.raises(bench.PlanError, match=f"frozen at tag {re.escape(FROZEN_TAG)}"):
+        bench.Plan.load(path)
+
+
+def test_a_byte_identical_copy_of_a_frozen_plan_is_refused(tmp_path: Path) -> None:
+    plan_path = (
+        "benchmark/plans/campaigns/fourcast-replay/screen-no-latency/"
+        "noaa-nws-fourcastnetgfs-pds.yaml"
+    )
+    copy = tmp_path / "noaa-nws-fourcastnetgfs-pds.yaml"
+    copy.write_bytes((ROOT / plan_path).read_bytes())
+    binding = bench.frozen_binding(copy)
+    assert binding == bench.FrozenBinding(FROZEN_RELEASE, FROZEN_TAG, plan_path)
+    with pytest.raises(bench.PlanError, match=re.escape(FROZEN_TAG)):
+        bench.Plan.load(copy)
+    # One byte different is a new plan, judged on its own against today's tree.
+    copy.write_bytes(copy.read_bytes() + b"# a new plan\n")
+    assert bench.frozen_binding(copy) is None
+
+
+def test_resolve_plan_names_the_tag_for_a_frozen_plan(capsys: pytest.CaptureFixture[str]) -> None:
+    plan_path = next(iter(FROZEN_PLANS))
+    assert bench_cli.resolve_plan_main(["--path", str(ROOT / plan_path)]) == 1
+    err = capsys.readouterr().err
+    assert FROZEN_RELEASE in err
+    assert f"checkout of {FROZEN_TAG}" in err
 
 
 @pytest.mark.parametrize(

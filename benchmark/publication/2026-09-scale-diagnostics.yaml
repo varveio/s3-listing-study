@@ -11,6 +11,14 @@ title: Scale-study replay diagnostics
 # One of: diagnostic | benchmark | erratum.
 status: diagnostic
 
+# Where this release is reproduced. Its Swath rows ran the Java implementation,
+# whose capsule left tools/swath/ for tools/swath-java/ when Swath was rewritten
+# in Go, so the commit that resolves its plans and classifies its rows is the
+# tag, not HEAD. With this set, every plan under `plans:` is refused at HEAD
+# (benchmark.plan.frozen_binding) and the exporter and resealer refuse this
+# spec: reproduce, re-export or reseal it from a checkout of the tag.
+frozen_at_tag: release/2026-09-scale-diagnostics
+
 # The machine-readable ceiling on what this release may be used to claim.
 # Prose, charts and any generated site are bounded by these flags.
 claim_ceiling:
