@@ -15,11 +15,21 @@ at render, like every replay plan behind the 2026-09 release.
 [`campaigns/`](campaigns/) holds the capacity, tuning, and measurement plans
 that make up an actual campaign; treatment and stage directories allow one
 bucket to have multiple plans without weakening the filename-to-bucket guard.
-The one campaign plan that renders at HEAD is
-[`campaigns/fourcast-replay/go-screen/`](campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml),
-the first rung of the 2026-12 functional screen on the Go server
-([`docs/methodology.md`](../../docs/methodology.md), the 2026-12-16 screening
-change); every other one is Java-era and refused.
+The campaign plans that render at HEAD belong to the 2026-12 functional
+screen on the Go server ([`docs/methodology.md`](../../docs/methodology.md), the
+2026-12-16 screening and addenda changes), each in a `go-screen/` directory
+with its fixture audit beside it: three selection rungs,
+[FourCast](campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml),
+[NARA](campaigns/nara-replay/go-screen/nara-1950-census.yaml) and
+[flat](campaigns/real-changesets-replay/go-screen/real-changesets.yaml), and a
+separate diagnostic revisit on
+[NBM](campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml) that runs after
+selection is frozen. A cell added to
+a rung after it has run goes in an addendum plan in its own stage directory
+beside the rung's plan (`go-screen-addendum-<what>/`), so the plan that has
+data keeps its bytes and its case ids; the first is
+[`fourcast-replay/go-screen-addendum-s7cmd-depth/`](campaigns/fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml).
+Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.
 
@@ -311,11 +321,14 @@ that the pinned server accepts the stamped parts, not that an unscanned input
 was ordered. Existing staged fixture bytes require a separately retained audit
 if they predate schema 2 rather than gaining this claim retroactively.
 
-The staged-fixture branch remains `VERIFIED: no`: its manifest contract has
-offline coverage, but no committed campaign receipt has exercised the provider
-download path. Do not treat an image-bundled replay canary as qualifying it.
-The SeekParquet staging script has run only locally, in the pinned staging
-image with `gcloud` replaced by a local copy; no job has staged a dataset.
+The staged-fixture branch remains `VERIFIED: no` as a qualification. There
+is now diagnostic evidence that it runs on Batch: the FourCast rung of the
+2026-12 screen staged its SeekParquet dataset by manifest, and all twenty of
+its attempts with bound evidence record the server ready
+([`receipts/fourcast-go-screen-20261216/`](../../receipts/fourcast-go-screen-20261216/README.md)).
+Those are diagnostic rows, so a dedicated staging canary and the capacity
+calibration a measurement needs are still required. Do not treat an
+image-bundled replay canary as qualifying the branch.
 
 A `replay_*` key in a plan with no `replay:` block is refused, and so is a
 `replay:` block whose defaults do not size a server: a plan states its backend

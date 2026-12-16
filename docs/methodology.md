@@ -654,51 +654,119 @@ runs serialized, one subject at a time, each through terminal settlement before
 the next is dispatched, and stops on any `SlowDown`, an unexplained count
 mismatch, drift, or a budget breach. Every stage of the 2026-12 campaign runs
 on Spot capacity, under a hard ceiling of USD 10 or 46 attempts, whichever
-comes first. A job's cost is Spot compute over its accounting interval, from
+comes first (raised to USD 25 or 100 attempts by the addenda change below). A job's cost is Spot compute over its accounting interval, from
 its creation to its terminal state, at its host's Spot rate. Before each
 dispatch, every job already outstanding and the one about to go are each
 reserved their rendered `maxRunDuration` plus a ten-minute provisioning
 allowance at that rate (a subject timeout is not the worst case: an 1,800 s
 timeout renders a 3,005 s `maxRunDuration`). When spent cost plus that reserve
-would exceed USD 10, nothing further is dispatched, and outstanding jobs run to
-their own limits. USD 10 is therefore a limit on dispatch, not a guarantee on
+would exceed the USD ceiling, nothing further is dispatched, and outstanding jobs run to
+their own limits. The USD ceiling is therefore a limit on dispatch, not a guarantee on
 the final account: queueing and Spot provisioning before a task starts are not
 bounded by `maxRunDuration`, so a job can outlast its reserve, and any overrun
 is reported with the campaign's spend. Replacement attempts count against both
 ceilings.
 
+**Screening addenda and ceiling — 2026-12-16.** A tool registered after a rung
+has run enters that rung through an addendum: a plan of its own on the same
+fixture, cohort allocation, replay settings, timeout and rules, in a stage
+directory beside the rung's plan, which stays as it ran. Advancement is per
+configuration: each one joins a later rung only on its own pass of rule 1 on
+the earlier rung and the later gates that apply to it. A configuration added
+to a rung that has run enters the same way.
+
+One such configuration is declared before its data. On the first rung each of
+the five tools in the two selection categories (rclone's walk, s7cmd, ps3, s3p
+and Swath) ran at its documented default and one other setting of its main
+knob, as did the two assisted modes; the six serial chains have no width knob,
+and s4cmd did not run. At s7cmd's default discovery depth of 2, FourCast's
+`dataset/ufs/atmos` (2,590 pages) and `dataset/ufs/mom6` (1,280 pages) are each
+listed as one serial leaf scan (the fixture's structure and the tool's
+documented mechanism), so its width cannot change most of that listing. Its
+other documented discovery knob, `--max-parallel-listing-max-depth`, is
+therefore explored once, at c64 on FourCast and on NARA, at 4: the smallest
+depth at which FourCast has no leaf scan above 100 pages (at 3,
+`dataset/ufs/atmos/train` is still one 2,054-page scan). The other tools
+already have the equivalent: ps3's prefix count is explored, rclone's walk has
+no discovery depth (its `--max-depth` bounds the listing, not the walk), and
+s3p's bisection and Swath's range engine have no discovery-depth knob. Swath's
+range engine does carry a fixed implementation constant tuned on this first
+rung's bucket: a bounded range's structure probe covers at most two folder
+levels (`structureLevels = 2`) because "on fourcastnetgfs the first two levels
+gave 93 % of the folder pivots, so the probe stops there"
+(`internal/source/keyrange/structure.go:37-41`, applied at `:103-119`, at
+v0.6.0). The open frontier follows a separate rule that can probe the scope
+root and two further folders (`:78-94`, chosen at `:161-165`). The constant is
+not a command-line knob and no cell compensates for it; it is disclosed
+wherever Swath's screen rows appear. In the selection order, "documented
+default width" means every knob the plan states at its documented default, so
+a configuration that moves any knob, as this one moves depth, ranks with the
+non-default configurations.
+
+The NBM s7cmd cell is a separate diagnostic revisit of the 2026-09 release's
+failure on that fixture: it runs after selection is frozen, and its outcome
+does not enter eligibility.
+
+The campaign ceiling rises to USD 25 or 100 attempts, whichever comes first,
+with the same reserve and stop rules. It was set for eleven tools; the owner
+has since asked for four more (DataChain, disky, obstore and Daft) to be made
+runnable and screened, at about ten first-rung cells each plus their later
+rungs, and the rungs planned for the first eleven already take the count to
+43. The first rung took 21 attempts
+([receipt](../receipts/fourcast-go-screen-20261216/README.md)); spend to date
+is USD 0.46 (the campaign ledger, not a receipt field). Nothing else in the
+rules changes.
+
 **Live-only subjects — 2026-12-16.** A tool or mode whose requests the replay
-server cannot answer is run on live S3 only, not screened on replay: disky's
-adaptive mode, which sends `HeadObject` on the start key of every range it
-splits off and is answered 405
-([its entry](../tools/disky/docs/running.md#the-replay-instrument-and-the-head)),
+server cannot answer runs on live S3 only and is not screened on replay:
+disky's adaptive mode, which sends `HeadObject` on the start key of a range it
+splits off and is answered 405 by the server, so that a run cannot finish once
+it splits ([its entry](../tools/disky/docs/running.md#the-replay-instrument-and-the-head)),
 and s4cmd, which lists with `ListObjects` v1 only. This is a limit of the
 instrument, not a finding about the tool. Such a cell runs on the first rung's
 real bucket (`noaa-nws-fourcastnetgfs-pds` in the 2026-12 campaign),
 serialized with every other live-S3 subject as the live stage above is (one
 subject driving the bucket at a time, each attempt through terminal settlement
 before the next is dispatched), on Spot, one attempt per cell, purpose
-`diagnostic`, inside the campaign's spend ceilings, and it stops the live
-stage on the same conditions: any `SlowDown`, an unexplained count mismatch,
-drift, or a budget breach. It is in neither selection category and outside
-advancement rules 1 to 3: it is neither advanced nor set aside by them, and
-nothing is projected from it. Its rows are never compared by wall time with
-replay rows, and a live-S3 row is never a measurement
+`diagnostic`, inside the campaign's ceilings, and it stops the live stage on
+the same conditions: any `SlowDown`, an unexplained count mismatch, drift, or a
+budget breach. A `SlowDown` stops the stage when the attempt's records show
+one (a subject that failed on it, or one its retained logs name); one absorbed
+by an SDK's own retries leaves no record the stage can act on. A live-only
+cell is in neither selection category and outside advancement rules 1 to 3:
+it is neither advanced nor set aside by them, and nothing is projected from
+it. Its rows are never compared by wall time with replay rows, and a live-S3
+row is never a measurement
 ([`publishing.md`](../benchmark/docs/publishing.md#publication-status)).
 
 A live bucket has no staged count, and `verify` compares only
 `purpose = measurement` attempts
-([`running.md`](../benchmark/docs/running.md#verify)), so a live-only row is
-checked in two ways. Its worker record must be clean, by the one definition
-`verify` applies (`verify.check_worker_record`). And its row count must agree
-with a same-window reference listing: the aws-cli `s3api-v2-text` mode, one
-serial `ListObjectsV2` chain, run in the same plan immediately before the
-first live-only cell and again (`submit --repeat`) immediately after the last,
-never concurrently with any subject. If the two reference counts differ, the
-bucket moved within the window and the live-only counts are unresolved, not
-failures; if they agree and a live-only count differs, that is an unexplained
-count mismatch. Agreement is cardinality, not key-by-key verification, and the
-reference is another tool's listing, not ground truth.
+([`running.md`](../benchmark/docs/running.md#verify)). A live-only row is
+therefore judged against a same-window reference listing: the aws-cli
+`s3api-v2-text` mode, one serial `ListObjectsV2` chain, run as one bracket
+around all the live-only cells on the bucket, once immediately before the
+first and once (`submit --repeat`) immediately after the last, never
+concurrently with any subject. A reference or a live-only row is usable only
+if it settled, its evidence is bound to its result (`RESULT_BOUND`), its
+subject and its worker both exited 0, and the worker recorded a row count with
+no row-count or product error. A usable live-only row whose count equals both
+usable reference counts agrees. If either reference is unavailable or
+unusable, or the two disagree, every live-only row in the bracket is
+unresolved: a disagreement may mean the bucket changed between them or that one
+of them listed wrongly, and the bracket cannot tell which. If both references
+are usable and agree and a usable live-only row's count differs, that is an
+unexplained count mismatch. A live-only subject that failed is recorded as
+that subject's failure, whatever the references show. Agreement is cardinality,
+not key-by-key verification, and the reference is another tool's listing, not
+ground truth.
+
+Before the first live-only dispatch, the access each subject will use is
+checked by a harness job that receives the signing credential the way every
+signed case does, through the job's secret reference: a signed listing
+succeeds, a signed `HeadObject` returns 200 on an existing object and 404 on
+an absent key, and the unsigned reference sees the same listing. Nobody,
+operator or agent, fetches, reads or hand-uses the credential. An access
+failure is a setup problem, not a result about the tool.
 
 ### Stage 2 — focused real-S3 validation
 
