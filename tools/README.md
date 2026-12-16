@@ -85,6 +85,7 @@ Source-only research entries, not runnable capsules, with no study run records o
 | candidate | pinned source | what it is | entry |
 | --- | --- | --- | --- |
 | obstore | `py-v0.12.1` @ `117240d`, Rust `object_store` 0.14.2 | Python bindings over Rust `object_store`; one serial `ListObjectsV2` chain streamed as Python dicts or Arrow batches | [`obstore/`](obstore/) |
+| Daft | v0.7.26 (`aad22b9`), latest stable on 2026-12-16 | `daft.from_glob_path` metadata DataFrame: a per-directory delimiter walk that falls back to one flat serial chain on wide directories; key and size only, marker objects filtered | [daft/](daft/) |
 
 ### Not run, kept for context
 
