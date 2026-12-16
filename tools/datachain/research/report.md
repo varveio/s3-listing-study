@@ -58,7 +58,8 @@ At the start of each listing `[SRC src/datachain/client/s3.py:1089-1129; src/dat
 
 With version listing, `list_storage` yields only rows marked latest unless
 `versions="all"` `[SRC src/datachain/lib/dc/storage.py:502-516 @ 8b7e923]`;
-`read_storage` keeps all rows in its snapshot and applies the same selection to
+`read_storage` writes every listed page to its snapshot unfiltered
+`[SRC src/datachain/lib/listing.py:702-741 @ 8b7e923]` and applies the same selection to
 the chain `[SRC src/datachain/lib/dc/storage.py:322-327; src/datachain/lib/listing.py:170-176 @ 8b7e923]`.
 
 ## Request shape and continuation
@@ -79,8 +80,9 @@ Braces are expanded first; a URI is then split at its first path segment
 containing `*`, `?` or `[` into a base and a pattern, and a pattern ending in `/`
 gets `**` appended (or `*` with `recursive=False`)
 `[SRC src/datachain/lib/dc/storage_pattern.py:39-99; src/datachain/lib/dc/storage_pattern.py:121-141 @ 8b7e923]`.
-`read_storage` lists the base and selects rows with the pattern and `recursive`
-`[SRC src/datachain/lib/dc/storage.py:295-327; src/datachain/lib/dc/storage_pattern.py:144-160 @ 8b7e923]`.
+`read_storage` selects rows with the pattern and `recursive` from a snapshot
+covering the base, which may be a reused snapshot of an ancestor prefix
+`[SRC src/datachain/lib/dc/storage.py:295-327; src/datachain/lib/dc/storage.py:730-744; src/datachain/lib/dc/storage_pattern.py:144-160 @ 8b7e923]`.
 `list_storage` can also narrow its requests: to one level for `recursive=False`
 without a pattern; for patterns, to their common literal head, at one level when
 no alternative descends (more than one segment, or exactly `**`); if any URI on a
@@ -121,8 +123,10 @@ the range and above its start, a range that has a start key or has read more
 than one page may hand up to two split keys to new ranges, each only while open
 ranges are below `max_ranges`; the range's `hi` moves down to each key
 `[SRC src/datachain/client/ranges.py:329-370 @ 8b7e923]`. A key is a numeric
-midpoint between the last key read and `hi`, capped by distances scaled from
-`YOUNG_PAGES` and `SPLIT_PAGES` (both 4) and the range's age, and is rejected
+midpoint between the last key read and `hi`; depending on whether a reference key
+sorting before the last key is available, it may be capped by a distance scaled
+from `YOUNG_PAGES` and `SPLIT_PAGES` (both 4) and the range's age (the older
+initial range has no start key, so its first candidate is uncapped), and it is rejected
 unless, among other checks, it lies strictly inside the range and under the
 listing prefix
 `[SRC src/datachain/client/ranges.py:25-26; src/datachain/client/ranges.py:94-164 @ 8b7e923]`.
@@ -132,7 +136,7 @@ listing prefix
 - *Worker slots*: `max_ranges` worker tasks, each with one range-page fetch in
   flight; `max_ranges` is 64 when a pool with capacity above zero exists, else 16
   `[SRC src/datachain/client/ranges.py:18-20; src/datachain/client/ranges.py:196; src/datachain/client/ranges.py:208-209; src/datachain/client/ranges.py:236-257; src/datachain/client/ranges.py:303-327 @ 8b7e923]`.
-- *Open ranges*: held below `max_ranges` by the split check, but a folder cut can
+- *Open ranges*: held at or below `max_ranges` by the split check, but a folder cut can
   seed up to `max_ranges` in addition to the initial range. Requests the parent
   sends itself (fetches no child took, the cut, boundary probes) also pass a
   16-permit semaphore
@@ -171,7 +175,9 @@ Each detects a symptom; none certifies completeness.
   listing raises. A boundary one side never reports is never checked
   `[SRC src/datachain/client/ranges.py:263-266; src/datachain/client/ranges.py:372-396 @ 8b7e923]`.
 - **Order**: if a page's first key sorts before its range's start, splitting is
-  turned off and nothing else is checked for that page. Otherwise, a page out of
+  turned off and the remaining order test is skipped for that page; the last-key,
+  range-coverage and continuation checks still run
+  `[SRC src/datachain/client/ranges.py:340-349 @ 8b7e923]`. Otherwise, a page out of
   order internally or starting before what its range already read turns
   splitting off, or raises if the listing has split
   `[SRC src/datachain/client/ranges.py:335-339; src/datachain/client/ranges.py:398-407 @ 8b7e923]`.
@@ -193,10 +199,12 @@ later ranges (*inferred* from the invariants). Upstream issue
 
 A row has `source, path, size, version, etag, is_latest, last_modified, location,
 md5, is_deleted` `[SRC src/datachain/lib/file.py:1357-1371 @ 8b7e923]`. For a listed
-S3 object: key, size, ETag with quotes stripped; `last_modified` via
-`datetime.fromisoformat` with botocore's parser as fallback, so awareness of a
-time zone is not enforced
-`[SRC src/datachain/client/s3.py:153-165 @ 8b7e923]`; `version` empty from
+S3 object: key, size, ETag with quotes stripped; `last_modified`, on DataChain's
+own listing session, via `datetime.fromisoformat` with botocore's parser as
+fallback, so awareness of a time zone is not enforced
+`[SRC src/datachain/client/s3.py:153-165; src/datachain/client/s3.py:409-414 @ 8b7e923]`;
+a caller-supplied session is kept and its parser's `LastModified` is used as is
+`[SRC src/datachain/client/s3.py:706-712; src/datachain/client/s3.py:1221 @ 8b7e923]`; `version` empty from
 `ListObjectsV2`, and from `ListObjectVersions` the version id, with `null` cleared
 only on the latest version
 `[SRC src/datachain/client/s3.py:335-354; src/datachain/client/s3.py:1210-1226 @ 8b7e923]`;
@@ -258,7 +266,7 @@ globs, braces ([Scope](#scope)). Accepted but ineffective for the listing:
 settings: page size 1,000, `max_ranges` 16/64, children after 10,000 rows,
 `YOUNG_PAGES`/`SPLIT_PAGES` 4, and `FETCH_WORKERS = 100`, which serves the older
 per-directory walk S3 no longer uses
-`[SRC src/datachain/client/fsspec.py:50; src/datachain/client/fsspec.py:978-982 @ 8b7e923]`.
+`[SRC src/datachain/client/fsspec.py:50; src/datachain/client/fsspec.py:426-452; src/datachain/client/fsspec.py:978-982 @ 8b7e923]`.
 
 ## Not derived here — for the capsule step
 
