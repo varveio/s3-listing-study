@@ -67,7 +67,7 @@ charts:
     select:
       pick: best-successful-wall-per-tool
       where:
-        classification.purpose: diagnostic
+        classification.purpose: [diagnostic, measurement]
     metric: outcome.wall_seconds
     axis_label: wall seconds
     series_label: "{tool.name} {tool.mode}"
@@ -117,8 +117,26 @@ def tiny_campaign(tmp_path: Path) -> tuple[sqlite3.Connection, str]:
     return con, adapter_root(tmp_path, "alpha", "beta")
 
 
-def export(tmp_path: Path, output: Path, *, body: str = SPEC) -> public_export.Release:
-    con, root = tiny_campaign(tmp_path)
+def measurement_campaign(tmp_path: Path) -> tuple[sqlite3.Connection, str]:
+    """A replay measurement whose timing gate fails, and a live-S3 measurement."""
+    con = fixture_ledger(tmp_path)
+    write_evidence(
+        record(con, tmp_path, tool="alpha", digest="aaaa", replay=replay_document(tmp_path)),
+        argv=["/usr/bin/alpha"],
+        tool_version="1.2.3",
+    )
+    write_evidence(
+        record(con, tmp_path, tool="beta", digest="bbbb"),
+        argv=["/usr/bin/beta"],
+        tool_version="0.9",
+    )
+    return con, adapter_root(tmp_path, "alpha", "beta")
+
+
+def export(
+    tmp_path: Path, output: Path, *, body: str = SPEC, campaign: Any = tiny_campaign
+) -> public_export.Release:
+    con, root = campaign(tmp_path)
     release = public_export.build_release(
         ledger.attempt_rows(con),
         spec=public_export.load_release_spec(spec_at(tmp_path, body)),
@@ -247,19 +265,54 @@ def test_the_validator_catches_a_leaked_path_in_a_generated_file(tmp_path: Path)
     assert any("home-directory path" in problem for problem in public_validate.validate(directory))
 
 
-def test_the_validator_catches_a_diagnostic_relabelled_as_a_measurement(tmp_path: Path) -> None:
-    export(tmp_path, tmp_path / "out")
+def test_a_measurement_that_fails_its_gate_is_published_refused(tmp_path: Path) -> None:
+    """The failed run stays in the data, and the release still validates."""
+    release = export(tmp_path, tmp_path / "out", campaign=measurement_campaign)
+    replayed = next(row for row in release.rows if row["attempt_id"] == "alpha.aaaa.s1")
+    assert replayed["classification"]["replay_timing"] == "INSUFFICIENT_EVIDENCE"
+    assert replayed["classification"]["publication_status"] == "measurement_refused"
+    assert public_validate.validate(tmp_path / "out" / "test-release") == []
+
+
+def test_a_live_s3_measurement_validates(tmp_path: Path) -> None:
+    release = export(tmp_path, tmp_path / "out", campaign=measurement_campaign)
+    live = next(row for row in release.rows if row["attempt_id"] == "beta.bbbb.s1")
+    assert live["replay"] is None
+    assert live["classification"]["publication_status"] == "measurement"
+    assert public_validate.validate(tmp_path / "out" / "test-release") == []
+
+
+@pytest.mark.parametrize(
+    ("attempt_id", "forge"),
+    [
+        # A diagnostic relabelled as a measurement.
+        ("alpha.aaaa.s1", {"purpose": "diagnostic", "publication_status": "measurement"}),
+        # A gate-failing replay measurement relabelled as passing.
+        ("alpha.aaaa.s1", {"publication_status": "measurement"}),
+        # A replay row that drops its capacity status to pass for a live one.
+        (
+            "alpha.aaaa.s1",
+            {"publication_status": "measurement", "capacity_status": None, "replay_timing": None},
+        ),
+        # A passing live measurement hidden as refused.
+        ("beta.bbbb.s1", {"publication_status": "measurement_refused"}),
+    ],
+)
+def test_the_validator_refuses_a_forged_publication_status(
+    tmp_path: Path, attempt_id: str, forge: dict[str, Any]
+) -> None:
+    export(tmp_path, tmp_path / "out", campaign=measurement_campaign)
     directory = tmp_path / "out" / "test-release"
     rows = [
         json.loads(line) for line in directory.joinpath("attempts.jsonl").read_text().splitlines()
     ]
-    rows[0]["classification"]["publication_status"] = "measurement"
+    forged = next(row for row in rows if row["attempt_id"] == attempt_id)
+    forged["classification"].update(forge)
     directory.joinpath("attempts.jsonl").write_text(
         "".join(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n" for row in rows)
     )
     assert any(
-        "without a calibrated capacity" in problem
-        for problem in public_validate.validate(directory)
+        f"{attempt_id}: published as" in problem for problem in public_validate.validate(directory)
     )
 
 

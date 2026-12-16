@@ -31,10 +31,10 @@ from typing import Any
 from benchmark.public_export import (
     ROW_SCHEMA_VERSION,
     forbidden_hits,
+    publication_status,
     sha256_hex,
     sort_key,
 )
-from benchmark.replay import TIMING_VALID
 
 TEXT_SUFFIXES = {".json", ".jsonl", ".csv", ".svg", ".md", ".sha256", ".txt"}
 
@@ -111,14 +111,19 @@ def check_rows(
         if row.get("release_id") != manifest.get("release_id"):
             yield f"{attempt}: release_id does not match the manifest"
         classification = row.get("classification") or {}
-        if classification.get("publication_status") == "measurement" and not (
-            classification.get("purpose") == "measurement"
-            and classification.get("capacity_status") == "CALIBRATED"
-            and classification.get("replay_timing") == TIMING_VALID
-        ):
+        status = classification.get("publication_status")
+        expected = publication_status(classification)
+        if (row.get("replay") is None) != (classification.get("capacity_status") is None):
+            # Only a live-S3 row may lack a capacity status; a replay row that
+            # drops it would otherwise pass the live rule.
             yield (
-                f"{attempt}: published as a measurement without a calibrated capacity and a "
-                "valid delivered timing"
+                f"{attempt}: published as {status} with a capacity status that contradicts "
+                "its replay block"
+            )
+        elif status != expected:
+            yield (
+                f"{attempt}: published as {status}, but its purpose, capacity status and "
+                f"replay timing give {expected}"
             )
         for metric, value in (row.get("outcome") or {}).items():
             if value == "-" or value == "":

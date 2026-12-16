@@ -537,11 +537,21 @@ def native_summary_block(summary: Mapping[str, Any] | None) -> dict[str, Any] | 
     }
 
 
+MEASUREMENT_REFUSED = "measurement_refused"
+
+
 def publication_status(bound: Mapping[str, Any]) -> str:
-    """`measurement` only where the campaign's own gate already says so."""
-    if report.is_publishable_measurement(dict(bound)) and bound["purpose"] == "measurement":
+    """`measurement` only where the campaign's own gate already says so.
+
+    A measurement-purpose row that fails the gate is published as
+    `measurement_refused`, never dropped and never as its purpose. Takes a bound
+    report row or a public row's `classification`; the validator uses the latter.
+    """
+    if bound["purpose"] != "measurement":
+        return str(bound["purpose"])
+    if report.is_publishable_measurement(bound):
         return "measurement"
-    return str(bound["purpose"])
+    return MEASUREMENT_REFUSED
 
 
 def wall_keys_per_second(row_count: object, wall_seconds: object) -> float | None:
@@ -1229,10 +1239,13 @@ def build_release(
             "detail": DISCLOSURE_NO_MEASUREMENT,
             "affects": "every row",
         }
-        if not any(row["classification"]["publication_status"] == "measurement" for row in rows)
+        if not any(row["classification"]["purpose"] == "measurement" for row in rows)
         else {
             "id": "measurement-rows-present",
-            "detail": "Some rows passed the campaign's publishable-measurement gate.",
+            "detail": (
+                "Some rows carry purpose=measurement. Only those published as measurement passed "
+                f"the campaign's publishable-measurement gate; a {MEASUREMENT_REFUSED} row did not."
+            ),
             "affects": "see classification.publication_status",
         },
         {
@@ -1448,8 +1461,10 @@ An unavailable metric is `null` — never `0`, never `"-"`, never an empty
 string. Failed, cancelled and evidence-less attempts are rows, not omissions.
 `classification.publication_status` never says `measurement` unless the
 campaign's own gate says the row is a publishable measurement: `purpose ==
-measurement`, `capacity_status == CALIBRATED`, and `replay_timing ==
-TIMING_VALID`.
+measurement`, and either `capacity_status == CALIBRATED` and `replay_timing ==
+TIMING_VALID` on a replay row, or both `null` on a live-S3 row (`replay` is
+`null`). A measurement-purpose row that fails the gate stays in the data as
+`measurement_refused`: the run is recorded, its timing is not a measurement.
 
 A fixture's `object_count` is the staged bundle's count or `null`. It is never
 inferred from what a tool returned; `observed_row_counts` carries that

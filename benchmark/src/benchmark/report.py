@@ -36,6 +36,7 @@ import json
 import math
 import sqlite3
 import sys
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -287,12 +288,17 @@ def report_rows(db_rows: list[sqlite3.Row], *, adapter_root: str) -> list[dict[s
     return rows
 
 
-def is_publishable_measurement(row: dict[str, Any]) -> bool:
-    """A replay timing must be calibrated and pass its delivered-treatment gate."""
+def is_publishable_measurement(row: Mapping[str, Any]) -> bool:
+    """A replay timing must be calibrated and pass its delivered-treatment gate.
+
+    A live-S3 row has no replay instrument, so it carries neither a capacity
+    status nor a replay timing. Absent is `-` here and `null` in a public row;
+    the public validator applies this same predicate to the committed files.
+    """
     if row["purpose"] != "measurement":
         return False
-    if row["capacity_status"] == "-":
-        return True
+    if row["capacity_status"] in ("-", None):
+        return row["replay_timing"] in ("-", None)
     return bool(
         row["capacity_status"] == "CALIBRATED"
         and row["replay_timing"] == replay_contract.TIMING_VALID
