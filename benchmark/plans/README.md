@@ -527,27 +527,45 @@ A tool registered after a plan was written is the one exception, because that
 plan cannot mention it without an edit, and a plan with data stays as it ran.
 Registering a tool therefore adds one entry to
 [`late-registrations.yaml`](late-registrations.yaml) naming the tool, a reason,
-and every plan that predates it, one path at a time:
+and every plan that predates it, each by path and by the SHA-256 of its exact
+bytes (the `plan_sha256` the plan's rows would carry). The entry is generated,
+not written by hand:
 
-```yaml
-late_registrations:
-  - tool: obstore
-    reason: registered after these plans were written; it enters each rung through an addendum
-    plans:
-      - benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml
-      - benchmark/plans/canaries/go-replay/noaa-nws-fourcastnetgfs-pds.yaml
+```
+uv run python -m benchmark.plan_cli --late-registration obstore
 ```
 
-and one addendum plan (`go-screen-addendum-<tool>/`, above) for each rung that
-has run and that the tool enters. It never edits an existing plan. The entry is
-narrow by construction: a plan it does not name must still run or exclude the
-tool, so a plan written after the registration cannot omit it silently, and
-`check_roster` refuses a named plan that also runs or excludes the tool, an
-entry for an unregistered tool, and a path that does not exist. The list is the
-plans that load at the registering commit (a plan bound to a frozen release is
-refused at load and is not listed); `resolve-plan` prints each exemption that
-applies, beside the plan's exclusions. Nothing else reads the table: no case
-id, image set, receipt or release row hashes it.
+prints, for the current commit, one item to paste under `late_registrations:`
+(replacing the `[]` for the first one):
+
+```yaml
+  - tool: obstore
+    reason: registered after these plans were written; it enters each rung that has run through an addendum
+    plans:
+      - path: benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml
+        plan_sha256: 6f01d6e891cab4396cb911d30d8ed299fb26eb7594a1c8a5192789cb531b9d5d
+      - ...
+```
+
+The list is every plan that loads at the registering commit and does not run
+or exclude the tool. A plan bound to a frozen release is refused at load and is
+not listed; an addendum written in the registering commit runs the tool, so it
+is not listed either. Alongside the entry, the registering change adds one
+addendum plan (`go-screen-addendum-<tool>/`, above) for each rung that has run
+and that the tool enters. It never edits an existing plan.
+
+What the check then guarantees: an exemption covers exactly the files it lists,
+at exactly the bytes it lists. Any other plan, whether new or a listed one whose
+bytes have changed, must run or exclude the tool itself. A listed plan whose
+bytes change is refused by every roster check until its entry is regenerated,
+so an exempt plan that has run keeps its bytes mechanically, not only by
+convention. `check_roster` also refuses a listed plan that runs or excludes the
+tool, an entry for an unregistered tool, a path that does not exist or is
+reached through a symlink, and a key written twice. What it cannot tell is
+whether a plan listed in the same change that adds it truly predates the tool:
+that is the reviewer's to see in the diff. `resolve-plan` prints each exemption
+that applies, beside the plan's exclusions. Nothing else reads the table: no
+case id, image set, receipt or release row hashes it.
 
 ## A row has a label; identity is minted at submit
 

@@ -41,12 +41,21 @@ map, no legacy origins.
    ([`AGENTS.md`](../../AGENTS.md) § Working conventions).
 5. **Register it with the plans, without editing them.** Every plan must run or
    exclude every registered tool, and a plan with data stays as it ran. The
-   registering change adds one entry to
+   registering change adds one addendum plan per rung that has run and that
+   the tool enters, and one entry to
    [`benchmark/plans/late-registrations.yaml`](../../benchmark/plans/late-registrations.yaml)
-   listing the plans that predate the tool, and one addendum plan per rung
-   that has run and that the tool enters; it never adds an `exclude` line to an
-   existing plan. The rule and an example are in
-   [`benchmark/plans/README.md`](../../benchmark/plans/README.md).
+   listing, by path and digest, the plans that predate the tool. Generate the
+   entry after the tool is registered and its addenda are written, on a branch
+   up to date with `main`, and paste it under `late_registrations:`:
+
+   ```
+   uv run python -m benchmark.plan_cli --late-registration <tool>
+   ```
+
+   It never adds an `exclude` line to an existing plan; a branch that did
+   reverts those lines to the plan's bytes on `main`. After a rebase that
+   brings in new plans, generate the entry again. The rule and what it
+   guarantees are in [`benchmark/plans/README.md`](../../benchmark/plans/README.md).
 
 ## The migration stratum is optional (machinery, 2026-08-02)
 
