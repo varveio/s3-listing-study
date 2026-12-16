@@ -1,0 +1,1081 @@
+{
+  "entrants": {
+    "assisted": [],
+    "categories": {
+      "automatic-prefix-discovery": [
+        {
+          "case_id": "rclone.08665f4acc6f",
+          "configuration": "rclone recursive-walk concurrency=8",
+          "reason": "rule 2: 85.0% of its ceiling at mid; runs once to confirm",
+          "status": "in"
+        },
+        {
+          "case_id": "rclone.2a29c4956de4",
+          "configuration": "rclone recursive-walk concurrency=64",
+          "reason": "rule 1 on first: tool-result (count 2499 != staged 2500)",
+          "status": "out"
+        },
+        {
+          "case_id": "s7cmd.21271e187451",
+          "configuration": "s7cmd recursive-tsv-nosort concurrency=16,parallel_depth=2",
+          "reason": "passed rule 1 on every rung it entered",
+          "status": "in"
+        },
+        {
+          "case_id": "s7cmd.803cc64cd2cc",
+          "configuration": "s7cmd recursive-tsv-nosort concurrency=64,parallel_depth=2",
+          "reason": "rule 1 on first: s7cmd.803cc64cd2cc.s1 is inconclusive (MISSING_EVIDENCE); the cell's one identical replacement has not run",
+          "status": "undetermined"
+        },
+        {
+          "case_id": "ps3.abf07a8cd811",
+          "configuration": "ps3 list concurrency=256,prefix_count=500",
+          "reason": "rule 1 on first: unresolved (no conclusive attempt: ps3.abf07a8cd811.s1 spot-preemption, then ps3.abf07a8cd811.s2 timeout-under-instrument-pressure)",
+          "status": "out"
+        },
+        {
+          "case_id": "ps3.a77d78371dfe",
+          "configuration": "ps3 list concurrency=256,prefix_count=5000",
+          "reason": "rule 1 on first: tool-result (subject exit 124; timed out (graded TIMING_VALID, not a pressure grade); no recorded row count)",
+          "status": "out"
+        }
+      ],
+      "automatic-range-splitting": [
+        {
+          "case_id": "s3p.ef869d563c87",
+          "configuration": "s3p ls-raw concurrency=16,heap_percent=75",
+          "reason": "passed rule 1 on every rung it entered",
+          "status": "in"
+        },
+        {
+          "case_id": "s3p.ba16e1d6dbdf",
+          "configuration": "s3p ls-raw concurrency=100,heap_percent=75",
+          "reason": "passed rule 1 on every rung it entered",
+          "status": "in"
+        },
+        {
+          "case_id": "swath.ceb8242998b2",
+          "configuration": "swath list-tsv concurrency=16",
+          "reason": "passed rule 1 on every rung it entered",
+          "status": "in"
+        },
+        {
+          "case_id": "swath.8db3a6ce25d3",
+          "configuration": "swath list-tsv concurrency=64",
+          "reason": "passed rule 1 on every rung it entered",
+          "status": "in"
+        }
+      ]
+    },
+    "next_rung": "mid",
+    "serial": [
+      {
+        "case_id": "aws-cli.be0a827792f3",
+        "configuration": "aws-cli s3api-v2-text",
+        "reason": "rule 3: a declared single continuation chain runs only on the first rung",
+        "status": "out"
+      },
+      {
+        "case_id": "minio-mc.74980e483d46",
+        "configuration": "minio-mc recursive-json",
+        "reason": "rule 3: a declared single continuation chain runs only on the first rung",
+        "status": "out"
+      },
+      {
+        "case_id": "s3kor.e4508055609d",
+        "configuration": "s3kor list",
+        "reason": "rule 3: a declared single continuation chain runs only on the first rung",
+        "status": "out"
+      },
+      {
+        "case_id": "s3-fast-list.e4508055609d",
+        "configuration": "s3-fast-list list",
+        "reason": "rule 3: a declared single continuation chain runs only on the first rung",
+        "status": "out"
+      },
+      {
+        "case_id": "s5cmd.dc71a1e61ddd",
+        "configuration": "s5cmd recursive-with-dirs",
+        "reason": "rule 3: a declared single continuation chain runs only on the first rung",
+        "status": "out"
+      }
+    ],
+    "undeclared": [
+      {
+        "case_id": "rclone.50a42379e7fc",
+        "configuration": "rclone recursive-fastlist",
+        "reason": "declared in no selection category, assisted or serial set of the decisions file",
+        "status": "out"
+      }
+    ]
+  },
+  "inputs": {
+    "as_of": null,
+    "evidence": "recorded prefixes",
+    "groups": [],
+    "next": [
+      {
+        "objects": 7500,
+        "rung": "mid",
+        "worker_page_deadline_ms": 90.0
+      },
+      {
+        "objects": 50000,
+        "rung": "big",
+        "worker_page_deadline_ms": null
+      }
+    ],
+    "offline": false,
+    "plans": [
+      {
+        "decisions": "synthetic-screen.decisions.yaml",
+        "decisions_sha256": "b0d19b898e8afd3da370fa54c3b5d23eb0f3c2736c8b5c24b047a9fae389e814",
+        "plan": "synthetic-screen.yaml",
+        "plan_sha256": "1864a42fe1ec69724e7e6683e711ff86c9f95af38962afb13ae705a30cb7292f",
+        "rung": "first"
+      }
+    ],
+    "provider_job_records": 19
+  },
+  "record": "campaign-decide/1",
+  "rule2": [
+    {
+      "attempt_id": "s3-fast-list.e4508055609d.s1",
+      "basis": "invented",
+      "case_id": "s3-fast-list.e4508055609d",
+      "ceiling_kib": 2097152,
+      "configuration": "s3-fast-list list",
+      "max_rss_kb": 800000,
+      "n_current": 2500,
+      "projections": [
+        {
+          "n_next": 7500,
+          "percent_of_ceiling": 114.4,
+          "projected_kib": 2400000.0,
+          "rung": "mid",
+          "verdict": "no-further-spend"
+        },
+        {
+          "n_next": 50000,
+          "percent_of_ceiling": 762.9,
+          "projected_kib": 16000000.0,
+          "rung": "big",
+          "verdict": "no-further-spend"
+        }
+      ],
+      "rung": "first"
+    },
+    {
+      "attempt_id": "rclone.08665f4acc6f.s1",
+      "basis": "invented",
+      "case_id": "rclone.08665f4acc6f",
+      "ceiling_kib": 8388608,
+      "configuration": "rclone recursive-walk concurrency=8",
+      "max_rss_kb": 2376772,
+      "n_current": 2500,
+      "projections": [
+        {
+          "n_next": 7500,
+          "percent_of_ceiling": 85.0,
+          "projected_kib": 7130316.0,
+          "rung": "mid",
+          "verdict": "confirm-once"
+        },
+        {
+          "n_next": 50000,
+          "percent_of_ceiling": 566.7,
+          "projected_kib": 47535440.0,
+          "rung": "big",
+          "verdict": "no-further-spend"
+        }
+      ],
+      "rung": "first"
+    },
+    {
+      "basis": "invented",
+      "case_id": "rclone.2a29c4956de4",
+      "configuration": "rclone recursive-walk concurrency=64",
+      "rung": "first",
+      "undetermined": "the cell did not pass rule 1 (tool-result)"
+    }
+  ],
+  "rule3_report_prose_inputs": [
+    {
+      "assumptions": [
+        "every page holds 1,000 keys and the mode lists one unbroken continuation chain, as its tool entry documents from source; the aggregate counts only rule out what contradicts that",
+        "start-up and exit cost are attributed to pages, which over-states h slightly",
+        "the next rung's worker-page deadline is the stated input; a fixture with no capture-derived deadline makes that an assumption",
+        "a projected figure is not a run and never becomes a row; it may appear only as separately labelled prose in a release report, with the attempt id it was computed from"
+      ],
+      "attempt_id": "aws-cli.be0a827792f3.s1",
+      "case_id": "aws-cli.be0a827792f3",
+      "checks": [
+        {
+          "check": "injected latency",
+          "observed": "worker-page deadline 85.0 ms",
+          "ok": true
+        },
+        {
+          "check": "graded TIMING_VALID",
+          "observed": "TIMING_VALID",
+          "ok": true
+        },
+        {
+          "check": "worker-page requests = ceil(N/1000) = 3",
+          "observed": "3",
+          "ok": true
+        },
+        {
+          "check": "pivot_probe requests <= 0 (declared)",
+          "observed": "0",
+          "ok": true
+        },
+        {
+          "check": "structure_probe requests <= 0 (declared)",
+          "observed": "0",
+          "ok": true
+        },
+        {
+          "check": "no HTTP error",
+          "observed": "0",
+          "ok": true
+        },
+        {
+          "check": "the staged count",
+          "observed": "2500 / 2500",
+          "ok": true
+        }
+      ],
+      "claims": [
+        "invented-claim"
+      ],
+      "configuration": "aws-cli s3api-v2-text",
+      "h_ms": 115.0,
+      "inputs": {
+        "wall_seconds": 0.6,
+        "worker_page_deadline_ms": 85.0,
+        "worker_pages": 3
+      },
+      "label": "projected serial wall: report prose input, not a run and not a row",
+      "projections": [
+        {
+          "n_next": 7500,
+          "pages": 8,
+          "projected_seconds": 1.6,
+          "rung": "mid",
+          "worker_page_deadline_ms": 90.0
+        },
+        {
+          "not_projected": "no worker-page deadline stated for it",
+          "rung": "big"
+        }
+      ]
+    },
+    {
+      "attempt_id": "minio-mc.74980e483d46.s1",
+      "case_id": "minio-mc.74980e483d46",
+      "checks": [
+        {
+          "check": "injected latency",
+          "observed": "worker-page deadline 85.0 ms",
+          "ok": true
+        },
+        {
+          "check": "graded TIMING_VALID",
+          "observed": "PRESSURE_DEGRADED",
+          "ok": false
+        },
+        {
+          "check": "worker-page requests = ceil(N/1000) = 3",
+          "observed": "3",
+          "ok": true
+        },
+        {
+          "check": "pivot_probe requests <= 0 (declared)",
+          "observed": "0",
+          "ok": true
+        },
+        {
+          "check": "structure_probe requests <= 0 (declared)",
+          "observed": "0",
+          "ok": true
+        },
+        {
+          "check": "no HTTP error",
+          "observed": "0",
+          "ok": true
+        },
+        {
+          "check": "the staged count",
+          "observed": "2500 / 2500",
+          "ok": true
+        }
+      ],
+      "claims": [
+        "invented-claim"
+      ],
+      "configuration": "minio-mc recursive-json",
+      "not_projected": "fails or cannot show: graded TIMING_VALID (observed PRESSURE_DEGRADED)"
+    },
+    {
+      "attempt_id": "s3kor.e4508055609d.s1",
+      "case_id": "s3kor.e4508055609d",
+      "checks": [
+        {
+          "check": "injected latency",
+          "observed": "worker-page deadline 85.0 ms",
+          "ok": true
+        },
+        {
+          "check": "graded TIMING_VALID",
+          "observed": "TIMING_VALID",
+          "ok": true
+        },
+        {
+          "check": "worker-page requests = ceil(N/1000) = 3",
+          "observed": "4",
+          "ok": false
+        },
+        {
+          "check": "pivot_probe requests <= 0 (declared)",
+          "observed": "0",
+          "ok": true
+        },
+        {
+          "check": "structure_probe requests <= 0 (declared)",
+          "observed": "0",
+          "ok": true
+        },
+        {
+          "check": "no HTTP error",
+          "observed": "0",
+          "ok": true
+        },
+        {
+          "check": "the staged count",
+          "observed": "2500 / 2500",
+          "ok": true
+        }
+      ],
+      "claims": [
+        "invented-claim"
+      ],
+      "configuration": "s3kor list",
+      "not_projected": "fails or cannot show: worker-page requests = ceil(N/1000) = 3 (observed 4)"
+    },
+    {
+      "assumptions": [
+        "every page holds 1,000 keys and the mode lists one unbroken continuation chain, as its tool entry documents from source; the aggregate counts only rule out what contradicts that",
+        "start-up and exit cost are attributed to pages, which over-states h slightly",
+        "the next rung's worker-page deadline is the stated input; a fixture with no capture-derived deadline makes that an assumption",
+        "a projected figure is not a run and never becomes a row; it may appear only as separately labelled prose in a release report, with the attempt id it was computed from"
+      ],
+      "attempt_id": "s3-fast-list.e4508055609d.s1",
+      "case_id": "s3-fast-list.e4508055609d",
+      "checks": [
+        {
+          "check": "injected latency",
+          "observed": "worker-page deadline 85.0 ms",
+          "ok": true
+        },
+        {
+          "check": "graded TIMING_VALID",
+          "observed": "TIMING_VALID",
+          "ok": true
+        },
+        {
+          "check": "worker-page requests = ceil(N/1000) = 3",
+          "observed": "3",
+          "ok": true
+        },
+        {
+          "check": "pivot_probe requests <= 0 (declared)",
+          "observed": "0",
+          "ok": true
+        },
+        {
+          "check": "structure_probe requests <= 0 (declared)",
+          "observed": "0",
+          "ok": true
+        },
+        {
+          "check": "no HTTP error",
+          "observed": "0",
+          "ok": true
+        },
+        {
+          "check": "the staged count",
+          "observed": "2500 / 2500",
+          "ok": true
+        }
+      ],
+      "claims": [
+        "invented-claim"
+      ],
+      "configuration": "s3-fast-list list",
+      "h_ms": 115.0,
+      "inputs": {
+        "wall_seconds": 0.6,
+        "worker_page_deadline_ms": 85.0,
+        "worker_pages": 3
+      },
+      "label": "projected serial wall: report prose input, not a run and not a row",
+      "projections": [
+        {
+          "not_projected": "the mode is also declared accumulating and rule 2 refuses this size",
+          "rung": "mid"
+        },
+        {
+          "not_projected": "the mode is also declared accumulating and rule 2 refuses this size",
+          "rung": "big"
+        }
+      ]
+    },
+    {
+      "case_id": "s5cmd.dc71a1e61ddd",
+      "claims": [
+        "invented-claim"
+      ],
+      "configuration": "s5cmd recursive-with-dirs",
+      "not_projected": "the cell did not pass rule 1 (undetermined)"
+    }
+  ],
+  "rungs": [
+    {
+      "ambiguous": {},
+      "bucket": "synthetic-screen",
+      "cells": [
+        {
+          "attempts": [
+            {
+              "attempt_id": "aws-cli.be0a827792f3.s1",
+              "class": "pass",
+              "detail": "count 2500 = staged; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "SUCCEEDED",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "aws-cli.be0a827792f3",
+          "configuration": "aws-cli s3api-v2-text",
+          "deciding_attempt": "aws-cli.be0a827792f3.s1",
+          "outcome": "pass",
+          "outcome_reason": "count 2500 = staged; graded TIMING_VALID",
+          "replacement_used": false
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "minio-mc.74980e483d46.s1",
+              "class": "pass",
+              "detail": "count 2500 = staged; graded PRESSURE_DEGRADED",
+              "evidence": "RESULT_BOUND",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "SUCCEEDED",
+              "reason": "pass",
+              "timing": "PRESSURE_DEGRADED"
+            }
+          ],
+          "case_id": "minio-mc.74980e483d46",
+          "configuration": "minio-mc recursive-json",
+          "deciding_attempt": "minio-mc.74980e483d46.s1",
+          "outcome": "pass",
+          "outcome_reason": "count 2500 = staged; graded PRESSURE_DEGRADED",
+          "replacement_used": false
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "s3kor.e4508055609d.s1",
+              "class": "pass",
+              "detail": "count 2500 = staged; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "SUCCEEDED",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "s3kor.e4508055609d",
+          "configuration": "s3kor list",
+          "deciding_attempt": "s3kor.e4508055609d.s1",
+          "outcome": "pass",
+          "outcome_reason": "count 2500 = staged; graded TIMING_VALID",
+          "replacement_used": false
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "s3-fast-list.e4508055609d.s1",
+              "class": "pass",
+              "detail": "count 2500 = staged; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "SUCCEEDED",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "s3-fast-list.e4508055609d",
+          "configuration": "s3-fast-list list",
+          "deciding_attempt": "s3-fast-list.e4508055609d.s1",
+          "outcome": "pass",
+          "outcome_reason": "count 2500 = staged; graded TIMING_VALID",
+          "replacement_used": false
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "s5cmd.dc71a1e61ddd.s1",
+              "class": "undetermined",
+              "detail": "ledger state RUNNING",
+              "evidence": "NOT_READ",
+              "evidence_source": "not read (attempt not settled)",
+              "ledger_state": "RUNNING",
+              "reason": "not-settled",
+              "timing": "-"
+            }
+          ],
+          "case_id": "s5cmd.dc71a1e61ddd",
+          "configuration": "s5cmd recursive-with-dirs",
+          "deciding_attempt": null,
+          "outcome": "undetermined",
+          "outcome_reason": "s5cmd.dc71a1e61ddd.s1: ledger state RUNNING",
+          "replacement_used": false
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "rclone.50a42379e7fc.s1",
+              "class": "pass",
+              "detail": "count 2500 = staged; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "SUCCEEDED",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "rclone.50a42379e7fc",
+          "configuration": "rclone recursive-fastlist",
+          "deciding_attempt": "rclone.50a42379e7fc.s1",
+          "outcome": "pass",
+          "outcome_reason": "count 2500 = staged; graded TIMING_VALID",
+          "replacement_used": false
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "rclone.08665f4acc6f.s1",
+              "class": "pass",
+              "detail": "count 2500 = staged; graded CAPACITY_FAILED",
+              "evidence": "RESULT_BOUND",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "SUCCEEDED",
+              "reason": "pass",
+              "timing": "CAPACITY_FAILED"
+            }
+          ],
+          "case_id": "rclone.08665f4acc6f",
+          "configuration": "rclone recursive-walk concurrency=8",
+          "deciding_attempt": "rclone.08665f4acc6f.s1",
+          "outcome": "pass",
+          "outcome_reason": "count 2500 = staged; graded CAPACITY_FAILED",
+          "replacement_used": false
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "rclone.2a29c4956de4.s1",
+              "class": "tool-result",
+              "detail": "count 2499 != staged 2500",
+              "evidence": "RESULT_BOUND",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "SUCCEEDED",
+              "reason": "failed-check",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "rclone.2a29c4956de4",
+          "configuration": "rclone recursive-walk concurrency=64",
+          "deciding_attempt": "rclone.2a29c4956de4.s1",
+          "outcome": "tool-result",
+          "outcome_reason": "count 2499 != staged 2500",
+          "replacement_used": false
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "s7cmd.21271e187451.s1",
+              "class": "inconclusive",
+              "detail": "evidence RESULT_MISMATCH",
+              "evidence": "RESULT_MISMATCH",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "SUCCEEDED",
+              "reason": "RESULT_MISMATCH",
+              "timing": "-"
+            },
+            {
+              "attempt_id": "s7cmd.21271e187451.s2",
+              "class": "pass",
+              "detail": "count 2500 = staged; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "SUCCEEDED",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "s7cmd.21271e187451",
+          "configuration": "s7cmd recursive-tsv-nosort concurrency=16,parallel_depth=2",
+          "deciding_attempt": "s7cmd.21271e187451.s2",
+          "outcome": "pass",
+          "outcome_reason": "count 2500 = staged; graded TIMING_VALID",
+          "replacement_used": true
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "s7cmd.803cc64cd2cc.s1",
+              "class": "inconclusive",
+              "detail": "evidence MISSING_EVIDENCE",
+              "evidence": "MISSING_EVIDENCE",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "FAILED",
+              "reason": "MISSING_EVIDENCE",
+              "timing": "-"
+            }
+          ],
+          "case_id": "s7cmd.803cc64cd2cc",
+          "configuration": "s7cmd recursive-tsv-nosort concurrency=64,parallel_depth=2",
+          "deciding_attempt": null,
+          "outcome": "replacement-owed",
+          "outcome_reason": "s7cmd.803cc64cd2cc.s1 is inconclusive (MISSING_EVIDENCE); the cell's one identical replacement has not run",
+          "replacement_used": false
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "ps3.abf07a8cd811.s1",
+              "class": "unresolved-infrastructure",
+              "detail": "the provider's job record names a Spot preemption",
+              "evidence": "MISSING_EVIDENCE",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "FAILED",
+              "reason": "spot-preemption",
+              "timing": "-"
+            },
+            {
+              "attempt_id": "ps3.abf07a8cd811.s2",
+              "class": "unresolved-infrastructure",
+              "detail": "timed out; delivered treatment graded PRESSURE_DEGRADED",
+              "evidence": "RESULT_BOUND",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "SUCCEEDED",
+              "reason": "timeout-under-instrument-pressure",
+              "timing": "PRESSURE_DEGRADED"
+            }
+          ],
+          "case_id": "ps3.abf07a8cd811",
+          "configuration": "ps3 list concurrency=256,prefix_count=500",
+          "deciding_attempt": null,
+          "outcome": "unresolved",
+          "outcome_reason": "no conclusive attempt: ps3.abf07a8cd811.s1 spot-preemption, then ps3.abf07a8cd811.s2 timeout-under-instrument-pressure",
+          "replacement_used": true
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "ps3.a77d78371dfe.s1",
+              "class": "tool-result",
+              "detail": "subject exit 124; timed out (graded TIMING_VALID, not a pressure grade); no recorded row count",
+              "evidence": "RESULT_BOUND",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "SUCCEEDED",
+              "reason": "failed-check",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "ps3.a77d78371dfe",
+          "configuration": "ps3 list concurrency=256,prefix_count=5000",
+          "deciding_attempt": "ps3.a77d78371dfe.s1",
+          "outcome": "tool-result",
+          "outcome_reason": "subject exit 124; timed out (graded TIMING_VALID, not a pressure grade); no recorded row count",
+          "replacement_used": false
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "s3p.ef869d563c87.s1",
+              "class": "unresolved-infrastructure",
+              "detail": "replay server was not ready before timing; replay evidence records collection errors",
+              "evidence": "RESULT_BOUND",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "SUCCEEDED",
+              "reason": "instrument-refusal",
+              "timing": "INSUFFICIENT_EVIDENCE"
+            },
+            {
+              "attempt_id": "s3p.ef869d563c87.s2",
+              "class": "pass",
+              "detail": "count 2500 = staged; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "SUCCEEDED",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "s3p.ef869d563c87",
+          "configuration": "s3p ls-raw concurrency=16,heap_percent=75",
+          "deciding_attempt": "s3p.ef869d563c87.s2",
+          "outcome": "pass",
+          "outcome_reason": "count 2500 = staged; graded TIMING_VALID",
+          "replacement_used": true
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "s3p.ba16e1d6dbdf.s1",
+              "class": "pass",
+              "detail": "count 2500 = staged; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "SUCCEEDED",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "s3p.ba16e1d6dbdf",
+          "configuration": "s3p ls-raw concurrency=100,heap_percent=75",
+          "deciding_attempt": "s3p.ba16e1d6dbdf.s1",
+          "outcome": "pass",
+          "outcome_reason": "count 2500 = staged; graded TIMING_VALID",
+          "replacement_used": false
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "swath.ceb8242998b2.s1",
+              "class": "unresolved-infrastructure",
+              "detail": "replay error counter changed during the subject interval",
+              "evidence": "RESULT_BOUND",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "SUCCEEDED",
+              "reason": "instrument-refusal",
+              "timing": "INSUFFICIENT_EVIDENCE"
+            },
+            {
+              "attempt_id": "swath.ceb8242998b2.s2",
+              "class": "pass",
+              "detail": "count 2500 = staged; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "SUCCEEDED",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "swath.ceb8242998b2",
+          "configuration": "swath list-tsv concurrency=16",
+          "deciding_attempt": "swath.ceb8242998b2.s2",
+          "outcome": "pass",
+          "outcome_reason": "count 2500 = staged; graded TIMING_VALID",
+          "replacement_used": true
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "swath.8db3a6ce25d3.s1",
+              "class": "pass",
+              "detail": "count 2500 = staged; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "evidence_source": "recorded prefix",
+              "ledger_state": "SUCCEEDED",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "swath.8db3a6ce25d3",
+          "configuration": "swath list-tsv concurrency=64",
+          "deciding_attempt": "swath.8db3a6ce25d3.s1",
+          "outcome": "pass",
+          "outcome_reason": "count 2500 = staged; graded TIMING_VALID",
+          "replacement_used": false
+        }
+      ],
+      "count_exclusions": [],
+      "not_attempted": [],
+      "rung": "first",
+      "staged_count": {
+        "declared": 2500,
+        "manifest_rows": null,
+        "note": "manifest not read: the fixture is bundled in the server image",
+        "rows": 2500,
+        "source": "declared"
+      },
+      "summary": {
+        "pass": 11,
+        "replacement-owed": 1,
+        "tool-result": 2,
+        "undetermined": 1,
+        "unresolved": 1
+      },
+      "unplanned_attempts_in_bucket": []
+    }
+  ],
+  "selection": {
+    "categories": {
+      "automatic-prefix-discovery": {
+        "considered": [
+          {
+            "configuration": "ps3 list concurrency=256,prefix_count=500",
+            "eligible": false,
+            "reasons": [
+              "rule 1 on first: unresolved"
+            ]
+          },
+          {
+            "configuration": "ps3 list concurrency=256,prefix_count=5000",
+            "eligible": false,
+            "reasons": [
+              "rule 1 on first: tool-result"
+            ]
+          },
+          {
+            "configuration": "rclone recursive-walk concurrency=64",
+            "eligible": false,
+            "reasons": [
+              "rule 1 on first: tool-result"
+            ]
+          },
+          {
+            "configuration": "rclone recursive-walk concurrency=8",
+            "eligible": true,
+            "reasons": []
+          },
+          {
+            "configuration": "s7cmd recursive-tsv-nosort concurrency=16,parallel_depth=2",
+            "eligible": true,
+            "reasons": []
+          },
+          {
+            "configuration": "s7cmd recursive-tsv-nosort concurrency=64,parallel_depth=2",
+            "eligible": false,
+            "reasons": [
+              "rule 1 on first: replacement-owed"
+            ]
+          }
+        ],
+        "undetermined": "eligibility is not settled: s7cmd recursive-tsv-nosort concurrency=64,parallel_depth=2 on first: replacement-owed"
+      },
+      "automatic-range-splitting": {
+        "considered": [
+          {
+            "configuration": "s3p ls-raw concurrency=100,heap_percent=75",
+            "eligible": true,
+            "reasons": []
+          },
+          {
+            "configuration": "s3p ls-raw concurrency=16,heap_percent=75",
+            "eligible": true,
+            "reasons": []
+          },
+          {
+            "configuration": "swath list-tsv concurrency=16",
+            "eligible": true,
+            "reasons": []
+          },
+          {
+            "configuration": "swath list-tsv concurrency=64",
+            "eligible": true,
+            "reasons": []
+          }
+        ],
+        "draw": {
+          "case_ids": [
+            "s3p.ba16e1d6dbdf",
+            "swath.8db3a6ce25d3"
+          ],
+          "chosen": "s3p.ba16e1d6dbdf",
+          "seed": 20261216
+        },
+        "selected": "s3p ls-raw concurrency=100,heap_percent=75",
+        "steps": [
+          "five contract fields: 4 of 4",
+          "documented default width: 2 of 4"
+        ]
+      }
+    },
+    "provisional": "computed over the rungs given; final only after the last rung",
+    "seed": 20261216
+  },
+  "spend": {
+    "attempts_proposed": 1,
+    "attempts_used": 20,
+    "ceiling_attempts": 46,
+    "ceiling_usd": 10.0,
+    "fits": true,
+    "fits_attempts": true,
+    "fits_usd": true,
+    "provisioning_allowance_s": 600,
+    "rates": "spot-rates.yaml (us-east1, USD/h, as of 2026-12-16): operator-supplied estimates used for the 2026-12 first-rung reserve; not verified against a price list",
+    "rates_are_estimates": true,
+    "reserve": [
+      {
+        "job": "s5cmd.dc71a1e61ddd.s1",
+        "kind": "outstanding",
+        "machine_type": "n4-highcpu-4",
+        "reserved_seconds": 3605,
+        "usd": 0.090469
+      },
+      {
+        "job": "replacement of s7cmd.803cc64cd2cc.s1",
+        "kind": "proposed",
+        "machine_type": "n4-highcpu-8",
+        "reserved_seconds": 3605,
+        "usd": 0.180939
+      }
+    ],
+    "reserve_usd": 0.2714,
+    "spent": [
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "aws-cli.be0a827792f3.s1",
+        "machine_type": "n4-highcpu-4",
+        "seconds": 600.0,
+        "usd": 0.015057
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "minio-mc.74980e483d46.s1",
+        "machine_type": "n4-highcpu-4",
+        "seconds": 600.0,
+        "usd": 0.015057
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "s3kor.e4508055609d.s1",
+        "machine_type": "n4-highcpu-4",
+        "seconds": 600.0,
+        "usd": 0.015057
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "s3-fast-list.e4508055609d.s1",
+        "machine_type": "n4-highcpu-4",
+        "seconds": 600.0,
+        "usd": 0.015057
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "rclone.08665f4acc6f.s1",
+        "machine_type": "n4-highcpu-8",
+        "seconds": 600.0,
+        "usd": 0.030115
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "rclone.2a29c4956de4.s1",
+        "machine_type": "n4-highcpu-8",
+        "seconds": 600.0,
+        "usd": 0.030115
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "s7cmd.21271e187451.s1",
+        "machine_type": "n4-highcpu-8",
+        "seconds": 600.0,
+        "usd": 0.030115
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "s7cmd.21271e187451.s2",
+        "machine_type": "n4-highcpu-8",
+        "seconds": 600.0,
+        "usd": 0.030115
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "s7cmd.803cc64cd2cc.s1",
+        "machine_type": "n4-highcpu-8",
+        "seconds": 300.0,
+        "usd": 0.015057
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "ps3.abf07a8cd811.s1",
+        "machine_type": "n4-highcpu-8",
+        "seconds": 900.0,
+        "usd": 0.045172
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "ps3.abf07a8cd811.s2",
+        "machine_type": "n4-highcpu-8",
+        "seconds": 600.0,
+        "usd": 0.030115
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "ps3.a77d78371dfe.s1",
+        "machine_type": "n4-highcpu-8",
+        "seconds": 600.0,
+        "usd": 0.030115
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "s3p.ef869d563c87.s1",
+        "machine_type": "n4-highcpu-8",
+        "seconds": 120.0,
+        "usd": 0.006023
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "s3p.ef869d563c87.s2",
+        "machine_type": "n4-highcpu-8",
+        "seconds": 600.0,
+        "usd": 0.030115
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "s3p.ba16e1d6dbdf.s1",
+        "machine_type": "n4-highcpu-8",
+        "seconds": 600.0,
+        "usd": 0.030115
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "swath.ceb8242998b2.s1",
+        "machine_type": "n4-highcpu-8",
+        "seconds": 600.0,
+        "usd": 0.030115
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "swath.ceb8242998b2.s2",
+        "machine_type": "n4-highcpu-8",
+        "seconds": 600.0,
+        "usd": 0.030115
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "swath.8db3a6ce25d3.s1",
+        "machine_type": "n4-highcpu-8",
+        "seconds": 600.0,
+        "usd": 0.030115
+      },
+      {
+        "interval": "provider job record: createTime to updateTime",
+        "job": "rclone.50a42379e7fc.s1",
+        "machine_type": "n4-highcpu-4",
+        "seconds": 600.0,
+        "usd": 0.015057
+      }
+    ],
+    "spent_plus_reserve_usd": 0.7442,
+    "spent_usd": 0.4728
+  }
+}

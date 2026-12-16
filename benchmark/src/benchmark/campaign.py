@@ -1790,6 +1790,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     prune = sub.add_parser("prune")
     prune.add_argument("--group", required=True)
     prune.set_defaults(func=cmd_prune)
+
+    from benchmark import decide
+
+    decide_parser = sub.add_parser(
+        "decide",
+        help="apply the screening rules to the ledger and print a decision record; "
+        "reads only, dispatches nothing",
+    )
+    decide.add_arguments(decide_parser)
+    decide_parser.set_defaults(func=decide.cmd_decide)
     return parser.parse_args(argv)
 
 
