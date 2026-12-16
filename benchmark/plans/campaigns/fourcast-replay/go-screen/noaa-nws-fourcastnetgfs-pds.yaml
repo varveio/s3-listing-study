@@ -25,8 +25,14 @@
 # as rows (rclone's walk runs --files-only). Every cell must count 4,081,170.
 #
 # Accumulating modes (rule 2): s3-fast-list list and list-hinted-fixture
-# (claim listing-accumulates-before-dump); rclone recursive-walk (the 2026-09
-# release report: the per-directory walk holds the whole result set).
+# (claim listing-accumulates-before-dump; its claim that memory grows with the
+# bucket, memory-grows-with-bucket-size, is unverified). rclone recursive-walk
+# is gated as a precaution: the walk accumulates each directory's listing
+# before passing it on, and the 2026-09 release report records the walk at
+# 7.7 GiB resident on a flat 13.87M-key fixture with rclone v1.74.4. That was
+# one huge directory on an older version; whole-result retention is not
+# established on FourCast, whose 4,081,170 keys sit in 3,672 parent-prefix
+# groups.
 #
 # Single continuation chains (rule 3), each with no request of the other two
 # shapes declared:
@@ -35,9 +41,13 @@
 #   s3kor list                   listing-is-serial-paginator
 #   rclone recursive-fastlist    flat-listr-is-serial-undelimited-chain
 #   s5cmd recursive-with-dirs    ls-is-one-serial-list-chain
-#   s3-fast-list list            concurrency-needs-multiple-ranges
-# (claim ids from tools/<tool>/data/claims.json). On FourCast each must show
-# 4,082 worker-page requests.
+#   s3-fast-list list            concurrency-needs-multiple-ranges,
+#                                application-retry-layer
+# (claim ids from tools/<tool>/data/claims.json). s3-fast-list's single chain
+# also rests on its entry's source reading: with no hints one range is listed by
+# flat_list through the SDK paginator with no MaxKeys (docs/mechanism.md,
+# tasks_s3.rs:108-305 @ f36fe97); a last-seen-key resume would show as an extra
+# request. On FourCast each mode must show 4,082 worker-page requests.
 #
 # Selection categories and documented default widths:
 #   automatic prefix discovery: rclone recursive-walk (--checkers 8),

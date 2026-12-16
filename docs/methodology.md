@@ -586,27 +586,36 @@ Advancement rules, fixed before any screen result is read:
    preemption; an instrument refusal (replay evidence `REFUSED`, or a failure
    before the subject started: staging, fixture check or server readiness);
    and a timeout on an attempt graded `PRESSURE_DEGRADED` or
-   `CAPACITY_FAILED`. Such a cell gets at most one identical replacement
-   attempt, and both attempts stay in the data; a cell still unresolved after
-   it does not pass and is reported as unresolved infrastructure. Every other
-   outcome is the tool's result.
+   `CAPACITY_FAILED`. An attempt whose evidence is not bound to its result
+   (the report's `MISSING_EVIDENCE`, `RESULT_UNAVAILABLE`, `IDENTITY_MISMATCH`
+   or `RESULT_MISMATCH`) is inconclusive: it does not pass and says nothing
+   about the tool. Either kind uses the cell's one identical replacement
+   attempt, and both attempts stay in the data; a cell with no conclusive
+   attempt after it does not pass and is reported as unresolved. Every other
+   outcome, a bound attempt that fails a check above, is the tool's result.
 2. **Memory.** For each mode the plan declares as accumulating its listing,
    the next rung's memory is projected as `max_rss_kb × N_next / N_current`
    and compared with the cell's `container_memory_gb` in KiB. Above the
    ceiling, no further spend is made on that mode; between 80 % and 100 % of
    it, the next rung runs once to confirm; below 80 %, the mode advances. No
    baseline is subtracted (the recorded floor is the worker's, not the
-   subject's; [`model.md`](../benchmark/docs/model.md#a-memory-figure-is-a-figure-of-one-invocation-above-a-floor)),
-   so linear scaling over-projects; it is chosen because it is conservative
-   and exact to apply.
+   subject's; [`model.md`](../benchmark/docs/model.md#a-memory-figure-is-a-figure-of-one-invocation-above-a-floor)).
+   Scaling through zero is a predeclared screening assumption, chosen because
+   it is exact to apply: it gives a larger estimate than a linear model with a
+   positive baseline, but it does not bound the next rung's actual memory.
 3. **Serial chains.** A mode the plan declares a single continuation chain,
-   citing the claim in its tool entry, runs only on the first rung. That
-   attempt must pass rule 1 under injected latency, and the server's meters
-   must show `ceil(N / 1000)` worker-page requests (4,082 on FourCast, whose
-   last page holds 170 keys), no request of the other two shapes beyond what
-   the plan declares for the mode, and no HTTP error. With the count equal to
-   the staged count, an exact request count is what establishes full pages and
-   no retry the server served. The per-page overhead is
+   citing its tool entry, runs only on the first rung. A later rung is
+   projected only from a first-rung attempt that passed rule 1 under injected
+   latency and graded `TIMING_VALID`; a pressure-affected attempt still
+   decides function, but its wall would carry server pressure into every
+   projected page. The projection assumes full 1,000-key pages and one
+   unbroken chain, as the mode's entry documents from source. The attempt must
+   be consistent with that model: `ceil(N / 1000)` worker-page requests (4,082
+   on FourCast, whose last page holds 170 keys), no request of the other two
+   shapes beyond what the plan declares for the mode, no HTTP error, and the
+   staged count. These aggregate counts do not prove page sizes or chain
+   continuity; they only rule out what contradicts the model. The per-page
+   overhead is
    `h = wall / pages − deadline`, with the rung's worker-page deadline, and a
    larger rung is stated as `ceil(N_next / 1000) × (deadline_next + h)`. This
    attributes start-up and exit cost to pages, which over-states `h` slightly.
@@ -623,12 +632,16 @@ reported as `not carried further (study decision)`.
 
 Two configurations go forward, one per category: automatic prefix discovery
 and automatic range splitting, with each category's eligible modes named in the
-plan. A configuration is eligible if it passed rule 1 on every rung it entered.
-Among the eligible, preference goes first to a product carrying all five
-contract fields (key, size, etag, mtime, storage class), then to the tool's
-documented default width (the plan names it per tool), then to a draw: the
-remaining case ids, sorted, and `random.Random(20261216).choice` over them. The
-draw is per configuration, not per tool. A category with no eligible
+plan. A configuration is eligible if it completed at least one rung under rule
+1 and was not stopped by rule 2, rule 3 or the spend ceiling; one that entered
+no rung is not eligible. Among the eligible, preference goes first to a product
+carrying all five contract fields (key, size, etag, mtime, storage class), then
+to the tool's documented default width (the plan names it per tool), then to a
+draw. The draw takes one canonical case id per remaining configuration, the id
+of its first-rung case (FourCast in the 2026-12 campaign), sorts them, and
+applies `random.Random(20261216).choice`. It is per configuration, not per
+tool: each of ps3's two prefix-count settings is a configuration, and its
+documented default is 500. A category with no eligible
 configuration leaves its place empty. Assisted modes (harness-supplied shards or
 cut points) fill neither place; no place is reserved for Swath. A configuration
 is set aside for budget only by rule 2, rule 3 or the spend ceiling, and the
@@ -640,11 +653,14 @@ runs serialized, one subject at a time, each through terminal settlement before
 the next is dispatched, and stops on any `SlowDown`, an unexplained count
 mismatch, drift, or a budget breach. Every stage of the 2026-12 campaign runs
 on Spot capacity, under a hard ceiling of USD 10 or 46 attempts, whichever
-comes first. Cost is Spot compute from each job's creation to its terminal
-state at its machine type's rate. Before each dispatch, the worst case of that
-job and of every job still outstanding (its timeout at that rate) is reserved,
-and the job goes only if spent plus reserved stays within the ceiling.
-Replacement attempts count against both limits.
+comes first. A job's cost is Spot compute over its accounting interval, from
+its creation to its terminal state, at its host's Spot rate. Before each
+dispatch, every job already outstanding and the one about to go are each
+reserved their rendered `maxRunDuration` plus a ten-minute provisioning
+allowance at that rate (a subject timeout is not the worst case: an 1,800 s
+timeout renders a 3,005 s `maxRunDuration`). When spent cost plus that reserve
+would exceed USD 10, nothing further is dispatched, and outstanding jobs run to
+their own limits. Replacement attempts count against both ceilings.
 
 ### Stage 2 — focused real-S3 validation
 
