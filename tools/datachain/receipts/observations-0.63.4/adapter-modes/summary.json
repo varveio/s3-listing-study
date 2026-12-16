@@ -1,6 +1,6 @@
 {
   "image": "s3study-datachain-0.63.4-install:local",
-  "image_id": "sha256:f9af204c95684652e7cbec2fef190ac960d9a45e8331695584767abbdc178580",
+  "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
   "endpoint": "http://127.0.0.1:4566",
   "buckets": {
     "main": "datachain-adapter-fixture",
@@ -53,10 +53,10 @@
         "usable_cpu_count= 2"
       ],
       "exit_code": 0,
-      "container_wall_s": 1.218,
+      "container_wall_s": 2.149,
       "stdout_bytes": 25177,
       "normalized_rows": 316,
-      "normalized_sha256": "e9e213d35191f58a8f19904b4ebe540f65feee06afd7e5e5f52ae11cd17cf4dd",
+      "normalized_sha256": "d55b1a64d3cd69695ae5b79af08c8b714beada963f3d0daba4d238b8fca21228",
       "fields_populated": {
         "size": 316,
         "etag": 316,
@@ -67,7 +67,7 @@
       "sink_files": {
         "listing.tsv": {
           "bytes": 25177,
-          "sha256": "da17b436408862a9b5a5fc3a12a9112bb04557f8ece68c53089b94dfc976855c"
+          "sha256": "3d9f894b761f1dd8e4f491bdad46a2b5ff8331953c1338c211ff5123d8443a94"
         }
       },
       "sink_dirs": [],
@@ -112,10 +112,10 @@
         "usable_cpu_count= 2"
       ],
       "exit_code": 0,
-      "container_wall_s": 1.334,
+      "container_wall_s": 2.275,
       "stdout_bytes": 0,
       "normalized_rows": 316,
-      "normalized_sha256": "e9e213d35191f58a8f19904b4ebe540f65feee06afd7e5e5f52ae11cd17cf4dd",
+      "normalized_sha256": "d55b1a64d3cd69695ae5b79af08c8b714beada963f3d0daba4d238b8fca21228",
       "fields_populated": {
         "size": 316,
         "etag": 316,
@@ -126,7 +126,7 @@
       "sink_files": {
         "datachain/db": {
           "bytes": 524288,
-          "sha256": "e17d9d0e2b53de8742956553bd5c5e1ed39e07982c7858f3ffaab40ca58b0335"
+          "sha256": "2d1ef3596f2c6f2ffac87674caf5c55a5da2e757649d768e389556a87e2397e3"
         }
       },
       "sink_dirs": [
@@ -177,10 +177,10 @@
         "usable_cpu_count= 2"
       ],
       "exit_code": 0,
-      "container_wall_s": 1.081,
+      "container_wall_s": 1.397,
       "stdout_bytes": 25177,
       "normalized_rows": 316,
-      "normalized_sha256": "e9e213d35191f58a8f19904b4ebe540f65feee06afd7e5e5f52ae11cd17cf4dd",
+      "normalized_sha256": "d55b1a64d3cd69695ae5b79af08c8b714beada963f3d0daba4d238b8fca21228",
       "fields_populated": {
         "size": 316,
         "etag": 316,
@@ -191,7 +191,7 @@
       "sink_files": {
         "listing.tsv": {
           "bytes": 25177,
-          "sha256": "da17b436408862a9b5a5fc3a12a9112bb04557f8ece68c53089b94dfc976855c"
+          "sha256": "3d9f894b761f1dd8e4f491bdad46a2b5ff8331953c1338c211ff5123d8443a94"
         }
       },
       "sink_dirs": [],
@@ -238,10 +238,10 @@
         "usable_cpu_count= 2"
       ],
       "exit_code": 0,
-      "container_wall_s": 1.172,
+      "container_wall_s": 1.651,
       "stdout_bytes": 0,
       "normalized_rows": 316,
-      "normalized_sha256": "e9e213d35191f58a8f19904b4ebe540f65feee06afd7e5e5f52ae11cd17cf4dd",
+      "normalized_sha256": "d55b1a64d3cd69695ae5b79af08c8b714beada963f3d0daba4d238b8fca21228",
       "fields_populated": {
         "size": 316,
         "etag": 316,
@@ -252,7 +252,7 @@
       "sink_files": {
         "datachain/db": {
           "bytes": 524288,
-          "sha256": "9785715f2288e6bd6e6950362c86544ba261191375f84e0c9d332e3d97437189"
+          "sha256": "8a3152e90de9d1331c893260b7834a5a767bfceae496f62217ab5562bc416591"
         }
       },
       "sink_dirs": [
@@ -303,10 +303,10 @@
         "usable_cpu_count= 2"
       ],
       "exit_code": 0,
-      "container_wall_s": 1.012,
+      "container_wall_s": 1.446,
       "stdout_bytes": 25177,
       "normalized_rows": 316,
-      "normalized_sha256": "e9e213d35191f58a8f19904b4ebe540f65feee06afd7e5e5f52ae11cd17cf4dd",
+      "normalized_sha256": "d55b1a64d3cd69695ae5b79af08c8b714beada963f3d0daba4d238b8fca21228",
       "fields_populated": {
         "size": 316,
         "etag": 316,
@@ -317,7 +317,7 @@
       "sink_files": {
         "listing.tsv": {
           "bytes": 25177,
-          "sha256": "da17b436408862a9b5a5fc3a12a9112bb04557f8ece68c53089b94dfc976855c"
+          "sha256": "3d9f894b761f1dd8e4f491bdad46a2b5ff8331953c1338c211ff5123d8443a94"
         }
       },
       "sink_dirs": [],
@@ -362,10 +362,10 @@
         "usable_cpu_count= 2"
       ],
       "exit_code": 0,
-      "container_wall_s": 1.404,
+      "container_wall_s": 1.168,
       "stdout_bytes": 2391,
       "normalized_rows": 30,
-      "normalized_sha256": "272cadd4ede924263ceb401082342c0194dfe9cd0a65ad6b15d6bd3a156a7fe2",
+      "normalized_sha256": "d71f89618b6e630f4c11665bd19992f68b582434c0ff4e5ca88be4859ac12987",
       "fields_populated": {
         "size": 30,
         "etag": 30,
@@ -376,7 +376,7 @@
       "sink_files": {
         "listing.tsv": {
           "bytes": 2391,
-          "sha256": "d2261c4c50db26d1830af74af27ae4f31b14d8bb9e6243796aac18e063ef65e0"
+          "sha256": "7804759c6b0dccd8487ab0d66471e9d0e426527616957eeb8838f8fea7db815c"
         }
       },
       "sink_dirs": [],
@@ -421,10 +421,10 @@
         "usable_cpu_count= 2"
       ],
       "exit_code": 0,
-      "container_wall_s": 1.186,
+      "container_wall_s": 1.672,
       "stdout_bytes": 0,
       "normalized_rows": 30,
-      "normalized_sha256": "272cadd4ede924263ceb401082342c0194dfe9cd0a65ad6b15d6bd3a156a7fe2",
+      "normalized_sha256": "d71f89618b6e630f4c11665bd19992f68b582434c0ff4e5ca88be4859ac12987",
       "fields_populated": {
         "size": 30,
         "etag": 30,
@@ -435,7 +435,7 @@
       "sink_files": {
         "datachain/db": {
           "bytes": 475136,
-          "sha256": "30fc91e658843e73e29a5c63b713583d6561461bb25ddce8cd24e70ef23bdfdd"
+          "sha256": "987320a872c20a51e430983fe6168276376777e5f1536c0b68ae63b409c86c01"
         }
       },
       "sink_dirs": [
@@ -484,14 +484,14 @@
         "usable_cpu_count= 2"
       ],
       "exit_code": 0,
-      "container_wall_s": 0.886,
+      "container_wall_s": 1.501,
       "stdout_bytes": 214,
       "normalize_error": "datachain normalize.py (list-storage-tsv) exited 1: normalize.py: list-storage-tsv: DataChainOutputError: line 1: key: key contains b'\\n', which the one-record-per-line, 5-column format cannot carry, and this contract escapes nothing: b'line\\nfeed'\n",
       "count_rows_error": "datachain: count_rows failed: line 1: key: key contains b'\\n', which the one-record-per-line, 5-column format cannot carry, and this contract escapes nothing: b'line\\nfeed'",
       "sink_files": {
         "listing.tsv": {
           "bytes": 214,
-          "sha256": "d21b4c8631d44a188de0ae2b3bbb0a081e546a3539e0060ce0820badbf8eac94"
+          "sha256": "05407e0db7637b93b156844e67a488c61c05a1ee5dd1546017db21e3c11e1a0c"
         }
       },
       "sink_dirs": []
@@ -534,14 +534,14 @@
         "usable_cpu_count= 2"
       ],
       "exit_code": 0,
-      "container_wall_s": 1.057,
+      "container_wall_s": 1.23,
       "stdout_bytes": 0,
       "normalize_error": "datachain normalize.py (read-storage-snapshot) exited 1: normalize.py: read-storage-snapshot: DataChainOutputError: row 1: key: key contains b'\\n', which the one-record-per-line, 5-column format cannot carry, and this contract escapes nothing: b'line\\nfeed'\n",
       "count_rows_error": "datachain: count_rows failed: row 1: key: key contains b'\\n', which the one-record-per-line, 5-column format cannot carry, and this contract escapes nothing: b'line\\nfeed'",
       "sink_files": {
         "datachain/db": {
           "bytes": 475136,
-          "sha256": "a1791ba91fcfc7c6b7410026b4f3eed861c4a9a8d36ced57a2d02e9df5a242f8"
+          "sha256": "028a56761d8f95d21b7feaaadb449e3cd557850658f3c35cf025cce7f090ddf5"
         }
       },
       "sink_dirs": [

@@ -1,1 +1,1 @@
-Listing s3://datachain-adapter-fixture: 0 objects [00:00, ? objects/s]Listing s3://datachain-adapter-fixture: 316 objects [00:00, 2535.04 objects/s]                                                                              [K
+Listing s3://datachain-adapter-fixture: 0 objects [00:00, ? objects/s]Listing s3://datachain-adapter-fixture: 316 objects [00:00, 1942.37 objects/s]                                                                              [K

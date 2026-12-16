@@ -14,7 +14,7 @@ Date (UTC): 2026-12-16.
 
 | | |
 | --- | --- |
-| Subject image | `s3study-datachain-0.63.4-install:local`, image ID `sha256:f9af204c95684652e7cbec2fef190ac960d9a45e8331695584767abbdc178580` ([`../build/observation.md`](../build/observation.md)) |
+| Subject image | `s3study-datachain-0.63.4-install:local`, image ID `sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892` ([`../build/observation.md`](../build/observation.md)) |
 | Server image | `ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d`, the allow-listed digest in `benchmark/src/benchmark/replay.py` |
 | Server argv and environment | as `gcp_batch.render_batch_job` renders them for the first cell of `benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-datachain/` (with the test suite's placeholder image set): `serve --fixture /fixtures/source --bucket noaa-nws-fourcastnetgfs-pds --host 127.0.0.1 --port 19090 --metrics-port 19192 --serving-mode sorted --parquet-connections 64 --max-concurrent-requests 4096 --prefetch-window-rows 12500 --prefetch-max-windows 192 --list-index=true --inject-latency worker_page=85ms,pivot_probe=35ms,structure_probe=37ms --latency-scale 1.0`, `GOMAXPROCS=4`, `GOMEMLIMIT=3221225472` (`summary.json`) |
 | Server container, local | `--network host --cpuset-cpus 2-3 --memory 4g`, the fixture mounted read-only at `/fixtures/source`. The rendered options (`summary.json` `server_rendered_options`) pin the 8-vCPU box's CPUs `0-1,4-5`, which this 4-CPU host does not have, and set `--memory-swap=4g`, which the local run did not; the argv and environment are the rendered ones. The serial cohort's cells render different server allocation values (one vCPU), which were not run |
@@ -56,11 +56,11 @@ adapter run; every run's normalised keys equal its fixture's keys and its
 | folders | `list-storage-tsv`, 1 CPU | on | 35 | 1 | 0 | 33,500 | 1 |
 | folders | `list-storage-tsv` | off | 25 | 0 | 0 | 25,000 | 1 |
 | folders | `read-storage-snapshot` | off | 25 | 0 | 0 | 25,000 | 1 |
-| flat | `list-storage-tsv` | on | 43 | 1 | 0 | 39,000 | 3 |
-| flat | `read-storage-snapshot` | on | 44 | 1 | 0 | 40,000 | 3 |
+| flat | `list-storage-tsv` | on | 44 | 1 | 0 | 40,000 | 3 |
+| flat | `read-storage-snapshot` | on | 40 | 1 | 0 | 36,000 | 3 |
 | flat | `list-storage-tsv` | off | 25 | 0 | 0 | 25,000 | 1 |
-| flat-large | `list-storage-tsv` | on | 1,556 | 1 | 2 | 1,553,002 | 3 |
-| flat-large | `read-storage-snapshot` | on | 1,525 | 1 | 2 | 1,522,002 | 3 |
+| flat-large | `list-storage-tsv` | on | 1,599 | 1 | 2 | 1,595,002 | 3 |
+| flat-large | `read-storage-snapshot` | on | 1,526 | 1 | 2 | 1,522,002 | 3 |
 | flat-large | `list-storage-tsv` | off | 1,000 | 0 | 0 | 1,000,000 | 1 |
 
 ("Objects returned" adds the server's page and seek object counters; that the
@@ -101,13 +101,13 @@ recorded.)
   were. On `flat` it counted no pivot probe. No run counted more pivot probes
   than child processes, so any boundary probe the engine sent is not separately
   visible here; on the runs without children none was counted.
-  The two `flat` range-on runs list the same keys and drew 43 and 44 pages:
+  The two `flat` range-on runs list the same keys and drew 44 and 40 pages, and the two `flat-large` ones 1,599 and 1,526:
   where and how often ranges split depends on the order in which pages arrive
   (inferred from the engine's split step), so these counts are not fixed
   properties of a fixture.
 - **Over-read.** On these generated fixtures every range-on run drew more
   objects than it emitted rows
-  (49,500 for 25,000 on `folders`; 1,553,002 and 1,522,002 for 1,000,000 on `flat-large`):
+  (49,500 for 25,000 on `folders`; 1,595,002 and 1,522,002 for 1,000,000 on `flat-large`):
   a bounded range's last page can run past its upper key, and those keys
   belong to the next range. Range-off runs drew exactly one object per row.
   Other key layouts were not tried.

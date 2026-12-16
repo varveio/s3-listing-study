@@ -1,1 +1,1 @@
-Listing s3://datachain-unframeable: 0 objects [00:00, ? objects/s]Listing s3://datachain-unframeable: 3 objects [00:00, 29.26 objects/s]                                                                      [K
+Listing s3://datachain-unframeable: 0 objects [00:00, ? objects/s]Listing s3://datachain-unframeable: 3 objects [00:00, 18.28 objects/s]                                                                      [K

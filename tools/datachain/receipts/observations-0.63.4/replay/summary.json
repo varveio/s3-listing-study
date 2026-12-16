@@ -1,7 +1,7 @@
 {
   "image": "s3study-datachain-0.63.4-install:local",
-  "image_id": "sha256:f9af204c95684652e7cbec2fef190ac960d9a45e8331695584767abbdc178580",
-  "rendered_for_case": "datachain.bd0adfae6106",
+  "image_id": "sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892",
+  "rendered_for_case": "datachain.128c58c83b32",
   "server_image": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
   "server_commands": [
     "serve",
@@ -53,9 +53,9 @@
       "keys": 25000,
       "readiness": {
         "state": "ready",
-        "wait_ms": 5,
-        "attempts": 1,
-        "last_error": null
+        "wait_ms": 1004,
+        "attempts": 2,
+        "last_error": "<urlopen error [Errno 111] Connection refused>"
       }
     },
     "flat": {
@@ -73,9 +73,9 @@
       "keys": 25000,
       "readiness": {
         "state": "ready",
-        "wait_ms": 2,
-        "attempts": 1,
-        "last_error": null
+        "wait_ms": 1001,
+        "attempts": 2,
+        "last_error": "<urlopen error [Errno 111] Connection refused>"
       }
     },
     "flat-large": {
@@ -93,7 +93,7 @@
       "keys": 1000000,
       "readiness": {
         "state": "ready",
-        "wait_ms": 1003,
+        "wait_ms": 1001,
         "attempts": 2,
         "last_error": "<urlopen error [Errno 111] Connection refused>"
       }
@@ -122,11 +122,11 @@
         "DATACHAIN_RANGE_LISTING": "1"
       },
       "exit_code": 0,
-      "container_wall_s": 2.297,
+      "container_wall_s": 1.587,
       "count_rows": 25000,
       "normalized_rows": 25000,
       "key_set_equals_fixture": true,
-      "normalized_sha256": "2759b01b8cb2216434202b914bb1c8574da12ed2a0319c576493f404cfb06e62",
+      "normalized_sha256": "b34273d3b3c3cf00568918f9c7b2bf68faac15a7f8218fba8283e2c8af435cbf",
       "server_count_deltas": {
         "http.errors": 0.0,
         "http.requests": 51.0,
@@ -146,7 +146,7 @@
       },
       "scrape_errors": [],
       "sink_sha256": {
-        "listing.tsv": "616595968dc89165333f1968aee33b6ce6dfa6f20bf3b64f8b181d596255cccc"
+        "listing.tsv": "0dff86805f3467b91a7532528a54e6f8513b34aac6ee55658cabfcecd5ac7a08"
       }
     },
     "folders/list-storage-tsv-range-off": {
@@ -171,7 +171,7 @@
         "DATACHAIN_RANGE_LISTING": "0"
       },
       "exit_code": 0,
-      "container_wall_s": 4.388,
+      "container_wall_s": 3.328,
       "count_rows": 25000,
       "normalized_rows": 25000,
       "key_set_equals_fixture": true,
@@ -220,11 +220,11 @@
         "DATACHAIN_RANGE_LISTING": "1"
       },
       "exit_code": 0,
-      "container_wall_s": 3.233,
+      "container_wall_s": 1.87,
       "count_rows": 25000,
       "normalized_rows": 25000,
       "key_set_equals_fixture": true,
-      "normalized_sha256": "dda54095b4ade2854a535a7e93528f1c3d9aed1a1146c0fd73b3e4fc9d0ece36",
+      "normalized_sha256": "87d3f938527e2d47c1ef52a7743c874fcc49b941f12cb72134d30e8cd067fe96",
       "server_count_deltas": {
         "http.errors": 0.0,
         "http.requests": 51.0,
@@ -244,7 +244,7 @@
       },
       "scrape_errors": [],
       "sink_sha256": {
-        "datachain/db": "b8b0913b29c234ffcea65d39cb4da855101c34f7aa336448b615b959b9afd36d"
+        "datachain/db": "95b7b0579c2e268e560f8b5b08e7d3606a2d9ed2456b39a76a403f33476c1dea"
       }
     },
     "folders/read-storage-snapshot-range-off": {
@@ -269,7 +269,7 @@
         "DATACHAIN_RANGE_LISTING": "0"
       },
       "exit_code": 0,
-      "container_wall_s": 4.847,
+      "container_wall_s": 3.688,
       "count_rows": 25000,
       "normalized_rows": 25000,
       "key_set_equals_fixture": true,
@@ -293,7 +293,7 @@
       },
       "scrape_errors": [],
       "sink_sha256": {
-        "datachain/db": "b9c75006363e22b14d816b52483948a09503d6c7aca6fb099beec4433a9c44a6"
+        "datachain/db": "ad65831bf736efa0182f5a02f66bb0ff1447863b2bf110909cdee9f1340d7e45"
       }
     },
     "folders/list-storage-tsv-one-cpu": {
@@ -318,11 +318,11 @@
         "DATACHAIN_RANGE_LISTING": "1"
       },
       "exit_code": 0,
-      "container_wall_s": 3.065,
+      "container_wall_s": 1.816,
       "count_rows": 25000,
       "normalized_rows": 25000,
       "key_set_equals_fixture": true,
-      "normalized_sha256": "0d604db08462919fdea05adcf64038a20a190cf04c87ec3bbd699646bf5cdd86",
+      "normalized_sha256": "6b761ea511e3ccd15b14a4f75b30c06ee62d02112774087693965b32fb33f698",
       "server_count_deltas": {
         "http.errors": 0.0,
         "http.requests": 36.0,
@@ -342,7 +342,7 @@
       },
       "scrape_errors": [],
       "sink_sha256": {
-        "listing.tsv": "b9ab2a3249c7f2c0fc59c0a5878059abf4d429d915b879bd05d6b4eeff950969"
+        "listing.tsv": "67956f5488b3db1dc6710bfd290d8718ca17aa5e42ba319b9185fd42a672a920"
       }
     },
     "folders/default-versions-probe": {
@@ -397,20 +397,20 @@
         "DATACHAIN_RANGE_LISTING": "1"
       },
       "exit_code": 0,
-      "container_wall_s": 3.451,
+      "container_wall_s": 2.369,
       "count_rows": 25000,
       "normalized_rows": 25000,
       "key_set_equals_fixture": true,
-      "normalized_sha256": "753f1f087a9866974360b8df30455e2d0efd40444a557ccb33509a533e838fea",
+      "normalized_sha256": "bf9d4fdab6e868ffd3fa6070e914741809829237ded06e8cd5c06b5b63fb97f9",
       "server_count_deltas": {
         "http.errors": 0.0,
-        "http.requests": 44.0,
+        "http.requests": 45.0,
         "objects.delimiter": 0.0,
-        "objects.page": 39000.0,
+        "objects.page": 40000.0,
         "request.pivot_probe": 0.0,
         "request.structure_probe": 1.0,
-        "request.worker_page": 43.0,
-        "status.2xx": 44.0
+        "request.worker_page": 44.0,
+        "status.2xx": 45.0
       },
       "python_processes_max": 3,
       "python_commands_seen": [
@@ -422,7 +422,7 @@
       },
       "scrape_errors": [],
       "sink_sha256": {
-        "listing.tsv": "a72bb8b37ab8cd160125659bbcab16be1dd9d612847a804b9fe0b9e52fc2867a"
+        "listing.tsv": "18155a979f20904e797678879375326594f6925e33148ac8d06f31102cbe6aa0"
       }
     },
     "flat/list-storage-tsv-range-off": {
@@ -447,7 +447,7 @@
         "DATACHAIN_RANGE_LISTING": "0"
       },
       "exit_code": 0,
-      "container_wall_s": 4.497,
+      "container_wall_s": 3.314,
       "count_rows": 25000,
       "normalized_rows": 25000,
       "key_set_equals_fixture": true,
@@ -496,20 +496,20 @@
         "DATACHAIN_RANGE_LISTING": "1"
       },
       "exit_code": 0,
-      "container_wall_s": 3.919,
+      "container_wall_s": 2.579,
       "count_rows": 25000,
       "normalized_rows": 25000,
       "key_set_equals_fixture": true,
-      "normalized_sha256": "5e64ea7cad2eb0b11ca496b90f1833ba5e11a53330658b8b962cacf9118996f0",
+      "normalized_sha256": "1fb37af1c4d92c1044299b12df94bd6f79ccaf1a64a4ba9f86bc21646df41156",
       "server_count_deltas": {
         "http.errors": 0.0,
-        "http.requests": 45.0,
+        "http.requests": 41.0,
         "objects.delimiter": 0.0,
-        "objects.page": 40000.0,
+        "objects.page": 36000.0,
         "request.pivot_probe": 0.0,
         "request.structure_probe": 1.0,
-        "request.worker_page": 44.0,
-        "status.2xx": 45.0
+        "request.worker_page": 40.0,
+        "status.2xx": 41.0
       },
       "python_processes_max": 3,
       "python_commands_seen": [
@@ -521,7 +521,7 @@
       },
       "scrape_errors": [],
       "sink_sha256": {
-        "datachain/db": "8d2ea2cadb6f0339791e41ab58f3b63b4e2c2bfff715fa81ac536863cbb8728c"
+        "datachain/db": "81c8723b2e1ed013c37171f977f1e83ba531c6a5b7643c8450dbed1c8b81c436"
       }
     },
     "flat-large/list-storage-tsv": {
@@ -546,21 +546,21 @@
         "DATACHAIN_RANGE_LISTING": "1"
       },
       "exit_code": 0,
-      "container_wall_s": 22.387,
+      "container_wall_s": 11.9,
       "count_rows": 1000000,
       "normalized_rows": 1000000,
       "key_set_equals_fixture": true,
-      "normalized_sha256": "1ed7d64afc1faf0c3cc850b34e2f243a6fae43f2cbc0f02f05992e5358b02b08",
+      "normalized_sha256": "22def7c150a8b635a8cc8e0c9abefee0e4b220ce8509ca2b8c08628e317f375b",
       "server_count_deltas": {
         "http.errors": 0.0,
-        "http.requests": 1559.0,
+        "http.requests": 1602.0,
         "objects.delimiter": 0.0,
-        "objects.page": 1553000.0,
+        "objects.page": 1595000.0,
         "objects.seek": 2.0,
         "request.pivot_probe": 2.0,
         "request.structure_probe": 1.0,
-        "request.worker_page": 1556.0,
-        "status.2xx": 1559.0
+        "request.worker_page": 1599.0,
+        "status.2xx": 1602.0
       },
       "python_processes_max": 3,
       "python_commands_seen": [
@@ -572,7 +572,7 @@
       },
       "scrape_errors": [],
       "sink_sha256": {
-        "listing.tsv": "98b792a01e728e4cf449854c42b4093af63e9bbd339c96e19dba566da0e7fad4"
+        "listing.tsv": "de11b6ac0459eb556da7978b1620f0f4459951ee4c6ffedc393d1a6230282e34"
       }
     },
     "flat-large/list-storage-tsv-range-off": {
@@ -597,7 +597,7 @@
         "DATACHAIN_RANGE_LISTING": "0"
       },
       "exit_code": 0,
-      "container_wall_s": 99.325,
+      "container_wall_s": 94.175,
       "count_rows": 1000000,
       "normalized_rows": 1000000,
       "key_set_equals_fixture": true,
@@ -647,21 +647,21 @@
         "DATACHAIN_RANGE_LISTING": "1"
       },
       "exit_code": 0,
-      "container_wall_s": 15.562,
+      "container_wall_s": 25.901,
       "count_rows": 1000000,
       "normalized_rows": 1000000,
       "key_set_equals_fixture": true,
-      "normalized_sha256": "f437c063c592610706e584ea7cac7b47d65dfefc51f2975d9175a48d99827f90",
+      "normalized_sha256": "7335d5dd77d43dc54b679dad60b6a280bd209430fe4d1c568242799b7b90c131",
       "server_count_deltas": {
         "http.errors": 0.0,
-        "http.requests": 1528.0,
+        "http.requests": 1529.0,
         "objects.delimiter": 0.0,
         "objects.page": 1522000.0,
         "objects.seek": 2.0,
         "request.pivot_probe": 2.0,
         "request.structure_probe": 1.0,
-        "request.worker_page": 1525.0,
-        "status.2xx": 1528.0
+        "request.worker_page": 1526.0,
+        "status.2xx": 1529.0
       },
       "python_processes_max": 3,
       "python_commands_seen": [
@@ -673,7 +673,7 @@
       },
       "scrape_errors": [],
       "sink_sha256": {
-        "datachain/db": "2ca817a79b565610e4da5e91ae623280490543a324bfc81046745a5e7bb7ff76"
+        "datachain/db": "ac006ec0e8dc47f4a0c38b23df2175f641ebf9e97bbba33d696ca83de1ab6fbd"
       }
     }
   }

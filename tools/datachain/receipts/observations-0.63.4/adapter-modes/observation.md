@@ -13,7 +13,7 @@ Date (UTC): 2026-12-16.
 
 | | |
 | --- | --- |
-| Subject image | `s3study-datachain-0.63.4-install:local`, image ID `sha256:f9af204c95684652e7cbec2fef190ac960d9a45e8331695584767abbdc178580` — see [`../build/observation.md`](../build/observation.md) |
+| Subject image | `s3study-datachain-0.63.4-install:local`, image ID `sha256:ad88a3744a1c35fefee0ad040b19750127d4e57e39c7f8acde8389bc4cc0d892` — see [`../build/observation.md`](../build/observation.md) |
 | Endpoint | LocalStack 4.8.1, image `localstack/localstack:4.8.1` (image ID `sha256:8c9756bddc44625cd6e890f5e4bcc29b045eebe108b268482b848f4f832ec153`), S3 service only, `http://127.0.0.1:4566`, started fresh with `docker run -d --rm --name dc-obs-localstack -p 127.0.0.1:4566:4566 -e SERVICES=s3 localstack/localstack:4.8.1` |
 | Buckets | `datachain-adapter-fixture`, 321 objects, and `datachain-unframeable`, 3 objects, both populated by [`populate.py`](populate.py) (boto3 1.40.76); the first's sorted keys and sizes are [`keys.jsonl`](keys.jsonl) |
 | Subject container | `docker run --rm --network host --cpuset-cpus 0-1 --user 10001:10001 --workdir /opt/datachain`, the sink mounted at `/sink`; no memory limit (`memory.max` = `max`); DataChain's `usable_cpu_count()` resolved 2 |
@@ -83,9 +83,9 @@ Every argv is `/opt/datachain/bin/datachain-list <mode> s3://<bucket>/<prefix>
   holds DataChain's progress bar only.
 - **Agreement.** The five whole-bucket runs (both modes unsigned with
   `range_listing` on and off, and the range-on stream signed) produced byte-identical normalised output (SHA-256
-  `e9e213d35191f58a8f19904b4ebe540f65feee06afd7e5e5f52ae11cd17cf4dd`) in
+  `d55b1a64d3cd69695ae5b79af08c8b714beada963f3d0daba4d238b8fca21228`) in
   ascending key-byte order; the two prefix runs agree with each other
-  (`272cadd4…`) and hold the 30 keys under `data/d01/`. Agreement is not
+  (`d71f8961…`) and hold the 30 keys under `data/d01/`. Agreement is not
   completeness: both modes read one engine.
 - **Fields.** Every row carries size, ETag (the multipart one with its `-2`)
   and mtime; storage class is never present, as the mode manifests declare.
