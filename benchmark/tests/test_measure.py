@@ -941,6 +941,74 @@ def test_host_activation_never_holds_the_worker_or_reaches_the_tool(
             assert host["activation"] == {"signal": True, "mount": "unreadable"}
 
 
+def test_host_collection_started_at_worker_start_has_its_baseline_before_launch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The case that used to lose the interval: the server is ready on the first
+    poll and no warm-up is declared, so the replay phase reaches launch in a few
+    milliseconds (2-3 ms on the Batch canary: one readiness poll, one scrape).
+    Started at worker start, the collector reads its host-wide baseline first
+    (a few proc files), so the interval has its start endpoint before launch
+    even though the server's cgroup lookup, as slow as the canary's (about
+    12 ms), finishes after it."""
+    times: dict[str, float] = {}
+    _fake_replay_worker(monkeypatch, [], [], times)
+    ready = replay_runtime.wait_for_replay
+    scrape = replay_runtime.scrape_metrics
+
+    def first_poll() -> dict[str, object]:
+        time.sleep(0.001)  # one loopback HTTP poll
+        return ready()
+
+    def scrape_once(evidence: dict[str, object], phase: str, **kwargs: Any) -> object:
+        time.sleep(0.0015)  # one /metrics scrape and parse
+        return scrape(evidence, phase, **kwargs)
+
+    monkeypatch.setattr(replay_runtime, "wait_for_replay", first_poll)
+    monkeypatch.setattr(replay_runtime, "scrape_metrics", scrape_once)
+    monkeypatch.setenv(replay.HOST_EVIDENCE_ENV, "1")
+    monkeypatch.setattr(replay_host, "mount_status", lambda: "cgroup2")
+    monkeypatch.setattr(replay_host, "HOST_SAMPLE_INTERVAL_S", 0.01)
+
+    def discover(*_args: object, **_kwargs: object) -> dict[str, object]:
+        time.sleep(0.012)
+        return {"state": "unverified", "path": "/run/s3ls-host-cgroup/x.scope"}
+
+    readings = iter(range(1, 10_000))
+
+    def observe(_probe: object) -> dict[str, object]:
+        time.sleep(0.0002)  # eight small proc and cgroup files
+        n = next(readings)
+        line = {"avg10": 1.0, "avg60": 1.0, "avg300": 0.0, "total_us": 100 * n}
+        return {
+            "server_memory": {
+                "current_bytes": n,
+                "peak_bytes": 10 * n,
+                "oom": 0,
+                "oom_kill": 0,
+            },
+            "pressure": {"io": {"some": line, "full": line}, "memory": None},
+            "disks": {"nvme0n1": {"device": "259:0", "sectors_read": n, "sectors_written": n}},
+            "errors": [],
+        }
+
+    monkeypatch.setattr(replay_host, "find_server_cgroup", discover)
+    monkeypatch.setattr(replay_host.HostProbe, "observe", observe)
+    argv = basic_worker_argv(tmp_path, replay=True)
+    argv[argv.index("--purpose") + 1] = "diagnostic"
+    assert measure.main(argv) == 0
+
+    host = json.loads((tmp_path / "attempt/result.json").read_text())["replay_evidence"]["host"]
+    assert host["launch"]["baseline_complete"] is True, host["launch"]
+    assert host["start"] is not None and host["incomplete"] == []
+    assert host["discovery"]["state"] == "complete"
+    summary = host["summary"]
+    assert summary["disks"]["nvme0n1"]["read_bytes"] is not None
+    assert summary["pressure"]["io"]["some_stall_us"] is not None
+    assert summary["server_memory"]["oom_kills"] == 0
+    assert summary["server_memory"]["peak_coverage"] == "complete"
+
+
 @pytest.mark.parametrize(
     "fault", ["discovery-raises", "discovery-stalls", "observe-raises", "observe-stalls"]
 )

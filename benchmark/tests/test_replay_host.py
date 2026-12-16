@@ -105,6 +105,9 @@ def test_the_server_cgroup_is_matched_corroborated_and_still_called_unverified(
         cgroup_roots=(mount, own),
         own_cgroup=own,
     )
+    # Starting is cheap and looks for nothing; discovery is the tree walk.
+    assert probe.server_cgroup == {"state": "pending"}
+    probe = probe.discover()
     lookup = probe.server_cgroup
     assert lookup["state"] == "unverified"
     assert lookup["path"] == str(server)
@@ -307,9 +310,13 @@ class _Probe:
 
     def __init__(self, behaviour: str, gate: threading.Event) -> None:
         self.behaviour, self.gate, self.calls = behaviour, gate, 0
+        self.server_cgroup: dict[str, object] = {"state": "not_visible"}
 
     def describe(self) -> dict[str, object]:
-        return {"version": 1, "server_cgroup": {"state": "not_visible"}, "disk_devices": []}
+        return {"version": 1, "server_cgroup": self.server_cgroup, "disk_devices": []}
+
+    def discover(self) -> _Probe:
+        return self
 
     def observe(self) -> dict[str, object]:
         self.calls += 1
@@ -409,10 +416,15 @@ def test_a_late_first_reading_feeds_maxima_and_the_peak_but_no_interval_total() 
     assert record["end"] is not None
     discovery = record["discovery"]
     assert isinstance(discovery, dict)
-    assert discovery["state"] == "timeout_at_launch" and discovery["finished_after_launch"]
+    assert discovery["state"] == "complete" and discovery["finished_after_launch"]
+    assert record["launch"] == {
+        "elapsed_s": record["launch"]["elapsed_s"],  # type: ignore[index]
+        "baseline_complete": False,
+        "discovery_complete": False,
+    }
     incomplete = record["incomplete"]
     assert isinstance(incomplete, list)
-    assert any("discovery had not finished at launch" in str(item) for item in incomplete)
+    assert any("first reading had not finished at launch" in str(item) for item in incomplete)
     summary = record["summary"]
     assert isinstance(summary, dict)
     memory = summary["server_memory"]

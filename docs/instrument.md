@@ -76,10 +76,17 @@ filesystem at `/run/s3ls-host-cgroup` (an ordinary directory there does not
 count); if the mount is absent, another filesystem or unreadable, the record
 says which and collects nothing.
 
-*When it reads.* Collection starts on its own thread when the worker begins
-the replay phase, before the readiness wait. There is no discovery barrier: at
-the subject's launch the worker only latches whether the first reading had
-finished (`host.launch`, with the discovery time in `host.discovery.seconds`).
+*When it reads.* Collection starts on its own thread as soon as the worker
+has parsed its inputs, before the capsule is loaded, setup runs or the replay
+phase begins, and its first act is the cheap host-wide reading that is the
+interval's start; only then does it walk the cgroup tree for the server,
+which takes longer (11 to 14 ms on the first Batch canary) and may finish
+after launch. The server's runnable is started before the subject's, so its
+cgroup normally exists by then; if the first look finds no match, the thread
+looks again every quarter second for up to five seconds. There is no
+discovery barrier: at the subject's launch the worker only latches whether
+the first reading had finished (`host.launch`, with the lookup's time in
+`host.discovery.seconds`).
 If it had not, the reading is kept as `late_start` when it lands: its values
 still count towards maxima and the peak, but it is no interval endpoint and
 every interval total is withheld. Readings follow every ten seconds; the last
@@ -98,7 +105,7 @@ median and a few milliseconds in the tail around launch on a local host, and
 unmeasured on Batch. Its failures stay in its own record: nothing from it
 reaches the attempt's evidence, grade or refusals. A reading that fails is a
 local error in the record's own `errors` (or in that observation's). A
-discovery that had not finished at launch, a final reading that missed its
+first reading that had not finished at launch, a final reading that missed its
 bound, or a missing end marks the record `incomplete` with the reason, and
 later readings are discarded. A record that cannot be serialised is replaced
 by one marked `discarded`. An attempt without the opt-in, or recorded before
@@ -126,7 +133,8 @@ one. The raw record keeps paths and
 reasons; the summary in `result.json` and the receipt publishes only a reason
 code, or for a match a shortened Docker id (a digest for any other scope name)
 and the checks it passed. From a match it records `memory.current`
-every ten seconds, `memory.peak` and the `memory.events` OOM counts. The peak
+every ten seconds, `memory.peak` and the `memory.events` OOM counts (like the
+peak, a lifetime count: the lookup ends after the baseline). The peak
 is the server cgroup's lifetime high-water charge, from fixture load and
 warm-up on, and includes page cache and kernel memory charged to it, so it is
 not a minimum safe memory limit; if the last read failed, the summary marks

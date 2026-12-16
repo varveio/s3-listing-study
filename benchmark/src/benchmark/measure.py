@@ -1298,23 +1298,17 @@ def _replay_phase(
     attempt_destination: str,
     publish_failure: Callable[..., int],
     bucket: str,
+    host: replay_host.HostCollector | None = None,
 ) -> tuple[int | None, Callable[[], None]]:
-    """Start replay evidence collection and return its matching finalizer."""
+    """Start replay evidence collection and return its matching finalizer.
+
+    ``host`` is the optional host evidence collector :func:`main` started at
+    worker start; nothing here waits for it, and at launch the worker only
+    latches whether its discovery had finished (``mark_launch``).
+    """
     if replay_evidence is None:
         return None, lambda: None
     assert replay_config is not None
-    # Optional host evidence, only for an attempt rendered with the host cgroup
-    # mount (the operator's opt-in); otherwise no thread starts. On its own
-    # thread and its own record, started as early as the worker can. Nothing
-    # waits for it: at launch the worker only latches whether its discovery had
-    # finished (`mark_launch`).
-    host = (
-        replay_host.HostCollector(
-            functools.partial(replay_host.server_limits, replay_config.allocation, box_vcpus)
-        ).start()
-        if replay_host.enabled()
-        else None
-    )
     readiness = replay_runtime.wait_for_replay()
     replay_evidence["readiness"] = readiness
     if readiness.get("state") != "ready":
@@ -1451,6 +1445,19 @@ def main(argv: list[str] | None = None) -> int:
     replay_config = resolved.replay_config
     minimal_evidence = resolved.minimal_evidence
     replay_evidence = resolved.replay_evidence
+    # Optional host evidence, only for a replay attempt rendered with the host
+    # cgroup mount and its worker-only signal; otherwise no thread starts and
+    # nothing is read. Started here, as early as the worker can, so discovery
+    # and the first reading have the whole setup to finish in; nothing ever
+    # waits for them. An attempt that ends before the replay phase leaves the
+    # daemon thread to the process's exit.
+    host = (
+        replay_host.HostCollector(
+            functools.partial(replay_host.server_limits, replay_config.allocation, args.vcpus)
+        ).start()
+        if replay_config is not None and replay_host.enabled()
+        else None
+    )
 
     metadata_error = validate_image_metadata(args)
     if metadata_error:
@@ -1579,6 +1586,7 @@ def main(argv: list[str] | None = None) -> int:
         attempt_destination,
         publish_failure,
         args.bucket,
+        host,
     )
     if replay_failure is not None:
         return replay_failure

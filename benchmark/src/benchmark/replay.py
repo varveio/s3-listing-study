@@ -1088,7 +1088,9 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
     load and warm-up on, including page cache and kernel memory charged to it --
     not a minimum safe limit. ``peak_coverage`` says whether the last read
     reached the end of the attempt. ``max_current_bytes`` is the largest
-    ten-second ``memory.current``; ``oom_kills`` the change in ``oom_kill``.
+    ten-second ``memory.current``; ``oom_kills`` the cgroup's lifetime
+    ``oom_kill`` count at its last reading (the server's cgroup is found after
+    the baseline, so its counters have no interval start).
 
     ``host_residual_estimate_max_bytes`` is a sampled host residual estimate,
     not a bound on anything: host memory in use (``MemTotal - MemAvailable``)
@@ -1192,8 +1194,9 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
                 _host_int(observation, "server_memory", "current_bytes")
                 for observation in observations
             ),
-            "oom_kills": _series_growth(
-                [_host_int(item, "server_memory", "oom_kill") for item in series]
+            # A lifetime count, like the peak: the largest the cgroup reported.
+            "oom_kills": _maximum(
+                _host_int(observation, "server_memory", "oom_kill") for observation in observations
             ),
         },
         "host_residual_estimate_max_bytes": max(residuals) if residuals else None,

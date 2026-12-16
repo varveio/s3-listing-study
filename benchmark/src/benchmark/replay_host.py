@@ -25,7 +25,7 @@ import os
 import threading
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TypeVar
@@ -49,6 +49,11 @@ HOST_SAMPLE_INTERVAL_S = 10.0
 # scrape: for the final observation. Past it, the worker goes on and the record
 # says what it lacks. Nothing waits for discovery.
 HOST_FINISH_TIMEOUT_S = 2.0
+# The server's runnable starts before the subject's, so its cgroup normally
+# exists when the worker starts. If the first look finds no match, the
+# collector's own thread looks again for a short while before it settles.
+HOST_DISCOVERY_RETRY_S = 5.0
+HOST_DISCOVERY_RETRY_INTERVAL_S = 0.25
 _CGROUP_SEARCH_DEPTH = 8
 
 HOST_CGROUP_ROOTS = (Path(HOST_CGROUP_MOUNT), Path("/sys/fs/cgroup"))
@@ -435,12 +440,19 @@ def _meminfo_kb(proc_root: Path) -> dict[str, int]:
 
 @dataclass(frozen=True)
 class HostProbe:
-    """What can be read about the shared VM, with the server's cgroup located once."""
+    """What can be read about the shared VM; the server's cgroup is located once.
+
+    ``start`` is cheap and does not look for the server, so the host-wide
+    baseline can be read at once; ``discover`` then walks the cgroup tree
+    (the slow part) and returns the probe with the server's cgroup.
+    """
 
     server_cgroup: Mapping[str, object]
     own_cgroup: Path | None
     disks: tuple[str, ...]
     proc_root: Path = Path("/proc")
+    limits: ServerLimits | None = None
+    cgroup_roots: tuple[Path, ...] = HOST_CGROUP_ROOTS
 
     @classmethod
     def start(
@@ -454,12 +466,25 @@ class HostProbe:
     ) -> HostProbe:
         own = own_cgroup if own_cgroup is not None else procs.cgroup_v2_directory()
         return cls(
-            server_cgroup=find_server_cgroup(
-                limits, cgroup_roots=cgroup_roots, own_cgroup=own, proc_root=proc_root
-            ),
+            server_cgroup={"state": "pending"},
             own_cgroup=own,
             disks=whole_disks(sys_block),
             proc_root=proc_root,
+            limits=limits,
+            cgroup_roots=tuple(cgroup_roots),
+        )
+
+    def discover(self) -> HostProbe:
+        """This probe with the server's cgroup looked up (:func:`find_server_cgroup`)."""
+        assert self.limits is not None
+        return replace(
+            self,
+            server_cgroup=find_server_cgroup(
+                self.limits,
+                cgroup_roots=self.cgroup_roots,
+                own_cgroup=self.own_cgroup,
+                proc_root=self.proc_root,
+            ),
         )
 
     def describe(self) -> dict[str, object]:
@@ -515,10 +540,11 @@ class HostProbe:
 class HostCollector:
     """Host evidence on its own thread, handed over once, never touching grading state.
 
-    ``start`` launches discovery and the first observation in the background,
-    as early as the worker can; nothing ever waits for them. ``mark_launch``
-    is called at the subject's launch and only latches whether they had
-    finished: a first observation that lands after launch is kept as
+    ``start`` launches, in the background and as early as the worker can, the
+    host-wide first observation and then the server's cgroup lookup (retried
+    briefly while nothing matches); nothing ever waits for them.
+    ``mark_launch`` is called at the subject's launch and only latches whether
+    the first observation had finished: one that lands after launch is kept as
     ``late_start`` and is no interval baseline, so every delta is withheld and
     the record says so. ``finish`` stops the thread, waits at most a bound for
     the last observation, and returns a private copy; anything later is
@@ -573,12 +599,15 @@ class HostCollector:
         def latch(record: dict[str, object]) -> None:
             discovery = record["discovery"]
             assert isinstance(discovery, dict)
-            done = discovery["state"] == "complete"
-            record["launch"] = {"elapsed_s": elapsed, "discovery_complete": done}
-            if discovery["state"] == "running":
-                discovery["state"] = "timeout_at_launch"
+            baseline = record["start"] is not None
+            record["launch"] = {
+                "elapsed_s": elapsed,
+                "baseline_complete": baseline,
+                "discovery_complete": discovery["state"] == "complete",
+            }
+            if not baseline and discovery["state"] != "mount_unavailable":
                 self._incomplete(
-                    record, "discovery had not finished at launch; no interval baseline"
+                    record, "the first reading had not finished at launch; no interval baseline"
                 )
 
         with self._lock:
@@ -625,9 +654,12 @@ class HostCollector:
 
         if not self._update(activation) or mounted != "cgroup2":
             return
+        # First the host-wide baseline, which is cheap (a few proc files), so
+        # the interval's start endpoint is in place well before launch; then
+        # the server's cgroup, whose tree walk is the slow part.
         try:
-            probe = self._probe_factory(self._limits())
-            described = probe.describe()
+            limits = self._limits()
+            probe = self._probe_factory(limits)
             first = self._observe(probe)
         except Exception as exc:
             seconds = round(time.monotonic() - self._started, 3)
@@ -636,25 +668,53 @@ class HostCollector:
                 record["discovery"] = {"state": "failed", "seconds": seconds}
 
             self._update(failed)
-            self._note(f"discovery: {type(exc).__name__}: {exc}")
+            self._note(f"baseline: {type(exc).__name__}: {exc}")
             return
-        seconds = round(time.monotonic() - self._started, 3)
 
-        def store(record: dict[str, object]) -> None:
-            record.update(described)
-            discovery = record["discovery"]
-            assert isinstance(discovery, dict)
-            discovery["seconds"] = seconds
+        def baseline(record: dict[str, object]) -> None:
             if self._launched:
                 # Finished after the subject launched: not an interval endpoint.
-                discovery["finished_after_launch"] = True
                 record["late_start"] = first
             else:
-                discovery["state"] = "complete"
                 record["start"] = first
 
-        if not self._update(store):
+        if not self._update(baseline):
             return
+        try:
+            looks = 1
+            probe = probe.discover()
+            # No match yet may only mean the server container is still being
+            # created: look again, on this thread, within a short bound.
+            while (
+                probe.server_cgroup.get("reason_code") == "no_match"
+                and time.monotonic() - self._started < HOST_DISCOVERY_RETRY_S
+                and not self._stop.wait(HOST_DISCOVERY_RETRY_INTERVAL_S)
+            ):
+                looks += 1
+                probe = probe.discover()
+            described = probe.describe()
+            seconds = round(time.monotonic() - self._started, 3)
+
+            def found(record: dict[str, object]) -> None:
+                record.update(described)
+                record["discovery"] = {
+                    "state": "complete",
+                    "seconds": seconds,
+                    "looks": looks,
+                    "finished_after_launch": self._launched,
+                }
+
+            if not self._update(found):
+                return
+        except Exception as exc:
+            seconds = round(time.monotonic() - self._started, 3)
+
+            def lost(record: dict[str, object]) -> None:
+                record["discovery"] = {"state": "failed", "seconds": seconds}
+
+            self._update(lost)
+            # The host-wide readings go on; only the server's memory is lost.
+            self._note(f"discovery: {type(exc).__name__}: {exc}")
         try:
             while not self._stop.wait(HOST_SAMPLE_INTERVAL_S):
                 observation = self._observe(probe)
