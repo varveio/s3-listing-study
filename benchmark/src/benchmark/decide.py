@@ -797,7 +797,9 @@ def classify(view: AttemptView, staged: int | None) -> Classification:
     if view.state not in TERMINAL_STATES:
         return Classification(UNDETERMINED, "not-settled", f"ledger state {view.state}")
     if view.state == "NOT_CREATED":
-        return Classification(UNDETERMINED, "not-created", "the provider never created the job")
+        # Never created, so never bound: the report's MISSING_EVIDENCE, which rule 1
+        # calls inconclusive. There is no provider job to consult.
+        return Classification(INCONCLUSIVE, "MISSING_EVIDENCE", "the job was never created")
     if view.provider is None:
         return Classification(UNDETERMINED, "no-provider-record", "no provider record of this job")
     if view.provider.problem is not None:

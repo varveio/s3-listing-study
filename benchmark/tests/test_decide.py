@@ -125,7 +125,7 @@ PREEMPTED = decide.ProviderJob("FAILED", Decimal(600), True, None)
         ({"provider": None}, decide.UNDETERMINED, "no-provider-record"),
         ({"provider": FAILED}, decide.UNDETERMINED, "provider-record"),
         ({"state": "RUNNING"}, decide.UNDETERMINED, "not-settled"),
-        ({"state": "NOT_CREATED"}, decide.UNDETERMINED, "not-created"),
+        ({"state": "NOT_CREATED", "provider": None}, decide.INCONCLUSIVE, "MISSING_EVIDENCE"),
     ],
 )
 def test_rule_one_classes_each_outcome(changes: dict[str, Any], cls: str, reason: str) -> None:
