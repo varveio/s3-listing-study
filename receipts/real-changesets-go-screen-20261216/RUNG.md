@@ -34,9 +34,8 @@ unbound evidence, so no cell is owed a replacement.
 
 Eight of the nine pass. `rclone.e730bce12faf.s1` was killed (subject exit −9,
 worker exit 1) with no row count after 1,428.1 s, at a peak RSS of
-8,375,600 KiB, 99.8 % of its 8 GiB (8,388,608 KiB) container ceiling; its
-`result.json`, bound by the sha256 in `grading.json`, also records the
-container's `oom_kill` counter rising by one. A kill at the memory ceiling is
+8,375,600 KiB, 99.8 % of its 8 GiB (8,388,608 KiB) container ceiling
+(`grading.json`). A kill of the subject at that memory level is
 none of rule 1's infrastructure outcomes and the evidence is bound, so it is
 the tool's result: rclone's walk at width 64 does not continue, and no
 replacement is owed.
@@ -45,15 +44,17 @@ replacement is owed.
 too short for the gate's five ten-second resource samples: it has three
 (`grading.json`). The grade means the server's pressure could not be assessed,
 not that anything failed. In a functional screen the grade decides only
-whether a timeout is infrastructure, and this attempt did not time out, so it
+whether a timeout is infrastructure and whether a serial attempt may be
+projected under rule 3; this attempt did not time out and is not serial, so it
 passes rule 1 on its exits, bound evidence and count. Its wall time is not a
 timing result: screen rows are never compared by wall time, and an ungraded
 row could not supply one in any case.
 
 Recorded per attempt in `grading.json` (observations, not comparisons): every
 s7cmd configuration and rclone's walk issued 13,869 delimiter (structure)
-requests and no plain page; ps3 issued 50,619 plain pages, all answered 2xx
-but one 4xx, at a peak RSS of 2,937,384 KiB; each s3p configuration issued
+requests and no plain page; ps3 issued 50,619 plain pages, and the server counted 50,620
+HTTP requests from it, 50,619 answered 2xx and one 4xx whose shape is not
+recorded, at a peak RSS of 2,937,384 KiB; each s3p configuration issued
 19,940 plain pages (peak RSS 204,196 and 248,292 KiB); Swath issued 13,957 and
 14,088 plain pages and one request of each other shape (peak RSS 1,123,840
 and 1,264,444 KiB); the s7cmd peaks were 53,656 to 54,040 KiB.
@@ -80,7 +81,7 @@ post-selection diagnostic, not a selection rung.
 A recorded limit of the rule, not a change to it: rule 2's projection for this
 configuration from NARA admitted it to flat at 2.3 % of its ceiling
 (`rclone.be6a4c234f71.s1`: 187,392 KiB × 13,868,442 / 13,540,310 =
-191,933 KiB), and on flat it reached the ceiling. The projection scales by the
+191,933 KiB), and on flat it peaked at 99.8 % of the ceiling and was killed. The projection scales by the
 fixture's row total, while the walk's accumulation follows its largest
 directory (the [FourCast plan's header](../../benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml):
 the walk accumulates each directory's listing before passing it on), and the
@@ -105,7 +106,7 @@ Not among them: rclone's walk at width 8 (did not pass on NARA) and at width
 64 (did not pass here), and ps3 at prefix-count 5000 (unresolved on FourCast).
 
 Selection is not made in this record. Tools registered after the first rung
-(obstore, Daft, DataChain) have not yet run their FourCast addendum cells, and
+have not yet run their FourCast addendum cells, and
 each of their configurations joins the later rungs only on its own pass. The
 NBM revisit's condition (s7cmd at c64, depth 2, passing NARA and flat) is met;
 under its plan it runs only after selection is frozen.

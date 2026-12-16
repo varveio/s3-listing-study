@@ -748,7 +748,7 @@ sentences settle them; no threshold, ceiling or rule changes.
 
 **Rule 2's limit, recorded — 2026-12-16.** On the flat rung, rule 2's
 projection from NARA admitted rclone's walk at width 64 at 2.3 % of its 8 GiB
-ceiling, and the walk was killed at that ceiling: the projection scales by the
+ceiling, and the walk was killed at a peak of 99.8 % of it: the projection scales by the
 fixture's row total, while the walk's accumulation follows its largest
 directory, and the flat fixture is one directory
 ([`receipts/real-changesets-go-screen-20261216/RUNG.md`](../receipts/real-changesets-go-screen-20261216/RUNG.md)).
