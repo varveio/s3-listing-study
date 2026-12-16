@@ -1077,7 +1077,8 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
     matched (``cgroup`` is the match state; ``source`` is path-free: an opaque
     match id and the checks it passed, or a reason code). Interval totals need
     a ``start`` taken before launch and an ``end``; a late start or a missing
-    end withholds them and ``incomplete`` says why. ``peak_bytes`` is the largest
+    end withholds them and ``incomplete`` says why. Maxima and the peak use
+    every valid reading, a late start included. ``peak_bytes`` is the largest
     ``memory.peak`` read: the cgroup's lifetime high-water charge, from fixture
     load and warm-up on, including page cache and kernel memory charged to it --
     not a minimum safe limit. ``peak_coverage`` says whether the last read
@@ -1105,11 +1106,18 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
     samples = host.get("samples")
     observations: list[Mapping[str, object]] = [
         observation
-        for observation in (start, *(samples if isinstance(samples, list) else ()), end)
+        for observation in (
+            start,
+            host.get("late_start"),
+            *(samples if isinstance(samples, list) else ()),
+            end,
+        )
         if isinstance(observation, Mapping)
     ]
-    # The cumulative series run from the first observation to the last; an
-    # absent end is an absent end, never the last sample standing in for it.
+    # Two uses, kept apart. Every valid reading, a late first one included,
+    # feeds maxima and the peak. Interval totals run only between endpoints:
+    # a start taken before launch and the end; an absent endpoint is absent,
+    # never a late start or the last sample standing in for it.
     series = [start, *(samples if isinstance(samples, list) else ()), end]
     lookup = host.get("server_cgroup")
     residuals: list[int] = []
@@ -1159,12 +1167,13 @@ def host_resource_summary(evidence: object) -> dict[str, object] | None:
             disks[name] = moved
     state = lookup.get("state") if isinstance(lookup, Mapping) else None
     source = _lookup_source(lookup)
-    peaks = [_host_int(item, "server_memory", "peak_bytes") for item in series]
-    if state != "unverified" or not any(value is not None for value in peaks):
+    peaks = [_host_int(item, "server_memory", "peak_bytes") for item in observations]
+    if not any(value is not None for value in peaks):
         coverage = None
-    elif peaks[-1] is not None:
+    elif _host_int(end, "server_memory", "peak_bytes") is not None:
         coverage = "complete"
     else:
+        # memory.peak only rises, so an earlier read is a valid floor of it.
         coverage = "incomplete: the final read failed or is missing; peak_bytes ends earlier"
     return {
         "observations": len(observations),

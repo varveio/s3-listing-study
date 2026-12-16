@@ -1,13 +1,18 @@
 """Optional host evidence beside a replay attempt: memory, pressure, disk.
 
 Everything here is evidence, never a gate, and it is built so it cannot reach
-the grading path. It runs on its own thread (:class:`HostCollector`), never on
-the CPU sampler in :mod:`benchmark.replay_runtime`; it keeps its own record and
-its own ``errors``, never ``replay_evidence.errors``; the worker waits for it
-only for bounded times, before timing starts and after the ``after`` scrape;
-and what it hands over is checked to serialise before it is published, so a
-bad reading can never break ``result.json``. A host reading that fails, stalls
-or returns nonsense costs this record, not the measurement.
+the grading path. It runs only for an attempt rendered with the host cgroup
+mount (:func:`enabled`; ``campaign.py submit --replay-host-cgroup-mount``),
+so every other replay attempt runs exactly as before. It runs on its own
+thread (:class:`HostCollector`), never on the CPU sampler in
+:mod:`benchmark.replay_runtime`; it keeps its own record and its own
+``errors``, never ``replay_evidence.errors``; nothing waits for it before the
+subject launches (there is no discovery barrier, though a concurrent thread
+has an ordinary scheduling cost), and the one bounded wait, for the last
+reading, follows the ``after`` scrape; and what it hands over is checked to
+serialise before it is published, so a bad reading can never break
+``result.json``. A host reading that fails, stalls or returns nonsense costs
+this record, not the measurement.
 """
 
 from __future__ import annotations
@@ -48,6 +53,17 @@ HOST_CGROUP_ROOTS = (Path(HOST_CGROUP_MOUNT), Path("/sys/fs/cgroup"))
 """Where the server's cgroup is looked for, in order: the host tree the provider
 mounts read-only into a replay subject when asked to, then the worker's own
 view, which in Docker's private cgroup namespace shows only its own container."""
+
+
+def enabled(mount: Path = Path(HOST_CGROUP_MOUNT)) -> bool:
+    """Whether this attempt collects host evidence at all.
+
+    Only when the provider rendered the host cgroup mount: the operator's one
+    opt-in (``--replay-host-cgroup-mount``, frozen in the request) switches the
+    mount and the collector together, so an attempt without it starts no
+    thread and its launch timing is exactly what it was before host evidence.
+    """
+    return mount.is_dir()
 
 
 def parse_cpulist(text: str) -> frozenset[int]:
@@ -142,8 +158,9 @@ def whole_disks(sys_block: Path = Path("/sys/block")) -> tuple[str, ...]:
 
     Loop, RAM, zram and device-mapper entries have none, so a partition or a
     dm-verity root is never counted twice beside the disk under it. On the
-    Batch VM the one such device is the boot disk the server and subject share;
-    a VM with more disks records each, and the reader must not assume which.
+    Batch VM the one such device is expected to be the boot disk the server and
+    subject share, pending a Batch run that confirms it; a VM with more disks
+    records each, and the reader must not assume which.
     """
     try:
         return tuple(

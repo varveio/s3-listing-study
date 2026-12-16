@@ -357,32 +357,51 @@ def test_a_failing_or_stalled_host_reading_costs_only_its_own_record(
         assert isinstance(errors, list) and any("injected" in str(e) for e in errors)
 
 
-def test_discovery_that_finishes_after_launch_is_no_interval_baseline() -> None:
-    """A first reading that lands after the subject launched (here, during
-    finalisation) is kept as late_start, the record says so, and no interval
-    total is computed from it."""
-    gate = threading.Event()
+def test_a_late_first_reading_feeds_maxima_and_the_peak_but_no_interval_total() -> None:
+    """Discovery that completes during finalisation: its reading is kept as
+    late_start and is no interval baseline, yet its valid values still feed
+    the maxima and the peak; a final read that lost the peak marks coverage
+    incomplete rather than dropping the earlier, valid peak."""
+    stop_signal: list[threading.Event] = []
 
-    class Slow(_Probe):
+    def reading(current: int, peak: int | None, avg10: float, sectors: int) -> dict[str, object]:
+        line = {"avg10": avg10, "avg60": avg10, "avg300": 0.0, "total_us": sectors}
+        return {
+            "server_memory": {
+                "current_bytes": current,
+                "peak_bytes": peak,
+                "oom": 0,
+                "oom_kill": 0,
+            },
+            "pressure": {"io": {"some": line, "full": line}, "memory": None},
+            "disks": {"nvme0n1": {"device": "259:0", "sectors_read": sectors}},
+            "errors": [],
+        }
+
+    class Late(_Probe):
+        def describe(self) -> dict[str, object]:
+            return {"version": 1, "server_cgroup": {"state": "unverified"}, "disk_devices": []}
+
         def observe(self) -> dict[str, object]:
-            if self.calls == 0:
-                gate.wait(5)
             self.calls += 1
-            return {
-                "disks": {"nvme0n1": {"device": "259:0", "sectors_read": 10 * self.calls}},
-                "errors": [],
-            }
+            if self.calls == 1:
+                # Completes only once finish() has raised the stop signal.
+                assert stop_signal[0].wait(5)
+                return reading(300 << 20, 900 << 20, 2.31, 100)
+            return reading(128, None, 0.01, 200)
 
-    probe = Slow("ok", gate)
+    probe = Late("ok", threading.Event())
     collector = replay_host.HostCollector(
         lambda: LIMITS,
         probe_factory=lambda _limits: probe,  # type: ignore[arg-type,return-value]
-    ).start()
+    )
+    stop_signal.append(collector._stop)
+    collector.start()
     collector.mark_launch()
-    gate.set()
-    time.sleep(0.05)
-    record = collector.finish(1.0)
+    record = collector.finish(2.0)
+
     assert record["start"] is None and record["late_start"] is not None
+    assert record["end"] is not None
     discovery = record["discovery"]
     assert isinstance(discovery, dict)
     assert discovery["state"] == "timeout_at_launch" and discovery["finished_after_launch"]
@@ -390,7 +409,16 @@ def test_discovery_that_finishes_after_launch_is_no_interval_baseline() -> None:
     assert isinstance(incomplete, list)
     assert any("discovery had not finished at launch" in str(item) for item in incomplete)
     summary = record["summary"]
-    assert isinstance(summary, dict) and summary["disks"] == {}
+    assert isinstance(summary, dict)
+    memory = summary["server_memory"]
+    assert isinstance(memory, dict)
+    assert memory["max_current_bytes"] == 300 << 20
+    assert memory["peak_bytes"] == 900 << 20
+    assert str(memory["peak_coverage"]).startswith("incomplete")
+    io = summary["pressure"]["io"]
+    assert io["some_avg10_max"] == 2.31
+    # No baseline before launch: every interval total is withheld.
+    assert io["some_stall_us"] is None and summary["disks"] == {}
 
 
 def test_a_failed_limit_read_publishes_a_code_not_a_path(tmp_path: Path) -> None:

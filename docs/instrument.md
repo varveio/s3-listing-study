@@ -62,33 +62,43 @@ on the Batch VM, pending a Batch run that confirms it), host `MemTotal` and
 and the receipt carry a summary: pressure maxima, stall time and bytes read and
 written, and server memory. This is evidence, not a gate.
 
-*When it reads.* Collection starts on its own thread when the worker begins
-the replay phase, before the readiness wait, so its first reading (the
-interval's start) normally precedes readiness, the warm-up and the `before`
-scrape. Nothing waits for it. At the subject's launch the worker only latches
-whether that first reading had finished (`host.launch`, with the discovery
-time in `host.discovery.seconds`); if it had not, the reading is kept as
-`late_start` when it lands, it is no interval endpoint, and every interval
-total is withheld. Readings follow every ten seconds; the last one (the
-interval's end) is taken after the `after` scrape, with the only bounded wait,
-two seconds, whose time falls in `postprocessing_seconds.replay_evidence_finalize`.
-So the interval spans readiness, warm-up and both graded scrapes as well as the
-subject, and totals are `null` where a counter fell or a disk changed identity
-in between.
+*When it runs.* Only for an attempt launched with
+`campaign.py submit --replay-host-cgroup-mount` (off by default): the one
+opt-in switches the host cgroup mount below and this collection together, and
+an attempt without it starts no collector thread, so its timing is what it was
+before host evidence existed.
 
-*What a failure costs.* The thread keeps its own record, and nothing from it
-reaches the attempt's evidence, grade or refusals, or moves the launch. A
-reading that fails is a local error in the record's own `errors` (or in that
-observation's). A discovery that had not finished at launch, a final reading
-that missed its bound, or a missing end marks the record `incomplete` with the
-reason, and later readings are discarded. A record that cannot be serialised
-is replaced by one marked `discarded`. An attempt recorded before any of this
-has no host record at all.
+*When it reads.* Collection starts on its own thread when the worker begins
+the replay phase, before the readiness wait. There is no discovery barrier: at
+the subject's launch the worker only latches whether the first reading had
+finished (`host.launch`, with the discovery time in `host.discovery.seconds`).
+If it had not, the reading is kept as `late_start` when it lands: its values
+still count towards maxima and the peak, but it is no interval endpoint and
+every interval total is withheld. Readings follow every ten seconds; the last
+one is taken after the `after` scrape, with the only bounded wait, two
+seconds, whose time falls in `postprocessing_seconds.replay_evidence_finalize`.
+Interval totals therefore cover the span from the first valid reading taken
+before launch to the final reading. Readiness and the warm-up may lie partly or
+wholly outside that span (the first reading only has to complete before the
+launch latch), while the subject run and both graded scrapes lie inside it.
+Totals are `null` where a counter fell or a disk changed identity in between.
+
+*What it costs and what a failure costs.* A concurrent thread is not free: it
+has an ordinary scheduling cost on the worker's CPUs, sub-millisecond at the
+median and a few milliseconds in the tail around launch on a local host, and
+unmeasured on Batch. Its failures stay in its own record: nothing from it
+reaches the attempt's evidence, grade or refusals. A reading that fails is a
+local error in the record's own `errors` (or in that observation's). A
+discovery that had not finished at launch, a final reading that missed its
+bound, or a missing end marks the record `incomplete` with the reason, and
+later readings are discarded. A record that cannot be serialised is replaced
+by one marked `discarded`. An attempt without the opt-in, or recorded before
+any of this, has no host record at all.
 
 **Server memory** needs the host's cgroup tree, which the worker cannot see:
 it runs inside the subject container, whose private cgroup namespace shows only
-that container. `campaign.py submit --replay-host-cgroup-mount` (off by
-default, until a Batch canary shows the bind is accepted) mounts the host's
+that container. The same opt-in (off by default, until a Batch canary shows
+the bind is accepted) mounts the host's
 `/sys/fs/cgroup` into each replay subject, read-only, at
 `/run/s3ls-host-cgroup`. The subject's own `/sys/fs/cgroup`, limits, argv and
 environment are unchanged. The mount shows the tool under test the host's whole

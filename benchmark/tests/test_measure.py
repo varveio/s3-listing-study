@@ -885,25 +885,6 @@ def test_replay_readiness_precedes_timer_and_metrics_persist(
     assert verify.result_semantic_errors(result) == []
 
 
-class _NoHost:
-    """The worker with host collection removed: the baseline every fault is held to."""
-
-    def __init__(self, *_args: object, **_kwargs: object) -> None:
-        pass
-
-    def start(self) -> _NoHost:
-        return self
-
-    def mark_launch(self) -> None:
-        pass
-
-    def stop(self) -> None:
-        pass
-
-    def finish(self, _timeout: float) -> None:
-        return None
-
-
 @pytest.mark.parametrize(
     "fault", ["discovery-raises", "discovery-stalls", "observe-raises", "observe-stalls"]
 )
@@ -927,9 +908,12 @@ def test_host_collection_faults_leave_the_graded_evidence_as_without_it(
         result = json.loads((directory / "attempt/result.json").read_text())
         return dict(result["replay_evidence"]), times["timer"] - times["before"]
 
-    with monkeypatch.context() as patched:
-        patched.setattr(replay_host, "HostCollector", _NoHost)
-        baseline, baseline_launch = run(tmp_path / "baseline")
+    # The default: no host cgroup mount, so no collector thread at all and no
+    # host record -- exactly the worker before host evidence existed.
+    baseline, baseline_launch = run(tmp_path / "baseline")
+    assert "host" not in baseline
+    # The opt-in, as the mount in the subject container switches it on.
+    monkeypatch.setattr(replay_host, "enabled", lambda: True)
 
     gate = threading.Event()
 

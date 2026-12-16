@@ -85,7 +85,9 @@ tool enforces for you; a missing item surfaces as a provider error mid-campaign.
    no` until a Batch canary runs with it), each replay subject container
    carries one extra mount: the host's cgroup tree, read-only, at
    `/run/s3ls-host-cgroup`, so the worker can read the server container's
-   memory, which the subject's private cgroup namespace hides. The subject's
+   memory, which the subject's private cgroup namespace hides. The same flag
+   switches on the worker's host evidence collection; without it no collector
+   runs. The subject's
    own `/sys/fs/cgroup`, limits, argv and environment are unchanged; the mount
    lets the tool under test read the host's cgroup hierarchy and resource
    configuration and change nothing

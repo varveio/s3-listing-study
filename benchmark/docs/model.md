@@ -301,9 +301,9 @@ utilization is deliberately not called process CPU: host work scheduled on
 those CPUs is inside the observation. Missing or malformed replay evidence is
 a refusal, not a timing with an assumed healthy backend.
 
-Beside them, `replay_evidence.host` holds optional host observations
-(memory, IO and memory pressure, disk counters, and the server container's
-cgroup memory when the opt-in host cgroup mount shows it), taken on their own
+With the opt-in host cgroup mount, `replay_evidence.host` beside them holds
+optional host observations (memory, IO and memory pressure, disk counters, and
+the server container's cgroup memory when matched), taken on their own
 thread from the start of the replay phase to after the `after` scrape, with a
 derived summary ([`docs/instrument.md`](../../docs/instrument.md#what-the-server-shares-with-the-subject)).
 They are evidence, not acceptance: their failures go in the record's own
