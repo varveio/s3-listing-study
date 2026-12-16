@@ -57,6 +57,11 @@ environment, exit code, run-report outcome and resolved invocation, every sink
 file's SHA-256 and the normalized output's SHA-256 are in
 [`summary.json`](summary.json).
 
+The run was made while the capsule sat at a provisional directory,
+`tools/swath-go/`, under the provisional id `swath-go`. `observe.py` now names
+`tools/swath/adapter` and the id `swath`; nothing else in it changed, and the
+adapter's argv and environment do not depend on the id.
+
 | Mode | argv after `/opt/swath/swath list s3://swath-adapter-fixture` | Exit | Rows normalized | `count_rows` | Report outcome |
 | --- | --- | --- | --- | --- | --- |
 | `list-tsv` | `--format tsv -o -` | 0 | 318 | 318 | `written`, complete, `end_of_scope` |

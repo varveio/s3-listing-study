@@ -1,7 +1,7 @@
 {
-  "tool": "swath-go",
+  "tool": "swath",
   "tool_version": "0.6.0",
-  "tool_build_sha256": "0d99abe8816269d2a4394f5d8949a46aa2b4189754ff91c6dddae180c82f7188",
+  "tool_build_sha256": "7a438d0dbfc44fcb4f08e04abda412f028b022b112d61ef4917d372734de7903",
   "tool_artifact": {"kind":"release-archive","locator":"https://github.com/varveio/swath/releases/download/v0.6.0/swath_linux_amd64.tar.gz","sha256":"6d824dc1a9d590191d50138a5f1b0accc90fca0311a70a4410dc3a68b30649f1"},
   "subject_workdir": "/opt/swath",
   "executable": [
@@ -9,5 +9,5 @@
   ],
   "command": "adapter/command.py",
   "normalizer": "adapter/normalize.py",
-  "adapter_bundle_sha256": "e794474769480b04f5a485310ca5281cae88212cacf1274a7f60e3ee8c0265c7"
+  "adapter_bundle_sha256": "8e6f8b5583e16faa3dc4716266c3955899ceb0bb6682d75b0f91ed882564e996"
 }

@@ -29,8 +29,8 @@ from pathlib import Path
 from benchmark import adapters
 from benchmark.runtime.contract import parse_line
 
-ADAPTER = Path("tools/swath-go/adapter")
-TOOL = "swath-go"
+ADAPTER = Path("tools/swath/adapter")
+TOOL = "swath"
 MODES = ("list-tsv", "list-tsv-zst", "list-dataset")
 REGION = "us-east-1"
 ALLOCATION = (

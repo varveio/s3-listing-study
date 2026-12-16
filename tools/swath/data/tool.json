@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/tool.schema.json",
   "schema_version": 1,
-  "slug": "swath-go",
+  "slug": "swath",
   "display_name": "Swath",
   "entry_type": "runnable_lister",
   "upstream": { "repository": "https://github.com/varveio/swath" },

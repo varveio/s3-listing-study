@@ -42,9 +42,14 @@ installs this capsule's archive, identical in content to `../../../build/Dockerf
 on linux/amd64:
 
 ```sh
-docker build --target swath_go_install -f benchmark/build/Dockerfile \
+docker build --target swath_install -f benchmark/build/Dockerfile \
   -t s3study-swath-v0.6.0-install:local .
 ```
+
+When this observation was made the capsule was registered provisionally as
+`swath-go` and the stage was named `swath_go_install`; its instructions are
+the ones the `swath_install` stage now carries, so the name is the only
+difference.
 
 Image ID `sha256:67df2e4d5d434482b0cc1c1fababb3f0e2b592f4920fef5cecd5b6ab3d041520`
 (a local build; not pushed). The full toolbox image was not built: only this

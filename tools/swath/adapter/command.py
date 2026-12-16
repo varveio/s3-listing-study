@@ -10,7 +10,7 @@ from benchmark.runtime.command_adapter import (
     command_adapter_main,
 )
 
-TOOL = "swath-go"
+TOOL = "swath"
 SWATH = Executable("swath", ("/opt/swath/swath",))
 EXECUTABLES = (SWATH,)
 SUPPORTS_UNSIGNED = True
