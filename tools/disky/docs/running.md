@@ -92,8 +92,8 @@ disky. The adapter compiles `-P 1 -w 1` only under `serial`, and refuses
 - **Endpoint.** With a custom endpoint the capsule adds `-E ENDPOINT` and
   `DT_S3_ADDRESSING_STYLE=path`; without one, argv and environment are
   unchanged. It **refuses** `adaptive` on a custom endpoint, and `serial` with
-  a prefix: both send `HeadObject`, which the study's replay server answers
-  405 (next section). The harness sets an endpoint only for replay, so
+  a prefix: `adaptive` can send `HeadObject` and a prefixed `serial` run sends
+  one on its seed, and the study's replay server answers it 405 (next section). The harness sets an endpoint only for replay, so
   `adaptive` runs on live S3 only.
 
 ## The replay instrument and the HEAD
@@ -102,9 +102,9 @@ The replay server serves `ListObjectsV2` only and answers `HeadObject` with
 405. disky sends a `HeadObject` on the start key of any range that does not
 start empty: every range it splits off, and a prefixed run's seed. So a run
 cannot finish on this instrument once such a range is taken, which for the
-adaptive mode means as soon as it splits. Only a cold whole-bucket run that
-never splits sends none; a prefixed run sends one on its seed even if it never
-splits, as the LocalStack `adaptive-prefix-option` run did. This is
+adaptive mode means as soon as it splits. A cold whole-bucket run that
+never splits sends none; a cold prefixed run sends one on its seed even if it
+never splits, as the LocalStack `adaptive-prefix-option` run did. This is
 a limit of the study's instrument, not a defect of the tool: S3 serves
 `HeadObject`, and disky uses it as S3 documents it.
 
@@ -223,8 +223,9 @@ observations, not receipts, and make no timing claim.
 
 The roster names `adaptive` as disky's default mode. The plans that predate
 disky's registration are unchanged, byte for byte, and do not mention it; the
-roster check accepts them through its exemption for plans that predate a tool's
-registration, which is recorded outside any plan file. The case ids of their
+roster check accepts a plan that predates a tool's registration only when
+`benchmark/plans/late-registrations.yaml` records that plan's digest for the
+tool, a record kept outside any plan file. The case ids of their
 cells are unchanged when evaluated at the same harness revision (the platform
 slice hashes the revision, so any commit moves every id).
 
