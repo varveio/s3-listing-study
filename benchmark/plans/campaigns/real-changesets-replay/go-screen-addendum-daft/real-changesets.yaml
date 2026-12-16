@@ -1,0 +1,113 @@
+# Daft addendum to the flat rung of the 2026-12 functional screen: Daft's two
+# glob-jsonl configurations, on the flat real-changesets fixture (13,868,442
+# keys, no "/" in any key) exactly as the rung's own plan
+# (../go-screen/real-changesets.yaml) serves it. NOT YET RUN.
+#
+# Daft (tools/daft/, v0.7.26) was registered after the flat rung's plan was
+# written, so it enters the rung here, as the methodology's 2026-12-16 addenda
+# change provides ("a plan of its own on the same fixture, cohort allocation,
+# replay settings, timeout and rules, in a stage directory beside the rung's
+# plan"); one addendum per tool. ../go-screen/ keeps its cells and their case
+# ids. Every row is an uncalibrated functional screen under the methodology's
+# 2026-12-16 screening change (docs/methodology.md, Stage 1). Same fixture
+# (Java-era stamped part; the listing index is not built over it), deadlines
+# (122 / 88 / 88 ms), timeout (5,400 s), replay settings and n4-highcpu-8 cohort
+# (subject 2 vCPU / 8 GiB, replay 4 vCPU / 4 GiB) as the rung's rows; one
+# attempt per cell, on Spot. The fixture's audit and its serial latency control
+# are ../go-screen/README.md and ../go-screen/serial-control-20261216-counted/.
+#
+# Every cell is CONDITIONAL, exactly as the flat rung's own cells were: it is
+# dispatched only if the same configuration passed rule 1 (after any permitted
+# replacement) on every rung it entered (its FourCast addendum and its NARA
+# addendum, ../../nara-replay/go-screen-addendum-daft/) and rule 2 applied to
+# its NARA attempt projects this rung below its ceiling, or in the 80-100 %
+# band, where the cell runs once to confirm (projection max_rss_kb x 13,868,442
+# / 13,540,310 against 8 GiB). A configuration that does not qualify is not
+# carried further, and its cell is not dispatched.
+#
+# What the screening rules leave to the plan, declared before any result:
+#
+# Staged count (rule 1): 13,868,442, the audited rows of the staged part. No
+# key holds a "/", and a query over every key with the transcription of Daft's
+# filter (tools/daft/receipts/observations-v0.7.26/daftobs.py) drops none: no
+# zero-byte key ends in "/" and no file name is one the filter drops (claim
+# glob-filters-markers). Every cell must count 13,868,442.
+#
+# Accumulating modes (rule 2): glob-jsonl (claim seen-paths-retained).
+# Disclosed, not a change to the rule: the flat rung recorded that rule 2's
+# row-total projection did not bound rclone's walk, whose accumulation follows
+# its largest directory (receipts/real-changesets-go-screen-20261216/RUNG.md,
+# and the dated note in docs/methodology.md). Daft's walk also reads each
+# directory's pages into a buffer before passing anything on (claim
+# delimiter-walk-per-directory), and this fixture is one directory, so the same
+# limit may apply to these cells.
+#
+# Single continuation chains (rule 3): none declared. Expectation, not a check:
+# the entry's source model of the ** walk gives 13,869 delimiter requests
+# (structure_probe) and no plain page here, since the root holds no common
+# prefix to fall back from; the server prices each at the 88 ms structure
+# deadline.
+#
+# Selection category: automatic prefix discovery; documented default width c8.
+#
+# Signing: Daft can list unsigned, so both cells run unsigned.
+spec_version: 3
+
+bucket: real-changesets
+region: us-west-2
+auth_role: public-read
+
+replay:
+  capacity_status: uncalibrated
+  server_implementation: go
+  # ghcr.io/varveio/swath-replay:0.6.0 (multi-platform index), swath v0.6.0.
+  server_image_uri: ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d
+  fixture_uri: gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet
+  fixture_sha256: 295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd
+  serving_mode: sorted
+  latency_model:
+    deadlines_ms:
+      worker_page: 122
+      pivot_probe: 88
+      structure_probe: 88
+    scale: 1.0
+    jitter: none
+
+defaults:
+  reps: 1
+  timeout_s: 5400
+  vcpus: 8
+  memory_gb: 16
+  subject_vcpus: 2
+  container_memory_gb: 8
+  replay_vcpus: 4
+  replay_memory_gb: 4
+  replay_parquet_connections: 64
+  replay_max_concurrent_requests: 4096
+  replay_prefetch: true
+  replay_prefetch_max_windows: 192  # the Go server's own default, stated
+  replay_heap_percent: 75
+  replay_list_index: true  # not built over Java-era parts; reported unsupported
+
+tools:
+  daft:
+    cases:
+      - {mode: glob-jsonl, concurrency: 8, purpose: diagnostic}
+      - {mode: glob-jsonl, concurrency: 32, purpose: diagnostic}
+
+# Every other registered tool is excluded here, for the reason given.
+exclude:
+  - {tool: aws-cli, reason: "outside this addendum; the flat rung's own plan, go-screen, runs or excludes it"}
+  - {tool: datachain, reason: "enters this rung by its own addendum, go-screen-addendum-datachain"}
+  - {tool: disky, reason: "live-only subject: its adaptive mode sends HeadObject, which the replay server does not serve, so it has no replay cell (docs/methodology.md, live-only subjects)"}
+  - {tool: minio-mc, reason: "outside this addendum; the flat rung's own plan, go-screen, runs or excludes it"}
+  - {tool: obstore, reason: "its serial chain ran only on the FourCast rung (rule 3); receipts/fourcast-go-screen-addendum-daft-20261216/RUNG.md"}
+  - {tool: ps3, reason: "outside this addendum; the flat rung's own plan, go-screen, runs or excludes it"}
+  - {tool: rclone, reason: "outside this addendum; the flat rung's own plan, go-screen, runs or excludes it"}
+  - {tool: s3-fast-list, reason: "outside this addendum; the flat rung's own plan, go-screen, runs or excludes it"}
+  - {tool: s3kor, reason: "outside this addendum; the flat rung's own plan, go-screen, runs or excludes it"}
+  - {tool: s3p, reason: "outside this addendum; the flat rung's own plan, go-screen, runs or excludes it"}
+  - {tool: s5cmd, reason: "outside this addendum; the flat rung's own plan, go-screen, runs or excludes it"}
+  - {tool: s7cmd, reason: "outside this addendum; the flat rung's own plan, go-screen, runs or excludes it"}
+  - {tool: swath, reason: "outside this addendum; the flat rung's own plan, go-screen, runs or excludes it"}
+  - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}
