@@ -87,7 +87,9 @@ until the exporter runs again. The validator will say so.
   `report.report_rows`, so a public row cannot claim an evidence state, a
   capacity status, or a delivered replay timing that the campaign's own
   reporting path would not give it. `classification.publication_status` says
-  `measurement` only where `report.is_publishable_measurement` does.
+  `measurement` only where `report.is_publishable_measurement` does, and
+  `measurement_refused` for a measurement-purpose row it refuses (see
+  [Publication status](#publication-status)).
 - **Nulls stay null.** An unavailable metric exports as `null` — never `0`,
   never `"-"`, never `""`.
 - **Every terminal attempt.** Successes, failures, cancellations, preparations,
@@ -111,12 +113,38 @@ order; `checksums.sha256` covers every file and every digest matches; the
 manifest's file digests match; no generated file matches a forbidden pattern;
 `summary.csv` carries the same rows in the same order as the JSONL; every
 `fixture` reference resolves in `fixtures.json`; every chart CSV cites attempts
-that exist and no figure carries a script; and no row is published as a
-`measurement` unless `purpose == measurement`, `capacity_status == CALIBRATED`,
-and `replay_timing == TIMING_VALID`.
+that exist and no figure carries a script; a row has a `capacity_status`
+exactly when it has a `replay` block; and every row's `publication_status` is
+the one its purpose, capacity status and replay timing give under the
+exporter's own rule.
 
 The `public-release` job in `.github/workflows/checks.yml` runs it over every
 release directory under `results/`.
+
+## Publication status
+
+`classification.publication_status` is computed by
+`public_export.publication_status`, which the validator calls again on the
+committed row:
+
+| Status | When |
+| --- | --- |
+| the row's `purpose` | `purpose` is `diagnostic`, `preparation` or `canary` |
+| `measurement` | `purpose == measurement`, and either a replay row with `capacity_status == CALIBRATED` and `replay_timing == TIMING_VALID`, or a live-S3 row with neither field |
+| `measurement_refused` | `purpose == measurement` and the row fails that gate |
+
+A `measurement_refused` row was planned as a measurement and stays in the data,
+like every failed run. A reader may conclude that the attempt ran (or failed)
+as recorded: its state, exit codes and row count are facts of that run. A
+reader may not use its timing as a measurement, compare it with another row,
+or read the refusal as a fact about the tool: the gate refuses an uncalibrated
+replay, a delivered treatment that was not `TIMING_VALID` (which includes the
+instrument's own `CAPACITY_FAILED`), and a replay row with no bound evidence.
+`classification.replay_timing` and `replay.timing_reasons` say which.
+
+The gate is about the instrument, not the outcome. A `measurement` row can
+still be a failed or evidence-less attempt; `state.provider` and
+`state.evidence` say whether it succeeded.
 
 ## Writing the report
 
@@ -152,6 +180,8 @@ tool pages, chart captions):
   the resource evidence behind it is a release field;
 - no cross-tool ratio while any row in the comparison is `CAPACITY_FAILED` or
   `INSUFFICIENT_EVIDENCE`;
+- a `measurement_refused` row is a recorded run, never a measurement, a timing
+  or a point in a comparison;
 - a statement that rests on the runner log, the tool's source, the private
   run summary or working notes is labelled with that source.
 
