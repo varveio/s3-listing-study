@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
+from typing import Any
 
 import duckdb
 import pytest
@@ -358,3 +360,177 @@ def test_delimiter_connections_is_optional_and_identity_bearing_only_when_stated
         replay.parse_allocation({**allocation, "replay_delimiter_connections": 0})
     with pytest.raises(replay.ReplayError):
         replay.parse_allocation({**allocation, "replay_reader_width": 8})
+
+
+GO_GOLDEN = Path(__file__).parent / "golden" / "go-replay-v0.6.0-metrics.json"
+FIXTURE_ROOT = "gs://fixtures/runner-replay-canary/sorted/"
+
+
+def go_document(**changes: object) -> dict[str, Any]:
+    """`config()` as a Go case over a staged SeekParquet dataset."""
+    document: dict[str, Any] = json.loads(config().canonical_json())
+    document["backend"].update(
+        server_implementation="go", fixture_uri=FIXTURE_ROOT + "manifest.json"
+    )
+    for key, value in changes.items():
+        section = "backend" if key in document["backend"] or key == "warmup" else "allocation"
+        document[section][key] = value
+    return document
+
+
+def test_a_recorded_java_document_keeps_its_bytes_and_go_is_its_own_identity() -> None:
+    """Absent means the Java server every recorded attempt ran on, so no recorded
+    document gains a key; Go is stated, and a stated Go case is a different case."""
+    java = config()
+    assert "server_implementation" not in java.canonical_json()
+    assert not java.backend.is_go
+    go = replay.parse_document(go_document())
+    assert go.backend.is_go
+    assert replay.parse_document(go.canonical_json()) == go
+    assert '"server_implementation":"go"' in go.canonical_json()
+    spelled = json.loads(java.canonical_json())
+    spelled["backend"]["server_implementation"] = "java"
+    with pytest.raises(replay.ReplayError, match="omit it for the Java server"):
+        replay.parse_document(spelled)
+
+
+@pytest.mark.parametrize(
+    ("changes", "match"),
+    [
+        ({"serving_mode": "duckdb"}, "only sorted"),
+        ({"fixture_uri": None}, "staged fixture_uri"),
+        ({"replay_delimiter_connections": 16}, "Java replay flag"),
+        ({"replay_max_concurrent_requests": 4}, "at least 8"),
+        ({"replay_list_index": False, "replay_list_index_max_bytes": 1024}, "requires"),
+        ({"replay_list_index": 1}, "boolean"),
+        ({"fixture_uri": FIXTURE_ROOT}, "manifest.json"),
+        ({"fixture_uri": "gs://fixtures/manifest.json"}, "manifest.json"),
+        ({"fixture_uri": "gs://fixtures/a/../manifest.json"}, "manifest.json"),
+        ({"fixture_uri": "gs://fixtures/*/manifest.json"}, "manifest.json"),
+    ],
+)
+def test_go_cases_refuse_what_the_go_server_cannot_run(
+    changes: dict[str, object], match: str
+) -> None:
+    document = go_document(**changes)
+    if document["backend"].get("fixture_uri") is None:
+        del document["backend"]["fixture_uri"]
+    with pytest.raises(replay.ReplayError, match=match):
+        replay.parse_document(document)
+
+
+@pytest.mark.parametrize(
+    "allocation",
+    [
+        {"replay_response_buffer_budget_bytes": 1024},
+        {"replay_list_index": True},
+        {"replay_list_index_max_bytes": 1024},
+    ],
+)
+def test_go_controls_are_refused_for_a_java_document(allocation: dict[str, object]) -> None:
+    document = json.loads(config().canonical_json())
+    document["allocation"].update(allocation)
+    with pytest.raises(replay.ReplayError, match="requires Go replay"):
+        replay.parse_document(document)
+    java = json.loads(config().canonical_json())
+    java["backend"]["fixture_uri"] = FIXTURE_ROOT + "manifest.json"
+    with pytest.raises(replay.ReplayError, match="SeekParquet dataset fixture requires Go"):
+        replay.parse_document(java)
+
+
+def test_list_index_line_parser_reads_the_released_server_and_refuses_ambiguity() -> None:
+    golden = json.loads(GO_GOLDEN.read_text())
+    real = next(line for line in golden["server_lines"] if "list_index" in line)
+    parsed = replay.parse_list_index_line("2026-12-16T11:00:00Z " + real + "\n")
+    assert parsed is not None
+    assert (parsed["state"], parsed["groups_indexed"], parsed["has_index"]) == ("built", 1, True)
+    assert replay.parse_list_index_line("\n".join(golden["server_lines"][:1])) is None
+    failed = real.replace("state=built", "state=failed") + ' error="open: \\"x\\" gone"'
+    assert replay.parse_list_index_line(failed)["error"] == 'open: "x" gone'  # type: ignore[index]
+    unsupported = real.replace("state=built", "state=unsupported")
+    assert replay.parse_list_index_line(unsupported)["state"] == "unsupported"  # type: ignore[index]
+    for bad in (
+        real + "\n" + real,
+        real.replace("state=built", "state=maybe"),
+        real.replace(" pages=2", ""),
+        real.replace(" has_index=true", ""),
+        real + " surprise=1",
+        real + ' error="not failed"',
+        real.replace("state=built", "state=failed"),
+        real.replace("has_index=true", "has_index=1"),
+        real.replace("seconds=0.000", "seconds=NaN"),
+        real.replace("entries=16", "entries=-16"),
+    ):
+        with pytest.raises(replay.ReplayError):
+            replay.parse_list_index_line(bad)
+
+
+def test_the_released_go_server_meters_satisfy_the_evidence_contract() -> None:
+    """A real v0.6.0 scrape: the counters, timers and index meters the gate and
+    the list-index summary read are where the Java server kept them."""
+    golden = json.loads(GO_GOLDEN.read_text())
+    go = replay.parse_document(
+        go_document(
+            latency_model={
+                "deadlines_ms": {"worker_page": 40, "pivot_probe": 20, "structure_probe": 30},
+                "scale": 1.0,
+                "jitter": "none",
+            },
+            replay_list_index=True,
+            replay_list_index_max_bytes=67108864,
+        )
+    )
+    observed = {
+        "readiness": {"state": "ready"},
+        "before": golden["before"],
+        "after": golden["after"],
+        "samples": [golden["after"]],
+        "resource_samples": [{"server_cpuset_utilization": 0.1}] * 5,
+        "errors": [],
+    }
+    assert replay.evidence_errors(go, observed, purpose="canary") == ()
+    timing = replay.replay_timing_assessment(go, observed)
+    assert timing["state"] == replay.TIMING_VALID
+    shapes = timing["shapes"]
+    assert isinstance(shapes, dict) and set(shapes) == set(replay.INJECT_SHAPES)
+    summary = replay.list_index_summary(go, observed)
+    assert summary is not None and summary["reasons"] == []
+    line = replay.parse_list_index_line("\n".join(golden["server_lines"]))
+    assert line is not None
+    build = summary["build"]
+    assert isinstance(build, dict)
+    for field in ("groups_indexed", "pages", "entries", "bytes", "max_bytes"):
+        assert build[field] == line[field]
+    assert build["builds_recorded"] == 1
+    interval = summary["interval"]
+    assert isinstance(interval, dict) and interval["skips"] > 0
+    off = replay.parse_document(go_document(replay_list_index=False))
+    assert replay.list_index_summary(off, observed)["reasons"] == [  # type: ignore[index]
+        "the server recorded a list-index build that was not requested"
+    ]
+    assert replay.list_index_summary(config(), observed) is None
+
+
+def test_seekparquet_identity_is_the_manifest_digest_and_checks_every_part(
+    tmp_path: Path,
+) -> None:
+    dataset = tmp_path / "dataset"
+    (dataset / "data").mkdir(parents=True)
+    body = b"one part"
+    entry = {
+        "path": "data/part-00000.parquet",
+        "bytes": len(body),
+        "sha256": hashlib.sha256(body).hexdigest(),
+    }
+    (dataset / "data" / "part-00000.parquet").write_bytes(body)
+    raw = json.dumps({"format": "seekparquet", "parts": [entry]}).encode()
+    (dataset / "manifest.json").write_bytes(raw)
+
+    assert replay_fixture.seekparquet_identity(dataset) == hashlib.sha256(raw).hexdigest()
+    assert replay_fixture.main([str(dataset), "--expect", hashlib.sha256(raw).hexdigest()]) == 0
+    (dataset / "data" / "part-00000.parquet").write_bytes(b"tampered")
+    with pytest.raises(replay.ReplayError, match="does not match"):
+        replay_fixture.seekparquet_identity(dataset)
+    (dataset / "data" / "part-00001.parquet").write_bytes(body)
+    with pytest.raises(replay.ReplayError, match="differ from the manifest"):
+        replay_fixture.seekparquet_identity(dataset)

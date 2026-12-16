@@ -52,15 +52,20 @@ def _replay_summary(row: sqlite3.Row, result: Mapping[str, object]) -> dict[str,
     if row["replay"] is None:
         return None
     evidence = result.get("replay_evidence")
-    refusals = replay_contract.replay_refusals(
-        str(row["replay"]), evidence, purpose=str(row["purpose"])
-    )
+    config = replay_contract.parse_document(str(row["replay"]))
+    refusals = replay_contract.replay_refusals(config, evidence, purpose=str(row["purpose"]))
+    # The Go server's listing index, derived from the same retained meters; a
+    # Java row has none and its receipt keeps exactly the keys it always had.
+    list_index = replay_contract.list_index_summary(config, evidence)
     if not isinstance(evidence, Mapping):
-        return {"state": "REFUSED", "refusals": list(refusals)}
+        refused: dict[str, object] = {"state": "REFUSED", "refusals": list(refusals)}
+        if list_index is not None:
+            refused["list_index"] = list_index
+        return refused
     samples = evidence.get("samples")
     resources = evidence.get("resource_samples")
     readiness = evidence.get("readiness")
-    return {
+    summary: dict[str, object] = {
         "state": "REFUSED" if refusals else "COMPLETE",
         "refusals": list(refusals),
         "readiness": readiness.get("state") if isinstance(readiness, Mapping) else None,
@@ -83,6 +88,9 @@ def _replay_summary(row: sqlite3.Row, result: Mapping[str, object]) -> dict[str,
             ),
         },
     }
+    if list_index is not None:
+        summary["list_index"] = list_index
+    return summary
 
 
 def _verification_summary(

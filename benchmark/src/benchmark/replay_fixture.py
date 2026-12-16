@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import sys
 from pathlib import Path
 
 import duckdb
 
-from benchmark.replay import ReplayError
+from benchmark.replay import SEEKPARQUET_MANIFEST_NAME, ReplayError
 
 DUCKDB_WRITER_VERSION = "1.5.5"
 
@@ -29,6 +30,33 @@ def fixture_manifest(directory: Path) -> tuple[str, tuple[str, ...]]:
         raise ReplayError(f"{directory} has no immediate *.parquet fixture files")
     rows = tuple(f"{path.name}\t{path.stat().st_size}\t{_sha256_file(path)}\n" for path in paths)
     return hashlib.sha256("".join(rows).encode()).hexdigest(), rows
+
+
+def seekparquet_identity(directory: Path) -> str:
+    """Return a SeekParquet dataset's ``fixture_sha256``: the SHA-256 of its ``manifest.json``.
+
+    The manifest names every part's path, size and SHA-256, so the digest of its
+    bytes identifies the dataset. Each part under ``data/`` is checked against
+    its entry here, exactly as job staging checks it, so a digest is never
+    printed for a dataset that would fail to stage.
+    """
+    manifest_path = directory / SEEKPARQUET_MANIFEST_NAME
+    raw = manifest_path.read_bytes()
+    manifest = json.loads(raw)
+    if not isinstance(manifest, dict) or manifest.get("format") != "seekparquet":
+        raise ReplayError(f"{manifest_path} is not a SeekParquet manifest")
+    parts = manifest.get("parts")
+    if not isinstance(parts, list) or not parts or not all(isinstance(p, dict) for p in parts):
+        raise ReplayError(f"{manifest_path} names no parts")
+    named = sorted(str(part.get("path")) for part in parts)
+    staged = sorted(f"data/{path.name}" for path in (directory / "data").glob("*.parquet"))
+    if named != staged or len(set(named)) != len(named):
+        raise ReplayError(f"{directory}/data parts differ from the manifest")
+    for part in parts:
+        path = directory / str(part["path"])
+        if path.stat().st_size != part.get("bytes") or _sha256_file(path) != part.get("sha256"):
+            raise ReplayError(f"{path} does not match its manifest entry")
+    return hashlib.sha256(raw).hexdigest()
 
 
 def generate_parquet(query_path: Path, output_path: Path) -> None:
@@ -53,7 +81,8 @@ def generate_parquet(query_path: Path, output_path: Path) -> None:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Hash immediate *.parquet children using the replay staging-manifest contract."
+            "Hash immediate *.parquet children using the replay staging-manifest contract, "
+            "or identify a SeekParquet dataset by its manifest.json."
         )
     )
     parser.add_argument("directory", type=Path)
@@ -76,8 +105,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.generate_query is not None:
             generate_parquet(args.generate_query, args.directory / "part-00000.parquet")
-        digest, rows = fixture_manifest(args.directory)
-    except (OSError, ReplayError, duckdb.Error) as exc:
+        rows: tuple[str, ...] = ()
+        if (args.directory / SEEKPARQUET_MANIFEST_NAME).is_file():
+            digest = seekparquet_identity(args.directory)
+        else:
+            digest, rows = fixture_manifest(args.directory)
+    except (OSError, ReplayError, json.JSONDecodeError, duckdb.Error) as exc:
         print(f"replay-fixture: {exc}", file=sys.stderr)
         return 1
     if args.expect is not None and digest != args.expect:

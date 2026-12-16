@@ -21,7 +21,13 @@ REPLAY_BLOCK_FIELDS = (
     "latency_model",
 )
 REPLAY_FIXTURE_FIELDS = ("fixture_sha256", "fixture_uri")
-REPLAY_OPTIONAL_FIELDS = ("warmup",)
+REPLAY_OPTIONAL_FIELDS = ("warmup", "server_implementation")
+# Absent is the Java server, the only one before this field existed, so every
+# earlier identity holds. Stating ``java`` is refused: one server, one spelling.
+GO_SERVER = "go"
+SERVER_IMPLEMENTATIONS = (GO_SERVER,)
+# The Go server refuses fewer concurrent requests than this at startup.
+GO_MIN_CONCURRENT_REQUESTS = 8
 LATENCY_MODEL_FIELDS = ("deadlines_ms", "scale", "jitter")
 WARMUP_COUNT_FIELDS = ("structure_probes", "pivot_probes", "worker_pages")
 WARMUP_FIELDS = (*WARMUP_COUNT_FIELDS, "in_flight")
@@ -40,12 +46,53 @@ REPLAY_BOOLEAN_FIELDS = ("replay_prefetch",)
 REPLAY_FIELDS = (*REPLAY_INTEGER_FIELDS, *REPLAY_BOOLEAN_FIELDS)
 # Stated only when a case pins it; absent means the server's own default, and an
 # absent field is omitted from the identity so every earlier identity holds.
-REPLAY_OPTIONAL_INTEGER_FIELDS = ("replay_delimiter_connections",)
+REPLAY_OPTIONAL_INTEGER_FIELDS = (
+    "replay_delimiter_connections",
+    "replay_response_buffer_budget_bytes",
+    "replay_list_index_max_bytes",
+)
+REPLAY_OPTIONAL_BOOLEAN_FIELDS = ("replay_list_index",)
+REPLAY_OPTIONAL_ALLOCATION_FIELDS = (
+    *REPLAY_OPTIONAL_INTEGER_FIELDS,
+    *REPLAY_OPTIONAL_BOOLEAN_FIELDS,
+)
+# Each server takes flags the other does not have; a case stating one for the
+# wrong server is refused rather than silently dropped from the argv.
+JAVA_ONLY_ALLOCATION_FIELDS = ("replay_delimiter_connections",)
+GO_ONLY_ALLOCATION_FIELDS = (
+    "replay_response_buffer_budget_bytes",
+    "replay_list_index",
+    "replay_list_index_max_bytes",
+)
 CAPACITY_STATUSES = ("uncalibrated", "calibrated")
 _HEX64_RE = re.compile(r"[0-9a-f]{64}")
 _PINNED_IMAGE_RE = re.compile(r"[^\s@]+@sha256:[0-9a-f]{64}")
 _GCS_PATTERN_META = frozenset("*?[]")
+# A staged fixture is either Java-era sorted Parquet parts (one object or the
+# bounded ``part-*.parquet`` set) or one SeekParquet dataset, named by its
+# ``manifest.json``; the dataset's parts are the ``data/`` objects it lists.
+FIXTURE_LAYOUT_PARTS = "parts"
+FIXTURE_LAYOUT_SEEKPARQUET = "seekparquet"
+SEEKPARQUET_MANIFEST_NAME = "manifest.json"
 REQUEST_COUNTER = "swath.replay.http.requests"
+# The Go server's SeekParquet listing index. Its build gauges are set once at
+# startup; skips and declines count while the subject runs. The Java server
+# publishes none of them.
+LIST_INDEX_SKIPS_COUNTER = "swath.replay.delimiter.index.skips"
+LIST_INDEX_DECLINES_COUNTER = "swath.replay.delimiter.index.declines"
+LIST_INDEX_DECLINE_REASONS = ("missing_group", "dense_page", "unsafe_run")
+LIST_INDEX_BUILD_LATENCY_TIMER = "swath.replay.delimiter.index.build.latency"
+LIST_INDEX_BUILD_GAUGES: tuple[tuple[str, str, dict[str, str]], ...] = (
+    ("groups_indexed", "swath.replay.delimiter.index.build.groups", {"outcome": "indexed"}),
+    ("groups_skipped", "swath.replay.delimiter.index.build.groups", {"outcome": "skipped"}),
+    ("groups_failed", "swath.replay.delimiter.index.build.groups", {"outcome": "failed"}),
+    ("pages", "swath.replay.delimiter.index.build.pages", {}),
+    ("entries", "swath.replay.delimiter.index.entries", {}),
+    ("bytes", "swath.replay.delimiter.index.bytes", {}),
+    ("max_bytes", "swath.replay.delimiter.index.max_bytes", {}),
+    ("budget_exhausted", "swath.replay.delimiter.index.budget_exhausted", {}),
+)
+LIST_INDEX_LINE_PREFIX = "swath_replay list_index "
 ERROR_COUNTER = "swath.replay.http.errors"
 REQUEST_LATENCY_TIMER = "swath.replay.request.latency"
 INJECT_OVERRUN_COUNTER = "swath.replay.inject.overrun"
@@ -93,6 +140,17 @@ class ReplayBackend:
     latency_scale: float | None
     latency_jitter: str | None
     warmup: tuple[tuple[str, int], ...] | None = None
+    server_implementation: str | None = None
+
+    @property
+    def is_go(self) -> bool:
+        """The plan states the Go server; absent means the Java one."""
+        return self.server_implementation == GO_SERVER
+
+    @property
+    def fixture_layout(self) -> str | None:
+        """How a staged fixture is laid out, or ``None`` for an image-bundled one."""
+        return None if self.fixture_uri is None else fixture_layout(self.fixture_uri)
 
     @property
     def profile_spec(self) -> str | None:
@@ -118,6 +176,9 @@ class ReplayBackend:
         }
         if self.fixture_uri is not None:
             document["fixture_uri"] = self.fixture_uri
+        if self.server_implementation is not None:
+            # Absent is the Java server, so every Java-era identity holds.
+            document["server_implementation"] = self.server_implementation
         if self.warmup is not None:
             # Declared warm-up is part of the treatment: a warmed server is a different
             # instrument from a cold one. Absent means none, so earlier identities hold.
@@ -138,10 +199,13 @@ class ReplayAllocation:
     replay_prefetch_max_windows: int
     replay_prefetch: bool
     replay_delimiter_connections: int | None = None
+    replay_response_buffer_budget_bytes: int | None = None
+    replay_list_index_max_bytes: int | None = None
+    replay_list_index: bool | None = None
 
     def as_dict(self) -> dict[str, object]:
         document: dict[str, object] = {field: getattr(self, field) for field in REPLAY_FIELDS}
-        for field in REPLAY_OPTIONAL_INTEGER_FIELDS:
+        for field in REPLAY_OPTIONAL_ALLOCATION_FIELDS:
             value = getattr(self, field)
             if value is not None:
                 document[field] = value
@@ -163,6 +227,38 @@ class ReplayConfig:
     backend: ReplayBackend
     allocation: ReplayAllocation
     capacity_status: str
+
+    def __post_init__(self) -> None:
+        allocation = self.allocation
+        if self.backend.is_go:
+            for field in JAVA_ONLY_ALLOCATION_FIELDS:
+                if getattr(allocation, field) is not None:
+                    raise ReplayError(f"{field} is a Java replay flag; Go replay has none")
+            if allocation.replay_max_concurrent_requests < GO_MIN_CONCURRENT_REQUESTS:
+                raise ReplayError(
+                    f"Go replay requires at least {GO_MIN_CONCURRENT_REQUESTS} concurrent requests"
+                )
+            if (
+                allocation.replay_list_index is False
+                and allocation.replay_list_index_max_bytes is not None
+            ):
+                raise ReplayError("replay_list_index_max_bytes requires replay_list_index on")
+        else:
+            for field in GO_ONLY_ALLOCATION_FIELDS:
+                if getattr(allocation, field) is not None:
+                    raise ReplayError(f"{field} requires Go replay")
+            if self.backend.fixture_layout == FIXTURE_LAYOUT_SEEKPARQUET:
+                raise ReplayError("a SeekParquet dataset fixture requires Go replay")
+
+    @property
+    def list_index_requested(self) -> bool:
+        """Whether the Go server is asked to build its SeekParquet listing index.
+
+        Go builds it unless the case turns it off; Java has none. Over Java-era
+        parts the server reports ``state=unsupported``, so this is the request,
+        not the outcome.
+        """
+        return self.backend.is_go and self.allocation.replay_list_index is not False
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -401,6 +497,170 @@ def replay_timing_assessment(config: ReplayConfig, evidence: object) -> dict[str
     return assessment
 
 
+_LIST_INDEX_PAIR_RE = re.compile(r'([a-z_]+)=("(?:[^"\\]|\\.)*"|\S+)')
+# The Go server's ``list_index`` line, in the order it prints the keys
+# (swath v0.6.0 ``cmd/swath-replay`` ``listIndexLine``); ``error`` follows only
+# a failed build.
+_LIST_INDEX_INT_FIELDS = (
+    "max_bytes",
+    "workers",
+    "groups_indexed",
+    "groups_skipped",
+    "groups_failed",
+    "parts_failed",
+    "pages",
+    "entries",
+    "bytes",
+)
+_LIST_INDEX_KEYS = (
+    "state",
+    *_LIST_INDEX_INT_FIELDS,
+    "budget_exhausted",
+    "has_index",
+    "seconds",
+)
+LIST_INDEX_STATES = ("built", "off", "unsupported", "failed")
+
+
+def _line_boolean(raw: Mapping[str, str], field: str) -> bool:
+    value = raw[field]
+    if value not in ("true", "false"):
+        raise ReplayError(f"list_index {field} is not a boolean: {value!r}")
+    return value == "true"
+
+
+def parse_list_index_line(text: str) -> dict[str, object] | None:
+    """The Go server's one ``swath_replay list_index ...`` stderr line, typed.
+
+    ``text`` is server output as exported from the job's logs, where an
+    exporter may prefix each line, so the line is found by its marker. No line
+    returns ``None`` (the Java server prints none); more than one, a key out of
+    place, a missing or unknown key, or a malformed value is refused rather
+    than guessed at.
+    """
+    found = [
+        line[line.index(LIST_INDEX_LINE_PREFIX) + len(LIST_INDEX_LINE_PREFIX) :]
+        for line in text.splitlines()
+        if LIST_INDEX_LINE_PREFIX in line
+    ]
+    if not found:
+        return None
+    if len(found) != 1:
+        raise ReplayError(f"server output has {len(found)} list_index lines, expected one")
+    body = found[0].strip()
+    pairs = _LIST_INDEX_PAIR_RE.findall(body)
+    if " ".join(f"{key}={value}" for key, value in pairs) != body:
+        raise ReplayError("list_index line is not a sequence of key=value pairs")
+    keys = tuple(key for key, _value in pairs)
+    state = dict(pairs).get("state")
+    expected = (*_LIST_INDEX_KEYS, "error") if state == "failed" else _LIST_INDEX_KEYS
+    if keys != expected:
+        raise ReplayError(
+            f"list_index line keys are {' '.join(keys)}, expected {' '.join(expected)}"
+        )
+    raw = dict(pairs)
+    if raw["state"] not in LIST_INDEX_STATES:
+        raise ReplayError(f"list_index state {raw['state']!r} is not one of the server's states")
+    parsed: dict[str, object] = {"line": LIST_INDEX_LINE_PREFIX + body, "state": raw["state"]}
+    for field in _LIST_INDEX_INT_FIELDS:
+        if re.fullmatch(r"0|[1-9][0-9]*", raw[field]) is None:
+            raise ReplayError(f"list_index {field} is not a non-negative integer: {raw[field]!r}")
+        parsed[field] = int(raw[field])
+    parsed["budget_exhausted"] = _line_boolean(raw, "budget_exhausted")
+    parsed["has_index"] = _line_boolean(raw, "has_index")
+    if re.fullmatch(r"[0-9]+\.[0-9]{3}", raw["seconds"]) is None:
+        raise ReplayError(f"list_index seconds is not a duration: {raw['seconds']!r}")
+    parsed["seconds"] = float(raw["seconds"])
+    if "error" in raw:
+        quoted = raw["error"]
+        try:
+            # Go's strconv.Quote; JSON reads every escape but \x and \U.
+            parsed["error"] = json.loads(quoted)
+        except json.JSONDecodeError:
+            parsed["error"] = quoted
+    return parsed
+
+
+def _gauge(observation: object, name: str, tags: Mapping[str, str]) -> int | float | None:
+    meter = _meter(observation, name, "gauge", tags)
+    value = _finite_nonnegative(meter.get("value") if meter is not None else None)
+    if value is None:
+        return None
+    return int(value) if value.is_integer() else value
+
+
+def list_index_summary(config: ReplayConfig, evidence: object) -> dict[str, object] | None:
+    """The Go server's listing index as the retained raw meters show it.
+
+    Derived, like the timing assessment, from the ``before``/``after``
+    observations the worker already keeps; never persisted as a verdict. The
+    build gauges are fixed at server startup, so they are read from ``before``;
+    skips and declines are deltas over the subject run. ``None`` for the Java
+    server, which has no listing index.
+
+    The build timer records a failed build as well as a completed one, so the
+    meters can show that a build ran but not that it succeeded: that is the
+    server's ``list_index`` stderr line, which reaches the job's Cloud Logging
+    and not the worker. ``reasons`` lists only contradictions the meters prove.
+    """
+    if not config.backend.is_go:
+        return None
+    observations = evidence if isinstance(evidence, Mapping) else {}
+    before, after = observations.get("before"), observations.get("after")
+    build: dict[str, object] = {
+        field: _gauge(before, name, tags) for field, name, tags in LIST_INDEX_BUILD_GAUGES
+    }
+    latency = _meter(before, LIST_INDEX_BUILD_LATENCY_TIMER, "timer", {})
+    recorded = _finite_nonnegative(latency.get("count") if latency is not None else None)
+    total_ms = _finite_nonnegative(latency.get("sum_ms") if latency is not None else None)
+    build["builds_recorded"] = None if recorded is None else int(recorded)
+    build["seconds"] = round(total_ms / 1000, 6) if recorded == 1 and total_ms is not None else None
+    interval: dict[str, object] = {
+        "skips": _meter_delta(
+            before, after, name=LIST_INDEX_SKIPS_COUNTER, kind="counter", tags={}, field="count"
+        ),
+        "declines": {
+            reason: _meter_delta(
+                before,
+                after,
+                name=LIST_INDEX_DECLINES_COUNTER,
+                kind="counter",
+                tags={"reason": reason},
+                field="count",
+            )
+            for reason in LIST_INDEX_DECLINE_REASONS
+        },
+    }
+    requested_max = config.allocation.replay_list_index_max_bytes
+    seekparquet = config.backend.fixture_layout == FIXTURE_LAYOUT_SEEKPARQUET
+    reasons: list[str] = []
+    if any(build[field] is None for field, _name, _tags in LIST_INDEX_BUILD_GAUGES):
+        reasons.append("list-index build meters are missing")
+    elif recorded is None:
+        reasons.append("list-index build timer is missing")
+    elif config.list_index_requested and seekparquet and recorded != 1:
+        reasons.append("list index was requested over a SeekParquet dataset but no build ran")
+    elif not (config.list_index_requested and seekparquet) and recorded != 0:
+        reasons.append("the server recorded a list-index build that was not requested")
+    elif recorded == 1 and requested_max is not None and build["max_bytes"] != requested_max:
+        reasons.append("list-index max_bytes differs from the requested budget")
+    return {
+        "requested": {
+            "enabled": config.list_index_requested,
+            "max_bytes": requested_max,
+            "seekparquet": seekparquet,
+        },
+        "build": build,
+        "interval": interval,
+        "reasons": reasons,
+        "provenance": (
+            "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; "
+            "whether a build that ran succeeded is on the server's list_index line "
+            "in the job's Cloud Logging"
+        ),
+    }
+
+
 def evidence_errors(config: ReplayConfig, evidence: object, *, purpose: str) -> tuple[str, ...]:
     """Return every reason raw replay evidence cannot support this attempt.
 
@@ -471,6 +731,51 @@ def replay_refusals(
     return evidence_errors(config, evidence, purpose=purpose)
 
 
+def fixture_layout(uri: str) -> str:
+    """``seekparquet`` for a dataset named by its ``manifest.json``, else ``parts``."""
+    if uri.endswith("/" + SEEKPARQUET_MANIFEST_NAME):
+        return FIXTURE_LAYOUT_SEEKPARQUET
+    return FIXTURE_LAYOUT_PARTS
+
+
+def fixture_root(uri: str) -> str:
+    """The directory a staged fixture's objects and companions live in, with a trailing slash.
+
+    For Java-era parts it is the parts' parent; for a SeekParquet dataset it is
+    the dataset root that holds ``manifest.json`` and ``data/``.
+    """
+    if fixture_layout(uri) == FIXTURE_LAYOUT_SEEKPARQUET:
+        return uri.removesuffix(SEEKPARQUET_MANIFEST_NAME)
+    parent, separator, _leaf = uri.rpartition("/")
+    if not separator:
+        raise ReplayError("replay fixture_uri has no parent directory")
+    return parent + "/"
+
+
+def _valid_fixture_uri(uri: object) -> bool:
+    if (
+        not isinstance(uri, str)
+        or not uri.startswith("gs://")
+        or any(character.isspace() for character in uri)
+    ):
+        return False
+    pattern_meta = {character for character in uri if character in _GCS_PATTERN_META}
+    if fixture_layout(uri) == FIXTURE_LAYOUT_SEEKPARQUET:
+        # One dataset root below a bucket: no wildcard, no empty or dot segment.
+        root = uri.removeprefix("gs://").removesuffix("/" + SEEKPARQUET_MANIFEST_NAME)
+        segments = root.split("/")
+        return (
+            not pattern_meta
+            and len(segments) >= 2
+            and all(segment not in ("", ".", "..") for segment in segments)
+        )
+    if not uri.endswith(".parquet"):
+        return False
+    return not pattern_meta or (
+        pattern_meta == {"*"} and uri.count("*") == 1 and uri.endswith("/part-*.parquet")
+    )
+
+
 def parse_backend(value: object) -> ReplayBackend:
     if not isinstance(value, Mapping):
         raise ReplayError("replay backend is not an object")
@@ -489,30 +794,23 @@ def parse_backend(value: object) -> ReplayBackend:
     fixture_uri = value.get("fixture_uri")
     if not isinstance(fixture_sha256, str) or _HEX64_RE.fullmatch(fixture_sha256) is None:
         raise ReplayError("replay fixture_sha256 is not a sha256 digest")
-    if fixture_uri is not None:
-        valid_uri = (
-            isinstance(fixture_uri, str)
-            and fixture_uri.startswith("gs://")
-            and fixture_uri.endswith(".parquet")
-            and not any(character.isspace() for character in fixture_uri)
+    if fixture_uri is not None and not _valid_fixture_uri(fixture_uri):
+        raise ReplayError(
+            "replay fixture_uri must name one exact gs://*.parquet object, one bounded "
+            "gs://.../part-*.parquet set, or one SeekParquet dataset's gs://.../manifest.json"
         )
-        if valid_uri:
-            pattern_meta = {
-                character for character in fixture_uri if character in _GCS_PATTERN_META
-            }
-            valid_uri = not pattern_meta or (
-                pattern_meta == {"*"}
-                and fixture_uri.count("*") == 1
-                and fixture_uri.endswith("/part-*.parquet")
-            )
-        if not valid_uri:
-            raise ReplayError(
-                "replay fixture_uri must name one exact gs://*.parquet object or one "
-                "bounded gs://.../part-*.parquet set"
-            )
     mode = value.get("serving_mode")
     if mode not in SERVING_MODES:
         raise ReplayError(f"replay serving_mode must be one of {', '.join(SERVING_MODES)}")
+    implementation = value.get("server_implementation")
+    if "server_implementation" in value and implementation not in SERVER_IMPLEMENTATIONS:
+        raise ReplayError("replay server_implementation must be 'go'; omit it for the Java server")
+    if implementation == GO_SERVER:
+        if mode != "sorted":
+            raise ReplayError("Go replay serves only sorted fixtures")
+        if fixture_uri is None:
+            # The released Go image is the binary alone: no fixture is bundled.
+            raise ReplayError("Go replay requires a staged fixture_uri")
     latency = value.get("latency_model")
     if latency == "none":
         return ReplayBackend(
@@ -524,6 +822,7 @@ def parse_backend(value: object) -> ReplayBackend:
             latency_scale=None,
             latency_jitter=None,
             warmup=warmup,
+            server_implementation=implementation,
         )
     if not isinstance(latency, Mapping) or set(latency) != set(LATENCY_MODEL_FIELDS):
         raise ReplayError("replay latency_model has invalid fields")
@@ -552,6 +851,7 @@ def parse_backend(value: object) -> ReplayBackend:
         latency_scale=float(scale),
         latency_jitter="none",
         warmup=warmup,
+        server_implementation=implementation,
     )
 
 
@@ -582,7 +882,7 @@ def parse_warmup(value: object) -> tuple[tuple[str, int], ...] | None:
 
 def parse_allocation(value: object) -> ReplayAllocation:
     if not isinstance(value, Mapping) or not (
-        set(REPLAY_FIELDS) <= set(value) <= {*REPLAY_FIELDS, *REPLAY_OPTIONAL_INTEGER_FIELDS}
+        set(REPLAY_FIELDS) <= set(value) <= {*REPLAY_FIELDS, *REPLAY_OPTIONAL_ALLOCATION_FIELDS}
     ):
         raise ReplayError("replay allocation has invalid fields")
     integers = {field: _positive(value[field], field) for field in REPLAY_INTEGER_FIELDS}
@@ -591,11 +891,17 @@ def parse_allocation(value: object) -> ReplayAllocation:
         for field in REPLAY_OPTIONAL_INTEGER_FIELDS
         if field in value
     }
-    if not isinstance(value["replay_prefetch"], bool):
-        raise ReplayError("replay_prefetch must be a boolean")
+    for field in ("replay_prefetch", *REPLAY_OPTIONAL_BOOLEAN_FIELDS):
+        if field in value and not isinstance(value[field], bool):
+            raise ReplayError(f"{field} must be a boolean")
     if integers["replay_heap_percent"] > 100:
         raise ReplayError("replay_heap_percent must be between 1 and 100")
-    return ReplayAllocation(**integers, **optional, replay_prefetch=value["replay_prefetch"])
+    return ReplayAllocation(
+        **integers,
+        **optional,
+        replay_prefetch=value["replay_prefetch"],
+        replay_list_index=value.get("replay_list_index"),
+    )
 
 
 def parse_document(raw: str | Mapping[str, object]) -> ReplayConfig:
