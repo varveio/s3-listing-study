@@ -11,12 +11,12 @@
     "variant": "upstream",
     "repository": "https://github.com/sethkor/s3kor",
     "version": {
-      "value": "v0.0.37",
-      "provenance": { "kind": "run", "reference": "../receipts/smoke/_capability/list/stderr.txt" }
+      "value": "v0.2.2",
+      "provenance": { "kind": "observation", "reference": "../receipts/observations-v0.2.2/image-identity/help.txt" }
     },
     "revision": {
-      "value": "844fe3d7931fcca415c8b8a4e22f048886e6b82b",
-      "provenance": { "kind": "documentation", "reference": "../research/report.md" }
+      "value": "f6531dcc7d4d63e1be856025a2adbd9ec37b3e28",
+      "provenance": { "kind": "observation", "reference": "../receipts/observations-v0.2.2/image-identity/help.txt" }
     }
   },
   "study": {
@@ -26,5 +26,5 @@
     "auth_status": "credentials-required",
     "benchmark_eligibility": "conditional"
   },
-  "evidence_roots": ["../receipts/smoke"]
+  "evidence_roots": ["../receipts/smoke", "../receipts/observations-v0.2.2"]
 }

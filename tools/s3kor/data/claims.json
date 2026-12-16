@@ -28,13 +28,13 @@
     },
     {
       "id": "written-in-go",
-      "statement": "s3kor is written in Go (module github.com/sethkor/s3kor, go 1.14).",
+      "statement": "s3kor is written in Go (module github.com/sethkor/s3kor, go 1.26.0 at v0.2.2).",
       "scope": "structure",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The go.mod module path and language version establish this; the inherited dossier already stated Go.",
+      "qualification": "The go.mod module path and language version establish this; v0.0.37 declared go 1.14, and the inherited dossier already stated Go.",
       "legacy_origins": ["M2"],
-      "evidence": [{"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "go.mod", "lines": "1-5"}]
+      "evidence": [{"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "go.mod", "lines": "1-5"}]
     },
     {
       "id": "license-is-gpl3",
@@ -42,83 +42,98 @@
       "scope": "structure",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The LICENSE file is GPLv3.",
+      "qualification": "The LICENSE file is GPLv3 at v0.2.2, as it was at v0.0.37.",
       "legacy_origins": ["M3"],
-      "evidence": [{"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "LICENSE", "lines": "1-2"}]
+      "evidence": [{"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "LICENSE", "lines": "1-2"}]
     },
     {
       "id": "reviewed-version-is-v0037",
-      "statement": "The reviewed s3kor build is module version v0.0.37, but because the go-install build omits goreleaser ldflags the binary self-reports its version as dev-local-version none unknown.",
+      "statement": "The current s3kor subject is release v0.2.2, whose GoReleaser binary self-reports 0.2.2 f6531dcc7d4d63e1be856025a2adbd9ec37b3e28 2026-12-15T15:25:19Z; the v0.0.37 go-install build behind the groundwork receipts self-reported dev-local-version none unknown.",
       "scope": "structure",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "The inherited dossier recorded the version as unknown. The running binary's panic stack embeds the github.com/sethkor/s3kor@v0.0.37 module path, while --version self-reports dev-local-version none unknown because go install injects no version ldflags; receipts also carry v0.0.37 as caller-supplied metadata.",
+      "qualification": "The inherited dossier recorded the version as unknown. The v0.2.2 self-report was observed directly on the release-archive image, an observation rather than a receipt. For v0.0.37 the capability receipt's panic stack embeds the github.com/sethkor/s3kor@v0.0.37 module path, and --version printed dev-local-version none unknown because go install injects no version ldflags. The claim ID names the groundwork-era subject and is kept because the conservation map cites it.",
       "legacy_origins": ["M4"],
       "evidence": [
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/image-identity/help.txt"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/image-identity/observation.md"},
         {"kind": "run", "receipt": "../receipts/smoke/_capability/list", "artifact": "../receipts/smoke/_capability/list/stderr.txt"},
         {"kind": "observation", "artifact": "../receipts/smoke/_build/first-exec.txt"}
       ]
     },
     {
       "id": "reviewed-subject-pinned-commit",
-      "statement": "The reviewed subject is s3kor pinned at commit 844fe3d7931fcca415c8b8a4e22f048886e6b82b, which corresponds to the latest release tag v0.0.37.",
+      "statement": "The reviewed subject is s3kor release tag v0.2.2 at commit f6531dcc7d4d63e1be856025a2adbd9ec37b3e28, the latest release on 2026-12-16; the groundwork receipts were made at the earlier pin, tag v0.0.37 at commit 844fe3d7931fcca415c8b8a4e22f048886e6b82b.",
       "scope": "structure",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "The inherited dossier recorded the version as unknown; groundwork pins the reviewed subject at this commit, identified with release tag v0.0.37 (the latest release, tagged 2021-10-02), as recorded in the groundwork report.",
+      "qualification": "The inherited dossier recorded the version as unknown. The v0.2.2 pin and its freeze check (master had no commit past the tag at 2026-12-16T11:46Z) are recorded in the v0.2.2 derivation report; the v0.0.37 pin is recorded in the groundwork report.",
       "legacy_origins": ["M4"],
-      "evidence": [{"kind": "documentation", "path": "../research/report.md"}]
+      "evidence": [
+        {"kind": "documentation", "path": "../research/v0.2.2/report.md"},
+        {"kind": "documentation", "path": "../research/report.md"},
+        {"kind": "documentation", "url": "https://github.com/sethkor/s3kor/releases/tag/v0.2.2"}
+      ]
     },
     {
       "id": "install-is-trivial",
-      "statement": "Installing s3kor is trivial: goreleaser release binaries and go install both work.",
+      "statement": "Installing s3kor is trivial: v0.2.2 ships GoReleaser release archives for Linux, macOS and Windows plus a Homebrew cask and a Scoop manifest, and the study's image installs the Linux amd64 archive as one static binary.",
       "scope": "operability",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "This narrows the inherited unqualified trivial claim to installation only; listing was untestable in this campaign (see credential-starved-listing-blocked).",
+      "qualification": "This narrows the inherited unqualified trivial claim to installation only. The archive install was observed at v0.2.2, with the installed binary's hash equal to the archive member's; the Homebrew and Scoop channels were not exercised. The v0.0.37 groundwork image was built with go install.",
       "legacy_origins": ["M5"],
       "evidence": [
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": ".goreleaser.yml"},
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "Makefile"}
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": ".goreleaser.yml", "lines": "9-46"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": ".goreleaser.yml", "lines": "48-82"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/image-identity/observation.md"}
       ]
     },
     {
       "id": "credential-starved-listing-blocked",
-      "statement": "Under the study's credential-starved anonymous environment, both s3kor listing modes were blocked, each producing no listing output, issuing zero S3 requests, and exiting with status 2.",
+      "statement": "Under the study's credential-starved environment s3kor cannot list: at v0.2.2 ls exits 2 with no listing output and sends no request, and the v0.0.37 groundwork receipts record the same blocked outcome, exit 2 with zero S3 requests, for both listing modes.",
       "scope": "runtime",
-      "status": "confirmed",
+      "status": "supported",
       "disposition": "retained",
-      "qualification": "Both the list and list-versions capability receipts record the same blocked outcome; this settles that s3kor cannot list under CREDS=none, not any correctness verdict.",
+      "qualification": "The v0.2.2 facts are one local observation of the list argv under the retired smoke wrapper's environment, against a local endpoint that logged no request and against AWS S3, where the request count was not captured; list-versions was not observed under that environment at v0.2.2. The v0.0.37 facts are receipt-backed but describe that subject only. This settles that s3kor cannot list under CREDS=none, not any correctness verdict.",
       "legacy_origins": ["M5", "N1"],
       "evidence": [
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/observation.md"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/endpoint-requests.log"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/stderr.list-starved-env-aws.txt"},
         {"kind": "run", "receipt": "../receipts/smoke/_capability/list", "artifact": "../receipts/smoke/_capability/list/receipt.md"},
         {"kind": "run", "receipt": "../receipts/smoke/_capability/list-versions", "artifact": "../receipts/smoke/_capability/list-versions/receipt.md"}
       ]
     },
     {
       "id": "no-unsigned-listing-path",
-      "statement": "s3kor's listing client always uses the signing credential chain; neither of the two AnonymousCredentials uses (region detection and the S3-to-S3 copy download) is the listing client, so there is no unsigned listing path.",
+      "statement": "s3kor's listing client always signs with the default AWS credential chain; the only AnonymousCredentials use in the v0.2.2 sources is the HeadBucket region probe, which is never the listing client, so there is no unsigned listing path.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source establishes the absence of an unsigned listing path; the behavioral consequence is confirmed separately by credential-starved-listing-blocked.",
+      "qualification": "Source establishes the absence of an unsigned listing path at v0.2.2 on aws-sdk-go-v2. At v0.0.37 a second anonymous client, in the S3-to-S3 copy download, also existed and was not the listing client either. A local observation shows the consequence: with no credential in the environment, ls exits 1 at credential resolution before any request.",
       "legacy_origins": ["N1"],
       "evidence": [
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "s3kor.go", "lines": "179-197"},
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "list.go", "lines": "264-273"},
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "common.go", "lines": "15-84"},
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "multicopy.go", "lines": "513"}
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "199-212"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "262-275"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "common.go", "lines": "38-76"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "296-305"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/stderr.list-no-credentials.txt"}
       ]
     },
     {
       "id": "session-build-panic",
-      "statement": "Under the harness's credential-starved environment the failure manifests as a Go panic during AWS session construction (session.Must), before command dispatch, identical for both modes.",
+      "statement": "At v0.2.2 the credential-starved environment no longer causes a panic: the session-build error (role ARN is not set) is returned and reported on stderr as a setup error with exit 2 before any request, whereas the panic the v0.0.37 groundwork receipts record came from session.Must, which v0.2.2 no longer calls.",
       "scope": "runtime",
-      "status": "confirmed",
-      "disposition": "retained",
-      "qualification": "The panic is scoped to this session-build-error condition (a web-identity token file set while the role ARN is empty); a bare empty-credential environment would instead fail at request time, but either way listing cannot run unsigned.",
+      "status": "supported",
+      "disposition": "contradicted",
+      "qualification": "The v0.2.2 behaviour is source plus one local observation, against a local endpoint and against AWS S3; the v0.0.37 panic is receipt-backed for that subject only. The error is specific to an environment that sets a web-identity token file with an empty role ARN; with no credential source at all, ls instead fails at request time with exit 1.",
       "legacy_origins": ["N2"],
       "evidence": [
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "262-275"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "305-311"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/stderr.list-starved-env-endpoint.txt"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/stderr.list-starved-env-aws.txt"},
         {"kind": "run", "receipt": "../receipts/smoke/_capability/list", "artifact": "../receipts/smoke/_capability/list/stderr.txt"},
         {"kind": "run", "receipt": "../receipts/smoke/_capability/list-versions", "artifact": "../receipts/smoke/_capability/list-versions/stderr.txt"}
       ]
@@ -133,33 +148,38 @@
       "legacy_origins": ["X1"],
       "evidence": [
         {"kind": "documentation", "url": "https://github.com/sethkor/s3kor"},
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "s3kor.go", "lines": "32-94"}
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "36-100"}
       ]
     },
     {
       "id": "transfer-concurrency-flags-not-listing",
-      "statement": "cp and sync expose -c/--concurrent flags (defaults 30 and 20) while ls has no concurrency flag; the transfer worker code was not read, so worker spawning is documentation-attested only.",
+      "statement": "At v0.2.2 every command, ls included, takes -c/--concurrent with a default of 30; on ls the value only sizes the channel of fetched pages waiting for the printer and changes neither request concurrency nor output, and the transfer worker code was not read.",
       "scope": "operability",
       "status": "supported",
-      "disposition": "retained",
-      "qualification": "The flag split is source-visible; the transfer-side parallel behavior is documentation-attested, not source-verified, and is out of listing scope.",
+      "disposition": "contradicted",
+      "qualification": "This contradicts the v0.0.37 finding that ls had no concurrency flag (cp defaulted to 30, sync to 20, and ls's page buffer was hard-coded at 50). The ls semantics are source-established and the upstream README says the same; one local observation found -c 1, the default and -c 1000 printing byte-identical output over three pages. The transfer-side meaning is documentation-attested only and out of listing scope.",
       "legacy_origins": ["X2", "D3", "S1"],
       "evidence": [
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "s3kor.go", "lines": "39-41,48,76"},
-        {"kind": "documentation", "url": "https://github.com/sethkor/s3kor"}
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "concurrency.go", "lines": "13-39"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "41-54"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "322-324"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "240-248"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "README.md", "lines": "152-155"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/summary.json"}
       ]
     },
     {
       "id": "listing-is-serial-paginator",
-      "statement": "The ls subcommand is s3kor's only listing surface and lists through a single serial ListObjectsV2Pages continuation-token chain with only Bucket and Prefix; per-page goroutines only format output and issue no LIST requests.",
+      "statement": "The ls subcommand is s3kor's only listing surface and lists through a single serial ListObjectsV2 continuation-token chain (the aws-sdk-go-v2 paginator) with only Bucket and Prefix; per-page goroutines only hand fetched pages to the printer and issue no LIST requests.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source confirms the serial mechanism, upgrading the inherited analogy-only hypothesis; it does not settle serial listing's cost at scale.",
+      "qualification": "Source establishes the serial mechanism at v0.2.2, as it did for ListObjectsV2Pages at v0.0.37, upgrading the inherited analogy-only hypothesis. A local endpoint logged one initial and two continuation ListObjectsV2 requests per three-page listing, carrying only prefix and continuation token; the log has no timing, so it does not by itself show one request in flight. Neither settles serial listing's cost at scale.",
       "legacy_origins": ["X3", "D1", "W1", "V1"],
       "evidence": [
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "list.go", "lines": "172-213"},
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "list.go", "lines": "177-194"}
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "198-237"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "110-135"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/endpoint-requests.log"}
       ]
     },
     {
@@ -168,35 +188,36 @@
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "Source settles the mechanism, not the cost at 10^6 to 10^8 keys; no benchmark or listing run exists and every listing was credential-blocked.",
+      "qualification": "Source settles the mechanism, not the cost at 10^6 to 10^8 keys. No benchmark exists; the release's diagnostic rows ran v0.0.37.",
       "legacy_origins": ["X3", "W1"],
-      "evidence": [{"kind": "none", "reason": "Listing was credential-blocked and smoke is not a benchmark, so no scale timing exists."}]
+      "evidence": [{"kind": "none", "reason": "No v0.2.2 listing beyond three pages has run, the release rows describe v0.0.37, and neither smoke nor a local observation is a benchmark."}]
     },
     {
       "id": "not-a-s5cmd-corollary",
-      "statement": "s3kor's findings do not collapse into the s5cmd hypothesis: it has distinct findings including no unsigned listing path, a session-build panic, and a source-visible ls concurrency race.",
+      "statement": "s3kor's findings do not collapse into the s5cmd hypothesis: at v0.2.2 it has no unsigned listing path and hands each fetched page to its own goroutine with no bound on how many wait for the printer.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "This corrects the inherited claim that the serial-listing inference would collapse s3kor into a one-line s5cmd corollary; the distinct findings are source-visible.",
+      "qualification": "This corrects the inherited claim that the serial-listing inference would collapse s3kor into a one-line s5cmd corollary. At v0.0.37 the distinct findings also included a session-build panic and an ls shutdown race; both are gone at v0.2.2 (see session-build-panic and ls-concurrency-race-source).",
       "legacy_origins": ["X4", "W2"],
       "evidence": [
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "s3kor.go", "lines": "179-197,190"},
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "list.go", "lines": "187-194"}
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "199-212"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "221-227"}
       ]
     },
     {
       "id": "list-versions-flag-is-all-versions",
-      "statement": "The version-listing flag is --all-versions, not --versions; it uses ListObjectVersionsPages and emits one line per version as versionId then key.",
+      "statement": "The version-listing flag is --all-versions, not --versions; it lists through the ListObjectVersions paginator and emits one line per version as versionId then key.",
       "scope": "operability",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "This corrects the inherited --versions flag name; --versions does not exist, confirmed by source and live --help.",
+      "qualification": "This corrects the inherited --versions flag name; --versions does not exist, per source and the v0.2.2 ls --help. A local observation of --all-versions on an unversioned bucket printed one versionId-and-key line per object.",
       "legacy_origins": ["D2"],
       "evidence": [
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "s3kor.go", "lines": "40"},
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "list.go", "lines": "109-160"},
-        {"kind": "observation", "artifact": "../receipts/smoke/_build/first-exec.txt"}
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "45"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "138-196"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/image-identity/help.txt"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/local-endpoint/observation.md"}
       ]
     },
     {
@@ -207,7 +228,7 @@
       "disposition": "retained",
       "qualification": "The inherited quick-check sub-hypothesis is unrun; both listing modes were credential-blocked, so no comparison exists.",
       "legacy_origins": ["D2"],
-      "evidence": [{"kind": "none", "reason": "Both listing modes were credential-blocked, so no perf comparison between the modes was run."}]
+      "evidence": [{"kind": "none", "reason": "No performance comparison between the modes was run at any version; at v0.2.2 list-versions ran once, over three pages against a local endpoint."}]
     },
     {
       "id": "cross-account-copy-supported",
@@ -219,7 +240,7 @@
       "legacy_origins": ["S2"],
       "evidence": [
         {"kind": "documentation", "url": "https://github.com/sethkor/s3kor"},
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "s3kor.go", "lines": "69"}
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "75"}
       ]
     },
     {
@@ -228,97 +249,100 @@
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "No performance was measured; smoke is not a benchmark and listing was blocked. The comparative claim is vague.",
+      "qualification": "No performance was measured as a benchmark; the release rows are diagnostic and ran v0.0.37. The comparative claim is vague.",
       "legacy_origins": ["S3"],
-      "evidence": [{"kind": "none", "reason": "No performance was measured; listing was blocked and smoke is not a benchmark."}]
+      "evidence": [{"kind": "none", "reason": "No benchmark of s3kor exists; the release rows are diagnostic and describe v0.0.37."}]
     },
     {
       "id": "ls-concurrency-race-source",
-      "statement": "The ls printer path carries a source-visible data race: per-page goroutines write a shared channel (non-deterministic cross-page order), and List starts the printer before reassigning the channel it ranges over and mis-sequences the WaitGroup, giving an abandoned-channel hang or a Done-before-Add panic.",
+      "statement": "At v0.2.2 the ls printer shutdown race is gone from source: List makes the page channel before starting the printer, waits on the printer's own done channel and keeps the WaitGroup for page goroutines only, while per-page goroutines still send to one shared channel, so print order across pages is not guaranteed by the source.",
       "scope": "mechanism",
       "status": "supported",
-      "disposition": "retained",
-      "qualification": "The race is source-visible; its runtime manifestation was not observed (see ls-race-runtime-behavior-unverified).",
+      "disposition": "contradicted",
+      "qualification": "This contradicts the v0.0.37 reading, where List started the printer before reassigning the channel it ranged over and mis-sequenced a shared WaitGroup, giving an abandoned-channel hang or a Done-before-Add panic. The removal is source-established. In eight local listings of three pages each the printed order was the sorted order, which neither confirms nor rules out reordering at scale.",
       "legacy_origins": ["N3"],
       "evidence": [
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "list.go", "lines": "187-194"},
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "list.go", "lines": "216-234"}
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "240-265"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "221-224"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "110-115"}
       ]
     },
     {
       "id": "ls-race-runtime-behavior-unverified",
-      "statement": "Whether the ls concurrency race manifests as a hang or a panic in a real run is unestablished.",
+      "statement": "Whether s3kor v0.2.2's per-page hand-off to the printer ever hangs, panics, reorders or loses rows on a large listing is unestablished.",
       "scope": "runtime",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "Every listing run was credential-blocked, so the race's runtime behavior was never observed.",
+      "qualification": "The v0.0.37 shutdown race this question was first asked about is gone from source (see ls-concurrency-race-source); the per-page goroutine hand-off remains.",
       "legacy_origins": ["N3"],
-      "evidence": [{"kind": "none", "reason": "Every listing was credential-blocked, so no run exercised the race."}]
+      "evidence": [{"kind": "none", "reason": "No v0.2.2 listing beyond three pages has run; the local observations completed with the seeded key set in sorted order, which says nothing about scale, and the release rows describe v0.0.37."}]
     },
     {
       "id": "region-flag-doc-drift",
-      "statement": "The upstream README documents a nonexistent --auto-region flag; the actual region auto-detection flag is --detect-region.",
+      "statement": "The upstream README at v0.2.2 documents region auto-detection as --detect-region, which matches the flag; the nonexistent --auto-region that the v0.0.37 README named is gone.",
       "scope": "compatibility",
       "status": "supported",
-      "disposition": "corrected",
-      "qualification": "This corrects the documented flag name; --auto-region does not exist, confirmed by source and live --help.",
+      "disposition": "contradicted",
+      "qualification": "This contradicts the v0.0.37 doc-drift finding. A smaller gap remains: detection also runs without the flag whenever no region is configured, which neither the help text nor the README says.",
       "legacy_origins": ["N4"],
       "evidence": [
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "s3kor.go", "lines": "29"},
-        {"kind": "documentation", "url": "https://github.com/sethkor/s3kor"},
-        {"kind": "observation", "artifact": "../receipts/smoke/_build/first-exec.txt"}
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "README.md", "lines": "149-150"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "32"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "common.go", "lines": "38-42"},
+        {"kind": "observation", "artifact": "../receipts/observations-v0.2.2/image-identity/help.txt"}
       ]
     },
     {
       "id": "verbose-logs-to-temp-file",
-      "statement": "--verbose writes zap DevelopmentConfig logs to a temp file inside the container, not to stdout or stderr, so it provides no visible request trace.",
+      "statement": "At v0.2.2 --verbose writes a debug-level log to a new s3kor-*.log file in the temp directory, or to --log-file, announces the path on stderr and enables no SDK request logging, so it provides no request trace on stdout or stderr; without --verbose or --log-file no log file is written.",
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "This is source-corroborated and was not separately observed at runtime.",
+      "qualification": "Source-established and not observed at runtime. At v0.0.37 every invocation wrote a temp log file and --verbose only raised its level.",
       "legacy_origins": ["N5"],
-      "evidence": [{"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "s3kor.go", "lines": "110-151"}]
+      "evidence": [{"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "113-172"}]
     },
     {
       "id": "upstream-dormant",
-      "statement": "Upstream is dormant: the last commit was 2022-06-14 (docs-only), the last release v0.0.37 was tagged 2021-10-02, and four issues are open.",
+      "statement": "Upstream is no longer dormant: after v0.0.37 (2021-10-02) and one documentation commit in 2022, six releases, v0.1.0 through v0.2.2, were published on 2026-12-15 from 21 commits dated 2026-12-14 and 2026-12-15.",
       "scope": "operability",
       "status": "supported",
-      "disposition": "retained",
-      "qualification": "This is a dated third-party observation as of 2026-07-17, not a receipt.",
+      "disposition": "contradicted",
+      "qualification": "A dated observation of the GitHub release list and commit history as of 2026-12-16T11:46Z, recorded in the v0.2.2 derivation report; it contradicts the dormancy recorded on 2026-07-17. The revival is recent and concentrated, so the v0.2.2 pin may go stale soon.",
       "legacy_origins": ["N6"],
       "evidence": [
-        {"kind": "documentation", "path": "../research/report.md"},
+        {"kind": "documentation", "path": "../research/v0.2.2/report.md"},
         {"kind": "documentation", "url": "https://github.com/sethkor/s3kor/commits/master"},
-        {"kind": "documentation", "url": "https://github.com/sethkor/s3kor/releases"},
-        {"kind": "documentation", "url": "https://github.com/sethkor/s3kor/issues"}
+        {"kind": "documentation", "url": "https://github.com/sethkor/s3kor/releases"}
       ]
     },
     {
       "id": "no-upstream-image-or-dockerfile",
-      "statement": "Upstream ships neither a published container image nor a Dockerfile; distribution is a Homebrew tap and goreleaser release binaries, so the study builds from source.",
+      "statement": "Upstream ships neither a published container image nor a Dockerfile; distribution is GoReleaser release archives, a Homebrew cask and a Scoop manifest, and the study installs the official Linux amd64 release archive.",
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The distribution channels are source-visible; the absence of an image is partly an absence-of-evidence sweep (no sethkor/s3kor image found on Docker Hub or GHCR on 2026-07-17), not a cited document.",
+      "qualification": "The distribution channels are source-visible at v0.2.2. The absence of an image is an absence-of-evidence check (docker manifest inspect of ghcr.io/sethkor/s3kor and docker.io/sethkor/s3kor found no image on 2026-12-16), not a cited document. The groundwork-era image was built from source with go install.",
       "legacy_origins": ["N7"],
       "evidence": [
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": ".goreleaser.yml"},
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "Makefile"},
-        {"kind": "documentation", "path": "../research/report.md"}
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": ".goreleaser.yml", "lines": "1-82"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "Makefile", "lines": "1-27"},
+        {"kind": "documentation", "path": "../research/v0.2.2/report.md"}
       ]
     },
     {
       "id": "memory-streaming-not-backpressured",
-      "statement": "Listing is streaming but not back-pressured: the paginator callback spawns a goroutine per page and returns immediately, so the 50-slot channel caps blocked sends, not the count of blocked sender goroutines, and peak memory can grow with the number of in-flight pages.",
+      "statement": "Listing is streaming but not back-pressured: the paginator loop hands each page to a new goroutine and fetches the next page without waiting, so the page channel, sized by -c with a default of 30, caps buffered pages but not the count of blocked sender goroutines, and peak memory can grow with the number of pages waiting for the printer.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "This is a source structural read, not a measured memory claim; the earlier bounded-by-backpressure reading was corrected in groundwork.",
+      "qualification": "A source structural read at v0.2.2, not a measured memory claim; v0.0.37 had the same structure with the buffer hard-coded at 50. The earlier bounded-by-backpressure reading was corrected in groundwork.",
       "legacy_origins": ["PROSE-1"],
       "evidence": [
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "list.go", "lines": "154-170,187-194"},
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "s3kor.go", "lines": "216"}
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "110-135"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "212-227"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "244-248"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "s3kor.go", "lines": "322-324"}
       ]
     },
     {
@@ -327,9 +351,9 @@
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "No scale run exists; the capability smoke recorded no memory number because the process panicked at startup.",
+      "qualification": "No scale listing of v0.2.2 exists; local observations ran three pages and recorded no memory figure.",
       "legacy_origins": ["PROSE-1"],
-      "evidence": [{"kind": "none", "reason": "No scale listing ran; the capability smoke panicked at startup and captured no memory sample."}]
+      "evidence": [{"kind": "none", "reason": "No v0.2.2 listing beyond three pages has run, and the release rows describe v0.0.37."}]
     },
     {
       "id": "list-versions-manifest-comparable-only-unversioned",
@@ -337,30 +361,34 @@
       "scope": "correctness",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The smoke bucket's versioning state is unrecorded and normalize.py does not enforce the unversioned-bucket precondition, so it remains unestablished; the mode was credential-blocked regardless.",
+      "qualification": "normalize.py does not enforce the unversioned-bucket precondition, and the groundwork smoke bucket's versioning state is unrecorded. The v0.2.2 local observation used an unversioned bucket and matched the seeded key set.",
       "legacy_origins": ["PROSE-2"],
       "evidence": [
-        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": "list.go", "lines": "109-151"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "65-106"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "list.go", "lines": "180-196"},
         {"kind": "documentation", "path": "../adapter/normalize.py"}
       ]
     },
     {
       "id": "amd64-native-support",
-      "statement": "s3kor supports linux amd64 and arm64 natively on every distribution channel, both the goreleaser release binaries and the pure-Go source build.",
+      "statement": "s3kor v0.2.2 ships native Linux amd64 and arm64 release binaries, and its pure-Go source builds for either.",
       "scope": "compatibility",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The Windows architecture set is ambiguous between the README and .goreleaser.yml, but that is not load-bearing; the benchmark denominator is linux amd64/arm64, both native.",
+      "qualification": "The v0.2.2 GoReleaser config builds Linux amd64, 386, arm64, armv6 and armv7, Darwin amd64 and arm64, and Windows amd64 and arm64, so the Windows ambiguity noted at v0.0.37 is gone. The study's toolbox installs the Linux amd64 archive.",
       "legacy_origins": ["PROSE-3"],
-      "evidence": [{"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "844fe3d", "path": ".goreleaser.yml"}]
+      "evidence": [
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": ".goreleaser.yml", "lines": "9-38"},
+        {"kind": "source", "subject": "tested-variant", "repository": "https://github.com/sethkor/s3kor", "commit": "f6531dc", "path": "README.md", "lines": "20"}
+      ]
     },
     {
       "id": "smoke-ran-arm64-native",
-      "statement": "The capability smoke ran on arm64 natively, with image architecture arm64 on an arm64 host and no emulation.",
+      "statement": "The v0.0.37 groundwork capability smoke ran on arm64 natively, with image architecture arm64 on an arm64 host and no emulation.",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "This is a fact about the smoke execution environment, recorded in run.meta, not a performance result.",
+      "qualification": "This is a fact about that execution environment, recorded in run.meta, not a performance result. The v0.2.2 local observations ran the amd64 image on an amd64 host.",
       "legacy_origins": ["PROSE-3"],
       "evidence": [{"kind": "run", "receipt": "../receipts/smoke/_capability/list", "artifact": "../receipts/smoke/_capability/list/run.meta"}]
     }
