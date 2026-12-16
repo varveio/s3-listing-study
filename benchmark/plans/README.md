@@ -65,24 +65,39 @@ methodology change. There are no cold/warm arms.
 ## A screen's declarations sit beside its plan
 
 The screening rules ([`docs/methodology.md`](../../docs/methodology.md), the
-2026-12-16 screening change) leave a rung's plan to name, before it runs, which
-modes accumulate their listing, which are single continuation chains, the
-selection categories with each mode's documented default width, any per-mode
-count exclusion and the staged count. A plan states them in its header for a
-reader, and in `<bucket>.decisions.yaml` beside it for
+2026-12-16 screening and addenda changes) leave some choices to a campaign and
+some to each plan, to be named before the data they govern exists. A plan
+states its own in its header for a reader; for
 [`campaign decide`](../docs/running.md#decide-what-the-rules-send-forward),
-which applies the rules to the ledger. That file is not a plan and nothing
-loads it as one; a plan carries no key for it, so writing it moves no case
-identity. Its `plan_sha256` binds it to the plan bytes it was written against:
-`decide` refuses it once the plan changes, until someone reviews the two
-together again. The first rung's is
-[`go-screen/noaa-nws-fourcastnetgfs-pds.decisions.yaml`](campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.decisions.yaml),
-written after that rung ran as a transcription of the header committed before
-it. A later rung's is written and reviewed with its plan, before its data.
+which applies the rules, they are written twice more in machine-readable form:
+
+- **The campaign file**,
+  [`campaigns/screen-2026-12.campaign.yaml`](campaigns/screen-2026-12.campaign.yaml)
+  for the 2026-12 screen: the rungs in order (an addendum plan inside the rung
+  it adds cells to, the NBM revisit as a diagnostic rung outside eligibility),
+  the selection categories, the assisted modes, the seed, the ceilings, the
+  provisioning allowance, the config keys that bind a fixture rather than a
+  knob, and any configuration the spend ceiling set aside. Its terms are the
+  methodology's; changing one needs a dated methodology change first, and a
+  test checks the two agree.
+- **`<bucket>.decisions.yaml` beside each plan**: its staged count (the
+  manifest's total for a SeekParquet fixture, the audited count otherwise) and
+  per-mode exclusions, its accumulating and serial modes, and each
+  selection-category mode's documented default. `decide` refuses a mode
+  classified differently in two plans, a serial chain outside the first rung,
+  defaults that disagree, and a rung whose plans disagree on fixture or count.
+
+Neither file is a plan, and nothing loads one as a plan; no plan carries a key
+for them, so writing them moves no case identity. A decisions file's
+`plan_sha256` binds it to the plan bytes it was written against: `decide`
+refuses it once the plan changes, until the two are reviewed together again.
+The FourCast rung's file was written after that rung ran, as a transcription
+of the header committed before it; every later one is written and reviewed
+with its plan, before its data.
 
 [`spot-rates.yaml`](spot-rates.yaml) holds the hourly Spot rates `decide`
-prices a dispatch reserve with. They are estimates with a stated date and
-source, overridden per run with `--spot-rate`.
+prices spend and a dispatch reserve with. They are dated estimates, overridden
+per run with `--spot-rate`.
 
 ## Most tools just run
 

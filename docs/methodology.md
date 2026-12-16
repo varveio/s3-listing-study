@@ -717,6 +717,32 @@ rungs, and the rungs planned for the first eleven already take the count to
 is USD 0.46 (the campaign ledger, not a receipt field). Nothing else in the
 rules changes.
 
+**Screening rules, clarified for mechanical application — 2026-12-16.**
+Applying the rules above in code (`campaign decide`,
+[`running.md`](../benchmark/docs/running.md#decide-what-the-rules-send-forward))
+showed seven places where their wording leaves a reading open. These
+sentences settle them; no threshold, ceiling or rule changes.
+
+- A provider-confirmed Spot preemption is unresolved infrastructure even if no
+  bound result survives. Without that confirmation, the attempt is classified
+  by its recorded evidence state.
+- A bound timeout graded `INSUFFICIENT_EVIDENCE` is the tool's result unless
+  another infrastructure exception applies. That classification does not
+  establish whether instrument pressure contributed.
+- A failure in the capsule's own setup is the tool's result unless an
+  independently established instrument failure prevented setup. Replay meters
+  absent solely because setup failed do not establish an instrument refusal.
+- For an accumulating serial mode, the projection is withheld at the first
+  size rule 2 refuses and at every larger size.
+- At or above 80 % and at or below 100 % of the ceiling, the next rung runs
+  once to confirm.
+- In rules 2 and 3, N is the fixture's full manifest row total before per-mode
+  exclusions. Exclusions change the expected output count under rule 1 only.
+- Accounting uses the provider's creation and terminal-transition timestamps.
+  Where those records are unavailable, journal-to-observed-settlement cost is
+  reported as an estimate with its limitations disclosed, and no exact spend
+  claim is made.
+
 ### Stage 2 — focused real-S3 validation
 
 After replay identifies the strongest configuration or small candidate set for
