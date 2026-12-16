@@ -116,8 +116,14 @@ The instrument is the Go `swath-replay` server
 `server_implementation: go`. A replay block without that line is a Java-era
 plan. It still loads, so `plan_cli` can show it and recorded attempts stay
 readable, but every submit, dry run and retry refuses to render it and names
-the `2026-09-scale-diagnostics` tag, where the Java launch path lives on.
+the `release/2026-09-scale-diagnostics` tag, where the Java launch path lives on.
 Spelling `server_implementation: java` is refused: absent already means that.
+Stating Go is also a claim about the image: a Go case renders only with a
+digest listed in `APPROVED_GO_REPLAY_IMAGES` (`benchmark/src/benchmark/replay.py`,
+today the v0.6.0 index digest), so adopting a new server release is a reviewed
+one-line change. The same list gates `benchmark.fixture_bundle --replay-image`.
+A latency `scale` divides each deadline, as the server does; a deadline served
+as under 1 ms is refused.
 
 The other explicit treatment is no injection:
 
@@ -229,8 +235,14 @@ of two layouts:
   spelling, so one dataset has one identity). The digest is the SHA-256 of the
   manifest's bytes; the manifest names every part's path, size and SHA-256.
   Staging fetches and checks the manifest first, then fetches only the parts it
-  names into `data/`, and checks each one against it. Companions (the
-  s3-fast-list hints, the s5cmd shards) sit beside `manifest.json`.
+  names into `data/`, and checks each one against it. Only a listing's whole
+  first snapshot is accepted: a refreshed manifest
+  (`extensions.swath.initial_manifest_sha256` or `refreshed_ranges`) or a
+  sliced part (`first_row`/`file_rows`) serves rows other than its files'
+  whole contents and is refused, as are part paths outside
+  `data/<name>.parquet` and symlinks. Local identity and staging run one check
+  (`benchmark.seekparquet_check`). Companions (the s3-fast-list hints, the
+  s5cmd shards) sit beside `manifest.json`.
 
 An exact object needs `storage.objects.get`; expanding the bounded part set
 also needs `storage.objects.list` plus `storage.objects.get` for its matches.

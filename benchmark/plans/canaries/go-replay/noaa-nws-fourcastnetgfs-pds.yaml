@@ -1,9 +1,11 @@
 # Go replay runner canary: the released Go server (Swath v0.6.0, pinned by
 # digest) serving the release's own FourCast fixture, the Java-era sorted part
-# the 2026-09 FourCast screen staged. It qualifies the Go launch path end to
-# end: staging, the Go argv and environment, readiness, metrics evidence, row
-# count, and report. It is runner-path evidence, not a timing measurement:
-# no latency is injected and the rows are canaries.
+# the 2026-09 FourCast screen staged. NOT YET RUN (VERIFIED: no). It is meant
+# to exercise the Go launch path end to end once submitted: staging, the Go
+# argv and environment, readiness, metrics evidence, row count, and report.
+# Until a committed run does, nothing here establishes that path works. It is
+# runner-path evidence, not a timing measurement: no latency is injected and
+# the rows are canaries.
 #
 # The three cases mirror runner-replay-canary.yaml (signed stdout, unsigned
 # stdout, a native Parquet sink). That canary cannot run on Go: it serves its
@@ -37,6 +39,7 @@ defaults:
   replay_parquet_connections: 8
   replay_max_concurrent_requests: 512
   replay_prefetch: true
+  replay_prefetch_max_windows: 192  # the Go server's own default, stated
   replay_heap_percent: 75
 
 tools:

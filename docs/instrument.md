@@ -62,7 +62,7 @@ Swath has shipped two replay servers, and the study has used one per era.
 has since retired. That release stays a Java-instrument release. The harness
 at HEAD no longer launches the Java server: a replay plan that does not state
 `server_implementation: go` still loads, but submitting, dry-running or
-retrying it is refused, and the refusal names the `2026-09-scale-diagnostics`
+retrying it is refused, and the refusal names the `release/2026-09-scale-diagnostics`
 tag, where the Java launch path and the release's plans run as they did.
 
 **The Go server (new work).** From 2026-12 the instrument is the Go
@@ -94,8 +94,9 @@ which were measured on the Java instrument, and no paired bridge between the
 two exists or is planned. A Go case is also a new case: `server_implementation`
 and any new allocation are identity inputs, so nothing published is re-filed
 or changed. The deadlines, shape classes and grading rules below are the same
-on both servers; whether the Go server delivers them on a given fixture and
-allocation is what its qualification has to show.
+on both servers; whether the Go server keeps its own work inside them on a
+given fixture and allocation is what its qualification has to show first, and
+what that grade does not establish is listed below.
 
 ## What a deadline is
 
@@ -205,19 +206,50 @@ latency-injected run is graded afterwards from the server's own meters:
 | `TIMING_VALID` | every shape's mean within 110% of its deadline, under 1% overruns, replay CPU not saturated |
 | `PRESSURE_DEGRADED` | missed that gate, but no shape over 10% overruns or 125% of its deadline |
 | `CAPACITY_FAILED` | a shape beyond those limits, or replay CPU sustained at the ceiling |
-| `INSUFFICIENT_EVIDENCE` | too few meters or resource samples to grade |
+| `INSUFFICIENT_EVIDENCE` | too few meters or resource samples to grade, or (Go) a scrape that contradicts the case |
 | `NOT_APPLICABLE` | no latency was injected |
 
-A shape's mean is read from the server's `swath.replay.request.latency{shape}`
-timer, which on both servers times the server's own work for a request and
-stops before the injected hold (from the tools' source: Java v0.3.x
-`ReplayHandler.boundedList` starts it before waiting for a read permit; Go
-v0.6.0 `server/route.go` starts it after request admission, around the
-fixture read). The gate therefore asks whether the server's own work stayed
-inside the deadline; when it does, the hold makes up the rest and the client
-sees the deadline. The two timers' start points differ, so a grade on one
-server is not a grade on the other.
+The deadline a shape is judged against is the one the server applied: the
+declared deadline divided by the plan's `scale`, as both servers divide it.
 
-`TIMING_VALID` means the synthetic treatment was delivered as declared. It
-does not mean the treatment matches S3. The thresholds are in
-[`methodology.md`](methodology.md).
+**What the grade measures.** A shape's mean is read from the server's
+`swath.replay.request.latency{shape}` timer, which on both servers times the
+server's own work for a request and stops before the injected hold (from the
+tools' source: Java v0.3.x `ReplayHandler.boundedList` starts it before
+waiting for a read permit; Go v0.6.0 `server/route.go` starts it after
+admission, around the fixture read). The overrun counter counts requests whose
+own work left no hold. So the grade is a **provisional server-pressure gate**:
+it asks whether the server's own work, as the server timed it, stayed inside
+the deadline. It is not proof that clients saw the deadline. The two timers
+start at different points, so a grade on one server is not a grade on the
+other.
+
+**What it does not see** (Go v0.6.0, `internal/replay/server/route.go` and
+`metrics/defs.go`):
+
+- the wait for an execution slot (`--max-concurrent-requests`), request
+  parsing and the response reservation, all before the shape clock starts, so
+  admission can queue while every shape mean and the overrun count look healthy;
+- XML rendering, which is outside the shape mean (the overrun counter
+  includes it);
+- sleep overshoot, the response write and flush, transport, and any wait on the
+  client's side;
+- bursts inside the ten-second cpuset averages the CPU criterion reads, other
+  work on the host, and admission saturation at low CPU;
+- errors other than 5xx: `http.errors` counts 5xx answers only, so a 4xx or a
+  failed response write need not move it;
+- whether a listing-index build succeeded: the build timer records a failed
+  build too, and only the server's stderr line says which.
+
+On the Go server, each `/metrics` scrape also states what the server is
+serving; the harness refuses evidence whose scrapes contradict the case
+(serving mode, bucket, latency injection, request ceiling, response budget, one
+fixture and one process across the run, or index meters contradicting the
+index request), and such a run is never graded `TIMING_VALID`.
+
+A claim that the treatment was delivered to the client needs two things that
+do not exist yet: evidence of admission headroom (the queue before the shape
+clock), and an independent client-side latency check. Until then
+`TIMING_VALID` means the server kept its own work inside the deadline, not that
+the treatment was delivered; it never means the treatment matches S3. The
+thresholds are in [`methodology.md`](methodology.md).

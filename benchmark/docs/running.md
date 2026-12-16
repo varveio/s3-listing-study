@@ -77,7 +77,7 @@ tool enforces for you; a missing item surfaces as a provider error mid-campaign.
    in the plan bind what is served. The server is the Go `swath-replay`
    (`replay.server_implementation: go`, image pinned by digest); a replay plan
    that does not state it is Java-era and is refused at render, naming the
-   `2026-09-scale-diagnostics` tag to run it from. A Go case always stages its
+   `release/2026-09-scale-diagnostics` tag to run it from. A Go case always stages its
    fixture. A staged `fixture_uri` also requires that
    digest; staging recomputes it before the server starts. No correctness
    manifest is generated or bound. The worker counts rows inside the container

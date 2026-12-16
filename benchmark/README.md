@@ -21,7 +21,7 @@ facts under `tools/<tool>/build/`.
   pinned worker requirements. The replay server is an external digest-pinned
   plan input rather than an image this repository rebuilds (the released Go
   `ghcr.io/varveio/swath-replay`; the Java server is launched only from the
-  `2026-09-scale-diagnostics` tag); fixture bytes are separate immutable staged
+  `release/2026-09-scale-diagnostics` tag); fixture bytes are separate immutable staged
   inputs.
 - `tests/` holds this component's test suite. Repository-wide gates stay in the
   top-level `tests/`.
@@ -160,7 +160,7 @@ uv run python -m benchmark.fixture_bundle \
   --bucket noaa-nbm-grib2-pds --region us-east-1 \
   --output /absolute/evidence/noaa-nbm-grib2-pds-current \
   --swath-image ghcr.io/varveio/swath@sha256:<digest> \
-  --replay-image registry.example/swath-replay@sha256:<digest> \
+  --replay-image ghcr.io/varveio/swath-replay@sha256:<approved digest> \
   --cpuset 12,13,14,15,28,29,30,31 --memory-gb 16 \
   --concurrency 128 --segments 1000 \
   --gcs-prefix gs://RESULTS/fixtures/noaa-nbm-grib2-pds/current-REV
@@ -192,8 +192,14 @@ part manifest and replay fixture digest, row/distinct/duplicate/marker counts,
 prefix-depth shape, latency observations and fixed-p50 treatment, generated
 hint and s5cmd-shard counts/digests, host allocation, the fail-closed physical
 order scan with per-part boundaries, and sorted replay readiness. The uploader
-uses GCS generation precondition zero for every object. Replay plans continue to
-address only `part-*.parquet`; fixture-backed s3-fast-list and s5cmd modes stage
+uses GCS generation precondition zero for every object. This bundle is the
+Java-era parts layout: plans address its `part-*.parquet`, which the Go server
+reads through its legacy reader. A SeekParquet dataset (needed for the Go
+server's listing index) is a separate preparation: `swath-replay sort-fixture`
+or a Swath listing writes it, `python -m benchmark.replay_fixture DIR` checks it
+and prints its `manifest.json` digest, and a plan names that manifest
+([`plans/README.md`](plans/README.md#a-plan-may-state-the-backend-it-measures-against));
+`fixture_bundle` does not build one. Fixture-backed s3-fast-list and s5cmd modes stage
 their fixed companions from the same directory. The former bypasses the serial
 bootstrap listing; the latter supplies a complete, disjoint top-level prefix
 union to native `s5cmd run` without embedding thousands of prefixes in YAML.
