@@ -1,0 +1,229 @@
+# Running disky in the study
+
+What was built, how the harness invokes it, what the normaliser accepts, what
+the local observations showed and how to reproduce them. Claim references
+follow [`mechanism.md`](mechanism.md)'s notation. Canonical identity:
+[`../data/tool.json`](../data/tool.json); build registration:
+[`../build/image.json`](../build/image.json).
+
+## The artifact and the build
+
+disky has no release, so the subject is GitHub's source archive of commit
+`1e0b516a57c1eeac994ab158c1634f990333170f` on branch `cloud`, pinned by its
+SHA-256 (`b55e5f57…`), recorded as a `source-archive` artifact (claim
+`no-release-commit-pin`). The commit pin is an exception to the
+released-version rule the current release follows, and every result of this
+subject carries it. `tool_version` is the commit.
+
+The `disky_install` stage of
+[`benchmark/build/Dockerfile`](../../../benchmark/build/Dockerfile), described
+by [`../build/Dockerfile`](../build/Dockerfile):
+
+1. fetches uv 0.12.3, python-build-standalone CPython 3.12.13 and the source
+   archive, each with `ADD --checksum=sha256:`;
+2. checks the archive's `uv.lock` against its digest;
+3. installs upstream's lock with `uv sync --frozen --no-dev --extra s3
+   --no-install-workspace --no-build` into `/opt/disky-venv`: every
+   distribution is the lock's, none is built from source, and neither the
+   `dev` group nor the `dt-cloud` workspace member is installed;
+4. builds the project's wheel with hatchling pinned by hash in
+   [`../build/build-constraints.txt`](../build/build-constraints.txt)
+   (`--require-hashes`), the one input the lock does not cover, and installs
+   it with `--no-deps`;
+5. runs `uv pip check` and `disk-tree bulk-list --help`.
+
+The lock needs Python 3.12 and the toolbox base has Debian's 3.11, hence the
+separate interpreter (claim `lock-requires-python-312`). The toolbox copies
+`/opt/disky-python` and `/opt/disky-venv` whole; the console script's shebang
+names `/opt/disky-venv/bin/python`, a symlink into `/opt/disky-python`, so no
+launcher is needed and nothing is fetched at run time. One local build:
+39 distributions, consistent (claim `locked-closure-builds-offline-after-fetch`,
+[`../receipts/observations-1e0b516/build/observation.md`](../receipts/observations-1e0b516/build/observation.md)).
+The licence is declared in `pyproject.toml` and there is no LICENSE file
+(claim `licence-declared-without-file`); that does not affect benchmarking.
+
+`subject_workdir` is `/tmp`, which is writable: the closing DuckDB check runs
+in the subject's working directory, and an unwritable one would fail the run if
+DuckDB had to spill there. The subject writes nothing else outside its sink.
+
+## The two modes
+
+| Mode | argv after `/opt/disky-venv/bin/disk-tree` | `concurrency` | Purpose ceiling |
+| --- | --- | --- | --- |
+| `adaptive` | `bulk-list -a s3://BUCKET -o SINK/listing -x error -P C -w T -r REGION [--prefix=PREFIX] [-E ENDPOINT]` | `Stated`: `-P` | measurement |
+| `serial` | `bulk-list -a s3://BUCKET -o SINK/listing -x error -P 1 -w 1 -r REGION [--prefix=PREFIX] [-E ENDPOINT]` | `Fixed(1)` | diagnostic |
+
+Both write a `parquet` product on the `dataset` channel, the directory
+`SINK/listing`, and declare four fields: key, size, etag, mtime.
+
+- **Width.** `concurrency` is `-P`, the knob upstream says to scale with
+  cores. Its default is `os.cpu_count()`, the host's processors, which is not
+  a number a capsule can declare, so a plan must state it (claim
+  `widths-default`). `threads` is `-w`, default 3, rendered explicitly when a
+  plan leaves it out. The request fan-out is `-P` × `-w`. `serial` refuses
+  `threads`. Both refuse a width below 1: `-P 0` would silently become the
+  host count and `-w 0` reports an empty listing as complete (claim
+  `zero-threads-false-success`). Setting `threads`, or a `concurrency` other
+  than a documented default, is tuning under the comparable-setup-effort rule
+  ([`docs/methodology.md`](../../../docs/methodology.md)) and is disclosed
+  with the result. No other knob is set; `DT_S3_MAX_ATTEMPTS` keeps its
+  default (claim `retries-per-thread-client`).
+- **Signing.** disky cannot list unsigned (claim `no-anonymous-mode`), so
+  `SUPPORTS_UNSIGNED = False` and every case signs with the plan's
+  `auth_role`.
+- **Output directory.** `-x error` into the fresh sink; `reuse` can exit 0
+  without listing (claim `exists-policy`).
+- **Prefix.** Passed as one argument, `--prefix=PREFIX`, so a prefix spelled
+  like an option (`-a/`, `--help/`) cannot be read as one; locally, both of
+  those prefixes reached disky as given and listed exactly their keys, and the
+  normaliser and `count_rows` agreed on them. Accepted only in the one spelling disky
+  lists as given: no leading `/`, exactly one trailing `/` (claim
+  `prefix-made-a-folder`).
+- **Endpoint.** With a custom endpoint the capsule adds `-E ENDPOINT` and
+  `DT_S3_ADDRESSING_STYLE=path`; without one, argv and environment are
+  unchanged. It **refuses** `adaptive` on a custom endpoint, and `serial` with
+  a prefix: both send `HeadObject`, which the study's replay server answers
+  405 (next section). The harness sets an endpoint only for replay, so
+  `adaptive` can run only on live S3 until that changes.
+
+## The replay instrument and the HEAD
+
+Observed against the pinned Go replay server
+([`../receipts/observations-1e0b516/replay/observation.md`](../receipts/observations-1e0b516/replay/observation.md)):
+
+- `serial` lists correctly there: only `ListObjectsV2`, every request a
+  `worker_page`, no error, every key (claim `serial-mode-sends-no-head`).
+- `adaptive` splits, the recipients' HEADs are answered 405, and the run exits
+  1 without a marker (claims `head-refusal-fails-the-run`,
+  `replay-server-answers-head-405`). Making the server answer 404 instead
+  would let runs finish while losing every object whose key is a split key
+  (claim `false-404-omits-split-key-object`).
+- What the server would need to answer for `adaptive` to run unmodified:
+  `HEAD /<bucket>/<key>` with 200 and `Content-Length`, `ETag` and
+  `Last-Modified` from the fixture for a fixture key, 404 otherwise. A proxy
+  answering exactly that made the run exit 0 with every key.
+
+Whether to make HEAD answerable (a change to the Varve-maintained server,
+qualified on its own first), to run `adaptive` on live S3 only (a credential
+with `s3:GetObject` as well as `s3:ListBucket`
+[DOC HeadObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html)),
+or to patch the subject is the owner's decision, set out in
+[`../research/onboarding.md`](../research/onboarding.md). This capsule takes
+none of them.
+
+## What the normaliser accepts and refuses
+
+[`../adapter/normalize.py`](../adapter/normalize.py) reads the listing
+directory, not a stream; the worker's `count_rows` and the verifier's
+normalisation run the same pipeline over it.
+
+**Its boundary.** It accepts a listing when disky marked it finished and every
+check it can make passes; it refuses what those checks catch and what the
+contract cannot carry. It does not establish that a listing is complete: the
+marker is disky's own account (claim `no-omission-check`), and a run that lost
+keys to a false 404 normalises cleanly. It is right for everything the pinned
+tool writes and every way the harness invokes it, with counting and
+normalising agreeing; it is no defence against a product crafted to be
+consistent.
+
+It refuses:
+
+- a directory without `_SUCCESS.json`. disky writes the marker only after
+  every process has reported and the duplicate check has passed, so no failed
+  run has one; what a failed run leaves is the shards its processes had
+  written: a process whose thread failed still writes its buffered rows as a
+  shard before raising
+  [SRC src/disk_tree/find/bulk_adaptive.py:385-394 @ 1e0b516](https://github.com/Open-Athena/disky/blob/1e0b516a57c1eeac994ab158c1634f990333170f/src/disk_tree/find/bulk_adaptive.py#L385-L394),
+  and the parent then terminates the other processes
+  [SRC src/disk_tree/find/bulk_adaptive.py:466-476 @ 1e0b516](https://github.com/Open-Athena/disky/blob/1e0b516a57c1eeac994ab158c1634f990333170f/src/disk_tree/find/bulk_adaptive.py#L466-L476),
+  which may then leave a shard partly written (not observed);
+- any entry other than `_SUCCESS.json` and `shard-NN-NNNN.parquet` files, and
+  any entry that is not a regular file;
+- a marker with members other than disky's seven, a mode other than
+  `adaptive`, a prefix other than the one asked for, or ranges that do not
+  tile the requested scope in order or whose rows do not sum to `objects`;
+- a shard whose columns or types are not disky's, a row whose bucket differs
+  from the marker's or that carries a generation, a key outside the prefix, a
+  key listed twice, and a row count that differs from `objects`;
+- an ETag that is not one quoted value, and anything the contract refuses
+  (a key holding TAB, LF or CR).
+
+It emits rows in key-byte order, so one listing always normalises to the same
+bytes whichever process wrote which shard. `size_bytes` is the size, the
+`version` ETag loses its quotes, `created` is truncated to the second, and the
+storage class is `-`: disky's code cannot be mapped back to a class name
+(claims `etag-quoted-in-version`, `storage-class-lossy`). DuckDB interprets the
+paths it reads (globs, `column=value` directories), so each shard is copied
+into a private temporary directory under a fixed name and read from there
+with Hive partitioning and the other discovery options off.
+
+The worker keeps `_SUCCESS.json` on every attempt, retained products or not
+(`RUN_REPORT_NAMES` in `benchmark/src/benchmark/measure.py`): its range list is
+the only record of how far a run split.
+
+## The local observations
+
+All under [`../receipts/observations-1e0b516/`](../receipts/observations-1e0b516/),
+on one host, with the image the build observation records. They are
+observations, not receipts, and make no timing claim.
+
+- [`localstack/`](../receipts/observations-1e0b516/localstack/observation.md):
+  both modes over a 6,031-object LocalStack bucket of awkward keys, whole and
+  with the prefixes `folder/`, `data/`, `-a/` and `--help/`. Every run exited 0 and normalised
+  to exactly the expected keys; HEADs found the objects at split keys and the
+  folder marker. A run at `-w 0` exited 0 with an empty listing.
+- [`replay/`](../receipts/observations-1e0b516/replay/observation.md): the
+  same objects as a SeekParquet fixture on the replay server, as above.
+
+## Registration and the screen
+
+The roster names `adaptive` as disky's default mode. Every plan that existed
+before disky was registered excludes it with a reason, and the case ids of
+their cells are unchanged when evaluated at the same harness revision (the
+platform slice hashes the revision, so any commit moves every id). The FourCast screen addendum,
+[`go-screen-disky/`](../../../benchmark/plans/campaigns/fourcast-replay/go-screen-disky/noaa-nws-fourcastnetgfs-pds.yaml),
+holds one cell, `serial` on the serial cohort, because no `adaptive` cell can
+render on the replay endpoint; its header states the adaptive cells the owner's
+decision would add.
+
+## Not run
+
+AWS S3, signed or otherwise; GCP Batch; the full toolbox under the worker;
+latency injection; any fixture larger than 6,031 objects; memory limits;
+`--warm-from`; the planned mode; keys over 1,024 bytes. Nothing here says how
+fast disky lists (claim `throughput-unverified`) or how its memory grows
+(claim `memory-scaling-unverified`).
+
+## Reproduce
+
+From the repository root, with Docker:
+
+```sh
+docker build --platform=linux/amd64 --target disky_install \
+  -f benchmark/build/Dockerfile -t s3study-disky-install:local .
+docker run -d --rm --name disky-obs-localstack -p 127.0.0.1:4577:4566 \
+  -e SERVICES=s3 localstack/localstack:4.8.1
+R=tools/disky/receipts/observations-1e0b516
+uv run --with boto3==1.40.76 python $R/localstack/populate.py \
+  http://127.0.0.1:4577 disky-fixture KEYS.jsonl
+uv run python $R/observe.py localstack s3study-disky-install:local \
+  http://127.0.0.1:4577 disky-obs-localstack disky-fixture KEYS.jsonl OUT-LS
+```
+
+The replay half, after capturing and sorting the fixture as
+[`replay/observation.md`](../receipts/observations-1e0b516/replay/observation.md)
+shows, or serving the committed one:
+
+```sh
+docker run --rm -d --name disky-obs-replay --network host \
+  -v "$PWD/$R/replay/fixture:/fixture:ro" \
+  ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d \
+  serve --fixture /fixture --bucket disky-fixture --host 127.0.0.1 \
+  --port 19290 --metrics-port 19291 --serving-mode sorted
+uv run python $R/observe.py replay s3study-disky-install:local 19290 19291 \
+  disky-fixture $R/localstack/keys.jsonl $R/replay/objects.jsonl OUT-REPLAY
+```
+
+The adapter contract is checked by `uv run pytest -q
+benchmark/tests/test_command_adapters.py benchmark/tests/test_adapters.py`,
+which reads the committed products.
