@@ -81,7 +81,20 @@ r = load_plan_rules(Path(sys.argv[1])); print(r.plan.path, r.staged_rows, r.stag
 ## 1. Build the toolbox at the submitting revision
 
 From a clean checkout of the revision that will submit: build, push, and
-emit the image set for that revision with the pushed digest.
+emit the image set for that revision with the pushed digest. A revision is
+built once: if its image set already exists, it was built and pushed in an
+earlier sitting, so skip this step and reuse that set. To tell:
+
+```bash
+set -euo pipefail
+ST="<state-directory>"
+REV=$(git rev-parse HEAD)
+if [ -e "$ST/images-$REV.json" ]; then
+  echo "$REV is built: skip step 1 and reuse images-$REV.json"
+else
+  echo "$REV is not built: run step 1"
+fi
+```
 
 ```bash
 set -euo pipefail
@@ -170,18 +183,29 @@ request and refuses any other), so every set is kept under its revision.
    and no slot; the listed attempt ids are those rows, tool for tool. Every
    request is on Spot and says `"maxRetryCount":0`, and each signing case
    carries `"secretVariables"` (search the render for each). Record, as
-   evidence the credential works, the most recent passing attempt of each
-   tool whose rows sign here, from the latest classified group's output:
+   evidence the credential works, each signing tool's latest passing attempt
+   that ran signed. An attempt ran signed when its case's request carried
+   `"secretVariables"` in its group's render; this lists one group's signed
+   passes, and is run for each classified group, newest first, until every
+   tool that signs here has one:
 
    ```bash
    set -euo pipefail
    ST="<state-directory>"
+   GROUP="<classified group>"
+   awk '/"secretVariables"/ { id = $1; sub(/\.s[0-9]+$/, "", id); print id }' \
+     "$ST/dryrun-$GROUP.txt" | sort -u > "$ST/signed-cases-$GROUP.txt"
    jq -r '.result.attempts[] | select(.class == "pass") | .facts.attempt_id' \
-     "$ST/classify-<latest classified group>.json"
+     "$ST/classify-$GROUP.json" \
+     | awk -v cases="$ST/signed-cases-$GROUP.txt" '
+         BEGIN { while ((getline c < cases) > 0) signed[c] = 1 }
+         { id = $1; sub(/\.s[0-9]+$/, "", id); if (id in signed) print $1 }'
    ```
 
-   The record is that attempt id and its group for each signing tool (the
-   attempt ids begin with the tool's name).
+   The record is, per signing tool, that attempt id and its group (attempt ids
+   begin with the tool's name). When no classified group has one (a first
+   launch, or a tool that has not signed before), record that, and ask the
+   owner whether a signed canary runs before this dispatch.
 
 ## 3. Reserve
 
@@ -205,8 +229,10 @@ mv "$EXPORT.part" "$EXPORT"
 chmod a-w "$EXPORT"
 ```
 
-`<stage>` names when it ran: `before` ahead of a dispatch, `settled` after
-one (step 5), `replace` ahead of replacements, so no reading overwrites another.
+`<stage>` names when it ran, so no reading overwrites another: `before`
+ahead of a dispatch, `replace` ahead of replacements, and `settled-1`,
+`settled-2`, ... after each settlement of the group, numbered in order (step 5
+after the first dispatch is `settled-1`, after a retry `settled-2`).
 `status` has no JSON form: each attempt is one line, slots begin with `slot`.
 The first count is **attempts used**. **Jobs created** is the second count
 less every `ACCEPTED` attempt whose job was never created: `status` shows it
@@ -236,8 +262,10 @@ Then run **exactly one** of:
 
 - **3A, a campaign with a ledger.** `<attempts used>` is the first count just
   read. Every `jobs-*.json` export is passed. Exports may overlap: `reserve`
-  and `classify` key each job by its full name and count it once, and refuse a
-  job whose records disagree.
+  and `classify` key each job by its full name and count it once. A terminal
+  record supersedes a non-terminal one of the same job; only two terminal
+  records that differ (in state, interval, machine, provisioning or
+  preemption) conflict, and that job is refused.
 
   ```bash
   set -euo pipefail
@@ -302,9 +330,9 @@ uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" poll
 ```
 
 A rung whose cells run for tens of minutes is polled every ten minutes or less
-often. When every row is settled, run step 3's first block again with
-`<stage>` `settled`, for a new, read-only `jobs-*.json` export: the only record
-of a Spot preemption, and spend's basis.
+often. When every row is settled, run step 3's first block again with the
+next `settled-<n>` stage, for a new, read-only `jobs-*.json` export: the only
+record of a Spot preemption, and spend's basis.
 
 ## 6. Classify, then assemble each cell's outcome
 
@@ -381,8 +409,8 @@ replacement does not render, none of the proposal is dispatched.
    retried attempt (its first attempt's frozen machine type and
    `maxRunDuration`), the re-submissions' render when there is one, and an
    `--outstanding` for any job still running. First run step 3's first block
-   again, in this sitting, for the attempts used, the jobs created and a
-   fresh export:
+   again, in this sitting, with stage `replace`, for the attempts used, the
+   jobs created and a fresh export:
 
    ```bash
    set -euo pipefail
@@ -411,8 +439,16 @@ replacement does not render, none of the proposal is dispatched.
    set -euo pipefail
    ST="<state-directory>"; source "<playbook-settings.sh>"
    uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" retry \
-     --group "<group>" "${PROVIDER[@]}" --image-set "$ST/images-<revision the group ran>.json"
+     --group "<group>" "${PROVIDER[@]}" --image-set "$ST/images-<revision the group ran>.json" \
+     | tee "$ST/retry-<group>.txt"
    ```
+
+   `retry` exits 0 even when it refuses a case, so read its output. Each
+   swept attempt must appear exactly once as `campaign: <attempt> -> <new
+   attempt>`. A line `campaign: <attempt> not retried: <reason>`, or a swept
+   attempt with no line, is a stop: the dispatch is partial. Record which new
+   attempts went out, monitor and classify them, and account for the refused
+   ones before anything else is dispatched.
 
 5. **Re-submit.** Before this block, the same checklist as item 4, and the
    selectors are item 2's, copied unchanged:
@@ -544,10 +580,14 @@ The selection, with each step's list, is recorded and reviewed like a plan.
 
 ### Reading the spend
 
-`reserve` is also how the campaign's spend to date is read, after a wave or at
-any time. It needs a proposal, so give it a zero-second one and read only
-`spent_usd` and `spent_basis` (the probe's own reserve, its allowance, is not
-spend). `<attempts used>` is from a `status` reading in this sitting:
+`reserve` is also how the campaign's spend to date is read, once a wave has
+settled. It prices settled jobs only, from the exports passed, and refuses a
+job with no terminal record, so take a fresh export first (step 3's first
+block, with the next `settled-<n>` stage). It needs a proposal, so give it a
+zero-second one and read only `spent_usd` and `spent_basis` (the probe's own
+reserve, its allowance, is not spend); `spent_basis` must price as many jobs
+as the jobs created that reading counted. `<attempts used>` is from the same
+reading:
 
 ```bash
 set -euo pipefail
@@ -594,9 +634,11 @@ One variable at a time:
 
 Decided by the operator or the owner, recorded where the next run can reuse
 it, and checked in review. One reading to keep in mind: rule 2 scales memory
-by row count, which did not bound a mode whose accumulation follows the
-largest directory (the flat rung's rclone walk), so a low projection is not a
-bound for such a mode.
+by total row count, so it cannot bound a mode whose accumulation follows the
+largest directory rather than the total; a low projection is not a bound for
+such a mode. The methodology says as much (through-zero scaling "does not
+bound the next rung's actual memory"), and the flat rung's record, once it is
+committed, is expected to show a case.
 
 | Judgement | Recorded in |
 | --- | --- |
