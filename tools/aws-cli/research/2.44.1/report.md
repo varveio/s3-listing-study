@@ -267,7 +267,10 @@ help still documents a 60-second default for `--cli-read-timeout` and
 ## CLI surface and the adapter
 
 The installed help of `s3 ls`, `s3api list-objects-v2`, `s3api list-objects`,
-`s3api list-object-versions` and the global page was captured on both images.
+`s3api list-object-versions` and the global page was captured for both versions
+from the toolbox's `aws_cli_install` stage with `mandoc` added in a throwaway
+container, since the capsule image has no man renderer and its `help`
+exits 255 (from 2.44.1 `--help` does too, as a new alias for `help`).
 The option sets are identical apart from one new global `--help` flag, and
 `--output` offers the same six formats. Every flag `adapter/command.py` emits
 (`--bucket`, `--region`, `--prefix`, `--delimiter`, `--query`, `--output

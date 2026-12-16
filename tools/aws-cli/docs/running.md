@@ -32,6 +32,14 @@ the full record is
   `list-objects`, `list-object-versions` and the global options are identical
   across the two versions apart from one new global `--help` flag, so every
   flag `adapter/command.py` emits still exists and the adapter is unchanged.
+  The study image cannot show that help itself: it has no groff or mandoc, so
+  `aws help`, and from 2.44.1 also `aws --help`, exits 255 with
+  `Could not find executable named "groff or mandoc"` (at 2.36.1 `--help` was
+  a usage error, exit 252). The captures came from the toolbox's
+  `aws_cli_install` stage with `mandoc` added in a throwaway container; diff the
+  adapter's flags at the next retarget the same way, and probe the study image
+  with `aws --version`
+  ([`help-flag.txt`](../receipts/observations-2.44.1/build/help-flag.txt)).
 - **Adapter round-trip.** Every mode in the table below was compiled by
   `adapter/command.py` for `noaa-normals-pds/normals-hourly/`, run on each
   image, and read back through `adapter/normalize.py`. All exited 0; the

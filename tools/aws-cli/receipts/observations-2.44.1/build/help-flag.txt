@@ -1,0 +1,23 @@
+# Observation, not a receipt: how `--help` and `help` behave in the capsule image.
+# 2026-12-16, direct docker runs on the capsule images built from build/Dockerfile
+# (2.36.1: image id sha256:a1ee8c572f609d7cd1341e9bd9a7d46a8d2f6abcde51ce663e453ce1e2c18fe1,
+#  2.44.1: image id sha256:17972a5be9346d5fc82a473fd7dc67acf6770269523dcc0e4fd8556ce318a726).
+# Command: docker run --rm --cap-drop ALL --security-opt no-new-privileges:true \
+#            -e HOME=/nonexistent <image> /usr/local/bin/aws <args> </dev/null
+# The images carry no man-page renderer (groff or mandoc). Output abridged to its first lines.
+#
+# version | args                              | exit | output
+2.36.1 | --help                            | 252  | aws: [ERROR]: An error occurred (ParamValidation): the following arguments are required: command / usage: aws [options] <command> <subcommand> ...
+2.36.1 | help                              | 255  | aws: [ERROR]: Could not find executable named "groff or mandoc"
+2.36.1 | s3 ls --help                      | 252  | aws: [ERROR]: An error occurred (ParamValidation): Unknown options: --help
+2.36.1 | s3api list-objects-v2 --help      | 252  | aws: [ERROR]: An error occurred (ParamValidation): the following arguments are required: --bucket / usage: ...
+2.36.1 | --version                         | 0    | aws-cli/2.36.1 Python/3.14.6 Linux/7.0.0-1017-gcp exe/x86_64.debian.12
+2.44.1 | --help                            | 255  | aws: [ERROR]: Could not find executable named "groff or mandoc"
+2.44.1 | help                              | 255  | aws: [ERROR]: Could not find executable named "groff or mandoc"
+2.44.1 | s3 ls --help                      | 255  | aws: [ERROR]: Could not find executable named "groff or mandoc"
+2.44.1 | s3api list-objects-v2 --help      | 255  | <string>:34: (WARNING/2) Inline literal start-string without end-string. / aws: [ERROR]: Could not find executable named "groff or mandoc"
+2.44.1 | --version                         | 0    | aws-cli/2.44.1 Python/3.14.10 Linux/7.0.0-1017-gcp exe/x86_64.debian.12
+#
+# At 2.36.1 `--help` is not an option (a usage error, exit 252); at 2.44.1 it is a
+# global alias for `help`, which renders through groff or mandoc and so fails with
+# exit 255 in an image without one. `--version` answers on both without a renderer.

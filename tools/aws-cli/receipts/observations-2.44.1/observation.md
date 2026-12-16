@@ -23,11 +23,26 @@ Environment  : `AWS_EC2_METADATA_DISABLED=true`, `TZ=UTC`, `HOME=/nonexistent`, 
 
 ## 1. Installed help (`build/`)
 
-`aws <command> help` rendered with `mandoc` installed into a throwaway copy of
-the image (the study image carries no man renderer), overstrike removed. Files:
-`build/help-<version>-*.txt` for `s3 ls`, `s3api list-objects-v2`,
-`s3api list-objects`, `s3api list-object-versions` and the global page, both
-versions captured the same way.
+The capsule images cannot render help: they carry no groff or mandoc, and
+`help` (and, from 2.44.1, `--help`) exits 255 with
+`Could not find executable named "groff or mandoc"`; `--version` answers with
+exit 0. Every exit code and first output line is in `build/help-flag.txt`.
+
+So the help captures were **not** produced by the capsule images. They were
+produced by the `aws_cli_install` stage of `benchmark/build/Dockerfile` (the
+runtime base plus the same installer archive, before the capsule's user and
+working directory are set), built locally — 2.44.1 image id
+`sha256:89678d1529311295da20c929ed95add6d9353071be7de6a8036cfe1eacc214a9`,
+2.36.1 image id
+`sha256:b4b1cd3026e7fcae9ae706d2e58f030deb8026be9b5ec54694af8df5dba5321d` — in a
+throwaway container run as root, after `apt-get install --no-install-recommends
+mandoc` from that stage's snapshot sources, with
+`AWS_PAGER= PAGER=cat MANPAGER=cat aws <command> help | cat`, overstrike removed
+afterwards. The aws-cli bytes are the same installer as the capsule image's;
+the renderer is not part of the subject. Files: `build/help-<version>-*.txt`
+for `s3 ls`, `s3api list-objects-v2`, `s3api list-objects`,
+`s3api list-object-versions` and the global page, both versions captured the
+same way.
 
 Between the two captures, the option sets of all four
 listing commands and the global option set are identical except for one added
