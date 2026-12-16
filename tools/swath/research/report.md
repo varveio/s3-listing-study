@@ -402,8 +402,8 @@ declared unique unless the schema groups versions
 [SRC internal/parquetout/writer.go:214-228], fills a page's key
 column with each row's key as raw bytes
 [SRC internal/parquetout/writer.go:237-245; internal/parquetout/binding.go:97-101],
-and hands each full page to `WritePage`, returning its error
-[SRC internal/parquetout/writer.go:275-287]; the last, partial page is handed
+and hands a page to `WritePage` once it reaches the page's row or key-byte
+limit, returning its error [SRC internal/parquetout/writer.go:261-287]; the last, partial page is handed
 over when the part closes, and a failure there aborts the part
 [SRC internal/parquetout/writer.go:314-322]. swath's own per-row check before
 that is the key's length cap [SRC internal/parquetout/writer.go:290-302], and
@@ -411,17 +411,19 @@ the S3 schema declares the key a required STRING column
 [SRC reader/schema.go:128,194].
 
 In the module, `WritePage` fills the key column first and checks those keys
-before encoding any column (`go/write/part.go` 456-462). `checkKeys` refuses a
+before encoding any column (`go/write/part.go` 456-470). `checkKeys` refuses a
 null or empty key, and a key below the one before it or repeated under unique
-keys, as profile violations wrapped in `ErrProfile` (481-491, 42-46).
+keys, as profile violations; the errors it returns wrap `ErrProfile`
+(481-499, 42-46).
 `WritePage`'s documentation states that, unlike `WriteRows`, it does not check
 that a STRING key is valid UTF-8 (KEY-6), leaving that to the caller and to
 the module's profile-level validation (413-436).
 
 So in dataset output an empty key fails the page write and with it the run,
 while an otherwise accepted key that is not valid UTF-8 can enter the STRING
-key column unchecked. The text writers append the key with no such checks:
-TSV escapes it, JSONL writes it with U+FFFD replacements, and the table
-writes it through the TSV escaper
-[SRC internal/textout/sink.go:192-202,218-229,250-255,389]. Ledger:
+key column unchecked. The text writers do not reject an empty key or a key
+that is not valid UTF-8: TSV escapes control bytes and invalid sequences as
+`\xHH`, JSONL checks UTF-8 and writes an invalid key with U+FFFD
+substitutions, and the table writes the key through the TSV escaper
+[SRC internal/textout/sink.go:192-202,218-229,250-255,389; internal/textout/textout.go:429-460]. Ledger:
 `absent-key-empty-string`, `parquet-key-cap-1024`. Neither case was observed.
