@@ -341,22 +341,26 @@ DuckDB-written part with an optional key is refused in the table too. Not covere
 cannot produce here, such as a key that is not UTF-8 or longer than 1,024
 bytes (the emulator would not store one).
 
-**Known gap.** `normalize` requires the report beside a dataset and beside a
-`list-tsv-zst` file, both of which the verifier stages in the sink. It hands
-`list-tsv` a decompressed copy outside the attempt's tree, where no report can
-be found; for that one path normalization applies the content checks alone,
-and a `list-tsv` product with no report beside it is the one case where
-counting refuses and normalizing accepts (pinned by a test). The worker's row
-count is where that attempt's report check is recorded, and the verifier does
-not read it: `verify.prepare_subject` refuses an attempt whose subject failed
-or timed out but does not look at `worker_exit_code` or `row_count_error`, and
-a Docker session closed with `local-close --settle-complete` records an
-interrupted attempt `SUCCEEDED` because its `result.json` exists. A product
-whose report check failed can therefore still be compared. This is a
-harness-wide gap that affects every tool, not a property of this capsule, and
-it is tracked for a separate change to the harness; until then, a text verdict
-for this subject is read together with the attempt's recorded
-`row_count_error`.
+**Known gap, and the verifier's worker-record check.** `normalize` requires the report
+beside a dataset and beside a `list-tsv-zst` file, both of which the verifier
+stages in the sink. It hands `list-tsv` a decompressed copy outside the
+attempt's tree, where no report can be found; for that one path normalization
+applies the content checks alone, and a `list-tsv` product with no report
+beside it is the one case where counting refuses and normalizing accepts
+(pinned by a test). Run on its own, `normalize.py` therefore does not apply
+the report check to a plain TSV. The verifier does not rely on it:
+`verify.prepare_subject` reads the worker's record before staging or
+normalizing a product, and `check_worker_record` refuses the attempt as a
+`failed-worker` gap when `worker_exit_code` is missing or not 0, when
+`row_count_error` or `product_error` is set, or, for a subject that exited 0
+inside its deadline (other than a preparation), when no accepted row count
+was recorded ([`verify.py`](../../../benchmark/src/benchmark/verify.py)). The
+worker's report check is recorded as `row_count_error`, so a `list-tsv`
+product whose report check failed is not compared. A Docker session closed
+with `local-close --settle-complete` settles an interrupted attempt with
+complete evidence `SUCCEEDED` only when the same check passes on its
+`result.json`, and `FAILED` otherwise
+([`docker_executor.py`](../../../benchmark/src/benchmark/docker_executor.py)).
 
 ## The local observation
 
@@ -380,7 +384,8 @@ The adapter-modes and prefix-scopes observations were re-run once from the
 repository root with their stated commands, with the same outcomes
 ([`reproduced-2026-12-16.json`](../receipts/observations-v0.6.0/reproduced-2026-12-16.json)).
 
-Setup: LocalStack 4.8.1, pinned by digest, S3 service only, on the same
+Setup: LocalStack started from the tag `localstack/localstack:4.8.1` (image ID
+recorded on the observation page), S3 service only, on the same
 4-vCPU host; one bucket of 318 objects (300 plain keys and eighteen others:
 spaces, multi-byte UTF-8, `//`, a leading `/`, a trailing-slash marker,
 backslashes, a 0x01 and a 0x7f byte, GLACIER and STANDARD_IA objects, a
@@ -496,5 +501,5 @@ uv run s3-listing-study validate-capsule --tool swath
 Re-run the observation with the two scripts kept beside it, `populate.py` and
 `observe.py`, as its
 [`observation.md`](../receipts/observations-v0.6.0/adapter-modes/observation.md)
-records them, against an S3-compatible endpoint of your own; the command that
-started the LocalStack container was not recorded.
+records them, against an S3-compatible endpoint of your own; the page also
+records the `docker run` command that started its LocalStack container.

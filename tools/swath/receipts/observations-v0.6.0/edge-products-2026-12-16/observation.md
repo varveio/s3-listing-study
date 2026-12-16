@@ -1,7 +1,7 @@
 # Observation — real products at three edges: a dash prefix, a TAB key, many parts
 
 [OBS local adapter run] A preserved observation, not a run receipt and not a
-benchmark. Same LocalStack endpoint (4.8.1, by digest, see
+benchmark. Same LocalStack endpoint (tag `localstack/localstack:4.8.1`, image ID and start command in
 [`../adapter-modes/observation.md`](../adapter-modes/observation.md)) and
 toolbox-stage image, resolved to
 `sha256:3052164804dfbf1b8281bad3efaa8ab37e5a4f8b14d0047fb5c8caa5ad5d1a17`

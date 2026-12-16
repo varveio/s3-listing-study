@@ -123,7 +123,6 @@ therefore does not mean a complete text listing, and neither does
 - What every mode does over a prefix with no objects, and over a populated
   prefix, is its own observation with its run record and products kept:
   [`../prefix-scopes-2026-12-16/observation.md`](../prefix-scopes-2026-12-16/observation.md).
-  An earlier unkept check of the empty case is no longer cited.
 
 ## Limits
 

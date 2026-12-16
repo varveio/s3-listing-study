@@ -10,7 +10,7 @@ run read the committed `../adapter-modes/keys.jsonl`, and what it relies on is
 the prefix keys it checked, recorded in [`summary.json`](summary.json). No
 timing claim.
 
-Date (UTC): 2026-12-16T14:35Z.
+Date (UTC): 2026-12-16.
 
 ## What ran
 
