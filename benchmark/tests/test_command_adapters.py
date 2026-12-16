@@ -710,7 +710,8 @@ def test_s3kor_spells_its_prefix_as_url_path_data(mode: str, prefix: str, render
     Observed on the v0.2.2 image against a local endpoint: literal `#` and `?` end
     the path and list the parent, a literal `%2F` lists under `a/b/`, and a literal
     `%zz` fails URL parsing; every encoded spelling lists exactly the prefix
-    (`tools/s3kor/receipts/observations-v0.2.2/prefix-spelling/`).
+    (`tools/s3kor/receipts/observations-v0.2.2/prefix-spelling/`, and its measured rerun
+    `prefix-spelling-measured/`).
     """
     adapter = load_command_adapter(adapter_path("s3kor"))
     request = CommandRequest(mode, BUCKET, REGION, prefix, tool="s3kor", signed=True)

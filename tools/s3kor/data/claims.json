@@ -232,7 +232,7 @@
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "The inherited quick-check sub-hypothesis is unrun. At v0.0.37 both modes were blocked in the anonymous capability probes. At v0.2.2 both modes completed locally against a moto endpoint, list exercised in seven plain listings and list-versions once; no comparative performance experiment was made.",
+      "qualification": "The inherited quick-check sub-hypothesis is unrun. At v0.0.37 both modes were blocked in the anonymous capability probes. At v0.2.2, in the 2,500-key local-endpoint observation, both modes completed, list in seven plain listings and list-versions once; no comparative performance experiment was made at either version.",
       "legacy_origins": ["D2"],
       "evidence": [{"kind": "none", "reason": "No performance comparison between the modes was run at any version; at v0.2.2 list-versions ran once, over three pages against a local endpoint."}]
     },

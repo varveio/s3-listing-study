@@ -38,7 +38,9 @@ Every flag it emits exists in the v0.2.2 `ls --help` with the same meaning. The 
 percent-encoded as URL path data with `/` kept, because s3kor `url.Parse`-decodes its S3Uri: spelled
 literally, a `#` or `?` listed the parent, `%2F` listed a different prefix and a stray `%` failed
 setup, while the encoded spelling listed exactly the prefix in every probed case [OBS
-[`../receipts/observations-v0.2.2/prefix-spelling/observation.md`](../receipts/observations-v0.2.2/prefix-spelling/observation.md)].
+[`../receipts/observations-v0.2.2/prefix-spelling/observation.md`](../receipts/observations-v0.2.2/prefix-spelling/observation.md);
+a measured rerun with identical outcomes, recording wall clock and peak memory, is
+[`../receipts/observations-v0.2.2/prefix-spelling-measured/observation.md`](../receipts/observations-v0.2.2/prefix-spelling-measured/observation.md)].
 A prefix of unreserved characters and `/` is rendered as before. Disclosures that follow from the
 version move:
 

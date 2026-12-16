@@ -109,7 +109,9 @@ flag, whenever no region is configured anywhere. The README now names the flag c
 `Delimiter`, `MaxKeys`, `StartAfter` or `EncodingType` is set [SRC list.go:198-208 @ f6531dc]. It is
 driven by SDK v2's `NewListObjectsV2Paginator` in one loop that calls `NextPage` once per iteration
 and stops at the first error [SRC list.go:212-225 @ f6531dc]. s3kor issues no LIST request outside
-that loop (the region probes are a separate, earlier request path; see below) and starts the next `NextPage` only after the previous one returned, so continuation tokens
+that loop (the region probes are a separate, earlier request path; see
+[Region resolution](#region-resolution) above) and starts the next `NextPage` only after the
+previous one returned, so continuation tokens
 chain serially; that each `NextPage` call is one blocking request is an aws-sdk-go-v2 property this
 record did not audit, consistent with the local endpoint's three requests per three-page listing.
 `--all-versions` does the same with
@@ -241,7 +243,10 @@ review of the first version of this retarget:
   interpolated the prefix literally. Against the v0.2.2 image a literal `#` or `?` listed the
   parent, a literal `%2F` listed under `a/b/`, and a literal `%zz` failed URL parsing (exit 2); the
   spelling `quote(prefix, safe="/")` listed exactly the prefix in all nine probed cases
-  ([`../../receipts/observations-v0.2.2/prefix-spelling/`](../../receipts/observations-v0.2.2/prefix-spelling/)).
+  ([`../../receipts/observations-v0.2.2/prefix-spelling/`](../../receipts/observations-v0.2.2/prefix-spelling/));
+  a separately dated, measured rerun of the same 18 cases on the same image, recording wall clock
+  and peak memory, gave identical outcomes
+  ([`../../receipts/observations-v0.2.2/prefix-spelling-measured/`](../../receipts/observations-v0.2.2/prefix-spelling-measured/)).
   A prefix of unreserved characters and `/` renders unchanged.
 - **No first-line filter.** [`../../adapter/normalize.py`](../../adapter/normalize.py) used to
   discard a leading stdout line shaped like `Using custom endpoint [...] on region [...]`, which

@@ -120,7 +120,7 @@ BINARY_MODES = {
 REPO = repo_root()
 
 # s3kor's `list` capability probe, whose selected stream is the panic it exited
-# with — the payload the emit boundary refuses.
+# with — a payload the adapter refuses at its blank second line, before emit.
 S3KOR_LIST_PROBE = "tools/s3kor/receipts/smoke/_capability/list/stderr.txt"
 
 # One synthetic input per ported mode, in the tool's own raw output shape, plus
