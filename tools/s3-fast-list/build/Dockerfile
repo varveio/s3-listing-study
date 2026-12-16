@@ -1,10 +1,10 @@
 # Groundwork build recipe for s3-fast-list.
 ARG SHARED_BASE_IMAGE
 #
-# This is upstream's own Dockerfile (aws-samples/s3-fast-list @ 6c72f59, the
-# feat/no-sign-request branch = upstream b11e385 + the 2-commit anonymous-access
-# patch) with ONE deviation, documented here because the study forbids silent
-# reconfiguration:
+# This is upstream's own Dockerfile (aws-samples/s3-fast-list @ f36fe97, upstream
+# main with --no-sign-request merged as PR #7; same source tree as the earlier
+# study fork checkout 6c72f59) with ONE deviation, documented here because the
+# study forbids silent reconfiguration:
 #
 #   Upstream pins `FROM rust:1.86-slim`. It does NOT build at the pinned SHA today.
 #   Cargo.lock is .gitignored (no committed lockfile), and Cargo.toml uses loose
@@ -27,8 +27,8 @@ FROM rust@sha256:cf9dd0ec73e75f827fe59123fff9dc65af1a1c8363c3c31ee8d7f8ad0b6a5fb
 
 WORKDIR /usr/src/app
 
-ADD --checksum=sha256:43bebce8cc64c85c25ff4d7b5fe497b46849825b4ff37fb0c7c230dcdf4bb6a0 \
-    https://github.com/sagiba/s3-fast-list/archive/6c72f596e2ffe7311dec8cb7de29b114c0251207.tar.gz \
+ADD --checksum=sha256:b7f02c41fdc579b9d2ea7f312a7a8a72491f364acb950606833712a6fa799cc2 \
+    https://github.com/aws-samples/s3-fast-list/archive/f36fe97194cfb3cdf9a108ec237679ef257fcaa3.tar.gz \
     /tmp/source.tar.gz
 RUN tar xzf /tmp/source.tar.gz --strip-components=1
 COPY --from=tool_build Cargo.lock /usr/src/app/Cargo.lock

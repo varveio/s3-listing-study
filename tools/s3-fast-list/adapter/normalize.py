@@ -8,7 +8,7 @@ per line::
 
 What s3-fast-list emits is a PARQUET file, which the attempt pipeline routes to
 ``/dev/stdout``, so stdin here is a raw parquet byte stream. Its Arrow schema
-(``s3-fast-list/src/utils.rs @ 6c72f59``) is::
+(``s3-fast-list/src/utils.rs @ f36fe97``) is::
 
     Key(Utf8)  Size(UInt64)  LastModified(UInt64)  ETag(Utf8)  DiffFlag(UInt8)
 

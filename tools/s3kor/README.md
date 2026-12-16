@@ -1,7 +1,7 @@
 # s3kor
 
 [s3kor](https://github.com/sethkor/s3kor) is a Go re-implementation of a subset of the `aws s3` CLI whose `ls` subcommand lists an S3 bucket and prints one plain-text key per line.
-Its "parallel" reputation is transfer-side only: `ls` is a single serial `ListObjectsV2Pages` pagination chain, and the per-page goroutines merely format already-fetched pages rather than issuing concurrent LIST requests; the study tested upstream directly (no fork), under a GPL-3.0 license, against a project that has been dormant since 2022.
+Its "parallel" reputation is transfer-side only: `ls` is a single serial ListObjectsV2 pagination chain, and its per-page goroutines and `-c` flag only buffer already-fetched pages for the printer rather than issuing concurrent LIST requests; the study tests upstream directly (no fork), under a GPL-3.0 license, at release v0.2.2 of a project revived in December 2026 after more than four years without a release.
 
 > **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
 > Completed the 4.08M-object fixture with a count that matched it, in 411.0 s (`s3kor.8514c3397199.s1`); serial listing, not carried further.
@@ -30,96 +30,99 @@ The rows are an allowlisted public projection of the campaign ledger; the origin
 
 ## At a glance
 
-Groundwork subject: the pinned build, smoke runs and source study from August 2026. The current release's rows are in the section above.
+Current subject: s3kor **v0.2.2**, retargeted on 2026-12-16. The current release's rows describe v0.0.37 (section above), and so do the groundwork receipts under `receipts/smoke/`.
 
 | Question | Current answer |
 | --- | --- |
-| Tested subject | Upstream s3kor at pinned commit `844fe3d` (release tag `v0.0.37`), built from source because upstream ships no image or Dockerfile. The go-install binary self-reports `dev-local-version none unknown`; canonical identity is in [`data/tool.json`](data/tool.json). |
-| Exercised coverage | During groundwork: `list` has run under a scoped list-only credential and produced a listing. Anonymously both modes are **blocked**: s3kor has no unsigned listing path. `list-versions` was not exercised during groundwork or in the release. Scale behaviour was not exercised during groundwork; the release ran `list` on fixtures to 4.08M objects (section above). |
-| Correctness | No groundwork verdict. The credentialed `list` attempt produced a listing, but auditing an attempt against a reference manifest is not implemented, so nothing has checked it. In the release the cited row's count matched the fixture (section above); that is cardinality agreement, not key-by-key verification. |
-| Smoke observation | Both listing modes were blocked under `CREDS=none` with a startup panic at AWS session construction, exit 2, and zero S3 requests. This is a single-run capability finding, not a listing or benchmark result. |
-| Results | No calibrated benchmark or comparative result exists in this study. The current release's rows for this tool (section above) are diagnostic; smoke timing and memory values in this table describe single groundwork runs. |
+| Tested subject | Upstream s3kor at release tag `v0.2.2`, commit `f6531dc`, installed from the official GoReleaser Linux amd64 archive (no upstream image or Dockerfile was found). The binary self-reports `0.2.2 f6531dcc7d4d… 2026-12-15T15:25:19Z`. The groundwork receipts describe the earlier pin `v0.0.37` (`844fe3d`). Canonical identity is in [`data/tool.json`](data/tool.json). |
+| Exercised coverage | v0.2.2: one local observation against a local S3-compatible server (2,500 keys, three pages), both modes, plus credential, flag and prefix-spelling edge cases; no credentialed listing against AWS S3 (one credential-starved probe against AWS S3 failed before listing), no listing longer than three pages, no release row. v0.0.37: the anonymous groundwork smoke (blocked, arm64). Groundwork era: three authenticated `list` diagnostic attempts on amd64 over `s3://noaa-normals-pds/normals-hourly/` (each exit 0, 2,549 lines, no verifier verdict); only attempt 3 records its tool version (v0.0.37), while attempts 1 and 2 record none and ran a different subject image. v0.0.37 in the release: `list` rows to 4.08M objects (section above). |
+| Correctness | No verdict for either version. In the v0.2.2 local observation every listing's normalized key set equalled the seeded set, which is agreement with a seed list, not verification against a manifest. The groundwork-era authenticated attempts produced listings that nothing audited against a reference manifest. |
+| Observation | At v0.2.2, under the study's retired credential-starved environment, `ls` exits 2 with `role ARN is not set` and no panic; with no credential at all it exits 1. Single local runs, not receipts. |
+| Results | No calibrated benchmark or comparative result exists in this study. The current release's rows (section above) are diagnostic and ran v0.0.37. |
 
 ## How it works
 
-s3kor's `ls` builds a `BucketLister` and calls the AWS SDK-for-Go v1
-`ListObjectsV2Pages` auto-paginator with only a bucket and optional prefix — a
-serial continuation-token chain with no keyspace division, delimiter, or
-`MaxKeys` control. Each returned page is handed to its own goroutine that only
-drains and formats the page onto a 50-slot channel, so the concurrency is in
-output formatting, not in issuing LIST requests. Listing always uses the signing
-credential chain; there is no `--no-sign-request` equivalent. Full detail:
-[`docs/mechanism.md`](docs/mechanism.md).
+`ls` builds one ListObjectsV2 request with a bucket and optional prefix and drives the
+`aws-sdk-go-v2` paginator through one serial continuation-token chain — no keyspace division,
+delimiter or page-size control. Each fetched page is handed to its own goroutine, which sends it to
+a single printer through a channel whose capacity is the new `-c/--concurrent` flag (default 30), so
+`-c` buffers pages but does not add LIST concurrency. Requests are always signed through the AWS
+default credential chain; there is no `--no-sign-request` equivalent. Keys print one per line on
+stdout; notices and errors go to stderr. Full detail: [`docs/mechanism.md`](docs/mechanism.md).
 
 ## Modes and study coverage
 
 | Mode | Upstream purpose | What this study exercised |
 | --- | --- | --- |
-| `list` | Recursively list a bucket or prefix through `ListObjectsV2`, printing one key per line. | Attempted anonymously against one public bucket; **blocked** because s3kor cannot list without credentials. Mechanism was read from source. No groundwork receipt; release rows exist (section above). **Release:** ran in `2026-09-scale-diagnostics` as adapter mode `list` (fixtures to 4.08M objects; section above). |
-| `list-versions` | List every object version and delete marker via `ListObjectVersions` (`--all-versions`), printing `<versionId> <key>`. | Attempted anonymously; **blocked** by the same capability gap. Its flag name and output contract were corrected from source and live `--help`. |
+| `list` | Recursively list a bucket or prefix through ListObjectsV2, printing one key per line. | v0.2.2: the adapter's argv against a local S3-compatible server, once plus four repeats (observation, not a receipt). v0.0.37: anonymously **blocked** in groundwork. Groundwork era: three authenticated diagnostic attempts (exit 0, unverified; only attempt 3 records v0.0.37). **Release:** ran in `2026-09-scale-diagnostics` (fixtures to 4.08M objects; section above). |
+| `list-versions` | List every object version and delete marker via ListObjectVersions (`--all-versions`), printing `<versionId> <key>`. | v0.2.2: once against a local S3-compatible server on an unversioned bucket (observation). v0.0.37: anonymously **blocked** in groundwork; not run in the release. |
 
-s3kor's transfer subcommands (`cp`, `sync`, `rm`) expose the concurrency the
-listing path lacks, but they are out of listing scope and were not exercised.
+s3kor's transfer subcommands (`cp`, `sync`, `rm`) are out of listing scope and were not exercised.
 
 ## What we learned
 
 Each finding links its owning explanation and its canonical claim ID; claim IDs
 resolve in [`data/claims.json`](data/claims.json).
 
-- **s3kor cannot list a bucket without credentials.** The listing client always
-  uses the signing credential chain; the two `AnonymousCredentials` uses in the
-  codebase (region detection and the S3-to-S3 copy download) are not the listing
-  client, so there is no unsigned listing path — a source finding confirmed
-  behaviorally by the blocked smoke runs.
-  [`No unsigned path for listing`](docs/mechanism.md#no-unsigned-path-for-listing)
-  · `no-unsigned-listing-path`, `credential-starved-listing-blocked`
+- **s3kor cannot list a bucket without credentials.** Every listing request is
+  signed through the default AWS credential chain; the only anonymous client in
+  the source is a region probe. At v0.2.2 a starved environment ends in a setup
+  error (exit 2) and a missing credential in a request-time error (exit 1); the
+  v0.0.37 receipts record a panic instead.
+  [`Credentials: no unsigned path`](docs/mechanism.md#credentials-no-unsigned-path)
+  · `no-unsigned-listing-path`, `credential-starved-listing-blocked`, `session-build-panic`
 
-- **Listing is one serial paginator, not parallel.** `ls` walks a single
-  `ListObjectsV2Pages` chain with only a bucket and prefix; the "threads" only
-  format already-fetched pages and issue no requests, so the tool's parallel
-  reputation does not apply to listing. Whether serial listing is a scale
-  weakness is a benchmark question source cannot settle.
+- **Listing is one serial paginator, and `-c` does not change that.** `ls`
+  walks a single ListObjectsV2 chain with only a bucket and prefix. Since v0.1.1
+  `ls` accepts `-c/--concurrent`, but it only sizes the buffer of fetched pages;
+  one local observation found `-c 1` and `-c 1000` printing identical bytes on a
+  three-page fixture.
+  Whether serial listing is a scale weakness is a benchmark question.
   [`Listing is one serial paginator`](docs/mechanism.md#listing-is-one-serial-paginator)
-  · `listing-is-serial-paginator`, `serial-listing-scale-cost-unverified`
-  **Release update:** the cited row `s3kor.8514c3397199.s1` issued 4,082 replay requests for the 4,082-page fixture (`replay.requests` in the row), consistent with one serial chain; the release does not establish the scale cost.
+  · `listing-is-serial-paginator`, `transfer-concurrency-flags-not-listing`, `serial-listing-scale-cost-unverified`
+  **Release update (v0.0.37):** the cited row `s3kor.8514c3397199.s1` issued 4,082 replay requests for the 4,082-page fixture (`replay.requests` in the row), consistent with one serial chain; the release does not establish the scale cost.
 
-- **`ls` carries a source-visible concurrency race.** Per-page goroutines race a
-  shared channel and `List` reassigns that channel after starting the printer
-  and mis-sequences the `WaitGroup`, giving an abandoned-channel hang or a
-  `Done`-before-`Add` panic. This was read from source and never observed,
-  because every listing was credential-blocked.
-  [`The page-vs-format goroutine race`](docs/mechanism.md#the-page-vs-format-goroutine-race)
-  · `ls-concurrency-race-source`
-  **Release update:** all nine release attempts on the 4.08M-object fixture completed (section above); the row schema does not record whether the race occurred.
+- **The `ls` shutdown race the groundwork found is gone from the source.** At
+  v0.0.37 `List` started its printer before binding the channel it read; v0.2.2
+  binds the channel first and gives the printer its own completion signal.
+  Print order across pages is still not guaranteed by the source, and runtime
+  behaviour at scale is unobserved.
+  [`The hand-off to the printer`](docs/mechanism.md#the-hand-off-to-the-printer)
+  · `ls-concurrency-race-source`, `ls-race-runtime-behavior-unverified`
+  **Release update (v0.0.37):** all nine release attempts on the 4.08M-object fixture completed (section above); the row schema does not record whether the race occurred.
 
-- **Memory is streaming but not back-pressured.** The paginator callback spawns a
-  goroutine per page and returns immediately, so the 50-slot channel caps blocked
-  sends, not blocked sender goroutines, and peak memory can grow with in-flight
-  pages. This is a source structural read; whether it OOMs at scale is unverified.
+- **Memory is streaming but not back-pressured.** Each page waits in its own
+  goroutine when the printer falls behind, so the `-c` buffer caps buffered
+  pages, not blocked senders. This is a source reading; whether it exhausts
+  memory at scale is unverified.
   [`Memory model`](docs/mechanism.md#memory-model)
   · `memory-streaming-not-backpressured`, `memory-oom-at-scale-unverified`
-  **Release update:** peak RSS was 50,176 KiB on the 4.08M-object fixture in `s3kor.8514c3397199.s1`; no larger fixture was attempted.
+  **Release update (v0.0.37):** peak RSS was 50,176 KiB on the 4.08M-object fixture in `s3kor.8514c3397199.s1`; no larger fixture was attempted.
 
-- **The documented `--auto-region` flag does not exist.** The upstream README
-  names `--auto-region`, but the actual region auto-detection flag is
-  `--detect-region`, confirmed by source and live `--help`; the project is
-  dormant, so the drift is unlikely to be fixed.
-  [`docs/mechanism.md`](docs/mechanism.md) · `region-flag-doc-drift`
+- **Upstream revived in December 2026.** After no release since 2021, six
+  releases (v0.1.0 to v0.2.2) appeared on 2026-12-15, including the move to
+  `aws-sdk-go-v2`; the README's `--auto-region` drift is fixed along the way.
+  The change is recent and concentrated, so this pin may go stale soon.
+  [`research/v0.2.2/report.md`](research/v0.2.2/report.md#freezing-the-subject)
+  · `upstream-dormant`, `region-flag-doc-drift`
 
 ## Limitations and open questions
 
 ### Coverage gaps
 
+- No credentialed v0.2.2 listing has run against AWS S3 or the replay
+  instrument, and no release row describes it; its coverage is local
+  observations of at most three pages per listing, plus one credential-starved
+  probe against AWS S3 that failed before listing.
 - Every listing mode is blocked without credentials. A scoped, list-only
-  credential against the smoke bucket is the minimal grant needed to run at all.
-  **Release update:** the release ran `list` under such a credential; `list-versions` did not run.
-- `list-versions` is manifest-comparable only on an unversioned bucket; the smoke
-  bucket's versioning state is unrecorded. Canonical claim
+  credential is the minimal grant needed to run at all.
+  **Release update:** the release ran v0.0.37's `list` under such a credential; `list-versions` did not run.
+- `list-versions` is manifest-comparable only on an unversioned bucket, and
+  `normalize.py` does not enforce that. Canonical claim
   `list-versions-manifest-comparable-only-unversioned`.
-- Only an arm64 image was built and run during groundwork; amd64 is native on
-  every channel and is the expected benchmark denominator. **Release update:**
-  the release rows ran on `n4-highcpu` machines (the `machine.type` field), not
-  under emulation. Canonical claims `amd64-native-support`,
+- The v0.0.37 anonymous capability probes ran arm64, and the groundwork-era
+  authenticated diagnostic attempts (only the third records v0.0.37) ran amd64; v0.2.2 ships native amd64 and arm64 binaries and
+  was observed on amd64. Canonical claims `amd64-native-support`,
   `smoke-ran-arm64-native`.
 
 ### Harness and verifier blocker
@@ -128,50 +131,56 @@ resolve in [`data/claims.json`](data/claims.json).
   benchmark eligibility is `conditional` in [`data/tool.json`](data/tool.json) —
   a decision for the owner about whether to grant a scoped credential.
   **Release update:** a scoped credential was granted for the release rows (section above).
-- The credential-starved harness makes s3kor panic at AWS session construction
-  (exit 2, zero requests); the panic is specific to that session-build-error
-  condition, while a bare empty-credential environment would fail at request
-  time instead. Canonical claim `session-build-panic`.
+- The default invocation's page buffer changed with the subject: v0.2.2's
+  default `-c` of 30 against v0.0.37's fixed 50. The adapter does not emit `-c`;
+  whether to expose it is an owner decision, disclosed in
+  [`docs/running.md`](docs/running.md#adapter-contract).
 
 ### Benchmark questions
 
 - How does serial-list wall-clock scale with page count versus tools that shard
-  prefixes, given list concurrency fixed at 1 and `MaxRetries` 30?
-- Does the non-back-pressured, goroutine-per-page design stay bounded on
-  million-object listings, or grow goroutine and heap unboundedly?
+  prefixes, given list concurrency fixed at 1 and 31 attempts per request?
+- Does the goroutine-per-page hand-off stay bounded on million-object listings,
+  or grow goroutines and heap without limit?
 - Does `list-versions` differ in performance from plain `list`?
 
 ### Tool risks to test
 
-- Reproduce or falsify the `ls` concurrency-race hang or panic in a real run.
-- Confirm whether output-order non-determinism matters for any downstream
-  consumer that assumes sorted output.
+- Whether v0.2.2's printer hand-off ever hangs, reorders or loses rows on a
+  large listing.
+- Whether output-order non-determinism matters for any downstream consumer that
+  assumes sorted output.
 
 ## Navigate this directory
 
 | If you want to… | Go to… |
 | --- | --- |
 | Understand the listing, concurrency, memory, and failure model | [`docs/mechanism.md`](docs/mechanism.md) |
-| See how the image was built and exactly what smoke did and could not do | [`docs/running.md`](docs/running.md) |
+| See how the image is selected, what has run at each version, and what could not | [`docs/running.md`](docs/running.md) |
 | Inspect canonical identity, tested-subject, eligibility, and claim status data | [`data/tool.json`](data/tool.json) and [`data/claims.json`](data/claims.json) |
 | Integrate the subject with the shared harness | [`adapter/`](adapter/) |
 | Build the local subject image | [`build/Dockerfile`](build/Dockerfile) |
+| Read how the understanding was derived, version by version | [`research/README.md`](research/README.md) |
 | Audit how every old ledger row became atomic current claims | [`research/claims-migration.md`](research/claims-migration.md) and the preserved reconciliation in [`research/`](research/) |
 | Read the historical pre-restructure landing page | [`research/tool-page.md`](research/tool-page.md) — frozen historical research, not the current entry point |
-| Inspect the immutable observations and run records | [`receipts/`](receipts/) |
+| Inspect the immutable observations and run records | [`receipts/`](receipts/) — `smoke/` for v0.0.37, `observations-v0.2.2/` for v0.2.2 |
 
 ## Provenance
 
-**Mixed provenance.** This page combines firsthand source review and a blocked
-smoke attempt with an inherited secondhand seed — a one-line prior-art catalog
-entry compiled from public sources. The seed was **not a run record**. The
-dormancy fact is a dated third-party observation, not a firsthand source read.
-See [`research/tool-page.md`](research/tool-page.md) and
-[`research/reconciliation.md`](research/reconciliation.md).
+**Mixed provenance.** This page combines firsthand source review — the v0.0.37
+groundwork and a blind re-derivation at v0.2.2 — a blocked v0.0.37 smoke
+attempt and local v0.2.2 observations with an inherited secondhand seed, a
+one-line prior-art catalog entry compiled from public sources. The seed was
+**not a run record**. Upstream activity is a dated observation of the public
+repository, not a firsthand source read. See
+[`research/tool-page.md`](research/tool-page.md),
+[`research/reconciliation.md`](research/reconciliation.md) and
+[`research/v0.2.2/report.md`](research/v0.2.2/report.md).
 
 ## Evidence boundary
 
 Source and documentation explain mechanisms and risks; only a committed receipt
-confirms run-dependent study behavior. Here the receipts confirm a capability
-finding — the tool cannot list unsigned — not any listing, correctness, or
-benchmark result. Rows in `results/` are the public projection of the campaign ledger, separate from the receipts here; neither is a benchmark result.
+confirms run-dependent study behavior. Here the receipts confirm a v0.0.37
+capability finding — that version could not list unsigned — and the v0.2.2
+observations are labelled observations, not receipts; neither is a listing
+correctness or benchmark result. Rows in `results/` are the public projection of the campaign ledger, separate from the receipts here; neither is a benchmark result.
