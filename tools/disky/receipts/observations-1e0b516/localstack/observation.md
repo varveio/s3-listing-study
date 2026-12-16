@@ -58,8 +58,8 @@ runs the argv the adapter compiles for live S3 plus `-E
 http://127.0.0.1:4577` and `DT_S3_ADDRESSING_STYLE=path` (`direct: true`).
 `threads-0` is the `adaptive` argv at `-P 1` with `-w 1` replaced by `-w 0`,
 a width the adapter refuses. Raw outputs (stderr, normalised listings,
-shards and markers) are not committed; they are identified by the SHA-256 and
-byte size of each in [`summary.json`](summary.json), which also holds every
+shards and markers) are not committed; they are identified by the digests
+recorded in [`summary.json`](summary.json), which also holds every
 argv, environment, refusal, exit code, request count, row count, marker with
 its per-range counts, per-shard row count, and the stderr lines quoted below.
 

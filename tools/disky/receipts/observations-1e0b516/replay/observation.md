@@ -57,7 +57,7 @@ send HeadObject; [`../observe.py`](../observe.py) recorded each refusal and ran
 the live-S3 argv plus `-E http://127.0.0.1:19300` and
 `DT_S3_ADDRESSING_STYLE=path` (`direct: true`).
 Raw outputs (stderr, proxy logs, normalised listings, shards and markers) are
-not committed; they are identified by the SHA-256 and byte size of each in
+not committed; they are identified by the digests recorded in
 [`summary.json`](summary.json), which also holds every argv, refusal, exit
 code, request tally and sequence by method and status, HEAD target, server
 meter delta, row count, marker with per-range counts, per-shard row count,

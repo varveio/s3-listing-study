@@ -191,7 +191,7 @@
       "scope": "runtime",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading; botocore's retry mode decides which answers it retries before raising (claim retries-per-thread-client). Observed locally for answers of 405 (the replay server's own) and 400 (emulated by a proxy): each refused HEAD appears once in the proxy log, and each run exited 1 leaving shards without a marker. Each donated range was queued before its own HEAD was sent, as the source requires; the logs do not show how the refusals interleaved with later listing pages beyond their order. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "qualification": "Source reading; botocore's retry mode decides which answers it retries before raising (claim retries-per-thread-client). Observed locally for answers of 405 (the replay server's own) and 400 (emulated by a proxy): each refused HEAD appears once in the proxy log, and each run exited 1 without a marker; the two adaptive runs left shards. Each donated range was queued before its own HEAD was sent, as the source requires; the logs do not show how the refusals interleaved with later listing pages beyond their order. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
       "evidence": [
         {
           "kind": "source",
@@ -923,7 +923,7 @@
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source reading; locally the GLACIER and STANDARD_IA objects were coded 0. The study emits - for the field. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
+      "qualification": "Source reading. The study emits - for the field. Observations are preserved under receipts/ and are not run receipts: a local emulator or the replay server on one host, a 6,031-object bucket, no timing claim.",
       "evidence": [
         {
           "kind": "source",

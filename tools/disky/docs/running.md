@@ -294,7 +294,7 @@ uv run python $R/observe.py replay s3study-disky-install:local 19290 19291 \
 ```
 
 The raw outputs of the committed observations are not in the repository;
-their digests and sizes are in each set's `summary.json`. The adapter contract
+their digests are in each set's `summary.json`. The adapter contract
 is checked by `uv run pytest -q benchmark/tests/test_command_adapters.py
 benchmark/tests/test_adapters.py`, which builds its listings in disky's shard
 schema.
