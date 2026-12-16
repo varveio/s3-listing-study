@@ -26,7 +26,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import math
 import random
 import re
 import shutil
@@ -103,17 +102,25 @@ def _int(value: object, where: str, minimum: int = 0) -> int:
     return value
 
 
-def _money(value: object, where: str) -> Decimal:
-    """A finite, positive amount, read exactly from its decimal spelling."""
-    if isinstance(value, bool) or not isinstance(value, int | float | str):
-        raise RulesError(f"{where} must be a number")
+def _amount(value: object, where: str, *, positive: bool) -> Decimal:
+    """An exact, finite amount from its decimal spelling: a string or an integer, never a float.
+
+    YAML reads an unquoted ``3.6000000000000001`` as the float 3.6, so a monetary
+    scalar is written quoted (or as an integer) and parsed here digit for digit.
+    """
+    if isinstance(value, bool) or not isinstance(value, int | str):
+        raise RulesError(f"{where} must be a quoted decimal or an integer, not {value!r}")
     try:
         amount = Decimal(str(value))
     except InvalidOperation:
         raise RulesError(f"{where} must be a number") from None
-    if not amount.is_finite() or amount <= 0:
-        raise RulesError(f"{where} must be finite and positive")
+    if not amount.is_finite() or amount < 0 or (positive and amount == 0):
+        raise RulesError(f"{where} must be finite and {'positive' if positive else 'non-negative'}")
     return amount
+
+
+def _money(value: object, where: str) -> Decimal:
+    return _amount(value, where, positive=True)
 
 
 _STAMP = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)")
@@ -170,6 +177,12 @@ def load_plan_rules(plan_path: Path) -> PlanRules:
     ):
         raise RulesError(f"{plan_path} is not an uncalibrated, latency-injected Go screen plan")
     path = rules_path_for(plan.path)
+    if not path.is_file():
+        raise RulesError(
+            f"{plan.path.name} has no {path.name} beside it: a screen plan's staged count, "
+            "exclusions and accumulating and serial modes are declared there, bound to the "
+            "plan's bytes by plan_sha256"
+        )
     raw = path.read_bytes()
     keys = ("rules_version", "plan", "plan_sha256", "staged_count", "accumulating", "serial")
     doc = _table(yaml.safe_load(raw), keys, keys[:4], f"rules file {path}")
@@ -469,13 +482,8 @@ def classify(f: Mapping[str, Any], expected: int | None) -> tuple[str, str, str]
     if f["evidence"] == NOT_READ:
         return UNDETERMINED, "evidence-not-read", str(f.get("evidence_source"))
     if f["evidence"] != "RESULT_BOUND":
-        if provider is None:
-            return (
-                UNDETERMINED,
-                "no-provider-record",
-                (f"evidence {f['evidence']}; no provider record rules a preemption in or out"),
-            )
-        return INCONCLUSIVE, f["evidence"], f"evidence {f['evidence']}"
+        confirmed = "no provider record" if provider is None else "the provider confirms none"
+        return INCONCLUSIVE, f["evidence"], f"evidence {f['evidence']}; preemption: {confirmed}"
     if f["subject_started"] is False:
         if f["instrument_failure"]:
             return (
@@ -572,6 +580,11 @@ ASSUMPTIONS = (
 )
 
 
+def pages_of(n: int) -> int:
+    """``ceil(n / 1000)`` in integers: a float division loses a page past 2**53 keys."""
+    return (n + PAGE_KEYS - 1) // PAGE_KEYS
+
+
 def project_serial(
     f: Mapping[str, Any],
     allowed: Mapping[str, int],
@@ -580,8 +593,14 @@ def project_serial(
     targets: Sequence[tuple[str, int, Decimal]],
     accumulating: bool,
 ) -> dict[str, Any]:
-    """Rule 3's checks, ``h`` and the projected wall per target, or which check stops it."""
-    pages = math.ceil(n_current / PAGE_KEYS)
+    """Rule 3's checks, ``h`` and the projected wall per target, or which check stops it.
+
+    Only an attempt that passed rule 1 is projected; anything else says why not.
+    """
+    cls, kind, detail = classify(f, expected)
+    if cls != PASS:
+        return {"not_projected": f"rule 1: the attempt is {cls} ({kind}: {detail})"}
+    pages = pages_of(n_current)
     shapes = f.get("shape_requests")
     checks = [
         (
@@ -631,7 +650,7 @@ def project_serial(
         if refused_from is not None and n_next >= refused_from:
             entry["not_projected"] = "accumulating: rule 2 refuses this size or a smaller one"
         else:
-            next_pages = math.ceil(n_next / PAGE_KEYS)
+            next_pages = pages_of(n_next)
             entry.update(
                 pages=next_pages,
                 projected_seconds=f"{next_pages * (target_deadline + h_ms) / 1000:.1f}",
@@ -729,11 +748,14 @@ def render_jobs(path: Path) -> list[tuple[str, str, str, int]]:
     """``(job, machine, region, maxRunDuration)`` of every attempt of a whole, Spot-only render."""
     jobs: list[tuple[str, str, str, int]] = []
     announced: tuple[int, int] | None = None
-    for line in path.read_text(encoding="utf-8").splitlines():
+    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    for index, line in enumerate(lines):
         shape = re.fullmatch(
             r"campaign: \d+ plan row\(s\) expand to (\d+) attempt\(s\) and (\d+) slot\(s\)", line
         )
         if shape:
+            if index != len(lines) - 1:
+                raise RulesError(f"{path}: the closing count must be the render's last line, once")
             announced = (int(shape.group(1)), int(shape.group(2)))
             continue
         parts = line.split(" ", 2)
@@ -787,6 +809,9 @@ def spent_from_jobs(paths: Sequence[Path], rates: Rates) -> tuple[Fraction, list
             raise RulesError(f"{name}: {job.get('state')}; price settled jobs, reserve the rest")
         if job.get("provisioning") != "SPOT":
             raise RulesError(f"{name}: provisioned {job.get('provisioning')}, not SPOT")
+        location = re.fullmatch(r"projects/[^/]+/locations/([^/]+)/jobs/[^/]+", name)
+        if location is None or location.group(1) != rates.region:
+            raise RulesError(f"{name}: not a job in {rates.region}, the rate table's region")
         rate = rates.per_hour.get(str(job.get("machine_type")))
         if rate is None:
             raise RulesError(f"{name}: no Spot rate for {job.get('machine_type')}")
@@ -817,6 +842,8 @@ def reserve(
     proposed: Sequence[tuple[str, str, int]],
 ) -> dict[str, Any]:
     """Spent plus each outstanding and proposed job's maxRunDuration and allowance, exactly."""
+    if spent < 0 or attempts_used < 0:
+        raise RulesError("spend to date and attempts used cannot be negative")
     lines = []
     total = Fraction(0)
     for kind, machine, region, max_run in [
@@ -903,6 +930,16 @@ def _check_in_plan(rows: Sequence[sqlite3.Row], rules: PlanRules) -> dict[str, M
     return modes
 
 
+def require_spot(found: Mapping[str, Mapping[str, Any]]) -> None:
+    """The screen runs on Spot only: an attempt recorded otherwise yields no screening result."""
+    for attempt_id, f in found.items():
+        if f.get("recorded_provisioning") != "SPOT":
+            raise RulesError(
+                f"{attempt_id} was provisioned {f.get('recorded_provisioning')}: the screen runs "
+                "on Spot only, so its attempts are not screening results"
+            )
+
+
 def _attempt_facts(
     args: argparse.Namespace,
 ) -> tuple[PlanRules, list[sqlite3.Row], dict[str, Any], dict[str, ModeRef], int | None, str]:
@@ -922,6 +959,7 @@ def _attempt_facts(
         }
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
+    require_spot(found)
     return rules, rows, found, modes, n, basis
 
 
@@ -951,7 +989,7 @@ def cmd_classify(args: argparse.Namespace) -> dict[str, Any]:
 
 def _one(
     args: argparse.Namespace, declared: str
-) -> tuple[PlanRules, dict[str, Any], ModeRef, int, int]:
+) -> tuple[PlanRules, dict[str, Any], ModeRef, int | None, str]:
     rules, rows, found, modes, n, basis = _attempt_facts(args)
     if len(rows) != 1:
         raise RulesError("a projection takes exactly one attempt")
@@ -961,9 +999,7 @@ def _one(
         raise RulesError(
             f"{mode.tool} {mode.mode} is not declared {declared} in its plan's rules file"
         )
-    if n is None:
-        raise RulesError(f"the staged count is undetermined: {basis}")
-    return rules, found[str(row["attempt_id"])], mode, n, n - rules.exclusions.get(mode, 0)
+    return rules, found[str(row["attempt_id"])], mode, n, basis
 
 
 def _target(value: str, with_deadline: bool) -> tuple[str, int, Decimal]:
@@ -976,8 +1012,10 @@ def _target(value: str, with_deadline: bool) -> tuple[str, int, Decimal]:
 
 
 def cmd_project_memory(args: argparse.Namespace) -> dict[str, Any]:
-    _rules, f, _mode, n, _ = _one(args, "accumulating")
+    _rules, f, _mode, n, basis = _one(args, "accumulating")
     targets = [_target(t, False)[:2] for t in args.target]
+    if n is None:
+        return {"attempt_id": f["attempt_id"], "undetermined": f"staged count: {basis}"}
     return {
         "attempt_id": f["attempt_id"],
         "note": "arithmetic only: rule 1 is classify's",
@@ -986,8 +1024,11 @@ def cmd_project_memory(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def cmd_project_serial(args: argparse.Namespace) -> dict[str, Any]:
-    rules, f, mode, n, expected = _one(args, "serial")
+    rules, f, mode, n, basis = _one(args, "serial")
     targets = [_target(t, True) for t in args.target]
+    if n is None:
+        return {"attempt_id": f["attempt_id"], "undetermined": f"staged count: {basis}"}
+    expected = n - rules.exclusions.get(mode, 0)
     return {
         "attempt_id": f["attempt_id"],
         **project_serial(f, rules.serial[mode], n, expected, targets, mode in rules.accumulating),
@@ -1007,7 +1048,8 @@ def cmd_reserve(args: argparse.Namespace) -> dict[str, Any]:
         spent, priced = spent_from_jobs([Path(p) for p in args.spent_jobs], rates)
         basis = f"{len(priced)} provider job record(s), creation to terminal transition"
     else:
-        spent, basis = Fraction(Decimal(args.spent_usd)), "stated by the operator"
+        stated = _amount(args.spent_usd, "--spent-usd", positive=False)
+        spent, basis = Fraction(stated), "stated by the operator"
     proposed = [(m, rates.region, s) for m, s in map(_machine_seconds, args.propose or [])]
     if args.render:
         proposed += [(m, r, s) for _job, m, r, s in render_jobs(Path(args.render))]

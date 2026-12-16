@@ -87,11 +87,20 @@ PREEMPTED = {"state": "FAILED", "preempted": True}
             rules.INCONCLUSIVE,
             "MISSING_EVIDENCE",
         ),
-        (
-            {"ledger_state": "FAILED", "provider": None, "evidence": "MISSING_EVIDENCE"},
-            2500,
-            rules.UNDETERMINED,
-            "no-provider-record",
+        # Without a confirmed preemption, the recorded evidence state classifies.
+        *(
+            (
+                {"ledger_state": "FAILED", "provider": None, "evidence": state},
+                2500,
+                rules.INCONCLUSIVE,
+                state,
+            )
+            for state in (
+                "MISSING_EVIDENCE",
+                "RESULT_UNAVAILABLE",
+                "IDENTITY_MISMATCH",
+                "RESULT_MISMATCH",
+            )
         ),
         ({"evidence": "RESULT_MISMATCH"}, 2500, rules.INCONCLUSIVE, "RESULT_MISMATCH"),
         ({"evidence": rules.NOT_READ}, 2500, rules.UNDETERMINED, "evidence-not-read"),
@@ -187,6 +196,7 @@ SHAPES = {"pivot_probe": 0, "structure_probe": 0}
 
 def chain(**changes: Any) -> dict[str, Any]:
     base = {
+        **facts(),
         "worker_page_deadline_ms": 85.0,
         "timing": "TIMING_VALID",
         "shape_requests": {"worker_page": 3},
@@ -209,9 +219,16 @@ def test_serial_arithmetic_with_a_partial_last_page() -> None:
     assert "not a row" in result["label"]
 
 
+def test_pages_are_counted_in_integers() -> None:
+    assert rules.pages_of(17_592_186_044_416_001) == 17_592_186_044_417
+    assert (rules.pages_of(1000), rules.pages_of(1001)) == (1, 2)
+
+
 @pytest.mark.parametrize(
     "changes",
     [
+        {"worker_exit": 1},  # every rule-3 check holds, but rule 1 does not
+        {"ledger_state": "FAILED", "provider": PREEMPTED},
         {"timing": "PRESSURE_DEGRADED"},
         {"shape_requests": {"worker_page": 4}},
         {"shape_requests": {"worker_page": 3, "structure_probe": 1}},
@@ -261,10 +278,15 @@ def terms(usd: int = 25, attempts: int = 100) -> rules.Terms:
 
 
 def job(
-    name: str, create: str, end: str, state: str = "SUCCEEDED", model: str = "SPOT"
+    name: str,
+    create: str,
+    end: str,
+    state: str = "SUCCEEDED",
+    model: str = "SPOT",
+    location: str = "us-east1",
 ) -> dict[str, Any]:
     return {
-        "name": f"projects/p/locations/l/jobs/{name}",
+        "name": f"projects/p/locations/{location}/jobs/{name}",
         "createTime": create,
         "allocationPolicy": {
             "instances": [{"policy": {"machineType": "n4-highcpu-8", "provisioningModel": model}}]
@@ -311,6 +333,7 @@ def test_provider_fractions_are_kept_and_the_ceiling_compared_exactly(tmp_path: 
         (job("a", "2026-01-01T00:10:00Z", "2026-01-01T00:00:00Z"), "backwards"),
         (job("a", "2026-01-01T00:00:00Z", "2026-01-01T00:10:00Z", state="RUNNING"), "settled"),
         (job("a", "2026-01-01T00:00:00Z", "2026-01-01T00:10:00Z", model="STANDARD"), "not SPOT"),
+        (job("a", "2026-01-01T00:00:00Z", "2026-01-01T00:10:00Z", location="us-west2"), "region"),
     ],
 )
 def test_only_settled_spot_jobs_are_priced(
@@ -354,6 +377,8 @@ def closing(n: int, slots: int = 0) -> str:
         ([render_line("a"), "slot g/1 t m p awaiting x", closing(1)], "neither"),
         ([render_line("a", "STANDARD"), closing(1)], "Spot"),
         ([render_line("a"), render_line("a"), closing(2)], "twice"),
+        ([closing(1), render_line("a")], "last line"),
+        ([render_line("a"), closing(1), closing(1)], "last line"),
     ],
 )
 def test_a_render_must_be_whole_and_on_spot(tmp_path: Path, lines: list[str], match: str) -> None:
@@ -368,9 +393,10 @@ def test_a_render_must_be_whole_and_on_spot(tmp_path: Path, lines: list[str], ma
     [
         ({"per_hour": {"n4-highcpu-8": -1}}, [], "positive"),
         ({"per_hour": {"n4-highcpu-8": 0}}, [], "positive"),
-        ({"per_hour": {"n4-highcpu-8": ".nan"}}, [], "finite"),
+        ({"per_hour": {"n4-highcpu-8": ".nan"}}, [], "finite|number"),
         ({"currency": "EUR"}, [], "currency USD"),
         ({}, ["n4-highcpu-8=-0.5"], "positive"),
+        ({"per_hour": {"n4-highcpu-8": 3.6000000000000001}}, [], "quoted decimal"),
     ],
 )
 def test_spot_rates_are_finite_positive_usd(
@@ -382,7 +408,7 @@ def test_spot_rates_are_finite_positive_usd(
         "region": "us-east1",
         "currency": "USD",
         "source": "test",
-        "per_hour": {"n4-highcpu-8": 0.2},
+        "per_hour": {"n4-highcpu-8": "0.2"},
     }
     path = tmp_path / "rates.yaml"
     path.write_text(yaml.safe_dump({**base, **document}))
@@ -434,3 +460,56 @@ def test_the_terms_are_the_methodologys_dated_ceiling_change() -> None:
     )
     assert f"random.Random({terms_.draw_seed}).choice" in methodology
     assert terms_.allowance_s == 600 and "ten-minute provisioning" in methodology
+
+
+def test_a_quoted_rate_keeps_every_digit(tmp_path: Path) -> None:
+    base = {
+        "spot_rates_version": 1,
+        "as_of": "2026-01-01",
+        "region": "us-east1",
+        "currency": "USD",
+        "source": "test",
+        "per_hour": {"n4-highcpu-8": "3.6000000000000001"},
+    }
+    path = tmp_path / "rates.yaml"
+    path.write_text(yaml.safe_dump(base))
+    assert rules.load_rates(path, []).per_hour["n4-highcpu-8"] == Decimal("3.6000000000000001")
+
+
+@pytest.mark.parametrize(("spent", "used"), [(Fraction(-1), 0), (Fraction(0), -1)])
+def test_negative_spend_or_attempts_are_refused(spent: Fraction, used: int) -> None:
+    with pytest.raises(rules.RulesError, match="negative"):
+        rules.reserve(
+            terms(),
+            RATES,
+            spent=spent,
+            spent_basis="t",
+            attempts_used=used,
+            outstanding=[],
+            proposed=[("n4-highcpu-8", "us-east1", 3005)],
+        )
+
+
+def test_a_non_spot_attempt_yields_no_screening_result() -> None:
+    rules.require_spot({"a": {"recorded_provisioning": "SPOT"}})
+    with pytest.raises(rules.RulesError, match="Spot only"):
+        rules.require_spot({"a": {"recorded_provisioning": "STANDARD"}})
+
+
+def test_a_plan_without_its_rules_file_says_what_it_needs(tmp_path: Path) -> None:
+    source = ROOT / "benchmark/plans/campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml"
+    plan = tmp_path / source.name
+    plan.write_bytes(source.read_bytes())
+    with pytest.raises(rules.RulesError, match="plan_sha256"):
+        rules.load_plan_rules(plan)
+
+
+def test_an_unreadable_staged_count_is_an_undetermined_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def one(args: Any, declared: str) -> Any:
+        return None, {"attempt_id": "a.s1"}, None, None, "manifest not read"
+
+    monkeypatch.setattr(rules, "_one", one)
+    args = type("Args", (), {"target": ["t=10@85"]})()
+    assert rules.cmd_project_serial(args)["undetermined"] == "staged count: manifest not read"
