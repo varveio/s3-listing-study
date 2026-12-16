@@ -174,7 +174,8 @@ def test_the_committed_plan_loads() -> None:
     loaded = bench.Plan.load(bench.default_path("noaa-ghcn-pds"))
     assert loaded.bucket == "noaa-ghcn-pds"
     assert loaded.region == "us-east-1"
-    # Ten of the eleven registered tools; s4cmd is the shared owner exclusion.
+    # Ten of the twelve registered tools; s4cmd is the shared owner exclusion,
+    # and obstore, registered after the plan, is excluded by the plan itself.
     assert len(loaded.tools()) == 10
     # Nine bare tools, plus s3-fast-list's two rows.
     assert len(loaded.cases) == 11
@@ -183,6 +184,12 @@ def test_the_committed_plan_loads() -> None:
             tool="s4cmd",
             reason="owner decision — excluded from comparative and replay runs",
         ),
+        bench.Exclusion(
+            tool="obstore",
+            reason=(
+                "registered after this plan was written; adding it would change what the plan runs"
+            ),
+        ),
     )
     assert loaded.cases_for("swath")[0].mode == "list-tsv"
     # 75% of what the case lets the process see, carried on every case.
@@ -190,7 +197,10 @@ def test_the_committed_plan_loads() -> None:
 
 
 def test_the_repeatability_canary_keeps_the_full_roster() -> None:
-    """The shipped exception is one canary row per registered capsule."""
+    """The shipped exception is one canary row per capsule registered when it was written.
+
+    obstore, registered later, is excluded by the plan rather than added to it.
+    """
     path = ROOT / "benchmark/plans/examples/repeatability/noaa-nws-rtofs-pds.yaml"
     exclusions = tuple(
         item
@@ -1464,11 +1474,11 @@ def test_resolve_plan_reports_a_bad_plan_without_a_traceback(
 def test_every_registered_tool_is_discoverable() -> None:
     """The roster check is only as good as the set it compares against.
 
-    Eleven, with Swath's Go capsule at ``tools/swath/``; the retired Java
-    capsule keeps its build declaration as a record and is excluded by name.
+    Twelve, with Swath's Go capsule at ``tools/swath/`` and obstore; the retired
+    Java capsule keeps its build declaration as a record and is excluded by name.
     """
     assert bench_cli.registered_tools() == set(TOOLBOX_TOOLS)
-    assert len(bench_cli.registered_tools()) == 11
+    assert len(bench_cli.registered_tools()) == 12
     assert "swath" in bench_cli.registered_tools()
     assert "swath-java" not in bench_cli.registered_tools()
 

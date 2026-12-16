@@ -56,6 +56,7 @@ TOOLBOX_TOOLS = frozenset(
     {
         "aws-cli",
         "minio-mc",
+        "obstore",
         "ps3",
         "rclone",
         "s3-fast-list",

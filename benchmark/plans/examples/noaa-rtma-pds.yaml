@@ -36,3 +36,6 @@ tools:
   s3p:
   ps3:
   swath:
+
+exclude:
+  - {tool: obstore, reason: "registered after this plan was written; adding it would change what the plan runs"}

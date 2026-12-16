@@ -47,6 +47,7 @@ from tests.adapters.equivalence import (
 PORTED = (
     "aws-cli",
     "minio-mc",
+    "obstore",
     "ps3",
     "rclone",
     "s3-fast-list",
@@ -99,6 +100,8 @@ UNEXERCISED = {
     "s7cmd": {"recursive-one-nosort"},
     # Observations only (receipts/observations-v0.6.0): no run.meta payload.
     "swath": {"list-tsv", "list-tsv-zst", "list-dataset"},
+    # Observations only (receipts/observations-v0.12.1): no run.meta payload.
+    "obstore": {"stream-jsonl"},
 }
 
 # A mode whose input is a BINARY stream, where a lone newline is not an empty
@@ -502,6 +505,19 @@ FIXTURES[("swath", "list-tsv-zst")] = (
     SWATH_KEYS,
 )
 
+# obstore 0.12.1's launcher output from the emulator observation: JSON lines,
+# keys already through object_store's path parser, so the expected keys are the
+# `path` members in the order the launcher wrote them.
+OBSTORE_OBSERVED = REPO / "tools/obstore/receipts/observations-v0.12.1/emulator/listing.jsonl"
+FIXTURES[("obstore", "stream-jsonl")] = (
+    OBSTORE_OBSERVED.read_bytes(),
+    "",
+    [
+        json.loads(line)["path"].encode("utf-8")
+        for line in OBSTORE_OBSERVED.read_text(encoding="utf-8").splitlines()
+    ],
+)
+
 FIXTURES[("s3-fast-list", "list")] = (
     parquet_payload(),
     "normals-hourly/",
@@ -847,9 +863,14 @@ def test_empty_existing_raw_path_matches_empty_stdin(tool: str, mode: str, tmp_p
 
 
 # Modes where every physical line is a record, so a lone newline is one record
-# with an empty key -- a malformed listing the adapter refuses, not an empty one
-# (see test_s3kor_refuses_lines_that_are_not_records).
-LINE_IS_RECORD_MODES = {("s3kor", "list"), ("s3kor", "list-versions")}
+# with an empty key (s3kor) or no JSON object at all (obstore's launcher) -- a
+# malformed listing the adapter refuses, not an empty one (see
+# test_s3kor_refuses_lines_that_are_not_records and the obstore refusals below).
+LINE_IS_RECORD_MODES = {
+    ("s3kor", "list"),
+    ("s3kor", "list-versions"),
+    ("obstore", "stream-jsonl"),
+}
 
 # Every (mode, empty payload) pair, minus the combinations that are not an
 # empty listing at all — excluded from the parametrization rather than skipped
@@ -2539,3 +2560,60 @@ def test_swath_a_symlinked_text_input_is_judged_by_the_report_beside_its_name(
     (native / "listing.tsv.zst").symlink_to(elsewhere / "listing.tsv.zst")
     _report(native, lambda r: r["output"]["text"].__setitem__("rows", 1))
     assert _swath_agree("list-tsv-zst", native, reason="output.text.rows is 1") == "refuse"
+
+
+# ── obstore: the launcher's JSON lines ───────────────────────────────────────
+
+
+def _obstore_line(**members: object) -> bytes:
+    row: dict[str, object] = {
+        "path": "a/b",
+        "size": 3,
+        "e_tag": '"abc"',
+        "last_modified": "2026-01-01T00:00:00+00:00",
+    }
+    row.update(members)
+    return (json.dumps(row, ensure_ascii=True) + "\n").encode()
+
+
+def test_obstore_field_rules_null_etag_quotes_fraction_and_utf8_keys() -> None:
+    payload = (
+        _obstore_line()
+        + _obstore_line(path="café/\U0001f600", e_tag=None)
+        + _obstore_line(last_modified="2026-01-01T00:00:59.999999+00:00", e_tag="bare")
+    )
+    done = run("obstore", "stream-jsonl", "", payload)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.splitlines() == [
+        b"a/b\t3\tabc\t2026-01-01T00:00:00Z\t-",
+        "café/\U0001f600\t3\t-\t2026-01-01T00:00:00Z\t-".encode(),
+        # Truncated, never rounded, to the second.
+        b"a/b\t3\tbare\t2026-01-01T00:00:59Z\t-",
+    ]
+    assert load_adapter(REPO, "obstore").count_rows(payload, "stream-jsonl") == 3
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        pytest.param(b"\n", id="blank-line"),
+        pytest.param(_obstore_line().rstrip(b"\n"), id="truncated-final-line"),
+        pytest.param(_obstore_line() + b"\n" + _obstore_line(), id="blank-line-between"),
+        pytest.param(b"[1]\n", id="not-an-object"),
+        pytest.param(_obstore_line(version=None), id="extra-member"),
+        pytest.param(_obstore_line(size=-1), id="negative-size"),
+        pytest.param(_obstore_line(size=True), id="boolean-size"),
+        pytest.param(_obstore_line(last_modified="2026-01-01T00:00:00+01:00"), id="non-utc"),
+        pytest.param(_obstore_line(last_modified="2026-01-01T00:00:00"), id="naive-time"),
+        pytest.param(_obstore_line(path=""), id="empty-key-of-a-listed-slash"),
+        pytest.param(_obstore_line(path="a\tb"), id="tab-in-key"),
+        pytest.param(_obstore_line(path="a\ud800"), id="lone-surrogate"),
+        pytest.param(_obstore_line(e_tag='"a"b"'), id="inner-quote-in-etag"),
+    ],
+)
+def test_obstore_count_and_normalize_refuse_the_same_products(payload: bytes) -> None:
+    """One reader for both paths: a product the normaliser refuses is never counted."""
+    done = run("obstore", "stream-jsonl", "", payload)
+    assert done.returncode != 0
+    with pytest.raises((ValueError, ContractViolation)):
+        load_adapter(REPO, "obstore").count_rows(payload, "stream-jsonl")

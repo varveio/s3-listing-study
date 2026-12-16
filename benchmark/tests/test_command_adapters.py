@@ -8,6 +8,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 from urllib.parse import quote
 
 import pytest
@@ -41,6 +42,7 @@ ROOT = Path(__file__).parents[2]
 TOOLS = (
     "aws-cli",
     "minio-mc",
+    "obstore",
     "ps3",
     "rclone",
     "s3-fast-list",
@@ -399,9 +401,28 @@ def _swath(mode: str, prefix: str) -> tuple[str, ...]:
     )
 
 
+def _obstore(mode: str, prefix: str) -> tuple[str, ...]:
+    assert mode == "stream-jsonl"
+    # A slash-terminated prefix goes to obstore without its final "/", which the
+    # library appends again; an unsigned stratum; obstore's own chunk size, 50.
+    return (
+        "--mode",
+        "stream",
+        "--bucket",
+        BUCKET,
+        "--region",
+        REGION,
+        *(("--prefix", prefix.removesuffix("/")) if prefix else ()),
+        "--unsigned",
+        "--chunk-size",
+        "50",
+    )
+
+
 EXPECTED: dict[str, Callable[[str, str], tuple[str, ...]]] = {
     "aws-cli": _aws,
     "minio-mc": _minio,
+    "obstore": _obstore,
     "ps3": _ps3,
     "rclone": _rclone,
     "s3-fast-list": _s3_fast_list,
@@ -415,6 +436,7 @@ EXPECTED: dict[str, Callable[[str, str], tuple[str, ...]]] = {
 FIXED_PREFIXES = {
     "aws-cli": ("/usr/local/bin/aws",),
     "minio-mc": ("/usr/bin/mc",),
+    "obstore": ("/opt/obstore-venv/bin/python", "-I", "/opt/obstore/obstore_list.py"),
     "ps3": ("/usr/local/bin/pS3",),
     "rclone": ("/usr/local/bin/rclone",),
     "s3-fast-list": ("/usr/bin/s3-fast-list",),
@@ -446,6 +468,7 @@ EXPECTED_MODES = {
         "find",
         "find-json",
     },
+    "obstore": {"stream-jsonl"},
     "ps3": {"list", "list-versions", "head"},
     "rclone": {
         "recursive-fastlist",
@@ -575,6 +598,7 @@ def test_an_empty_endpoint_is_byte_identical_for_every_capsule_mode(tool: str) -
             (),
             {"MC_HOST_s3": ENDPOINT, "MC_REGION": REGION},
         ),
+        ("obstore", "stream-jsonl", "p/", ("--endpoint", ENDPOINT), {}),
         ("ps3", "list", "", ("--endpoint-url", ENDPOINT), {}),
         (
             "rclone",
@@ -1327,3 +1351,51 @@ def test_swath_declares_one_engine_with_three_sinks() -> None:
         CommandRequest("list-tsv", BUCKET, REGION, tool="swath", signed=True, sink_dir=SINK)
     )
     assert "--anonymous" not in signed
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        "data",  # not segment-terminated: obstore would list data/ and not data.txt
+        "/",  # the stripped form is empty: a whole-bucket listing
+        "/data/",  # obstore's parser drops the leading "/"
+        "data//",  # ...and the trailing one, so "data/" would be listed
+        "a//b/",
+        "a/./",
+        "a/../",
+        "ctrl\x01/",
+        "del\x7f/",
+    ],
+)
+def test_obstore_refuses_a_prefix_its_path_parser_would_change(prefix: str) -> None:
+    """obstore lists by whole path segment and re-parses its prefix; only a
+    slash-terminated prefix that parses unchanged means the literal S3 prefix."""
+    adapter = load_command_adapter(adapter_path("obstore"))
+    request = CommandRequest("stream-jsonl", BUCKET, REGION, prefix, tool="obstore")
+    with pytest.raises(CommandAdapterError, match="whole path segment"):
+        adapter.compile(request)
+
+
+def test_obstore_states_signing_endpoint_and_chunk_size_explicitly() -> None:
+    adapter = load_command_adapter(adapter_path("obstore"))
+    manifest = adapter.modes["stream-jsonl"]
+    # One continuation chain: no width axis, and no storage class to emit.
+    assert dict(manifest.axes) == {}
+    assert manifest.fields == ("key", "size", "etag", "mtime")
+    assert manifest.product_channel == "stdout"
+
+    def argv(**overrides: Any) -> tuple[str, ...]:
+        return adapter.compile(
+            CommandRequest("stream-jsonl", BUCKET, REGION, tool="obstore", **overrides)
+        )
+
+    assert argv()[-3:] == ("--unsigned", "--chunk-size", "50")
+    assert argv(signed=True)[-3:] == ("--signed", "--chunk-size", "50")
+    assert argv(config={"chunk_size": 1000})[-1] == "1000"
+    for bad in (0, -1, True, "50", 1.5):
+        with pytest.raises(CommandAdapterError, match="chunk_size"):
+            argv(config={"chunk_size": bad})
+    https = "https://s3.example.test"
+    assert argv(endpoint_url=https)[-5:-3] == ("--endpoint", https)
+    with pytest.raises(CommandAdapterError, match="http:// or https://"):
+        argv(endpoint_url="127.0.0.1:19090")

@@ -49,3 +49,4 @@ exclude:
   - {tool: s5cmd, reason: focused s3-fast-list mode correction}
   - {tool: s7cmd, reason: focused s3-fast-list mode correction}
   - {tool: swath, reason: focused s3-fast-list mode correction}
+  - {tool: obstore, reason: "registered after this plan was written; adding it would change what the plan runs"}
