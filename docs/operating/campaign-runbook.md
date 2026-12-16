@@ -1,23 +1,17 @@
 # Running a screening campaign
 
 The loop of a functional replay screen, rung by rung, for an operator (a person
-or an agent) running the next rung of the 2026-12 campaign or re-running a
-rung when tools release new versions. The rules are
-[`docs/methodology.md`](../methodology.md): the *Material screening change*, the
-*Screening addenda and ceiling* change and the *clarification for mechanical
-application*, all dated 2026-12-16. Command reference:
+or an agent), under [`docs/methodology.md`](../methodology.md)'s 2026-12-16
+screening, addenda and clarification changes. Commands:
 [`running.md`](../../benchmark/docs/running.md).
 
-**Who decides what.** The rule calculators (`campaign.py rules`,
-[`running.md`](../../benchmark/docs/running.md#screening-rule-calculators))
-classify each attempt and do rule 2's, rule 3's, the draw's and the reserve's
-arithmetic. The operator assembles everything else from their answers, by the
-methodology's rules: each cell's outcome and whether it is owed its one
-replacement, which configurations enter the next rung, the selection, and the
-campaign's spend ledger. Those decisions, with the attempt ids and arithmetic
-they rest on, go into the next rung's plan header (the NARA plan's header is
-the pattern), and **the plan's review is the gate**: nothing of a rung is
-dispatched before its plan has been reviewed and merged.
+**Who decides what.** The calculators (`campaign.py rules`) classify attempts
+and do rule 2's, rule 3's, the draw's and the reserve's arithmetic. The
+operator assembles the rest from their answers by the methodology's rules
+(each cell's outcome and replacement, the next rung's entrants, the selection,
+the spend ledger) and writes it, with attempt ids, into the next plan's header,
+as the NARA header does. **The plan's review is the gate**: nothing of a rung is
+dispatched before its plan is reviewed and merged.
 
 ## How to follow this page
 
@@ -25,7 +19,10 @@ dispatched before its plan has been reviewed and merged.
   dispatch, and keep each step's output in the state directory.
 - **Stop** at the first command that exits non-zero, and at the first
   checklist line that does not hold. A calculator answer of `undetermined`
-  is a stop too: it names the missing input.
+  is a stop too: it names the missing input. The one exception is
+  `report.py`'s exit 1 in step 7 when the report shows only the bookkeeping
+  that step describes; that is reviewed and recorded, and the procedure
+  continues. Any other failure of `report.py` is a stop.
 - Every block starts with `set -euo pipefail` and takes what it needs from
   the private playbook's settings file or from a literal the operator writes
   in (`<like-this>`); nothing is carried from an earlier block.
@@ -33,25 +30,19 @@ dispatched before its plan has been reviewed and merged.
   answers, as each step says. The blocks enforce nothing on their own, and
   nothing here makes a skipped step safe.
 
-Account specifics (project, region and zone, network, service accounts, the
-credential secret, the registry, the results bucket) live in the operator's
-private playbook. Each block sources its settings file, which defines
-`SUITE` (fixed for the life of the ledger), `PROJECT`, `REGION` and the
-`PROVIDER` array of `submit`'s and `retry`'s provider flags, `--provisioning
-SPOT` and `--image-set "$ST/images.json"` among them. The state directory, outside
-the repository, holds `campaign.db` (every rung shares it), the image set, each
-render, every provider export, local manifest copies, the calculators' outputs
-and the receipt drafts.
+Account specifics live in the private playbook; its settings file defines
+`SUITE`, `PROJECT`, `REGION` and the `PROVIDER` array of `submit`'s and
+`retry`'s flags (`--provisioning SPOT` and `--image-set "$ST/images.json"`
+among them). The state directory, outside the repository, holds `campaign.db`,
+the image set, renders, provider exports, manifests, calculator outputs and
+receipt drafts.
 
 ## Before a rung
 
-A rung is committed and reviewed before any of its data exists: its plan, whose
-header records what the rules leave to it and, for a later rung, the decisions
-that admit each row with attempt ids; `<bucket>.rules.yaml` beside it, with
-`plan_sha256` set to the plan's `sha256sum`
-([plan guide](../../benchmark/plans/README.md#a-screens-declarations-sit-beside-its-plan));
-and the fixture audit where the fixture is new. An addendum to a rung that has
-run goes in its own stage directory beside the rung's plan.
+Committed and reviewed before any of its data exists: the plan, its
+`<bucket>.rules.yaml` ([plan guide](../../benchmark/plans/README.md#a-screens-declarations-sit-beside-its-plan))
+and, for a new fixture, its audit. An addendum goes in its own stage directory
+beside the rung's plan.
 
 ## 1. Build the toolbox at the submitting revision
 
@@ -61,15 +52,17 @@ the pushed digest:
 
 ```bash
 set -euo pipefail
+REV=$(git rev-parse HEAD)
 uv run python benchmark/src/benchmark/build_image.py \
-  --harness-revision "$(git rev-parse HEAD)" --tag benchmark-toolbox:local
+  --harness-revision "$REV" --tag benchmark-toolbox:local
 ```
 
 ```bash
 set -euo pipefail
 ST="<state-directory>"
+REV=$(git rev-parse HEAD)
 uv run python benchmark/src/benchmark/build_image.py \
-  --harness-revision "$(git rev-parse HEAD)" \
+  --harness-revision "$REV" \
   --image-set "$ST/images.json" --image-uri "<registry>/benchmark-toolbox@sha256:<digest>"
 ```
 
@@ -130,8 +123,9 @@ ST="<state-directory>"; source "<playbook-settings.sh>"
 uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" status \
   > "$ST/status-<group>.txt"
 awk '$1 != "slot"' "$ST/status-<group>.txt" | wc -l                              # attempts used
-awk '$1 != "slot" && $2 != "NOT_CREATED"' "$ST/status-<group>.txt" | wc -l      # jobs created
-EXPORT="$ST/jobs-$(date -u +%Y%m%dT%H%M%SZ).json"
+awk '$1 != "slot" && $2 != "NOT_CREATED"' "$ST/status-<group>.txt" | wc -l      # before adjustment
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+EXPORT="$ST/jobs-$STAMP.json"
 test ! -e "$EXPORT"
 gcloud batch jobs list --project "$PROJECT" --location "$REGION" \
   --filter "labels.suite=$SUITE" --format json > "$EXPORT.part"
@@ -140,8 +134,19 @@ chmod a-w "$EXPORT"
 ```
 
 `status` has no JSON form: each attempt is one line, slots begin with `slot`.
-An `ACCEPTED` row whose job was never created is not a created job;
-`rules classify` shows its `ledger_state_detail`.
+The first count is **attempts used**. **Jobs created** is the second count
+less every `ACCEPTED` attempt whose job was never created: `status` shows it
+as `ACCEPTED`, and its `rules classify` facts carry a `ledger_state_detail`
+beginning `accepted NOT_CREATED`. List them from the classify outputs of
+every group (step 6):
+
+```bash
+set -euo pipefail
+ST="<state-directory>"
+jq -r '.result.attempts[].facts
+  | select((.ledger_state_detail // "") | startswith("accepted NOT_CREATED")) | .attempt_id' \
+  "$ST"/classify-*.json
+```
 
 Then run **exactly one** of:
 
@@ -171,12 +176,11 @@ Then run **exactly one** of:
   jq '.result | {fits, comparison_usd, comparison_attempts, spent_basis}' "$ST/reserve-<group>.json"
   ```
 
-Read: `fits` is `true`; both comparisons hold; and, for 3A, `spent_basis`
-prices as many provider jobs as the jobs created just counted. A job still
-running in an export stops the reserve until it settles; a job of another
-launch still outstanding is added as `--outstanding MACHINE=MAX_RUN_SECONDS`.
-If `fits` is false, nothing is dispatched and the owner decides what the
-ceiling sets aside.
+Read: `fits` is `true`, both comparisons hold, and (3A) `spent_basis` prices
+as many jobs as the jobs created. A job still running in an export stops the
+reserve until it settles; another launch's outstanding job is added as
+`--outstanding MACHINE=MAX_RUN_SECONDS`. If `fits` is false, nothing is
+dispatched; the owner decides what the ceiling sets aside.
 
 ## 4. Submit
 
@@ -184,9 +188,10 @@ Before this block, check that:
 
 - the render is from step 2 of this sitting and lists exactly the reviewed
   cells: the count announced and the case ids;
-- the attempts used came from the `status` run in step 3 of this sitting;
-- every provider export is present, and the jobs priced equal the jobs created
-  (3A), or there is no ledger (3B);
+- for 3A: the attempts used came from the `status` run in step 3 of this
+  sitting, every provider export is present, and the jobs priced equal the
+  jobs created; for 3B: there is no ledger, and the reserve states zero
+  attempts used and zero spend (`--attempts-used 0`, `--spent-usd 0`);
 - `reserve` ran on this render with those inputs and says `fits: true`, with
   both comparisons within their ceilings.
 
@@ -209,10 +214,8 @@ ST="<state-directory>"
 uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" poll --watch --interval 60
 ```
 
-When every row is settled, export the provider's records again with the
-export lines of step 3's first block: a new, read-only `jobs-*.json` each time,
-never overwritten. They are the only record of a Spot preemption and the basis
-of spend.
+When every row is settled, run step 3's first block again for a new, read-only
+`jobs-*.json` export: the only record of a Spot preemption, and spend's basis.
 
 ## 6. Classify, then assemble each cell's outcome
 
@@ -280,13 +283,15 @@ replacement does not render, none of the proposal is dispatched.
    Read: each rendered case id is its first attempt's (`<case id>.s1`, the
    ordinal aside), and each rendered request matches its first attempt's
    frozen request (`receipt.json` or the ledger's `request_json`) apart from
-   the job name, destination and attempt id.
+   the job name, destination and attempt id, and the group id, which must be
+   exactly the new group, `<group>-r1`.
 
 3. Reserve the whole proposal: one `--propose MACHINE=MAX_RUN_SECONDS` per
    retried attempt (its first attempt's frozen machine type and
-   `maxRunDuration`), and the re-submissions' render when there is one.
-   `<attempts used>` is from a `status` run in this sitting (step 3's first
-   block):
+   `maxRunDuration`), the re-submissions' render when there is one, and an
+   `--outstanding` for any job still running. First run step 3's first block
+   again, in this sitting, for the attempts used, the jobs created and a
+   fresh export:
 
    ```bash
    set -euo pipefail
@@ -305,7 +310,11 @@ replacement does not render, none of the proposal is dispatched.
    a first attempt owed its replacement; every listed re-submission rendered
    in item 2 of this sitting and its requests were compared; the reserve in
    item 3 covers the whole proposal (one `--propose` per swept attempt, the
-   re-submissions' render) and says `fits: true`.
+   re-submissions' render) and every outstanding job; its attempts used came
+   from step 3's `status` run in this sitting; every provider export,
+   including this sitting's, is present, and the jobs it priced equal the
+   jobs created; and it says `fits: true` with both comparisons within their
+   ceilings.
 
    ```bash
    set -euo pipefail
@@ -327,25 +336,41 @@ replacement does not render, none of the proposal is dispatched.
      "${PROVIDER[@]}"
    ```
 
-Then monitor, export and classify the replacements as in steps 5 and 6.
+Then monitor, export and classify as in steps 5 and 6. A retry stays in the
+original group and a re-submission lives in `<group>-r1`, so classification,
+the report and the receipt (step 7) cover **both** groups, each run once per
+group, and a cell's outcome is assembled from its attempts in both.
 
 ## 7. Report and receipt
+
+For each group:
 
 ```bash
 set -euo pipefail
 ST="<state-directory>"
 uv run python -m benchmark.receipt --state "$ST/campaign.db" --group "<group>" \
   --output "$ST/receipt-<group>"
+```
+
+```bash
+set -euo pipefail
+ST="<state-directory>"
 uv run python benchmark/src/benchmark/report.py --state "$ST/campaign.db" --group "<group>" \
   > "$ST/report-<group>.md"
 ```
 
 `report.py` exits 1 unless every row is terminal and `SUCCEEDED`, `CANCELLED`
 or `ACCEPTED`, and every `SUCCEEDED` row has bound evidence, a clean worker and
-a subject that exited 0 with a row count. A `FAILED` row stays `FAILED` after a
-successful replacement until it is accepted; a timeout whose job settled
-`SUCCEEDED` cannot be accepted, so it keeps the exit at 1 for good. That exit
-is bookkeeping, not a finding about a tool; read the report when it exits 1.
+a subject that exited 0 with a row count. Two things keep that exit for good
+and are bookkeeping, not findings about a tool: a `FAILED` first attempt that
+was owed and given its replacement (until it is accepted), and a timeout whose
+job settled `SUCCEEDED` (which `accept-failure` cannot take). Exit 1 is
+expected **only** when the report was written in full and every row it
+objects to is one of those two: in its table, the row's `state` is `FAILED`,
+or `SUCCEEDED` with `exit` 124; and step 6's classify, in this sitting, put
+that attempt in `unresolved-infrastructure` or `inconclusive`. Review it, record that in the
+launch record, and continue. Any other exit, a missing or partial report, or
+any other row it objects to, is a stop.
 
 The receipt is exported privately, never straight into the repository.
 Review it there; then, as the committed FourCast receipt documents, replace the
@@ -380,14 +405,11 @@ uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" rule
   --fixture-manifest "$ST/manifests/<first rung>.json" --target "<rung>=<count>@<deadline ms>"
 ```
 
-From these answers and the classes the operator assembles, by the
-methodology's rules, which configurations of each selection category enter the
+From these answers the operator assembles which configurations enter the
 next rung (passed rule 1 on every rung entered; not stopped by rule 2, rule 3
-or the spend ceiling), which assisted modes the next plan carries, and which
-conditional rows wait on an addendum. The next plan's header records each
-admitted and excluded configuration with the attempt ids and arithmetic behind
-it. It is checked with `plan_cli` and step 2, reviewed against the
-calculators' outputs, and merged before any of it is submitted.
+or the spend ceiling), which assisted modes it carries and which rows wait on
+an addendum, and records each, with attempt ids and arithmetic, in the next
+plan's header, reviewed and merged before any of it is submitted.
 
 After the last selection rung the operator lists each category's eligible
 configurations and applies the preferences in order, each only when at least
@@ -436,9 +458,8 @@ One variable at a time:
 
 ## What stays a judgement
 
-The calculators apply arithmetic and classification to declared inputs and to
-grades the harness derives. Everything below is decided by the operator or the
-owner, recorded where the next run can reuse it, and checked in review.
+Decided by the operator or the owner, recorded where the next run can reuse
+it, and checked in review:
 
 | Judgement | Recorded in |
 | --- | --- |
@@ -452,8 +473,6 @@ owner, recorded where the next run can reuse it, and checked in review.
 | Whether a second knob setting deserves an arm | the plan's rows, with the reason in its header |
 | Which fixture a rung serves; its staged count and exclusions | the plan's `replay` block, its fixture audit, and its rules file |
 | Where a fixture's latency deadlines come from, and whether they are cross-checked | [`docs/instrument.md`](../instrument.md) and the plan header |
-| Which configurations the spend ceiling sets aside | the owner's decision, recorded in the next plan's header |
 | How to explain a timing grade's limits | the release report's prose; the grade itself is derived |
 | The assumptions behind a rule-3 projection, and how it is worded | the release report's prose, citing the attempt ids |
-| When calibration controls are owed before a measurement | [`docs/methodology.md`](../methodology.md) and the capacity canary's receipt |
 | The Spot rates the reserve uses | [`spot-rates.yaml`](../../benchmark/plans/spot-rates.yaml), dated, or `--spot-rate` with the rate and its source stated where the launch is reviewed |
