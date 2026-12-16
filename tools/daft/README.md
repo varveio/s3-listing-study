@@ -5,8 +5,8 @@ Daft is a data engine whose public metadata-only file discovery,
 reading object contents. That makes it a plausible S3 listing subject; the
 engine's analytics and data readers are a different workload.
 
-**Research candidate only, checked 2026-12-16** (first prepared 2026-10-15). No
-Daft subject was executed, installed, built or benchmarked for this entry.
+**Research candidate only, checked 2026-12-16.** No Daft subject was executed,
+installed, built or benchmarked for this entry.
 There is no runnable capsule, build registration, adapter, qualification
 receipt or result, and Daft has no rows in `2026-09-scale-diagnostics`; that
 release remains diagnostic and supplies no Daft ranking.

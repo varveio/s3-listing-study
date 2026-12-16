@@ -1,20 +1,16 @@
 # Daft: metadata discovery as a listing subject
 
-Source research and onboarding proposal. First prepared **2026-10-15**;
-re-verified at the same pin and extended on **2026-12-16**. This is **not a run
-record**: no Daft subject was executed, no container was built, and no cloud
-resource was used. Everything below establishes mechanisms and risks from
+Source research and onboarding proposal, checked at the pin on **2026-12-16**.
+This is **not a run record**: no Daft subject was executed, no container was
+built, and no cloud resource was used. Everything below establishes mechanisms and risks from
 source, documentation and upstream discussion; none of it is observed runtime
 behaviour, and nothing here supports a speed, memory or completeness claim.
 Varve maintains this study and builds Swath; the evidence rules apply equally.
 
 Anchors are labelled `SRC path:lines @ commit` and link to the same lines on
 GitHub, so `uv run s3-listing-study check-source-anchors` can check every one
-against a checkout at the cited commit. The December update was made with the
-October text in hand, so it is a re-verification of that text, not a blind
-re-derivation; every anchor was re-read at its commit rather than carried
-forward. [What changed in December](#what-changed-on-2026-12-16) is listed at
-the end.
+against a checkout at the cited commit. Every anchor was read at its cited
+commit.
 
 ## Decision and frozen subjects
 
@@ -54,8 +50,8 @@ listing dependencies at the versions the tag's lockfile resolves:
 | `aws-smithy-runtime-api`, `aws-smithy-http-client`, `aws-smithy-types` | transitive | 1.11.5, 1.1.11, 1.4.5 |
 | `hyper`, `rustls`, `tokio`, `globset`, `dashmap` | | 1.8.1, 0.23.37, 1.53.1, 0.4.18, 6.2.1 |
 
-The October entry quoted the manifest requirement (1.119.0) as the SDK version;
-the build resolves 1.124.0, and the resolved set is the subject.
+The manifest requirement (1.119.0) is not the SDK version the build uses: the
+build resolves 1.124.0, and the resolved set is the subject.
 
 ## Public operation and content boundary
 
@@ -411,7 +407,7 @@ sender. Under those conditions the walk has no exit in the cited code: one task
 at a time re-issues the same `Prefix=a/` listing. In this shape the key `a//b`
 itself is not listed, because no request uses the prefix `a//`.
 
-Added in December, from the same lines:
+Two variants follow from the same lines:
 
 - **The bucket root has the same shape.** A key starting with `/` makes the
   root listing return `CommonPrefix=/`, emitted as `s3://bucket//`. Parsing that
@@ -593,27 +589,3 @@ A future owner-authorized qualification should:
 None of this is scheduled. There are no observed Daft speed, memory,
 completeness or scale results in this study, and no change to the published
 diagnostic release.
-
-## What changed on 2026-12-16
-
-Against the October text, at the same pin:
-
-- **Re-verified:** every kept anchor was re-read at `aad22b9`; ranges that
-  overran or stopped short were corrected (the glob filter and the directory
-  helper overran; the iterator span now covers all three iterators). The two notable findings hold: `results_buffer_size` is
-  dropped by `NativeRunner.run_iter`, now traced from all three iterators, and
-  the one-child `a//b` cycle holds, with its preconditions now stated in full
-  (inherited threshold, no earlier flat fallback); it is still unreproduced.
-- **Corrected:** the SDK version is the resolved 1.124.0, not the 1.119.0
-  requirement. "Flat-prefix fallback" is now stated as a single serial page
-  chain over the subtree.
-- **Added:** the wheel artifact and its SBOM; the leading-`/` root variant of
-  the cycle, the many-sibling repeated-work variant, and the detached-task
-  behaviour after the consumer stops; telemetry and its opt-out; adaptive retry
-  as the default and the resolved SDK's limiter defect; the default-chain
-  credential probe; conditional per-page region redirects; no `EncodingType`;
-  `NotFound` (including `NoSuchBucket`) dropped as a warning; `use_ssl` and,
-  for an explicit config, `DAFT_S3_RETRY_ERROR_MSGS` inert; `verify_ssl=False`
-  rejected; the unreleased rc.1 and `main` section.
-- **Dropped:** nothing. The comparison links to obstore and DataChain were
-  re-read at their commits.

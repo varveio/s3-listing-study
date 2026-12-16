@@ -27,7 +27,7 @@ new subject and needs its own read first.
   whole page and ends the listing. Leading and trailing slashes are stripped
   silently. Never discard, rewrite or "repair" keys, and never label a partial
   listing successful.
-- **Ownership (October continuation review):** modes, fields, axes and config
+- **Ownership:** modes, fields, axes and config
   keys belong in the adapter. Default-mode and exclusion policy belongs in
   `benchmark/plans/tools.yaml`. Existing campaign populations must be preserved.
 

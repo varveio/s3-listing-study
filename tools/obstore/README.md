@@ -10,8 +10,7 @@ The proposed released subject is **0.12.1** (`py-v0.12.1`), source commit
 its listing dependency `object_store` locked at **0.14.2**. As checked on
 2026-12-16, that is the latest release on GitHub and PyPI. Upstream main has
 moved past it without touching the list path, and `object_store` 0.14.3 has
-not been adopted. The October entry's 0.12.0 pin is superseded; the
-[report](research/report.md#identity-and-scope) records that history.
+not been adopted.
 
 [The source report](research/report.md) covers the exact API, the single
 demand-driven `ListObjectsV2` chain, path-segment prefixes, how returned keys
