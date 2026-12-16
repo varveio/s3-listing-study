@@ -1,0 +1,108 @@
+# Third rung of the 2026-12 functional screen: the flat real-changesets
+# fixture, 13,868,442 keys with no "/" in any key, on the Go replay server
+# (Swath v0.6.0's swath-replay). NOT YET RUN. The fixture and the checks behind
+# the count below are in README.md beside this file.
+#
+# Every row is an uncalibrated functional screen under the methodology's
+# 2026-12-16 screening change (docs/methodology.md, Stage 1). The cells are the
+# nine NARA cells (campaigns/nara-replay/go-screen/), and every one is
+# CONDITIONAL: a cell is dispatched only if the same configuration's NARA
+# attempt passed rule 1 (after any permitted replacement) and, for a mode
+# declared accumulating, rule 2 applied to that NARA attempt projects this rung
+# below its ceiling, or in the 80-100 % band, where the cell runs once to
+# confirm. rclone recursive-walk is the one accumulating mode here (projection
+# max_rss_kb x 13,868,442 / 13,540,310 against 8 GiB). A configuration that does
+# not qualify is not carried further, and its cell is not dispatched.
+#
+# The fixture is the 2026-09 release's flat fixture: Java-era sorted parts,
+# stamped by Java Swath's --sort, which the Go server opens through its legacy
+# reader. Two consequences, disclosed: the listing index the screen requests
+# (replay_list_index: true, kept so only the fixture moves) is not built over
+# Java-era parts, and the server reports it unsupported; and the parts' digest
+# is the release's sorted-manifest-row digest, not a SeekParquet manifest.
+#
+# Against NARA two things move with the fixture: its deadlines (122 / 88 / 88
+# ms, the release's real-changesets treatment from us-west-2,
+# docs/instrument.md) and the timeout. On a flat namespace a prefix-discovery
+# walker finds no prefix and drains one chain of about 13,869 pages, which at
+# these deadlines is 1,220 to 1,692 s before any client cost; the screen's
+# 1,800 s would decide those cells, so this rung uses the release's flat
+# timeout, 5,400 s. The box, split and replay settings are the screen's:
+# n4-highcpu-8, subject 2 vCPU / 8 GiB, replay 4 vCPU / 4 GiB, on Spot, one
+# attempt per cell, unverified as a fit for this fixture.
+#
+# Staged count (rule 1): 13,868,442, the rows of the staged part (the bundle's
+# fixture.json and the audit's scan agree). The fixture holds no directory
+# marker and no key with a "/", so no mode has an exclusion and none prints
+# common prefixes; every cell must count 13,868,442.
+#
+# The 2026-09 release recorded rclone's walk killed at an 8 GiB limit on this
+# fixture (rclone v1.74.4); rule 2 reads the NARA attempt, not that row.
+#
+# Signing: ps3 and s3p have no unsigned path, so their three rows sign.
+spec_version: 3
+
+bucket: real-changesets
+region: us-west-2
+auth_role: public-read
+
+replay:
+  capacity_status: uncalibrated
+  server_implementation: go
+  # ghcr.io/varveio/swath-replay:0.6.0 (multi-platform index), swath v0.6.0.
+  server_image_uri: ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d
+  fixture_uri: gs://s3-listing-study-results-29c02004/fixtures/real-changesets/current-2908fdf/part-*.parquet
+  fixture_sha256: 295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd
+  serving_mode: sorted
+  latency_model:
+    deadlines_ms:
+      worker_page: 122
+      pivot_probe: 88
+      structure_probe: 88
+    scale: 1.0
+    jitter: none
+
+defaults:
+  reps: 1
+  timeout_s: 5400
+  vcpus: 8
+  memory_gb: 16
+  subject_vcpus: 2
+  container_memory_gb: 8
+  replay_vcpus: 4
+  replay_memory_gb: 4
+  replay_parquet_connections: 64
+  replay_max_concurrent_requests: 4096
+  replay_prefetch: true
+  replay_prefetch_max_windows: 192  # the Go server's own default, stated
+  replay_heap_percent: 75
+  replay_list_index: true  # not built over Java-era parts; reported unsupported
+
+tools:
+  rclone:
+    cases:
+      - {mode: recursive-walk, concurrency: 8, purpose: diagnostic}
+      - {mode: recursive-walk, concurrency: 64, purpose: diagnostic}
+  s7cmd:
+    cases:
+      - {mode: recursive-tsv-nosort, concurrency: 16, config: {parallel_depth: 2}, purpose: diagnostic}
+      - {mode: recursive-tsv-nosort, concurrency: 64, config: {parallel_depth: 2}, purpose: diagnostic}
+  ps3:
+    cases:
+      - {mode: list, config: {prefix_count: 500}, purpose: diagnostic}
+  s3p:
+    cases:
+      - {mode: ls-raw, concurrency: 16, purpose: diagnostic}
+      - {mode: ls-raw, concurrency: 100, purpose: diagnostic}
+  swath:
+    cases:
+      - {mode: list-tsv, concurrency: 16, purpose: diagnostic}
+      - {mode: list-tsv, concurrency: 64, purpose: diagnostic}
+
+exclude:
+  - {tool: aws-cli, reason: "serial chain; rule 3 retires it after the FourCast rung"}
+  - {tool: minio-mc, reason: "serial chain; rule 3 retires it after the FourCast rung"}
+  - {tool: s3kor, reason: "serial chain; rule 3 retires it after the FourCast rung"}
+  - {tool: s5cmd, reason: "recursive-with-dirs is a serial chain retired by rule 3; fanout-fixture-with-dirs is assisted, fills no selection place, and has no prefix to shard on here"}
+  - {tool: s3-fast-list, reason: "list projects above its memory ceiling under rule 2; list-hinted-fixture is assisted, fills no selection place, and has no prefix to cut on here"}
+  - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}
