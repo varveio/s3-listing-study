@@ -1,0 +1,1001 @@
+{
+  "entrants": {
+    "next_rung": null,
+    "note": "every selection rung has run"
+  },
+  "inputs": {
+    "campaign": {
+      "file": "synthetic.campaign.yaml",
+      "sha256": "<sha256>"
+    },
+    "evidence": "recorded prefixes",
+    "ledger": "25 attempt row(s)",
+    "plans": [
+      {
+        "decisions_sha256": "9e5d9a6a88908ba7b854e926b6427a7b7ae602e4af9d68358a3cb7e741fd0f86",
+        "plan": "<tmp>/first/synthetic-first.yaml",
+        "plan_sha256": "91400f24ad44c6a12eb8b7919794b5ebc443ddb1540885c9f16e32acc6137d80",
+        "rung": "first"
+      },
+      {
+        "decisions_sha256": "bca3acb073486fbeca1acf614f8cb8c1f6c9dcfffb5b15f8147c1ee47725596b",
+        "plan": "<tmp>/first-addendum/synthetic-first.yaml",
+        "plan_sha256": "61ed5acef9fe4bf82f7e1fa615b94ead2ae4923d0f7a669013f33a4961f11dc8",
+        "rung": "first"
+      },
+      {
+        "decisions_sha256": "870cb0676ef068a96b1dfa0ae4c27bb5fd2aa9ca893457f88993caacd6438e2f",
+        "plan": "<tmp>/second/synthetic-second.yaml",
+        "plan_sha256": "e9685e67939912f6157c20012b9d5a211afed0b2bac9fe7c4bc866571dc875fd",
+        "rung": "second"
+      }
+    ],
+    "provider_records": "24 of 24 settled job(s) have a usable record",
+    "rows_outside_the_campaign_plans": [
+      "swath.<id>.s2"
+    ]
+  },
+  "record": "campaign-decide/2",
+  "rule2": [
+    {
+      "configuration": "rclone recursive-walk concurrency=64 @<slice>",
+      "rung": "first",
+      "toward": "second",
+      "undetermined": "the cell did not pass rule 1 (tool-result)"
+    },
+    {
+      "attempt_id": "rclone.<id>.s1",
+      "ceiling_kib": 8388608,
+      "configuration": "rclone recursive-walk concurrency=8 @<slice>",
+      "max_rss_kb": 3565159,
+      "n_current": 2500,
+      "n_next": 5000,
+      "percent_of_ceiling": "85.0000",
+      "rung": "first",
+      "toward": "second",
+      "verdict": "confirm-once"
+    },
+    {
+      "attempt_id": "s3-fast-list.<id>.s1",
+      "ceiling_kib": 2097152,
+      "configuration": "s3-fast-list list @<slice>",
+      "max_rss_kb": 1200000,
+      "n_current": 2500,
+      "n_next": 5000,
+      "percent_of_ceiling": "114.4409",
+      "rung": "first",
+      "toward": "second",
+      "verdict": "no-further-spend"
+    }
+  ],
+  "rule3_report_prose_inputs": [
+    {
+      "assumptions": [
+        "full 1,000-key pages, except the last, and one unbroken continuation chain, as the mode's tool entry documents from source; the aggregate counts only rule out what contradicts that",
+        "start-up and exit cost are attributed to pages, which over-states h slightly",
+        "each target's worker-page deadline is its plan's; N is each fixture's full row total",
+        "a projection is not a run and never a row: report prose only, with the attempt id"
+      ],
+      "attempt_id": "aws-cli.<id>.s1",
+      "checks": [
+        {
+          "check": "latency injected",
+          "observed": 85.0,
+          "ok": true
+        },
+        {
+          "check": "graded TIMING_VALID",
+          "observed": "TIMING_VALID",
+          "ok": true
+        },
+        {
+          "check": "worker-page requests = 3",
+          "observed": 3.0,
+          "ok": true
+        },
+        {
+          "check": "pivot_probe requests <= 0",
+          "observed": 0.0,
+          "ok": true
+        },
+        {
+          "check": "structure_probe requests <= 0",
+          "observed": 0.0,
+          "ok": true
+        },
+        {
+          "check": "no answer outside 2xx",
+          "observed": 0.0,
+          "ok": true
+        },
+        {
+          "check": "no 5xx",
+          "observed": 0.0,
+          "ok": true
+        },
+        {
+          "check": "the staged count",
+          "observed": 2500,
+          "ok": true
+        }
+      ],
+      "claims": [
+        "invented-claim"
+      ],
+      "configuration": "aws-cli s3api-v2-text @<slice>",
+      "h_ms": 165.0,
+      "inputs": {
+        "wall_seconds": 0.75,
+        "worker_page_deadline_ms": 85.0,
+        "worker_pages": 3
+      },
+      "label": "projected serial wall: report prose input, not a run and not a row",
+      "projections": [
+        {
+          "n_next": 5000,
+          "pages": 5,
+          "projected_seconds": 1.3,
+          "rung": "second",
+          "worker_page_deadline_ms": 90.0
+        }
+      ]
+    },
+    {
+      "attempt_id": "minio-mc.<id>.s1",
+      "checks": [
+        {
+          "check": "latency injected",
+          "observed": 85.0,
+          "ok": true
+        },
+        {
+          "check": "graded TIMING_VALID",
+          "observed": "TIMING_VALID",
+          "ok": true
+        },
+        {
+          "check": "worker-page requests = 3",
+          "observed": 3.0,
+          "ok": true
+        },
+        {
+          "check": "pivot_probe requests <= 0",
+          "observed": 0.0,
+          "ok": true
+        },
+        {
+          "check": "structure_probe requests <= 0",
+          "observed": 0.0,
+          "ok": true
+        },
+        {
+          "check": "no answer outside 2xx",
+          "observed": 1.0,
+          "ok": false
+        },
+        {
+          "check": "no 5xx",
+          "observed": 0.0,
+          "ok": true
+        },
+        {
+          "check": "the staged count",
+          "observed": 2500,
+          "ok": true
+        }
+      ],
+      "claims": [
+        "invented-claim"
+      ],
+      "configuration": "minio-mc recursive-json @<slice>",
+      "not_projected": "fails or cannot show: no answer outside 2xx (observed 1.0)"
+    },
+    {
+      "assumptions": [
+        "full 1,000-key pages, except the last, and one unbroken continuation chain, as the mode's tool entry documents from source; the aggregate counts only rule out what contradicts that",
+        "start-up and exit cost are attributed to pages, which over-states h slightly",
+        "each target's worker-page deadline is its plan's; N is each fixture's full row total",
+        "a projection is not a run and never a row: report prose only, with the attempt id"
+      ],
+      "attempt_id": "s3-fast-list.<id>.s1",
+      "checks": [
+        {
+          "check": "latency injected",
+          "observed": 85.0,
+          "ok": true
+        },
+        {
+          "check": "graded TIMING_VALID",
+          "observed": "TIMING_VALID",
+          "ok": true
+        },
+        {
+          "check": "worker-page requests = 3",
+          "observed": 3.0,
+          "ok": true
+        },
+        {
+          "check": "pivot_probe requests <= 0",
+          "observed": 0.0,
+          "ok": true
+        },
+        {
+          "check": "structure_probe requests <= 0",
+          "observed": 0.0,
+          "ok": true
+        },
+        {
+          "check": "no answer outside 2xx",
+          "observed": 0.0,
+          "ok": true
+        },
+        {
+          "check": "no 5xx",
+          "observed": 0.0,
+          "ok": true
+        },
+        {
+          "check": "the staged count",
+          "observed": 2500,
+          "ok": true
+        }
+      ],
+      "claims": [
+        "invented-claim"
+      ],
+      "configuration": "s3-fast-list list @<slice>",
+      "h_ms": 115.0,
+      "inputs": {
+        "wall_seconds": 0.6,
+        "worker_page_deadline_ms": 85.0,
+        "worker_pages": 3
+      },
+      "label": "projected serial wall: report prose input, not a run and not a row",
+      "projections": [
+        {
+          "n_next": 5000,
+          "not_projected": "accumulating: rule 2 refuses this size or a smaller one",
+          "rung": "second",
+          "worker_page_deadline_ms": 90.0
+        }
+      ]
+    },
+    {
+      "claims": [
+        "invented-claim"
+      ],
+      "configuration": "s5cmd recursive-with-dirs @<slice>",
+      "not_projected": "the cell did not pass rule 1 (undetermined)"
+    }
+  ],
+  "rungs": [
+    {
+      "ambiguous": [],
+      "cells": [
+        {
+          "attempts": [
+            {
+              "attempt_id": "aws-cli.<id>.s1",
+              "class": "pass",
+              "detail": "count 2500; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "aws-cli.<id>",
+          "configuration": "aws-cli s3api-v2-text @<slice>",
+          "deciding_attempt": "aws-cli.<id>.s1",
+          "outcome": "pass",
+          "reason": "count 2500; graded TIMING_VALID"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "minio-mc.<id>.s1",
+              "class": "pass",
+              "detail": "count 2500; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "minio-mc.<id>",
+          "configuration": "minio-mc recursive-json @<slice>",
+          "deciding_attempt": "minio-mc.<id>.s1",
+          "outcome": "pass",
+          "reason": "count 2500; graded TIMING_VALID"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "ps3.<id>.s1",
+              "class": "unresolved-infrastructure",
+              "detail": "the provider confirms a Spot preemption",
+              "evidence": "MISSING_EVIDENCE",
+              "reason": "spot-preemption",
+              "timing": "-"
+            },
+            {
+              "attempt_id": "ps3.<id>.s2",
+              "class": "unresolved-infrastructure",
+              "detail": "timed out; graded PRESSURE_DEGRADED",
+              "evidence": "RESULT_BOUND",
+              "reason": "timeout-under-instrument-pressure",
+              "timing": "PRESSURE_DEGRADED"
+            }
+          ],
+          "case_id": "ps3.<id>",
+          "configuration": "ps3 list concurrency=256,prefix_count=500 @<slice>",
+          "deciding_attempt": null,
+          "outcome": "unresolved",
+          "reason": "spot-preemption, then timeout-under-instrument-pressure: no conclusive attempt"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "ps3.<id>.s1",
+              "class": "tool-result",
+              "detail": "the subject did not start and no instrument failure is recorded",
+              "evidence": "RESULT_BOUND",
+              "reason": "subject-not-started",
+              "timing": "INSUFFICIENT_EVIDENCE"
+            }
+          ],
+          "case_id": "ps3.<id>",
+          "configuration": "ps3 list concurrency=256,prefix_count=5000 @<slice>",
+          "deciding_attempt": "ps3.<id>.s1",
+          "outcome": "tool-result",
+          "reason": "the subject did not start and no instrument failure is recorded"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "rclone.<id>.s1",
+              "class": "tool-result",
+              "detail": "count 2499 != 2500",
+              "evidence": "RESULT_BOUND",
+              "reason": "failed-check",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "rclone.<id>",
+          "configuration": "rclone recursive-walk concurrency=64 @<slice>",
+          "deciding_attempt": "rclone.<id>.s1",
+          "outcome": "tool-result",
+          "reason": "count 2499 != 2500"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "rclone.<id>.s1",
+              "class": "pass",
+              "detail": "count 2500; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "rclone.<id>",
+          "configuration": "rclone recursive-walk concurrency=8 @<slice>",
+          "deciding_attempt": "rclone.<id>.s1",
+          "outcome": "pass",
+          "reason": "count 2500; graded TIMING_VALID"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "s3-fast-list.<id>.s1",
+              "class": "pass",
+              "detail": "count 2500; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "s3-fast-list.<id>",
+          "configuration": "s3-fast-list list @<slice>",
+          "deciding_attempt": "s3-fast-list.<id>.s1",
+          "outcome": "pass",
+          "reason": "count 2500; graded TIMING_VALID"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "s3p.<id>.s1",
+              "class": "pass",
+              "detail": "count 2500; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "s3p.<id>",
+          "configuration": "s3p ls-raw concurrency=100,heap_percent=75 @<slice>",
+          "deciding_attempt": "s3p.<id>.s1",
+          "outcome": "pass",
+          "reason": "count 2500; graded TIMING_VALID"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "s3p.<id>.s1",
+              "class": "unresolved-infrastructure",
+              "detail": "failure before the subject started: server readiness 'failed'",
+              "evidence": "RESULT_BOUND",
+              "reason": "instrument-refusal",
+              "timing": "INSUFFICIENT_EVIDENCE"
+            },
+            {
+              "attempt_id": "s3p.<id>.s2",
+              "class": "pass",
+              "detail": "count 2500; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "s3p.<id>",
+          "configuration": "s3p ls-raw concurrency=16,heap_percent=75 @<slice>",
+          "deciding_attempt": "s3p.<id>.s2",
+          "outcome": "pass",
+          "reason": "count 2500; graded TIMING_VALID"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "s5cmd.<id>.s1",
+              "class": "undetermined",
+              "detail": "ledger state RUNNING",
+              "evidence": "NOT_READ",
+              "reason": "not-settled",
+              "timing": "-"
+            }
+          ],
+          "case_id": "s5cmd.<id>",
+          "configuration": "s5cmd recursive-with-dirs @<slice>",
+          "deciding_attempt": null,
+          "outcome": "undetermined",
+          "reason": "s5cmd.<id>.s1: ledger state RUNNING"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "s7cmd.<id>.s1",
+              "class": "inconclusive",
+              "detail": "evidence RESULT_MISMATCH",
+              "evidence": "RESULT_MISMATCH",
+              "reason": "RESULT_MISMATCH",
+              "timing": "-"
+            },
+            {
+              "attempt_id": "s7cmd.<id>.s2",
+              "class": "pass",
+              "detail": "count 2500; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "s7cmd.<id>",
+          "configuration": "s7cmd recursive-tsv-nosort concurrency=16,parallel_depth=2 @<slice>",
+          "deciding_attempt": "s7cmd.<id>.s2",
+          "outcome": "pass",
+          "reason": "count 2500; graded TIMING_VALID"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "s7cmd.<id>.s1",
+              "class": "pass",
+              "detail": "count 2500; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "s7cmd.<id>",
+          "configuration": "s7cmd recursive-tsv-nosort concurrency=64,parallel_depth=2 @<slice>",
+          "deciding_attempt": "s7cmd.<id>.s1",
+          "outcome": "pass",
+          "reason": "count 2500; graded TIMING_VALID"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "s7cmd.<id>.s1",
+              "class": "inconclusive",
+              "detail": "evidence MISSING_EVIDENCE",
+              "evidence": "MISSING_EVIDENCE",
+              "reason": "MISSING_EVIDENCE",
+              "timing": "-"
+            }
+          ],
+          "case_id": "s7cmd.<id>",
+          "configuration": "s7cmd recursive-tsv-nosort concurrency=64,parallel_depth=4 @<slice>",
+          "deciding_attempt": null,
+          "outcome": "replacement-owed",
+          "reason": "s7cmd.<id>.s1 is inconclusive (MISSING_EVIDENCE)"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "swath.<id>.s1",
+              "class": "pass",
+              "detail": "count 2500; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "swath.<id>",
+          "configuration": "swath list-tsv concurrency=16 @<slice>",
+          "deciding_attempt": "swath.<id>.s1",
+          "outcome": "pass",
+          "reason": "count 2500; graded TIMING_VALID"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "swath.<id>.s1",
+              "class": "pass",
+              "detail": "count 2500; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "swath.<id>",
+          "configuration": "swath list-tsv concurrency=64 @<slice>",
+          "deciding_attempt": "swath.<id>.s1",
+          "outcome": "pass",
+          "reason": "count 2500; graded TIMING_VALID"
+        }
+      ],
+      "kind": "selection",
+      "not_attempted": [],
+      "rung": "first",
+      "staged_count": {
+        "note": "manifest parts[].rows; the manifest hashes to fixture_sha256",
+        "rows": 2500,
+        "source": "manifest"
+      },
+      "worker_page_deadline_ms": 85.0
+    },
+    {
+      "ambiguous": [],
+      "cells": [
+        {
+          "attempts": [
+            {
+              "attempt_id": "rclone.<id>.s1",
+              "class": "pass",
+              "detail": "count 4999; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "rclone.<id>",
+          "configuration": "rclone recursive-walk concurrency=8 @<slice>",
+          "deciding_attempt": "rclone.<id>.s1",
+          "outcome": "pass",
+          "reason": "count 4999; graded TIMING_VALID"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "s3p.<id>.s1",
+              "class": "pass",
+              "detail": "count 5000; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "s3p.<id>",
+          "configuration": "s3p ls-raw concurrency=100,heap_percent=75 @<slice>",
+          "deciding_attempt": "s3p.<id>.s1",
+          "outcome": "pass",
+          "reason": "count 5000; graded TIMING_VALID"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "s3p.<id>.s1",
+              "class": "pass",
+              "detail": "count 5000; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "s3p.<id>",
+          "configuration": "s3p ls-raw concurrency=16,heap_percent=75 @<slice>",
+          "deciding_attempt": "s3p.<id>.s1",
+          "outcome": "pass",
+          "reason": "count 5000; graded TIMING_VALID"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "s7cmd.<id>.s1",
+              "class": "pass",
+              "detail": "count 5000; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "s7cmd.<id>",
+          "configuration": "s7cmd recursive-tsv-nosort concurrency=16,parallel_depth=2 @<slice>",
+          "deciding_attempt": "s7cmd.<id>.s1",
+          "outcome": "pass",
+          "reason": "count 5000; graded TIMING_VALID"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "swath.<id>.s1",
+              "class": "pass",
+              "detail": "count 5000; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "swath.<id>",
+          "configuration": "swath list-tsv concurrency=16 @<slice>",
+          "deciding_attempt": "swath.<id>.s1",
+          "outcome": "pass",
+          "reason": "count 5000; graded TIMING_VALID"
+        },
+        {
+          "attempts": [
+            {
+              "attempt_id": "swath.<id>.s1",
+              "class": "pass",
+              "detail": "count 5000; graded TIMING_VALID",
+              "evidence": "RESULT_BOUND",
+              "reason": "pass",
+              "timing": "TIMING_VALID"
+            }
+          ],
+          "case_id": "swath.<id>",
+          "configuration": "swath list-tsv concurrency=64 @<slice>",
+          "deciding_attempt": "swath.<id>.s1",
+          "outcome": "pass",
+          "reason": "count 5000; graded TIMING_VALID"
+        }
+      ],
+      "kind": "selection",
+      "not_attempted": [
+        "s7cmd recursive-tsv-nosort concurrency=64,parallel_depth=2"
+      ],
+      "rung": "second",
+      "staged_count": {
+        "note": "manifest parts[].rows; the manifest hashes to fixture_sha256",
+        "rows": 5000,
+        "source": "manifest"
+      },
+      "worker_page_deadline_ms": 90.0
+    }
+  ],
+  "selection": {
+    "categories": {
+      "prefix": {
+        "considered": [
+          {
+            "configuration": "ps3 list concurrency=256,prefix_count=500 @<slice>",
+            "reason": "rule 1 on first: unresolved",
+            "status": "out"
+          },
+          {
+            "configuration": "ps3 list concurrency=256,prefix_count=5000 @<slice>",
+            "reason": "rule 1 on first: tool-result",
+            "status": "out"
+          },
+          {
+            "configuration": "rclone recursive-walk concurrency=64 @<slice>",
+            "reason": "rule 1 on first: tool-result",
+            "status": "out"
+          },
+          {
+            "configuration": "rclone recursive-walk concurrency=8 @<slice>",
+            "reason": "passed rule 1 on every rung it entered",
+            "status": "in"
+          },
+          {
+            "configuration": "s7cmd recursive-tsv-nosort concurrency=16,parallel_depth=2 @<slice>",
+            "reason": "passed rule 1 on every rung it entered",
+            "status": "in"
+          },
+          {
+            "configuration": "s7cmd recursive-tsv-nosort concurrency=64,parallel_depth=2 @<slice>",
+            "reason": "entitled to second, which ran without it; a spend-ceiling stop would be recorded in the campaign file",
+            "status": "undetermined"
+          },
+          {
+            "configuration": "s7cmd recursive-tsv-nosort concurrency=64,parallel_depth=4 @<slice>",
+            "reason": "rule 1 on first: replacement-owed (s7cmd.<id>.s1 is inconclusive (MISSING_EVIDENCE))",
+            "status": "undetermined"
+          }
+        ],
+        "withheld": "s7cmd recursive-tsv-nosort concurrency=64,parallel_depth=2 @<slice>: entitled to second, which ran without it; a spend-ceiling stop would be recorded in the campaign file; s7cmd recursive-tsv-nosort concurrency=64,parallel_depth=4 @<slice>: rule 1 on first: replacement-owed (s7cmd.<id>.s1 is inconclusive (MISSING_EVIDENCE)); s7cmd recursive-tsv-nosort concurrency=64,parallel_depth=2: planned on second, not attempted"
+      },
+      "range": {
+        "considered": [
+          {
+            "configuration": "s3p ls-raw concurrency=100,heap_percent=75 @<slice>",
+            "reason": "passed rule 1 on every rung it entered",
+            "status": "in"
+          },
+          {
+            "configuration": "s3p ls-raw concurrency=16,heap_percent=75 @<slice>",
+            "reason": "passed rule 1 on every rung it entered",
+            "status": "in"
+          },
+          {
+            "configuration": "swath list-tsv concurrency=16 @<slice>",
+            "reason": "passed rule 1 on every rung it entered",
+            "status": "in"
+          },
+          {
+            "configuration": "swath list-tsv concurrency=64 @<slice>",
+            "reason": "passed rule 1 on every rung it entered",
+            "status": "in"
+          }
+        ],
+        "draw": {
+          "case_ids": [
+            "s3p.<id>",
+            "swath.<id>"
+          ],
+          "chosen": "s3p.<id>"
+        },
+        "selected": "s3p ls-raw concurrency=100,heap_percent=75 @<slice>",
+        "steps": [
+          "five contract fields: 4 of 4",
+          "every stated knob at its documented default: 2 of 4"
+        ]
+      }
+    },
+    "seed": 20261216
+  },
+  "spend": {
+    "attempts_proposed": 0,
+    "attempts_used": 25,
+    "basis": "provider creation-to-terminal intervals; Spot rates are estimates",
+    "ceiling_attempts": 100,
+    "ceiling_usd": "25",
+    "fits": true,
+    "fits_attempts": true,
+    "fits_usd": true,
+    "overran_reserve": [],
+    "rates": "spot-rates.yaml: us-east1, USD/h, as of 2026-12-16; operator-supplied estimates used for the 2026-12 first-rung reserve; not verified against a price list",
+    "reserve": [
+      {
+        "job": "s5cmd.<id>.s1",
+        "kind": "outstanding",
+        "usd": "0.090469"
+      }
+    ],
+    "reserve_usd": "0.0905",
+    "spent": [
+      {
+        "job": "aws-cli.<id>.s1",
+        "seconds": "600",
+        "usd": "0.015057"
+      },
+      {
+        "job": "minio-mc.<id>.s1",
+        "seconds": "600",
+        "usd": "0.015057"
+      },
+      {
+        "job": "s3-fast-list.<id>.s1",
+        "seconds": "600",
+        "usd": "0.015057"
+      },
+      {
+        "job": "rclone.<id>.s1",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "rclone.<id>.s1",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "s7cmd.<id>.s1",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "s7cmd.<id>.s2",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "s7cmd.<id>.s1",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "ps3.<id>.s1",
+        "seconds": "300",
+        "usd": "0.015057"
+      },
+      {
+        "job": "ps3.<id>.s2",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "ps3.<id>.s1",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "s3p.<id>.s1",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "s3p.<id>.s2",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "s3p.<id>.s1",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "swath.<id>.s1",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "swath.<id>.s1",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "s7cmd.<id>.s1",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "swath.<id>.s2",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "rclone.<id>.s1",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "s7cmd.<id>.s1",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "s3p.<id>.s1",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "s3p.<id>.s1",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "swath.<id>.s1",
+        "seconds": "600",
+        "usd": "0.030115"
+      },
+      {
+        "job": "swath.<id>.s1",
+        "seconds": "600",
+        "usd": "0.030115"
+      }
+    ],
+    "spent_plus_reserve_usd": "0.7530",
+    "spent_usd": "0.6625"
+  },
+  "standings": [
+    {
+      "configuration": "aws-cli s3api-v2-text @<slice>",
+      "reason": "rule 3: a serial chain runs on the first rung only",
+      "state": "out",
+      "stop": "rule-3"
+    },
+    {
+      "configuration": "minio-mc recursive-json @<slice>",
+      "reason": "rule 3: a serial chain runs on the first rung only",
+      "state": "out",
+      "stop": "rule-3"
+    },
+    {
+      "configuration": "ps3 list concurrency=256,prefix_count=500 @<slice>",
+      "reason": "rule 1 on first: unresolved",
+      "state": "out",
+      "stop": "rule-1"
+    },
+    {
+      "configuration": "ps3 list concurrency=256,prefix_count=5000 @<slice>",
+      "reason": "rule 1 on first: tool-result",
+      "state": "out",
+      "stop": "rule-1"
+    },
+    {
+      "configuration": "rclone recursive-walk concurrency=64 @<slice>",
+      "reason": "rule 1 on first: tool-result",
+      "state": "out",
+      "stop": "rule-1"
+    },
+    {
+      "configuration": "rclone recursive-walk concurrency=8 @<slice>",
+      "reason": "passed rule 1 on every rung it entered",
+      "state": "in",
+      "stop": null
+    },
+    {
+      "configuration": "s3-fast-list list @<slice>",
+      "reason": "rule 3: a serial chain runs on the first rung only",
+      "state": "out",
+      "stop": "rule-3"
+    },
+    {
+      "configuration": "s3p ls-raw concurrency=100,heap_percent=75 @<slice>",
+      "reason": "passed rule 1 on every rung it entered",
+      "state": "in",
+      "stop": null
+    },
+    {
+      "configuration": "s3p ls-raw concurrency=16,heap_percent=75 @<slice>",
+      "reason": "passed rule 1 on every rung it entered",
+      "state": "in",
+      "stop": null
+    },
+    {
+      "configuration": "s5cmd recursive-with-dirs @<slice>",
+      "reason": "rule 1 on first: undetermined (s5cmd.<id>.s1: ledger state RUNNING)",
+      "state": "undetermined",
+      "stop": null
+    },
+    {
+      "configuration": "s7cmd recursive-tsv-nosort concurrency=16,parallel_depth=2 @<slice>",
+      "reason": "passed rule 1 on every rung it entered",
+      "state": "in",
+      "stop": null
+    },
+    {
+      "configuration": "s7cmd recursive-tsv-nosort concurrency=64,parallel_depth=2 @<slice>",
+      "reason": "entitled to second, which ran without it; a spend-ceiling stop would be recorded in the campaign file",
+      "state": "undetermined",
+      "stop": null
+    },
+    {
+      "configuration": "s7cmd recursive-tsv-nosort concurrency=64,parallel_depth=4 @<slice>",
+      "reason": "rule 1 on first: replacement-owed (s7cmd.<id>.s1 is inconclusive (MISSING_EVIDENCE))",
+      "state": "undetermined",
+      "stop": null
+    },
+    {
+      "configuration": "swath list-tsv concurrency=16 @<slice>",
+      "reason": "passed rule 1 on every rung it entered",
+      "state": "in",
+      "stop": null
+    },
+    {
+      "configuration": "swath list-tsv concurrency=64 @<slice>",
+      "reason": "passed rule 1 on every rung it entered",
+      "state": "in",
+      "stop": null
+    }
+  ]
+}

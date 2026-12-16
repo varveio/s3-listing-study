@@ -1,0 +1,58 @@
+# The 2026-12 functional replay screen as `campaign decide` reads it: the terms
+# docs/methodology.md states for it (the 2026-12-16 screening change and its
+# addenda change), and the rungs in the order they run. Each plan's own
+# declarations sit beside it in <bucket>.decisions.yaml. A change to anything
+# here is a change to the campaign's rules: it needs a dated methodology
+# change first, and benchmark/tests/test_decide.py checks the terms against
+# the methodology's text.
+campaign_version: 1
+name: screen-2026-12
+methodology: "docs/methodology.md: Material screening change and Screening addenda and ceiling, both 2026-12-16"
+
+draw_seed: 20261216            # random.Random(20261216).choice
+ceiling_usd: 25                # raised from USD 10 by the addenda change
+ceiling_attempts: 100          # raised from 46 by the addenda change
+provisioning_allowance_s: 600  # the reserve's ten-minute allowance
+
+categories:
+  automatic-prefix-discovery:
+    - {tool: rclone, mode: recursive-walk}
+    - {tool: s7cmd, mode: recursive-tsv-nosort}
+    - {tool: ps3, mode: list}
+  automatic-range-splitting:
+    - {tool: s3p, mode: ls-raw}
+    - {tool: swath, mode: list-tsv}
+
+# Harness-supplied shards or cut points: in neither category.
+assisted:
+  - {tool: s5cmd, mode: fanout-fixture-with-dirs}
+  - {tool: s3-fast-list, mode: list-hinted-fixture}
+
+# In order. An addendum plan is part of the rung it adds cells to.
+rungs:
+  - name: fourcast
+    kind: selection
+    plans:
+      - benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml
+      - benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml
+  - name: nara
+    kind: selection
+    plans:
+      - benchmark/plans/campaigns/nara-replay/go-screen/nara-1950-census.yaml
+  - name: flat
+    kind: selection
+    plans:
+      - benchmark/plans/campaigns/real-changesets-replay/go-screen/real-changesets.yaml
+  # Runs after selection is frozen; its outcome does not enter eligibility.
+  - name: nbm
+    kind: diagnostic
+    plans:
+      - benchmark/plans/campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml
+
+# Config keys that bind a fixture rather than a knob (an assisted mode's
+# companion digest): left out when a configuration is recognised across rungs.
+rung_bound_config_keys: [shard_file_sha256, hints_file_sha256]
+
+# Configurations the spend ceiling set aside, by rung: {tool, mode, knobs,
+# rung, note}. None so far.
+set_aside_by_spend_ceiling: []

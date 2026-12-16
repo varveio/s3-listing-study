@@ -1,0 +1,21 @@
+# Declarations for the NARA rung plan beside it (campaign screen-2026-12),
+# transcribing its header.
+decisions_version: 2
+campaign: screen-2026-12
+plan: nara-1950-census.yaml
+plan_sha256: 7b1c7f5145e3151d62ffea2088fe131fde56dbd550fa968f430d8d0035ee5ce2
+# The manifest's row total. The fixture holds four directory markers, which
+# rclone's walk does not return (README.md beside this file, the plan header).
+staged_count:
+  rows: 13540310
+  source: manifest
+  exclusions:
+    - {tool: rclone, mode: recursive-walk, rows: 4, reason: "lsjson --files-only returns no directory marker (rclone v1.76.1 backend/s3/s3.go:2602-2617, fs/operations/lsjson.go:160-166)"}
+accumulating:
+  - {tool: rclone, mode: recursive-walk, basis: "precaution, as on FourCast"}
+defaults:
+  - {tool: rclone, mode: recursive-walk, knobs: {concurrency: 8}, source: "--checkers 8"}
+  - {tool: s7cmd, mode: recursive-tsv-nosort, knobs: {concurrency: 64, parallel_depth: 2}, source: "--max-parallel-listings 64, depth 2"}
+  - {tool: ps3, mode: list, knobs: {prefix_count: 500}, source: "--prefix-count 500"}
+  - {tool: s3p, mode: ls-raw, knobs: {concurrency: 100}, source: "--list-concurrency 100"}
+  - {tool: swath, mode: list-tsv, knobs: {concurrency: 64}, source: "--workers 64"}

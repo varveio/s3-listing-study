@@ -1,34 +1,25 @@
-# What the screening rules leave to this rung's plan, in the form
-# `campaign decide` reads (benchmark/plans/README.md, "A screen's declarations
-# sit beside its plan"). It transcribes the header of
-# noaa-nws-fourcastnetgfs-pds.yaml beside it, which was committed before any
-# result of this rung existed; it adds no declaration the header does not make.
-# The plan's bytes are unchanged, so no case identity moves, and plan_sha256
-# binds this file to those bytes: an edited plan is refused until this file is
-# reviewed against it again.
-decisions_version: 1
+# What the screening rules leave to this plan, in the form `campaign decide`
+# reads (benchmark/plans/README.md, "A screen's declarations sit beside its
+# plan"). It transcribes the plan header beside it, committed before any result
+# of the rung; it adds no declaration the header does not make. The plan's
+# bytes are unchanged, and plan_sha256 binds this file to them. Campaign-wide
+# terms are in ../../screen-2026-12.campaign.yaml.
+decisions_version: 2
+campaign: screen-2026-12
 plan: noaa-nws-fourcastnetgfs-pds.yaml
 plan_sha256: 6f01d6e891cab4396cb911d30d8ed299fb26eb7594a1c8a5192789cb531b9d5d
 
-rung:
-  name: fourcast
-  first: true
+# Rule 1: the manifest's row total (decide re-reads it). No key ends in "/",
+# and no mode here prints common prefixes as rows: no exclusion.
+staged_count: {rows: 4081170, source: manifest, exclusions: []}
 
-# Rule 1. The row total of the fixture's manifest.json; `decide` re-reads the
-# manifest when it can and refuses a disagreement. No per-mode exclusion: no
-# key ends in "/", and no mode here prints common prefixes as rows.
-staged_count:
-  rows: 4081170
-  exclusions: []
-
-# Rule 2.
 accumulating:
-  - {tool: s3-fast-list, mode: list, basis: "claim listing-accumulates-before-dump (memory-grows-with-bucket-size is unverified)"}
-  - {tool: s3-fast-list, mode: list-hinted-fixture, basis: "claim listing-accumulates-before-dump (memory-grows-with-bucket-size is unverified)"}
-  - {tool: rclone, mode: recursive-walk, basis: "precaution: the walk accumulates each directory's listing; 7.7 GiB on a flat 13.87M-key fixture in the 2026-09 release (rclone v1.74.4); whole-result retention not established on FourCast"}
+  - {tool: s3-fast-list, mode: list, basis: "claim listing-accumulates-before-dump"}
+  - {tool: s3-fast-list, mode: list-hinted-fixture, basis: "claim listing-accumulates-before-dump"}
+  - {tool: rclone, mode: recursive-walk, basis: "precaution: the walk accumulates each directory's listing (the plan header)"}
 
-# Rule 3: single continuation chains, each with no request of the other two
-# shapes declared.
+# Single continuation chains, citing tools/<tool>/data/claims.json; no request
+# of the other two shapes is declared for any of them.
 serial:
   - {tool: aws-cli, mode: s3api-v2-text, claims: [both-surfaces-paginate-listobjectsv2]}
   - {tool: minio-mc, mode: recursive-json, claims: [listing-is-serial-single-goroutine]}
@@ -37,29 +28,11 @@ serial:
   - {tool: s5cmd, mode: recursive-with-dirs, claims: [ls-is-one-serial-list-chain]}
   - {tool: s3-fast-list, mode: list, claims: [concurrency-needs-multiple-ranges, application-retry-layer]}
 
-# Selection categories, each mode's documented default width (config keys as
-# the capsule records them), and where the plan header states it.
-categories:
-  automatic-prefix-discovery:
-    - {tool: rclone, mode: recursive-walk, default: {concurrency: 8}, source: "--checkers 8"}
-    - {tool: s7cmd, mode: recursive-tsv-nosort, default: {concurrency: 64, parallel_depth: 2}, source: "--max-parallel-listings 64, depth 2"}
-    - {tool: ps3, mode: list, default: {prefix_count: 500}, source: "width fixed at 256; --prefix-count 500"}
-  automatic-range-splitting:
-    - {tool: s3p, mode: ls-raw, default: {concurrency: 100}, source: "--list-concurrency 100"}
-    - {tool: swath, mode: list-tsv, default: {concurrency: 64}, source: "--workers 64"}
-
-# Assisted (harness-supplied shards or cut points): in neither category.
-assisted:
-  - {tool: s5cmd, mode: fanout-fixture-with-dirs}
-  - {tool: s3-fast-list, mode: list-hinted-fixture}
-
-# Companion digests bind a fixture, not a knob: left out when a configuration
-# is recognised on another rung.
-rung_bound_config_keys: [shard_file_sha256, hints_file_sha256]
-
-# The 2026-12 campaign's terms (docs/methodology.md, the 2026-12-16 change).
-campaign:
-  draw_seed: 20261216
-  ceiling_usd: 10
-  ceiling_attempts: 46
-  provisioning_allowance_s: 600
+# Each selection-category mode's documented default, as the capsule records
+# the knobs the plan states.
+defaults:
+  - {tool: rclone, mode: recursive-walk, knobs: {concurrency: 8}, source: "--checkers 8"}
+  - {tool: s7cmd, mode: recursive-tsv-nosort, knobs: {concurrency: 64, parallel_depth: 2}, source: "--max-parallel-listings 64, depth 2"}
+  - {tool: ps3, mode: list, knobs: {prefix_count: 500}, source: "--prefix-count 500"}
+  - {tool: s3p, mode: ls-raw, knobs: {concurrency: 100}, source: "--list-concurrency 100"}
+  - {tool: swath, mode: list-tsv, knobs: {concurrency: 64}, source: "--workers 64"}
