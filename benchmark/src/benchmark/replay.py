@@ -114,6 +114,25 @@ LIST_INDEX_BUILD_GAUGES: tuple[tuple[str, str, dict[str, str]], ...] = (
     ("max_bytes", "swath.replay.delimiter.index.max_bytes", {}),
     ("budget_exhausted", "swath.replay.delimiter.index.budget_exhausted", {}),
 )
+# What the retained meters establish about the index, given the case's request
+# and fixture kind (swath v0.6.0 ``store/listindex.go`` states built, off,
+# unsupported and failed; the meters cannot tell built from failed).
+LIST_INDEX_OFF = "off"
+LIST_INDEX_UNSUPPORTED = "unsupported_fixture"
+LIST_INDEX_BUILD_RAN = "build_ran"
+LIST_INDEX_OUTCOME_DETAIL = {
+    LIST_INDEX_OFF: "the case turned the index off; the server built none",
+    LIST_INDEX_UNSUPPORTED: (
+        "requested, but the fixture is Java-era sorted parts, over which the server builds "
+        "no index (its list_index line reads state=unsupported); every index meter is zero"
+    ),
+    LIST_INDEX_BUILD_RAN: (
+        "a build ran over the SeekParquet dataset; whether it completed (state=built) or "
+        "failed and the server serves without it (state=failed) is on the server's "
+        "list_index line in the job's Cloud Logging, not in these meters"
+    ),
+}
+LIST_INDEX_NO_OUTCOME = "the index meters are missing or contradict the case; see reasons"
 ERROR_COUNTER = "swath.replay.http.errors"
 REQUEST_LATENCY_TIMER = "swath.replay.request.latency"
 INJECT_OVERRUN_COUNTER = "swath.replay.inject.overrun"
@@ -897,12 +916,25 @@ def list_index_summary(config: ReplayConfig, evidence: object) -> dict[str, obje
                 reasons.append(
                     f"list-index max_bytes is {build['max_bytes']}, the case's budget is {budget}"
                 )
+    outcome: str | None = None
+    if not reasons:
+        outcome = (
+            LIST_INDEX_BUILD_RAN
+            if expects_build
+            else LIST_INDEX_UNSUPPORTED
+            if config.list_index_requested
+            else LIST_INDEX_OFF
+        )
     return {
         "requested": {
             "enabled": config.list_index_requested,
             "max_bytes": requested_max,
             "seekparquet": seekparquet,
         },
+        # What happened, in one word: the request alone reads "enabled" for a
+        # Java-era fixture the server can build no index over.
+        "outcome": outcome,
+        "outcome_detail": LIST_INDEX_OUTCOME_DETAIL.get(outcome or "", LIST_INDEX_NO_OUTCOME),
         "build": build,
         "interval": interval,
         "reasons": reasons,

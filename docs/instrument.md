@@ -251,7 +251,10 @@ other.
 - errors other than 5xx: `http.errors` counts 5xx answers only, so a 4xx or a
   failed response write need not move it;
 - whether a listing-index build succeeded: the build timer records a failed
-  build too, and only the server's stderr line says which.
+  build too, and only the server's stderr line says which. The meters do
+  establish the other outcomes, and the receipt's `list_index.outcome` states
+  them: `off`, `unsupported_fixture` (requested over Java-era parts, where the
+  server builds nothing), or `build_ran` (built or failed).
 
 On the Go server the harness also checks what the scrapes state. It reads
 every retained scrape: before, each interval sample, after.

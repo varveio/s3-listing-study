@@ -784,8 +784,46 @@ def test_index_meters_must_fit_a_disabled_index_and_an_implicit_budget() -> None
     wrong = json.loads(json.dumps(golden_evidence()))
     for observation in (wrong["before"], *wrong["samples"], wrong["after"]):
         _set_meter(observation, "swath.replay.delimiter.index.max_bytes", "value", 1024.0)
-    reasons = replay.list_index_summary(implicit, wrong)["reasons"]  # type: ignore[index]
-    assert reasons == ["list-index max_bytes is 1024, the case's budget is 67108864"]
+    summary = replay.list_index_summary(implicit, wrong)
+    assert summary is not None
+    assert summary["reasons"] == ["list-index max_bytes is 1024, the case's budget is 67108864"]
+    # Meters that contradict the case establish no outcome.
+    assert summary["outcome"] is None
+
+
+@pytest.mark.parametrize(
+    ("changes", "outcome"),
+    [
+        ({"replay_list_index": False}, replay.LIST_INDEX_OFF),
+        # The release-era FourCast part the Go canary served: the request reads
+        # "enabled", the server can build nothing over it.
+        (
+            {"fixture_uri": "gs://fixtures/fourcast/part-00000.parquet"},
+            replay.LIST_INDEX_UNSUPPORTED,
+        ),
+        ({}, replay.LIST_INDEX_BUILD_RAN),
+    ],
+)
+def test_the_index_summary_states_what_happened_not_only_what_was_asked(
+    changes: dict[str, object], outcome: str
+) -> None:
+    observed = json.loads(json.dumps(golden_evidence()))
+    if outcome != replay.LIST_INDEX_BUILD_RAN:
+        # What v0.6.0 publishes when it builds no index: every index meter zero.
+        for phase in ("before", "after"):
+            for meter in _meters(observed[phase]):
+                if meter["name"] == replay.LIST_INDEX_BUILD_LATENCY_TIMER:
+                    meter.update(count=0, sum_ms=0.0)
+                elif "delimiter.index" in meter["name"]:
+                    meter["value" if meter["type"] == "gauge" else "count"] = 0
+        observed["samples"] = [observed["after"]]
+    case = replay.parse_document(
+        go_document(latency_model=INJECTED, replay_max_concurrent_requests=64, **changes)
+    )
+    summary = replay.list_index_summary(case, observed)
+    assert summary is not None and summary["reasons"] == []
+    assert summary["outcome"] == outcome
+    assert summary["outcome_detail"] == replay.LIST_INDEX_OUTCOME_DETAIL[outcome]
 
 
 @pytest.mark.parametrize("scale", [1e-12, 1e-310])
