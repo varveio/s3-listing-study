@@ -66,7 +66,7 @@
       "scope": "structure",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The pinned checkout declares requires-python >= 3.9.",
+      "qualification": "The pinned checkout declares requires-python >= 3.9; the 2.44.1 installer's frozen runtime self-reports Python 3.14.10.",
       "legacy_origins": [
         "MD2"
       ],
@@ -75,7 +75,7 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "pyproject.toml"
         }
       ]
@@ -95,7 +95,7 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "LICENSE.txt"
         }
       ]
@@ -106,7 +106,7 @@
       "scope": "structure",
       "status": "confirmed",
       "disposition": "corrected",
-      "qualification": "The inherited page recorded the version as unknown; the receipted in-container self-report is 2.36.1.",
+      "qualification": "The inherited page recorded the version as unknown; the receipted in-container self-report of the 2.36.1 smoke image is 2.36.1. That is the subject of the groundwork receipts and of the 2026-09-scale-diagnostics release; the capsule's current subject is 2.44.1, recorded in tool.json and observed in receipts/observations-2.44.1/.",
       "legacy_origins": [
         "MD4"
       ],
@@ -119,15 +119,19 @@
     },
     {
       "id": "tested-commit-is-pinned",
-      "statement": "The reviewed source is tag 2.36.1 at commit 12d962d239b9fd0669951c4d27dc366388abba2d.",
+      "statement": "The reviewed source is tag 2.44.1 at commit 11e51128086d2bb175603b1bd8e002c6875deac5; the earlier groundwork reviewed tag 2.36.1 at commit 12d962d239b9fd0669951c4d27dc366388abba2d.",
       "scope": "structure",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "The commit SHA is recorded in the groundwork report; the version-help receipt records the version string but not the git SHA.",
+      "qualification": "Both SHAs are the peeled commits of annotated tags (tag objects e4cdc8a and 2e097e5 respectively), recorded in the research records; no receipt records a git SHA. The move from 2.36.1 to 2.44.1 was a bounded delta: the listing core in aws-cli's own code and its vendored botocore is byte-identical at the two commits (urllib3 and the frozen CPython beneath were not audited) and every source anchor in this ledger was re-checked at 11e5112.",
       "legacy_origins": [
         "MD4"
       ],
       "evidence": [
+        {
+          "kind": "documentation",
+          "path": "../research/2.44.1/report.md"
+        },
         {
           "kind": "documentation",
           "path": "../research/report.md"
@@ -157,7 +161,7 @@
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Supported by its running unmodified in the official upstream image during groundwork, anonymously and with no self-authored Dockerfile. The receipted run confirms unmodified official-image execution; the testability judgment itself is supported by that observation, not independently confirmed.",
+      "qualification": "Supported by the 2.36.1 groundwork, which ran the official upstream image unmodified, anonymously and with no self-authored Dockerfile. The current recipe differs: build/Dockerfile installs the official, checksum-pinned 2.44.1 installer archive unmodified on the study's own base image, so there is still no patch or fork, but there is a study-authored install recipe. The testability judgment is supported, not independently confirmed.",
       "legacy_origins": [
         "MD6"
       ],
@@ -174,7 +178,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source establishes both paginator paths; a single --debug probe of one s3api invocation observed the chain. Every-mode verifier PASS proves completeness, not concurrency.",
+      "qualification": "Source establishes both paginator paths, re-read at 2.44.1; a single --debug probe of one s3api invocation on 2.36.1 observed the chain. Every-mode verifier PASS (2.36.1) proves completeness, not concurrency.",
       "legacy_origins": [
         "M1"
       ],
@@ -183,17 +187,17 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/customizations/s3/subcommands.py",
-          "lines": "852,917"
+          "lines": "870,935"
         },
         {
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/clidriver.py",
-          "lines": "1105-1107"
+          "lines": "1144-1146"
         },
         {
           "kind": "observation",
@@ -203,11 +207,11 @@
     },
     {
       "id": "serial-single-thread-one-probe",
-      "statement": "A --debug probe of one s3api list-objects-v2 invocation issued serial single-MainThread requests, each carrying the prior response's continuation token.",
+      "statement": "On aws-cli 2.36.1, a --debug probe of one s3api list-objects-v2 invocation issued serial single-MainThread requests, each carrying the prior response's continuation token.",
       "scope": "runtime",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "This is one s3api invocation, not an exhaustive per-surface or per-flag sweep.",
+      "qualification": "This is one s3api invocation on 2.36.1, not an exhaustive per-surface or per-flag sweep. The probe was not repeated on 2.44.1; the code it exercised (the paginator and the s3api paginate call) is byte-identical or line-for-line identical there.",
       "legacy_origins": [
         "M2"
       ],
@@ -233,9 +237,9 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/customizations/s3/subcommands.py",
-          "lines": "852,865"
+          "lines": "870,883"
         }
       ]
     },
@@ -258,7 +262,7 @@
     },
     {
       "id": "probe-observed-three-requests-for-2549-keys",
-      "statement": "The --debug probe issued three ListObjectsV2 requests to list a 2,549-key prefix, consistent with the 1,000-key page cap.",
+      "statement": "On aws-cli 2.36.1, the --debug probe issued three ListObjectsV2 requests to list a 2,549-key prefix, consistent with the 1,000-key page cap.",
       "scope": "runtime",
       "status": "supported",
       "disposition": "retained",
@@ -279,7 +283,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source-primary across both surfaces; the single-thread observation covers one probed s3api invocation, and 'regardless of flags' is a source extrapolation, not an exhaustive smoke.",
+      "qualification": "Source-primary across both surfaces, re-read at 2.44.1; the single-thread observation covers one probed s3api invocation on 2.36.1, and 'regardless of flags' is a source extrapolation, not an exhaustive smoke.",
       "legacy_origins": [
         "M4",
         "W1",
@@ -290,23 +294,23 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/customizations/s3/subcommands.py",
-          "lines": "852-889"
+          "lines": "870-907"
         },
         {
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/clidriver.py",
-          "lines": "1105-1107"
+          "lines": "1144-1146"
         },
         {
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/customizations/s3/factory.py"
         },
         {
@@ -349,7 +353,7 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/customizations/paginate.py",
           "lines": "155-165"
         }
@@ -357,11 +361,11 @@
     },
     {
       "id": "resume-primitive-round-trips",
-      "statement": "The --max-items to NextToken to --starting-token resume primitive round-tripped cleanly, returning 1,000 plus 1,549 = 2,549 distinct keys with zero duplicates and no gap.",
+      "statement": "On aws-cli 2.36.1, the --max-items to NextToken to --starting-token resume primitive round-tripped cleanly, returning 1,000 plus 1,549 = 2,549 distinct keys with zero duplicates and no gap.",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "This is deliberate chunked continuation; no process was killed, so it is not a crash-resume test.",
+      "qualification": "This is deliberate chunked continuation; no process was killed, so it is not a crash-resume test. The receipt is a 2.36.1 run and confirms nothing about 2.44.1, where the resume code (awscli/customizations/paginate.py) is byte-identical but was not re-run.",
       "legacy_origins": [
         "M6",
         "T4",
@@ -394,11 +398,11 @@
     },
     {
       "id": "s3-ls-recursive-full-run",
-      "statement": "s3 ls --recursive listed the full 148,917-key bucket and passed the verifier.",
+      "statement": "On aws-cli 2.36.1, s3 ls --recursive listed the full 148,917-key bucket and passed the verifier.",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "One anonymous smoke run against noaa-normals-pds; a completeness verdict, not a benchmark result.",
+      "qualification": "One anonymous 2.36.1 smoke run against noaa-normals-pds; a completeness verdict, not a benchmark result. No verified full-bucket run exists on 2.44.1.",
       "legacy_origins": [
         "T1"
       ],
@@ -411,11 +415,11 @@
     },
     {
       "id": "s3api-v2-text-full-run",
-      "statement": "s3api list-objects-v2 --output text listed the full 148,917-key bucket and three scoped prefixes, all verifier PASS.",
+      "statement": "On aws-cli 2.36.1, s3api list-objects-v2 --output text listed the full 148,917-key bucket and three scoped prefixes, all verifier PASS.",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "Anonymous smoke runs against noaa-normals-pds; completeness verdicts, not benchmark results.",
+      "qualification": "Anonymous 2.36.1 smoke runs against noaa-normals-pds; completeness verdicts, not benchmark results. No verified run exists on 2.44.1; its adapter round-trip over one prefix is an observation only.",
       "legacy_origins": [
         "T2"
       ],
@@ -453,7 +457,7 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/customizations/paginate.py",
           "lines": "182-193"
         },
@@ -486,7 +490,7 @@
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source establishes the flag tables and the s3 ls help capture confirms its narrower argument set.",
+      "qualification": "Source establishes the flag tables; the s3 ls help capture of 2.36.1 (receipt) and of 2.44.1 (observation) both show its narrower argument set.",
       "legacy_origins": [
         "T4"
       ],
@@ -495,7 +499,7 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/customizations/paginate.py",
           "lines": "155-165,195-205"
         },
@@ -503,13 +507,17 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/customizations/s3/subcommands.py",
-          "lines": "790-805"
+          "lines": "808-823"
         },
         {
           "kind": "run",
           "receipt": "../receipts/smoke/_build/help-s3_ls.txt"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-2.44.1/build/help-2.44.1-s3_ls.txt"
         }
       ]
     },
@@ -529,23 +537,27 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/data/cli.json",
           "lines": "23-33"
         },
         {
           "kind": "run",
           "receipt": "../receipts/smoke/_build/help-s3api_list-objects-v2.txt"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-2.44.1/build/help-2.44.1-global.txt"
         }
       ]
     },
     {
       "id": "anonymous-via-no-sign-request",
-      "statement": "Every smoke mode ran anonymously via --no-sign-request, a global flag that sets botocore signature to UNSIGNED for both s3 and s3api, with zero credentials supplied.",
+      "statement": "Every aws-cli 2.36.1 smoke mode ran anonymously via --no-sign-request, a global flag that sets botocore signature to UNSIGNED for both s3 and s3api, with zero credentials supplied.",
       "scope": "operability",
       "status": "confirmed",
       "disposition": "retained",
-      "qualification": "A --debug probe observed auth_type 'none' and zero Authorization headers; the flag applies to both surfaces.",
+      "qualification": "A --debug probe on 2.36.1 observed auth_type 'none' and zero Authorization headers; the flag applies to both surfaces. The confirmation is of the 2.36.1 runs; on 2.44.1 the flag's code (globalargs.py) is byte-identical and the retarget's anonymous adapter round-trip is an observation, not a receipt.",
       "legacy_origins": [
         "T6"
       ],
@@ -614,7 +626,7 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/customizations/globalargs.py",
           "lines": "99-104"
         },
@@ -626,11 +638,11 @@
     },
     {
       "id": "timeout-and-retry-defaults",
-      "statement": "aws-cli's --cli-read-timeout and --cli-connect-timeout default to 60 seconds, and botocore retries default to max_attempts=3.",
+      "statement": "aws-cli's --cli-read-timeout and --cli-connect-timeout default to 60 seconds, and botocore's default standard retry mode allows 3 attempts for an S3 request.",
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Defaults read from source; a value of 0 disables the timeout, and aws-cli itself adds no --max-attempts flag.",
+      "qualification": "Defaults read from source; a value of 0 disables the timeout, and aws-cli itself adds no --max-attempts flag. At 2.36.1 the 3 was the max_attempts config default; at 2.44.1 that default is unset and the standard retry handler resolves 3 for S3, so the number is unchanged while how it is reached moved. What changed between the two versions is the backoff, the retry quota and the set of retried errors inside those attempts; docs/mechanism.md section Retries and timeouts carries that delta.",
       "legacy_origins": [
         "T7"
       ],
@@ -639,7 +651,7 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/customizations/globalargs.py",
           "lines": "117"
         },
@@ -647,7 +659,7 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/data/cli.json",
           "lines": "61"
         },
@@ -655,32 +667,52 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/botocore/configprovider.py",
-          "lines": "153"
+          "lines": "144-145"
+        },
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/aws/aws-cli",
+          "commit": "11e51128",
+          "path": "awscli/botocore/args.py",
+          "lines": "482-496"
+        },
+        {
+          "kind": "source",
+          "subject": "tested-variant",
+          "repository": "https://github.com/aws/aws-cli",
+          "commit": "11e51128",
+          "path": "awscli/botocore/retries/standard.py",
+          "lines": "39-43,47-55"
+        },
+        {
+          "kind": "observation",
+          "artifact": "../receipts/observations-2.44.1/build/help-2.44.1-global.txt"
         }
       ]
     },
     {
       "id": "timeout-retry-behavior-under-fault",
-      "statement": "How the timeouts and retries behave under fault injection was not tested.",
+      "statement": "How the read and connect timeouts behave under fault injection, and how retries behave against faults from real S3, was not tested.",
       "scope": "runtime",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "No fault injection was performed at smoke; deferred to the replay-server phase.",
+      "qualification": "No fault injection was performed at smoke. The 2.44.1 retarget probed retries only, against a local stand-in that is not S3, on both 2.36.1 and 2.44.1 (receipts/observations-2.44.1/observation.md section 3); timeouts, SlowDown from S3, and real connection loss remain untested and are deferred to the replay-server phase.",
       "legacy_origins": [
         "T7"
       ],
       "evidence": [
         {
           "kind": "none",
-          "reason": "No fault injection was performed at smoke."
+          "reason": "No fault injection against S3 or of the timeouts has been performed."
         }
       ]
     },
     {
       "id": "fanout-union-reconstructs-bucket",
-      "statement": "A manual four-shard-plus-remainder prefix fan-out reconstructed the full 148,917-key bucket with zero cross-shard duplicates and zero missing or extra keys.",
+      "statement": "On aws-cli 2.36.1, a manual four-shard-plus-remainder prefix fan-out reconstructed the full 148,917-key bucket with zero cross-shard duplicates and zero missing or extra keys.",
       "scope": "runtime",
       "status": "confirmed",
       "disposition": "retained",
@@ -755,7 +787,7 @@
       "scope": "operability",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The native arm64 run is receipted; amd64 availability rests on the upstream distribution matrix, not a groundwork run. The inherited 'no install friction' judgment was not evidence-recorded and is dropped. The amd64 distribution facet is documentation-supported by the preserved architecture matrix in research/report.md (upstream Dockerfile uses the x86_64 installer zip; the aarch64 zip exists).",
+      "qualification": "The native arm64 run is receipted; amd64 availability rests on the upstream distribution matrix, not a groundwork run. The inherited 'no install friction' judgment was not evidence-recorded and is dropped. The amd64 distribution facet is documentation-supported by the preserved architecture matrix in research/report.md (upstream Dockerfile uses the x86_64 installer zip; the aarch64 zip exists). The 2.44.1 retarget used the x86_64 installer only and did not check the arm64 one.",
       "legacy_origins": [
         "S1"
       ],
@@ -764,7 +796,7 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "docker/Dockerfile",
           "lines": "2"
         },
@@ -812,7 +844,7 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/formatter.py",
           "lines": "65,76,94,141,154,197,330-355"
         },
@@ -820,9 +852,9 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/customizations/s3/subcommands.py",
-          "lines": "865-889"
+          "lines": "883-907"
         }
       ]
     },
@@ -832,7 +864,7 @@
       "scope": "output",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "Corrects the 'nothing hidden' claim; a common footgun, source-established and confirmed by the delimiter-root smoke run.",
+      "qualification": "Corrects the 'nothing hidden' claim; a common footgun, source-established at 2.44.1 and observed in the 2.36.1 delimiter-root smoke run.",
       "legacy_origins": [
         "S3"
       ],
@@ -841,9 +873,9 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/customizations/s3/subcommands.py",
-          "lines": "853-857"
+          "lines": "871-875"
         },
         {
           "kind": "run",
@@ -866,7 +898,7 @@
           "kind": "source",
           "subject": "tested-variant",
           "repository": "https://github.com/aws/aws-cli",
-          "commit": "12d962d2",
+          "commit": "11e51128",
           "path": "awscli/data/cli.json",
           "lines": "23-33"
         }

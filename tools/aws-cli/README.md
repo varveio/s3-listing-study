@@ -1,7 +1,7 @@
 # AWS CLI
 
 [aws-cli](https://github.com/aws/aws-cli) is AWS's official command-line client; it lists an S3 bucket through the `ListObjectsV2` continuation-token paginator and prints the keys as text, JSON, or one of several other output formats.
-It exposes two independent listing surfaces — the high-level `aws s3 ls` and the low-level `aws s3api list-objects-v2` (plus the legacy V1 `list-objects` and `list-object-versions`) — both serial and single-threaded, with no listing-concurrency knob anywhere; aws-cli is also the study's pinned harness client, at version 2.36.0 one patch behind the 2.36.1 tested here, so a sibling build produces the listings every other tool is checked against.
+It exposes two independent listing surfaces — the high-level `aws s3 ls` and the low-level `aws s3api list-objects-v2` (plus the legacy V1 `list-objects` and `list-object-versions`) — both serial and single-threaded, with no listing-concurrency knob anywhere; aws-cli is also the study's pinned harness client, at version 2.36.0 — one patch behind the 2.36.1 the groundwork and the release ran, while this page now describes 2.44.1 — so a sibling build produces the listings every other tool is checked against.
 
 > **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
 > Completed the 4.08M-object fixture with a count that matched it, in 700.0 s (`aws-cli.a7d9377bd706.s1`); serial by construction and not carried further.
@@ -28,14 +28,14 @@ The rows are an allowlisted public projection of the campaign ledger; the origin
 
 ## At a glance
 
-Groundwork subject: the pinned build, smoke runs and source study from August 2026. The current release's rows are in the section above.
+Groundwork subject: the pinned build, smoke runs and source study from July–August 2026, on 2.36.1. The capsule was retargeted to 2.44.1 on 2026-12-16; nothing has run on 2.44.1 beyond the local observations named below. The current release's rows are in the section above.
 
 | Question | Current answer |
 | --- | --- |
-| Tested subject | The official upstream image `amazon/aws-cli:2.36.1`, source pinned at commit `12d962d2`, run anonymously with `--no-sign-request` and no self-authored Dockerfile. Full canonical identity is in [`data/tool.json`](data/tool.json). |
-| Exercised coverage | During groundwork: both surfaces (`s3 ls` and `s3api` V2, legacy V1, and versions), the `text`, `json`, and `yaml-stream` output formats, delimiter-root listing, a resume round-trip probe, and a manual prefix fan-out. Every smoke mode ran anonymously and passed the verifier. Scale behaviour was not exercised during groundwork; the release ran `s3api-v2-text` on fixtures to 4.08M objects (section above). |
-| Correctness | Every mode matched its own registered scope in the manifest, and the two full-bucket executions (`s3 ls --recursive` and `s3api-v2-text`) matched all 148,917 keys; a four-shard-plus-remainder fan-out reconstructed the whole bucket with zero duplicates and zero missing or extra keys. |
-| Smoke observation | The full-bucket `s3api-v2-text` run listed 148,917 keys and exited 0 in about 26 s. This is a single groundwork fact, not a benchmark result. |
+| Tested subject | aws-cli 2.44.1 from the official Linux x86-64 installer archive, pinned by checksum, source pinned at commit `11e51128`, unmodified, run anonymously with `--no-sign-request`. The groundwork smoke ran the official image `amazon/aws-cli:2.36.1` (source `12d962d2`), and the release ran 2.36.1 in the study toolbox. Full canonical identity is in [`data/tool.json`](data/tool.json). |
+| Exercised coverage | During groundwork, on 2.36.1: both surfaces (`s3 ls` and `s3api` V2, legacy V1, and versions), the `text`, `json`, and `yaml-stream` output formats, delimiter-root listing, a resume round-trip probe, and a manual prefix fan-out. Every smoke mode ran anonymously and passed the verifier. Scale behaviour was not exercised during groundwork; the release ran `s3api-v2-text` on fixtures to 4.08M objects (section above). |
+| Correctness | On 2.36.1, every mode matched its own registered scope in the manifest, and the two full-bucket executions (`s3 ls --recursive` and `s3api-v2-text`) matched all 148,917 keys; a four-shard-plus-remainder fan-out reconstructed the whole bucket with zero duplicates and zero missing or extra keys. No verifier has run on 2.44.1, so [`data/tool.json`](data/tool.json) records the current subject as smoke `not-run` and verification `not-attempted`; the 2.44.1 adapter round-trip over one prefix is an observation ([`docs/running.md`](docs/running.md#2441-retarget-checks-observations-not-receipts)). |
+| Smoke observation | The full-bucket 2.36.1 `s3api-v2-text` run listed 148,917 keys and exited 0 in about 26 s. This is a single groundwork fact, not a benchmark result. |
 | Results | No calibrated benchmark or comparative result exists in this study. The current release's rows for this tool (section above) are diagnostic; smoke timing and memory values in this table describe single groundwork runs. |
 
 ## How it works
@@ -61,7 +61,7 @@ coverage are shown in separate columns.
 | `s3api list-objects-v2` | Low-level ListObjectsV2 pagination with a projectable output format. | Ran full-bucket and three scoped prefixes in `text`, plus `json` and `yaml-stream` on one prefix, all PASS. **Release:** ran in `2026-09-scale-diagnostics` as adapter mode `s3api-v2-text` (fixtures to 4.08M objects; section above). |
 | `s3api list-objects` / `list-object-versions` | Legacy V1 Marker pagination and version listing. | Ran one prefix each, verifier PASS. |
 | Manual prefix fan-out | Not a tool feature: N caller-run disjoint-prefix invocations, unioned. | Four prefix shards plus a delimiter-root remainder reconstructed the full bucket clean. |
-| `--page-size`, timeouts, retries | Pagination and resilience tunables. | Defaults read from source; no page-size sweep or fault injection was run. |
+| `--page-size`, timeouts, retries | Pagination and resilience tunables. | Defaults read from source; no page-size sweep and no fault injection against S3 was run. A local stand-in probed retries on 2.36.1 and 2.44.1 (an observation, not a receipt). |
 
 ## What we learned
 
@@ -108,11 +108,29 @@ resolve in [`data/claims.json`](data/claims.json).
 
 ### Coverage gaps
 
-- No page-size sweep (`page-size-ceiling-sweep`) and no fault-injection of the
-  timeout/retry behavior (`timeout-retry-behavior-under-fault`) were run.
+- No page-size sweep (`page-size-ceiling-sweep`) was run, and no fault
+  injection of the timeouts, or of retries against S3
+  (`timeout-retry-behavior-under-fault`); the retarget's retry probe ran
+  against a local stand-in only.
+- Nothing has run on 2.44.1 through the benchmark worker: the release rows and
+  every groundwork receipt are 2.36.1, and the 2.44.1 checks are observations
+  ([`docs/running.md`](docs/running.md#2441-retarget-checks-observations-not-receipts)).
 - The buffered `--output json`/`yaml`/`table` path was not driven to a
   many-million-key OOM; whether it OOMs at scale is unsettled by smoke.
   **Release update:** only the streaming `s3api-v2-text` mode ran in the release, so this remains open.
+
+### Tool risks
+
+- **Retry timing moved between the two versions this page names.** From 2.40.0
+  the standard retry mode backs off from 50 ms rather than 1 s for
+  non-throttling errors, charges more quota per such retry, and retries an
+  unmodeled HTTP 429; S3 `SlowDown` keeps the 1 s base. Runs on 2.36.1 and
+  2.44.1 are not interchangeable under faults
+  ([`Retries and timeouts`](docs/mechanism.md#retries-and-timeouts)).
+- **Releases 2.38.1 through 2.43.2 accept a truncated listing page as
+  complete**, a regression upstream fixed in 2.43.3; both versions this study
+  pinned retry it instead
+  ([`Failure surface`](docs/mechanism.md#failure-surface)).
 
 ### Scale-dependent hypotheses
 
@@ -142,8 +160,9 @@ resolve in [`data/claims.json`](data/claims.json).
 | Integrate the subject with the shared harness | [`adapter/`](adapter/) |
 | Inspect registered inputs for the shared derived-image build | [`build/image.json`](build/image.json) |
 | Audit how every old ledger row and prose finding became atomic current claims | [`research/claims-migration.md`](research/claims-migration.md) and the preserved review in [`research/`](research/) |
+| See how the capsule moved from 2.36.1 to 2.44.1 and which research file describes which version | [`research/README.md`](research/README.md) and [`research/2.44.1/report.md`](research/2.44.1/report.md) |
 | Read the historical pre-restructure landing page | [`research/tool-page.md`](research/tool-page.md) — frozen historical research, not the current entry point |
-| Inspect the observations and immutable run records | [`receipts/`](receipts/) |
+| Inspect the observations and immutable run records | [`receipts/`](receipts/) — `smoke/` holds the 2.36.1 groundwork records, `observations-2.44.1/` the retarget's paired observations |
 
 ## Provenance
 
@@ -154,6 +173,16 @@ mechanism, output-format, anonymous-access, and resume claims were re-derived
 from the pinned source and checked against committed receipts; the scale claims
 remain inherited and unexecuted. See [`research/tool-page.md`](research/tool-page.md)
 and [`research/reconciliation.md`](research/reconciliation.md).
+
+On 2026-12-16 the capsule was moved from 2.36.1 to 2.44.1 as a bounded delta
+from source: the listing core in aws-cli's own code and its vendored botocore
+is byte-identical between the two commits (the urllib3 and CPython layers
+beneath were not audited), the
+two listing-path changes (retry defaults, content-length enforcement) were read
+and anchored, every ledger anchor was re-checked at the new commit, and the
+CLI surface and adapter were compared on both builds. That record is
+[`research/2.44.1/report.md`](research/2.44.1/report.md); its observations are
+under `receipts/observations-2.44.1/` and are not receipts.
 
 ## Evidence boundary
 
