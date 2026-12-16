@@ -21,24 +21,28 @@ the pin.
 What the pinned source shows (mechanisms and risks, not observations):
 
 - **Directory walk with a serial fallback.** `s3://bucket/**` lists each
-  directory with `delimiter=/` in its own task, buffering the whole directory
-  first; a directory with more child prefixes than a shrinking share of 1,024
-  is listed instead as one flat, serial page chain. A flat bucket is a single
-  serial chain.
-- **Two of the five fields.** The emitted rows carry a full `s3://` path and a
-  size; ETag, modification time and storage class are dropped. Zero-byte `/`
+  directory with `delimiter=/` in its own task, buffering the directory's
+  listing before emitting it. Once a directory shows more child prefixes than a
+  shrinking share of 1,024, that buffer is discarded and the directory's whole
+  subtree is listed as one flat, serial page chain. A flat bucket is a single
+  serial delimiter chain, buffered in full.
+- **Two of the five fields.** The emitted rows carry a full `s3://` path and an
+  optional size; ETag, modification time and storage class are dropped. Zero-byte `/`
   markers and Spark/Databricks marker names (case-insensitive) are filtered out, so
   a complete glob is not an unfiltered inventory.
-- **An ignored knob.** The iterators accept `results_buffer_size`, but the
-  native runner drops it unread.
+- **An ignored knob.** `iter_rows`, `to_arrow_iter` and `iter_partitions`
+  accept `results_buffer_size`, but the native runner drops it unread.
 - **A possible non-terminating walk.** For a key such as `a//b`, or a key
-  starting with `/`, the walk can revisit the same prefix indefinitely when that
-  level holds a single child prefix; with more siblings it repeats work instead.
-  This is derived from source and has not been reproduced.
+  starting with `/`, the walk can revisit the same prefix with no exit in the
+  code when the delimiter walk reaches that level without an earlier flat
+  fallback and the level holds a single child prefix; with more siblings it
+  repeats work and then falls back. This is derived from source and has not
+  been reproduced.
 - **Defaults a capsule must state.** Retry mode defaults to adaptive, and
   the resolved SDK runtime has an adaptive-limiter defect that upstream fixed in
-  a later SDK release; `import daft` and each query send telemetry unless
-  opted out.
+  a later SDK release; `import daft` and each query attempt best-effort
+  telemetry unless opted out. A missing bucket would, by source, yield zero
+  rows and warnings rather than an error.
 
 The [source report](research/report.md) carries the anchors, the knob table and
 the unreleased-changes section. The [onboarding checklist](research/onboarding.md)

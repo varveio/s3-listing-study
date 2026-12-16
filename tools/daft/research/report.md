@@ -65,10 +65,14 @@ a lazy glob-scan DataFrame; with `io_config=None` it takes the planning
 config's default IOConfig [SRC daft/io/file_path.py:51-52 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/daft/io/file_path.py#L51-L52), so the proposed
 subject always passes an explicit one. For whole-bucket recursive discovery,
 `s3://bucket/**` is the proposed pattern. A pattern with no glob character
-takes a separate path [SRC src/daft-io/src/object_store_glob.rs:364-398 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/object_store_glob.rs#L364-L398): a
-HEAD first unless it ends in `/`, then one delimiter listing of a single level.
-So `s3://bucket/` is a shallow listing, and the two are not interchangeable. A
-wildcard pattern ending in `/` gets `*` appended
+takes a separate path [SRC src/daft-io/src/object_store_glob.rs:364-398 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/object_store_glob.rs#L364-L398). If
+it does not end in `/`, Daft first tries it as an object with a HEAD request
+[SRC src/daft-io/src/s3_like.rs:1382-1393 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L1382-L1393), [SRC src/daft-io/src/s3_like.rs:889-925 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L889-L925):
+a size yields that one file; `NotAFile`, `NotFound` or `UnableToDetermineSize`
+falls through to a directory listing; any other error is returned. A pattern
+ending in `/`, or one that fell through, is listed one level deep with
+`delimiter=/`. So `s3://bucket/` is a shallow listing, and the two are not
+interchangeable. A wildcard pattern ending in `/` gets `*` appended
 [SRC src/daft-io/src/object_store_glob.rs:400-406 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/object_store_glob.rs#L400-L406).
 
 The proposal selects the **native runner** with public
@@ -116,17 +120,20 @@ the CPU count. `iter_rows` resolves `"num_cpus"` and forwards the value
 passes it to `run_iter` [SRC daft/runners/native_runner.py:194-198 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/daft/runners/native_runner.py#L194-L198);
 `run_iter` takes the parameter and never reads it, calling
 `_optimize_and_execute(builder, query_id)`, whose signature has no such
-parameter [SRC daft/runners/native_runner.py:85-159 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/daft/runners/native_runner.py#L85-L159). The only other
-forwarder, the Rust runner wrapper, passes it to the same Python method
-[SRC src/daft-runners/src/runners.rs:110-140 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-runners/src/runners.rs#L110-L140). A repository-wide search at the
-pin finds no other consumer on the native path. The value is accepted,
-validated by two of the three iterators, forwarded, and dropped. **Setting it
+parameter [SRC daft/runners/native_runner.py:85-159 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/daft/runners/native_runner.py#L85-L159). The Rust runner wrapper
+also forwards it to the same Python method
+[SRC src/daft-runners/src/runners.rs:110-140 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-runners/src/runners.rs#L110-L140), and other callers such as the
+torch dataloader pass their own value to the same `run_iter`
+[SRC daft/dataframe/to_torch.py:96-99 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/daft/dataframe/to_torch.py#L96-L99). For the three iterators, nothing
+between the public signature and `run_iter` reads the value: it is accepted,
+validated by two of them, forwarded, and dropped. **Setting it
 resizes nothing in the native runner**, and the internal buffers that do exist
 (the glob result channel, the per-directory buffer, the glob source's one-slot
 output channel [SRC src/daft-local-execution/src/sources/glob_scan.rs:211 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-local-execution/src/sources/glob_scan.rs#L211))
 are not controlled by it. This is a source trace, not a knob experiment.
 
-`collect()` materializes the whole DataFrame; `show()`, `.limit()`, constructing
+`collect()` materializes the whole DataFrame
+[SRC daft/dataframe/dataframe.py:5541-5552 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/daft/dataframe/dataframe.py#L5541-L5552); `show()`, `.limit()`, constructing
 the DataFrame or counting a preview cannot establish a complete listing. The
 private `daft.daft.io_glob` binding collects the entire stream into a Rust `Vec`
 and a Python list [SRC src/daft-io/src/python.rs:12-66 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/python.rs#L12-L66); it exposes fanout and
@@ -141,17 +148,23 @@ on a static bucket; a request trace must still show the LIST/HEAD mix.
 
 ### Telemetry on import and on every query
 
-`import daft` starts a background request to Scarf [SRC daft/__init__.py:54 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/daft/__init__.py#L54),
-and every `NativeRunner.run_iter` starts another
-[SRC daft/runners/native_runner.py:90 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/daft/runners/native_runner.py#L90). Each is a daemon thread issuing GETs
-to `daft.gateway.scarf.sh` and `osstelemetry.io` with version, platform,
-Python and architecture parameters [SRC daft/scarf_telemetry.py:40-129 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/daft/scarf_telemetry.py#L40-L129). It is
-skipped for dev builds, and when `SCARF_NO_ANALYTICS` or `DO_NOT_TRACK` is
-`true`/`1` or `DAFT_ANALYTICS_ENABLED` is `0`/`false`
-[SRC daft/scarf_telemetry.py:32-37 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/daft/scarf_telemetry.py#L32-L37); the wheel's compiled build type is
-`release`. A capsule must set the opt-out as functional environment. Otherwise a
-measured run makes unrelated outbound requests, and in a sandbox without egress
-its behaviour depends on how those requests fail.
+`import daft` calls a telemetry hook [SRC daft/__init__.py:54 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/daft/__init__.py#L54), and so does
+every `NativeRunner.run_iter` [SRC daft/runners/native_runner.py:90 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/daft/runners/native_runner.py#L90). Unless
+skipped, each call starts a daemon thread that makes best-effort GETs, with a
+timeout and swallowed errors, to `daft.gateway.scarf.sh` and `osstelemetry.io`
+carrying version, platform, Python and architecture
+[SRC daft/scarf_telemetry.py:40-129 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/daft/scarf_telemetry.py#L40-L129). The hook is skipped for dev builds,
+when `SCARF_NO_ANALYTICS` or `DO_NOT_TRACK` is `true`/`1` or
+`DAFT_ANALYTICS_ENABLED` is `0`/`false` [SRC daft/scarf_telemetry.py:32-37 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/daft/scarf_telemetry.py#L32-L37),
+and when creating the SSL context fails [SRC daft/scarf_telemetry.py:62-73 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/daft/scarf_telemetry.py#L62-L73).
+PyPI wheels are built with `build_type: release`
+[SRC .github/workflows/publish-pypi.yml:30 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/.github/workflows/publish-pypi.yml#L30), passed to the build as
+`RUST_DAFT_PKG_BUILD_TYPE` [SRC .github/workflows/build-wheel.yml:31-34 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/.github/workflows/build-wheel.yml#L31-L34),
+which Daft's build-type constant reads and which defaults to `dev` when unset
+[SRC src/common/version/src/lib.rs:3-9 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/common/version/src/lib.rs#L3-L9); the downloaded wheel's compiled
+strings contain `release`. A capsule should set the opt-out as functional
+environment, so that a measured run attempts no unrelated outbound requests and
+does not depend on how they fail in a sandbox without egress.
 
 ## Backend, pagination and fanout
 
@@ -166,13 +179,18 @@ Whether such a key makes the SDK's parse fail is unverified.
 
 A generic iterator requests each subsequent page from the previous page's token
 [SRC src/daft-io/src/object_io.rs:351-391 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/object_io.rs#L351-L391), so one directory's pages are a
-dependent chain. A 301 response is retried against the region named in
-`x-amz-bucket-region` [SRC src/daft-io/src/s3_like.rs:1035-1069 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L1035-L1069), but every
-page starts from the client's default region, so a wrong region costs a
-redirect on every page. The region must be set.
+dependent chain. A 301 response is retried against the region named in its
+`x-amz-bucket-region` header [SRC src/daft-io/src/s3_like.rs:1035-1069 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L1035-L1069), but
+each page's request starts from the client's default region, for delimiter and
+flat listings alike [SRC src/daft-io/src/s3_like.rs:1449-1459 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L1449-L1459),
+[SRC src/daft-io/src/s3_like.rs:1503-1513 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L1503-L1513). With a wrong region, each page
+therefore costs an extra request whenever S3 answers it with a usable 301; a
+301 without the header, or any other error status, fails the listing instead.
+The region must be set.
 
-The S3 source's `glob` supplies a fanout limit of 1,024 and a page size of
-1,000 when the caller passes none [SRC src/daft-io/src/s3_like.rs:1395-1418 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L1395-L1418),
+The S3 source's `glob` supplies a fanout limit of 1,024
+[SRC src/daft-io/src/s3_like.rs:68 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L68) and a page size of 1,000 when the caller
+passes none [SRC src/daft-io/src/s3_like.rs:1395-1418 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L1395-L1418),
 and the native glob scan always passes none. The glob engine then works as
 follows:
 
@@ -184,11 +202,12 @@ follows:
 3. At a `**` fragment the visit lists its directory with `delimiter=/` through
    `ls_with_prefix_fallback`, with the threshold `1024 / current_fanout`
    [SRC src/daft-io/src/object_store_glob.rs:447-457 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/object_store_glob.rs#L447-L457).
-4. That helper buffers the whole directory listing, every page, before
-   returning anything, counting common prefixes as it goes. If the count
-   exceeds the threshold it discards the buffer and returns a flat,
-   non-delimited prefix listing of the entire subtree instead, reporting zero
-   directories [SRC src/daft-io/src/object_store_glob.rs:233-299 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/object_store_glob.rs#L233-L299).
+4. That helper reads the directory listing page by page into a buffer,
+   counting common prefixes. If the count never exceeds the threshold, the
+   whole directory is buffered before anything is returned. As soon as the
+   count exceeds it, the helper discards what it has buffered and returns a
+   fresh flat, non-delimited prefix listing of the entire subtree, reporting
+   zero directories [SRC src/daft-io/src/object_store_glob.rs:233-299 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/object_store_glob.rs#L233-L299).
 5. Each common prefix is visited as a new task at the same `**` fragment, its
    fanout multiplied by the number of directories in the listing that found it,
    and each matching file is sent to the result channel
@@ -198,16 +217,17 @@ follows:
 Two consequences follow from source:
 
 - **The flat fallback is one serial page chain over a whole subtree.** A bucket
-  with more than 1,024 top-level prefixes is listed as a single non-delimited
-  chain from the root. Deeper down the threshold shrinks with accumulated
+  with more than 1,024 top-level prefixes is listed, after the root's partial
+  delimiter listing is discarded, as a single non-delimited chain from the
+  root. Deeper down the threshold shrinks with accumulated
   fanout (a root with 32 directories leaves each child a threshold of 32), so
   the bushy parts of a tree become serial chains. Parallelism comes only from
   directories that stay under the threshold. This is directory discovery with
   a serial fallback, not keyspace partitioning.
 - **A flat namespace is one serial delimiter chain, buffered whole.** With no
-  common prefix at the root, the root visit pages through every key with
-  `delimiter=/` and holds all of them in the per-directory buffer before the
-  first is emitted.
+  common prefix at the root the count never exceeds the threshold, so the root
+  visit pages through every key with `delimiter=/` and holds all of them in the
+  buffer before the first is emitted.
 
 These are mechanisms, not measured costs.
 
@@ -217,12 +237,15 @@ Concurrent S3 requests are bounded by a semaphore of
 `max_connections_per_io_thread` times the IO pool's thread count
 [SRC src/daft-io/src/s3_like.rs:736-750 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L736-L750). The pool has `min(8,
 available_parallelism)` threads [SRC src/common/runtime/src/lib.rs:25-27 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/common/runtime/src/lib.rs#L25-L27),
-[SRC src/common/runtime/src/lib.rs:248-259 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/common/runtime/src/lib.rs#L248-L259), and the per-thread default is 8
+[SRC src/common/runtime/src/lib.rs:248-259 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/common/runtime/src/lib.rs#L248-L259). The per-thread value is the
+Python `S3Config(max_connections=…)` argument
+[SRC src/common/io-config/src/python.rs:614-615 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/common/io-config/src/python.rs#L614-L615), default 8
 [SRC src/common/io-config/src/s3.rs:239-269 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/common/io-config/src/s3.rs#L239-L269): 64 permits on eight or more
 visible CPUs, 16 on two. A permit is held for one page request including its
-SDK retries [SRC src/daft-io/src/s3_like.rs:1442-1460 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L1442-L1460). The visit tasks
-themselves are unbounded. Achieved request concurrency is the smaller of the
-permits and the number of live page chains, and is unverified.
+SDK retries [SRC src/daft-io/src/s3_like.rs:1442-1460 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L1442-L1460). Visit tasks have no
+semaphore of their own. The permits and the number of live page chains are
+upper bounds on concurrent requests; scheduling, backoff and channel
+backpressure can keep the achieved figure lower, and it is unverified.
 
 The default S3 configuration [SRC src/common/io-config/src/s3.rs:239-269 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/common/io-config/src/s3.rs#L239-L269):
 `retry_mode` **adaptive**, `num_tries` 25, initial backoff 1,000 ms, connect and
@@ -250,11 +273,14 @@ avoids the limiter and is a supported setting.
 
 Credentials [SRC src/daft-io/src/s3_like.rs:503-550 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L503-L550): `anonymous=True` builds
 the client with no credentials provider; an explicit key and secret are used as
-given; otherwise the SDK's default chain is probed, a "not loaded" result
-silently becomes anonymous, and a provider timeout is retried with exponential
-backoff for up to 45 seconds [SRC src/daft-io/src/s3_like.rs:438-473 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L438-L473). A
-capsule must state anonymous or explicit credentials and never rely on the
-probe, both for identity and because a probe that times out lands inside the
+given; otherwise the SDK's default chain is probed
+[SRC src/daft-io/src/s3_like.rs:438-473 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L438-L473). A "not loaded" result is logged as
+a warning and the client proceeds anonymously. A provider timeout is retried by
+Daft's backoff helper for at most four attempts, with jittered sleeps, and
+stops early when 45 seconds have elapsed at the end of an attempt
+[SRC src/daft-io/src/retry.rs:20-71 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/retry.rs#L20-L71); the helper does not bound how long one
+attempt takes. A capsule must state anonymous or explicit credentials and not
+rely on the probe, both for identity and because a slow probe lands inside the
 timed window. A custom `endpoint_url` gets `https://` when it has no scheme,
 and forces path-style addressing unless `force_virtual_addressing` is set
 [SRC src/daft-io/src/s3_like.rs:478-500 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L478-L500), [SRC src/daft-io/src/s3_like.rs:677-678 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L677-L678).
@@ -272,9 +298,13 @@ listing, even when the consumer iterates. The glob result channel holds up to
 total memory bounded; no memory figure was observed.
 
 Errors: a `NotFound` from any listing is logged as a warning and dropped rather
-than failing the scan [SRC src/daft-local-execution/src/sources/glob_scan.rs:105-107 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-local-execution/src/sources/glob_scan.rs#L105-L107).
-In a static bucket a common prefix always lists something; in a bucket that
-changes during the listing, a vanished directory would be a silent gap.
+than failing the scan [SRC src/daft-local-execution/src/sources/glob_scan.rs:105-107 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-local-execution/src/sources/glob_scan.rs#L105-L107);
+every other error ends it [SRC src/daft-local-execution/src/sources/glob_scan.rs:108 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-local-execution/src/sources/glob_scan.rs#L108).
+A `NoSuchBucket` list response is converted to `NotFound`
+[SRC src/daft-io/src/s3_like.rs:361-366 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L361-L366), so by source a misspelt or missing
+bucket would produce warnings and zero rows rather than a failure; this needs a
+qualification fixture. In a bucket that changes during the listing, a vanished
+directory would likewise be a logged gap rather than an error.
 
 ## Knobs
 
@@ -285,7 +315,8 @@ changes during the listing, a vanished directory would be a silent gap.
 | `retry_mode`, `num_tries`, `retry_initial_backoff_ms` | `S3Config` | adaptive, 25, 1,000 ms | Effective (SDK retry config) |
 | `connect_timeout_ms`, `read_timeout_ms` | `S3Config` | 30,000 ms each | Effective (SDK timeout config) |
 | `anonymous`, `key_id`/`access_key`/`session_token`, `region_name`, `endpoint_url`, `force_virtual_addressing`, `requester_pays` | `S3Config` | see above | Effective |
-| `custom_retry_msgs`, `DAFT_S3_RETRY_ERROR_MSGS` | `S3Config`, env | none | Effective: adds a retry classifier [SRC src/daft-io/src/s3_like.rs:680-719 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L680-L719) |
+| `custom_retry_msgs` | `S3Config` | none | Effective: adds a retry classifier [SRC src/daft-io/src/s3_like.rs:680-719 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L680-L719) |
+| `DAFT_S3_RETRY_ERROR_MSGS` | env | unset | Read only by `s3_config_from_env` [SRC src/daft-io/src/s3_like.rs:401-435 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L401-L435); an explicitly constructed `S3Config` takes the argument or its empty default [SRC src/common/io-config/src/python.rs:595-633 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/common/io-config/src/python.rs#L595-L633), so it is inert for the proposed explicit config |
 | `verify_ssl=False`, `check_hostname_ssl=False` | `S3Config` | true | Rejected: client construction hits `unimplemented!` [SRC src/daft-io/src/s3_like.rs:614-630 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L614-L630) |
 | fanout limit, page size | private `io_glob` only | 1,024, 1,000 | Not reachable from `from_glob_path` |
 | `num_threads` | `set_runner_native` | CPU count | Compute threads only [SRC daft/runners/native_runner.py:69-77 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/daft/runners/native_runner.py#L69-L77); not IO width |
@@ -301,7 +332,7 @@ same identity, or sweep an ignored argument.
 
 ### Filtered objects
 
-Every emitted record passes `should_return`
+On the wildcard path every emitted record passes `should_return`
 [SRC src/daft-io/src/object_store_glob.rs:301-333 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/object_store_glob.rs#L301-L333), which lowercases a copy of
 the path for matching and drops: zero-byte keys ending in `/`; files named
 `_metadata`, `_common_metadata` or `_success`; names ending `.crc`; names
@@ -310,7 +341,10 @@ constants are [SRC src/daft-io/src/object_store_glob.rs:28-33 @ aad22b9](https:/
 valid S3 objects, and matching is case-insensitive, so `_SUCCESS` and
 `Part.CRC` are dropped too; emitted paths are not lowercased. **A complete glob
 is therefore not an unfiltered inventory.** A comparison has to apply the same
-exclusion to the reference, or report the excluded set.
+exclusion to the reference, or report the excluded set. (A non-wildcard
+pattern whose HEAD succeeds yields that one object without the filter
+[SRC src/daft-io/src/object_store_glob.rs:375-377 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/object_store_glob.rs#L375-L377); that path is not the
+proposed subject.)
 
 ### From emitted URI to key
 
@@ -347,17 +381,23 @@ groups it under `CommonPrefix=a//` when listing `Prefix=a/` with
    prefix `a/` again, which returns `CommonPrefix=a//` again.
 4. The fanout multiplier on each revisit is the number of directories in that
    listing [SRC src/daft-io/src/object_store_glob.rs:469-473 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/object_store_glob.rs#L469-L473). When `a/` holds
-   only that one common prefix the multiplier is 1, the threshold stays at
-   1,024, and fallback never fires
-   [SRC src/daft-io/src/object_store_glob.rs:276-291 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/object_store_glob.rs#L276-L291).
+   only that one common prefix the multiplier is 1, so every revisit keeps the
+   threshold the walk reached `a/` with: 1,024 divided by the fanout inherited
+   from its ancestors (512 if the root held two directories). With one
+   directory in the listing, the fallback fires only if that threshold is
+   already 0 [SRC src/daft-io/src/object_store_glob.rs:276-291 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/object_store_glob.rs#L276-L291).
+
+The derivation also needs delimiter traversal to reach `a/` in the first place.
+If `a/` or any ancestor switched to a flat listing, `a//b` is listed as an
+ordinary key and no Directory is revisited.
 
 The full-scan path passes `None` for the glob row limit
 [SRC src/daft-local-execution/src/sources/glob_scan.rs:78-90 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-local-execution/src/sources/glob_scan.rs#L78-L90), and the
 consumer reads the channel until every sender is dropped
 [SRC src/daft-io/src/object_store_glob.rs:671-684 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/object_store_glob.rs#L671-L684); each revisit holds a
-sender. Under those conditions the walk does not terminate: one task at a time
-re-issues the same `Prefix=a/` listing. The key `a//b` itself is never listed,
-because no request ever uses the prefix `a//`.
+sender. Under those conditions the walk has no exit in the cited code: one task
+at a time re-issues the same `Prefix=a/` listing. In this shape the key `a//b`
+itself is not listed, because no request uses the prefix `a//`.
 
 Added in December, from the same lines:
 
@@ -365,28 +405,37 @@ Added in December, from the same lines:
   root listing return `CommonPrefix=/`, emitted as `s3://bucket//`. Parsing that
   path trims leading slashes [SRC src/daft-io/src/utils.rs:43-46 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/utils.rs#L43-L46), giving an
   empty key, which is the root listing again. A bucket whose only top-level
-  prefix is `/` (every key begins with a slash) meets the one-child condition
-  at the root. This step depends on the `url` crate parsing `s3://bucket//`
-  with the path `//`, which was read, not tested.
-- **With more siblings the cycle becomes repeated work, not a hang.** If the
-  revisited listing holds `k ≥ 2` directories, each revisit multiplies fanout by
-  `k`, the threshold falls below `k` after about `log_k(1024)` rounds, and the
-  flat fallback then lists the subtree once and ends the cycle. Before that,
-  every round re-dispatches visits to all `k` siblings, so the subtree under
-  the looping prefix is walked repeatedly; `seen_paths` hides the duplicate
-  rows but not the requests.
-- **Stopping the consumer does not stop the walk.** Visits are detached
+  prefix is `/` (for example, one where every key begins with a slash) meets the one-child condition
+  at the root. The key is cut from the raw string after the parsed authority,
+  so this step needs only that the `url` crate parses `s3://bucket//` with
+  authority `bucket`; that was read, not tested.
+- **With siblings beside `a//`, the loop repeats work and then falls back.**
+  If the listing of `a/` holds `k ≥ 2` common prefixes, each revisit of `a//`
+  re-requests the parent listing `Prefix=a/` and re-dispatches a visit to every
+  sibling, with fanout multiplied by `k` each round. Once the threshold (1,024
+  over the inherited fanout times `k` per round) drops below `k`, the visit of
+  `a//` falls back to a flat listing, and that flat request keeps the
+  untrimmed prefix `a//` [SRC src/daft-io/src/s3_like.rs:1494-1513 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/s3_like.rs#L1494-L1513), so
+  `a//b` is listed then. The repeated work before that point is parent listings
+  plus repeated walks of the siblings' subtrees at shrinking thresholds; the
+  number of rounds depends on the inherited fanout, and whether each sibling
+  branch ends depends on its own shape. `seen_paths` hides duplicate rows, not
+  requests.
+- **Stopping consumption does not cancel the walk.** Visits are detached
   `tokio::spawn` tasks [SRC src/daft-io/src/object_store_glob.rs:431-437 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/object_store_glob.rs#L431-L437), a
   failed send is only logged [SRC src/daft-io/src/object_store_glob.rs:481-485 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-io/src/object_store_glob.rs#L481-L485),
-  and the revisit is dispatched whether or not a send succeeds. A `.limit()`
-  reached on other rows ends the DataFrame's consumption
-  [SRC src/daft-local-execution/src/sources/glob_scan.rs:136-171 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-local-execution/src/sources/glob_scan.rs#L136-L171), but a
-  one-child cycle keeps issuing LIST requests on the IO runtime until the
-  process exits.
+  and a revisit is dispatched whether or not a send succeeded. The glob-scan
+  task checks its remaining row limit only after it receives the next
+  non-empty chunk [SRC src/daft-local-execution/src/sources/glob_scan.rs:136-171 @ aad22b9](https://github.com/Eventual-Inc/Daft/blob/aad22b926e340b09449b4bcc61d95d9964473d31/src/daft-local-execution/src/sources/glob_scan.rs#L136-L171),
+  so a limit met on earlier rows does not by itself end that task while a
+  one-child cycle emits nothing; whether downstream operators stop the query
+  sooner was not traced. Nothing in the cited code cancels the visits: while
+  revisits keep succeeding and the IO runtime is alive, the cycle keeps issuing
+  LIST requests.
 
 The `seen_paths` set deduplicates emitted file paths, not directory visits, so
-it is not a cycle guard; fallback, an error, or process exit are the only ways
-out. This is a conditional derivation from source. No hang or repeated request
+it is not a cycle guard. In the cited code a fallback, an error, or the end of
+the runtime ends the loop. This is a conditional derivation from source. No hang or repeated request
 has been reproduced by this study, and it does not establish the cause of the
 upstream report below.
 
@@ -406,9 +455,12 @@ v0.7.26 → rc.1 on the listing path:
   `glob_scan.rs`, `native_runner.py`, `file_path.py`, `scarf_telemetry.py`,
   `io-config/src/s3.rs` and `daft-io/src/python.rs` are byte-identical.
   `object_store_glob.rs` changes one debug-log argument
-  [SRC src/daft-io/src/object_store_glob.rs:438-442 @ a037380](https://github.com/Eventual-Inc/Daft/blob/a0373800948d8e8f3c19fcebd309117dd661b98a/src/daft-io/src/object_store_glob.rs#L438-L442); `utils.rs` changes only
-  a test; `dataframe.py` changes only write methods and leaves the iterators on
-  the same lines; the runner changes add Ray autoscaling options.
+  [SRC src/daft-io/src/object_store_glob.rs:438-442 @ a037380](https://github.com/Eventual-Inc/Daft/blob/a0373800948d8e8f3c19fcebd309117dd661b98a/src/daft-io/src/object_store_glob.rs#L438-L442); `utils.rs` changes one
+  line inside a test. `dataframe.py` changes elsewhere in the file (writer
+  methods and the `unpivot`/`melt` defaults among them), while `iter_rows`,
+  `to_arrow_iter` and `iter_partitions` are unchanged and on the same lines.
+  The runner changes are on the Ray side (autoscaling options among them);
+  `native_runner.py` is byte-identical.
 - **Both findings stand at rc.1, on the same lines.** `results_buffer_size` is
   still dropped by `run_iter` [SRC daft/runners/native_runner.py:85-129 @ a037380](https://github.com/Eventual-Inc/Daft/blob/a0373800948d8e8f3c19fcebd309117dd661b98a/daft/runners/native_runner.py#L85-L129), and
   the cycle's steps are unchanged
@@ -444,11 +496,15 @@ observed:
 `BehaviorVersion::latest()` is `v2026_01_12` in both resolved
 `aws-smithy-runtime-api` versions, so the behaviour-version defaults Daft
 inherits do not move with the bump, and the legacy retry token-bucket costs are
-unchanged without the 2.1 opt-in. The `ListObjectsV2` operation module otherwise
-differs only by interceptor wrapping and an opt-in telemetry capture.
+unchanged without the 2.1 opt-in. Beyond the clock-skew classifier, the
+`ListObjectsV2` operation diff also wraps its interceptors, adds an opt-in
+telemetry capture, and switches response parsing to a config-aware
+deserializer whose header handling gains an optional non-UTF-8 skip; their
+runtime effect is not inferred here.
 
-`main` at `865feff` adds nine commits after rc.1. None touches the listing path;
-the nearest adds a user-agent option to the separate HTTP source.
+`main` at `865feff` adds nine commits after rc.1. None changes the listing-path
+files named above; the nearest change adds a user-agent option to the separate
+HTTP source's configuration.
 
 ## Upstream reports and open work
 
@@ -528,9 +584,9 @@ Against the October text, at the same pin:
 - **Re-verified:** every kept anchor was re-read at `aad22b9`; ranges that
   overran or stopped short were corrected (the glob filter and the directory
   helper overran; the iterator span now covers all three iterators). The two notable findings hold: `results_buffer_size` is
-  dropped by `NativeRunner.run_iter`, now traced through every forwarder, and
-  the one-child `a//b` cycle holds under the same conditions, still
-  unreproduced.
+  dropped by `NativeRunner.run_iter`, now traced from all three iterators, and
+  the one-child `a//b` cycle holds, with its preconditions now stated in full
+  (inherited threshold, no earlier flat fallback); it is still unreproduced.
 - **Corrected:** the SDK version is the resolved 1.124.0, not the 1.119.0
   requirement. "Flat-prefix fallback" is now stated as a single serial page
   chain over the subtree.
@@ -538,8 +594,9 @@ Against the October text, at the same pin:
   the cycle, the many-sibling repeated-work variant, and the detached-task
   behaviour after the consumer stops; telemetry and its opt-out; adaptive retry
   as the default and the resolved SDK's limiter defect; the default-chain
-  credential probe; per-page region redirects; no `EncodingType`; `NotFound`
-  dropped as a warning; `use_ssl` inert and `verify_ssl=False` rejected; the
-  unreleased rc.1 and `main` section.
+  credential probe; conditional per-page region redirects; no `EncodingType`;
+  `NotFound` (including `NoSuchBucket`) dropped as a warning; `use_ssl` and,
+  for an explicit config, `DAFT_S3_RETRY_ERROR_MSGS` inert; `verify_ssl=False`
+  rejected; the unreleased rc.1 and `main` section.
 - **Dropped:** nothing. The comparison links to obstore and DataChain were
   re-read at their commits.
