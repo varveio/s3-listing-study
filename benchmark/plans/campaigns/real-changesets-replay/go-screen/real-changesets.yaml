@@ -4,22 +4,25 @@
 # the count below are in README.md beside this file.
 #
 # Every row is an uncalibrated functional screen under the methodology's
-# 2026-12-16 screening change (docs/methodology.md, Stage 1). The cells are
-# seven of the NARA configurations (campaigns/nara-replay/go-screen/). A flat
-# namespace gives a prefix walker no prefix to fan out over, so neither its
-# width nor s7cmd's discovery depth can change what it does here; the
-# prefix-discovery tools therefore run only at their documented defaults
-# (rclone walk c8, s7cmd c64 depth 2, ps3 prefix-count 500), while the range
-# tools keep both widths. The methodology does not require every eligible
-# configuration to enter every rung: eligibility asks only that a
-# configuration completed at least one rung and passed rule 1 on every rung it
-# entered. Every cell is CONDITIONAL: a cell is dispatched only if the same configuration's NARA
-# attempt passed rule 1 (after any permitted replacement) and, for a mode
-# declared accumulating, rule 2 applied to that NARA attempt projects this rung
-# below its ceiling, or in the 80-100 % band, where the cell runs once to
-# confirm. rclone recursive-walk is the one accumulating mode here (projection
-# max_rss_kb x 13,868,442 / 13,540,310 against 8 GiB). A configuration that does
-# not qualify is not carried further, and its cell is not dispatched.
+# 2026-12-16 screening change (docs/methodology.md, Stage 1). The cells are the
+# ten NARA configurations (campaigns/nara-replay/go-screen/): every
+# configuration that can be eligible by the time this rung runs enters it, so
+# none keeps its eligibility by skipping the rung its siblings face. That
+# includes s7cmd depth 4 c64, which by then can have completed two rungs. On a
+# slash-free namespace rclone's walk and s7cmd's discovery find no folder and
+# drain one chain whatever their width or depth; ps3 discovers character
+# prefixes without a delimiter, so it can still divide this keyspace, and it
+# runs only prefix-count 500 because its 5000 arm is unresolved on FourCast
+# (receipts/fourcast-go-screen-20261216/).
+#
+# Every cell is CONDITIONAL: it is dispatched only if the same configuration
+# passed rule 1 (after any permitted replacement) on every rung it entered
+# (FourCast, or its FourCast addendum, and NARA) and, for a mode declared
+# accumulating, rule 2 applied to its NARA attempt projects this rung below its
+# ceiling, or in the 80-100 % band, where the cell runs once to confirm.
+# rclone recursive-walk is the one accumulating mode here (projection
+# max_rss_kb x 13,868,442 / 13,540,310 against 8 GiB). A configuration that
+# does not qualify is not carried further, and its cell is not dispatched.
 #
 # The fixture is the 2026-09 release's flat fixture: Java-era sorted parts,
 # stamped by Java Swath's --sort, which the Go server opens through its legacy
@@ -30,11 +33,10 @@
 #
 # Against NARA two things move with the fixture: its deadlines (122 / 88 / 88
 # ms, the release's real-changesets treatment from us-west-2,
-# docs/instrument.md) and the timeout. On a flat namespace a prefix-discovery
-# walker finds no prefix and drains one chain of about 13,869 pages, which at
-# these deadlines is 1,220 to 1,692 s before any client cost; the screen's
-# 1,800 s would decide those cells, so this rung uses the release's flat
-# timeout, 5,400 s. The box, split and replay settings are the screen's:
+# docs/instrument.md) and the timeout. On a flat namespace rclone's walk and
+# s7cmd drain one chain of about 13,869 pages, which at these deadlines is
+# 1,220 to 1,692 s before any client cost; the screen's 1,800 s would decide
+# those cells, so this rung uses the release's flat timeout, 5,400 s. The box, split and replay settings are the screen's:
 # n4-highcpu-8, subject 2 vCPU / 8 GiB, replay 4 vCPU / 4 GiB, on Spot, one
 # attempt per cell, unverified as a fit for this fixture.
 #
@@ -89,9 +91,12 @@ tools:
   rclone:
     cases:
       - {mode: recursive-walk, concurrency: 8, purpose: diagnostic}
+      - {mode: recursive-walk, concurrency: 64, purpose: diagnostic}
   s7cmd:
     cases:
+      - {mode: recursive-tsv-nosort, concurrency: 16, config: {parallel_depth: 2}, purpose: diagnostic}
       - {mode: recursive-tsv-nosort, concurrency: 64, config: {parallel_depth: 2}, purpose: diagnostic}
+      - {mode: recursive-tsv-nosort, concurrency: 64, config: {parallel_depth: 4}, purpose: diagnostic}
   ps3:
     cases:
       - {mode: list, config: {prefix_count: 500}, purpose: diagnostic}

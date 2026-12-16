@@ -2581,11 +2581,8 @@ _RUNG_CELLS = {
     ("swath", "list-tsv", 64, (), False, WIDE_BOX),
 }
 _DEPTH4_C64 = ("s7cmd", "recursive-tsv-nosort", 64, (("parallel_depth", 4),), False, WIDE_BOX)
-# On a flat namespace the prefix-discovery tools run only at their defaults.
-_FLAT_CELLS = _RUNG_CELLS - {
-    ("rclone", "recursive-walk", 64, (), False, WIDE_BOX),
-    ("s7cmd", "recursive-tsv-nosort", 16, _DEPTH2, False, WIDE_BOX),
-}
+# Every configuration that can be eligible by the flat rung enters it.
+_FLAT_CELLS = _RUNG_CELLS | {_DEPTH4_C64}
 GO_SCREEN_RUNGS = {
     "fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml": (
         "eb0e7f5af5a2dca9bf1b733572dcb3deef8b6573478021280c0627b6401f6684",

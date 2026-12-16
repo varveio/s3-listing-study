@@ -5,26 +5,43 @@
 #
 # Every row is an uncalibrated functional screen under the methodology's
 # 2026-12-16 screening change (docs/methodology.md, Stage 1). The entrants are
-# what the rules leave after the FourCast rung
-# (campaigns/fourcast-replay/go-screen/), not a choice:
-# - in: the configurations of the two selection categories that passed rule 1
-#   on FourCast and that rules 2 and 3 do not stop. Prefix discovery: rclone
-#   recursive-walk c8 and c64 (rule 2 projects 5 % and 14 % of the 8 GiB
-#   ceiling here), s7cmd recursive-tsv-nosort depth 2 c16 and c64, ps3 list
-#   prefix-count 500, and s7cmd recursive-tsv-nosort depth 4 c64, the
-#   discovery-depth configuration the 2026-12-16 addenda change declares
-#   (campaigns/fourcast-replay/go-screen-addendum-s7cmd-depth/); it advances
-#   here only if its FourCast addendum attempt passes rule 1. Range splitting:
-#   s3p ls-raw c16 and c100, swath list-tsv c16 and c64.
-# - out: ps3 prefix-count 5000 (unresolved on FourCast: a Spot preemption, then
-#   a timeout graded PRESSURE_DEGRADED, so it completed no rung); the six
-#   serial chains (rule 3 retires them after the first rung; five are projected
-#   in report prose, and s3-fast-list list is not, because rule 2 projects it
-#   to 126 % of its ceiling here); and the assisted modes, s5cmd
-#   fanout-fixture-with-dirs and s3-fast-list list-hinted-fixture. The
-#   methodology keeps assisted modes out of both selection places, so no rule
-#   needs them on a later rung; their FourCast rows stand as their record, and
-#   they would need NARA companions staged first.
+# what the rules leave after the FourCast rung, whose record is
+# receipts/fourcast-go-screen-20261216/ (receipt.json sha256 225162f9...); the
+# attempt ids below are that receipt's:
+# - in: the selection-category configurations that passed rule 1 there (both
+#   exits 0, row_count 4,081,170, replay evidence COMPLETE) and that rules 2
+#   and 3 do not stop. Prefix discovery: rclone recursive-walk c8 and c64
+#   (rclone.83e61925433d.s1, rclone.8c9f50840322.s1), s7cmd
+#   recursive-tsv-nosort depth 2 c16 and c64 (s7cmd.8e506aee29f3.s1,
+#   s7cmd.f47bf138c161.s1), ps3 list prefix-count 500 (ps3.10584f53708d.s1),
+#   and s7cmd recursive-tsv-nosort depth 4 c64, the discovery-depth
+#   configuration the 2026-12-16 addenda change declares
+#   (campaigns/fourcast-replay/go-screen-addendum-s7cmd-depth/), CONDITIONAL on
+#   its addendum attempt passing rule 1. Range splitting: s3p ls-raw c16 and
+#   c100 (s3p.e932cd6e2002.s1, s3p.eb6e7222bc60.s1), swath list-tsv c16 and c64
+#   (swath.f7bfce5dfec9.s1, swath.2acf57b2d50a.s1).
+#   Rule 2 for rclone's walk is arithmetic over the receipt's max_rss_kb:
+#   130,912 and 360,768 KiB x 13,540,310 / 4,081,170 = 434,334 and 1,196,939
+#   KiB, 5.2 % and 14.3 % of the 8 GiB ceiling.
+# - out: ps3 prefix-count 5000. Its first attempt (ps3.0b5e4e28d5ae.s1) has no
+#   bound evidence, which rule 1 treats as inconclusive; its one replacement
+#   (ps3.0b5e4e28d5ae.s2) timed out at 1,800 s (exit 124, no row count). That
+#   attempt's grade, PRESSURE_DEGRADED, is from the campaign report, not a
+#   receipt field, and makes it unresolved infrastructure; either way it did not
+#   pass rule 1 and completed no rung. The six serial chains: rule 3 retires
+#   them after the first rung. s3-fast-list list is also stopped by rule 2
+#   (795,224 KiB x 13,540,310 / 4,081,170 = 2,638,356 KiB, 125.8 % of its
+#   2 GiB ceiling, s3-fast-list.a0096d44a5ba.s1), so it is not projected. The
+#   assisted modes, s5cmd fanout-fixture-with-dirs and s3-fast-list
+#   list-hinted-fixture: the methodology keeps them out of both selection
+#   places, so no rule needs them on a later rung; their FourCast rows stand as
+#   their record, and they would need NARA companions staged first.
+#
+# Disclosure: Swath's range engine fixes its structure probe at two folder
+# levels, a constant its source attributes to the FourCast bucket ("on
+# fourcastnetgfs the first two levels gave 93 % of the folder pivots, so the
+# probe stops there", internal/source/keyrange/structure.go:37-41 at v0.6.0).
+# It is not a command-line knob; no cell compensates for it.
 #
 # One variable moves against the FourCast screen: the fixture, with its own
 # deadlines (86 / 44 / 50 ms, the release's NARA treatment, docs/instrument.md).
@@ -34,10 +51,11 @@
 #
 # Staged count (rule 1): 13,540,310, the row total of the fixture's
 # manifest.json. The fixture holds 4 directory markers (zero-byte keys ending
-# in "/"); see README.md. rclone recursive-walk runs --files-only, which drops
-# directory markers from its listing, so its staged count is 13,540,306. Every
-# other mode here prints every object, markers included, and must count
-# 13,540,310; none prints common prefixes as rows.
+# in "/"); see README.md. rclone recursive-walk runs --files-only, and rclone's
+# entry documents a trailing-slash object surfacing as an IsDir entry, which
+# --files-only leaves out, so its staged count is 13,540,306 (source reading
+# and the fixture). No other entrant documents leaving such objects out; each
+# must count 13,540,310, and none prints common prefixes as rows.
 #
 # Accumulating modes (rule 2): rclone recursive-walk, as on FourCast (a
 # precaution; see that plan). Rule 2 at the flat rung reads these rows.
