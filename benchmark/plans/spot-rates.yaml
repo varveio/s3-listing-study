@@ -1,4 +1,4 @@
-# Spot rates `campaign decide` prices a reserve and a spend account with.
+# Spot rates `campaign.py rules reserve` prices spend and a dispatch reserve with.
 #
 # ESTIMATES, not quotes. They are the hourly rates the 2026-12 campaign's
 # first-rung dispatch reserve was computed with, as the operator took them on

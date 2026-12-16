@@ -1,0 +1,7 @@
+# What `campaign.py rules` reads for the NBM diagnostic revisit beside it,
+# transcribing its header.
+rules_version: 1
+plan: noaa-nbm-grib2-pds.yaml
+plan_sha256: 6ddc2031521148cfabb8401cb9d8d8e8276ce3522ba7748db97a7a209c6dfec2
+# Java-era sorted parts: the audited count (README.md beside this file).
+staged_count: {rows: 66405936, source: audit, exclusions: []}
