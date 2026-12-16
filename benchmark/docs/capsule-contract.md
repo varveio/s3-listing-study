@@ -172,7 +172,7 @@ this table exists to prevent.
 ## Signing is declared, never assumed
 
 Whether a request is signed is a fact about the subject, not a plan's
-preference. Four of the eleven tools have no unsigned request path. So the
+preference. Four of the ten registered tools have no unsigned request path. So the
 capsule declares what it can issue, and the resolver obeys:
 
 - no unsigned path → the case signs;
@@ -200,9 +200,9 @@ ran unsigned, because four capsules pinned `--no-sign-request` in argv and never
 read the stratum at all.
 
 The harness passes a derived `signed` boolean — `auth_role is not None` —
-because signing is also an argv decision inside six capsules: `--no-sign-request`
-in aws-cli, s5cmd, s3-fast-list and swath, `--target-no-sign-request` in s7cmd,
-and a branch in rclone. *Which* identity signs stays the harness's business and
+because signing is also an argv decision inside five registered capsules:
+`--no-sign-request` in aws-cli, s5cmd and s3-fast-list, `--target-no-sign-request`
+in s7cmd, and a branch in rclone (the retired Java Swath capsule was a sixth). *Which* identity signs stays the harness's business and
 never reaches the subject.
 
 ## A custom endpoint is a request, not a global redirect
@@ -301,7 +301,7 @@ Reserving a name costs a line in a capsule; discovering after a campaign that
 the axis was unrecorded costs the campaign.
 
 **A tool with no such knob is a different answer from a tool we did not ask.**
-Six of the eleven expose nothing and list at whatever their own default is, and
+Six of the ten registered tools expose nothing and list at whatever their own default is, and
 the study does not currently know those numbers. That is an honest absent value
 rather than a hidden one — and unfinished work under the comparable-setup-effort
 rule in [`../../AGENTS.md`](../../AGENTS.md). Those defaults are facts about
@@ -479,14 +479,15 @@ gzip applied to already-compressed columnar data, under a name that called it a
 log. `output_target` has been a hashed field of every measurement identity,
 fixed at `"file"`, the whole time.
 
-Only two of the eleven subjects can write a listing to a path, so
+Only one of the ten registered subjects can write a listing to a path (the
+retired Java Swath was the second), so
 `product_channel` says which mechanism this mode uses:
 
 | Channel | Who writes it | Subjects |
 | --- | --- | --- |
-| `stdout` | the worker redirects fd 1 into the declared path | the nine that only print — `aws-cli`, `s5cmd`, `rclone`, `minio-mc`, `s7cmd`, `s3kor`, `s3p`, `ps3`, `s4cmd`, plus swath's text formats |
+| `stdout` | the worker redirects fd 1 into the declared path | the nine that only print — `aws-cli`, `s5cmd`, `rclone`, `minio-mc`, `s7cmd`, `s3kor`, `s3p`, `ps3`, `s4cmd` (and the retired Java Swath's text formats) |
 | `file` | the capsule points the tool's own flag there | `s3-fast-list` (`--output-parquet-file`) |
-| `dataset` | the same, except what it writes is a directory of parts | swath's Parquet modes (`-o`) |
+| `dataset` | the same, except what it writes is a directory of parts | none registered now; the retired Java Swath's Parquet modes (`-o`) |
 
 `aws-cli`'s `--output` is the *format* selector (`text`/`json`/`yaml-stream`),
 not a destination, which is why it sits in the first row.

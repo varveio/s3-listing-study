@@ -325,17 +325,53 @@ every row and moves with any change to what ran, but a slice alone does not
 say which capsule produced it, so the mapping is declared:
 `benchmark.contract.RETIRED_CAPSULES` records every slice the retired
 implementation's rows carry (for Swath, the eleven the release's
-`subjects.json` lists), and the current implementation is its registered
-build's slice, computed from the tree, plus any earlier slices verified and
-recorded there. `benchmark.contract.implementation` answers from that table and
-refuses a slice on no record. A clock cannot do this job: when a row was
-journaled says nothing about which executable it ran.
+`subjects.json` lists), and the current implementation is exactly the slice its
+registered build computes from the tree. `benchmark.contract.implementation`
+answers from that and refuses any other slice. A clock cannot do this job: when
+a row was journaled says nothing about which executable it ran. Rows of an
+earlier build of the *current* implementation are refused too; the next time a
+reused id is retargeted, its superseded build gets its own explicit, reviewed
+lineage record rather than a looser rule.
 
-Every reader that would consult an adapter asks first: reporting and
-verification leave another implementation's row unclassified, the exporter and
-chart renderer refuse it, receipts label it, and the ledger refuses to journal
-any new attempt, submitted, retried or resolved from a slot, whose slice is not
-the current implementation's.
+Where a ledger row stores the case inputs its case id was hashed from, the
+row's slice must be the one those inputs name and the case id must be their
+hash (`benchmark.contract.row_implementation`), or the row is refused before
+anything dispatches on it.
+
+What each reader does with a row its current capsule did not produce:
+
+- **report** leaves it unclassified (out of every stratum and every rate line);
+- **verify** records an identity gap, before splitting rate from timing cases,
+  so it is never normalized, counted as a rate success, or given a verdict or
+  a `verify.json`;
+- **export** refuses it, before any adapter is consulted;
+- **the chart renderer** refuses a selection that mixes implementations under
+  one tool name or holds an unknown slice; a selection that is wholly one
+  implementation, historical rows included, is drawn, by design;
+- **receipts** label every attempt with its implementation;
+- **submission** refuses an image set whose recorded slice, build hash or
+  adapter digest for a reused id is not the registered build's, before anything
+  renders or launches, and the ledger refuses to journal any attempt (submit,
+  retry, resolved slot, Docker session) whose slice is not current.
+
+### The trust boundary
+
+These guards defend against stale, mixed or mistaken inputs produced by the
+harness's own tooling: an old image set, an old ledger row, a retry of a
+frozen request, a wrong or outdated release spec, a release directory reached
+by another spelling. They do not defend against a ledger, image set or release
+file someone edited by hand to carry identities it did not earn. Two things are
+deliberately not built, and are known limits:
+
+- a slice is not bound to the image's immutable metadata at run time, so an
+  image set whose recorded facts were all rewritten to the registered build's
+  would pass the preflight;
+- public rows are not checked against the release tag's provenance when a
+  release is rendered, so a hand-edited `attempts.jsonl` carrying a different
+  slice would be drawn as that slice says.
+
+The committed checksums and the release tag are what make such an edit
+visible (`publishing.md`).
 
 ## Executor strata
 

@@ -216,7 +216,13 @@ Fixture identity and sorted-serving eligibility are separate checks.
 `fixture_sha256` proves which files were staged; it does not prove that the
 replay server may use its sorted path.
 
-For object-mode Parquet output produced by current Swath with `--sort`, use the
+These rules describe the fixture captures behind the `2026-09-scale-diagnostics`
+release, all made by the Java implementation of Swath (now the retired record
+at [`tools/swath-java/`](../../tools/swath-java/README.md)); "Swath" below means
+that implementation and its `list --sort`. No registered subject captures
+fixtures at this commit.
+
+For object-mode Parquet output produced by the Java Swath with `--sort`, use the
 completed dataset's `data/*.parquet` parts directly. With the same
 `swath.sort.*` settings (including the defaults), live `--sort` and
 `swath-replay sort-fixture` use the same final-file writer, so both produce the
@@ -224,9 +230,9 @@ same replay-relevant order, page/dictionary geometry, and footer stamps. They
 are not promised to be byte-for-byte identical: part boundaries and compressed
 bytes may differ. A second sort adds no missing replay contract to fresh
 `--sort` output. This is also the rule stated by the
-[current Swath replay documentation](https://github.com/varveio/swath/blob/00886330fcd15ff5dad2430122e331e91a340c31/docs/swath-replay.md#sort-a-legacy-capture-sort-fixture).
+[Java Swath's replay documentation at that revision](https://github.com/varveio/swath/blob/00886330fcd15ff5dad2430122e331e91a340c31/docs/swath-replay.md#sort-a-legacy-capture-sort-fixture).
 
-The `--sort` qualifier is load-bearing. Current Swath output produced without
+The `--sort` qualifier is load-bearing. Java Swath output produced without
 it, a DuckDB `ORDER BY`/`COPY` rewrite, foreign Parquet, or a legacy unstamped
 capture does not become sorted-eligible merely because a row scan finds keys in
 order. Transform such input once with `swath-replay sort-fixture`, or declare

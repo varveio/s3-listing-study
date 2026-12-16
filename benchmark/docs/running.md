@@ -90,7 +90,8 @@ tool enforces for you; a missing item surfaces as a provider error mid-campaign.
    fixture canary does not qualify that download and manifest-check branch. Before
    hashing or uploading a fixture, apply the separate
    [fixture-preparation and sorted-eligibility rule](../plans/README.md#fixture-preparation-and-sorted-eligibility):
-   current Swath `--sort` output is already prepared, while ordered-but-unstamped
+   Java Swath `--sort` output (what every current fixture was captured with) is
+   already prepared, while ordered-but-unstamped
    Parquet is not.
 6. **Credential secret**, if any case signs: one
    `projects/<p>/secrets/<s>/versions/<v>` resource whose payload is the

@@ -5,7 +5,10 @@
 # HISTORICAL: this records the 2026-08-18 pilot and runs only at its harness
 # revision, 7447ced, whose toolbox still carried the Java Swath (`swath` below
 # is /opt/java/openjdk/bin/java -jar /opt/swath/swath.jar). At a later HEAD the
-# toolbox has no such executable; check out 7447ced to reproduce it.
+# toolbox has no such executable. The script itself landed after 7447ced, so
+# copy it somewhere outside the repository first, then build the toolbox from a
+# detached checkout of 7447ced (`git worktree add --detach <dir> 7447ced`) and
+# run the copy.
 #
 # Prerequisites, in order:
 #   swath list s3://noaa-ghcn-pds/parquet/by_station/ --region us-east-1 \
@@ -13,7 +16,7 @@
 #   swath-replay-server sort-fixture --capture "$DIR/capture/data" --output "$DIR/sorted"
 #   swath-replay-server serve --fixture "$DIR/sorted" --bucket noaa-ghcn-pds \
 #     --host 0.0.0.0 --port 19090 --parquet-connections 4
-#   git checkout 7447ced   # the pilot's harness revision, per RECEIPT.md
+#   (in the detached 7447ced checkout, per the note above)
 #   python -m benchmark.build_image --harness-revision "$(git rev-parse HEAD)" \
 #     --tag s3ls-toolbox:pilot
 #

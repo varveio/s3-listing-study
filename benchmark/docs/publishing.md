@@ -109,12 +109,15 @@ until the exporter runs again. The validator will say so.
   (`benchmark.contract.RETIRED_CAPSULES`). Every row carries the tool slice of
   the build that ran it, and `benchmark.contract.implementation` maps a reused
   id's slice to a capsule positively: a retired capsule's recorded slices, or
-  the current registered build's (plus any verified earlier ones). A retired
-  implementation's row is refused before any adapter classifies it, with the
-  release and tag that publish it; a slice on no record is refused as unknown.
-  Version does not route these rows: some report none. The chart renderer
-  refuses a figure whose rows for one tool name come from more than one
-  implementation, or from an unknown one.
+  exactly the current registered build's. A retired implementation's row is
+  refused before any adapter classifies it, with the release and tag that
+  publish it; a slice on no record, or one the row's own case inputs
+  contradict, is refused as unknown. Version does not route these rows: some
+  report none. The chart renderer refuses a figure whose rows for one tool name
+  come from more than one implementation, or from an unknown one. What these
+  guards do and do not defend against is `identity.md` § *The trust boundary*.
+- **A release id is one path component.** No export, reseal or redraw writes
+  into a directory that resolves to a frozen release, whatever it is called.
 
 ## What the validator checks
 
