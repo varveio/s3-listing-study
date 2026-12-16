@@ -1,13 +1,13 @@
 {
   "tool": "s7cmd",
-  "tool_version": "1.5.0",
-  "tool_build_sha256": "ec001c1dae71537eb8bc99359334b3be91c1bcaed1e7cca2271dede602f43d60",
-  "tool_artifact": {"kind":"release-archive","locator":"https://github.com/nidor1998/s7cmd/releases/download/v1.5.0/s7cmd-1.5.0-linux-glibc2.28-x86_64.tar.gz","sha256":"34ecf3a725e835e88ad115a73d6e7b3a324c95677439c43f5baec536d8a6b3ad"},
+  "tool_version": "1.11.0",
+  "tool_build_sha256": "bdfba047cd5588baf8c390934d0c26792e8dff2e40032f515e8b562947a8cd76",
+  "tool_artifact": {"kind":"release-archive","locator":"https://github.com/nidor1998/s7cmd/releases/download/v1.11.0/s7cmd-1.11.0-linux-glibc2.28-x86_64.tar.gz","sha256":"52800cd67a511d1b80873b8d736e122c17f6ba40b907875e5d0cf8195a0477e9"},
   "subject_workdir": "/home/s7cmd",
   "executable": [
     "/usr/local/bin/s7cmd"
   ],
   "command": "adapter/command.py",
   "normalizer": "adapter/normalize.py",
-  "adapter_bundle_sha256": "a14af75adc0e7eae7b0bdd4ca1dc8c4291c97970bcb7da80f184f630408a6ed8"
+  "adapter_bundle_sha256": "190c1cdfcb2ac9914abf5049507e348386622e846e0dd7ca9ab581ba6bf12bb6"
 }

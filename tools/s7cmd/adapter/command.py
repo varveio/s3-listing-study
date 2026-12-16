@@ -21,13 +21,18 @@ and has not been exercised by a committed run."""
 
 CONCURRENCY = Ceiling(64, "help")
 """s7cmd's own width when unsilenced: `--max-parallel-listings [default: 64]`
-(`receipts/smoke/_build/help-and-version.txt:328`).
+(`receipts/observations-v1.11.0/image/ls-help.txt:326`; the same default at
+v1.5.0, `receipts/smoke/_build/help-and-version.txt:328`).
 
-A ceiling because the number only sizes the `Arc<Semaphore>` that bounds prefix
-discovery: the achieved width is however many sub-prefixes the delimiter walk
-finds down to `--max-parallel-listing-max-depth` (default 2), and a bucket with
-no `/` hierarchy discovers none and drains sequentially at width 1. So the
-effective width is a fact about the run and belongs in evidence.
+A ceiling because the number only sizes the `Arc<Semaphore>` every listing task
+holds while it pages: since s3ls-rs 1.1.0 that includes the sequential leaf
+scans below `--max-parallel-listing-max-depth` (default 2), so it bounds the
+`ListObjectsV2` requests in flight. The achieved width is however many prefixes
+the delimiter walk has found and not yet finished, and a bucket with no `/`
+hierarchy discovers none and drains sequentially at width 1. So the effective
+width is a fact about the run and belongs in evidence. (At s3ls-rs 1.0.3, the
+engine behind every v1.5.0 record, a leaf scan released its permit before
+paging, so the number did not bound leaf scans at all.)
 
 What a campaign asks s7cmd for is plan content -- the historical cap of 16 is a
 `concurrency` row field in `benchmark/plans/buckets/*.yaml`, where it is visible
@@ -72,8 +77,8 @@ MODES = {
     ),
     # The full-fidelity mode that reaches `--no-sort`: the Aggregator streams,
     # so records arrive in listing order (lexicographic within one op,
-    # interleaved across parallel ops) and RSS stays near-constant instead of
-    # growing with the Vec.
+    # interleaved across parallel ops) and RSS is bounded by the engine's
+    # channel queues instead of growing with the Vec.
     "recursive-tsv-nosort": Mode(
         product="text",
         fields=ALL_FIELDS,

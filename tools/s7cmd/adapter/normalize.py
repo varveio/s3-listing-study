@@ -10,8 +10,9 @@ Every mode is a SELECT: the TSV family is tab-separated, ``--json`` is NDJSON,
 and the aligned and ``-1`` sinks are regular line formats one expression reaches.
 Framing and validation stay in ``contract`` via ``emit_result``.
 
-mtime is s7cmd's native ``YYYY-MM-DDTHH:MM:SSZ`` (chrono ``SecondsFormat::Secs``,
-already zoned ``Z``), passed through unchanged; containers run ``TZ=UTC``. The
+mtime is s7cmd's native ``YYYY-MM-DDTHH:MM:SSZ`` (whole-second RFC 3339, already
+zoned ``Z``; s3ls-rs 1.4 renders it with ``time`` where 1.0 used chrono, to the
+same spelling), passed through unchanged; containers run ``TZ=UTC``. The
 ETag is UNQUOTED — the TSV formatter already trims the quotes, the JSON value
 keeps them and this adapter strips them.
 
