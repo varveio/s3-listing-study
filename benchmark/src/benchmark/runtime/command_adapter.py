@@ -40,9 +40,11 @@ the loader refuses any other number, which is what keeps this one decision one
 decision.
 """
 
-PRODUCTS = ("text", "parquet", "parquet-sorted")
+PRODUCTS = ("text", "parquet", "parquet-sorted", "sqlite")
 """The shared output vocabulary. ``text`` means the same thing for every tool,
-which is what lets a report group a text stratum and keep Parquet out of it."""
+which is what lets a report group a text stratum and keep Parquet out of it.
+``sqlite`` is a tool's own SQLite catalog holding the listing (DataChain's
+``read_storage`` snapshot): neither text nor Parquet, so its own stratum."""
 
 PRODUCT_CHANNELS = ("stdout", "file", "dataset")
 """How a mode's product reaches the file it is published as.
