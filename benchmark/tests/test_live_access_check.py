@@ -14,6 +14,7 @@ from urllib.parse import parse_qsl, quote, quote_plus, unquote, urlsplit
 from xml.sax.saxutils import escape as xml_escape
 
 import pytest
+import yaml
 
 from benchmark import batch_client, live_access_check
 from benchmark.contract import CREDENTIAL_ENV_VAR
@@ -31,7 +32,7 @@ from benchmark.live_access_check import (
 from tests.test_campaign import AUTH_SECRET, REPLAY_CANARY, SUITE, image_set_document
 
 ROOT = Path(__file__).resolve().parents[2]
-LIVE_PLAN = ROOT / "benchmark/plans/campaigns/fourcast-live-only/noaa-nws-fourcastnetgfs-pds.yaml"
+LIVE_PLAN = ROOT / "benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml"
 NOW = datetime(2026, 12, 17, 12, 34, 56, tzinfo=UTC)
 # Made-up values: nothing here is, or is shaped like, a real credential.
 ACCESS_KEY = "AKIDMADEUPFORTEST"
@@ -591,7 +592,7 @@ def run_args(tmp_path: Path, *, metadata: Mapping[str, str] | None = None) -> li
     return [
         "run",
         *("--job-name", "s3-listing-study-access-20261217-123456"),
-        *("--plan", "benchmark/plans/campaigns/fourcast-live-only/x.yaml"),
+        *("--plan", "benchmark/plans/campaigns/fourcast-live/x.yaml"),
         *("--plan-sha256", "5" * 64),
         *("--bucket", "example-bucket"),
         *("--prefix", "gfs/"),
@@ -837,7 +838,7 @@ def test_no_refusal_carries_a_caller_string_however_credential_shaped(
     assert set(record) == REFUSAL_RECORD_KEYS
     for forbidden in SAFE_FORMS:
         assert forbidden not in text and forbidden.lower() not in text
-    assert "gfs/" not in text and "fourcast-live-only" not in text
+    assert "gfs/" not in text and "fourcast-live" not in text
     assert record["bucket"] is None and record["region"] is None
     assert fake.sent == []
 
@@ -1000,6 +1001,19 @@ def test_the_job_carries_the_credential_only_as_a_signed_case_does(tmp_path: Pat
     rendered = live_access_check.parse_args(["run", *commands[3:]])
     for name, _recorded, shape in live_access_check._RUN_FIELDS:
         assert shape.fullmatch(getattr(rendered, name)), name
+
+
+def test_the_job_runs_on_a_machine_the_reserve_can_price(tmp_path: Path) -> None:
+    """The job carries the campaign's suite label, so the provider export the
+    reserve prices includes it: its machine type must be one the rates file
+    prices, or the export cannot be priced."""
+    job = live_access_check.render(
+        live_access_check.parse_args(submit_argv(tmp_path, *SIGNING)), now=NOW
+    )
+    policy = job.request["allocationPolicy"]["instances"][0]["policy"]
+    rates = yaml.safe_load((ROOT / "benchmark/plans/spot-rates.yaml").read_text())
+    assert policy["machineType"] in rates["per_hour"]
+    assert job.request["taskGroups"][0]["taskSpec"]["maxRunDuration"] == "900s"
 
 
 @pytest.mark.parametrize(

@@ -785,17 +785,56 @@ extract as in step 7.
 A live plan whose cells sign is dispatched only after the effective-access
 check has passed for its bucket, prefix and role
 ([`running.md`](../../benchmark/docs/running.md#the-effective-access-check)).
-Render it, read the request (one runnable, the one secret variable, the
-authenticated worker, Spot), then submit it:
+Render it and read the request (one runnable, the one secret variable, the
+authenticated worker, Spot):
 
 ```bash
 set -euo pipefail
 ST="<state-directory>"; source "<playbook-settings.sh>"
-CHECK=(uv run python -m benchmark.live_access_check submit --plan "<live plan.yaml>"
-  --suite "$SUITE" --image-set "$ST/images-<revision>.json" "${PROVIDER[@]}")
-"${CHECK[@]}" --dry-run > "$ST/access-check-render.txt"
-"${CHECK[@]}" | tee "$ST/access-check-submit.txt"
+uv run python -m benchmark.live_access_check submit --plan "<live plan.yaml>" \
+  --suite "$SUITE" --image-set "$ST/images-<revision>.json" "${PROVIDER[@]}" \
+  --dry-run > "$ST/access-check-render.txt"
 ```
+
+Then reserve it, before it is submitted. The job carries the campaign's suite label,
+so it is in every provider export the reserve prices, but it has no ledger
+attempt: it runs on `n4-highcpu-4` with a 900 s `maxRunDuration`
+(`benchmark/src/benchmark/live_access_check.py`), so step 3's reading is
+taken as usual and the reserve is run with `--propose n4-highcpu-4=900` in
+place of `--render` (the reserve adds the allowance, and counts the job as one
+proposed attempt, which only makes the comparison stricter). In every later
+spend reading, `spent_basis` prices the ledger's jobs created plus the
+access-check jobs created: list them with
+`jq -r '.[] | select(.labels.role == "live-access-check") | .name' "$ST"/jobs-*.json | sort -u`,
+and read step 3's agreement check with that difference. Their cost is spend;
+they are not attempts.
+
+With a reserve that fits, submit it, in a block of its own:
+
+```bash
+set -euo pipefail
+ST="<state-directory>"; source "<playbook-settings.sh>"
+uv run python -m benchmark.live_access_check submit --plan "<live plan.yaml>" \
+  --suite "$SUITE" --image-set "$ST/images-<revision>.json" "${PROVIDER[@]}" \
+  | tee "$ST/access-check-submit.txt"
+```
+
+The job has no ledger row and no `result.json`, so `poll` cannot settle it.
+It has settled when the provider shows it terminal and its record object
+exists:
+
+```bash
+set -euo pipefail
+source "<playbook-settings.sh>"
+gcloud batch jobs describe "<job>" --project "$PROJECT" --location "$REGION" \
+  --format 'value(status.state)'
+gcloud storage ls "gs://$RESULTS_BUCKET/$SUITE/access-checks/<job>/access-check-record.json"
+```
+
+The same provider confirmation (terminal, or not found once deleted) is what
+settles a live attempt that was cancelled: `campaign.py cancel` records
+`CANCELLED` at once while deletion runs on, so nothing further is dispatched
+against the bucket until `describe` shows the job gone or terminal.
 
 The toolbox in that image set must carry this revision's
 `live_access_check.py`; the job refuses otherwise. When the job has settled,
@@ -807,7 +846,9 @@ commit it whatever it says. Before the first live submission, check that:
 - its `plan_sha256`, `bucket`, `prefix`, `region` and `auth_role` equal the
   plan's (`plan_sha256` is the SHA-256 of the plan file's bytes:
   `sha256sum "<live plan.yaml>"`);
-- its `finished_at` is less than 24 hours before this submission;
+- its `finished_at` is less than 24 hours before this submission, and this
+  is checked again before every later live submission of the sequence, the
+  signed ones in particular: if it has expired, stop and run the check again;
 - the check and the live cells take the secret version from the same entry of
   the private settings (`PROVIDER` carries it for both), and that entry names
   a numbered version, not `latest`, so both use the same pinned credential.

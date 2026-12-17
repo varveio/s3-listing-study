@@ -1,0 +1,278 @@
+# The live-S3 stage of the 2026-12 campaign, on the first rung's real bucket,
+# noaa-nws-fourcastnetgfs-pds (us-east-1). NOT YET RUN. One plan for the whole
+# stage, so that it has one ordered procedure.
+#
+# What runs, and under which rule (docs/methodology.md):
+# - "Live diagnostics of the selected configurations - 2026-12-17": the two
+#   configurations the selection sends forward (receipts/2026-12-screen-
+#   selection.md), s7cmd recursive-tsv-nosort at width 64, depth 2, and s3p
+#   ls-raw at width 100, once each. Not the Stage 2 validation, which still
+#   follows calibration and the replay measurements.
+# - "Live-only subjects - 2026-12-16", for its reference bracket: aws-cli
+#   s3api-v2-text, one serial ListObjectsV2 chain, unsigned, immediately before
+#   the first subject and immediately after the last.
+# Every row is purpose diagnostic, one attempt per cell, on Spot, inside the
+# campaign's ceilings (USD 25 or 100 attempts). Swath is not here: the
+# selection's draw chose s3p over it for range splitting, and nothing else
+# brings it into this stage.
+#
+# disky is not here. It stays registered and live-only, and has not run: its
+# adaptive mode can run many range workers, each with the SDK's own retries,
+# and sends a HeadObject for every range it splits off, and nothing in the
+# harness counts or stops its requests while it runs (a timeout bounds only
+# its duration). Its live cells wait for an observable request ceiling
+# (tools/disky/docs/running.md). For reference only: the replay server gained
+# an opt-in HeadObject at the Swath commit the study's instrument build is
+# made from (docs/instrument.md, the build's row); it is not enabled or
+# qualified in the study. s4cmd is not here either; see the exclusions.
+#
+# ORDER, one dispatch at a time. Nothing runs against this bucket from any
+# group, campaign or check from step 0 until step 4 has settled.
+#   0. the effective-access check (benchmark.live_access_check, prefix "" =
+#      the whole bucket, role public-read). s3p signs, so the check is
+#      required; its record must read pass, match this plan's plan_sha256,
+#      bucket, prefix, region and role, and have finished within 24 hours
+#      before step 1 is submitted and still within 24 hours when step 3, the
+#      signed cell, is submitted; if it has expired by then, stop and run the
+#      check again before step 3. The record does not carry the secret
+#      version by design: that the check and the signed cell took the same
+#      numbered version is verified from the private launch settings (runbook,
+#      "Before a live-S3 dispatch"). A failed or refused
+#      check stops every later step, the unsigned ones included: its first
+#      request is the unsigned listing every cell depends on, and the bracket
+#      and the cells between its ends are one unit.
+#   1. aws-cli:s3api-v2-text.purpose-diagnostic              (opening reference)
+#   2. s7cmd, recursive-tsv-nosort, width 64, depth 2         (unsigned)
+#   3. s3p, ls-raw, width 100                                 (signed; submit
+#      with --retain-products, see INSPECTION)
+#   4. aws-cli:s3api-v2-text.purpose-diagnostic, --repeat    (closing reference)
+# The plan cannot enforce this. Take each case's label from
+#   uv run python -m benchmark.plan_cli --path PLAN --json
+# then, one at a time: dry-run `campaign.py submit ... --case TOOL:LABEL`,
+# submit it, wait until it has SETTLED, and INSPECT it before the next. A
+# scheduled cell whose attempt a provider confirms was preempted on Spot gets
+# one identical replacement, at most one per cell, dispatched next ("Live
+# diagnostics of the selected configurations - 2026-12-17"); a preempted
+# replacement is recorded and reported, not replaced again.
+#
+# SETTLED means the provider says so, never the ledger alone (`campaign.py
+# cancel` records CANCELLED at once while the provider deletes asynchronously,
+# and `poll` skips rows the ledger holds terminal). For a tool attempt, its job
+# (`<suite>-<tool>-<hash12>-s<n>`, printed by submit) is terminal or gone, and
+# its result.json exists or its absence is recorded; for the access check,
+# which has no ledger row or result.json, its job is terminal and its record
+# object exists. Read-only:
+#   set -euo pipefail
+#   source "<playbook-settings.sh>"
+#   gcloud batch jobs describe "<job>" --project "$PROJECT" --location "$REGION" \
+#     --format 'value(status.state)'   # SUCCEEDED, FAILED or CANCELLED, or not found once deleted
+#   gcloud storage ls "gs://$RESULTS_BUCKET/$SUITE/access-checks/<job>/access-check-record.json"
+#   gcloud storage ls "gs://$RESULTS_BUCKET/$SUITE/noaa-nws-fourcastnetgfs-pds/<attempt id>/result.json"
+# After any cancellation, nothing is dispatched until describe shows the job
+# terminal or not found.
+#
+# INSPECTION, before every next step (the SlowDown stop below needs it):
+# - The access check: every request's `status` and, for a refused listing,
+#   `error_code`. A 503, or an error_code of SlowDown, on any request is a stop,
+#   the unsigned HEADs included, whose answer does not decide the check:
+#     gcloud storage cat "gs://$RESULTS_BUCKET/$SUITE/access-checks/<job>/access-check-record.json" \
+#       | jq '{outcome, finished_at, requests: [.requests[] | {check, status, error_code, error}]}'
+# - A tool attempt: completion is decided by result.json, never by the Batch
+#   job's state (a job can succeed around a failed subject): `exit_code` (the
+#   subject's) and `worker_exit_code` both 0, `row_count` set and
+#   `row_count_error` null, and the report's `evidence_state` RESULT_BOUND.
+#   Throttling is read from the attempt's stderr, uploaded as stderr.log.gz
+#   beside result.json (benchmark/src/benchmark/measure.py: the worker gzips
+#   the subject's stderr and uploads it before the marker):
+#     P="gs://$RESULTS_BUCKET/$SUITE/noaa-nws-fourcastnetgfs-pds/<attempt id>"
+#     set -euo pipefail
+#     gcloud storage cat "$P/result.json" \
+#       | jq '{exit_code, worker_exit_code, timed_out, row_count, row_count_error, product_error}'
+#     gcloud storage cp "$P/stderr.log.gz" "$ST/<attempt id>.stderr.log.gz"
+#     gunzip -t "$ST/<attempt id>.stderr.log.gz"
+#     gunzip -c "$ST/<attempt id>.stderr.log.gz" > "$ST/<attempt id>.stderr.log"
+#     rc=0
+#     grep -n -i -E 'SlowDown|ServiceUnavailable|Service Unavailable|reduce your request rate|throttl|(status|code|http)[^0-9]{0,12}503' \
+#       "$ST/<attempt id>.stderr.log" || rc=$?
+#     test "$rc" -le 1   # 0: matches printed, a stop; 1: no match; anything else is an error, also a stop
+#   The download, the gzip test and the decompression must each succeed before
+#   the search means anything; only grep's exit 1 is "no throttling text".
+#   `product_error` must be null with the rest (the usability rule).
+#   Per tool:
+#   - aws-cli: botocore's standard retry mode allows 3 attempts for an S3
+#     request (claim timeout-and-retry-defaults); the adapter passes no
+#     --debug, and whether a retried throttle leaves any stderr line without it
+#     is not established by the entry. A SlowDown that outlasts the retries
+#     ends the run with a non-zero exit and an error naming SlowDown on stderr
+#     (botocore's error form, read from source, not observed in this study).
+#   - s7cmd: every mode runs with -vv debug tracing to stderr, which also
+#     carries the final api_calls count; the SDK's standard retry mode (up to
+#     ten attempts, claim retry-uses-sdk-standard) owns retries, and whether a
+#     retried throttle appears in that tracing is not established by its entry;
+#     a page that still fails after retries fails the run with its error on
+#     stderr. api_calls counts logical page fetches, not HTTP requests (claim
+#     api-calls-is-page-fetch-count), so it cannot reveal retries; a count far
+#     from the expectation below is still read as a sign to review.
+#   - s3p: no retry of its own over the SDK v3 defaults (claim
+#     no-s3p-level-retry-sdk-defaults-remain); each failed list is logged and
+#     re-thrown, its heartbeat and final stats (`requests`, logical lists,
+#     claim request-counter-is-logical-not-http) go to stderr, and on a failed
+#     run it prints the fatal error to stdout (tools/s3p/docs/mechanism.md).
+#     stdout is its product, which is not uploaded by default; submitting this
+#     cell with --retain-products keeps it, gzipped, under the name
+#     result.json records in `product.name`; its tail is read too, after a
+#     successful download and decompression:
+#       NAME=$(gcloud storage cat "$P/result.json" | jq -er '.product.name')
+#       gcloud storage cp "$P/$NAME" "$ST/<attempt id>.product.gz"
+#       gunzip -t "$ST/<attempt id>.product.gz"
+#       gunzip -c "$ST/<attempt id>.product.gz" | tail -n 20
+#   Throttling that an SDK absorbs without a record is not observable for any
+#   of these tools: no live attempt carries a request counter (there is no
+#   replay server), and the methodology accepts that limit ("one absorbed by
+#   an SDK's own retries leaves no record the stage can act on"). An attempt
+#   whose result.json, stderr.log.gz or (for s3p) retained product cannot be
+#   downloaded and decompressed is a stop for review.
+#
+# Comparison with the reference (the live-only rule): a live bucket has no
+# staged count, and `verify` compares only measurement attempts, so only counts
+# are compared; no documented procedure compares a diagnostic row's content.
+# The two references play the staged count's part. A reference or a row is
+# usable only if it settled, is RESULT_BOUND, its subject and worker both
+# exited 0, and the worker recorded a row count with no row-count or product
+# error. A usable row agrees when its count equals both usable reference
+# counts. If either reference is missing or unusable, or the two disagree,
+# every row between them is unresolved: a disagreement may mean the bucket
+# changed during the window, or that one reference listed wrongly, and the
+# bracket cannot tell which; it is not a finding about any tool. If both agree
+# and a usable row's count differs, that is an unexplained count mismatch. A
+# subject that failed is recorded as its failure whatever the references show.
+# Agreement is cardinality, not key-by-key verification, and the reference is
+# another tool's listing, not ground truth. Per-mode exclusions: none. Neither
+# selected mode declares a marker exclusion, and both matched NARA's full
+# staged count, which included four zero-byte markers
+# (receipts/nara-go-screen-20261216/RUNG.md); a matching total does not show
+# that each marker was emitted. s7cmd drops an object whose LastModified is
+# missing or outside years -9999 to 9999 (tools/s7cmd/docs/mechanism.md);
+# Amazon S3 always sends one.
+#
+# STOP CONDITIONS (methodology, verbatim): "any SlowDown, an unexplained count
+# mismatch, drift, or a budget breach". "A SlowDown stops the stage when the
+# attempt's records show one (a subject that failed on it, or one its retained
+# logs name); one absorbed by an SDK's own retries leaves no record the stage
+# can act on." What the operator does:
+# - a SlowDown or 503 found by INSPECTION: dispatch nothing further, the
+#   closing reference included, so every row of the bracket is unresolved;
+#   report it.
+# - an unexplained count mismatch, known once the closing reference has
+#   settled: record it; no further live dispatch on any bucket until a reviewed
+#   decision.
+# - drift (read here as the two references disagreeing): every row is
+#   unresolved; record it, and no live dispatch repeats the stage until a
+#   reviewed decision.
+# - a budget breach: the reserve before each dispatch (below) refuses it;
+#   dispatch nothing further.
+# A subject that fails for another reason is that subject's result: record it
+# and go on to the next step.
+#
+# RESERVE. Each tool cell is reserved as runbook step 3 says, from its own
+# render. The access check is a provider job with the campaign's suite label
+# but no ledger attempt, on n4-highcpu-4 (benchmark/src/benchmark/
+# live_access_check.py), with a 900 s maxRunDuration: before it is submitted,
+# reserve it with `rules reserve ... --propose n4-highcpu-4=900` (the reserve
+# adds the 600 s allowance, and counts it as one proposed attempt, which only
+# makes the comparison stricter). Afterwards its job is in every provider export
+# and its cost in spend; it is not an attempt, so the spend reading's
+# jobs-priced figure equals the ledger's jobs created plus the access-check
+# jobs created (the export's jobs labelled role=live-access-check), and the
+# runbook's check that the two agree is read with that difference.
+#
+# Expected requests against the bucket: a planning estimate from the FourCast
+# fixture (receipts/fourcast-go-screen-20261216/grading.json), not a
+# guaranteed minimum; the live bucket may have changed since the capture:
+# - access check: at most 6;
+# - each aws-cli reference: 4,082 ListObjectsV2 pages (aws-cli.33f3194f1d58.s1);
+# - s7cmd: 7,163, 3,293 with delimiter "/" and 3,870 without
+#   (s7cmd.f47bf138c161.s1);
+# - s3p: 6,708 (s3p.eb6e7222bc60.s1).
+# Estimated baseline: 22,041 requests over the stage, one subject at a time.
+# Not in it: SDK retries, which no live record counts, and each preemption
+# replacement, which adds up to one more cell's requests (at most one per
+# cell).
+#
+# Politeness: one subject at a time; one attempt per cell; no retries beyond a
+# tool's own (the harness sets maxRetryCount 0); unsigned wherever a tool can
+# list unsigned (aws-cli --no-sign-request, s7cmd --target-no-sign-request);
+# signed only where the tool has no unsigned path (s3p: claim
+# no-anonymous-access-path). No cell sets a User-Agent: no adapter offers one,
+# and adding one is a tools/ change; each tool sends its own. Widths are the
+# configurations' own (s7cmd at most 64 page fetches in flight, s3p 100), and
+# aws-cli is serial.
+#
+# Boxes: every cell on n4-highcpu-8 on Spot with an 8 GiB container ceiling,
+# and no replay server, so no cpuset split: the subject sees all 8 vCPUs,
+# where the screen's subject had 2. For s7cmd and s3p this is their screen
+# cohort's box (FourCast peaks 53,608 and 269,496 KiB). The aws-cli reference
+# keeps the box an earlier reviewed reference cell declared, and with it that
+# cell's case id at the same toolbox and platform slices (the platform slice
+# hashes the harness revision); its serial chain needs little (peak 86,380 KiB
+# on FourCast).
+#
+# Timeouts are limits, computed from records, not expected results. 1,800 s
+# for every cell: aws-cli's serial chain took 767.4 s on the FourCast replay
+# rung at an 85 ms page deadline (aws-cli.33f3194f1d58.s1), and the instrument
+# page records its live August pass at 177 to 182 ms a page, about 743 s for
+# 4,082 pages; s7cmd's and s3p's FourCast rows took at most 251.1 s and
+# 151.1 s across their widths (replay walls, used only to size a limit).
+#
+# Disclosures, required on every page where these rows appear, and wherever
+# they appear beside screen rows: the subject saw 8 vCPUs here and 2 in the
+# screen; and every s7cmd adapter mode passes --connect-timeout-milliseconds
+# 15000, inherited study setup whose reason no committed record states (the
+# SDK default is 3.1 s; tools/s7cmd/docs/mechanism.md).
+#
+# What a row of this stage may claim: that the configuration completed (or how
+# it failed) against the live bucket at that time, its count and whether it
+# agreed with both references, its exits and peak memory. It may not claim a
+# timing or rate: a live-S3 row is never a measurement
+# (benchmark/docs/publishing.md), its wall is a property of one attempt on a
+# bucket the study does not control, and it is never compared by wall time
+# with a replay row or another live row. It is a single observation.
+#
+# Submit from us-east1 (the campaign's runner region).
+spec_version: 2
+
+bucket: noaa-nws-fourcastnetgfs-pds
+region: us-east-1
+auth_role: public-read
+
+defaults:
+  reps: 1
+  timeout_s: 1800
+  vcpus: 8
+  memory_gb: 16
+  container_memory_gb: 8
+
+tools:
+  aws-cli:
+    cases:
+      - {mode: s3api-v2-text, purpose: diagnostic}
+  s7cmd:
+    cases:
+      - {mode: recursive-tsv-nosort, concurrency: 64, config: {parallel_depth: 2}, purpose: diagnostic}
+  s3p:
+    cases:
+      - {mode: ls-raw, concurrency: 100, purpose: diagnostic}
+
+exclude:
+  - {tool: daft, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: datachain, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: disky, reason: "live-only, not yet run: its live cells wait for an observable request ceiling (header; tools/disky/docs/running.md)"}
+  - {tool: minio-mc, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: obstore, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: ps3, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: rclone, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: s3-fast-list, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: s3kor, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: s5cmd, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: swath, reason: "not selected: left at the selection's draw (receipts/2026-12-screen-selection.md)"}
+  - {tool: s4cmd, reason: "live-only by the methodology, but the shared exclusion (benchmark/plans/tools.yaml, an owner decision) keeps it out, and the harness admits it only as one canary-purpose real-S3 row behind its own flag; an owner decision"}

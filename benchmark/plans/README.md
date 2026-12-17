@@ -33,10 +33,13 @@ and a tool registered after a rung was written enters the same way, as Daft does
 [`fourcast-replay/go-screen-addendum-daft/`](campaigns/fourcast-replay/go-screen-addendum-daft/noaa-nws-fourcastnetgfs-pds.yaml)
 and DataChain in
 [`fourcast-replay/go-screen-addendum-datachain/`](campaigns/fourcast-replay/go-screen-addendum-datachain/noaa-nws-fourcastnetgfs-pds.yaml).
-A mode the replay instrument cannot serve runs on the first rung's real bucket
-instead (the methodology's live-only change), in
-[`fourcast-live-only/`](campaigns/fourcast-live-only/noaa-nws-fourcastnetgfs-pds.yaml):
-disky's adaptive mode, bracketed by an aws-cli reference listing.
+The live-S3 stage runs on the first rung's real bucket, one subject at a time,
+in
+[`fourcast-live/`](campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml):
+the two selected configurations as live diagnostics inside one aws-cli
+reference bracket. disky's adaptive mode, which the replay instrument cannot
+serve (the methodology's live-only change), is not in it yet: its live cells
+wait for an observable request ceiling.
 After the selection, the two selected configurations run once on the
 blockchain fixture, a stage that is not a rung (the methodology's
 post-selection diagnostics), in
