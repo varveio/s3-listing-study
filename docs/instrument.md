@@ -256,9 +256,8 @@ docker buildx build --platform linux/amd64 --target swath-replay \
 docker buildx imagetools inspect <registry>/swath-replay:main-<first 12 of the commit>
 ```
 
-The build the study is preparing is from `main` at
-`8506a81af0beb4adbf9ab357fa06c025df5827fa`, which takes both options above. It
-is not launchable until its digest is recorded.
+The study's one build so far is from `main` at
+`8506a81af0beb4adbf9ab357fa06c025df5827fa`; its record is the table below.
 
 **What is and is not reproducible.** The commit fixes the source; Swath's
 `Dockerfile` pins its Go toolchain image by digest and `go.sum` verifies every
@@ -277,15 +276,24 @@ different case from the same case on v0.6.0, and no recorded case or row
 changes. The two option fields enter a case's identity only when a plan states
 them.
 
-**Before a row relies on a build**, the build is qualified as the methodology
-states ([`methodology.md`](methodology.md), *Instrument builds from Swath
-`main`, 2026-12-16*).
+**Listed is not qualified.** An entry makes a build launchable, nothing more.
+No new row relies on a build until its qualification, as the methodology
+states it ([`methodology.md`](methodology.md), *Instrument builds from Swath
+`main`, 2026-12-16*), has a committed receipt. The harness does not enforce
+this: a plan that names a listed build loads and renders, and the review of
+that plan is the gate. The plans that run a qualification name their build and
+say so in their headers.
+
+**Who can pull it.** A build is pushed to the study's registry, which an
+outside reader cannot pull from. The recipe above, at the recorded commit, is
+how a reader obtains an equivalent image; it will have another digest (see
+*What is and is not reproducible*).
 
 Builds recorded:
 
-| image digest | Swath commit | options | built (UTC) | builder |
-| --- | --- | --- | --- | --- |
-| none yet | | | | |
+| image digest | Swath commit | reference | options | built (UTC) | builder | checked before listing |
+| --- | --- | --- | --- | --- | --- | --- |
+| `sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0` (OCI index; linux/amd64 manifest `sha256:b53a5d0e843e738273a17cbc6e7e40cf7ebe49c1b93e7406d064dac6ef2cee55`, read back from the registry) | `8506a81af0beb4adbf9ab357fa06c025df5827fa` | `us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay:main-8506a81af0be` | `head_object`, `replay_list_index_max_changes_per_page` | 2026-12-17, 00:17:49 to 00:19:40 | Docker Engine 29.7.2, buildx v0.36.1, from a clean clone detached at the commit, with the canonical command | `--version` prints `swath-replay devel (8506a81af0be…)`; runs as 65532:65532; `serve --help` lists `-head-object` and `-list-index-max-changes-per-page`; with defaults the list index reports `max_changes_per_page=8` and the gauge is published; with `--head-object` off the startup line carries no `head_object=` token and `/metrics` `serving` no `head_object` key. Not qualified. |
 
 ## What a deadline is
 

@@ -170,13 +170,12 @@ APPROVED_GO_REPLAY_IMAGES: dict[str, ReplayImage] = {
     "sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d": ReplayImage(
         reference="ghcr.io/varveio/swath-replay:0.6.0", swath="v0.6.0", released=True
     ),
-    # The build from Swath main at 8506a81af0beb4adbf9ab357fa06c025df5827fa takes
-    # both newer options. It is listed once the operator has built it and recorded
-    # its digest, as one line in this form (the runbook's procedure):
-    #   "sha256:<digest>": built_from_swath(
-    #       "<registry>/swath-replay:main-8506a81af0be",
-    #       "8506a81af0beb4adbf9ab357fa06c025df5827fa",
-    #   ),
+    # Built 2026-12-17 from Swath main; its record is in docs/instrument.md. Listed
+    # is not qualified: no new row relies on it before its qualification receipt.
+    "sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0": built_from_swath(
+        "us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay:main-8506a81af0be",
+        "8506a81af0beb4adbf9ab357fa06c025df5827fa",
+    ),
 }
 LATENCY_MODEL_FIELDS = ("deadlines_ms", "scale", "jitter")
 WARMUP_COUNT_FIELDS = ("structure_probes", "pivot_probes", "worker_pages")

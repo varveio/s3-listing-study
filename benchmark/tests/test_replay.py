@@ -1233,3 +1233,23 @@ def test_an_image_that_takes_the_cap_must_publish_its_gauge(main_build: str) -> 
     assert replay.replay_timing_assessment(case, golden_evidence())["state"] == (
         replay.INSUFFICIENT_EVIDENCE
     )
+
+
+def test_the_recorded_build_is_listed_as_built_and_takes_both_options() -> None:
+    """A drift guard on the one build entry: its digest, commit, reference and
+    the derived command match the build recorded in docs/instrument.md."""
+    entry = replay.APPROVED_GO_REPLAY_IMAGES[
+        "sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0"
+    ]
+    assert not entry.released
+    assert entry.swath == "8506a81af0beb4adbf9ab357fa06c025df5827fa"
+    assert entry.options == frozenset(replay.GO_REPLAY_OPTIONS)
+    assert entry.build_command == (
+        "docker buildx build --platform linux/amd64 --target swath-replay "
+        "--build-arg SWATH_REVISION=8506a81af0beb4adbf9ab357fa06c025df5827fa "
+        "--tag us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay:"
+        "main-8506a81af0be --push ."
+    )
+    record = (Path(__file__).parents[2] / "docs" / "instrument.md").read_text()
+    assert "0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0" in record
+    assert "8506a81af0beb4adbf9ab357fa06c025df5827fa" in record
