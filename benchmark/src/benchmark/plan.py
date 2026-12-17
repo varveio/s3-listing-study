@@ -1053,7 +1053,9 @@ def _replay_backend(doc: Mapping[str, Any], path: Path) -> ReplayPlan | None:
         backend = replay_contract.parse_plan(block)
     except replay_contract.ReplayError as exc:
         raise PlanError(f"'[replay]' in {path}: {exc}") from exc
-    refusal = replay_contract.unqualified_image_refusal(backend.backend, path)
+    refusal = replay_contract.unqualified_image_refusal(
+        backend.backend, path, bench_dir() / "campaigns"
+    )
     if refusal is not None:
         raise PlanError(f"'[replay]' in {path}: {refusal}")
     return backend

@@ -178,19 +178,77 @@ def built_from_swath(
 QUALIFICATION_STAGE_PREFIX = "instrument-qualification-"
 
 
-def unqualified_image_refusal(backend: ReplayBackend, plan_path: Path) -> str | None:
-    """Why a plan may not name its replay image yet, or ``None`` if it may."""
-    image = APPROVED_GO_REPLAY_IMAGES.get(backend.server_image_uri.rpartition("@")[2])
-    if image is None or image.qualified:
+def qualification_stage(image: ReplayImage) -> str:
+    """The one stage directory whose plans may name ``image`` before it qualifies."""
+    return QUALIFICATION_STAGE_PREFIX + image.swath[:12]
+
+
+def _image_entry(backend: ReplayBackend) -> tuple[str, ReplayImage] | None:
+    digest = backend.server_image_uri.rpartition("@")[2]
+    image = APPROVED_GO_REPLAY_IMAGES.get(digest)
+    return None if image is None else (digest, image)
+
+
+def in_qualification_stage(image: ReplayImage, plan_path: Path, campaigns_root: Path) -> bool:
+    """Whether ``plan_path`` lies in ``image``'s own qualification stage.
+
+    That is ``<campaigns_root>/<fixture stage>/<qualification_stage(image)>/.../<plan>``,
+    with ``campaigns_root`` the repository's ``benchmark/plans/campaigns``, both
+    resolved: a matching directory elsewhere, a matching file name or another
+    image's stage does not count.
+    """
+    try:
+        relative = plan_path.resolve().relative_to(campaigns_root.resolve())
+    except ValueError:
+        return False
+    parts = relative.parts
+    return len(parts) >= 3 and parts[1] == qualification_stage(image)
+
+
+def qualification_grant(
+    backend: ReplayBackend, plan_path: Path, campaigns_root: Path
+) -> str | None:
+    """The unqualified image digest this plan may launch, or ``None``.
+
+    Verified once, when the plan is loaded for submission, and carried to the
+    render boundary (``BatchOptions.replay_qualification``) and from a frozen
+    request into its retry.
+    """
+    entry = _image_entry(backend)
+    if entry is None or entry[1].qualified:
         return None
-    if any(part.startswith(QUALIFICATION_STAGE_PREFIX) for part in plan_path.resolve().parts):
-        return None
+    digest, image = entry
+    return digest if in_qualification_stage(image, plan_path, campaigns_root) else None
+
+
+def unqualified_refusal(image: ReplayImage) -> str:
     return (
         f"replay server {image.describe()} is listed but not qualified: until its "
         'qualification receipt is committed (docs/methodology.md, "Instrument builds from '
-        'Swath main"), only a plan in an instrument-qualification-* stage directory may '
-        "name it"
+        'Swath main"), only a plan in its own qualification stage, '
+        f"benchmark/plans/campaigns/<fixture stage>/{qualification_stage(image)}/, may name it"
     )
+
+
+def unqualified_image_refusal(
+    backend: ReplayBackend, plan_path: Path, campaigns_root: Path
+) -> str | None:
+    """Why a plan may not name its replay image yet, or ``None`` if it may."""
+    entry = _image_entry(backend)
+    if entry is None or entry[1].qualified:
+        return None
+    if in_qualification_stage(entry[1], plan_path, campaigns_root):
+        return None
+    return unqualified_refusal(entry[1])
+
+
+def require_launchable_image(backend: ReplayBackend, granted: str | None) -> ReplayImage:
+    """The render boundary's check: approved, and qualified or granted for this launch."""
+    image = require_approved_go_image(backend.server_image_uri)
+    digest = backend.server_image_uri.rpartition("@")[2]
+    if not image.qualified and granted != digest:
+        raise ReplayError(unqualified_refusal(image))
+    return image
 
 
 # The Go replay images this harness launches, by image digest. Stating

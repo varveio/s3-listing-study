@@ -20,7 +20,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -1489,6 +1489,21 @@ def render_launch(
     return lines
 
 
+def qualified_launch_options(options: BatchOptions, plan: Plan, path: Path) -> BatchOptions:
+    """``options`` carrying the grant to launch an unqualified replay image, if any.
+
+    Granted only to a plan loaded from that image's own qualification stage
+    (``replay.qualification_grant``); every other launch carries none, and the
+    render boundary refuses an unqualified image without it.
+    """
+    if plan.replay is None:
+        return options
+    grant = replay_contract.qualification_grant(
+        plan.replay.backend, path, bench.bench_dir() / "campaigns"
+    )
+    return replace(options, replay_qualification=grant) if grant is not None else options
+
+
 def cmd_submit(args: argparse.Namespace) -> int:
     if getattr(args, "executor", "gcp-batch") == "docker":
         from benchmark import docker_executor
@@ -1514,7 +1529,7 @@ def cmd_submit(args: argparse.Namespace) -> int:
     cases = selected_cases(loaded.cases, args.case)
     from benchmark.drivers.gcp_batch import _options
 
-    options = _options(args)
+    options = qualified_launch_options(_options(args), loaded, Path(args.plan))
     image_set = load_image_set(args.image_set, {case.tool for case in loaded.cases})
     # The capsules declare the chains, so what a plan comes to is knowable before
     # anything is contacted: N rows, M attempts, K slots.

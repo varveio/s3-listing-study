@@ -2813,7 +2813,9 @@ def test_a_main_build_renders_the_newer_options_and_the_released_image_refuses_t
     monkeypatch.setitem(
         replay.APPROVED_GO_REPLAY_IMAGES,
         digest,
-        replay.built_from_swath("registry.example/swath-replay:main-dddddddddddd", commit),
+        replay.built_from_swath(
+            "registry.example/swath-replay:main-dddddddddddd", commit, qualified=True
+        ),
     )
     plan = Plan.load(REPLAY_CANARY)
     case = plan.cases[0]
@@ -2840,3 +2842,53 @@ def test_a_main_build_renders_the_newer_options_and_the_released_image_refuses_t
     assert "--head-object=true" in commands
     with pytest.raises(ledger.CampaignError, match="does not support"):
         render(released_image)
+
+
+def test_an_unqualified_image_renders_only_under_its_stages_grant_and_retry_keeps_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The plan-load check is carried to the render boundary: a request for an
+    unqualified image renders only with the grant its qualification stage earns
+    at load, carries the grant in the frozen request, and a retry reads it back.
+    The same case constructed without the grant is refused."""
+    from dataclasses import replace as replaced
+
+    digest = "sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0"
+    monkeypatch.setitem(
+        replay.APPROVED_GO_REPLAY_IMAGES,
+        digest,
+        replaced(replay.APPROVED_GO_REPLAY_IMAGES[digest], qualified=False),
+    )
+    monkeypatch.setattr(batch_client, "ensure_job", lambda *a, **k: ("SUBMITTED", None))
+    path = (
+        ROOT
+        / "benchmark/plans/campaigns/nara-replay/instrument-qualification-8506a81af0be"
+        / "new-a/nara-1950-census.yaml"
+    )
+    plan = Plan.load(path)
+    case = plan.cases[0]
+    images = image_set(tmp_path)
+    plain = context(plan, case, images)
+    with pytest.raises(ledger.CampaignError, match="is listed but not qualified"):
+        campaign.planned_attempt(case, plain)[2](1)
+    granted = campaign.qualified_launch_options(plain.options, plan, path)
+    assert granted.replay_qualification == digest
+    assert campaign.qualified_launch_options(plain.options, plan, tmp_path / "x.yaml") == (
+        plain.options
+    )
+    launch = replace(plain, options=granted)
+    con = ledger.open_ledger(str(tmp_path / "campaign.db"), suite=SUITE)
+    attempt = campaign.submit_case(con, case, launch)
+    row = con.execute("SELECT * FROM attempts WHERE attempt_id=?", (attempt.attempt_id,)).fetchone()
+    frozen = json.loads(row["request_json"])
+    assert gcp_batch.request_replay_qualification(frozen) == digest
+    ledger.set_state(con, attempt.attempt_id, "FAILED", "settled failure")
+    retried = gcp_batch.retry_attempt(
+        con, row, suite=SUITE, image_set=images, results_bucket="results", options=options()
+    )
+    assert retried.attempt == 2
+    # A case built outside the stage carries no grant and never renders.
+    with pytest.raises(ledger.CampaignError, match="is listed but not qualified"):
+        gcp_batch.render_batch_job(
+            attempt, images.image_for(case.tool), suite=SUITE, options=options()
+        )

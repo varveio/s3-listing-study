@@ -100,6 +100,11 @@ class BatchOptions:
     # Off until a Batch canary shows the bind is accepted; the rendered request
     # records the choice and a retry reads it back from there.
     replay_host_cgroup_mount: bool = False
+    # The unqualified replay image digest this launch may name, verified when
+    # its plan was loaded from that image's qualification stage
+    # (`replay.qualification_grant`). Rendered into the request, so a retry
+    # reads it back from there and a request built any other way is refused.
+    replay_qualification: str | None = None
 
     def service_account_for(self, auth_role: str | None) -> str:
         if auth_role is None:
@@ -199,6 +204,22 @@ def _subject_commands(document: Mapping[str, Any]) -> list[Any]:
     if len(candidates) != 1:
         raise ValueError
     return candidates[0]
+
+
+REPLAY_QUALIFICATION_ENV = "S3LS_REPLAY_QUALIFICATION"
+
+
+def request_replay_qualification(document: Mapping[str, Any]) -> str | None:
+    """The unqualified image a frozen request was granted, read back for its retry."""
+    try:
+        runnables = document["taskGroups"][0]["taskSpec"]["runnables"]
+    except (IndexError, KeyError, TypeError):
+        return None
+    for runnable in runnables:
+        variables = runnable.get("environment", {}).get("variables", {})
+        if isinstance(variables, Mapping) and REPLAY_QUALIFICATION_ENV in variables:
+            return str(variables[REPLAY_QUALIFICATION_ENV])
+    return None
 
 
 def request_host_cgroup_mount(document: Mapping[str, Any]) -> bool:
@@ -493,7 +514,7 @@ def render_batch_job(
             )
         # Stating Go is a claim about the image; only an approved digest backs it.
         try:
-            replay_contract.require_approved_go_image(backend.server_image_uri)
+            replay_contract.require_launchable_image(backend, options.replay_qualification)
             replay_contract.require_image_supports(replay)
         except replay_contract.ReplayError as exc:
             raise CampaignError(str(exc)) from None
@@ -614,7 +635,18 @@ def render_batch_job(
                 "commands": server_commands,
                 "options": server_options,
             },
-            "environment": {"variables": _server_environment(allocation)},
+            "environment": {
+                "variables": {
+                    **_server_environment(allocation),
+                    # Only a launch of an unqualified image carries it.
+                    **(
+                        {REPLAY_QUALIFICATION_ENV: options.replay_qualification}
+                        if options.replay_qualification
+                        == backend.server_image_uri.rpartition("@")[2]
+                        else {}
+                    ),
+                }
+            },
         }
         container["options"] = subject_options
         runnables = [output_initializer, server_runnable, subject_runnable]
@@ -753,7 +785,11 @@ def retry_attempt(
             attempt,
             image,
             suite=suite,
-            options=replace(options, replay_host_cgroup_mount=request_host_cgroup_mount(frozen)),
+            options=replace(
+                options,
+                replay_host_cgroup_mount=request_host_cgroup_mount(frozen),
+                replay_qualification=request_replay_qualification(frozen),
+            ),
             # Read back rather than re-resolved: a retry re-runs the attempt that
             # was recorded, over the same bytes it consumed — and under the
             # deadline it was launched with, so widening the slack does not turn

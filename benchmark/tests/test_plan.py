@@ -1713,8 +1713,14 @@ def test_the_inventory_lists_a_plan_named_like_a_companion_file(
 
 def test_the_instrument_qualification_arms_differ_only_as_declared() -> None:
     """A drift guard on the committed qualification plans: the old arm resolves
-    to the NARA rung's own cases, new-a differs from it only in the server image,
-    and new-b only in the image and the two declared index fields."""
+    to the NARA rung's own settings, new-a differs from it only in the server
+    image, and new-b only in the image and the two declared index fields.
+
+    It compares resolved settings (replay document, mode, config, resources,
+    timeout, role, purpose, repetitions), not case ids: an attempt's case id
+    also hashes the toolbox's tool and platform slices, so the old arm's ids
+    match the rung's recorded ones only under the toolbox the rung ran on, and
+    a rebuilt toolbox gives both arms new ids."""
     nara = ROOT / "benchmark/plans/campaigns/nara-replay"
     stage = nara / "instrument-qualification-8506a81af0be"
 
@@ -1759,28 +1765,72 @@ def test_the_instrument_qualification_arms_differ_only_as_declared() -> None:
         assert new_b[key]["replay"] == expected_b and new_b[key]["rest"] == cell["rest"]
 
 
-def test_a_listed_but_unqualified_image_loads_only_in_its_qualification_stage(
-    tmp_path: Path,
+QUALIFICATION_STAGE = (
+    ROOT / "benchmark/plans/campaigns/nara-replay/instrument-qualification-8506a81af0be"
+)
+BUILD_DIGEST = "sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0"
+
+
+@pytest.fixture
+def unqualified_build(monkeypatch: pytest.MonkeyPatch) -> replay_contract.ReplayImage:
+    """The build's entry as unqualified, whatever its committed state is."""
+    from dataclasses import replace
+
+    entry = replace(replay_contract.APPROVED_GO_REPLAY_IMAGES[BUILD_DIGEST], qualified=False)
+    monkeypatch.setitem(replay_contract.APPROVED_GO_REPLAY_IMAGES, BUILD_DIGEST, entry)
+    return entry
+
+
+def test_an_unqualified_image_loads_only_in_its_own_qualification_stage(
+    tmp_path: Path, unqualified_build: replay_contract.ReplayImage
 ) -> None:
-    """The build is launchable for its own qualification and nowhere else; the
-    released image it is qualified against is unaffected."""
-    qualification = ROOT / "benchmark/plans/campaigns/nara-replay"
-    source = qualification / "instrument-qualification-8506a81af0be/new-a/nara-1950-census.yaml"
-    screen = tmp_path / "nara-replay/go-screen-next/nara-1950-census.yaml"
-    screen.parent.mkdir(parents=True)
-    screen.write_bytes(source.read_bytes())
+    """Its own stage under the repository's campaign tree, and nowhere else: not a
+    matching directory outside the tree, nor a screen stage inside it."""
+    source = QUALIFICATION_STAGE / "new-a/nara-1950-census.yaml"
+    assert len(bench.Plan.load(source).cases) == 2
+    outside = (
+        tmp_path
+        / "benchmark/plans/campaigns/nara-replay/instrument-qualification-8506a81af0be"
+        / "new-a/nara-1950-census.yaml"
+    )
+    outside.parent.mkdir(parents=True)
+    outside.write_bytes(source.read_bytes())
     with pytest.raises(bench.PlanError) as refused:
-        bench.Plan.load(screen)
+        bench.Plan.load(outside)
     message = str(refused.value)
     assert "is listed but not qualified" in message
     assert "swath-replay:main-8506a81af0be" in message
     assert "docs/methodology.md" in message
-    staged = tmp_path / "nara-replay/instrument-qualification-elsewhere/nara-1950-census.yaml"
-    staged.parent.mkdir(parents=True)
-    staged.write_bytes(source.read_bytes())
-    assert len(bench.Plan.load(staged).cases) == 2
+    assert "instrument-qualification-8506a81af0be/" in message
     # The released image is qualified: its plans load wherever they sit.
-    released = tmp_path / "nara-replay/go-screen-v060/nara-1950-census.yaml"
+    released = tmp_path / "anywhere/nara-1950-census.yaml"
     released.parent.mkdir(parents=True)
-    released.write_bytes((qualification / "go-screen/nara-1950-census.yaml").read_bytes())
+    released.write_bytes(
+        (
+            ROOT / "benchmark/plans/campaigns/nara-replay/go-screen/nara-1950-census.yaml"
+        ).read_bytes()
+    )
     assert bench.Plan.load(released).cases
+
+
+@pytest.mark.parametrize(
+    ("relative", "inside"),
+    [
+        ("nara-replay/instrument-qualification-8506a81af0be/new-a/nara-1950-census.yaml", True),
+        ("nara-replay/instrument-qualification-8506a81af0be/nara-1950-census.yaml", True),
+        # The stage name as a file, not a directory.
+        ("nara-replay/instrument-qualification-8506a81af0be", False),
+        # Another build's stage, or the stage one level too deep or too shallow.
+        ("nara-replay/instrument-qualification-000000000000/nara-1950-census.yaml", False),
+        ("instrument-qualification-8506a81af0be/nara-replay/nara-1950-census.yaml", False),
+        ("nara-replay/go-screen/instrument-qualification-8506a81af0be/x.yaml", False),
+    ],
+)
+def test_the_qualification_stage_is_one_directory_of_the_campaign_tree(
+    unqualified_build: replay_contract.ReplayImage, relative: str, inside: bool
+) -> None:
+    campaigns = ROOT / "benchmark/plans/campaigns"
+    assert (
+        replay_contract.in_qualification_stage(unqualified_build, campaigns / relative, campaigns)
+        is inside
+    )
