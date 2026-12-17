@@ -1,0 +1,195 @@
+# Release spec for the public result release `2026-12-functional-screen`.
+# DRAFT: the owner decides the release id, its timing, its scope and its
+# ceiling before any export; nothing here has been exported.
+#
+# This file holds the *release facts*: status, claim ceiling, what is included,
+# what is excluded, the release-level disclosures, and the declared group ->
+# plan attribution. The exporter holds no release facts of its own.
+spec_version: 1
+
+release_id: 2026-12-functional-screen
+title: 2026-12 functional screen on the Go replay server
+# One of: diagnostic | benchmark | erratum.
+status: diagnostic
+
+# The machine-readable ceiling on what this release may be used to claim
+# (benchmark/docs/publishing.md, "The claim ceiling"). Every row is an
+# uncalibrated functional diagnostic: it records whether a configuration
+# completed against a replay fixture, its count, its requests and its memory.
+# wall_time_comparison: false is enforced by the exporter, the reseal, the
+# renderer and the validator; outcome.wall_seconds stays in every row as a
+# recorded property of the run.
+claim_ceiling:
+  controlled_replay_diagnostics: true
+  calibrated_replay_benchmark: false
+  live_s3_performance: false
+  universal_tool_ranking: false
+  wall_time_comparison: false
+
+# Every terminal attempt in the source ledger. The 2026-12 campaign's ledger
+# holds only this campaign's groups (the fifteen below), the six instrument-
+# qualification attempts and the two post-selection diagnostic attempts
+# included; nothing is selected out.
+include: all-terminal
+
+exclusions:
+  - rule: state not in the ledger's TERMINAL_STATES at export time
+    reason: >-
+      A running or queued attempt has no settled outcome. It is not hidden: the
+      manifest records how many rows were skipped for this reason.
+
+withheld_workloads: {}
+
+source_ledger:
+  suite: campaign-2026-12
+  schema_version: 3
+
+# Release-level disclosures, appended to manifest.json.disclosures verbatim.
+# Each is a short statement with a pointer to the page that holds the full
+# text; the pages, not this file, are the record.
+disclosures:
+  - id: maintainer-builds-swath
+    detail: >-
+      Varve maintains this study and builds Swath, one of the tools in it. Who is behind
+      the study: README.md. The selection was the output of a rule with no discretionary
+      step: receipts/2026-12-screen-selection.md.
+    affects: every row
+  - id: selection-is-a-rule-output
+    detail: >-
+      The two configurations sent forward were chosen by the methodology's pre-registered
+      selection rule, step by step, ending for range splitting in a seeded draw between s3p
+      and Swath that s3p drew; it is not a ranking. receipts/2026-12-screen-selection.md
+      records every step, the draw's command and its output.
+    affects: every row
+  - id: swath-fourcast-tuned-constant
+    detail: >-
+      Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a constant
+      its source attributes to the FourCast bucket; it is not a setting and no cell
+      compensates for it. docs/methodology.md, "Screening addenda and ceiling - 2026-12-16".
+    affects: swath
+  - id: s7cmd-connect-timeout
+    detail: >-
+      Every s7cmd row ran with --connect-timeout-milliseconds 15000, inherited study setup
+      whose reason no committed record states (the SDK default is 3.1 s).
+      tools/s7cmd/docs/running.md.
+    affects: s7cmd
+  - id: timing-grades-are-instrument-evidence
+    detail: >-
+      A row graded PRESSURE_DEGRADED, CAPACITY_FAILED or INSUFFICIENT_EVIDENCE says how the
+      replay server delivered its latency treatment, not whether the tool succeeded. In this
+      functional screen a grade decided only whether a timeout was unresolved infrastructure
+      and whether a serial chain could be projected, and never bought a larger box.
+      docs/methodology.md, "Material screening change - 2026-12-16"; docs/instrument.md,
+      "How a release grades the delivered treatment".
+    affects: every row with classification.replay_timing other than TIMING_VALID
+  - id: instrument-two-images
+    detail: >-
+      Two Go replay images served these rows: Swath v0.6.0's released image (the three
+      rungs, their addenda and the qualification's old arm) and a build from Swath main at
+      8506a81af0be (the qualification's two new arms and the post-selection diagnostic),
+      qualified in its image-only configuration before any row relied on it. Each row
+      carries its server image digest. docs/instrument.md, "A Go server built from Swath
+      main"; receipts/nara-instrument-qualification-8506a81af0be/RECORD.md.
+    affects: every row with replay != null
+  - id: rule-2-limit
+    detail: >-
+      Rule 2's memory projection scales by a fixture's row total; on the flat rung it
+      admitted rclone's walk at 2.3 % of its ceiling and the walk was killed at 99.8 % of
+      it. docs/methodology.md, "Rule 2's limit, recorded - 2026-12-16";
+      receipts/real-changesets-go-screen-20261216/RUNG.md.
+    affects: rclone
+  - id: serial-chains-projected-not-run
+    detail: >-
+      The serial chains ran on the FourCast rung only, under rule 3; no later-rung row exists
+      for them, and any later-rung figure for one is a labelled projection in the report,
+      never a row. docs/methodology.md, rule 3; the NARA plan's header.
+    affects: aws-cli, minio-mc, s3kor, rclone recursive-fastlist, s5cmd recursive-with-dirs, s3-fast-list list, obstore
+  - id: roster-subjects-not-run
+    detail: >-
+      disky and s4cmd have no row. The replay server cannot serve either (disky's adaptive
+      mode needs HeadObject, s4cmd lists with ListObjects v1), so both are live-only; disky's
+      live cells wait for an observable request ceiling, and s4cmd stays under the shared
+      exclusion. docs/methodology.md, "Live-only subjects - 2026-12-16";
+      tools/disky/docs/running.md; benchmark/plans/campaigns/fourcast-live/.
+    affects: disky, s4cmd
+  - id: large-fixture-latency-cross-check
+    detail: >-
+      The blockchain fixture's deadlines were cross-checked by three counted serial controls
+      against the live bucket, compared by the median of their p50s, which was within the
+      tolerance. benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/README.md,
+      "Deadlines"; docs/instrument.md.
+    affects: group psd-blockchain
+  - id: post-selection-diagnostic-not-a-rung
+    detail: >-
+      The two rows on the blockchain fixture are a post-selection diagnostic, not a rung: they
+      enter no eligibility and change no selection. docs/methodology.md, "Post-selection
+      diagnostics - 2026-12-17";
+      receipts/aws-public-blockchain-post-selection-diagnostic-20261217/RECORD.md.
+    affects: group psd-blockchain
+  - id: unpinned-credential-version
+    detail: >-
+      Signed rows (ps3, s3kor, s3p) named the credential secret's latest version rather than
+      a numbered one (from the private requests, which the receipts redact). The replay
+      server does not validate signatures, so no result depends on which version it was.
+      docs/methodology.md, Stage 1.
+    affects: ps3, s3kor, s3p
+  - id: live-stage-not-run
+    detail: >-
+      The campaign's live-S3 stage has not run; this release holds no live row.
+      benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml.
+    affects: every row
+  - id: per-class-cohorts
+    detail: >-
+      Rows ran on one box per tool class (serial chains on n4-highcpu-4 with a 2 GiB
+      ceiling; the others on n4-highcpu-8 with an 8 GiB ceiling), not on one common
+      allocation. Each row carries its machine. The rung plans' headers.
+    affects: every row
+  - id: late-registrations-via-addenda
+    detail: >-
+      Tools registered after a rung was written (obstore, Daft, DataChain) entered it through
+      an addendum plan on the same fixture, box, settings and rules. docs/methodology.md,
+      "Screening addenda and ceiling - 2026-12-16".
+    affects: obstore, daft, datachain
+  - id: latency-model-is-not-s3
+    detail: >-
+      Replay applies one fixed deadline per request shape, with no tail, no throttling and
+      no rise under load, and prices a request by its syntax. docs/instrument.md.
+    affects: every row with replay != null
+  - id: shared-host-disk
+    detail: >-
+      The replay server's fixture and the subject's output live on the same boot disk of one
+      VM; CPU sets are separated by physical core, disk bandwidth and page cache are not.
+      docs/instrument.md.
+    affects: every row with replay != null
+  - id: fixtures-not-published
+    detail: >-
+      Fixtures are published as digests and counts only; the fixture bytes and the evidence
+      store are private, so the release is auditable, not independently reproducible. The
+      fixture audits beside each rung's plan.
+    affects: every row with fixture != null
+  - id: prose-cites-private-evidence
+    detail: >-
+      Some statements in REPORT.md rest on a record that is not a release field (a
+      provider's preemption record, the campaign's spend ledger); the report labels each
+      with its source.
+    affects: REPORT.md
+
+# Group -> committed plan path, one per group of the 2026-12 ledger. Each path is
+# the plan its receipt names, and each file's bytes at this commit equal its
+# bytes at the harness revision its group was dispatched from.
+plans:
+  fc-screen: benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml
+  fc-addendum: benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml
+  fc-add-obstore: benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-obstore/noaa-nws-fourcastnetgfs-pds.yaml
+  fc-add-daft: benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-daft/noaa-nws-fourcastnetgfs-pds.yaml
+  fc-add-datachain: benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-datachain/noaa-nws-fourcastnetgfs-pds.yaml
+  nara-screen: benchmark/plans/campaigns/nara-replay/go-screen/nara-1950-census.yaml
+  nara-add-daft: benchmark/plans/campaigns/nara-replay/go-screen-addendum-daft/nara-1950-census.yaml
+  nara-add-datachain: benchmark/plans/campaigns/nara-replay/go-screen-addendum-datachain/nara-1950-census.yaml
+  flat-screen: benchmark/plans/campaigns/real-changesets-replay/go-screen/real-changesets.yaml
+  flat-add-daft: benchmark/plans/campaigns/real-changesets-replay/go-screen-addendum-daft/real-changesets.yaml
+  flat-add-datachain: benchmark/plans/campaigns/real-changesets-replay/go-screen-addendum-datachain/real-changesets.yaml
+  qual-old: benchmark/plans/campaigns/nara-replay/instrument-qualification-8506a81af0be/old/nara-1950-census.yaml
+  qual-new-a: benchmark/plans/campaigns/nara-replay/instrument-qualification-8506a81af0be/new-a/nara-1950-census.yaml
+  qual-new-b: benchmark/plans/campaigns/nara-replay/instrument-qualification-8506a81af0be/new-b/nara-1950-census.yaml
+  psd-blockchain: benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/aws-public-blockchain.yaml
