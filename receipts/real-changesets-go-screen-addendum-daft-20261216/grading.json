@@ -1,0 +1,161 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "daft.f92a0a6ac942.s1",
+      "evidence_state": "RESULT_BOUND",
+      "exit": 0,
+      "http_errors": [
+        {
+          "delta": 0.0,
+          "tags": {}
+        }
+      ],
+      "http_requests": [
+        {
+          "delta": 13869.0,
+          "tags": {}
+        }
+      ],
+      "http_status_classes": [
+        {
+          "delta": 13869.0,
+          "tags": {
+            "protocol": "s3",
+            "status_class": "2xx"
+          }
+        }
+      ],
+      "list_index": {
+        "build": {
+          "budget_exhausted": 0,
+          "builds_recorded": 0,
+          "bytes": 0,
+          "entries": 0,
+          "groups_failed": 0,
+          "groups_indexed": 0,
+          "groups_skipped": 0,
+          "max_bytes": 0,
+          "pages": 0,
+          "seconds": null
+        },
+        "outcome": "unsupported_fixture",
+        "requested": {
+          "enabled": true,
+          "max_bytes": null,
+          "seekparquet": false
+        }
+      },
+      "max_rss_kb": 2907884,
+      "mode": "glob-jsonl",
+      "replay_state": "COMPLETE",
+      "replay_timing": "TIMING_VALID",
+      "replay_timing_detail": {
+        "gate_version": 1,
+        "reasons": [],
+        "resource": {
+          "high_cpu_fraction": 0.0,
+          "high_cpu_samples": 0,
+          "high_cpu_threshold": 0.9,
+          "samples": 134
+        },
+        "shapes": {
+          "structure_probe": {
+            "mean_ratio": 0.019551630800215,
+            "overrun_fraction": 0.0,
+            "overruns": 0.0,
+            "request_mean_ms": 1.72054351041892,
+            "requested_ms": 88.0,
+            "requests": 13869.0
+          }
+        },
+        "state": "TIMING_VALID"
+      },
+      "result_sha256": "bdc7836ed4c5edd4fa79d90e399451f54f4670b15de282862096f01804f97498",
+      "row_count": 13868442,
+      "state": "SUCCEEDED",
+      "tool": "daft",
+      "wall_seconds": 1345.066517,
+      "worker_exit": 0
+    },
+    {
+      "attempt_id": "daft.6d8ed0a5ba35.s1",
+      "evidence_state": "RESULT_BOUND",
+      "exit": 0,
+      "http_errors": [
+        {
+          "delta": 0.0,
+          "tags": {}
+        }
+      ],
+      "http_requests": [
+        {
+          "delta": 13869.0,
+          "tags": {}
+        }
+      ],
+      "http_status_classes": [
+        {
+          "delta": 13869.0,
+          "tags": {
+            "protocol": "s3",
+            "status_class": "2xx"
+          }
+        }
+      ],
+      "list_index": {
+        "build": {
+          "budget_exhausted": 0,
+          "builds_recorded": 0,
+          "bytes": 0,
+          "entries": 0,
+          "groups_failed": 0,
+          "groups_indexed": 0,
+          "groups_skipped": 0,
+          "max_bytes": 0,
+          "pages": 0,
+          "seconds": null
+        },
+        "outcome": "unsupported_fixture",
+        "requested": {
+          "enabled": true,
+          "max_bytes": null,
+          "seekparquet": false
+        }
+      },
+      "max_rss_kb": 2924124,
+      "mode": "glob-jsonl",
+      "replay_state": "COMPLETE",
+      "replay_timing": "TIMING_VALID",
+      "replay_timing_detail": {
+        "gate_version": 1,
+        "reasons": [],
+        "resource": {
+          "high_cpu_fraction": 0.0,
+          "high_cpu_samples": 0,
+          "high_cpu_threshold": 0.9,
+          "samples": 134
+        },
+        "shapes": {
+          "structure_probe": {
+            "mean_ratio": 0.01959872813878565,
+            "overrun_fraction": 0.0,
+            "overruns": 0.0,
+            "request_mean_ms": 1.7246880762131371,
+            "requested_ms": 88.0,
+            "requests": 13869.0
+          }
+        },
+        "state": "TIMING_VALID"
+      },
+      "result_sha256": "b6c10d7e7c1a13df3257f7ffdd960bf403f57105782cd7dec8e89852bb9ef7cf",
+      "row_count": 13868442,
+      "state": "SUCCEEDED",
+      "tool": "daft",
+      "wall_seconds": 1345.534917,
+      "worker_exit": 0
+    }
+  ],
+  "group_id": "flat-add-daft",
+  "kind": "campaign-grading-extract",
+  "timing_gate_version": 1
+}
