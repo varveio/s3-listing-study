@@ -468,7 +468,8 @@ check is a setup problem, not a result about any tool.
 **Showing that it passed.** Commit every check's record, failed ones too,
 unchanged (it carries no estate identifier), with a short README naming the
 plan, the job and the toolbox, under
-`receipts/<bucket>-access-check-<YYYYMMDD>/`. A live plan whose cells sign has
+`receipts/<bucket>-access-check-<YYYYMMDD>/` (a later check of the bucket on
+the same date adds `-<HHMMSS>`, both from the job's name). A live plan whose cells sign has
 any of its cells dispatched only while the latest committed record for that
 plan matches the plan's `plan_sha256`, bucket, prefix, region and role, is
 fresh, has no request answered 503 or with an `error_code` of `SlowDown`, and
