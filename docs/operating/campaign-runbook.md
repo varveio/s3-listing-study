@@ -109,8 +109,15 @@ source "<playbook-settings.sh>"
 REV=$(git rev-parse HEAD)
 docker tag benchmark-toolbox:local "$REGISTRY/benchmark-toolbox:campaign-$REV"
 docker push "$REGISTRY/benchmark-toolbox:campaign-$REV"
-docker inspect --format '{{index .RepoDigests 0}}' "$REGISTRY/benchmark-toolbox:campaign-$REV"
+docker buildx imagetools inspect "$REGISTRY/benchmark-toolbox:campaign-$REV"
 ```
+
+The last command reads the pushed image back from the registry: its `Digest:`
+line is `<digest>`, and it must equal the digest the push printed. The
+provider's own describe command for the image
+(`<registry describe command> "<registry>/benchmark-toolbox:campaign-<revision>"`)
+reads back the same digest. A local `docker inspect` is not a read-back: its
+repo digest need not carry the registry path.
 
 ```bash
 set -euo pipefail
@@ -122,9 +129,15 @@ uv run python benchmark/src/benchmark/build_image.py \
   --image-set "$ST/images-$REV.json" --image-uri "<registry>/benchmark-toolbox@sha256:<digest>"
 ```
 
-`<digest>` is the one the push just printed. A group's `retry` must be given
+`<digest>` is the one read back above. A group's `retry` must be given
 the image set that group was submitted with (`retry` re-renders the frozen
-request and refuses any other), so every set is kept under its revision.
+request and refuses any other), so every set is kept under its revision. A set
+saved by an earlier sitting under a short revision (`images-<short
+revision>.json`) is not found by the full-revision check: when a `retry` needs
+one, the set is the file whose `harness_revision` field is the revision the
+group ran (`jq -r --arg r "<revision the group ran>" 'select(.harness_revision
+== $r) | input_filename' "$ST"/images-*.json`), passed to `retry` under the
+name it has, never renamed or copied.
 
 ## 2. Preflight
 
@@ -297,6 +310,56 @@ reserve until it settles; another launch's outstanding job is added as
 `--outstanding MACHINE=MAX_RUN_SECONDS`. If `fits` is false, nothing is
 dispatched; the owner decides what the ceiling sets aside.
 
+### Several dispatches in one sitting
+
+When one sitting dispatches more than one group (addenda side by side, the
+arms of a qualification), step 3's first block runs **once**, with stage
+`before`, ahead of the first dispatch, and no export is taken between the
+dispatches: a fresh one would hold the earlier dispatches' running jobs, which
+`reserve` refuses to price. Each later dispatch renders as in step 2 and
+reserves from that `before` reading:
+
+- **Spend**: the same exports; with no new one taken, the block's glob passes
+  exactly those.
+- **Attempts used**: the `before` reading's count plus every attempt
+  dispatched since in this sitting, each dispatch's being the count its
+  render's last line announced. `--outstanding` adds money only, not
+  attempts, so this sum is the operator's, made by hand.
+- **Outstanding**: one `--outstanding MACHINE=SECONDS` for each job
+  dispatched since in this sitting, its machine type and its
+  `maxRunDuration` in seconds, read from its group's render; `reserve` prices
+  each at the machine's rate for those seconds plus the allowance, as it
+  prices a proposed job. This lists them, one earlier group at a time:
+
+  ```bash
+  set -euo pipefail
+  ST="<state-directory>"
+  GROUP="<group dispatched earlier in this sitting>"
+  tail -n 1 "$ST/dryrun-$GROUP.txt"
+  grep '"maxRunDuration"' "$ST/dryrun-$GROUP.txt" | cut -d' ' -f3- | jq -r \
+    '"\(.allocationPolicy.instances[0].policy.machineType)=\(.taskGroups[0].taskSpec.maxRunDuration | rtrimstr("s"))"'
+  ```
+
+Then, in place of 3A:
+
+```bash
+set -euo pipefail
+ST="<state-directory>"
+SPENT=(); for f in "$ST"/jobs-*.json; do SPENT+=(--spent-jobs "$f"); done
+OUTSTANDING=(--outstanding "<machine>=<seconds>" --outstanding "<machine>=<seconds>")
+uv run python benchmark/src/benchmark/campaign.py rules reserve \
+  --terms benchmark/plans/campaigns/screen-2026-12.terms.yaml \
+  --render "$ST/dryrun-<group>.txt" "${SPENT[@]}" "${OUTSTANDING[@]}" \
+  --attempts-used "<attempts used at before + attempts dispatched since>" \
+  > "$ST/reserve-<group>.json"
+jq '.result | {fits, comparison_usd, comparison_attempts, spent_basis,
+  outstanding: [.reserve[] | select(.kind == "outstanding")] | length}' "$ST/reserve-<group>.json"
+```
+
+Read as for 3A, against the `before` reading's jobs created, and
+`outstanding` is the number of jobs dispatched since in this sitting. After
+the last dispatch, step 5's settled reading is the sitting's next fresh one.
+
 ## 4. Submit
 
 Before this block, check that:
@@ -305,7 +368,10 @@ Before this block, check that:
   cells: the count announced and the case ids;
 - for 3A: the attempts used came from the `status` run in step 3 of this
   sitting, every provider export is present, and the jobs priced equal the
-  jobs created; for 3B: there is no ledger, and the reserve states zero
+  jobs created; for a later dispatch of the sitting, all of that holds of
+  the `before` reading, the attempts dispatched since are added to its
+  attempts used, and each of their jobs is outstanding; for 3B: there is no
+  ledger, and the reserve states zero
   attempts used and zero spend (`--attempts-used 0`, `--spent-usd 0`);
 - `reserve` ran on this render with those inputs and says `fits: true`, with
   both comparisons within their ceilings.
@@ -554,15 +620,26 @@ rung's count and worker-page deadline (a report-prose input, never a row):
 set -euo pipefail
 ST="<state-directory>"
 uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" rules project-serial \
-  --plan "<first-rung plan.yaml>" --attempt "<attempt id>" \
+  --plan "<plan.yaml the attempt is a case of>" --attempt "<attempt id>" \
   --fixture-manifest "$ST/manifests/<first rung>.json" --target "<rung>=<count>@<deadline ms>"
 ```
+
+In both calculators, `--plan` is the plan the attempt is a case of: the
+rung's plan, or, for a cell that entered through an addendum, the addendum's
+plan in its own stage directory. The fixture is the rung's either way.
 
 From these answers the operator assembles which configurations enter the
 next rung (passed rule 1 on every rung entered; not stopped by rule 2, rule 3
 or the spend ceiling), which assisted modes it carries and which rows wait on
 an addendum, and records each, with attempt ids and arithmetic, in the next
 plan's header, reviewed and merged before any of it is submitted.
+
+A row whose plan header declares it a diagnostic of one rung only (DataChain's
+`range_listing` "off" rows on FourCast, for one) does not enter the next rung,
+whatever its class: the header is the authority, no calculator reads that
+declaration, and none is run for it. The next plan's header records the
+exclusion and cites the header that declared it, as the NARA DataChain
+addendum's does.
 
 After the last selection rung the operator lists each category's eligible
 configurations and applies the preferences in order, each only when at least
@@ -601,6 +678,52 @@ uv run python benchmark/src/benchmark/campaign.py rules reserve \
 jq '.result | {spent_usd, spent_basis}' "$ST/spend-<label>.json"
 ```
 
+## Stages that are not rungs
+
+An instrument qualification (`<fixture stage>/instrument-qualification-<first
+12 of the commit>/`) and a post-selection diagnostic run on this page's steps,
+but they are not screen rungs. Their plans have no rules file, so the check
+before a rung, `rules classify` (step 6) and step 8 do not apply to them.
+Unchanged: build (step 1), preflight and render (step 2, with the
+preconditions the plan header states), reserve (step 3, under the same terms
+and ceilings, with *Several dispatches in one sitting* for arms dispatched
+together), submit (step 4), monitor and the settled export (step 5), report
+and receipt (step 7), and the spend reading.
+
+The operator judges the attempts against the paragraph that governs the stage
+in [`methodology.md`](../methodology.md), with the plan header's
+declarations, and reports them without classifying: "Instrument qualification
+by configuration — 2026-12-17" (and the rule it amends, "Instrument builds from
+Swath `main` — 2026-12-16") for a qualification, pair by pair and arm by arm;
+"Post-selection diagnostics — 2026-12-17" for a diagnostic, attempt by
+attempt. Only the replacements the paragraph allows are dispatched, with step
+6's mechanics: a qualification gives a confirmed Spot preemption or an
+instrument refusal one identical replacement; a diagnostic gives a
+provider-confirmed Spot preemption one, and reports an instrument refusal for
+a reviewed decision instead. The judgement, with attempt ids, goes in the
+record page beside the stage's receipt. `report.py`'s exit 1 is read as in
+step 7, with that judgement in place of classify's class.
+
+The extractor's mirror takes the group's attempts from the `status` listing
+instead of a classify output, every `SUCCEEDED` attempt of the group:
+
+```bash
+set -euo pipefail
+ST="<state-directory>"; source "<playbook-settings.sh>"
+mkdir -p "$ST/results/<group>"
+uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" status --group "<group>" \
+  | awk '$1 != "slot" && $2 == "SUCCEEDED" { print $1 }' > "$ST/results/<group>/bound.txt"
+while read -r id; do
+  gcloud storage cp "gs://$RESULTS_BUCKET/$SUITE/<target bucket>/$id/result.json" \
+    "$ST/results/<group>/$id.result.json"
+done < "$ST/results/<group>/bound.txt"
+```
+
+It runs after the report, and each attempt it lists must show `RESULT_BOUND`
+in the report's `evidence_state` column. A copy that fails is a stop: an
+attempt without bound evidence has no `result.json` to copy; record it with
+the judgement, and copy the others by naming them. Then extract as in step 7.
+
 ## What is asked of the owner
 
 - Any change to the methodology or its rules; exceeding a ceiling needs a
@@ -616,26 +739,39 @@ jq '.result | {spent_usd, spent_basis}' "$ST/spend-<label>.json"
 
 When the instrument is to be a `swath-replay` built from an unreleased Swath
 commit ([`instrument.md`](../instrument.md#a-go-server-built-from-swath-main)),
-build it once, from the public repository, with Swath's own `Dockerfile`:
+build it once, from a fresh clone of the public repository detached at the
+commit, with Swath's own `Dockerfile` (the command is the harness's
+`SWATH_REPLAY_BUILD_COMMAND` in `benchmark/src/benchmark/replay.py`), and keep
+the build record in the state directory:
 
 ```bash
 set -euo pipefail
-source "<playbook-settings.sh>"
+ST="<state-directory>"; source "<playbook-settings.sh>"
 COMMIT="<full 40-character Swath commit>"
+RECORD="$ST/instrument-${COMMIT:0:12}"
+mkdir "$RECORD"
 WORK=$(mktemp -d)
 git clone --quiet https://github.com/varveio/swath "$WORK/swath"
 git -C "$WORK/swath" checkout --quiet --detach "$COMMIT"
 test "$(git -C "$WORK/swath" rev-parse HEAD)" = "$COMMIT"
+test -z "$(git -C "$WORK/swath" status --porcelain)"
 REF="$REGISTRY/swath-replay:main-${COMMIT:0:12}"
 cd "$WORK/swath"
+date -u +%Y-%m-%dT%H:%M:%SZ > "$RECORD/build-started.txt"
 docker buildx build --platform linux/amd64 --target swath-replay \
-  --build-arg SWATH_REVISION="$COMMIT" --tag "$REF" --push .
-docker buildx imagetools inspect "$REF"
-docker buildx version
-date -u +%Y-%m-%dT%H:%M:%SZ
+  --build-arg SWATH_REVISION="$COMMIT" --tag "$REF" --push . 2>&1 | tee "$RECORD/build.log"
+date -u +%Y-%m-%dT%H:%M:%SZ > "$RECORD/build-finished.txt"
+docker buildx imagetools inspect "$REF" | tee "$RECORD/imagetools-inspect.txt"
+docker buildx version | tee "$RECORD/buildx-version.txt"
 ```
 
-The `Digest:` line is the image's digest. Check what was pushed before listing
+`mkdir` fails if the commit already has a record: a rebuild of the same
+commit is a new image, qualified anew, and never overwrites the first build's
+record. The `Digest:` line is the image's
+digest, read back from the registry (the image index's, with the `linux/amd64`
+manifest listed under it); the provider's describe command for the image
+reads back the same. The record stays private with the rest of the state;
+the build table's row is made from it. Check what was pushed before listing
 it:
 
 ```bash
@@ -651,7 +787,7 @@ entry will claim. Then, in one reviewed change: add the entry to
 `"sha256:<digest>": built_from_swath("<registry>/swath-replay:main-<first 12>", "<full commit>")`,
 and its row to the build table in [`instrument.md`](../instrument.md#a-go-server-built-from-swath-main)
 (digest, commit, options, the build time and the `docker buildx version`
-printed above). A new entry is unqualified (`qualified` defaults to false): plan
+from the record). A new entry is unqualified (`qualified` defaults to false): plan
 loading refuses it in any plan outside its own stage,
 `benchmark/plans/campaigns/<fixture stage>/instrument-qualification-<first 12 of
 the commit>/`, and only a submit from that stage may render it. When an arm of
@@ -661,7 +797,11 @@ receipt lands in the same change as `qualified=True` on the entry, with
 (none for an image-only arm), and the updated expectation in the entry's
 drift-guard test (`test_replay.py`), which lets other plans name the image; the
 record names the configuration they use, and outside the stage a plan that
-asks the image for any other newer option is refused.
+asks the image for any other newer option is refused. From then on a fresh
+render of the stage's own plans earns no grant and carries no qualification
+marker, so it differs from the frozen requests in the stage's receipt in that
+one variable; the receipt's requests are the record of what ran
+([`instrument.md`](../instrument.md#a-go-server-built-from-swath-main)).
 
 ## When tools release new versions
 
