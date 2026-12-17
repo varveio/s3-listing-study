@@ -1793,9 +1793,9 @@ def test_the_validator_holds_a_no_wall_time_release_to_its_ceiling(tmp_path: Pat
     chart = directory / "charts" / "alpha-rss.csv"
     chart.write_text(chart.read_text().replace("outcome.max_rss_kb", "outcome.wall_seconds"))
     problems = public_validate.validate(directory)
-    assert any("derived.wall_keys_per_second under" in problem for problem in problems)
-    assert any("summary.csv carries the rate column" in problem for problem in problems)
-    assert any("plots outcome.wall_seconds" in problem for problem in problems)
+    assert any("derived must hold exactly ['formula_version']" in problem for problem in problems)
+    assert any("summary.csv header is not the permitted header" in problem for problem in problems)
+    assert any("lists outcome.wall_seconds" in problem for problem in problems)
 
 
 def test_the_validator_refuses_a_ceiling_flag_that_is_not_a_boolean() -> None:
@@ -2095,3 +2095,272 @@ def test_figures_no_spec_declares_are_refused_not_resealed(tmp_path: Path) -> No
     shutil.rmtree(directory / "charts")
     public_export.render_release(release, tmp_path / "out", chart_spec=None)
     assert public_validate.validate(directory) == []
+
+
+# ── second review: fixture identity and layout ───────────────────────────────
+
+
+def _fixture_campaign(
+    monkeypatch: pytest.MonkeyPatch, store: dict[str, bytes], references: list[tuple[str, str]]
+) -> Any:
+    import benchmark.gcs as gcs
+
+    def download(uri: str) -> bytes:
+        if uri in store:
+            return store[uri]
+        raise FileNotFoundError(uri)
+
+    monkeypatch.setattr(gcs, "download_bytes", download)
+
+    def campaign(directory: Path) -> tuple[sqlite3.Connection, str]:
+        con = fixture_ledger(directory)
+        for index, (uri, digest) in enumerate(references):
+            document = json.loads(replay_document(directory))
+            document["backend"].update(
+                server_implementation="go", fixture_uri=uri, fixture_sha256=digest
+            )
+            replay = json.dumps(document, sort_keys=True, separators=(",", ":"))
+            write_evidence(
+                record(
+                    con,
+                    directory,
+                    tool="alpha",
+                    digest=f"f{index:03d}",
+                    purpose="diagnostic",
+                    replay=replay,
+                ),
+                wall_seconds=2.5,
+            )
+        return con, adapter_root(directory, "alpha")
+
+    return campaign
+
+
+def test_a_seekparquet_fixture_without_a_public_identity_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uri = "gs://store/elsewhere/seekparquet-0123456789ab/manifest.json"
+    digest = hashlib.sha256(SEEKPARQUET_MANIFEST).hexdigest()
+    campaign = _fixture_campaign(monkeypatch, {uri: SEEKPARQUET_MANIFEST}, [(uri, digest)])
+    with pytest.raises(public_export.ExportError, match=r"alpha\.f000\.s1: .*no public fixture"):
+        built(tmp_path, campaign)
+
+
+def test_one_fixture_id_with_two_layouts_is_refused_before_projection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The reviewer's case: a parts row and a SeekParquet row share an id and a
+    digest, and the parts summary's count was published unverified."""
+    digest = hashlib.sha256(SEEKPARQUET_MANIFEST).hexdigest()
+    parts = SEEKPARQUET_URI.replace("manifest.json", "part-*.parquet")
+    store = {SEEKPARQUET_SUMMARY_URI: STALE_SUMMARY}
+    campaign = _fixture_campaign(monkeypatch, store, [(parts, digest), (SEEKPARQUET_URI, digest)])
+    with pytest.raises(public_export.ExportError, match="more than one layout"):
+        built(tmp_path, campaign)
+
+
+# ── second review: the false ceiling is a closed shape ───────────────────────
+
+
+def test_the_chart_allowlist_admits_leaves_and_refuses_parents_and_wall_time() -> None:
+    permitted = public_render.permitted_without_wall_time
+    for path in (
+        "outcome.max_rss_kb",
+        "outcome.user_cpu_seconds",
+        "replay.requests.after",
+        "replay.requests_by_shape.worker_page",
+        "tool.config.parallel_depth",
+        "classification.replay_timing",
+    ):
+        assert permitted(path), path
+    refused: tuple[str | None, ...] = (
+        "outcome",
+        "replay",
+        "replay.requests",
+        "replay.requests_by_shape",
+        "tool.config",
+        "outcome.wall_seconds",
+        "outcome.listing_seconds",
+        "derived.wall_keys_per_second",
+        "derived.keys_per_sec",
+        "native_summary.keys_per_sec",
+        "preparation.prep_seconds",
+        "outcome.started_at",
+        "tool.config.a.b",
+        "",
+        None,
+    )
+    for reference in refused:
+        assert not permitted(reference), reference
+
+
+@pytest.mark.parametrize(
+    ("change", "complaint"),
+    [
+        (('series_label: "{tool.name} {tool.mode}"', 'series_label: "{outcome}"'), "'outcome'"),
+        (("outcome.max_rss_kb]", "outcome.max_rss_kb, outcome]"), "'outcome'"),
+        (
+            ("      attempt_ids: [alpha.aaaa.s1]", "      where:\n        outcome: [1]"),
+            "'outcome'",
+        ),
+        (
+            ("      attempt_ids: [alpha.aaaa.s1]", "      pick: all\n      order: outcome"),
+            "unknown select key 'order'",
+        ),
+        (("    kind: bars\n", "    kind: bars\n    sort_by: outcome.wall_seconds\n"), "sort_by"),
+        (("metric: outcome.max_rss_kb", "metric: outcome.started_at"), "outcome.started_at"),
+    ],
+    ids=["parent in a label", "parent column", "parent filter", "order key", "sort key", "time"],
+)
+def test_a_chart_reaching_a_parent_or_an_unknown_key_is_refused(
+    tmp_path: Path, change: tuple[str, str], complaint: str
+) -> None:
+    release, spec = _no_wall_export(tmp_path, RSS_CHART.replace(*change))
+    with pytest.raises(public_render.RenderError, match=re.escape(complaint)):
+        public_export.render_release(release, tmp_path / "out", chart_spec=spec)
+    assert not (tmp_path / "out").exists()
+
+
+def _hand_edit(directory: Path, edit: Any) -> None:
+    rows = rows_in(directory)
+    for row in rows:
+        edit(row)
+    directory.joinpath("attempts.jsonl").write_text(
+        "".join(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n" for row in rows)
+    )
+
+
+def test_hand_edited_rates_are_refused_by_the_validator_the_reseal_and_the_renderer(
+    tmp_path: Path,
+) -> None:
+    release, rss_chart = _no_wall_export(tmp_path, RSS_CHART)
+    public_export.render_release(release, tmp_path / "out", chart_spec=rss_chart)
+    directory = tmp_path / "out" / "test-release"
+    _hand_edit(directory, lambda row: row["derived"].update(keys_per_sec=4.0))
+    assert any(
+        "derived.keys_per_sec: not in the public allowlist" in problem
+        for problem in public_validate.validate(directory)
+    )
+    with pytest.raises(public_export.ExportError, match="does not fit a no-wall-time release"):
+        public_reseal.reseal(
+            directory, spec_path=spec_at(tmp_path, NO_WALL_SPEC), charts_path=rss_chart
+        )
+    assert public_render.main(["--release-dir", str(directory), "--charts", str(rss_chart)]) == 1
+    # An unknown top-level field is refused by the closed row shape too.
+    _hand_edit(directory, lambda row: (row["derived"].pop("keys_per_sec"), row.update(rate=1)))
+    assert any("not in the public allowlist" in p for p in public_validate.validate(directory))
+
+
+def test_the_summary_header_must_be_exactly_the_permitted_one(tmp_path: Path) -> None:
+    release, rss_chart = _no_wall_export(tmp_path, RSS_CHART)
+    public_export.render_release(release, tmp_path / "out", chart_spec=rss_chart)
+    directory = tmp_path / "out" / "test-release"
+    summary = directory / "summary.csv"
+    lines = summary.read_text().splitlines()
+    summary.write_text(
+        "\n".join([lines[0] + ",keys_per_sec", *(line + ",1" for line in lines[1:])]) + "\n"
+    )
+    assert any(
+        "summary.csv header is not the permitted header" in problem
+        for problem in public_validate.validate(directory)
+    )
+    columns = directory / "charts" / "alpha-rss.csv"
+    columns.write_text(columns.read_text().replace("outcome.max_rss_kb", "outcome"))
+    assert any("lists outcome," in p for p in public_validate.validate(directory))
+
+
+# ── second review: one anchored output root ──────────────────────────────────
+
+
+def test_a_dotdot_output_spelling_is_anchored_before_every_check(tmp_path: Path) -> None:
+    release, rss_chart = _no_wall_export(tmp_path, RSS_CHART)
+    public_export.render_release(release, tmp_path / "out", chart_spec=rss_chart)
+    written = tmp_path / "out" / "test-release"
+    spelled = tmp_path / "missing" / ".." / "out"
+
+    # An existing symlink is seen through the spelling.
+    target = tmp_path / "elsewhere.csv"
+    target.write_text("keep\n")
+    (written / "summary.csv").unlink()
+    (written / "summary.csv").symlink_to(target)
+    with pytest.raises(public_export.ExportError, match="is a symlink"):
+        public_export.render_release(release, spelled, chart_spec=rss_chart)
+    assert target.read_text() == "keep\n"
+    (written / "summary.csv").unlink()
+
+    # A malformed sibling manifest is found and refuses the index.
+    broken = tmp_path / "out" / "2026-01-broken"
+    broken.mkdir()
+    (broken / "manifest.json").write_text("{not json")
+    with pytest.raises(public_export.ExportError, match="cannot be listed in the index"):
+        public_export.render_release(release, spelled, chart_spec=rss_chart)
+    shutil.rmtree(broken)
+
+    # A changed chart spec's stale figures are found before anything is written.
+    other = tmp_path / "other-charts.yaml"
+    other.write_text(RSS_CHART.replace("id: alpha-rss", "id: alpha-other"))
+    with pytest.raises(public_export.ExportError, match="no chart spec declares"):
+        public_export.render_release(release, spelled, chart_spec=other)
+
+
+# ── second review: the cache, the second read and temporary names ────────────
+
+
+def test_a_failed_evidence_read_is_not_cached_as_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import benchmark.gcs as gcs
+
+    calls: list[str] = []
+
+    def flaky(uri: str) -> bytes:
+        calls.append(uri)
+        if len(calls) == 1:
+            raise PermissionError("transient")
+        return b"bytes"
+
+    monkeypatch.setattr(gcs, "download_bytes", flaky)
+    with public_export.evidence_cache(tmp_path / "cache"):
+        with pytest.raises(PermissionError):
+            gcs.download_bytes("gs://store/object")
+        assert gcs.download_bytes("gs://store/object") == b"bytes"
+        assert gcs.download_bytes("gs://store/object") == b"bytes"
+    assert len(calls) == 2
+
+
+def test_a_result_that_changes_between_binding_and_projection_refuses_the_export(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = report.load_json_at
+    reads: dict[str, int] = {}
+
+    def changing(prefix: str, name: str) -> Any:
+        loaded = real(prefix, name)
+        if loaded is None or name != "result.json":
+            return loaded
+        reads[prefix] = reads.get(prefix, 0) + 1
+        if reads[prefix] == 1:
+            return loaded
+        result, raw = loaded
+        return {**result, "row_count": 999}, raw + b" "
+
+    monkeypatch.setattr(report, "load_json_at", changing)
+    with pytest.raises(public_export.ExportError, match="changed between binding and projection"):
+        built(tmp_path, tiny_campaign)
+
+
+def test_a_temporary_file_is_created_exclusively_and_never_left_behind(tmp_path: Path) -> None:
+    target = tmp_path / "file.txt"
+    target.write_text("old")
+    trap = tmp_path / "trap.txt"
+    trap.write_text("untouched")
+    # A link at the name the old scheme would have used changes nothing now.
+    (tmp_path / f".file.txt.{os.getpid()}.pending").symlink_to(trap)
+    public_render.write_atomically(target, b"new")
+    assert target.read_bytes() == b"new" and trap.read_text() == "untouched"
+    leftovers = {path.name for path in tmp_path.iterdir()} - {
+        "file.txt",
+        "trap.txt",
+        f".file.txt.{os.getpid()}.pending",
+    }
+    assert leftovers == set()

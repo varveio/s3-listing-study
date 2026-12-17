@@ -20,12 +20,14 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import io
 import json
 import os
 import re
 import sys
+import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -424,23 +426,89 @@ def chart_csv(
     return buffer.getvalue()
 
 
-# Row fields that are wall time or a rate derived from it. A release whose
-# claim ceiling sets `wall_time_comparison: false` draws no chart over them.
-WALL_TIME_FIELDS = (
-    "outcome.wall_seconds",
-    "outcome.listing_seconds",
-    "derived.wall_keys_per_second",
-    "native_summary.keys_per_sec",
-    "native_summary.duration_ms",
-    "native_summary.listing_duration_ms",
-    "preparation.prep_seconds",
+# Under `wall_time_comparison: false` a chart may reference these leaf fields and
+# nothing else (benchmark/docs/publishing.md, "The claim ceiling"): identity and
+# labels, counts, request counts, memory, CPU seconds, grades and statuses. No
+# wall time, no rate, no parent mapping. A closed list, so a field the row
+# schema gains later is refused until it is judged and added here.
+NO_WALL_CHART_FIELDS = frozenset(
+    {
+        # identity and labels
+        "attempt_id",
+        "case_id",
+        "group_id",
+        "attempt",
+        "tool.name",
+        "tool.version",
+        "tool.mode",
+        "tool.product",
+        "tool.concurrency",
+        "target.bucket",
+        "target.region",
+        "target.prefix",
+        "target.auth_role",
+        "fixture.id",
+        "machine.type",
+        "machine.vcpus",
+        "machine.memory_gb",
+        "machine.container_memory_gb",
+        "machine.subject_vcpus",
+        # counts
+        "outcome.row_count",
+        "fixture.object_count",
+        # request counts
+        "replay.requests.before",
+        "replay.requests.after",
+        "replay.errors.before",
+        "replay.errors.after",
+        # memory
+        "outcome.max_rss_kb",
+        "outcome.max_rss_floor_kb",
+        # CPU seconds
+        "outcome.user_cpu_seconds",
+        "outcome.system_cpu_seconds",
+        # grades and statuses
+        "classification.purpose",
+        "classification.publication_status",
+        "classification.capacity_status",
+        "classification.replay_timing",
+        "state.provider",
+        "state.evidence",
+        "outcome.subject_exit_code",
+        "outcome.worker_exit_code",
+        "outcome.timed_out",
+        "replay.evidence_state",
+        "replay.timing_state",
+        "replay.server_implementation",
+        "replay.serving_mode",
+    }
 )
-WALL_TIME_PICKS = ("best-successful-wall-per-tool",)
-# The chart keys that only carry prose: everything else selects, orders, plots
-# or labels rows, and is checked.
-CHART_TEXT_KEYS = frozenset(
-    {"id", "status", "kind", "title", "caption", "axis_label", "x_label", "y_label"}
+# Leaves under a free map: a tool's own configuration knob, and one request shape.
+NO_WALL_CHART_MAPS = ("tool.config.", "replay.requests_by_shape.")
+_MAP_KEY = re.compile(r"[a-z][a-z0-9_]{0,39}")
+# Every key a chart entry and its selection may carry; a template is a label.
+CHART_KEYS = frozenset(
+    {
+        "id",
+        "status",
+        "kind",
+        "title",
+        "caption",
+        "axis_label",
+        "x_label",
+        "y_label",
+        "metric",
+        "x",
+        "y",
+        "csv_columns",
+        "series_label",
+        "bar_label",
+        "select",
+    }
 )
+SELECT_KEYS = frozenset({"attempt_ids", "pick", "where"})
+TEMPLATE_KEYS = ("series_label", "bar_label")
+_PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
 
 
 def forbids_wall_time(claim_ceiling: Mapping[str, Any] | None) -> bool:
@@ -448,48 +516,90 @@ def forbids_wall_time(claim_ceiling: Mapping[str, Any] | None) -> bool:
     return isinstance(claim_ceiling, Mapping) and claim_ceiling.get("wall_time_comparison") is False
 
 
-def _strings(value: object) -> list[str]:
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, Mapping):
-        return [text for key, item in value.items() for text in (str(key), *_strings(item))]
-    if isinstance(value, (list, tuple)):
-        return [text for item in value for text in _strings(item)]
-    return []
+def permitted_without_wall_time(path: object) -> bool:
+    """Whether a chart may reference ``path`` under `wall_time_comparison: false`."""
+    if not isinstance(path, str):
+        return False
+    if path in NO_WALL_CHART_FIELDS:
+        return True
+    return any(
+        path.startswith(prefix) and _MAP_KEY.fullmatch(path[len(prefix) :]) is not None
+        for prefix in NO_WALL_CHART_MAPS
+    )
 
 
-def wall_time_uses(chart: Mapping[str, Any]) -> list[str]:
-    """What in a chart entry plots, labels, selects or orders by wall time or a rate."""
-    found: list[str] = []
-    for key, value in chart.items():
-        if key in CHART_TEXT_KEYS:
-            continue
-        for text in _strings(value):
-            found.extend(f"{key}: {field}" for field in WALL_TIME_FIELDS if field in text)
-            found.extend(f"{key}: {pick}" for pick in WALL_TIME_PICKS if text == pick)
-    return sorted(set(found))
+def chart_references(chart: Mapping[str, Any]) -> list[object]:
+    """Every row field a chart entry plots, labels, selects by or lists."""
+    references: list[object] = []
+    for key in ("metric", "y"):
+        if key in chart:
+            references.append(chart[key])
+    if "x" in chart:
+        x = chart["x"]
+        references.extend(x if isinstance(x, list) else [x])
+    if "csv_columns" in chart:
+        columns = chart["csv_columns"]
+        references.extend(columns if isinstance(columns, list) else [columns])
+    for key in TEMPLATE_KEYS:
+        if key in chart:
+            references.extend(_PLACEHOLDER.findall(str(chart[key])))
+    selection = chart.get("select")
+    where = selection.get("where") if isinstance(selection, Mapping) else None
+    if isinstance(where, Mapping):
+        references.extend(where)
+    return references
+
+
+def no_wall_chart_problems(chart: Mapping[str, Any]) -> list[str]:
+    """What a chart entry carries that a no-wall-time release may not draw."""
+    problems = [f"unknown key {key!r}" for key in sorted(set(chart) - CHART_KEYS, key=str)]
+    selection = chart.get("select")
+    if selection is not None and not isinstance(selection, Mapping):
+        problems.append("select is not a mapping")
+    elif isinstance(selection, Mapping):
+        problems.extend(
+            f"unknown select key {key!r}" for key in sorted(set(selection) - SELECT_KEYS, key=str)
+        )
+        if selection.get("pick", "all") != "all":
+            problems.append(f"select.pick {selection.get('pick')!r} (only 'all' orders nothing)")
+        where = selection.get("where")
+        if where is not None and not isinstance(where, Mapping):
+            problems.append("select.where is not a mapping")
+    problems.extend(
+        f"references {reference!r}, which is not a permitted leaf field"
+        for reference in chart_references(chart)
+        if not permitted_without_wall_time(reference)
+    )
+    return problems
 
 
 def refuse_wall_time_charts(spec_path: Path) -> None:
-    """Refuse a chart spec that compares by wall time, pending entries included."""
+    """Refuse a chart spec a no-wall-time release may not draw, pending entries included."""
     for chart in load_spec(spec_path):
-        uses = wall_time_uses(chart)
-        if uses:
+        problems = no_wall_chart_problems(chart)
+        if problems:
             raise RenderError(
                 f"chart {chart.get('id')}: this release's claim ceiling sets "
-                f"wall_time_comparison: false, and the chart uses {'; '.join(uses)}"
+                f"wall_time_comparison: false, and the chart {'; '.join(problems)}"
             )
 
 
 def write_atomically(path: Path, data: bytes) -> None:
     """Replace ``path`` with ``data`` by a rename in its own directory.
 
-    The rename replaces the directory entry, so a link left at ``path`` is
+    The temporary file is created exclusively under an unpredictable name, and
+    the rename replaces the directory entry, so a link left at ``path`` is
     replaced, never written through.
     """
-    pending = path.with_name(f".{path.name}.{os.getpid()}.pending")
-    pending.write_bytes(data)
-    os.replace(pending, path)
+    handle, pending = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(handle, "wb") as stream:
+            stream.write(data)
+        os.replace(pending, path)
+    except BaseException:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(pending)
+        raise
 
 
 def undeclared_figures(spec_path: Path | None, output_dir: Path) -> list[str]:
@@ -641,6 +751,15 @@ def main(argv: list[str] | None = None) -> int:
         ]
         fixtures = json.loads((args.release_dir / "fixtures.json").read_text())
         ceiling = json.loads((args.release_dir / "manifest.json").read_text()).get("claim_ceiling")
+        if forbids_wall_time(ceiling):
+            # The committed rows fit their closed shape before a figure uses them.
+            from benchmark.public_export import no_wall_time_row_problems
+
+            problems = no_wall_time_row_problems(rows)
+            if problems:
+                raise RenderError(
+                    "attempts.jsonl does not fit a no-wall-time release: " + "; ".join(problems[:5])
+                )
         charts = args.charts or release_chart_spec(str(release_id), PUBLICATION_DIR)
         if charts is None:
             print(f"public-render: release {release_id} declares no charts; nothing drawn")

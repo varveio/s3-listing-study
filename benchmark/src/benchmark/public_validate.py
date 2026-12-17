@@ -31,17 +31,18 @@ from typing import Any
 
 from benchmark.public_export import (
     MEASUREMENT_REFUSED,
-    RATE_COLUMNS,
     ROW_SCHEMA_VERSION,
     STAGED_COUNT_SOURCES,
     counts_by,
     forbidden_hits,
     name_of,
+    no_wall_time_row_problems,
     publication_status,
     sha256_hex,
     sort_key,
+    summary_columns,
 )
-from benchmark.public_render import WALL_TIME_FIELDS, forbids_wall_time
+from benchmark.public_render import forbids_wall_time, permitted_without_wall_time
 from benchmark.replay import TIMING_VALID
 from benchmark.runtime.command_adapter import PURPOSES
 
@@ -266,29 +267,36 @@ def check_summary(directory: Path, rows: Sequence[Mapping[str, Any]]) -> Iterato
 def check_wall_time(
     directory: Path, rows: Sequence[Mapping[str, Any]], manifest: Mapping[str, Any]
 ) -> Iterator[str]:
-    """Under `wall_time_comparison: false`, no rate and no wall-time figure.
+    """Under `wall_time_comparison: false`, closed shapes only.
 
-    A release that does not state the key (the 2026-09 release) is not checked
-    here. `outcome.wall_seconds` stays a recorded field either way.
+    Every row fits the public allowlist, with `derived` exactly
+    ``NO_WALL_DERIVED_KEYS`` and `native_summary` within ``NO_WALL_NATIVE_KEYS``;
+    the `summary.csv` header is exactly the permitted header; every chart CSV
+    column is a field ``permitted_without_wall_time`` admits. A release that
+    does not state the key (the 2026-09 release) is not checked here.
+    `outcome.wall_seconds` stays a recorded field either way.
     """
     if not forbids_wall_time(manifest.get("claim_ceiling")):
         return
-    for row in rows:
-        if "wall_keys_per_second" in (row.get("derived") or {}):
-            yield f"{row['attempt_id']}: derived.wall_keys_per_second under a no-wall-time ceiling"
-        if "keys_per_sec" in (row.get("native_summary") or {}):
-            yield f"{row['attempt_id']}: native_summary.keys_per_sec under a no-wall-time ceiling"
+    yield from no_wall_time_row_problems(rows)
     with (directory / "summary.csv").open(newline="") as handle:
         header = next(csv.reader(handle), [])
-    for column in RATE_COLUMNS:
-        if column in header:
-            yield f"summary.csv carries the rate column {column} under a no-wall-time ceiling"
+    permitted = list(summary_columns(omit_rates=True))
+    if header != permitted:
+        yield (
+            "summary.csv header is not the permitted header under a no-wall-time ceiling: "
+            f"extra {sorted(set(header) - set(permitted))}, "
+            f"missing {sorted(set(permitted) - set(header))}"
+        )
     for path in sorted((directory / "charts").glob("*.csv")):
         with path.open(newline="") as handle:
             columns = next(csv.reader(handle), [])
         for column in columns:
-            if any(field in column for field in WALL_TIME_FIELDS):
-                yield f"charts/{path.name} plots {column} under a no-wall-time ceiling"
+            if not permitted_without_wall_time(column):
+                yield (
+                    f"charts/{path.name} lists {column}, which is not a permitted leaf field "
+                    "under a no-wall-time ceiling"
+                )
 
 
 def check_charts(directory: Path, rows: Sequence[Mapping[str, Any]]) -> Iterator[str]:

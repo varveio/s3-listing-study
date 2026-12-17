@@ -95,7 +95,13 @@ def _manifest_rows(store: Store, backend: replay_contract.ReplayBackend) -> Fixt
 
 
 def derive(backend: replay_contract.ReplayBackend, store: Store) -> FixtureRows:
-    """The fixture's row total, or ``rows=None`` with the reason; never raises."""
+    """The fixture's row total, or ``rows=None`` with the reason.
+
+    An unreadable fixture is a reason, not an error. The one exception that
+    propagates is ``FrozenWriteError``: a refused write into a frozen release
+    (the evidence cache's guard) stops the caller rather than reading as an
+    unavailable fixture.
+    """
     if backend.fixture_uri is None:
         return FixtureRows(None, None, False, "the fixture is bundled in the server image")
     if backend.fixture_layout != replay_contract.FIXTURE_LAYOUT_SEEKPARQUET:

@@ -348,16 +348,11 @@ def evidence_cache(directory: Path | None) -> Any:
         # Raises FrozenWriteError, which every evidence-read handler re-raises.
         bench.refuse_frozen_writes([path], "cache")
         if path.exists():
-            raw = path.read_bytes()
-            if not raw:
-                raise FileNotFoundError(uri)
-            return raw
-        try:
-            raw = download(uri)
-        except Exception:
-            path.write_bytes(b"")
-            raise
-        path.write_bytes(raw)
+            return path.read_bytes()
+        # A failed read is not cached: the next read tries the store again, so a
+        # transient failure is never remembered as a missing object.
+        raw = download(uri)
+        public_render.write_atomically(path, raw)
         return raw
 
     def cached_exists(uri: str) -> bool:
@@ -909,6 +904,55 @@ def _replay_block(
     return block
 
 
+NO_WALL_DERIVED_KEYS = frozenset({"formula_version"})
+"""`derived` under `wall_time_comparison: false`: formula version 1 defines
+`wall_keys_per_second` and `formula_version`; the rate is left out."""
+NO_WALL_NATIVE_KEYS = frozenset(
+    {
+        "objects",
+        "listing_duration_ms",
+        "duration_ms",
+        "peak_in_flight",
+        "api_calls",
+        "probe_latency",
+    }
+)
+"""`native_summary` under that ceiling: the exporter's own fixed projection
+(`native_summary_block`) without `keys_per_sec`. It is closed because the
+projection is, whatever a tool's native file holds."""
+
+
+def no_wall_time_row_problems(rows: Sequence[Mapping[str, Any]]) -> list[str]:
+    """What a row of a no-wall-time release carries beyond its closed shape.
+
+    Every row must fit the public allowlist, `derived` must be exactly
+    ``NO_WALL_DERIVED_KEYS`` and `native_summary` (when present) within
+    ``NO_WALL_NATIVE_KEYS``. Shared by the validator, the reseal and the
+    renderer, which check it before using a row.
+    """
+    problems: list[str] = []
+    for row in rows:
+        attempt = row.get("attempt_id")
+        try:
+            check_allowlist(dict(row), dict(ALLOWLIST), "")
+        except ExportError as exc:
+            problems.append(f"{attempt}: {exc}")
+            continue
+        derived = row.get("derived")
+        if not isinstance(derived, Mapping) or set(derived) != NO_WALL_DERIVED_KEYS:
+            problems.append(
+                f"{attempt}: derived must hold exactly {sorted(NO_WALL_DERIVED_KEYS)} under a "
+                "no-wall-time ceiling"
+            )
+        native = row.get("native_summary")
+        if native is not None and not set(native) <= NO_WALL_NATIVE_KEYS:
+            problems.append(
+                f"{attempt}: native_summary carries {sorted(set(native) - NO_WALL_NATIVE_KEYS)} "
+                "under a no-wall-time ceiling"
+            )
+    return problems
+
+
 def rusage_unavailable(execution: Mapping[str, Any], max_rss_kb: object) -> bool:
     """Whether the worker recorded its no-rusage fallback rather than a measurement.
 
@@ -1178,27 +1222,64 @@ def verified_manifest_count(
     return sum(n for n in counts if isinstance(n, int))
 
 
-def fixture_digests(db_rows: Sequence[sqlite3.Row]) -> dict[str, str]:
-    """Each fixture id's one digest, from every row that references it.
+@dataclass(frozen=True)
+class FixtureSource:
+    """One fixture as the rows reference it: its one digest, layout, URI and backend."""
 
-    A fixture id named with two digests is refused before any row is projected:
-    a count verified against one digest would otherwise be published beside
-    the other.
+    digest: str
+    layout: str
+    uri: str
+    backend: replay_contract.ReplayBackend | None
+
+
+def fixture_catalog(db_rows: Sequence[sqlite3.Row]) -> dict[str, FixtureSource]:
+    """Each referenced fixture's one digest and one layout, checked before projection.
+
+    Refused before any row is projected: a staged SeekParquet fixture with no
+    public fixture identity (its count could not be verified and published),
+    and a fixture id named with two digests or two layouts (a count verified
+    against one would otherwise be published beside the other).
     """
-    seen: dict[str, set[str]] = {}
+    seen: dict[str, list[tuple[str, str, str, replay_contract.ReplayBackend | None]]] = {}
     for db_row in db_rows:
         if db_row["replay"] is None:
             continue
-        identifier, digest = fixture_ref(json.loads(str(db_row["replay"])))
-        if identifier is not None:
-            seen.setdefault(identifier, set()).add(str(digest))
-    conflicting = {key: sorted(value) for key, value in seen.items() if len(value) > 1}
-    if conflicting:
-        detail = "; ".join(
-            f"{key}: {', '.join(value)}" for key, value in sorted(conflicting.items())
-        )
-        raise ExportError(f"a fixture id is referenced with more than one digest: {detail}")
-    return {key: next(iter(value)) for key, value in seen.items()}
+        document = json.loads(str(db_row["replay"]))
+        uri = as_mapping(document.get("backend")).get("fixture_uri")
+        if not uri:
+            continue
+        identifier, digest = fixture_ref(document)
+        layout = replay_contract.fixture_layout(str(uri))
+        if identifier is None:
+            if layout == replay_contract.FIXTURE_LAYOUT_SEEKPARQUET:
+                raise ExportError(
+                    f"{db_row['attempt_id']}: its SeekParquet fixture has no public fixture "
+                    "identity (the fixture URI is not under /fixtures/), so its count cannot be "
+                    "verified or published"
+                )
+            continue
+        backend: replay_contract.ReplayBackend | None = None
+        with suppress(replay_contract.ReplayError):
+            backend = replay_contract.parse_document(str(db_row["replay"])).backend
+        seen.setdefault(identifier, []).append((str(digest), layout, str(uri), backend))
+    catalog: dict[str, FixtureSource] = {}
+    for identifier, references in sorted(seen.items()):
+        digests = sorted({digest for digest, _layout, _uri, _backend in references})
+        layouts = sorted({layout for _digest, layout, _uri, _backend in references})
+        if len(digests) > 1:
+            raise ExportError(
+                f"a fixture id is referenced with more than one digest: {identifier}: "
+                f"{', '.join(digests)}"
+            )
+        if len(layouts) > 1:
+            raise ExportError(
+                f"a fixture id is referenced with more than one layout: {identifier}: "
+                f"{', '.join(layouts)}"
+            )
+        digest, layout, uri, _backend = references[0]
+        backend = next((item[3] for item in references if item[3] is not None), None)
+        catalog[identifier] = FixtureSource(digest, layout, uri, backend)
+    return catalog
 
 
 def build_fixtures(
@@ -1504,21 +1585,27 @@ def build_release(
         )
 
     # Every fixture's one digest, checked before any row is projected.
-    fixture_digests(terminal)
-    fixture_sources: dict[str, str] = {}
-    fixture_backends: dict[str, replay_contract.ReplayBackend] = {}
+    fixtures_seen = fixture_catalog(terminal)
     rows: list[dict[str, Any]] = []
     for db_row in terminal:
-        loaded = report.load_json_at(str(db_row["result_prefix"]), "result.json")
-        if loaded is None and bound_by_id[str(db_row["attempt_id"])]["evidence_state"] == (
-            "RESULT_BOUND"
-        ):
-            # Binding read it a moment ago; a row projected without it would keep
-            # the bound statuses and lose the evidence behind them.
-            raise ExportError(
-                f"{db_row['attempt_id']}: result.json was bound but could not be read again"
-            )
-        result = loaded[0] if loaded else None
+        bound = bound_by_id[str(db_row["attempt_id"])]
+        result: dict[str, Any] | None = None
+        if bound["evidence_state"] == "RESULT_BOUND":
+            loaded = report.load_json_at(str(db_row["result_prefix"]), "result.json")
+            if loaded is None:
+                # Binding read it a moment ago; a row projected without it would
+                # keep the bound statuses and lose the evidence behind them.
+                raise ExportError(
+                    f"{db_row['attempt_id']}: result.json was bound but could not be read again"
+                )
+            if sha256_hex(loaded[1]) != bound.get("result_sha256"):
+                raise ExportError(
+                    f"{db_row['attempt_id']}: result.json changed between binding and "
+                    "projection; the evidence is meant to be immutable"
+                )
+            result = loaded[0]
+        # Evidence binding did not accept projects nothing from its result:
+        # every result-derived field of that row is null.
         native = _load_native_summary(db_row, result)
         row = public_row(
             db_row,
@@ -1530,26 +1617,15 @@ def build_release(
             native=native,
         )
         rows.append(row)
-        if db_row["replay"] is not None:
-            backend = as_mapping(json.loads(str(db_row["replay"])).get("backend"))
-            identifier, _ = fixture_ref(json.loads(str(db_row["replay"])))
-            if identifier and backend.get("fixture_uri"):
-                fixture_sources.setdefault(identifier, str(backend["fixture_uri"]))
-                # A document the contract cannot parse has no manifest to count.
-                with suppress(replay_contract.ReplayError):
-                    fixture_backends.setdefault(
-                        identifier, replay_contract.parse_document(str(db_row["replay"])).backend
-                    )
     rows.sort(key=sort_key)
 
     def seekparquet(identifier: str) -> bool:
-        uri = fixture_sources.get(identifier)
-        return uri is not None and (
-            replay_contract.fixture_layout(uri) == replay_contract.FIXTURE_LAYOUT_SEEKPARQUET
-        )
+        source = fixtures_seen.get(identifier)
+        return source is not None and source.layout == replay_contract.FIXTURE_LAYOUT_SEEKPARQUET
 
     def fetch(identifier: str) -> Mapping[str, Any] | None:
-        uri = fixture_sources.get(identifier)
+        source = fixtures_seen.get(identifier)
+        uri = None if source is None else source.uri
         if uri is None or seekparquet(identifier):
             # A SeekParquet fixture has no bundle summary to read; one found
             # beside it is not its record.
@@ -1564,7 +1640,7 @@ def build_release(
     def manifest_rows(identifier: str) -> int | None:
         if not seekparquet(identifier):
             return None
-        backend = fixture_backends.get(identifier)
+        backend = fixtures_seen[identifier].backend
         if backend is None:
             raise ExportError(
                 f"fixture {identifier}: {MANIFEST_UNREADABLE} (its replay document does not parse)"
@@ -2005,24 +2081,41 @@ def render_release(release: Release, output_root: Path, *, chart_spec: Path | No
     for private patterns). Each file is then replaced atomically in its own
     directory.
     """
-    directory = output_root / canonical_release_id(release.spec.release_id, release.spec.path)
+    release_id = canonical_release_id(release.spec.release_id, release.spec.path)
     refuse_frozen(release.spec.release_id, release.spec, "export")
+
+    def destinations(root: Path, chart_files: Sequence[Path]) -> list[Path]:
+        directory = root / release_id
+        return [
+            root,
+            directory,
+            root / "latest.json",
+            root / "README.md",
+            *(directory / name for name in (*RELEASE_FILES, "charts")),
+            *chart_files,
+        ]
+
+    # The frozen-release guard sees the paths as written, as before.
+    written_as = output_root / release_id
+    refuse_frozen_destinations(
+        destinations(
+            output_root,
+            public_render.chart_paths(chart_spec, written_as / "charts")
+            if chart_spec is not None
+            else [],
+        ),
+        "export",
+    )
+    # Then the output root is resolved once, and every later check and write is
+    # anchored to it, final components unresolved so a link there is seen.
+    output_root = output_root.resolve()
+    directory = output_root / release_id
     chart_files = (
         public_render.chart_paths(chart_spec, directory / "charts")
         if chart_spec is not None
         else []
     )
-    refuse_frozen_destinations(
-        [
-            output_root,
-            directory,
-            output_root / "latest.json",
-            output_root / "README.md",
-            *(directory / name for name in (*RELEASE_FILES, "charts")),
-            *chart_files,
-        ],
-        "export",
-    )
+    refuse_frozen_destinations(destinations(output_root, chart_files), "export")
     refuse_aliased_destinations(
         directory,
         [*(directory / name for name in (*RELEASE_FILES, "charts")), *chart_files],
@@ -2060,10 +2153,7 @@ def render_release(release: Release, output_root: Path, *, chart_spec: Path | No
         if hits:
             raise ExportError(f"results/{name} would publish {', '.join(sorted(set(hits)))}")
 
-    # Validated, then resolved: directories are created along the path that
-    # was checked, never along a spelling whose `..` the check collapsed.
-    output_root = output_root.resolve()
-    directory = directory.resolve()
+    # Created along the anchored path every check above was made on.
     directory.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
 

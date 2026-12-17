@@ -54,15 +54,25 @@ def reseal(release_dir: Path, *, spec_path: Path | None, charts_path: Path | Non
     public_export.refuse_frozen(release_id, spec, "reseal")
     if charts_path is None:
         charts_path = public_render.release_chart_spec(release_id, spec_path.parent)
-    chart_files = (
-        public_render.chart_paths(charts_path, release_dir / "charts")
-        if charts_path is not None
-        else []
-    )
-    public_export.refuse_frozen_destinations(
-        [release_dir, *(release_dir / name for name in (*GENERATED_HERE, "charts")), *chart_files],
-        "reseal",
-    )
+
+    def destinations(directory: Path) -> list[Path]:
+        return [
+            directory,
+            *(directory / name for name in (*GENERATED_HERE, "charts")),
+            *(
+                public_render.chart_paths(charts_path, directory / "charts")
+                if charts_path is not None
+                else []
+            ),
+        ]
+
+    # The frozen-release guard sees the directory as written, as before; then it
+    # is anchored once to its resolved parent, the final component left as is so
+    # a link there is seen, and every later check and write uses that.
+    public_export.refuse_frozen_destinations(destinations(release_dir), "reseal")
+    release_dir = release_dir.parent.resolve() / release_dir.name
+    chart_files = destinations(release_dir)[len(GENERATED_HERE) + 2 :]
+    public_export.refuse_frozen_destinations(destinations(release_dir), "reseal")
     public_export.refuse_aliased_destinations(
         release_dir,
         [*(release_dir / name for name in (*GENERATED_HERE, "charts")), *chart_files],
@@ -72,9 +82,17 @@ def reseal(release_dir: Path, *, spec_path: Path | None, charts_path: Path | Non
     public_export.refuse_undeclared_figures(charts_path, release_dir / "charts")
     # The ceiling the release was exported under governs its rates and figures.
     ceiling = manifest.get("claim_ceiling")
-    if charts_path is not None and public_render.forbids_wall_time(ceiling):
-        public_render.refuse_wall_time_charts(charts_path)
-    release_dir = release_dir.resolve()
+    if public_render.forbids_wall_time(ceiling):
+        # The committed rows are checked against their closed shape before the
+        # summary or any figure is derived from them.
+        problems = public_export.no_wall_time_row_problems(rows)
+        if problems:
+            raise public_export.ExportError(
+                f"{release_dir}/attempts.jsonl does not fit a no-wall-time release: "
+                + "; ".join(problems[:5])
+            )
+        if charts_path is not None:
+            public_render.refuse_wall_time_charts(charts_path)
 
     public_render.write_atomically(
         release_dir / "summary.csv",
