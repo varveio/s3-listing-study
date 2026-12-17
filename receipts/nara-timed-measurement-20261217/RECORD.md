@@ -6,7 +6,8 @@ measurement must pass*; *Retries and replacements*; *Exclusions*; *What will
 be published*), and its addendum, *The timed NARA stage: the documented
 default where the exception substituted — 2026-12-17*, to the stage's
 measurement blocks and the addendum's diagnostic attempts. Every figure below
-is a field of a committed record, named by attempt id:
+is a field of a committed record, named by attempt id, except where it is
+labelled as the operator's reading:
 
 - [`block-1/`](block-1/receipt.json), [`block-2/`](block-2/receipt.json),
   [`block-3/`](block-3/receipt.json) and
