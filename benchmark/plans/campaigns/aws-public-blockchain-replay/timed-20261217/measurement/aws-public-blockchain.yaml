@@ -1,0 +1,140 @@
+# A timed stage on the blockchain fixture: the measurement plan, written from
+# docs/methodology.md, "A timed stage on the blockchain fixture — 2026-12-17"
+# (*Order*, steps 3 and 4) and, where it says nothing, "A timed comparative
+# stage on NARA — 2026-12-17" (*Order*, steps 5 and 6), mechanically, in the
+# change that commits the calibration record
+# (receipts/blockchain-timed-calibration-20261217/RECORD.md), whose review is
+# its gate. NOT YET RUN. Everything is as ../calibration-candidate/ states it
+# (the released v0.6.0 replay image, the candidate allocation, the fixture,
+# deadlines and server settings, Swath's 1,800 s and DataChain's 3,000 s
+# limits), except `purpose: measurement` under `capacity_status: calibrated`.
+#
+# Roster: the tools whose calibration pair passed. Both passed
+# (receipts/blockchain-timed-calibration-20261217/RECORD.md), so both have a
+# case and neither is excluded by the stage's rules:
+#   datachain list-storage-tsv, range on   candidate datachain.741c9dbedbd5.s1  control datachain.10812c7a2aee.s1
+#   swath     list-tsv c64                 candidate swath.2e2c8875337c.s1      control swath.624889baeab3.s1
+# Varve, which maintains this study, builds Swath; the rule, not a choice,
+# put it here, and the same rules can remove it.
+#
+# Staged counts: Swath 143,008,674 (the fixture manifest's row total);
+# DataChain 143,008,665, as it produces no row for a key ending in "/"
+# (tools/datachain/docs/mechanism.md, claim drops-slash-keys) and the fixture
+# holds nine such keys.
+#
+# Box and allocation: Spot n4-highcpu-64 for every attempt. Server 16 vCPU /
+# 32 GiB on cpus 0-7,32-39; subject 8 vCPU with a 16 GiB container ceiling on
+# cpus 8-11,40-43. Limits: Swath 1,800 s (rendered maxRunDuration 3,005 s);
+# DataChain 3,000 s (rendered 4,205 s). Toolbox: the stage's one image set,
+# built at ebdf64b62a901a5b062c4e3488da8488bf8a7200
+# (benchmark-toolbox@sha256:2ad1bf8e43f8db31f3df1870624a011cb6383fe926a538aaedef0cd3ad056d3e),
+# read back from the registry before each launch, with tools/ and
+# benchmark/src/ unchanged since that revision.
+#
+# Dispatch: three attempts for each calibrated tool, in three blocks. Each
+# block is one sitting on fresh VMs, started after the previous block and its
+# replacements have settled. reps stays 1; each cell of a block is its own
+# launch (submit --case), in the block's order, with --repeat in blocks 2 and
+# 3. Before a block's first launch the operator takes the whole block's
+# reserve as a preflight (both launches, the second with the first
+# outstanding); the block is dispatched only if both fit, and a refused
+# preflight stops the stage for the owner with no launch of that block. The
+# orders, from the registered seeds and call, with the roster the calibrated
+# tools in the canonical order datachain, swath:
+#
+#   import random
+#   CANONICAL = ("datachain", "swath")
+#   roster = [tool for tool in CANONICAL if tool in calibrated]
+#   for seed in (2026121701, 2026121702, 2026121703):
+#       order = list(roster)
+#       random.Random(seed).shuffle(order)
+#
+#   block 1  seed 2026121701  swath, datachain
+#   block 2  seed 2026121702  swath, datachain
+#   block 3  seed 2026121703  datachain, swath
+#
+# (computed with CPython 3.12.3; they equal the methodology's table for both
+# tools calibrated.) Every reserve is taken under
+# ../../../timed-blockchain-2026-12.terms.yaml in the stage's own ledger and
+# suite.
+#
+# Validity: as the NARA stage registers it. A measurement is valid only if its
+# job settled without a confirmed preemption; its evidence is RESULT_BOUND; the
+# subject and the worker both exited 0; the worker recorded a row count, with
+# no row-count error, equal to its tool's staged count; its replay evidence is
+# COMPLETE; it is graded TIMING_VALID; and its capacity status is CALIBRATED.
+# An attempt whose subject hits its limit or whose job reaches its provider
+# deadline is recorded as not completing within the limit. Only a
+# provider-confirmed Spot preemption is replaced, once, after its block
+# settles and before the next block; nothing else is re-run. A tool with fewer
+# than three valid measurements after replacements has no elapsed time
+# published.
+#
+# Disclosed with the rows: DataChain runs through a study-authored launcher;
+# Swath v0.6.0 caps a bounded range's structure probe at two folder levels
+# (structureLevels = 2), a constant its source attributes to the FourCast
+# bucket, and no cell compensates for it; neither is an assisted mode;
+# neither signs.
+spec_version: 3
+
+bucket: aws-public-blockchain
+region: us-east-2
+auth_role: public-read
+
+replay:
+  capacity_status: calibrated
+  server_implementation: go
+  # The released Swath v0.6.0 replay image (docs/instrument.md).
+  server_image_uri: ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d
+  fixture_uri: gs://s3-listing-study-results-29c02004/fixtures/aws-public-blockchain/seekparquet-c4a42eb4e7fb/manifest.json
+  fixture_sha256: c4a42eb4e7fb2a9627972cc1e457ed55d60ef3d3560813eff8e13e65ef182b29
+  serving_mode: sorted
+  latency_model:
+    deadlines_ms:
+      worker_page: 94
+      pivot_probe: 46
+      structure_probe: 55
+    scale: 1.0
+    jitter: none
+
+defaults:
+  reps: 1
+  timeout_s: 1800
+  vcpus: 64
+  memory_gb: 128
+  subject_vcpus: 8
+  container_memory_gb: 16
+  replay_vcpus: 16
+  replay_memory_gb: 32
+  replay_parquet_connections: 64
+  replay_max_concurrent_requests: 4096
+  replay_prefetch: true
+  replay_prefetch_max_windows: 192  # the Go server's own default, stated
+  replay_heap_percent: 75
+  replay_list_index: true
+
+tools:
+  datachain:
+    timeout_s: 3000
+    cases:
+      - {mode: list-storage-tsv, config: {range_listing: "on"}, purpose: measurement}
+  swath:
+    cases:
+      - {mode: list-tsv, concurrency: 64, purpose: measurement}
+
+# The NARA stage's four other tools were not advanced; every other registered
+# tool is outside the timed stages (the NARA stage's plans give each reason).
+exclude:
+  - {tool: daft, reason: "not advanced: its NARA timed-stage median was not among the two lowest (docs/methodology.md, the blockchain timed stage's advancement rule)"}
+  - {tool: ps3, reason: "not advanced: its NARA timed-stage median was not among the two lowest (docs/methodology.md, the blockchain timed stage's advancement rule)"}
+  - {tool: s3p, reason: "not advanced: its NARA timed-stage median was not among the two lowest (docs/methodology.md, the blockchain timed stage's advancement rule)"}
+  - {tool: s7cmd, reason: "not advanced: its NARA timed-stage median was not among the two lowest (docs/methodology.md, the blockchain timed stage's advancement rule)"}
+  - {tool: aws-cli, reason: "serial chain; rule 3 ran it on the FourCast rung only, so it passed no later rung"}
+  - {tool: disky, reason: "live-only subject, with no replay cell (docs/methodology.md, live-only subjects)"}
+  - {tool: minio-mc, reason: "serial chain; rule 3 ran it on the FourCast rung only, so it passed no later rung"}
+  - {tool: obstore, reason: "serial chain; rule 3 ran it on the FourCast rung only, so it passed no later rung"}
+  - {tool: rclone, reason: "no configuration passed all three rungs: the walk at width 8 failed rule 1 on NARA, at width 64 on flat; fastlist is a serial chain"}
+  - {tool: s3-fast-list, reason: "list is a serial chain retired by rule 3; list-hinted-fixture is assisted and ran the FourCast rung only"}
+  - {tool: s3kor, reason: "serial chain; rule 3 ran it on the FourCast rung only, so it passed no later rung"}
+  - {tool: s5cmd, reason: "recursive-with-dirs is a serial chain retired by rule 3; fanout-fixture-with-dirs is assisted and ran the FourCast rung only"}
+  - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}

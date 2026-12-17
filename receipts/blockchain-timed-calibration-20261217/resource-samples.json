@@ -1,0 +1,1593 @@
+{
+  "attempts": [
+    {
+      "group": "cand",
+      "attempt_id": "datachain.741c9dbedbd5.s1",
+      "result_sha256": "60bb24fc797108d7383bc5cf2bfb9e38b0e826137046684cfa971695b69b409c",
+      "source": "result.json replay_evidence.resource_samples[], these fields only, unchanged",
+      "samples": [
+        {
+          "observed_at": "2026-12-17T17:48:35.861154+00:00",
+          "elapsed_s": 10.001,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.030371,
+          "subject_cpuset_utilization": 0.437295
+        },
+        {
+          "observed_at": "2026-12-17T17:48:45.862450+00:00",
+          "elapsed_s": 20.002,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.025857,
+          "subject_cpuset_utilization": 0.381198
+        },
+        {
+          "observed_at": "2026-12-17T17:48:55.864084+00:00",
+          "elapsed_s": 30.004,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.023247,
+          "subject_cpuset_utilization": 0.364804
+        },
+        {
+          "observed_at": "2026-12-17T17:49:05.865745+00:00",
+          "elapsed_s": 40.006,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.023924,
+          "subject_cpuset_utilization": 0.362755
+        },
+        {
+          "observed_at": "2026-12-17T17:49:15.867187+00:00",
+          "elapsed_s": 50.007,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.026903,
+          "subject_cpuset_utilization": 0.36224
+        },
+        {
+          "observed_at": "2026-12-17T17:49:25.868571+00:00",
+          "elapsed_s": 60.008,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.023428,
+          "subject_cpuset_utilization": 0.362219
+        },
+        {
+          "observed_at": "2026-12-17T17:49:36.027773+00:00",
+          "elapsed_s": 70.168,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.023186,
+          "subject_cpuset_utilization": 0.362058
+        },
+        {
+          "observed_at": "2026-12-17T17:49:46.029408+00:00",
+          "elapsed_s": 80.169,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.017918,
+          "subject_cpuset_utilization": 0.363774
+        },
+        {
+          "observed_at": "2026-12-17T17:49:56.030843+00:00",
+          "elapsed_s": 90.171,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.02075,
+          "subject_cpuset_utilization": 0.365823
+        },
+        {
+          "observed_at": "2026-12-17T17:50:06.032532+00:00",
+          "elapsed_s": 100.172,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.020871,
+          "subject_cpuset_utilization": 0.370753
+        },
+        {
+          "observed_at": "2026-12-17T17:50:16.034085+00:00",
+          "elapsed_s": 110.174,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.023192,
+          "subject_cpuset_utilization": 0.363945
+        },
+        {
+          "observed_at": "2026-12-17T17:50:26.035472+00:00",
+          "elapsed_s": 120.175,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.021928,
+          "subject_cpuset_utilization": 0.357053
+        },
+        {
+          "observed_at": "2026-12-17T17:50:36.108755+00:00",
+          "elapsed_s": 130.248,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.018826,
+          "subject_cpuset_utilization": 0.35982
+        },
+        {
+          "observed_at": "2026-12-17T17:50:46.110056+00:00",
+          "elapsed_s": 140.25,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.02098,
+          "subject_cpuset_utilization": 0.364003
+        },
+        {
+          "observed_at": "2026-12-17T17:50:56.111486+00:00",
+          "elapsed_s": 150.251,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.026348,
+          "subject_cpuset_utilization": 0.364734
+        },
+        {
+          "observed_at": "2026-12-17T17:51:06.113112+00:00",
+          "elapsed_s": 160.253,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.024351,
+          "subject_cpuset_utilization": 0.364746
+        },
+        {
+          "observed_at": "2026-12-17T17:51:16.114667+00:00",
+          "elapsed_s": 170.254,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.022751,
+          "subject_cpuset_utilization": 0.370599
+        },
+        {
+          "observed_at": "2026-12-17T17:51:26.116378+00:00",
+          "elapsed_s": 180.256,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.017911,
+          "subject_cpuset_utilization": 0.366692
+        },
+        {
+          "observed_at": "2026-12-17T17:51:36.180814+00:00",
+          "elapsed_s": 190.32,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.024788,
+          "subject_cpuset_utilization": 0.368388
+        },
+        {
+          "observed_at": "2026-12-17T17:51:46.182414+00:00",
+          "elapsed_s": 200.322,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.022261,
+          "subject_cpuset_utilization": 0.370417
+        },
+        {
+          "observed_at": "2026-12-17T17:51:56.184059+00:00",
+          "elapsed_s": 210.324,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.017792,
+          "subject_cpuset_utilization": 0.371303
+        },
+        {
+          "observed_at": "2026-12-17T17:52:06.185541+00:00",
+          "elapsed_s": 220.325,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.018653,
+          "subject_cpuset_utilization": 0.371903
+        },
+        {
+          "observed_at": "2026-12-17T17:52:16.186970+00:00",
+          "elapsed_s": 230.327,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.021777,
+          "subject_cpuset_utilization": 0.371335
+        },
+        {
+          "observed_at": "2026-12-17T17:52:26.188531+00:00",
+          "elapsed_s": 240.328,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.020488,
+          "subject_cpuset_utilization": 0.371874
+        },
+        {
+          "observed_at": "2026-12-17T17:52:36.270805+00:00",
+          "elapsed_s": 250.41,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.021009,
+          "subject_cpuset_utilization": 0.372049
+        },
+        {
+          "observed_at": "2026-12-17T17:52:46.272179+00:00",
+          "elapsed_s": 260.412,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.022254,
+          "subject_cpuset_utilization": 0.369182
+        },
+        {
+          "observed_at": "2026-12-17T17:52:56.273683+00:00",
+          "elapsed_s": 270.413,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.021848,
+          "subject_cpuset_utilization": 0.375094
+        },
+        {
+          "observed_at": "2026-12-17T17:53:06.275272+00:00",
+          "elapsed_s": 280.415,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.023548,
+          "subject_cpuset_utilization": 0.375582
+        },
+        {
+          "observed_at": "2026-12-17T17:53:16.276938+00:00",
+          "elapsed_s": 290.417,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.024393,
+          "subject_cpuset_utilization": 0.371403
+        },
+        {
+          "observed_at": "2026-12-17T17:53:26.278402+00:00",
+          "elapsed_s": 300.418,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.023047,
+          "subject_cpuset_utilization": 0.372421
+        },
+        {
+          "observed_at": "2026-12-17T17:53:36.361161+00:00",
+          "elapsed_s": 310.501,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.021117,
+          "subject_cpuset_utilization": 0.369019
+        },
+        {
+          "observed_at": "2026-12-17T17:53:46.362387+00:00",
+          "elapsed_s": 320.502,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.023707,
+          "subject_cpuset_utilization": 0.369705
+        },
+        {
+          "observed_at": "2026-12-17T17:53:56.363650+00:00",
+          "elapsed_s": 330.503,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.026154,
+          "subject_cpuset_utilization": 0.363247
+        },
+        {
+          "observed_at": "2026-12-17T17:54:06.365029+00:00",
+          "elapsed_s": 340.505,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.023974,
+          "subject_cpuset_utilization": 0.371177
+        },
+        {
+          "observed_at": "2026-12-17T17:54:16.366470+00:00",
+          "elapsed_s": 350.506,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.025773,
+          "subject_cpuset_utilization": 0.369229
+        },
+        {
+          "observed_at": "2026-12-17T17:54:26.368101+00:00",
+          "elapsed_s": 360.508,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.021542,
+          "subject_cpuset_utilization": 0.375393
+        },
+        {
+          "observed_at": "2026-12-17T17:54:36.447878+00:00",
+          "elapsed_s": 370.588,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.018697,
+          "subject_cpuset_utilization": 0.36896
+        },
+        {
+          "observed_at": "2026-12-17T17:54:46.449503+00:00",
+          "elapsed_s": 380.589,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.017975,
+          "subject_cpuset_utilization": 0.369103
+        },
+        {
+          "observed_at": "2026-12-17T17:54:56.451176+00:00",
+          "elapsed_s": 390.591,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.026192,
+          "subject_cpuset_utilization": 0.374103
+        },
+        {
+          "observed_at": "2026-12-17T17:55:06.453063+00:00",
+          "elapsed_s": 400.593,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.019886,
+          "subject_cpuset_utilization": 0.379844
+        },
+        {
+          "observed_at": "2026-12-17T17:55:16.454429+00:00",
+          "elapsed_s": 410.594,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.022563,
+          "subject_cpuset_utilization": 0.379059
+        },
+        {
+          "observed_at": "2026-12-17T17:55:26.455715+00:00",
+          "elapsed_s": 420.596,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.024883,
+          "subject_cpuset_utilization": 0.383715
+        },
+        {
+          "observed_at": "2026-12-17T17:55:36.539184+00:00",
+          "elapsed_s": 430.679,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.022989,
+          "subject_cpuset_utilization": 0.381196
+        },
+        {
+          "observed_at": "2026-12-17T17:55:46.540606+00:00",
+          "elapsed_s": 440.68,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.020185,
+          "subject_cpuset_utilization": 0.385003
+        },
+        {
+          "observed_at": "2026-12-17T17:55:56.542015+00:00",
+          "elapsed_s": 450.682,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.028207,
+          "subject_cpuset_utilization": 0.386581
+        },
+        {
+          "observed_at": "2026-12-17T17:56:06.543746+00:00",
+          "elapsed_s": 460.683,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.020125,
+          "subject_cpuset_utilization": 0.389476
+        },
+        {
+          "observed_at": "2026-12-17T17:56:16.545394+00:00",
+          "elapsed_s": 470.685,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.023234,
+          "subject_cpuset_utilization": 0.388441
+        },
+        {
+          "observed_at": "2026-12-17T17:56:26.546754+00:00",
+          "elapsed_s": 480.686,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.019716,
+          "subject_cpuset_utilization": 0.391994
+        },
+        {
+          "observed_at": "2026-12-17T17:56:36.639053+00:00",
+          "elapsed_s": 490.779,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.018814,
+          "subject_cpuset_utilization": 0.401847
+        },
+        {
+          "observed_at": "2026-12-17T17:56:46.640234+00:00",
+          "elapsed_s": 500.78,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.022174,
+          "subject_cpuset_utilization": 0.408364
+        },
+        {
+          "observed_at": "2026-12-17T17:56:56.641694+00:00",
+          "elapsed_s": 510.781,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.027334,
+          "subject_cpuset_utilization": 0.413845
+        },
+        {
+          "observed_at": "2026-12-17T17:57:06.643389+00:00",
+          "elapsed_s": 520.783,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.022358,
+          "subject_cpuset_utilization": 0.423121
+        },
+        {
+          "observed_at": "2026-12-17T17:57:16.645174+00:00",
+          "elapsed_s": 530.785,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.01941,
+          "subject_cpuset_utilization": 0.424578
+        },
+        {
+          "observed_at": "2026-12-17T17:57:26.646589+00:00",
+          "elapsed_s": 540.786,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.025028,
+          "subject_cpuset_utilization": 0.42343
+        },
+        {
+          "observed_at": "2026-12-17T17:57:36.721066+00:00",
+          "elapsed_s": 550.861,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.026363,
+          "subject_cpuset_utilization": 0.432996
+        },
+        {
+          "observed_at": "2026-12-17T17:57:46.722490+00:00",
+          "elapsed_s": 560.862,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.024383,
+          "subject_cpuset_utilization": 0.43613
+        },
+        {
+          "observed_at": "2026-12-17T17:57:56.723966+00:00",
+          "elapsed_s": 570.864,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.021003,
+          "subject_cpuset_utilization": 0.424597
+        },
+        {
+          "observed_at": "2026-12-17T17:58:06.725662+00:00",
+          "elapsed_s": 580.865,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.022258,
+          "subject_cpuset_utilization": 0.438161
+        },
+        {
+          "observed_at": "2026-12-17T17:58:16.727355+00:00",
+          "elapsed_s": 590.867,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.021468,
+          "subject_cpuset_utilization": 0.444151
+        }
+      ]
+    },
+    {
+      "group": "cand",
+      "attempt_id": "swath.2e2c8875337c.s1",
+      "result_sha256": "df038869a02887c8b6d47bb2835f5586a6b7284bf47a3a1abc5bc486525d90da",
+      "source": "result.json replay_evidence.resource_samples[], these fields only, unchanged",
+      "samples": [
+        {
+          "observed_at": "2026-12-17T17:48:38.608949+00:00",
+          "elapsed_s": 10.003,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.066833,
+          "subject_cpuset_utilization": 0.165724
+        },
+        {
+          "observed_at": "2026-12-17T17:48:48.610876+00:00",
+          "elapsed_s": 20.004,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.053782,
+          "subject_cpuset_utilization": 0.185865
+        },
+        {
+          "observed_at": "2026-12-17T17:48:58.612383+00:00",
+          "elapsed_s": 30.006,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.054273,
+          "subject_cpuset_utilization": 0.204957
+        },
+        {
+          "observed_at": "2026-12-17T17:49:08.613861+00:00",
+          "elapsed_s": 40.008,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.053594,
+          "subject_cpuset_utilization": 0.202167
+        },
+        {
+          "observed_at": "2026-12-17T17:49:18.615209+00:00",
+          "elapsed_s": 50.009,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.052434,
+          "subject_cpuset_utilization": 0.178922
+        },
+        {
+          "observed_at": "2026-12-17T17:49:28.616578+00:00",
+          "elapsed_s": 60.01,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.051607,
+          "subject_cpuset_utilization": 0.200453
+        },
+        {
+          "observed_at": "2026-12-17T17:49:38.785870+00:00",
+          "elapsed_s": 70.179,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.05155,
+          "subject_cpuset_utilization": 0.206978
+        },
+        {
+          "observed_at": "2026-12-17T17:49:48.787385+00:00",
+          "elapsed_s": 80.181,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.051824,
+          "subject_cpuset_utilization": 0.182996
+        },
+        {
+          "observed_at": "2026-12-17T17:49:58.788778+00:00",
+          "elapsed_s": 90.182,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.051991,
+          "subject_cpuset_utilization": 0.212255
+        },
+        {
+          "observed_at": "2026-12-17T17:50:08.790443+00:00",
+          "elapsed_s": 100.184,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.053055,
+          "subject_cpuset_utilization": 0.18424
+        },
+        {
+          "observed_at": "2026-12-17T17:50:18.791946+00:00",
+          "elapsed_s": 110.186,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.052543,
+          "subject_cpuset_utilization": 0.191513
+        },
+        {
+          "observed_at": "2026-12-17T17:50:28.793312+00:00",
+          "elapsed_s": 120.187,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.052412,
+          "subject_cpuset_utilization": 0.267379
+        },
+        {
+          "observed_at": "2026-12-17T17:50:38.865081+00:00",
+          "elapsed_s": 130.259,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.053356,
+          "subject_cpuset_utilization": 0.231374
+        },
+        {
+          "observed_at": "2026-12-17T17:50:48.866388+00:00",
+          "elapsed_s": 140.26,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.051586,
+          "subject_cpuset_utilization": 0.187351
+        },
+        {
+          "observed_at": "2026-12-17T17:50:58.867773+00:00",
+          "elapsed_s": 150.261,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.057189,
+          "subject_cpuset_utilization": 0.249748
+        },
+        {
+          "observed_at": "2026-12-17T17:51:08.869156+00:00",
+          "elapsed_s": 160.263,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.054283,
+          "subject_cpuset_utilization": 0.189798
+        },
+        {
+          "observed_at": "2026-12-17T17:51:18.870532+00:00",
+          "elapsed_s": 170.264,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.056002,
+          "subject_cpuset_utilization": 0.194637
+        },
+        {
+          "observed_at": "2026-12-17T17:51:28.872109+00:00",
+          "elapsed_s": 180.266,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.055594,
+          "subject_cpuset_utilization": 0.190237
+        },
+        {
+          "observed_at": "2026-12-17T17:51:38.952754+00:00",
+          "elapsed_s": 190.346,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.05207,
+          "subject_cpuset_utilization": 0.248378
+        },
+        {
+          "observed_at": "2026-12-17T17:51:48.954101+00:00",
+          "elapsed_s": 200.348,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.056972,
+          "subject_cpuset_utilization": 0.36007
+        },
+        {
+          "observed_at": "2026-12-17T17:51:58.955659+00:00",
+          "elapsed_s": 210.349,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.058827,
+          "subject_cpuset_utilization": 0.370724
+        },
+        {
+          "observed_at": "2026-12-17T17:52:08.957218+00:00",
+          "elapsed_s": 220.351,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.059098,
+          "subject_cpuset_utilization": 0.354243
+        },
+        {
+          "observed_at": "2026-12-17T17:52:18.958694+00:00",
+          "elapsed_s": 230.352,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.007565,
+          "subject_cpuset_utilization": 0.21546
+        },
+        {
+          "observed_at": "2026-12-17T17:52:28.960360+00:00",
+          "elapsed_s": 240.354,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.000188,
+          "subject_cpuset_utilization": 0.177549
+        },
+        {
+          "observed_at": "2026-12-17T17:52:39.042236+00:00",
+          "elapsed_s": 250.436,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 6.2e-05,
+          "subject_cpuset_utilization": 0.170538
+        },
+        {
+          "observed_at": "2026-12-17T17:52:49.044021+00:00",
+          "elapsed_s": 260.438,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.000188,
+          "subject_cpuset_utilization": 0.162257
+        }
+      ]
+    },
+    {
+      "group": "ctrl",
+      "attempt_id": "datachain.10812c7a2aee.s1",
+      "result_sha256": "49e90ffe55efc1cdb6282dcac217b36f99099a5c28b38e669b027fe846129b9e",
+      "source": "result.json replay_evidence.resource_samples[], these fields only, unchanged",
+      "samples": [
+        {
+          "observed_at": "2026-12-17T18:41:40.597391+00:00",
+          "elapsed_s": 10.001,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.008693,
+          "subject_cpuset_utilization": 0.434176
+        },
+        {
+          "observed_at": "2026-12-17T18:41:50.598983+00:00",
+          "elapsed_s": 20.003,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006547,
+          "subject_cpuset_utilization": 0.351045
+        },
+        {
+          "observed_at": "2026-12-17T18:42:00.600617+00:00",
+          "elapsed_s": 30.004,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006854,
+          "subject_cpuset_utilization": 0.350447
+        },
+        {
+          "observed_at": "2026-12-17T18:42:10.602372+00:00",
+          "elapsed_s": 40.006,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006067,
+          "subject_cpuset_utilization": 0.353318
+        },
+        {
+          "observed_at": "2026-12-17T18:42:20.603886+00:00",
+          "elapsed_s": 50.007,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.007043,
+          "subject_cpuset_utilization": 0.357206
+        },
+        {
+          "observed_at": "2026-12-17T18:42:30.605430+00:00",
+          "elapsed_s": 60.009,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006108,
+          "subject_cpuset_utilization": 0.359184
+        },
+        {
+          "observed_at": "2026-12-17T18:42:40.765025+00:00",
+          "elapsed_s": 70.168,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006116,
+          "subject_cpuset_utilization": 0.359073
+        },
+        {
+          "observed_at": "2026-12-17T18:42:50.766809+00:00",
+          "elapsed_s": 80.17,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005858,
+          "subject_cpuset_utilization": 0.349572
+        },
+        {
+          "observed_at": "2026-12-17T18:43:00.768239+00:00",
+          "elapsed_s": 90.172,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005797,
+          "subject_cpuset_utilization": 0.350233
+        },
+        {
+          "observed_at": "2026-12-17T18:43:10.769827+00:00",
+          "elapsed_s": 100.173,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005919,
+          "subject_cpuset_utilization": 0.353747
+        },
+        {
+          "observed_at": "2026-12-17T18:43:20.771510+00:00",
+          "elapsed_s": 110.175,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006209,
+          "subject_cpuset_utilization": 0.353134
+        },
+        {
+          "observed_at": "2026-12-17T18:43:30.773587+00:00",
+          "elapsed_s": 120.177,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.00615,
+          "subject_cpuset_utilization": 0.355435
+        },
+        {
+          "observed_at": "2026-12-17T18:43:40.850633+00:00",
+          "elapsed_s": 130.254,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005669,
+          "subject_cpuset_utilization": 0.354992
+        },
+        {
+          "observed_at": "2026-12-17T18:43:50.852395+00:00",
+          "elapsed_s": 140.256,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005421,
+          "subject_cpuset_utilization": 0.354051
+        },
+        {
+          "observed_at": "2026-12-17T18:44:00.854669+00:00",
+          "elapsed_s": 150.258,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005837,
+          "subject_cpuset_utilization": 0.3608
+        },
+        {
+          "observed_at": "2026-12-17T18:44:10.856481+00:00",
+          "elapsed_s": 160.26,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005421,
+          "subject_cpuset_utilization": 0.354599
+        },
+        {
+          "observed_at": "2026-12-17T18:44:20.858331+00:00",
+          "elapsed_s": 170.262,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005754,
+          "subject_cpuset_utilization": 0.355212
+        },
+        {
+          "observed_at": "2026-12-17T18:44:30.860216+00:00",
+          "elapsed_s": 180.264,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005547,
+          "subject_cpuset_utilization": 0.360377
+        },
+        {
+          "observed_at": "2026-12-17T18:44:40.932965+00:00",
+          "elapsed_s": 190.337,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006292,
+          "subject_cpuset_utilization": 0.353581
+        },
+        {
+          "observed_at": "2026-12-17T18:44:50.934603+00:00",
+          "elapsed_s": 200.338,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.008155,
+          "subject_cpuset_utilization": 0.358555
+        },
+        {
+          "observed_at": "2026-12-17T18:45:00.936338+00:00",
+          "elapsed_s": 210.34,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006666,
+          "subject_cpuset_utilization": 0.359003
+        },
+        {
+          "observed_at": "2026-12-17T18:45:10.938092+00:00",
+          "elapsed_s": 220.342,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005609,
+          "subject_cpuset_utilization": 0.361485
+        },
+        {
+          "observed_at": "2026-12-17T18:45:20.939616+00:00",
+          "elapsed_s": 230.343,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006211,
+          "subject_cpuset_utilization": 0.355399
+        },
+        {
+          "observed_at": "2026-12-17T18:45:30.941199+00:00",
+          "elapsed_s": 240.345,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006108,
+          "subject_cpuset_utilization": 0.361153
+        },
+        {
+          "observed_at": "2026-12-17T18:45:41.036599+00:00",
+          "elapsed_s": 250.44,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005701,
+          "subject_cpuset_utilization": 0.355763
+        },
+        {
+          "observed_at": "2026-12-17T18:45:51.038436+00:00",
+          "elapsed_s": 260.442,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005881,
+          "subject_cpuset_utilization": 0.36003
+        },
+        {
+          "observed_at": "2026-12-17T18:46:01.040028+00:00",
+          "elapsed_s": 270.444,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005463,
+          "subject_cpuset_utilization": 0.362115
+        },
+        {
+          "observed_at": "2026-12-17T18:46:11.042035+00:00",
+          "elapsed_s": 280.445,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005587,
+          "subject_cpuset_utilization": 0.359104
+        },
+        {
+          "observed_at": "2026-12-17T18:46:21.043694+00:00",
+          "elapsed_s": 290.447,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005881,
+          "subject_cpuset_utilization": 0.366381
+        },
+        {
+          "observed_at": "2026-12-17T18:46:31.045475+00:00",
+          "elapsed_s": 300.449,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005691,
+          "subject_cpuset_utilization": 0.358455
+        },
+        {
+          "observed_at": "2026-12-17T18:46:41.117593+00:00",
+          "elapsed_s": 310.521,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005818,
+          "subject_cpuset_utilization": 0.368033
+        },
+        {
+          "observed_at": "2026-12-17T18:46:51.119080+00:00",
+          "elapsed_s": 320.523,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005776,
+          "subject_cpuset_utilization": 0.36756
+        },
+        {
+          "observed_at": "2026-12-17T18:47:01.120693+00:00",
+          "elapsed_s": 330.524,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005631,
+          "subject_cpuset_utilization": 0.364688
+        },
+        {
+          "observed_at": "2026-12-17T18:47:11.122045+00:00",
+          "elapsed_s": 340.526,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005858,
+          "subject_cpuset_utilization": 0.371349
+        },
+        {
+          "observed_at": "2026-12-17T18:47:21.124059+00:00",
+          "elapsed_s": 350.527,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005859,
+          "subject_cpuset_utilization": 0.375094
+        },
+        {
+          "observed_at": "2026-12-17T18:47:31.125906+00:00",
+          "elapsed_s": 360.529,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006213,
+          "subject_cpuset_utilization": 0.374277
+        },
+        {
+          "observed_at": "2026-12-17T18:47:41.201884+00:00",
+          "elapsed_s": 370.605,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005733,
+          "subject_cpuset_utilization": 0.383895
+        },
+        {
+          "observed_at": "2026-12-17T18:47:51.203708+00:00",
+          "elapsed_s": 380.607,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.00563,
+          "subject_cpuset_utilization": 0.372043
+        },
+        {
+          "observed_at": "2026-12-17T18:48:01.205535+00:00",
+          "elapsed_s": 390.609,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005673,
+          "subject_cpuset_utilization": 0.375566
+        },
+        {
+          "observed_at": "2026-12-17T18:48:11.206933+00:00",
+          "elapsed_s": 400.611,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.00588,
+          "subject_cpuset_utilization": 0.382534
+        },
+        {
+          "observed_at": "2026-12-17T18:48:21.208545+00:00",
+          "elapsed_s": 410.612,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005692,
+          "subject_cpuset_utilization": 0.375566
+        },
+        {
+          "observed_at": "2026-12-17T18:48:31.209834+00:00",
+          "elapsed_s": 420.614,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006088,
+          "subject_cpuset_utilization": 0.379688
+        },
+        {
+          "observed_at": "2026-12-17T18:48:41.296424+00:00",
+          "elapsed_s": 430.7,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006162,
+          "subject_cpuset_utilization": 0.382907
+        },
+        {
+          "observed_at": "2026-12-17T18:48:51.297916+00:00",
+          "elapsed_s": 440.702,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005692,
+          "subject_cpuset_utilization": 0.377548
+        },
+        {
+          "observed_at": "2026-12-17T18:49:01.299439+00:00",
+          "elapsed_s": 450.703,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.007286,
+          "subject_cpuset_utilization": 0.37799
+        },
+        {
+          "observed_at": "2026-12-17T18:49:11.301284+00:00",
+          "elapsed_s": 460.705,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006006,
+          "subject_cpuset_utilization": 0.382941
+        },
+        {
+          "observed_at": "2026-12-17T18:49:21.303202+00:00",
+          "elapsed_s": 470.707,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005671,
+          "subject_cpuset_utilization": 0.386281
+        },
+        {
+          "observed_at": "2026-12-17T18:49:31.304694+00:00",
+          "elapsed_s": 480.708,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005858,
+          "subject_cpuset_utilization": 0.392799
+        },
+        {
+          "observed_at": "2026-12-17T18:49:41.383031+00:00",
+          "elapsed_s": 490.787,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.00565,
+          "subject_cpuset_utilization": 0.396455
+        },
+        {
+          "observed_at": "2026-12-17T18:49:51.384363+00:00",
+          "elapsed_s": 500.788,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.00588,
+          "subject_cpuset_utilization": 0.396701
+        },
+        {
+          "observed_at": "2026-12-17T18:50:01.385822+00:00",
+          "elapsed_s": 510.789,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.00586,
+          "subject_cpuset_utilization": 0.40563
+        },
+        {
+          "observed_at": "2026-12-17T18:50:11.387525+00:00",
+          "elapsed_s": 520.791,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005966,
+          "subject_cpuset_utilization": 0.398892
+        },
+        {
+          "observed_at": "2026-12-17T18:50:21.389159+00:00",
+          "elapsed_s": 530.793,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005906,
+          "subject_cpuset_utilization": 0.395944
+        },
+        {
+          "observed_at": "2026-12-17T18:50:31.390753+00:00",
+          "elapsed_s": 540.794,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005821,
+          "subject_cpuset_utilization": 0.401687
+        },
+        {
+          "observed_at": "2026-12-17T18:50:41.466123+00:00",
+          "elapsed_s": 550.869,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006603,
+          "subject_cpuset_utilization": 0.411816
+        },
+        {
+          "observed_at": "2026-12-17T18:50:51.468071+00:00",
+          "elapsed_s": 560.871,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006548,
+          "subject_cpuset_utilization": 0.413112
+        },
+        {
+          "observed_at": "2026-12-17T18:51:01.469686+00:00",
+          "elapsed_s": 570.873,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.005967,
+          "subject_cpuset_utilization": 0.419363
+        },
+        {
+          "observed_at": "2026-12-17T18:51:11.471161+00:00",
+          "elapsed_s": 580.875,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.007127,
+          "subject_cpuset_utilization": 0.41998
+        },
+        {
+          "observed_at": "2026-12-17T18:51:21.472547+00:00",
+          "elapsed_s": 590.876,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006901,
+          "subject_cpuset_utilization": 0.422264
+        },
+        {
+          "observed_at": "2026-12-17T18:51:31.473933+00:00",
+          "elapsed_s": 600.878,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006739,
+          "subject_cpuset_utilization": 0.424055
+        },
+        {
+          "observed_at": "2026-12-17T18:51:41.562530+00:00",
+          "elapsed_s": 610.966,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006329,
+          "subject_cpuset_utilization": 0.422491
+        },
+        {
+          "observed_at": "2026-12-17T18:51:51.563840+00:00",
+          "elapsed_s": 620.968,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006489,
+          "subject_cpuset_utilization": 0.430514
+        },
+        {
+          "observed_at": "2026-12-17T18:52:01.565328+00:00",
+          "elapsed_s": 630.969,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.006907,
+          "subject_cpuset_utilization": 0.437705
+        },
+        {
+          "observed_at": "2026-12-17T18:52:11.567739+00:00",
+          "elapsed_s": 640.971,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.007901,
+          "subject_cpuset_utilization": 0.451755
+        }
+      ]
+    },
+    {
+      "group": "ctrl",
+      "attempt_id": "swath.624889baeab3.s1",
+      "result_sha256": "cfaec214fc11b78efc3b0a559d220913a869cede68e7a739e49794a962804ba5",
+      "source": "result.json replay_evidence.resource_samples[], these fields only, unchanged",
+      "samples": [
+        {
+          "observed_at": "2026-12-17T18:41:38.903784+00:00",
+          "elapsed_s": 10.001,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.019778,
+          "subject_cpuset_utilization": 0.160357
+        },
+        {
+          "observed_at": "2026-12-17T18:41:48.905326+00:00",
+          "elapsed_s": 20.003,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.015272,
+          "subject_cpuset_utilization": 0.16562
+        },
+        {
+          "observed_at": "2026-12-17T18:41:58.906718+00:00",
+          "elapsed_s": 30.004,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.014243,
+          "subject_cpuset_utilization": 0.187201
+        },
+        {
+          "observed_at": "2026-12-17T18:42:08.908306+00:00",
+          "elapsed_s": 40.006,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.015449,
+          "subject_cpuset_utilization": 0.198391
+        },
+        {
+          "observed_at": "2026-12-17T18:42:18.909912+00:00",
+          "elapsed_s": 50.007,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.015196,
+          "subject_cpuset_utilization": 0.167464
+        },
+        {
+          "observed_at": "2026-12-17T18:42:28.911420+00:00",
+          "elapsed_s": 60.009,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.014466,
+          "subject_cpuset_utilization": 0.217867
+        },
+        {
+          "observed_at": "2026-12-17T18:42:39.091298+00:00",
+          "elapsed_s": 70.189,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.014577,
+          "subject_cpuset_utilization": 0.188892
+        },
+        {
+          "observed_at": "2026-12-17T18:42:49.092768+00:00",
+          "elapsed_s": 80.19,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.015597,
+          "subject_cpuset_utilization": 0.171134
+        },
+        {
+          "observed_at": "2026-12-17T18:42:59.094388+00:00",
+          "elapsed_s": 90.192,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.014674,
+          "subject_cpuset_utilization": 0.178504
+        },
+        {
+          "observed_at": "2026-12-17T18:43:09.096113+00:00",
+          "elapsed_s": 100.194,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.014159,
+          "subject_cpuset_utilization": 0.168365
+        },
+        {
+          "observed_at": "2026-12-17T18:43:19.097579+00:00",
+          "elapsed_s": 110.195,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.013867,
+          "subject_cpuset_utilization": 0.277373
+        },
+        {
+          "observed_at": "2026-12-17T18:43:29.098958+00:00",
+          "elapsed_s": 120.197,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.013593,
+          "subject_cpuset_utilization": 0.176101
+        },
+        {
+          "observed_at": "2026-12-17T18:43:39.175617+00:00",
+          "elapsed_s": 130.273,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.013985,
+          "subject_cpuset_utilization": 0.166937
+        },
+        {
+          "observed_at": "2026-12-17T18:43:49.177290+00:00",
+          "elapsed_s": 140.275,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.014382,
+          "subject_cpuset_utilization": 0.172349
+        },
+        {
+          "observed_at": "2026-12-17T18:43:59.179033+00:00",
+          "elapsed_s": 150.277,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.014049,
+          "subject_cpuset_utilization": 0.165892
+        },
+        {
+          "observed_at": "2026-12-17T18:44:09.180408+00:00",
+          "elapsed_s": 160.278,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.014322,
+          "subject_cpuset_utilization": 0.194692
+        },
+        {
+          "observed_at": "2026-12-17T18:44:19.181793+00:00",
+          "elapsed_s": 170.279,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.014739,
+          "subject_cpuset_utilization": 0.173962
+        },
+        {
+          "observed_at": "2026-12-17T18:44:29.183298+00:00",
+          "elapsed_s": 180.281,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.014156,
+          "subject_cpuset_utilization": 0.264362
+        },
+        {
+          "observed_at": "2026-12-17T18:44:39.255360+00:00",
+          "elapsed_s": 190.353,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.014952,
+          "subject_cpuset_utilization": 0.317676
+        },
+        {
+          "observed_at": "2026-12-17T18:44:49.256665+00:00",
+          "elapsed_s": 200.354,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.015476,
+          "subject_cpuset_utilization": 0.332998
+        },
+        {
+          "observed_at": "2026-12-17T18:44:59.258071+00:00",
+          "elapsed_s": 210.356,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.015884,
+          "subject_cpuset_utilization": 0.339283
+        },
+        {
+          "observed_at": "2026-12-17T18:45:09.261671+00:00",
+          "elapsed_s": 220.359,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.015938,
+          "subject_cpuset_utilization": 0.333375
+        },
+        {
+          "observed_at": "2026-12-17T18:45:19.263003+00:00",
+          "elapsed_s": 230.361,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.001898,
+          "subject_cpuset_utilization": 0.213497
+        },
+        {
+          "observed_at": "2026-12-17T18:45:29.264644+00:00",
+          "elapsed_s": 240.362,
+          "box_vcpus": 64,
+          "server_cpuset": "0-23,32-55",
+          "subject_cpuset": "24-27,56-59",
+          "server_cpuset_utilization": 0.000542,
+          "subject_cpuset_utilization": 0.161986
+        }
+      ]
+    }
+  ]
+}

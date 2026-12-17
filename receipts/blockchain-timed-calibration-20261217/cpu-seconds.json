@@ -1,0 +1,33 @@
+{
+  "source": "each result.json's execution.user_cpu_seconds and execution.system_cpu_seconds, unchanged",
+  "attempts": [
+    {
+      "group": "cand",
+      "attempt_id": "datachain.741c9dbedbd5.s1",
+      "result_sha256": "60bb24fc797108d7383bc5cf2bfb9e38b0e826137046684cfa971695b69b409c",
+      "user_cpu_seconds": 1754.261482,
+      "system_cpu_seconds": 61.680175
+    },
+    {
+      "group": "cand",
+      "attempt_id": "swath.2e2c8875337c.s1",
+      "result_sha256": "df038869a02887c8b6d47bb2835f5586a6b7284bf47a3a1abc5bc486525d90da",
+      "user_cpu_seconds": 417.156945,
+      "system_cpu_seconds": 38.92799
+    },
+    {
+      "group": "ctrl",
+      "attempt_id": "datachain.10812c7a2aee.s1",
+      "result_sha256": "49e90ffe55efc1cdb6282dcac217b36f99099a5c28b38e669b027fe846129b9e",
+      "user_cpu_seconds": 1867.676387,
+      "system_cpu_seconds": 63.32447
+    },
+    {
+      "group": "ctrl",
+      "attempt_id": "swath.624889baeab3.s1",
+      "result_sha256": "cfaec214fc11b78efc3b0a559d220913a869cede68e7a739e49794a962804ba5",
+      "user_cpu_seconds": 373.938154,
+      "system_cpu_seconds": 36.248494
+    }
+  ]
+}
