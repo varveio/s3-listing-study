@@ -915,8 +915,11 @@ directory and suite, `--terms benchmark/plans/campaigns/timed-blockchain-2026-12
 for every reserve, one image set built at its first dispatch and verified
 before each. Its sittings: `calibration-candidate/` (both tools, one
 dispatch); `calibration-control/` with `--case` for each tool whose
-candidate was graded `TIMING_VALID`; the calibration record and measurement
-plan through review; then three blocks, one launch per cell.
+candidate met rule 1's conditions (completion, with its staged count) and
+was graded `TIMING_VALID`; the calibration record and measurement plan
+through review; then three blocks, one launch per cell, each block
+dispatched only after a preflight reserve of both its launches (the second
+with the first outstanding) fits.
 
 Nor does `classify` read these groups' preemptions: it needs a rules file.
 A confirmed Spot preemption, the one replacement a diagnostic or control

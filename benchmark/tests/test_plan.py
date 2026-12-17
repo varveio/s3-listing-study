@@ -2437,3 +2437,30 @@ def test_the_blockchain_timed_advancement_rule_reads_the_nara_measurement_record
     flat = " ".join(_blockchain_section().split())
     assert f"DataChain (median {medians['datachain']:.6f} s)" in flat
     assert f"Swath `list-tsv` at width 16 ({medians['swath']:.6f} s)" in flat
+
+
+def test_the_blockchain_timed_staged_counts_are_per_tool() -> None:
+    """Swath's staged count is the manifest's total; DataChain's drops the
+    fixture's keys ending in `/` (its claim `drops-slash-keys`), nine by the
+    fixture audit, which also finds none starting with `/`. The section and
+    both plan headers state the two counts."""
+    audit = (
+        ROOT / "benchmark/plans/campaigns/aws-public-blockchain-replay/"
+        "post-selection-diagnostic/README.md"
+    ).read_text()
+    assert "| keys ending in `/` | `WHERE suffix(key, '/')` | 9, all zero bytes (below) |" in audit
+    assert "| keys starting with `/` | `WHERE prefix(key, '/')` | 0 |" in audit
+    assert "| rows | `SELECT count(*)` | 143,008,674 (the manifest's total) |" in audit
+    claims = json.loads((ROOT / "tools/datachain/data/claims.json").read_text())
+    entries = claims["claims"] if isinstance(claims, dict) else claims
+    assert any(claim["id"] == "drops-slash-keys" for claim in entries)
+    counts = {"swath": 143_008_674, "datachain": 143_008_674 - 9}
+    flat = " ".join(_blockchain_section().split())
+    assert f"*Staged counts.* Swath {counts['swath']:,}" in flat
+    assert f"DataChain {counts['datachain']:,}: it produces no row" in flat
+    for arm in ("calibration-candidate", "calibration-control"):
+        header = " ".join(
+            (_BLOCKCHAIN_TIMED / arm / "aws-public-blockchain.yaml").read_text().split()
+        )
+        assert f"Staged counts: Swath {counts['swath']:,}" in header
+        assert f"DataChain {counts['datachain']:,}, as it produces no row" in header

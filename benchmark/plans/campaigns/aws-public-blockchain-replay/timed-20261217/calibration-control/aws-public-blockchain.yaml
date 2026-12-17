@@ -25,7 +25,10 @@
 # Varve, which maintains this study, builds Swath; the rule, not a choice,
 # put it here, and the same rules can remove it.
 #
-# Staged count: 143,008,674 (the fixture manifest's row total), for both.
+# Staged counts: Swath 143,008,674 (the fixture manifest's row total);
+# DataChain 143,008,665, as it produces no row for a key ending in "/"
+# (tools/datachain/docs/mechanism.md, claim drops-slash-keys) and the fixture
+# holds nine such keys (../../post-selection-diagnostic/README.md, "Checks").
 #
 # Instrument: the released Swath v0.6.0 replay image, the image the study
 # relies on, needing no qualification pair; each cell's delivered treatment is

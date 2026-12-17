@@ -1747,10 +1747,11 @@ about them, or about any tool not run, at this allocation.
 selection record, "Second preference: the documented default width"):
 DataChain `list-storage-tsv` with `range_listing` on, as in the NARA stage,
 and Swath `list-tsv` at width 64 (`--workers 64`). The NARA stage's
-too-few-samples exception is carried over unchanged. Its trigger is the
-configuration's NARA screen attempt; read on this fixture, it has no
-screen attempt to read, and any trigger here would be this stage's own
-data, after which the NARA stage forbids substitution. So Swath runs width
+too-few-samples exception is carried over unchanged, and it is evaluated on
+this fixture only: the NARA trigger (Swath's NARA screen attempt at width
+64) does not carry over. On this fixture there is no screen attempt to read,
+and any trigger here would be this stage's own data, after which the NARA
+stage forbids substitution. So Swath runs width
 64 and no other width: if its candidate attempt is graded
 `INSUFFICIENT_EVIDENCE` for too few resource samples, Swath is not timeable
 at this allocation for lack of samples, and its attempts are reported apart
@@ -1762,6 +1763,17 @@ ten-second samples where the gate needs five; on NARA its width-64 runs
 took about 1.5 times their floor (26.5–27.0 s against 18.2 s), which would
 put it near 310 s here. DataChain's NARA median scaled by the key ratio
 (10.56) is about 630 s, also an estimate.
+
+*Staged counts.* Swath 143,008,674, the manifest's total. DataChain
+143,008,665: it produces no row for a key ending in `/`
+([its mechanism page](../tools/datachain/docs/mechanism.md), claim
+`drops-slash-keys`), as its NARA count of 13,540,306 of 13,540,310 showed,
+and the fixture holds nine such keys and none starting with `/` (the
+fixture audit,
+[`post-selection-diagnostic/README.md`](../benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/README.md),
+"Checks"). Rule 1's "the staged count" means these per-tool counts in every
+reading of this stage, its calibration pairs and the measurement plan
+included, which states them.
 
 *Instrument.* The released Swath v0.6.0 replay image
 (`ghcr.io/varveio/swath-replay@sha256:47009ce38b4e…`), not the build from
@@ -1809,18 +1821,23 @@ records and with what they do not show:
   the larger peak. This stage does not opt in to host evidence
   (`submit --replay-host-cgroup-mount`, which mounts the host's cgroup tree
   in the subject container), so the NARA stage's subject environment is
-  kept; a server that restarts is refused by the evidence checks.
+  kept. A server restart that the evidence checks detect refuses the
+  evidence; they cannot tell apart two starts less than a second apart
+  unless a later scrape shows a meter falling
+  ([`instrument.md`](instrument.md#how-a-release-grades-the-delivered-treatment)).
 - **Subject.** DataChain's NARA peak RSS was 141,564 to 148,736 KiB and
   Swath's 2,147,188 to 2,277,376 KiB
-  ([measurement record](../receipts/nara-timed-measurement-20261217/RECORD.md)). Swath's reorder
-  budget defaults to a sixteenth of the memory it detects, an admission
-  threshold rather than a resident cap
-  ([its mechanism page](../tools/swath/docs/mechanism.md#ordering-memory-and-spill));
-  which memory it detects in this container is not recorded. Neither tool's
-  memory at ten times the keys has been observed. On this fixture the
-  post-selection subjects' cgroups reached their 8 GiB ceilings through
-  page cache from writing their listings, with no OOM (its record). An OOM
-  kill fails that attempt; nothing is changed for it.
+  ([measurement record](../receipts/nara-timed-measurement-20261217/RECORD.md)).
+  Swath's default reorder budget is a sixteenth of the least of the
+  physical memory, cgroup limit and `GOMEMLIMIT` it detects, clamped to at
+  most 1 GiB; it is an admission threshold rather than a resident cap
+  (`tools/swath/data/claims.json`, claim `sort-buffer-default`, a source
+  reading). Neither tool's memory at ten times the keys has been observed.
+  On this fixture the post-selection subjects' cgroups reached their 8 GiB
+  ceilings with small RSS and no OOM; its record names page cache from
+  writing their listings as the likely remainder, which the records do not
+  break down further. An OOM kill fails that attempt; nothing is changed for
+  it.
 - **Disk.** The 100 GB boot disk every stage renders holds the staged
   fixture (3,181,639,219 bytes of parts, its audit) and the product; the
   post-selection products were about 4.3 GB gzipped. What DataChain keeps on
@@ -1828,15 +1845,20 @@ records and with what they do not show:
 
 *Limits.* Swath 1,800 s, about 5.8 times its estimate (rendered
 `maxRunDuration` 3,005 s); DataChain 3,000 s, about 4.8 times its estimate
-(rendered 4,205 s). Each bounds what a runaway run costs: at most its
-`maxRunDuration`, USD 1.21 and USD 1.69. A product this size is gzipped by
-the worker after the subject exits, and on this fixture the post-selection
+(rendered 4,205 s). Each bounds a runaway run's task: at most its
+`maxRunDuration`, USD 1.21 and USD 1.69 of task time. That excludes queueing
+and Spot provisioning before the task starts, which `maxRunDuration` does not
+bound, so a job can outlast its reserve; each job is still reserved in full
+(below), the USD ceiling constrains dispatch, not the final account, and any
+overrun is reported with the stage's spend (the campaign's accounting rule,
+"Calibration is unchanged" above). A product this size is gzipped by the
+worker after the subject exits, and on this fixture the post-selection
 attempts settled 1,494 and 1,603 s after their subjects finished (receipt
 timestamps, which include the operator's polling, so an overstatement). A
-subject still running late in its limit can therefore reach its job's
-provider deadline before its evidence binds. Either way, an attempt whose
-subject hits its limit or whose job reaches its provider deadline is
-recorded as not completing within the limit.
+subject still running late in its limit can therefore reach its job's provider
+deadline before its evidence binds. Either way, an attempt whose subject hits
+its limit or whose job reaches its provider deadline is recorded as not
+completing within the limit.
 
 *Order.* Each step in its own sitting, each dispatched only after the one
 before has settled and its reading is recorded:
@@ -1870,14 +1892,22 @@ before has settled and its reading is recorded:
    | 2 | 2026121702 | swath, datachain |
    | 3 | 2026121703 | datachain, swath |
 
+   Before a block's first launch, the operator takes the whole block's
+   reserve as a preflight: both launches, the second with the first
+   outstanding. The block is dispatched only if both fit; a refused
+   preflight stops the stage for the owner with no launch of that block, so
+   no block is dispatched in part.
+
 *Ledger and terms.* A ledger of its own: a new state directory and suite
 label, so a later release can export this stage's attempts and nothing of
 the others', with its reserves counting only its own attempts. Its terms,
 [`timed-blockchain-2026-12.terms.yaml`](../benchmark/plans/campaigns/timed-blockchain-2026-12.terms.yaml),
 are what the campaign has left, so its totals stay USD 25 and 130 attempts.
 Money: USD 25 less the screen campaign's settled USD 3.214477770898 and the
-timed NARA stage's USD 8.91 (the operator's reading of that stage's provider
-spend export, not a committed record) is USD 12.875522229102, stated as
+timed NARA stage's settled USD 8.91 (the operator's reading of that stage's
+ledger, as its
+[measurement record](../receipts/nara-timed-measurement-20261217/RECORD.md)
+states it) is USD 12.875522229102, stated as
 USD 12.87. Attempts: 130 less 78 and 41 is 11. Every reserve of the stage,
 replacements included, is taken under these terms, and a refused reserve
 stops the stage for the owner. The stage plans ten attempts (2 + 2 + 6),
@@ -1891,9 +1921,10 @@ plus 1,657 s of overhead (the post-selection attempts' mean of 108 s from
 record to subject start and 1,549 s from subject finish to settling, the
 latter an overstatement), about USD 8.5 for the ten. That is close to the
 ceiling: if the post-subject work runs as long as the estimate assumes and
-the subjects run well past their estimates, the third block's reserve can
-be refused. If so, the stage stops there for the owner with fewer than
-three measurements per tool, and none of its elapsed times is published.
+the subjects run well past their estimates, the third block's preflight can
+be refused. If so, the stage stops there for the owner, and nothing from it
+is published as a measurement for either tool: a tool's elapsed times are
+published only if it has three valid measurements.
 
 ### Stage 2 — focused real-S3 validation
 

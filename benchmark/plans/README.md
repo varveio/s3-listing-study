@@ -61,7 +61,8 @@ have run: the records are
 and [calibration](../../receipts/nara-timed-calibration-20261217/RECORD.md).
 Its [measurement plan](campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml),
 written from the methodology and committed with the calibration record it
-depends on, has not run.
+depends on, has run too:
+[measurement record](../../receipts/nara-timed-measurement-20261217/RECORD.md).
 Beside them, `default-width-candidate/` and `default-width-control/` hold
 the stage's addendum (the methodology's "The timed NARA stage: the
 documented default where the exception substituted"): Swath at its default
