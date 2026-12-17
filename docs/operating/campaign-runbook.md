@@ -29,7 +29,9 @@ dispatched before its plan is reviewed and merged.
   it needs from the private playbook's settings file or from a literal the
   operator writes in (`<like-this>`); nothing is carried from an earlier
   block. The settings file's template below is the one block that is not a
-  step.
+  step. The live stage's provider reading (*Before a live-S3 dispatch*) and
+  its plan's inspection start with `set -uo pipefail` instead: they are
+  read-only, and must print what they found rather than exit before it.
 - The ceilings and the rules are enforced by reading the calculators'
   answers, as each step says. The blocks enforce nothing on their own, and
   nothing here makes a skipped step safe.
@@ -736,7 +738,9 @@ Swath `main` — 2026-12-16") for a qualification, pair by pair and arm by arm;
 "Post-selection diagnostics — 2026-12-17" for a diagnostic, attempt by
 attempt; "Screen controls and revisits — 2026-12-17" for a control or revisit,
 each against its original attempt with the readings its plan header fixes,
-replaced as a diagnostic is. Only the replacements the paragraph allows are dispatched, with step
+replaced as a diagnostic is. (A live-S3 stage replaces nothing: see *Before a
+live-S3 dispatch* below.) Only the replacements the paragraph allows are
+dispatched, with step
 6's mechanics: a qualification gives a confirmed Spot preemption or an
 instrument refusal one identical replacement; a diagnostic gives a
 provider-confirmed Spot preemption one, and reports an instrument refusal for
@@ -790,8 +794,10 @@ extract as in step 7.
 ## Before a live-S3 dispatch: the effective-access check
 
 A live plan whose cells sign is dispatched only after the effective-access
-check has passed for its bucket, prefix and role
-([`running.md`](../../benchmark/docs/running.md#the-effective-access-check)).
+check has passed its gate for the plan's bucket, prefix and role
+([`running.md`](../../benchmark/docs/running.md#the-effective-access-check)):
+the whole check if a cell of the plan sends `HeadObject`, the two listing
+checks if none does (the plan header says which).
 Render it and read the request (one runnable, the one secret variable, the
 authenticated worker, Spot):
 
@@ -847,21 +853,94 @@ The toolbox in that image set must carry this revision's
 `live_access_check.py`; the job refuses otherwise. When the job has settled,
 copy its record from the path the submit printed into
 `receipts/<bucket>-access-check-<YYYYMMDD>/`, unchanged, with a README, and
-commit it whatever it says. Before the first live submission, check that:
+commit it whatever it says. Read it from the commit:
 
-- the latest committed record for this plan reads `outcome: pass`;
+```bash
+set -euo pipefail
+jq '{outcome, plan_sha256, bucket, prefix, region, auth_role, finished_at,
+     checks: (.checks // {} | map_values(.outcome)),
+     requests: [.requests[]? | {check, status, error_code}]}' \
+  "receipts/<bucket>-access-check-<YYYYMMDD>/access-check-record.json"
+sha256sum "<live plan.yaml>"
+```
+
+Before the first live submission, and on every refreshed check, check that:
+
+- no request in the record was answered 503 or has an `error_code` of
+  `SlowDown`, the `HeadObject` requests included; one that was ends the stage
+  before any cell;
+
+- the latest committed record for this plan passes the plan's gate: `outcome`
+  reads `pass` if any cell sends `HeadObject`; if none does,
+  `checks.unsigned_listing` and `checks.signed_listing` both read `pass`,
+  whatever `outcome` and the `HeadObject` verdicts read, and those verdicts go
+  into the disclosures of the plan's rows (a refused or withheld record has no
+  `checks` and passes neither gate);
 - its `plan_sha256`, `bucket`, `prefix`, `region` and `auth_role` equal the
-  plan's (`plan_sha256` is the SHA-256 of the plan file's bytes:
-  `sha256sum "<live plan.yaml>"`);
-- its `finished_at` is less than 24 hours before this submission, and this
-  is checked again before every later live submission of the sequence, the
-  signed ones in particular: if it has expired, stop and run the check again;
+  plan's (`plan_sha256` is the SHA-256 of the plan file's bytes);
+- its `finished_at` is fresh. Freshness: the record finished less than 24
+  hours before every live submission of the stage, and is checked again
+  before each one; if it has expired, stop and run the check again. The 24 hours bound submission times, not when a
+  job runs or when Batch resolves its credential;
 - the check and the live cells take the secret version from the same entry of
-  the private settings (`PROVIDER` carries it for both), and that entry names
-  a numbered version, not `latest`, so both use the same pinned credential.
+  the private settings (`PROVIDER` carries it for both). The entry may name
+  `latest`: the submitting identity cannot read the secret's metadata, by
+  design, so a numbered version cannot be resolved for it. Which version each
+  launch received is then not recorded, and every signed row of the plan
+  discloses that (`unpinned-credential-version`).
 
 If any line does not hold, stop. A failed check is a setup problem for the
 owner, not a result about a tool.
+
+Submit every cell of a live stage with `--retain-products`, so that its
+listing product is kept beside `result.json`. The stage's record claims
+observed completion and count agreement with the bracket only; a key-level
+comparison of the retained products is not part of it.
+
+The live stage has no replacements. After the access check, the stage
+continues only if its job settled and was not preempted, its record matches
+the plan, its two listing verdicts pass, and no request in it was answered 503
+or `SlowDown`; its job's exit code is not read (it exits 1 whenever a check the
+gate does not require fails). After each tool cell, it continues only if the
+job settled and was not preempted; the attempt is `RESULT_BOUND` with subject
+and worker exit 0, a row count and the product retained; and no `SlowDown` or
+503 appears in any artifact that survives (the plan's inspection reads each
+one on its own, and an absent or unreadable artifact is never read as "no
+throttling"). Anything else, and any doubt in a reading, ends the stage:
+nothing further is dispatched (no replacement, no next subject, no closing
+reference), and the bracket is unresolved. A subject's own completion or
+failure is still recorded as what it is.
+
+Settlement and preemption are read from the provider for the access check's
+job and for every cell's job, independently of any evidence that survived, and
+the reading is recorded:
+
+```bash
+set -uo pipefail
+ST="<state-directory>"; source "<playbook-settings.sh>"
+J="<job>"; O="$ST/describe-$J"
+if gcloud batch jobs describe "$J" --project "$PROJECT" --location "$REGION" --format json > "$O.json" 2> "$O.err"; then
+  jq -r '.status.state' "$O.json"
+  jq -r '.status.statusEvents[]? | [.eventTime, .type, .description] | @tsv' "$O.json"
+elif grep -q -i 'not.found' "$O.err"; then
+  echo "job not found: deleted"
+else
+  echo "describe failed:"; cat "$O.err"
+fi
+```
+
+Read: `SUCCEEDED`, `FAILED` or `CANCELLED` is settled; any other state is not
+yet, so wait and read again. A status event whose description names a
+preemption (`Spot VM preemption` or `exit code 50001`, what `rules classify`
+matches) is a confirmed preemption, and it ends the stage even when a complete
+bound result survived. A job not found was deleted after a cancellation; its
+events cannot be read, and it ends the stage. A describe that keeps failing is
+doubt, and ends the stage.
+
+The stage may run again only as a whole, from the access check, in a later
+sitting, in fresh groups, with `--repeat` on every cell (the ledger refuses a
+case that already has a successful attempt without it). Every sitting's rows
+are kept.
 
 ## What is asked of the owner
 

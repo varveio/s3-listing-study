@@ -38,8 +38,10 @@ in
 [`fourcast-live/`](campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml):
 the two selected configurations as live diagnostics inside one aws-cli
 reference bracket. disky's adaptive mode, which the replay instrument cannot
-serve (the methodology's live-only change), is not in it yet: its live cells
-wait for an observable request ceiling.
+serve (the methodology's live-only change), is not in it for now: it needs a
+signed `HeadObject`, which the access check showed the signing role is
+refused (403 in
+[its committed record](../../receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217/README.md)).
 After the selection, the two selected configurations run once on the
 blockchain fixture, a stage that is not a rung (the methodology's
 post-selection diagnostics), in

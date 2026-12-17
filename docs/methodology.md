@@ -798,6 +798,60 @@ failure is a setup problem, not a result about the tool. The job is
 `benchmark.live_access_check`
 ([`running.md`](../benchmark/docs/running.md#the-effective-access-check)).
 
+**The live stage, gated on listing — 2026-12-17.** This amends the paragraphs
+above and "Live diagnostics of the selected configurations — 2026-12-17"
+below, before any live data; where they differ, this governs. The first check
+listed the bucket signed and unsigned with the same first page and was refused
+the signed `HeadObject` of an existing key
+([`receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217/`](../receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217/README.md)).
+
+1. **The gate is listing.** A live plan none of whose cells sends `HeadObject`
+   is dispatched once the check's unsigned and signed listings both pass; its
+   `HeadObject` verdicts are recorded and disclosed with the rows, not
+   required. A plan with a cell that sends `HeadObject` still needs the whole
+   check to pass.
+2. **A tool is in the live stage only if it can run the live listing** with
+   what the check showed the signing role can do, under stated limits: the
+   tool's own width (requests in flight) and retry behaviour, from its entry,
+   and the harness's timeout on its run, the harness adding no retries; the
+   plan states all three for each cell. None of these is a request ceiling,
+   and nothing counts a live tool's requests; the plan says so. A tool that
+   cannot is not in the stage, for now: its plan records the exclusion and its
+   reason, and it is not a result about the tool.
+3. **The bracket has a stated maximum.** The plan states, before its data and
+   with its arithmetic, the longest time from the opening reference's start to
+   the closing reference's end. Past it, every row in the bracket is
+   unresolved, as when the references disagree; each subject's completion or
+   failure still stands.
+4. **Continue or end; no replacements.** The live stage replaces no attempt,
+   whatever the paragraph below allows. After the access check, the stage
+   continues only if its job settled and was not preempted, its record
+   matches the plan, its two listing verdicts pass, and no request in it was
+   answered 503 or `SlowDown` (its job's exit code is not read: it exits 1
+   whenever a check the gate does not require fails). After each tool cell,
+   it continues only if the job settled and was not preempted, the attempt is
+   `RESULT_BOUND` with subject and worker exit 0, a row count and its product
+   retained, and no throttling signal (a `SlowDown` or a 503) appears in
+   anything that survives of it. Anything else (a preemption, even with a
+   complete bound result; unbound or missing evidence; a timeout; a nonzero
+   exit; an inspection that could not be completed; any doubt in a reading)
+   ends the stage: nothing further is dispatched, no next
+   subject and no closing reference, and the bracket is unresolved. Its rows
+   can then be read only as each subject's recorded completion or failure,
+   with no count agreement; an infrastructure end is recorded as that, not as
+   a result about the tool. The stage may run again only as a whole, from the
+   access check, in a later sitting, and every sitting's rows are kept.
+5. **Products are retained, not compared.** Every cell retains its listing
+   product. The stage's record claims observed completion and count agreement
+   with the bracket only. A key-level comparison of the retained products is
+   not part of its record; one is made only by a comparison step merged after
+   its own review, with its reading registered with it.
+
+Such a stage shows whether each configuration completed against the live
+service and whether its count agreed with the bracket. It does not show
+key-level agreement, it shows nothing about rate or timing, and it does not
+validate the replay screen.
+
 **Rule 2's limit, recorded — 2026-12-16.** On the flat rung, rule 2's
 projection from NARA admitted rclone's walk at width 64 at 2.3 % of its 8 GiB
 ceiling, and the walk was killed at a peak of 99.8 % of it: the projection scales by the
@@ -941,9 +995,10 @@ count agreed with both references. It is not the Stage 2 validation below,
 which still follows calibration and the replay measurements, and it supports
 no claim about S3 performance. In any live sequence, a scheduled cell (each
 reference position included) whose attempt a provider confirms was preempted
-on Spot gets one identical replacement, at most one per cell, dispatched as
-the next attempt before any later cell, so that one subject drives the bucket
-at a time and the bracket holds. A replacement that is itself preempted is
+on Spot gets one identical replacement (superseded for the live stage by
+"The live stage, gated on listing — 2026-12-17", rule 4, which allows none),
+at most one per cell, dispatched as the next attempt before any later cell,
+so that one subject drives the bucket at a time and the bracket holds. A replacement that is itself preempted is
 recorded and reported, not replaced again; the stop conditions and the
 reserve take precedence over any replacement. Nothing else is re-run: a
 subject that failed is that subject's result, and a failure of the access
