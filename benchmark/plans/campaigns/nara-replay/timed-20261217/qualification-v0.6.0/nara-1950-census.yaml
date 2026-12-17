@@ -1,14 +1,18 @@
 # The timed comparative stage on NARA: the old side of the build's
 # qualification for this stage. The released v0.6.0 image, otherwise
 # identical to ../calibration-candidate/ (the build's side): each cell is one
-# qualification pair, both sides submitted together. Diagnostic and
-# uncalibrated; it is never calibration evidence.
+# qualification pair, both sides submitted together, and the build is
+# qualified for each cell whose own pair passes. Diagnostic and uncalibrated;
+# never calibration evidence.
 #
 # Registered by docs/methodology.md, "A timed comparative stage on NARA —
 # 2026-12-17", which governs every reading below; NOT YET RUN. The stage's
-# plans: ../canary/, ../qualification-v0.6.0/, ../calibration-candidate/,
-# ../calibration-control/ and ../measurement/, identical except where each
-# header says.
+# plans: ../canary/, ../qualification-v0.6.0/, ../calibration-candidate/ and
+# ../calibration-control/, identical except where each header says. There is
+# no measurement plan: it is written from the methodology, for the cells whose
+# pairs passed, in the change that commits the calibration record. The stage
+# runs in a ledger of its own, under its own terms
+# (../../timed-nara-2026-12.terms.yaml).
 #
 # Roster: per tool, the configuration of those that passed rule 1 on all three
 # selection rungs (receipts/2026-12-screen-selection.md, "Configurations that
@@ -26,17 +30,19 @@
 #   s3p       ls-raw c100                    s3p.f65153832eb5.s1        TIMING_VALID     selected by the seeded draw
 #   s7cmd     recursive-tsv-nosort c64, d2   s7cmd.13d9eeb44e9a.s1      CAPACITY_FAILED  selected, the only configuration left
 #   swath     list-tsv c16                   swath.f73a59bbbafe.s1      TIMING_VALID     left at the default-width preference
-# Swath's c16 is narrower than its documented default (--workers 64); the
-# default's NARA screen row (swath.8e11eb1e0c13.s1, 30.1 s, fewer than five
-# resource samples) stays a diagnostic. Varve, which maintains this study,
+# Five run at their documented defaults; Swath's c16 is narrower than its
+# default (--workers 64), whose NARA screen row (swath.8e11eb1e0c13.s1, fewer
+# than five resource samples) stays a diagnostic. Nothing here says anything
+# about any tool at a width it does not run, Swath's default included. Varve, which maintains this study,
 # builds Swath; the same rules admit it and can remove it.
 #
 # Staged count: 13,540,310 (the fixture manifest's row total); 13,540,306 for
 # Daft's glob and DataChain, which omit the fixture's four directory markers.
 #
 # Instrument: the build from Swath main at 8506a81af0be (docs/instrument.md,
-# "Builds recorded"), with its own options at their defaults, as qualified,
-# and the NARA rung's fixture, deadlines (86 / 44 / 50 ms, scale 1.0, no
+# "Builds recorded"), in its image-only configuration (its own options at
+# their defaults), qualified cell by cell within this stage, and the NARA
+# rung's fixture, deadlines (86 / 44 / 50 ms, scale 1.0, no
 # jitter) and server settings; except ../qualification-v0.6.0/ and
 # ../canary/, which run the released v0.6.0 image as the old side of the
 # build's qualification for this stage.
@@ -46,9 +52,10 @@
 # Server and subject on disjoint physical cores; the subject takes the cores
 # after the server's.
 #
-# Limit: 1,800 s, the screen's, for every cell: 2.39 times the longest NARA
-# screen wall of the six (ps3, 753.7 s) and 1.33 times DataChain's 15,699
-# requests at 86 ms one at a time (1,350.0 s). Rendered maxRunDuration 3,005 s.
+# Limit: 1,800 s, the screen's, for every cell. No NARA screen attempt of the
+# six took more than 753.7 s, and a serial-cost allowance for DataChain
+# (15,699 requests at 86 ms one at a time) is 1,350.1 s. Rendered
+# maxRunDuration 3,005 s.
 #
 # Request counts by shape, declared for the qualification pairs: deterministic
 # (equal on both sides) for Daft, s3p and s7cmd; for DataChain, ps3 and Swath

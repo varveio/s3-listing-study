@@ -14,7 +14,6 @@ from typing import Any, TypedDict, Unpack
 import pytest
 import yaml
 
-import benchmark.calibration as calibration_gate
 import benchmark.plan as bench
 import benchmark.plan_cli as bench_cli
 import benchmark.replay as replay_contract
@@ -1047,10 +1046,6 @@ def test_every_key_a_row_may_state_changes_the_case_it_resolves_to(
         "replay_list_index_max_bytes": (33554432, 67108864),
         "replay_list_index_max_changes_per_page": (8, 64),
     }
-    # Every row here claims a calibrated instrument; the gate that asks for its
-    # calibration record is tested on its own (tests/test_calibration.py), and
-    # a record here would have to name each swept case's own cell.
-    monkeypatch.setattr(calibration_gate, "refusal", lambda *_args, **_kwargs: None)
     # An option newer than v0.6.0 resolves only on an image that takes it: the
     # fixture backend's digest stands for a build that takes every one, qualified
     # in a configuration that may set every one.
@@ -1784,7 +1779,6 @@ _TIMED_ARMS = (
     "qualification-v0.6.0",
     "calibration-candidate",
     "calibration-control",
-    "measurement",
 )
 _TIMED_SEEDS = (2026121701, 2026121702, 2026121703)
 # Each admitted configuration's NARA screen attempt, its grade there, its
@@ -1810,13 +1804,7 @@ _TIMED_DEFAULTS: dict[str, tuple[dict[str, object], str]] = {
 
 
 def _timed_plan(arm: str) -> bench.Plan:
-    if arm != "measurement":
-        return bench.Plan.load(_TIMED / arm / "nara-1950-census.yaml")
-    # The measurement plan loads only once its calibration record is committed
-    # (tests/test_calibration.py); its resolved cells are read past that gate.
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(calibration_gate, "refusal", lambda *_args, **_kwargs: None)
-        return bench.Plan.load(_TIMED / arm / "nara-1950-census.yaml")
+    return bench.Plan.load(_TIMED / arm / "nara-1950-census.yaml")
 
 
 def _timed_section() -> str:
@@ -1933,7 +1921,7 @@ def test_the_timed_nara_stage_admits_each_three_rung_tools_documented_default() 
     for arm in _TIMED_ARMS:
         cases = _timed_plan(arm).cases
         assert sorted(case.tool for case in cases) == (
-            ["datachain"] if arm == "canary" else sorted(admitted)
+            ["datachain", "s3p"] if arm == "canary" else sorted(admitted)
         )
         for case in cases:
             mode, config = admitted[case.tool]
@@ -1942,10 +1930,10 @@ def test_the_timed_nara_stage_admits_each_three_rung_tools_documented_default() 
             assert case.mode == mode and config.items() <= dict(case.config).items()
 
 
-def test_the_timed_nara_canary_is_the_cell_that_kept_its_subject_busiest() -> None:
-    """The canary's cell is the one whose NARA screen attempt used the most
-    subject CPU seconds per wall second, the one whose wall can shrink most on a
-    larger subject."""
+def test_the_timed_nara_canary_and_its_fallback_are_the_two_busiest_cells() -> None:
+    """The canary's cells, in plan order, are the two whose NARA screen attempts
+    used the most subject CPU seconds per wall second, highest first: the
+    first runs, the second only as its registered fallback."""
     rows = _nara_screen_rows()
 
     def busy(attempt: str) -> float:
@@ -1954,9 +1942,9 @@ def test_the_timed_nara_canary_is_the_cell_that_kept_its_subject_busiest() -> No
             (outcome["user_cpu_seconds"] + outcome["system_cpu_seconds"]) / outcome["wall_seconds"]
         )
 
-    busiest = max(_TIMED_SCREEN, key=lambda tool: busy(_TIMED_SCREEN[tool][0]))
-    assert busiest == "datachain"
-    assert [case.tool for case in _timed_plan("canary").cases] == [busiest]
+    ordered = sorted(_TIMED_SCREEN, key=lambda tool: -busy(_TIMED_SCREEN[tool][0]))
+    assert ordered[:2] == ["datachain", "s3p"]
+    assert [case.tool for case in _timed_plan("canary").cases] == ordered[:2]
 
 
 # The NARA rung's backend and server settings, which every arm keeps; the
@@ -1993,7 +1981,6 @@ _TIMED_ALLOCATIONS = {
     "qualification-v0.6.0": ("diagnostic", "uncalibrated", 16, 32),
     "calibration-candidate": ("diagnostic", "uncalibrated", 16, 32),
     "calibration-control": ("diagnostic", "uncalibrated", 48, 96),
-    "measurement": ("measurement", "calibrated", 16, 32),
 }
 
 
@@ -2056,21 +2043,31 @@ def test_each_timed_nara_qualification_pair_differs_only_in_the_replay_image() -
 
 
 def test_the_timed_nara_block_orders_are_the_registered_seeds_shuffles() -> None:
-    """Each block's order is random.Random(seed).shuffle of the sorted tool
-    names, with the seeds the methodology registers; its table and the
-    measurement plan's header both state the result."""
-    import random
-
+    """The methodology's shuffle call, run as written over a roster of all six
+    calibrated cells, gives the orders its table states; its canonical order
+    is the stage's six tools by name, the tools of every arm."""
     section = _timed_section()
-    header = (_TIMED / "measurement/nara-1950-census.yaml").read_text()
-    assert f"for seed in {_TIMED_SEEDS}:" in section
-    assert "random.Random(seed).shuffle(order)" in section
-    tools = {case.tool for case in _timed_plan("measurement").cases}
-    for block, seed in enumerate(_TIMED_SEEDS, start=1):
-        order = sorted(tools)
-        random.Random(seed).shuffle(order)
+    code = section[section.index("```python\n") + len("```python\n") :]
+    code = code[: code.index("```")]
+    code = "\n".join(line.removeprefix("   ") for line in code.splitlines())
+    assert f"for seed in {_TIMED_SEEDS}:" in code
+    orders: list[list[str]] = []
+    scope: dict[str, Any] = {"calibrated": set(_TIMED_SCREEN)}
+    exec(
+        code.replace(
+            "random.Random(seed).shuffle(order)",
+            "random.Random(seed).shuffle(order)\n    orders.append(order)",
+        ),
+        {"orders": orders},
+        scope,
+    )
+    assert scope["CANONICAL"] == tuple(sorted(_TIMED_SCREEN))
+    assert {case.tool for case in _timed_plan("calibration-candidate").cases} == set(
+        scope["CANONICAL"]
+    )
+    assert len(orders) == 3
+    for block, (seed, order) in enumerate(zip(_TIMED_SEEDS, orders, strict=True), start=1):
         assert f"| {block} | {seed} | {', '.join(order)} |" in section
-        assert f"#   block {block}: {', '.join(order)}\n" in header
 
 
 def test_the_timed_nara_roster_is_the_screens_tools_at_the_screens_versions() -> None:

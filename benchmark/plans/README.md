@@ -51,16 +51,13 @@ renders at HEAD is the separate diagnostic revisit on
 [NBM](campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml), which runs
 after the selection. The timed comparative stage on NARA (the methodology's
 "A timed comparative stage on NARA — 2026-12-17"), not yet run, is in
-[`nara-replay/timed-20261217/`](campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml):
+[`nara-replay/timed-20261217/`](campaigns/nara-replay/timed-20261217/calibration-candidate/nara-1950-census.yaml):
 a canary, the old side of the replay build's qualification for the stage
 (`qualification-v0.6.0/`, which differs from `calibration-candidate/` only in
-the replay image), the two calibration arms (`calibration-candidate/` and
-`calibration-control/`, which differ only in the server's allocation) and the
-measurement plan, which states `capacity_status: calibrated` and names its
-calibration record with `calibration_record`. A plan that claims
-`calibrated` loads only when that record is committed and lists a passing
-pair for each of its cells ([`calibration.py`](../src/benchmark/calibration.py)),
-so the measurement plan is refused until the stage's calibration has run.
+the replay image), and the two calibration arms (`calibration-candidate/` and
+`calibration-control/`, which differ only in the server's allocation). Its
+measurement plan is written from the methodology, and committed with the
+calibration record it depends on, only after calibration has run.
 Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.
@@ -120,10 +117,11 @@ data.
 The campaign's own terms (the draw seed, the two ceilings and the provisioning
 allowance) are in
 [`campaigns/screen-2026-12.terms.yaml`](campaigns/screen-2026-12.terms.yaml),
-which a test checks against the methodology's dated ceiling change; from the
-timed NARA stage on, the raised ceilings are in
+which a test checks against the methodology's dated ceiling change. The
+timed NARA stage runs in a ledger of its own under
 [`campaigns/timed-nara-2026-12.terms.yaml`](campaigns/timed-nara-2026-12.terms.yaml),
-checked the same way against that stage's change.
+the remainder of the campaign's ceilings, checked the same way against that
+stage's change.
 [`spot-rates.yaml`](spot-rates.yaml) holds the hourly Spot rates the reserve
 calculator prices with: dated estimates, overridden per run with `--spot-rate`.
 Its `n4-highcpu-64` rate is an operator-supplied estimate awaiting the owner's
@@ -322,18 +320,7 @@ capacity canary has a committed receipt for this backend and allocation family.
 That receipt must show the common allocation passing the delivered-treatment
 gate in [`docs/methodology.md`](../../docs/methodology.md) for the heaviest
 included client shape, plus a paired materially overprovisioned replay control
-whose subject wall time agrees within the predeclared uncertainty band. The
-harness holds a plan to that at load: a plan with a `calibrated` case names the
-committed record at its top level (`calibration_record: receipts/<...>.json`),
-and the record lists each calibrated cell by the digest
-`calibration.cell_sha256` gives it (the case less its purpose and capacity
-status, so the candidate arm's case and the measurement's share it), with the
-pair's two readings, the band and the verdict. A cell missing from the record,
-a failed pair, or a pass the listed readings do not support (either side not
-meeting its completion conditions or not `TIMING_VALID`, or the candidate's
-wall outside the band around the control's) refuses the plan; a record named
-by a plan with no calibrated case is refused too. The gate re-checks the
-record's arithmetic, not its evidence: review of the record does that. A
+whose subject wall time agrees within the predeclared uncertainty band. A
 calibrated measurement that does not itself classify `TIMING_VALID` is retained
 as functional evidence but reporting refuses it as a timing.
 Replay plans carry no correctness manifest: the worker counts rows in-container,

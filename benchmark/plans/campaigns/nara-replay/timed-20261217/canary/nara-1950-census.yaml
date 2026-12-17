@@ -1,18 +1,21 @@
-# The timed comparative stage on NARA: its canary. One attempt, DataChain,
-# on the released v0.6.0 image at the candidate allocation (server 16 vCPU /
-# 32 GiB, cpus 0-7,32-39; subject cpus 8-11,40-43). DataChain is the cell
-# whose screen attempt kept its 2 subject vCPUs busiest (258.0 CPU-s in
-# 137.6 s), so the one whose wall can shrink most on 8. If its wall here is
-# under 80 s, DataChain leaves the stage before the qualification is
-# dispatched, not timeable at this allocation for lack of resource samples.
-# This is the same case as ../qualification-v0.6.0/'s DataChain cell, whose
-# launch then passes --repeat.
+# The timed comparative stage on NARA: its canary, which establishes only
+# the common execution path (box, split, cpusets, image, fixture). Released
+# v0.6.0 at the candidate allocation (server 16 vCPU / 32 GiB, cpus
+# 0-7,32-39; subject cpus 8-11,40-43). Two cells in registered order, by the
+# subject CPU seconds per wall second of their NARA screen attempts:
+# DataChain first (258.0 CPU-s in 137.6 s); s3p (452.0 in 397.8) only if
+# DataChain's canary fails for a reason specific to its cell. Each is the same
+# case as ../qualification-v0.6.0/'s cell of that tool, whose launch then
+# passes --repeat. The canary decides no tool's eligibility.
 #
 # Registered by docs/methodology.md, "A timed comparative stage on NARA —
 # 2026-12-17", which governs every reading below; NOT YET RUN. The stage's
-# plans: ../canary/, ../qualification-v0.6.0/, ../calibration-candidate/,
-# ../calibration-control/ and ../measurement/, identical except where each
-# header says.
+# plans: ../canary/, ../qualification-v0.6.0/, ../calibration-candidate/ and
+# ../calibration-control/, identical except where each header says. There is
+# no measurement plan: it is written from the methodology, for the cells whose
+# pairs passed, in the change that commits the calibration record. The stage
+# runs in a ledger of its own, under its own terms
+# (../../timed-nara-2026-12.terms.yaml).
 #
 # Roster: per tool, the configuration of those that passed rule 1 on all three
 # selection rungs (receipts/2026-12-screen-selection.md, "Configurations that
@@ -30,17 +33,19 @@
 #   s3p       ls-raw c100                    s3p.f65153832eb5.s1        TIMING_VALID     selected by the seeded draw
 #   s7cmd     recursive-tsv-nosort c64, d2   s7cmd.13d9eeb44e9a.s1      CAPACITY_FAILED  selected, the only configuration left
 #   swath     list-tsv c16                   swath.f73a59bbbafe.s1      TIMING_VALID     left at the default-width preference
-# Swath's c16 is narrower than its documented default (--workers 64); the
-# default's NARA screen row (swath.8e11eb1e0c13.s1, 30.1 s, fewer than five
-# resource samples) stays a diagnostic. Varve, which maintains this study,
+# Five run at their documented defaults; Swath's c16 is narrower than its
+# default (--workers 64), whose NARA screen row (swath.8e11eb1e0c13.s1, fewer
+# than five resource samples) stays a diagnostic. Nothing here says anything
+# about any tool at a width it does not run, Swath's default included. Varve, which maintains this study,
 # builds Swath; the same rules admit it and can remove it.
 #
 # Staged count: 13,540,310 (the fixture manifest's row total); 13,540,306 for
 # Daft's glob and DataChain, which omit the fixture's four directory markers.
 #
 # Instrument: the build from Swath main at 8506a81af0be (docs/instrument.md,
-# "Builds recorded"), with its own options at their defaults, as qualified,
-# and the NARA rung's fixture, deadlines (86 / 44 / 50 ms, scale 1.0, no
+# "Builds recorded"), in its image-only configuration (its own options at
+# their defaults), qualified cell by cell within this stage, and the NARA
+# rung's fixture, deadlines (86 / 44 / 50 ms, scale 1.0, no
 # jitter) and server settings; except ../qualification-v0.6.0/ and
 # ../canary/, which run the released v0.6.0 image as the old side of the
 # build's qualification for this stage.
@@ -50,9 +55,10 @@
 # Server and subject on disjoint physical cores; the subject takes the cores
 # after the server's.
 #
-# Limit: 1,800 s, the screen's, for every cell: 2.39 times the longest NARA
-# screen wall of the six (ps3, 753.7 s) and 1.33 times DataChain's 15,699
-# requests at 86 ms one at a time (1,350.0 s). Rendered maxRunDuration 3,005 s.
+# Limit: 1,800 s, the screen's, for every cell. No NARA screen attempt of the
+# six took more than 753.7 s, and a serial-cost allowance for DataChain
+# (15,699 requests at 86 ms one at a time) is 1,350.1 s. Rendered
+# maxRunDuration 3,005 s.
 #
 # Request counts by shape, declared for the qualification pairs: deterministic
 # (equal on both sides) for Daft, s3p and s7cmd; for DataChain, ps3 and Swath
@@ -108,6 +114,9 @@ tools:
   datachain:
     cases:
       - {mode: list-storage-tsv, config: {range_listing: "on"}, purpose: canary}
+  s3p:
+    cases:
+      - {mode: ls-raw, concurrency: 100, purpose: canary}
 
 # Every other registered tool: no configuration of it passed rule 1 on all
 # three selection rungs, which is this stage's admission rule.
@@ -121,8 +130,7 @@ exclude:
   - {tool: s3kor, reason: "serial chain; rule 3 ran it on the FourCast rung only, so it passed no later rung"}
   - {tool: s5cmd, reason: "recursive-with-dirs is a serial chain retired by rule 3; fanout-fixture-with-dirs is assisted and ran the FourCast rung only"}
   - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}
-  - {tool: daft, reason: "the canary runs one cell, DataChain's; Daft's runs in the qualification and calibration arms"}
-  - {tool: ps3, reason: "the canary runs one cell, DataChain's; ps3's runs in the qualification and calibration arms"}
-  - {tool: s3p, reason: "the canary runs one cell, DataChain's; s3p's runs in the qualification and calibration arms"}
-  - {tool: s7cmd, reason: "the canary runs one cell, DataChain's; s7cmd's runs in the qualification and calibration arms"}
-  - {tool: swath, reason: "the canary runs one cell, DataChain's; Swath's runs in the qualification and calibration arms"}
+  - {tool: daft, reason: "the canary runs DataChain's cell, and s3p's only as its fallback; Daft's runs in the qualification and calibration arms"}
+  - {tool: ps3, reason: "the canary runs DataChain's cell, and s3p's only as its fallback; ps3's runs in the qualification and calibration arms"}
+  - {tool: s7cmd, reason: "the canary runs DataChain's cell, and s3p's only as its fallback; s7cmd's runs in the qualification and calibration arms"}
+  - {tool: swath, reason: "the canary runs DataChain's cell, and s3p's only as its fallback; Swath's runs in the qualification and calibration arms"}

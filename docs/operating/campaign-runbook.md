@@ -878,23 +878,28 @@ extract as in step 7.
 
 **The timed NARA stage** (`nara-replay/timed-20261217/`, governed by the
 methodology's "A timed comparative stage on NARA — 2026-12-17") is such a
-stage, run on these steps with its own terms file,
-`benchmark/plans/campaigns/timed-nara-2026-12.terms.yaml`, in step 3's
-`--terms`; a refused reserve stops it for the owner. Its sittings, one at a
-time, in order: the `canary/` plan (DataChain on v0.6.0), and if its wall is
-under 80 s DataChain's case moves to `exclude` in every later plan; the
-build's qualification, `qualification-v0.6.0/` (with `--repeat`: its
-DataChain cell is the canary's case) and `calibration-candidate/` in one
-dispatch, as *Several dispatches in one sitting*; then, with no dispatch, the
-qualification record committed through review, and nothing further if any
-pair failed; then `calibration-control/`; then the calibration record
-committed through review, each pair's verdict computed in it with its
-arithmetic shown, its candidate reading cited as the build's qualification
-attempt, and each configuration whose pair failed moved to the measurement
-plan's `exclude`, citing the record; then the `measurement/` plan, which does
-not load until that record is committed, one sitting per block, each
-remaining cell rendered (step 2), reserved (step 3) and submitted (step 4) as
-its own launch in the block's registered order, with `--repeat` from block 2.
+stage, with three differences from the steps above. It has a ledger of its
+own: a new state directory and a new suite label in the settings file, at
+most 37 characters. Every reserve it takes, step 3's and step 6's replacement
+reserve alike, passes
+`--terms benchmark/plans/campaigns/timed-nara-2026-12.terms.yaml` in place of
+the screen's terms file wherever a block names that file; no step of the
+stage falls back to the screen's terms. And step 1 runs once, at the
+revision of the stage's first dispatch: every later dispatch, replacements
+included, names that revision's `images-<revision>.json`, and before each one
+the operator reads the pinned digest back from the registry (step 1's
+read-back) and confirms `git diff --quiet <that revision> HEAD -- tools
+benchmark/src`. Its sittings, one at a time, in order: the `canary/` plan's
+DataChain case, and its s3p case only as the registered fallback; the build's
+qualification, `qualification-v0.6.0/` (with `--repeat`: the canary's tool
+is one of its cases) and `calibration-candidate/` in one dispatch, as
+*Several dispatches in one sitting*; then, with no dispatch, the
+qualification record committed through review; then `calibration-control/`
+with `--case` for the qualified cells only; then the calibration record and
+the measurement plan, written from the methodology for the calibrated cells,
+committed together through review; then that plan, one sitting per block,
+each cell rendered (step 2), reserved (step 3) and submitted (step 4) as its
+own launch in the block's registered order, with `--repeat` from block 2.
 One launch per cell is a procedure, not a harness check: the Batch path keeps
 plan order and does not shuffle. A block's replacements are dispatched after
 it settles and before the next block starts.

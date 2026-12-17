@@ -1178,20 +1178,20 @@ reviewed decision before a later stage relies on that configuration.
 its attempts. The 2026-12 screen's rows decide function and never time
 ([`2026-12-functional-screen`](../results/2026-12-functional-screen/REPORT.md)
 sets `wall_time_comparison: false`). This stage is the first whose rows may be
-compared by elapsed time, and only for a configuration whose own calibration
-pair passes, on a replay build qualified for it within the stage. It is
-separate from the screen and from the selection: it enters
-no eligibility, changes no selection and reclassifies no screen row. Two of its
-cells are the selected configurations, but it is not the selection's own next
-step (calibration and measurement of those two, then Stage 2), which it
-neither runs nor replaces. For this stage only, where it differs from the
-2026-08-10 change (one scheduled run per case) and from "Calibration is
-unchanged" above, this paragraph governs; the instrument-qualification rules
-above apply as written. Its plans are in
-[`nara-replay/timed-20261217/`](../benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml):
-`canary/`, `qualification-v0.6.0/`, `calibration-candidate/`,
-`calibration-control/` and `measurement/`, whose headers carry the figures
-below.
+compared by elapsed time, and only for a configuration whose own pairs pass:
+the replay build's qualification for that cell, then its calibration. It is
+separate from the screen and from the selection: it enters no eligibility,
+changes no selection and reclassifies no screen row. Two of its cells are the
+selected configurations, but it is not the selection's own next step
+(calibration and measurement of those two, then Stage 2), which it neither
+runs nor replaces. For this stage only, where it differs from the 2026-08-10
+change (one scheduled run per case), from "Calibration is unchanged" above and
+from the instrument-qualification rules above, this paragraph governs; it
+says where. Its plans are in
+[`nara-replay/timed-20261217/`](../benchmark/plans/campaigns/nara-replay/timed-20261217/calibration-candidate/nara-1950-census.yaml):
+`canary/`, `qualification-v0.6.0/`, `calibration-candidate/` and
+`calibration-control/`, whose headers carry the figures below. There is no
+measurement plan yet (*Order*, step 5).
 
 *Admission.* The six tools with a configuration that passed rule 1 on all
 three selection rungs
@@ -1206,12 +1206,12 @@ instead the tool's widest three-rung configuration that the screen graded
 `TIMING_VALID` on NARA. The grade needs five ten-second samples, so a run
 under about 50 s cannot be graded however well the server kept up, and a
 larger subject will not lengthen it. Of the six, only Swath is affected: its
-default, width 64, ran 30.1 s on NARA with fewer than five samples; its
-width 16 ran 79.7 s and was graded `TIMING_VALID`, and those are its only
-NARA configurations. Nothing else enters: no configuration is added, dropped
-or tuned after this registration, and nothing is substituted after any of
-the stage's data. Swath, which Varve builds, is admitted by the same rules
-and leaves by the same rules below.
+default, width 64, has fewer than five samples in its NARA screen attempt; its
+width 16 was graded `TIMING_VALID`, and those are its only NARA
+configurations. Nothing else enters: no configuration is added, dropped or
+tuned after this registration, and nothing is substituted after any of the
+stage's data. Swath, which Varve builds, is admitted by the same rules and
+leaves by the same rules below.
 
 | tool | configuration | documented default (selection record) | screen disposition | NARA screen attempt, grade | staged count |
 | --- | --- | --- | --- | --- | ---: |
@@ -1223,15 +1223,16 @@ and leaves by the same rules below.
 | Swath | `list-tsv`, width 16 | `--workers 64`; width 16 is narrower, taken by the exception (the default's row, `swath.8e11eb1e0c13.s1`, stays a diagnostic) | passed; left at the default-width preference | `swath.f73a59bbbafe.s1`, `TIMING_VALID` | 13,540,310 |
 
 The screen attempts ran on v0.6.0 on `n4-highcpu-8` with a 2 vCPU subject and
-a 4 vCPU / 4 GiB server; they are uncalibrated diagnostics, and no reading
-below uses their wall time except to size the limit and the expected spend.
-The staged count is the manifest's
-13,540,310, less the four directory markers for the two tools that omit them,
-Daft's glob and DataChain.
+a 4 vCPU / 4 GiB server; they are uncalibrated diagnostics and no comparison
+is drawn from them. Their recorded durations and CPU seconds are used here
+only as engineering inputs: to size the limit and the expected spend, and to
+order the canary. The staged count is the manifest's 13,540,310, less the four
+directory markers for the two tools that omit them, Daft's glob and DataChain.
 
 *Instrument.* The build from Swath `main` at `8506a81af0be`
-(`sha256:0ab7ef2227fe…`, [`instrument.md`](instrument.md)), with its own
-options at their defaults as it was qualified, and the NARA rung's fixture
+(`sha256:0ab7ef2227fe…`, [`instrument.md`](instrument.md)) in its image-only
+configuration: its own options at their defaults, as its first qualification
+qualified it (arm new-a). With it, the NARA rung's fixture
 (`seekparquet-6ce6d7d12442`), deadlines (86 / 44 / 50 ms, scale 1.0, no
 jitter) and server settings. The reason is s7cmd at width 64, depth 2, one of
 the two selected configurations. On this fixture, at `n4-highcpu-8` with a
@@ -1239,27 +1240,28 @@ the two selected configurations. On this fixture, at `n4-highcpu-8` with a
 ran: 127 of 475 structure probes over their 50 ms deadline in the screen
 (`s7cmd.13d9eeb44e9a.s1`) and 100 of 475 in the build's qualification
 (`s7cmd.d7b231ca3105.s1`), neither with a resource sample at or above 0.9
-replay CPU. The build graded it `TIMING_VALID` both times, with 2 and 0 of
-475 over (`s7cmd.24e2e5261d92.s1`, `s7cmd.db0e3fd007c9.s1`;
-[qualification record](../receipts/nara-instrument-qualification-8506a81af0be/RECORD.md)).
-No cause is inferred from these four rows. On FourCast the build's control at
-that cell was `CAPACITY_FAILED` too (below), which is one reason FourCast is
-out of scope. The build was qualified for two cells at another box, and "a
-configuration that was not declared cannot be qualified by that run", so the
-stage qualifies it for its own six cells first.
+replay CPU. The build in the configuration used here has one observation of
+that cell, graded `TIMING_VALID` with 2 of 475 over (`s7cmd.24e2e5261d92.s1`,
+arm new-a); the build with an enlarged list index, a configuration not used
+here, had 0 of 475 over (`s7cmd.db0e3fd007c9.s1`, arm new-b)
+([qualification record](../receipts/nara-instrument-qualification-8506a81af0be/RECORD.md)).
+No cause is inferred from these rows. On FourCast the build's control at that
+cell was `CAPACITY_FAILED` too (below), one reason FourCast is out of scope.
+The build was qualified for two cells at another box, and "a configuration
+that was not declared cannot be qualified by that run", so the stage
+qualifies it for its own cells first.
 
 *The build's qualification for this stage.* Under the rule above (rules 1 to
-5, as amended by configuration, in the image-only configuration): one pair
-per cell at the candidate allocation, `qualification-v0.6.0/` (v0.6.0)
-against `calibration-candidate/` (the build), two plans that differ only in
-the replay image. A pair passes only if both sides exit clean with bound,
-complete evidence; both list the same row count, equal to the staged count;
-the server answered the same HTTP status classes on both; request counts by
-shape are equal where declared deterministic and within the declared band
-where not; and the build's side is graded `TIMING_VALID`. A side the gate
-cannot grade does not pass. The build qualifies for this stage only if every
-declared pair passes; otherwise the stage stops, and the record names each
-pair that failed and the condition. Declared now:
+5, as amended by configuration, image-only configuration), with two changes
+for this stage, made below. One pair per cell at the candidate allocation:
+`qualification-v0.6.0/` (v0.6.0) against `calibration-candidate/` (the
+build), two plans that differ only in the replay image. A pair passes only if
+both sides exit clean with bound, complete evidence; both list the same row
+count, equal to the staged count; the set of HTTP status classes with a
+positive count is the same on both; request counts by shape are equal where
+declared deterministic and within the declared band where not; and the
+build's side is graded `TIMING_VALID`. A side the gate cannot grade does not
+pass. Declared now:
 
 - **Deterministic**, counts equal: Daft (13,456 worker pages and 596
   structure probes in all three of its NARA attempts, at widths 8 and 32, on
@@ -1272,15 +1274,32 @@ pair that failed and the condition. Declared now:
   ([its page](../tools/swath/README.md)), and whose two NARA widths differed
   (13,801 and 14,327 worker pages).
 
-The rule's other conditions, as read here: the cells were recorded on the
-image the study relies on, v0.6.0, on this fixture (the screen attempts in
-the table), at `n4-highcpu-8`; the pairs run at this stage's box, where the
-v0.6.0 side is that record. s7cmd at width 64 is the widest cell that sends
-delimiter requests. Each cell runs long enough to be graded on the screen's
-evidence: the shortest, Swath at width 16, has an arithmetic floor of
-13,801 × 86 ms / 16 = 74.2 s; DataChain, whose screen attempt kept its 2
-subject vCPUs busiest (258.0 CPU-s in 137.6 s), is the one cell that may
-run shorter on 8, and the canary checks it first.
+*Per-cell qualification, amended for this stage.* Rule 4 ("the build
+qualifies only if every declared pair passes") and its per-arm reading are
+amended for this stage, before any of its attempts: the build is qualified
+independently for each declared cell whose pair passes rule 3, and for no
+other. Every declared pair runs, the widest delimiter cell (s7cmd at width
+64, depth 2) included; every failed pair is recorded with the condition it
+failed; a cell whose pair fails is excluded from calibration, from
+measurement and from any comparison, and every claim of the stage is limited
+to the cells that pass. Every evidence requirement and band above is
+unchanged; no threshold is relaxed, no width substituted and no tool retuned
+after data. The stage stops as a whole only for a defect common to all cells:
+the execution path cannot be established (*Order*, step 1), the fixture or an
+image does not resolve, or a ceiling refuses a dispatch. The amendment is
+legitimate because it is made before any attempt of the stage, and because it
+narrows what a pass allows, one cell at a time, without loosening anything a
+pass requires: under rule 4 as written, one cell's failure would withhold the
+build from cells whose own pairs passed every condition.
+
+*Rule 1's prior record, defined for this stage.* Rule 1 asks that cells be
+chosen from cells already recorded on the image the study relies on. Here a
+cell's prior record is the same subject configuration, tool build, fixture
+and latency treatment recorded in the screen on v0.6.0 (the attempts in the
+table above, at `n4-highcpu-8`); each pair is newly run, both sides, at this
+stage's candidate allocation. The control's 48 vCPU server (below) is a
+diagnostic arm of calibration: nothing claims that allocation was
+independently qualified.
 
 *One attempt, two readings.* The build's side of each qualification pair is
 also the candidate side of that cell's calibration pair: one attempt,
@@ -1304,91 +1323,114 @@ its width-32 screen attempt had at 2 vCPU, which peaked at 2,240,948 KiB. The
 screen's 2 vCPU allowed two ([its running
 page](../tools/datachain/docs/running.md)). The server has 16 vCPU / 32 GiB in
 the *candidate* allocation, which the canary, both sides of the qualification,
-the calibration's candidate arm and the measurements use, and 48 vCPU / 96 GiB
+the calibration's candidate arm and any measurement use, and 48 vCPU / 96 GiB
 in the *control*, three times the candidate; within a calibration pair only
 the server's allocation differs. Server and subject get disjoint physical
 cores (the 2026-08-28 correction): candidate server CPUs 0-7,32-39 and subject
 8-11,40-43; control server 0-23,32-55 and subject 24-27,56-59, leaving the
 host 20 and 4 physical cores of its own. The subject's limit is 1,800 s for
-every cell, the screen's: 2.39 times the longest NARA screen wall of the six
-(ps3, 753.7 s) and 1.33 times DataChain's 15,699 requests at 86 ms one at a
-time (1,350.0 s), the largest arithmetic minimum among them; it renders a
-3,005 s `maxRunDuration`. The tools are the capsules at the versions the
-screen ran: Daft 0.7.26, DataChain 0.63.4, ps3 0.1.16, s3p 3.7.2, s7cmd
-1.11.0, Swath 0.6.0. A change of version, image or allocation before the last
-attempt needs a new registration.
+every cell, the screen's: no NARA screen attempt of the six took more than
+753.7 s, and a serial-cost allowance for DataChain, its 15,699 requests at 86
+ms one at a time, is 1,350.1 s; it renders a 3,005 s `maxRunDuration`. The
+tools are the capsules at the versions the screen ran: Daft 0.7.26, DataChain
+0.63.4, ps3 0.1.16, s3p 3.7.2, s7cmd 1.11.0, Swath 0.6.0. A change of version,
+image or allocation before the last attempt needs a new registration.
 
-*Order.* Six steps, each in its own sitting, each dispatched only after the
-one before has settled and its reading is recorded:
+*Ledger and toolbox.* The stage runs in a ledger of its own: a new state
+directory and a new suite label in the operator's settings, distinct from the
+screen's, of at most 37 characters so every derived job name fits Batch's 63
+([runbook](operating/campaign-runbook.md), "How to follow this page"). Its
+reserves therefore count only its own attempts and price only its own jobs,
+and a later release can export its attempts and nothing of the screen's. One
+toolbox image set serves every dispatch of the stage: built once, at the
+revision of its first dispatch, pinned by digest, and reused unchanged across
+the receipt-only commits between legs; before each dispatch the operator
+reads the pinned digest back from the registry and checks that `tools/` and
+`benchmark/src/` are unchanged since that revision. This is a registered
+exception to the runbook's "Build the toolbox at the submitting revision": a
+rebuild between legs would change the toolbox between a pair's two sides or
+between calibration and measurement.
 
-1. **Canary.** One attempt, `purpose: canary`: DataChain on v0.6.0 at the
-   candidate allocation, no attempt of the study having used this box and
-   split. It passes when it meets rule 1's conditions (subject and worker
-   exit 0, a recorded row count with no row-count error equal to the staged
-   count, `RESULT_BOUND`, replay evidence `COMPLETE`) and its resource
-   samples name the cpusets the allocation renders. Its grade is recorded,
-   not required. If its wall is under 80 s (eight sample intervals),
-   DataChain leaves the stage before the qualification is dispatched, not
-   timeable at this allocation for lack of resource samples, and leaves every
-   plan by its one permitted edit (its case moves to `exclude`, citing the
-   canary). A provider-confirmed Spot preemption gets one identical
-   replacement; anything else stops the stage for a reviewed decision.
-   Purpose is not an identity input
-   ([`identity.md`](../benchmark/docs/identity.md)), so the canary and the
-   v0.6.0 side's DataChain cell are one case: that launch passes `--repeat`.
-2. **Qualification.** Up to twelve attempts, one dispatch: both sides of
-   every pair, submitted together, `purpose: diagnostic` under
-   `capacity_status: uncalibrated`. A provider-confirmed Spot preemption or an
-   instrument refusal gets one identical replacement; nothing else is
-   re-run.
-3. **The qualification record.** The pairs, their attempts, each condition's
-   reading and the verdict, committed as a receipt with a record page before
-   anything further is dispatched. If any pair failed, the stage ends here.
-4. **Control.** Up to six attempts, one dispatch: `calibration-control/`, the
-   build with the 48 vCPU server. Each cell's calibration pair is its
+*Order.* Each step in its own sitting, each dispatched only after the one
+before has settled and its reading is recorded:
+
+1. **Canary.** `purpose: canary`, on v0.6.0 at the candidate allocation, no
+   attempt of the study having used this box and split. It establishes only
+   the common execution path, and decides no tool's eligibility. Its cells
+   are ordered by their NARA screen attempts' subject CPU seconds per wall
+   second, highest first: DataChain (258.0 CPU-s in 137.6 s), then s3p
+   (452.0 in 397.8). DataChain's runs; it passes when it meets rule 1's
+   conditions (subject and worker exit 0, a recorded row count with no
+   row-count error equal to the staged count, `RESULT_BOUND`, replay evidence
+   `COMPLETE`) and its resource samples name the cpusets the allocation
+   renders. Its grade is recorded, not required. If it fails for a reason
+   specific to its cell (the server started and served and the evidence
+   bound, but the subject exited non-zero, listed another count, or ended
+   before a resource sample was taken), s3p's canary runs, once, in its place.
+   A provider-confirmed Spot preemption gets one identical replacement. Any
+   other failure, or a failed fallback, means the execution path cannot be
+   established, and the stage stops. Purpose is not an identity input
+   ([`identity.md`](../benchmark/docs/identity.md)), so each canary is the
+   same case as the v0.6.0 side's cell of its tool: that launch passes
+   `--repeat`.
+2. **Qualification.** Twelve attempts, one dispatch: both sides of every
+   pair, submitted together, `purpose: diagnostic` under `capacity_status:
+   uncalibrated`. A provider-confirmed Spot preemption or an instrument
+   refusal gets one identical replacement; nothing else is re-run. Then the
+   qualification record: the pairs, their attempts, each condition's reading
+   and each cell's verdict, committed as a receipt with a record page before
+   anything further is dispatched. If no pair passed, the stage ends here.
+3. **Control.** One attempt per qualified cell, one dispatch:
+   `calibration-control/`, the build with the 48 vCPU server, launched with
+   `--case` for the qualified cells only. Each cell's calibration pair is its
    build-side qualification attempt against this one. A pair passes only if
    both sides meet rule 1's conditions, both are graded `TIMING_VALID`, and
    the candidate's `wall_seconds` is within 10 % of the control's:
-   |candidate − control| ≤ 0.10 × control. This is the uncertainty band
-   Stage 1 requires be declared in advance; each configuration is its own
-   client shape and is calibrated for itself, so the heaviest shape a
-   calibrated row carries is always its own. A pair that does not pass makes
-   that configuration *not timeable at this allocation*: it gets no
-   measurement and no place in the comparison, and the others go on. One
-   attempt per side; a provider-confirmed Spot preemption of the control gets
-   one identical replacement, and a second one fails the pair; nothing else
-   is re-run, and no pair is repeated to change its verdict.
-5. **The calibration record.** The pairs, their attempts, each condition's
-   reading, the arithmetic of each band comparison and each verdict are
-   committed as a receipt with a record page before any measurement is
-   dispatched, with the machine-readable record the measurement plan names
-   (`receipts/nara-timed-calibration-20261217/calibration.json`). The harness
-   refuses to load a plan that claims `capacity_status: calibrated` unless
-   that record is committed and lists a passing pair for each of its cells,
-   and re-checks each pass against the record's own readings
-   ([`plans/README.md`](../benchmark/plans/README.md)). A configuration whose
-   pair failed leaves the measurement plan by its one permitted edit: its case
-   moves to `exclude`, citing the record. If no pair passes, the stage ends
-   here.
-6. **Measurement.** Up to eighteen attempts, `purpose: measurement`, three
-   for each timeable configuration: three blocks, each one sitting on fresh
-   VMs that starts after the previous block and its replacements have
-   settled. `reps` stays 1; each cell of a block is its own launch (`submit
-   --case`), dispatched as soon as the previous launch returns and its
-   reserve fits, in the block's order, with `--repeat` in blocks 2 and 3; a
-   configuration that is not timeable is skipped where it falls. The
-   harness's Batch path keeps plan order and does not shuffle, so the order
-   is kept by registering one launch per cell. Each attempt has its own VM
-   and its own server, so the order fixes when each cell is dispatched within
-   its block, not which cells share an instrument. The seeds, chosen before
+   |candidate − control| ≤ 0.10 × control, 0.10 fixed here. This is the
+   uncertainty band Stage 1 requires be declared in advance; each
+   configuration is its own client shape and is calibrated for itself, so
+   the heaviest shape a calibrated row carries is always its own. A pair that
+   does not pass makes that configuration *not timeable at this allocation*:
+   it gets no measurement and no place in the comparison, and the others go
+   on. A provider-confirmed Spot preemption of the control gets one identical
+   replacement, and a second one fails the pair; nothing else is re-run, and
+   no pair is repeated to change its verdict.
+4. **The calibration record.** The pairs, their attempts (each candidate
+   reading cited as the build's qualification attempt), each condition's
+   reading, the arithmetic of each band comparison and each verdict,
+   committed as a receipt with a record page. If no pair passed, the stage
+   ends here.
+5. **The measurement plan.** It does not exist until the calibration record
+   is committed. It is then written from this section mechanically, in the same
+   change as the record, and that change's review is the gate: the
+   candidate allocation, the build, the 1,800 s limit and everything else as
+   `calibration-candidate/` states it, `purpose: measurement` under
+   `capacity_status: calibrated`, with a case for each cell whose
+   calibration pair passed and every other admitted tool in `exclude` citing
+   the record. No plan claiming `calibrated` exists before that evidence.
+6. **Measurement.** Three attempts for each calibrated cell, `purpose:
+   measurement`: three blocks, each one sitting on fresh VMs that starts
+   after the previous block and its replacements have settled. `reps` stays
+   1; each cell of a block is its own launch (`submit --case`), dispatched as
+   soon as the previous launch returns and its reserve fits, in the block's
+   order, with `--repeat` in blocks 2 and 3. The harness's Batch path keeps
+   plan order and does not shuffle, so the order is kept by registering one
+   launch per cell. Each attempt has its own VM and its own server, so the
+   order fixes when each cell is dispatched within its block, not which cells
+   share an instrument. The roster is the calibrated cells in the canonical
+   order daft, datachain, ps3, s3p, s7cmd, swath; the seeds, chosen before
    any attempt as this date followed by the block number, and the call:
 
    ```python
    import random
+   CANONICAL = ("daft", "datachain", "ps3", "s3p", "s7cmd", "swath")
+   roster = [tool for tool in CANONICAL if tool in calibrated]
    for seed in (2026121701, 2026121702, 2026121703):
-       order = sorted(["daft", "datachain", "ps3", "s3p", "s7cmd", "swath"])
+       order = list(roster)
        random.Random(seed).shuffle(order)
    ```
+
+   If all six are calibrated, the orders are:
 
    | block | seed | order |
    | --- | --- | --- |
@@ -1398,21 +1440,24 @@ one before has settled and its reading is recorded:
 
 *A run too short to grade.* A cell graded `INSUFFICIENT_EVIDENCE` for too
 few resource samples is not graded, whatever the server did; the sampling
-interval and the gate stay as they are. Here: on the build's side of the
-qualification it fails its pair, and so the build's qualification and the
-stage (rule 4); on the control side it fails its calibration pair, and the
-configuration is not timeable at this allocation for lack of samples; in a
-measurement it makes that measurement invalid. Nothing is substituted for
-it after data, for any tool.
+interval and the gate stay as they are. On the build's side of its
+qualification pair it fails that pair, and the cell is not qualified; on the
+control side it fails its calibration pair; in either case the configuration
+is recorded as not timeable at this allocation for lack of samples. In a
+measurement it makes that measurement invalid. Nothing is substituted for it
+after data, for any tool. DataChain, whose screen attempt kept its 2 subject
+vCPUs nearly busy, is the cell most exposed to this on 8; it stays in, and
+its own pairs decide.
 
-*A configuration that is not timeable.* Its calibration rows stay diagnostic
-and uncalibrated, no row of it is compared by elapsed time, and the record
-names the condition its pair failed. Of a calibration attempt that met rule 1's
-conditions and was graded `TIMING_VALID`, a release may say this sentence and
-nothing more: "The configuration completed with the staged count and passed
-the server-pressure gate." Nothing about elapsed time is said from these rows,
-in prose either. Calibrating it at another allocation or on another image is a
-new dated registration, and this stage's attempts stay in the data.
+*A configuration that is not qualified or not timeable.* Its rows stay
+diagnostic and uncalibrated, no row of it is compared by elapsed time, and
+the record names the condition its pair failed. Of an attempt that met rule
+1's conditions and was graded `TIMING_VALID`, a release may say this sentence
+and nothing more: "The configuration completed with the staged count and
+passed the server-pressure gate." Nothing about elapsed time is said from
+these rows, in prose either. Qualifying or calibrating it at another
+allocation or on another image is a new dated registration, and this stage's
+attempts stay in the data.
 
 *The gate each measurement must pass.* A measurement is valid only if its job
 settled without a confirmed preemption; its evidence is `RESULT_BOUND`; the
@@ -1421,22 +1466,20 @@ row-count error, equal to the staged count; its replay evidence is
 `COMPLETE`; it is graded `TIMING_VALID` (every observed shape's mean within
 110 % of its deadline with fewer than 1 % overruns, and at least five resource
 samples with fewer than 20 % at or above 90 % replay CPU); and its capacity
-status is `CALIBRATED`. The purpose, capacity, grade and evidence conditions
-are the exporter's publication gate
-([`publishing.md`](../benchmark/docs/publishing.md#publication-status)): a row
-that fails it is published as `measurement_refused`. A row that passes it but
-fails one of the others is a failed measurement: it is published as a
-`measurement` row whose exit codes and count say so, and it is not valid.
+status is `CALIBRATED`. Any other measurement is not valid, and stays in
+the data with its outcome.
 
-*Retries and replacements.* Only a provider-confirmed Spot preemption is
-replaced: once, by an identical attempt dispatched after its block settles and
-before the next block; a replacement that is preempted too is recorded and
-not replaced. Nothing else is re-run. A failure, a timeout, unbound evidence,
-an instrument refusal and every grade other than `TIMING_VALID` stand as the
-attempt's outcome and stay in the data; no attempt is repeated to change a
-grade. Replacements count against both ceilings.
+*Retries and replacements.* Only a provider-confirmed Spot preemption (and,
+in the qualification, an instrument refusal) is replaced: once, by an
+identical attempt dispatched after its dispatch settles and before the next
+step or block; a replacement that fails the same way is recorded and not
+replaced. Nothing else is re-run. A failure, a timeout, unbound evidence and
+every grade other than `TIMING_VALID` stand as the attempt's outcome and stay
+in the data; no attempt is repeated to change a grade. Replacements count
+against both of the stage's ceilings and are reserved under its terms like
+every other dispatch.
 
-*Exclusions.* A timeable configuration with fewer than three valid
+*Exclusions.* A calibrated configuration with fewer than three valid
 measurements after its replacements has no elapsed time published: its rows
 stay in the data, and the release says which condition each one missed. This
 applies to every tool, Swath included. Every completed ps3 attempt of the
@@ -1460,28 +1503,26 @@ scope, with the reason for each:
   ([`instrument.md`](instrument.md#known-skews), "Priced by syntax").
 - **Live S3.** A live-S3 row is never a measurement, and Stage 2 stays as
   written.
-- **Width sweeps.** Each tool runs at its documented default only; a sweep is a
-  tuning exploration this stage does not make for any tool, so it makes it for
-  none.
+- **Width sweeps.** Five tools run at their documented defaults and Swath at
+  the width its exception gives; a sweep is a tuning exploration this stage
+  does not make for any tool.
 
-*What will be published.* A release after the stage, holding every attempt of
-it, whose ceiling sets `calibrated_replay_benchmark` and
-`wall_time_comparison` to `true` only if at least one configuration has three
-valid measurements, and `live_s3_performance` and `universal_tool_ranking` to
-`false` either way. For each configuration with three valid measurements, and
-only those: its three elapsed times (`outcome.wall_seconds`), their median and
-their range, and from the same rows its subject CPU seconds (user plus
-system) and peak RSS (`max_rss_kb`), stated as synthetic elapsed time against
-the NARA fixture under this treatment and allocation, never as speed against
-the bucket. Tables are ordered by tool name and split by product: all five
-contract fields (s3p, s7cmd, Swath), and fewer, named beside the table
-(DataChain without storage class, ps3 without ETag and storage class, Daft
-with key and size only); a statement across the two groups names the
-difference. Each configuration not timeable, or short of three valid
-measurements, is listed beside the tables with the reason. Two configurations
-are said to differ only if their ranges do not overlap and their medians
-differ by more than 10 % of the smaller; otherwise the stage did not
-distinguish them. No best tool, no ordering by time, and no projection to
+*What will be published.* Publication is a separate release, decided after
+the stage, from this stage's ledger. In it, elapsed-time figures and
+comparisons are confined to configurations with three valid measurements,
+and every attempt of the stage, with its raw wall-time fields, is kept. For
+such a configuration the figures are its three elapsed times
+(`outcome.wall_seconds`), their median and their range, with its subject CPU
+seconds (user plus system) and peak RSS (`max_rss_kb`) from the same rows,
+stated as synthetic elapsed time against the NARA fixture under this
+treatment and allocation, never as speed against the bucket. Unequal products
+are named beside any table: all five contract fields (s3p, s7cmd, Swath), and
+fewer (DataChain without storage class, ps3 without ETag and storage class,
+Daft with key and size only). Each configuration not qualified, not timeable,
+or short of three valid measurements is listed with the reason. Two
+configurations are said to differ only if their ranges do not overlap and
+their medians differ by more than 10 % of the smaller; otherwise the stage did
+not distinguish them. No best tool, no ordering by time, and no projection to
 another fixture, width, box or to S3.
 
 *What the stage cannot establish.*
@@ -1494,16 +1535,16 @@ another fixture, width, box or to S3.
   [`instrument.md`](instrument.md#where-the-deadlines-come-from), which is
   recorded in the study's working notes, not as a committed receipt.
 - **One attempt per side.** A qualification or calibration pair is one Spot
-  VM against another.
-  Spot hosts vary from VM to VM by an amount this study has not measured, so a
-  pair can fail on host variance alone, and a passing pair does not show the
-  candidate within 10 % of the control on every host; three measurements do
-  not bound it either.
+  VM against another. Spot hosts vary from VM to VM by an amount this study
+  has not measured, so a pair can fail on host variance alone, and a passing
+  pair does not show the candidate within 10 % of the control on every host;
+  three measurements do not bound it either.
 - **One allocation, one image.** Subject 8 vCPU, server 16 vCPU, on the build
-  from `8506a81af0be`, qualified for these six cells here and nowhere else. A
-  configuration not timeable here may be timeable on another allocation or on
-  another image; nothing here says which. The build is not the released
-  image, and an outside reader cannot pull it.
+  from `8506a81af0be`, for whichever configurations its pairs here qualify
+  and calibrate, and for nothing else. A configuration not qualified or not
+  timeable here may be either on another allocation or on another image;
+  nothing here says which. The build is not the released image, and an
+  outside reader cannot pull it.
 - **Unequal products.** Three tools return all five contract fields; DataChain
   returns four (no storage class), ps3 three (no ETag, no storage class) and
   Daft two (key and size). Elapsed time includes each tool's own output work.
@@ -1541,39 +1582,41 @@ version their rows received, or that it is not recorded; ps3's unexplained 4xx
 answers; the server's fixture and the subject's output share one disk. None
 of the six is an assisted mode.
 
-*Ceilings.* The campaign ceiling stays at USD 25 and rises to 130 attempts,
-whichever comes first, with the same reserve and stop rules, in
-[`timed-nara-2026-12.terms.yaml`](../benchmark/plans/campaigns/timed-nara-2026-12.terms.yaml).
-Both are cumulative over the whole campaign: attempts are every attempt in its
-ledger, 78 at this registration (the screen, its addenda, the qualification,
-the post-selection diagnostic, the controls and revisits, and the live
-stage), and spend is over every provider job record of its suite, USD 3.21
-over 80 records at this registration (the 78 attempts and two access-check
-jobs, [the live stage's record](../receipts/noaa-nws-fourcastnetgfs-pds-live-20261217/RECORD.md)).
-A ceiling is a stop, not a reserve for every future job: before each
-dispatch, the reserve covers that dispatch and every job outstanding, and a
-refused reserve stops the stage for the owner's decision. The stage plans at
-most 37 attempts (1 + 6 + 6 + 6 + 18), 115 in all, which leaves 15 for
-replacements. Each job renders a 3,005 s `maxRunDuration` and is reserved
-3,605 s; at the operator-supplied estimate of USD 1.445504 an hour for
-`n4-highcpu-64` (eight times the listed `n4-highcpu-8` rate, not a quote,
-[`spot-rates.yaml`](../benchmark/plans/spot-rates.yaml)) that is USD 1.4475
-a job, so at the start the largest dispatch that fits is 15 jobs. The
-qualification's twelve fit while spend stays at or under USD 7.62, and the
-control's six, or a measurement launch with five outstanding, at or under
-USD 16.31.
+*Ceilings.* The stage's own terms,
+[`timed-nara-2026-12.terms.yaml`](../benchmark/plans/campaigns/timed-nara-2026-12.terms.yaml),
+are the remainder of the 2026-12 campaign's, so its totals stay USD 25 and,
+as raised here, 130 attempts. USD 25 less the screen campaign's settled
+spend, USD 3.214477770898 over its 80 job records
+([the live stage's record](../receipts/noaa-nws-fourcastnetgfs-pds-live-20261217/RECORD.md)),
+is USD 21.785522229102, stated as USD 21.78; 130 less its 78 attempts is 52
+attempts. Every reserve of the stage, replacements included, is taken under
+these terms, against this stage's ledger and suite. A ceiling is a stop, not
+a reserve for every future job: before each dispatch the reserve covers that
+dispatch and every job outstanding, and a refused reserve stops the stage for
+the owner's decision. The stage plans at most 37 attempts (1 + 6 + 6 + 6 +
+18), or 38 with the fallback canary, which leaves 14 or 15 for replacements.
+Each job renders a 3,005 s `maxRunDuration` and is reserved 3,605 s; at the
+operator-supplied estimate of USD 1.445504 an hour for `n4-highcpu-64` (eight
+times the listed `n4-highcpu-8` rate, not a quote,
+[`spot-rates.yaml`](../benchmark/plans/spot-rates.yaml)) that is USD 1.4475 a
+job, so at the start the largest dispatch that fits is 15 jobs. The
+qualification's twelve fit while the stage's spend stays at or under USD 4.40,
+and the control's six, or a measurement launch with five outstanding, at or
+under USD 13.09.
 
 Expected spend, from the screen's recorded durations: the campaign's spend
 less its 78 attempts' recorded wall time priced at their machines' rates
 leaves USD 0.78, about 212 s a job of provisioning, staging and readiness
 (an overstatement, as the access-check jobs are in the spend). Each cell's
-NARA screen wall plus 212 s at USD 1.445504 an hour gives USD 0.14 for the
-canary and USD 1.46 for each set of six, so USD 8.92 for the stage and about
-USD 12.13 with the spend to date. The screen ran on 2 subject vCPUs; walls on
-8 may be shorter. Worst case: if every job ran to its limit, the canary and
-the qualification would reach USD 22.03, the control's dispatch would not
-fit, and the stage would stop there for the owner, its spend about USD 22 plus
-any provisioning beyond the allowance.
+NARA screen wall in the table plus 212 s, at USD 1.445504 an hour, gives
+USD 0.14 for the canary and USD 1.46 for each set of six, so USD 8.91 for the
+stage, about USD 12.13 for the campaign. The screen ran on 2 subject vCPUs;
+walls on 8 may be shorter. This is an expectation from durations, not a
+reserve. Fully reserved, the other case: if the canary and all twelve
+qualification jobs ran to their limits, the stage's spend would reach
+USD 18.82, the control's dispatch would not fit, and the stage would stop
+there for the owner, its spend about that plus any provisioning beyond the
+allowance.
 
 ### Stage 2 — focused real-S3 validation
 

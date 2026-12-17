@@ -1,17 +1,20 @@
-# The 2026-12 campaign's terms from the timed NARA stage on, as
-# `campaign.py rules reserve` reads them. They are docs/methodology.md's "A
-# timed comparative stage on NARA — 2026-12-17": USD 25, as before, or 130
-# attempts, cumulative over the whole campaign (every attempt in its ledger,
-# and its spend over every provider job record of its suite), with the same
-# ten-minute provisioning allowance. A ceiling is a stop: the reserve check
-# before each dispatch covers that dispatch and what is outstanding, and a
-# refused reserve stops the stage for the owner. The screen's terms,
-# screen-2026-12.terms.yaml, stay as the record of the ceilings its stages ran
-# under. A change here needs a dated methodology change first;
-# benchmark/tests/test_rules.py checks the two agree.
+# The timed NARA stage's terms, as `campaign.py rules reserve` reads them for
+# every reserve of the stage, replacements included. They are
+# docs/methodology.md's "A timed comparative stage on NARA — 2026-12-17". The
+# stage runs in a ledger and suite of its own, so its reserves count only its
+# own attempts and price only its own jobs; its ceilings are the remainder of
+# the 2026-12 campaign's, so the campaign's totals stay USD 25 and 130
+# attempts:
+#   USD 25 - USD 3.214477770898 (the screen campaign's settled spend over its
+#   80 job records) = USD 21.785522229102, stated to the cent below it;
+#   130 - 78 (the screen campaign's attempts) = 52 attempts.
+# A ceiling is a stop: a refused reserve stops the stage for the owner. The
+# screen's terms, screen-2026-12.terms.yaml, stay as the record of the
+# ceilings its stages ran under. A change here needs a dated methodology
+# change first; benchmark/tests/test_rules.py checks the two agree.
 terms_version: 1
 name: timed-nara-2026-12
 draw_seed: 20261216            # required by the format; this stage makes no draw (its block seeds are in the methodology)
-ceiling_usd: 25
-ceiling_attempts: 130
+ceiling_usd: "21.78"
+ceiling_attempts: 52
 provisioning_allowance_s: 600  # the reserve's ten-minute allowance

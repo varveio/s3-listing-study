@@ -2737,7 +2737,7 @@ def test_a_stage_grant_does_not_transfer_to_an_unrelated_plan(
 TIMED_NARA = ROOT / "benchmark/plans/campaigns/nara-replay/timed-20261217"
 TIMED_SIX = {"daft", "datachain", "ps3", "s3p", "s7cmd", "swath"}
 TIMED_ARMS: dict[str, tuple[str, str, int, str, str, set[str]]] = {
-    "canary": ("canary", "uncalibrated", 32, "0-7,32-39", "8-11,40-43", {"datachain"}),
+    "canary": ("canary", "uncalibrated", 32, "0-7,32-39", "8-11,40-43", {"datachain", "s3p"}),
     "qualification-v0.6.0": (
         "diagnostic",
         "uncalibrated",
@@ -2762,22 +2762,16 @@ TIMED_ARMS: dict[str, tuple[str, str, int, str, str, set[str]]] = {
         "24-27,56-59",
         TIMED_SIX,
     ),
-    "measurement": ("measurement", "calibrated", 32, "0-7,32-39", "8-11,40-43", TIMED_SIX),
 }
 
 
-def _timed_nara_plan(arm: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Plan:
-    if arm == "measurement":
-        # It loads only past its calibration record; a passing one stands in.
-        from tests.test_calibration import calibration_record
-
-        calibration_record(tmp_path / "repo-root", monkeypatch)
+def _timed_nara_plan(arm: str) -> Plan:
     return Plan.load(TIMED_NARA / arm / "nara-1950-census.yaml")
 
 
 @pytest.mark.parametrize("arm", sorted(TIMED_ARMS))
 def test_the_timed_nara_stage_renders_its_registered_allocation_on_spot(
-    arm: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    arm: str, tmp_path: Path
 ) -> None:
     """Every cell of the stage renders as one Spot n4-highcpu-64 job with the
     1,800 s limit's 3,005 s maxRunDuration, the server and subject on disjoint
@@ -2785,7 +2779,7 @@ def test_the_timed_nara_stage_renders_its_registered_allocation_on_spot(
     for every tool, and only the signing tools carrying the credential
     reference."""
     purpose, status, server_memory, server_cpus, subject_cpus, tools = TIMED_ARMS[arm]
-    plan = _timed_nara_plan(arm, tmp_path, monkeypatch)
+    plan = _timed_nara_plan(arm)
     assert {case.tool for case in plan.cases} == tools and len(plan.cases) == len(tools)
     images = image_set(tmp_path)
     for case in plan.cases:
@@ -2807,26 +2801,26 @@ def test_the_timed_nara_stage_renders_its_registered_allocation_on_spot(
         assert ("secretVariables" in json.dumps(request)) == (case.tool in {"ps3", "s3p"})
 
 
-def test_the_timed_nara_canary_is_the_old_sides_datachain_case_and_the_arms_are_not(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_the_timed_nara_canary_cases_are_the_old_sides_and_the_arms_are_not(
+    tmp_path: Path,
 ) -> None:
-    """Purpose is not an identity input, so the canary mints the DataChain case
-    id of the qualification's v0.6.0 side (the methodology's reason for
+    """Purpose is not an identity input, so the canary mints the DataChain and
+    s3p case ids of the qualification's v0.6.0 side (the methodology's reason for
     --repeat on that launch); the build's arms mint other ids for every cell,
     and each other."""
     images = image_set(tmp_path)
 
     def ids(arm: str) -> dict[str, str]:
-        plan = _timed_nara_plan(arm, tmp_path, monkeypatch)
+        plan = _timed_nara_plan(arm)
         return {
             case.tool: campaign.planned_attempt(case, context(plan, case, images))[0]
             for case in plan.cases
         }
 
     old = ids("qualification-v0.6.0")
-    assert ids("canary") == {"datachain": old["datachain"]}
+    assert ids("canary") == {"datachain": old["datachain"], "s3p": old["s3p"]}
     seen = set(old.values())
-    for arm in ("calibration-candidate", "calibration-control", "measurement"):
+    for arm in ("calibration-candidate", "calibration-control"):
         minted = set(ids(arm).values())
         assert len(minted) == 6 and minted.isdisjoint(seen)
         seen |= minted
