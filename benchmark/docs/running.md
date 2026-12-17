@@ -311,11 +311,13 @@ rather than trusting the provider's view. `submit` also prints
 
 ## The effective-access check
 
-`VERIFIED: yes` — `campaign-2026-12-access-20261217-094827`
+`VERIFIED: yes`, for the check's execution only —
+`campaign-2026-12-access-20261217-094827`
 ([its record](../../receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217/)):
 submitted, given the credential through its secret reference, sent its six
 requests and wrote its record on Batch. Its outcome was `fail`, on the signed
-`HeadObject` of an existing key.
+`HeadObject` of an existing key. No live cell has yet been dispatched through
+the gate below.
 
 A live plan whose cells sign is not dispatched until this check's gate holds
 for its bucket, prefix and signing role
