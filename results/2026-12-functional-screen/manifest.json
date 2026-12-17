@@ -235,9 +235,9 @@
   ],
   "files": [
     {
-      "bytes": 53107,
+      "bytes": 57487,
       "path": "REPORT.md",
-      "sha256": "84fb1668701b3e3a5aeea497f487991452db2525094cb9fbaacabe6c36ced41e"
+      "sha256": "71fd878e5867ee260e4803103aaca35aa2af9811b1f727b1f6c91ee11de0ddd4"
     },
     {
       "bytes": 305015,
@@ -245,24 +245,24 @@
       "sha256": "d7b2df166c5378f3201a4ac60aa7498e54dd418ee9e8c13752c1f0ad6cb26b10"
     },
     {
-      "bytes": 11881,
+      "bytes": 14472,
       "path": "charts/peak-rss.csv",
-      "sha256": "ac913b89f0604766c79307089c9e6254b15eb504c232b819fe67011b21f2a91e"
+      "sha256": "b015cc7e9ce486804373e4ce01a0bda14d744d3cb4a836ae940dc9aea4df8743"
     },
     {
-      "bytes": 34935,
+      "bytes": 42236,
       "path": "charts/peak-rss.svg",
-      "sha256": "ec254dea610a7c99607233de625ac8aff8fff7a730f5e32058b66bbaa481b5d3"
+      "sha256": "e023dddf97df2a8a028d2af30e54e5fbdb3d4107d03851685fc779cb21ff1a26"
     },
     {
-      "bytes": 12860,
+      "bytes": 15076,
       "path": "charts/requests-answered.csv",
-      "sha256": "dc494c9bd1d37e4b80d34914e95ca1ad1a77aec079a1f7ab768a15dad80e9586"
+      "sha256": "da81679a4d4661c05a7872ffbf3b8f5dd319f8a260edc8f646f92b9c68b6c743"
     },
     {
-      "bytes": 33906,
+      "bytes": 39130,
       "path": "charts/requests-answered.svg",
-      "sha256": "76ffb27504b2aaa315a4db3a866957d1bf0b1804cb39c284aef1b3444043e8ef"
+      "sha256": "3aa44dc6317e312566c1138e57e1c066e83b4703ed6424919ee143cdc0c834a9"
     },
     {
       "bytes": 6120,

@@ -5,18 +5,22 @@
 # may reference only the leaf fields benchmark/docs/publishing.md lists (no wall
 # time, no rate), and selects with explicit attempt ids only.
 #
-# Order. Both figures list the same 58 attempts, every attempt of the three
-# selection rungs, their addenda and the post-selection diagnostic, in one fixed
-# order that no measured value enters: tool alphabetically; then configuration
-# (mode, width, then its knobs, numbers in numeric order); then fixture
-# (FourCast, NARA, flat, blockchain); then attempt ordinal. The six instrument-
-# qualification attempts are not drawn: they qualify the instrument and are read
-# through their record. Failed and unbound attempts are listed in their place
-# and drawn without a bar where their value is null.
+# Order. Both figures list the 68 replay attempts of the three selection
+# rungs, their addenda, the post-selection diagnostic and the screen's controls
+# and revisits, in one fixed order that no measured value enters: tool
+# alphabetically; then configuration (mode, width, then its knobs, numbers in
+# numeric order); then fixture (FourCast, NARA, flat, blockchain); then attempt
+# ordinal, each control or revisit directly after its original. The peak-RSS
+# figure also lists the four live-S3 attempts, after their configuration's
+# replay rows (72 in all); the requests figure does not, since a live row has
+# no replay counter. The six instrument-qualification attempts are not drawn:
+# they qualify the instrument and are read through their record. Failed and
+# unbound attempts are listed in their place and drawn without a bar where
+# their value is null.
 #
 # Each figure's labels are literal `row_labels`, one per attempt, generated from
-# the exported rows: tool, the settings that tell its configurations apart, and
-# the fixture. Requests relative to the fixture's minimum page count would need a ratio of
+# the exported rows: tool, the settings that tell its configurations apart, the
+# fixture, and "control", "revisit" or "live" where a row is one. Requests relative to the fixture's minimum page count would need a ratio of
 # two fields, which the chart tooling does not draw and a derived field would
 # add to the rows; the first figure therefore plots the raw count and states
 # each fixture's minimum in its caption.
@@ -34,7 +38,9 @@ charts:
         - daft.0f81b7ab0de8.s1  # daft glob-jsonl c8 | nara-1950-census | nara-add-daft
         - daft.f92a0a6ac942.s1  # daft glob-jsonl c8 | real-changesets | flat-add-daft
         - daft.43c7f5bcbb73.s1  # daft glob-jsonl c32 | noaa-nws-fourcastnetgfs-pds | fc-add-daft
+        - daft.8cd9a8cf1645.s1
         - daft.0027edd13866.s1  # daft glob-jsonl c32 | nara-1950-census | nara-add-daft
+        - daft.cf8aa18d47b9.s1
         - daft.6d8ed0a5ba35.s1  # daft glob-jsonl c32 | real-changesets | flat-add-daft
         - datachain.8a6158b9732b.s1  # datachain list-storage-tsv range_listing=off | noaa-nws-fourcastnetgfs-pds | fc-add-datachain
         - datachain.74de785c6be6.s1  # datachain list-storage-tsv range_listing=on | noaa-nws-fourcastnetgfs-pds | fc-add-datachain
@@ -51,10 +57,13 @@ charts:
         - ps3.9f9017fe3119.s1  # ps3 list c256 prefix_count=500 | real-changesets | flat-screen
         - ps3.0b5e4e28d5ae.s1  # ps3 list c256 prefix_count=5000 | noaa-nws-fourcastnetgfs-pds | fc-screen
         - ps3.0b5e4e28d5ae.s2  # ps3 list c256 prefix_count=5000 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - ps3.e6de221da23e.s1
         - rclone.31f17338721a.s1  # rclone recursive-fastlist | noaa-nws-fourcastnetgfs-pds | fc-screen
         - rclone.83e61925433d.s1  # rclone recursive-walk c8 | noaa-nws-fourcastnetgfs-pds | fc-screen
         - rclone.4c5873f81674.s1  # rclone recursive-walk c8 | nara-1950-census | nara-screen
+        - rclone.25c8b8362867.s1
         - rclone.8c9f50840322.s1  # rclone recursive-walk c64 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - rclone.50d9c15c3d2c.s1
         - rclone.be6a4c234f71.s1  # rclone recursive-walk c64 | nara-1950-census | nara-screen
         - rclone.e730bce12faf.s1  # rclone recursive-walk c64 | real-changesets | flat-screen
         - s3-fast-list.a0096d44a5ba.s1  # s3-fast-list list | noaa-nws-fourcastnetgfs-pds | fc-screen
@@ -72,19 +81,24 @@ charts:
         - s5cmd.8d2cb472a090.s1  # s5cmd fanout-fixture-with-dirs c256 shard_file_sha256=ac08e1bc… | noaa-nws-fourcastnetgfs-pds | fc-screen
         - s5cmd.0e182c90f9cf.s1  # s5cmd recursive-with-dirs | noaa-nws-fourcastnetgfs-pds | fc-screen
         - s7cmd.8e506aee29f3.s1  # s7cmd recursive-tsv-nosort c16 parallel_depth=2 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s7cmd.1fea6144ab80.s1
         - s7cmd.cc80ceb60bce.s1  # s7cmd recursive-tsv-nosort c16 parallel_depth=2 | nara-1950-census | nara-screen
         - s7cmd.4f01a872d32f.s1  # s7cmd recursive-tsv-nosort c16 parallel_depth=2 | real-changesets | flat-screen
         - s7cmd.f47bf138c161.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=2 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s7cmd.260b333d7336.s1
         - s7cmd.13d9eeb44e9a.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=2 | nara-1950-census | nara-screen
         - s7cmd.f0e29f24ea95.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=2 | real-changesets | flat-screen
         - s7cmd.66ceb4eaabe2.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=2 | aws-public-blockchain | psd-blockchain
         - s7cmd.7737a126156f.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=4 | noaa-nws-fourcastnetgfs-pds | fc-addendum
+        - s7cmd.733971b3a877.s1
         - s7cmd.89d899bd1301.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=4 | nara-1950-census | nara-screen
+        - s7cmd.308133dc986b.s1
         - s7cmd.e8bc3a595ffb.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=4 | real-changesets | flat-screen
         - swath.f7bfce5dfec9.s1  # swath list-tsv c16 | noaa-nws-fourcastnetgfs-pds | fc-screen
         - swath.f73a59bbbafe.s1  # swath list-tsv c16 | nara-1950-census | nara-screen
         - swath.e930e4ed97f4.s1  # swath list-tsv c16 | real-changesets | flat-screen
         - swath.2acf57b2d50a.s1  # swath list-tsv c64 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - swath.2ae65a2761c5.s1
         - swath.8e11eb1e0c13.s1  # swath list-tsv c64 | nara-1950-census | nara-screen
         - swath.089535cb4e74.s1  # swath list-tsv c64 | real-changesets | flat-screen
     metric: replay.requests.after
@@ -102,7 +116,9 @@ charts:
       daft.0f81b7ab0de8.s1: "daft c8 · NARA"
       daft.f92a0a6ac942.s1: "daft c8 · flat"
       daft.43c7f5bcbb73.s1: "daft c32 · FourCast"
+      daft.8cd9a8cf1645.s1: "daft c32 · FourCast (control)"
       daft.0027edd13866.s1: "daft c32 · NARA"
+      daft.cf8aa18d47b9.s1: "daft c32 · NARA (control)"
       daft.6d8ed0a5ba35.s1: "daft c32 · flat"
       datachain.8a6158b9732b.s1: "datachain tsv, range_listing off · FourCast"
       datachain.74de785c6be6.s1: "datachain tsv, range_listing on · FourCast"
@@ -119,10 +135,13 @@ charts:
       ps3.9f9017fe3119.s1: "ps3 prefix-count 500 · flat"
       ps3.0b5e4e28d5ae.s1: "ps3 prefix-count 5000 · FourCast"
       ps3.0b5e4e28d5ae.s2: "ps3 prefix-count 5000 #2 · FourCast (partial)"
+      ps3.e6de221da23e.s1: "ps3 prefix-count 5000 · FourCast (revisit)"
       rclone.31f17338721a.s1: "rclone fastlist · FourCast"
       rclone.83e61925433d.s1: "rclone walk c8 · FourCast"
       rclone.4c5873f81674.s1: "rclone walk c8 · NARA (partial: timed out)"
+      rclone.25c8b8362867.s1: "rclone walk c8 · NARA (revisit)"
       rclone.8c9f50840322.s1: "rclone walk c64 · FourCast"
+      rclone.50d9c15c3d2c.s1: "rclone walk c64 · FourCast (control)"
       rclone.be6a4c234f71.s1: "rclone walk c64 · NARA"
       rclone.e730bce12faf.s1: "rclone walk c64 · flat (partial: killed)"
       s3-fast-list.a0096d44a5ba.s1: "s3-fast-list list · FourCast"
@@ -140,19 +159,24 @@ charts:
       s5cmd.8d2cb472a090.s1: "s5cmd fanout c256 (assisted) · FourCast"
       s5cmd.0e182c90f9cf.s1: "s5cmd recursive · FourCast"
       s7cmd.8e506aee29f3.s1: "s7cmd c16 depth 2 · FourCast"
+      s7cmd.1fea6144ab80.s1: "s7cmd c16 depth 2 · FourCast (control)"
       s7cmd.cc80ceb60bce.s1: "s7cmd c16 depth 2 · NARA"
       s7cmd.4f01a872d32f.s1: "s7cmd c16 depth 2 · flat"
       s7cmd.f47bf138c161.s1: "s7cmd c64 depth 2 · FourCast"
+      s7cmd.260b333d7336.s1: "s7cmd c64 depth 2 · FourCast (control)"
       s7cmd.13d9eeb44e9a.s1: "s7cmd c64 depth 2 · NARA"
       s7cmd.f0e29f24ea95.s1: "s7cmd c64 depth 2 · flat"
       s7cmd.66ceb4eaabe2.s1: "s7cmd c64 depth 2 · blockchain"
       s7cmd.7737a126156f.s1: "s7cmd c64 depth 4 · FourCast"
+      s7cmd.733971b3a877.s1: "s7cmd c64 depth 4 · FourCast (control)"
       s7cmd.89d899bd1301.s1: "s7cmd c64 depth 4 · NARA"
+      s7cmd.308133dc986b.s1: "s7cmd c64 depth 4 · NARA (control)"
       s7cmd.e8bc3a595ffb.s1: "s7cmd c64 depth 4 · flat"
       swath.f7bfce5dfec9.s1: "swath c16 · FourCast"
       swath.f73a59bbbafe.s1: "swath c16 · NARA"
       swath.e930e4ed97f4.s1: "swath c16 · flat"
       swath.2acf57b2d50a.s1: "swath c64 · FourCast"
+      swath.2ae65a2761c5.s1: "swath c64 · FourCast (control)"
       swath.8e11eb1e0c13.s1: "swath c64 · NARA"
       swath.089535cb4e74.s1: "swath c64 · flat"
     caption: >-
@@ -164,6 +188,9 @@ charts:
       143,009. A count follows each tool's listing mechanism; it is not a cost or a speed.
       Three attempts did not complete and are labelled partial: their bars are the requests
       answered before a timeout or a kill, not a full listing's count.
+      Rows labelled control or revisit repeat a screen cell once on the newer server build
+      and sit directly after their original. The live-S3 rows are not drawn: they have no
+      replay server and no request counter.
       Colour encodes the fixture's bucket (legend under the title) and nothing else. An
       attempt with no bound evidence has no bar. Setup, disclosed wherever these rows
       appear: Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a
@@ -209,11 +236,15 @@ charts:
     select:
       attempt_ids:
         - aws-cli.33f3194f1d58.s1  # aws-cli s3api-v2-text | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - aws-cli.c1e164fa98c1.s1
+        - aws-cli.c1e164fa98c1.s2
         - daft.b27d791aa664.s1  # daft glob-jsonl c8 | noaa-nws-fourcastnetgfs-pds | fc-add-daft
         - daft.0f81b7ab0de8.s1  # daft glob-jsonl c8 | nara-1950-census | nara-add-daft
         - daft.f92a0a6ac942.s1  # daft glob-jsonl c8 | real-changesets | flat-add-daft
         - daft.43c7f5bcbb73.s1  # daft glob-jsonl c32 | noaa-nws-fourcastnetgfs-pds | fc-add-daft
+        - daft.8cd9a8cf1645.s1
         - daft.0027edd13866.s1  # daft glob-jsonl c32 | nara-1950-census | nara-add-daft
+        - daft.cf8aa18d47b9.s1
         - daft.6d8ed0a5ba35.s1  # daft glob-jsonl c32 | real-changesets | flat-add-daft
         - datachain.8a6158b9732b.s1  # datachain list-storage-tsv range_listing=off | noaa-nws-fourcastnetgfs-pds | fc-add-datachain
         - datachain.74de785c6be6.s1  # datachain list-storage-tsv range_listing=on | noaa-nws-fourcastnetgfs-pds | fc-add-datachain
@@ -230,10 +261,13 @@ charts:
         - ps3.9f9017fe3119.s1  # ps3 list c256 prefix_count=500 | real-changesets | flat-screen
         - ps3.0b5e4e28d5ae.s1  # ps3 list c256 prefix_count=5000 | noaa-nws-fourcastnetgfs-pds | fc-screen
         - ps3.0b5e4e28d5ae.s2  # ps3 list c256 prefix_count=5000 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - ps3.e6de221da23e.s1
         - rclone.31f17338721a.s1  # rclone recursive-fastlist | noaa-nws-fourcastnetgfs-pds | fc-screen
         - rclone.83e61925433d.s1  # rclone recursive-walk c8 | noaa-nws-fourcastnetgfs-pds | fc-screen
         - rclone.4c5873f81674.s1  # rclone recursive-walk c8 | nara-1950-census | nara-screen
+        - rclone.25c8b8362867.s1
         - rclone.8c9f50840322.s1  # rclone recursive-walk c64 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - rclone.50d9c15c3d2c.s1
         - rclone.be6a4c234f71.s1  # rclone recursive-walk c64 | nara-1950-census | nara-screen
         - rclone.e730bce12faf.s1  # rclone recursive-walk c64 | real-changesets | flat-screen
         - s3-fast-list.a0096d44a5ba.s1  # s3-fast-list list | noaa-nws-fourcastnetgfs-pds | fc-screen
@@ -247,23 +281,30 @@ charts:
         - s3p.f65153832eb5.s1  # s3p ls-raw c100 | nara-1950-census | nara-screen
         - s3p.43e7d667dda5.s1  # s3p ls-raw c100 | real-changesets | flat-screen
         - s3p.38cc6330df3c.s1  # s3p ls-raw c100 | aws-public-blockchain | psd-blockchain
+        - s3p.62877bf517c9.s1
         - s5cmd.aa2e95836603.s1  # s5cmd fanout-fixture-with-dirs c64 shard_file_sha256=ac08e1bc… | noaa-nws-fourcastnetgfs-pds | fc-screen
         - s5cmd.8d2cb472a090.s1  # s5cmd fanout-fixture-with-dirs c256 shard_file_sha256=ac08e1bc… | noaa-nws-fourcastnetgfs-pds | fc-screen
         - s5cmd.0e182c90f9cf.s1  # s5cmd recursive-with-dirs | noaa-nws-fourcastnetgfs-pds | fc-screen
         - s7cmd.8e506aee29f3.s1  # s7cmd recursive-tsv-nosort c16 parallel_depth=2 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s7cmd.1fea6144ab80.s1
         - s7cmd.cc80ceb60bce.s1  # s7cmd recursive-tsv-nosort c16 parallel_depth=2 | nara-1950-census | nara-screen
         - s7cmd.4f01a872d32f.s1  # s7cmd recursive-tsv-nosort c16 parallel_depth=2 | real-changesets | flat-screen
         - s7cmd.f47bf138c161.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=2 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s7cmd.260b333d7336.s1
         - s7cmd.13d9eeb44e9a.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=2 | nara-1950-census | nara-screen
         - s7cmd.f0e29f24ea95.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=2 | real-changesets | flat-screen
         - s7cmd.66ceb4eaabe2.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=2 | aws-public-blockchain | psd-blockchain
+        - s7cmd.d5f1ebeb2873.s1
         - s7cmd.7737a126156f.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=4 | noaa-nws-fourcastnetgfs-pds | fc-addendum
+        - s7cmd.733971b3a877.s1
         - s7cmd.89d899bd1301.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=4 | nara-1950-census | nara-screen
+        - s7cmd.308133dc986b.s1
         - s7cmd.e8bc3a595ffb.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=4 | real-changesets | flat-screen
         - swath.f7bfce5dfec9.s1  # swath list-tsv c16 | noaa-nws-fourcastnetgfs-pds | fc-screen
         - swath.f73a59bbbafe.s1  # swath list-tsv c16 | nara-1950-census | nara-screen
         - swath.e930e4ed97f4.s1  # swath list-tsv c16 | real-changesets | flat-screen
         - swath.2acf57b2d50a.s1  # swath list-tsv c64 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - swath.2ae65a2761c5.s1
         - swath.8e11eb1e0c13.s1  # swath list-tsv c64 | nara-1950-census | nara-screen
         - swath.089535cb4e74.s1  # swath list-tsv c64 | real-changesets | flat-screen
     metric: outcome.max_rss_kb
@@ -277,11 +318,15 @@ charts:
       caption_chars: 190
     row_labels:
       aws-cli.33f3194f1d58.s1: "aws-cli · FourCast"
+      aws-cli.c1e164fa98c1.s1: "aws-cli · FourCast live, opening (8 vCPU)"
+      aws-cli.c1e164fa98c1.s2: "aws-cli · FourCast live, closing (8 vCPU)"
       daft.b27d791aa664.s1: "daft c8 · FourCast"
       daft.0f81b7ab0de8.s1: "daft c8 · NARA"
       daft.f92a0a6ac942.s1: "daft c8 · flat"
       daft.43c7f5bcbb73.s1: "daft c32 · FourCast"
+      daft.8cd9a8cf1645.s1: "daft c32 · FourCast (control)"
       daft.0027edd13866.s1: "daft c32 · NARA"
+      daft.cf8aa18d47b9.s1: "daft c32 · NARA (control)"
       daft.6d8ed0a5ba35.s1: "daft c32 · flat"
       datachain.8a6158b9732b.s1: "datachain tsv, range_listing off · FourCast"
       datachain.74de785c6be6.s1: "datachain tsv, range_listing on · FourCast"
@@ -298,10 +343,13 @@ charts:
       ps3.9f9017fe3119.s1: "ps3 prefix-count 500 · flat"
       ps3.0b5e4e28d5ae.s1: "ps3 prefix-count 5000 · FourCast"
       ps3.0b5e4e28d5ae.s2: "ps3 prefix-count 5000 #2 · FourCast (partial)"
+      ps3.e6de221da23e.s1: "ps3 prefix-count 5000 · FourCast (revisit)"
       rclone.31f17338721a.s1: "rclone fastlist · FourCast"
       rclone.83e61925433d.s1: "rclone walk c8 · FourCast"
       rclone.4c5873f81674.s1: "rclone walk c8 · NARA (partial: timed out)"
+      rclone.25c8b8362867.s1: "rclone walk c8 · NARA (revisit)"
       rclone.8c9f50840322.s1: "rclone walk c64 · FourCast"
+      rclone.50d9c15c3d2c.s1: "rclone walk c64 · FourCast (control)"
       rclone.be6a4c234f71.s1: "rclone walk c64 · NARA"
       rclone.e730bce12faf.s1: "rclone walk c64 · flat (partial: killed)"
       s3-fast-list.a0096d44a5ba.s1: "s3-fast-list list · FourCast"
@@ -315,23 +363,30 @@ charts:
       s3p.f65153832eb5.s1: "s3p c100 · NARA"
       s3p.43e7d667dda5.s1: "s3p c100 · flat"
       s3p.38cc6330df3c.s1: "s3p c100 · blockchain"
+      s3p.62877bf517c9.s1: "s3p c100 · FourCast live (8 vCPU)"
       s5cmd.aa2e95836603.s1: "s5cmd fanout c64 (assisted) · FourCast"
       s5cmd.8d2cb472a090.s1: "s5cmd fanout c256 (assisted) · FourCast"
       s5cmd.0e182c90f9cf.s1: "s5cmd recursive · FourCast"
       s7cmd.8e506aee29f3.s1: "s7cmd c16 depth 2 · FourCast"
+      s7cmd.1fea6144ab80.s1: "s7cmd c16 depth 2 · FourCast (control)"
       s7cmd.cc80ceb60bce.s1: "s7cmd c16 depth 2 · NARA"
       s7cmd.4f01a872d32f.s1: "s7cmd c16 depth 2 · flat"
       s7cmd.f47bf138c161.s1: "s7cmd c64 depth 2 · FourCast"
+      s7cmd.260b333d7336.s1: "s7cmd c64 depth 2 · FourCast (control)"
       s7cmd.13d9eeb44e9a.s1: "s7cmd c64 depth 2 · NARA"
       s7cmd.f0e29f24ea95.s1: "s7cmd c64 depth 2 · flat"
       s7cmd.66ceb4eaabe2.s1: "s7cmd c64 depth 2 · blockchain"
+      s7cmd.d5f1ebeb2873.s1: "s7cmd c64 depth 2 · FourCast live (8 vCPU)"
       s7cmd.7737a126156f.s1: "s7cmd c64 depth 4 · FourCast"
+      s7cmd.733971b3a877.s1: "s7cmd c64 depth 4 · FourCast (control)"
       s7cmd.89d899bd1301.s1: "s7cmd c64 depth 4 · NARA"
+      s7cmd.308133dc986b.s1: "s7cmd c64 depth 4 · NARA (control)"
       s7cmd.e8bc3a595ffb.s1: "s7cmd c64 depth 4 · flat"
       swath.f7bfce5dfec9.s1: "swath c16 · FourCast"
       swath.f73a59bbbafe.s1: "swath c16 · NARA"
       swath.e930e4ed97f4.s1: "swath c16 · flat"
       swath.2acf57b2d50a.s1: "swath c64 · FourCast"
+      swath.2ae65a2761c5.s1: "swath c64 · FourCast (control)"
       swath.8e11eb1e0c13.s1: "swath c64 · NARA"
       swath.089535cb4e74.s1: "swath c64 · flat"
     caption: >-
@@ -345,7 +400,11 @@ charts:
       Container ceilings differ by tool class: 2 GiB for the serial chains and DataChain's
       range_listing off cells, 8 GiB for the rest. Peak RSS is not a container's memory charge: on the blockchain fixture each
       subject's cgroup reached its 8 GiB ceiling with small RSS (the post-selection
-      diagnostic's record). Three attempts did not complete and are labelled partial; rclone's
+      diagnostic's record). Rows labelled control or revisit repeat a screen cell once on the
+      newer server build, after their original. Four rows labelled live ran against the
+      live FourCast bucket with no replay server, the subject seeing all 8 vCPUs (2 in the
+      screen); they take the FourCast bucket's colour, and each is a single observation.
+      Three attempts did not complete and are labelled partial; rclone's
       walk at c64 on the flat fixture was killed (exit -9) with a recorded peak of 99.8 % of
       its ceiling (the flat rung's record). An attempt
       with no bound evidence has no bar. Setup, disclosed wherever these rows appear: Swath
@@ -380,34 +439,3 @@ charts:
       - outcome.max_rss_kb
       - outcome.max_rss_floor_kb
 
-# The ten control and revisit attempts (groups fc-controls, nara-controls) join
-# both figures once the export carries their rows; until then the renderer
-# would refuse their ids. Each goes in both charts' select.attempt_ids directly
-# after the original named, with this literal label in row_labels:
-#   after ps3.0b5e4e28d5ae.s2:    ps3.e6de221da23e.s1:    "ps3 prefix-count 5000 · FourCast (revisit)"
-#   after rclone.4c5873f81674.s1: rclone.25c8b8362867.s1: "rclone walk c8 · NARA (revisit)"
-#   after rclone.8c9f50840322.s1: rclone.50d9c15c3d2c.s1: "rclone walk c64 · FourCast (control)"
-#   after daft.43c7f5bcbb73.s1:   daft.8cd9a8cf1645.s1:   "daft c32 · FourCast (control)"
-#   after daft.0027edd13866.s1:   daft.cf8aa18d47b9.s1:   "daft c32 · NARA (control)"
-#   after s7cmd.8e506aee29f3.s1:  s7cmd.1fea6144ab80.s1:  "s7cmd c16 depth 2 · FourCast (control)"
-#   after s7cmd.f47bf138c161.s1:  s7cmd.260b333d7336.s1:  "s7cmd c64 depth 2 · FourCast (control)"
-#   after s7cmd.7737a126156f.s1:  s7cmd.733971b3a877.s1:  "s7cmd c64 depth 4 · FourCast (control)"
-#   after s7cmd.89d899bd1301.s1:  s7cmd.308133dc986b.s1:  "s7cmd c64 depth 4 · NARA (control)"
-#   after swath.2acf57b2d50a.s1:  swath.2ae65a2761c5.s1:  "swath c64 · FourCast (control)"
-# The header's order sentence then reads "each control or revisit directly
-# after its original", and the count becomes 68.
-#
-# The four live rows (groups live-fc-*) have no replay block, so no request
-# counter: they are not in requests-answered. They join peak-rss only, after
-# their configuration's last replay row, with these literal labels; the chart's
-# bar_label then reads "[8 GiB ceiling]" for them, the live plan's container
-# ceiling (check machine.container_memory_gb is 8 in the exported rows; if it is
-# null, leave them out of the figure instead):
-#   after aws-cli.33f3194f1d58.s1: aws-cli.c1e164fa98c1.s1: "aws-cli · FourCast live, opening reference (8 vCPU)"
-#                                  aws-cli.c1e164fa98c1.s2: "aws-cli · FourCast live, closing reference (8 vCPU)"
-#   after s3p.38cc6330df3c.s1:     s3p.62877bf517c9.s1:     "s3p c100 · FourCast live (8 vCPU)"
-#   after s7cmd.66ceb4eaabe2.s1:   s7cmd.d5f1ebeb2873.s1:   "s7cmd c64 depth 2 · FourCast live (8 vCPU)"
-# Their bars take the FourCast bucket's colour; the label says live. The
-# peak-rss caption then adds: "Four rows labelled live ran against the live
-# bucket with no replay server, the subject seeing all 8 vCPUs (2 in the
-# screen); each is a single observation."

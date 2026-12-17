@@ -1,6 +1,6 @@
 # A functional screen of S3 listing tools on the Go replay server
 
-Release `2026-12-functional-screen` · data as of 2026-12-17 · 74 settled attempts
+Release `2026-12-functional-screen` · data as of 2026-12-17 · 78 settled attempts
 
 This is the written companion to the data in this directory. Every number is
 quoted from `attempts.jsonl`, `summary.csv`, `fixtures.json` or `manifest.json`
@@ -20,7 +20,8 @@ a configuration completed against a fixture, the row count it returned
 against the fixture's staged count, the requests the server answered, the
 subject's peak memory and CPU seconds, and the grade of the instrument's
 server-pressure gate. The release also carries the screen's ten controls and
-revisits, which are not rungs and change no outcome of it.
+revisits, which are not rungs and change no outcome of it, and the four
+attempts of the live stage on the FourCast bucket.
 
 It is a **functional screen**. It settles what ran and what each run returned.
 It does not settle speed, and nothing in it orders tools. The
@@ -34,9 +35,12 @@ machine-readable ceiling in `manifest.json`:
 | `universal_tool_ranking` | `false` |
 | `wall_time_comparison` | `false` |
 
-Every row is `purpose: diagnostic` on an `UNCALIBRATED` instrument. Each row
-carries `outcome.wall_seconds`; it is a recorded property of that attempt and
-supports no comparison, so this report does not use it.
+Every row is `purpose: diagnostic`. The 74 replay rows ran on an
+`UNCALIBRATED` instrument. The four live rows have no replay block and so no
+capacity status or grade: each is a single observation against the live
+bucket, never a measurement (`real-s3-rows-are-single-observations`). Each
+row carries `outcome.wall_seconds`; it is a recorded property of that attempt
+and supports no comparison, so this report does not use it.
 
 How to read the tables:
 
@@ -70,8 +74,8 @@ the step at which each of its configurations left.
 
 ## The funnel
 
-Three selection rungs, a selection, one post-selection diagnostic, and the
-screen's controls and revisits:
+Three selection rungs, a selection, one post-selection diagnostic, the
+screen's controls and revisits, and the live stage:
 
 | stage | fixture | staged rows | record |
 | --- | --- | ---: | --- |
@@ -81,6 +85,7 @@ screen's controls and revisits:
 | selection | — | — | [selection record](../../receipts/2026-12-screen-selection.md) |
 | post-selection diagnostic | `aws-public-blockchain/seekparquet-c4a42eb4e7fb` (blockchain) | 143,008,674 | [record](../../receipts/aws-public-blockchain-post-selection-diagnostic-20261217/RECORD.md) |
 | controls and revisits | FourCast and NARA, as above | as above | [FourCast record](../../receipts/fourcast-screen-controls-20261217/RECORD.md); [NARA record](../../receipts/nara-screen-controls-20261217/RECORD.md) |
+| live stage | the live bucket `noaa-nws-fourcastnetgfs-pds` | none staged; two references | [record](../../receipts/noaa-nws-fourcastnetgfs-pds-live-20261217/RECORD.md) |
 
 The staged counts are `fixtures.json`'s `object_count`: from each verified
 SeekParquet manifest, and for flat from its staged bundle summary. On NARA,
@@ -133,7 +138,9 @@ through an addendum on the same fixture, box and rules.
 
 The status tally counts the four fixture columns. The last column's ten
 attempts all completed; they are read in "Controls and revisits" and change
-no class above.
+no class above. The matrix has no live column: only the two selected
+configurations and the aws-cli references ran live, and "The live stage"
+holds those four rows.
 
 Each cell is checked against the rows below and the rung records. "Serial
 (rule 3)": rule 3 runs a single continuation chain on the first rung only, and
@@ -316,12 +323,13 @@ not explain the difference.
 
 ### The figures
 
-Both figures list the same 68 attempts in the tables' order, each control or
-revisit after its original, with a literal label per attempt (tool,
-distinguishing settings, fixture, and "control" or "revisit" where it is
-one). A bar's colour
-encodes its fixture's bucket, named in a legend under the title, and nothing
-else. The attempt with no bound evidence is drawn with no bar, and the three
+The requests figure lists the 68 replay attempts in the tables' order, each
+control or revisit after its original, with a literal label per attempt
+(tool, distinguishing settings, fixture, and "control" or "revisit" where it
+is one). The peak-RSS figure adds the four live rows, labelled "live" and
+"(8 vCPU)"; the requests figure leaves them out, since a live row has no
+replay counter. A bar's colour encodes its bucket, named in a legend under
+the title, and nothing else, so the live rows take the FourCast colour. The attempt with no bound evidence is drawn with no bar, and the three
 attempts that did not complete are labelled "partial". Each caption carries
 the setup disclosures above.
 
@@ -469,6 +477,51 @@ whether completion and the aggregate counts repeated and whether each control
 passed the gate; why any grade or overrun count moved is left unresolved, no
 original is reclassified, and the build is qualified for none of these cells.
 
+## The live stage
+
+The two selected configurations ran once each against the live FourCast
+bucket, between two aws-cli reference listings, under the methodology's
+"Live diagnostics of the selected configurations — 2026-12-17" and "The live
+stage, gated on listing — 2026-12-17", in the order the
+[live plan](../../benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml)
+fixes ([the stage record](../../receipts/noaa-nws-fourcastnetgfs-pds-live-20261217/RECORD.md)). One rule governed dispatch: after
+the access check and after each cell, the stage continued only if that step
+settled without preemption, was bound with exits 0 and a row count, retained
+its product, and showed no `SlowDown` or 503; anything else ended the stage,
+with no replacement. Nothing ended it.
+
+**The gate** was listing (`live-stage-gated-on-listing`;
+[the access-check record](../../receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217-105518/README.md)). Both listing verdicts passed. The
+signing role's `HeadObject` of an existing key was answered 403, which the
+gate records and does not require, since no cell sends `HeadObject`.
+
+| step | role | configuration | attempt | signing | version | subject / worker exit | rows | peak RSS (KiB) |
+| --- | --- | --- | --- | --- | --- | --- | ---: | ---: |
+| 1 | opening reference | aws-cli s3api-v2-text, serial | `aws-cli.c1e164fa98c1.s1` | unsigned | 2.44.1 | 0 / 0 | 4,081,170 | 87,844 |
+| 2 | subject | s7cmd recursive-tsv-nosort c64, depth 2 | `s7cmd.d5f1ebeb2873.s1` | unsigned | 1.11.0 | 0 / 0 | 4,081,170 | 54,028 |
+| 3 | subject | s3p ls-raw c100 | `s3p.62877bf517c9.s1` | signed, role `public-read` | 3.7.2 | 0 / 0 | 4,081,170 | 286,184 |
+| 4 | closing reference | aws-cli s3api-v2-text, serial | `aws-cli.c1e164fa98c1.s2` | unsigned | 2.44.1 | 0 / 0 | 4,081,170 | 88,104 |
+
+All four completed, `RESULT_BOUND`, not timed out. **The bracket** resolved:
+the two references agree, and both subjects' counts agree with both. The
+bracket's span, from the opening reference's `started_at` to the closing
+reference's `finished_at`, was 2,847.5 s, inside the plan's maximum of
+10,800 s. **The inspection**, from the stage record (the operator's readings,
+not a row field): every attempt's `result.json`, product and stderr log was
+searched, and none held a throttling or 503 line. Throttling an SDK absorbed
+through its own retries leaves no such line, so this does not show that none
+occurred.
+
+What the stage shows: each selected configuration completed against the
+live bucket in that window, and its count agreed with both references. What
+it does not show (`live-rows-count-agreement-only`): key-level agreement,
+which no step examined (the four products are retained); anything about rate, timing or request
+volume; or any validation of the replay screen. The order was fixed, one
+subject signed, and the subject saw all 8 vCPUs here against 2 in the screen
+(`live-stage-boxes`). s7cmd ran with its inherited connect timeout
+(`s7cmd-connect-timeout`), and the s3p row named the credential secret's
+latest version (`unpinned-credential-version`).
+
 ## The instrument in this release
 
 Two Go `swath-replay` images served these rows (`instrument-two-images`;
@@ -501,7 +554,7 @@ configurations on the NARA fixture, at one box size, one attempt per side:
 | qual-old | s3p | `s3p.099244649241.s1` | `sha256:47009ce38b4e…` | 13,540,310 | 26,216 | TIMING_VALID |
 | qual-old | s7cmd | `s7cmd.d7b231ca3105.s1` | `sha256:47009ce38b4e…` | 13,540,310 | 252,575 | CAPACITY_FAILED |
 
-Grades across all 74 replay rows (`manifest.json`):
+Grades across all 78 rows (`manifest.json`):
 
 | grade | rows |
 | --- | ---: |
@@ -509,7 +562,7 @@ Grades across all 74 replay rows (`manifest.json`):
 | `PRESSURE_DEGRADED` | 11 |
 | `INSUFFICIENT_EVIDENCE` | 9 |
 | `CAPACITY_FAILED` | 6 |
-| none (no evidence) | 1 |
+| none: the attempt with no bound evidence and the four live rows | 5 |
 
 A grade says whether the server's own work, as the server timed it, stayed
 inside each shape's deadline; it says nothing about whether the tool
@@ -539,13 +592,14 @@ Read on its meters alone, that structure-probe overrun share is beyond the
 10 % that marks `CAPACITY_FAILED`. Replay applies one fixed deadline per
 request shape, with no tail and no throttling (`latency-model-is-not-s3`).
 
-The boxes (`per-class-cohorts`), from each row's `machine` and
-`replay.allocation`:
+The boxes (`per-class-cohorts`, `live-stage-boxes`), from each row's
+`machine` and `replay.allocation`:
 
 | cohort | machine | subject | server | rows |
 | --- | --- | --- | --- | ---: |
 | the serial chains and DataChain's `range_listing` off cells | `n4-highcpu-4` | 2 vCPU, 2 GiB ceiling | 1 vCPU, 4 GiB | 9 |
 | every other replay row | `n4-highcpu-8` | 2 vCPU, 8 GiB ceiling | 4 vCPU, 4 GiB | 65 |
+| the live stage | `n4-highcpu-8` | all 8 vCPU, 8 GiB ceiling | none | 4 |
 
 Two subject vCPUs bound DataChain's child processes to two and Daft's request
 permits to 16 at width 8 and 64 at width 32 (`datachain-allocation-and-products`,
@@ -590,14 +644,14 @@ Each is in `manifest.json.disclosures` with its pointer.
 | `no-measurement-rows` | No row is a measurement. | the exporter |
 | `evidence-not-bound` | One row has no bound evidence. | the FourCast table |
 | `fixture-metadata-not-staged` | The SeekParquet fixtures have no bundle summary; their counts come from their verified manifests. | `fixtures.json` |
+| `real-s3-rows-are-single-observations` | The four live rows are single observations, not measurements. | the exporter |
 
 ## What has not run
 
 | what | why | where |
 | --- | --- | --- |
-| the live-S3 stage | planned, not yet dispatched | [the live plan](../../benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml) |
 | disky | on replay, its adaptive mode sends `HeadObject`, which the server configurations used here do not answer; the newer build has an opt-in implementation that this release does not enable or qualify. It is not in the live stage: it lists only signed, and the access check had the signing role's `HeadObject` of an existing key answered 403. | [`tools/disky/docs/running.md`](../../tools/disky/docs/running.md); [the live plan](../../benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml) |
-| s4cmd on replay | it lists with `ListObjects` v1, which the server does not serve; it stays under the shared exclusion | the same paragraph |
+| s4cmd | on replay, it lists with `ListObjects` v1, which the server does not serve; it stays under the shared exclusion, which also keeps it out of the live stage | the same paragraph; [the live plan](../../benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml) |
 | later rungs for the serial chains | rule 3 runs a single chain on the first rung only | the outcome matrix |
 | the NBM s7cmd revisit | it runs after the selection is frozen | [its plan](../../benchmark/plans/campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml) |
 | calibration | no replay row is a measurement until a calibration receipt exists | [`docs/methodology.md`](../../docs/methodology.md), Stage 1 |
@@ -610,8 +664,9 @@ Each is in `manifest.json.disclosures` with its pointer.
 - **It does not rank tools or configurations.** The selection is a rule's
   output, and the rule's preferences are about contract fields and documented
   defaults, not performance.
-- **It does not establish anything about live S3.** Replay prices requests by
-  fixed deadlines, and no live row exists.
+- **It establishes nothing about performance on live S3.** The live rows
+  record whether a configuration completed and whether its count agreed with
+  the references; replay prices requests by fixed deadlines.
 - **It does not establish correctness beyond cardinality.** "Rows / staged"
   is a count; no listing was verified key by key. An equal total does not
   exclude a substituted key, a duplicate offset by an omission, or a wrong
@@ -676,9 +731,11 @@ gives each rule.
 
 ## Publication decisions
 
-- Published before the live-S3 stage, which has not run.
-- The two post-selection diagnostic rows, the six qualification rows and the
-  ten controls and revisits are included: the release takes every terminal
+- Published with the live stage's four rows, after its record; each is a
+  single live diagnostic, not a measurement
+  (`real-s3-rows-are-single-observations`).
+- The two post-selection diagnostic rows, the six qualification rows, the ten
+  controls and revisits and the four live rows are included: the release takes every terminal
   attempt in the campaign's ledger.
 - `wall_time_comparison: false`: no rate field is exported, and
   `outcome.wall_seconds` stays in every row as a recorded property.
