@@ -31,6 +31,32 @@ and nothing else: it is never used to select or compare by wall time"
 (`docs/methodology.md:569-571`). No wall time enters any step below. The next
 stage's plan is not written here.
 
+## Context that travels with the selection
+
+None of the following is a finding about any tool's quality; each bounds what
+the outcome below can be read to say.
+
+- **The study chose the configurations.** Which modes, widths and depths of
+  each tool entered the screen was set by the study in the plan headers; no
+  nomination by a tool's maintainers is recorded. A configuration outside that
+  grid could not be selected.
+- **Two subject vCPUs.** Every configuration in either category ran with two
+  subject vCPUs. DataChain's child processes are `min(8, usable CPUs)`, so at
+  most two here ([its running page](../tools/datachain/docs/running.md), claim
+  `child-process-maximum`). Daft's request permits are its width times
+  `min(8, visible CPUs)`, so 16 at width 8 and 64 at width 32 here
+  ([its running page](../tools/daft/docs/running.md), claim
+  `max-connections-per-io-thread`).
+- **s7cmd's setup.** Every s7cmd row ran with a 15,000 ms connect timeout in
+  place of the SDK's 3.1 s, and every s7cmd subject gets a
+  `nofile=1048576:1048576` container limit from the Batch renderer, which no
+  other subject gets ([its running page](../tools/s7cmd/docs/running.md)).
+  Neither setting was explored for the other tools.
+- **The five-field preference.** In the prefix-discovery category only s7cmd's
+  product carries all five contract fields, so that preference left only s7cmd
+  configurations there. A tool family's output fields, not its listing,
+  decided that step.
+
 ## Configurations that passed all three rungs
 
 From the rung records:
@@ -115,7 +141,7 @@ or the spend ceiling. The category configurations that are not eligible:
 
 | configuration | why | record |
 | --- | --- | --- |
-| rclone recursive-walk, c8 | did not pass rule 1 on NARA (timed out at 1,800 s on a `TIMING_VALID` attempt: the tool's result) | `rclone.4c5873f81674.s1`, [NARA record](nara-go-screen-20261216/RUNG.md) |
+| rclone recursive-walk, c8 | did not pass rule 1 on NARA (timed out at 1,800 s on a `TIMING_VALID` attempt: the tool's result; the record shows that timeout was below the walk's floor at this width, so the attempt shows no limitation of the tool) | `rclone.4c5873f81674.s1`, [NARA record](nara-go-screen-20261216/RUNG.md) |
 | rclone recursive-walk, c64 | did not pass rule 1 on flat (killed at 99.8 % of its memory ceiling) | `rclone.e730bce12faf.s1`, [flat record](real-changesets-go-screen-20261216/RUNG.md) |
 | ps3 list, prefix-count 5000 | unresolved on FourCast (first attempt inconclusive, its replacement a pressure-graded timeout), so it did not pass rule 1 and completed no rung | `ps3.0b5e4e28d5ae.s1`, `.s2`, [NARA plan](../benchmark/plans/campaigns/nara-replay/go-screen/nara-1950-census.yaml) header, lines 27-33 |
 

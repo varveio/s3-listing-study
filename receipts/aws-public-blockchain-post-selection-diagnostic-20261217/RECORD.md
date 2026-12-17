@@ -22,9 +22,16 @@ below is a field of a committed file, named with its path:
 The replay server is the build from Swath `main` at `8506a81af0be` in its
 qualified configuration, new-a
 ([`../nara-instrument-qualification-8506a81af0be/RECORD.md`](../nara-instrument-qualification-8506a81af0be/RECORD.md)).
-The latency cross-check for this fixture's deadlines passed under the
-three-control rule (the audit's "Deadlines": median p50 96.8 ms against the
-94 ms worker-page deadline), so no miss disclosure applies. Both attempts ran
+The latency cross-check covered the worker-page deadline only: each of the
+three controls (the audit's "Deadlines") timed 100 serial, unsigned
+`ListObjectsV2` pages with no delimiter, so no structure-probe or pivot-probe
+request was checked against the live bucket. The first control's p50,
+113.0 ms, missed the 94 ms deadline by 20.2 % of the deadline, outside the
+tolerance; its page records the miss. The rule that compares the median of
+three controls was adopted after that sample (the methodology's
+"Post-selection diagnostics — 2026-12-17" counts it as the first of the
+three). By that rule the median p50, 96.8 ms, is within the tolerance, so no
+miss disclosure applies. Both attempts ran
 on `n4-highcpu-8` on Spot in `us-east1-b`, subject 2 vCPU with an 8 GiB
 ceiling, server 4 vCPU / 4 GiB; neither was preempted, and no replacement was
 dispatched.
