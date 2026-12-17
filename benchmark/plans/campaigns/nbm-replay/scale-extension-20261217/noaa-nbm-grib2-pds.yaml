@@ -6,8 +6,9 @@
 # (../../aws-public-blockchain-replay/scale-extension-20261217/); the stage
 # runs in a ledger of its own, under ../../scale-extension-2026-12.terms.yaml.
 #
-# Why NBM: it is the one fixture of the 2026-09 release with no 2026-12
-# attempt, and that release recorded failures on it: every s7cmd arm exited 1
+# Why NBM: it is one of the two fixtures of the 2026-09 release with no
+# 2026-12 attempt (the other, idc-open-data, ran Swath alone there), and that
+# release recorded failures on it: every s7cmd arm exited 1
 # with no count (s7cmd.430ec25e6903.s1, s7cmd.92ba852a317e.s1,
 # s7cmd.e711928ed6c9.s1, s7cmd.f79c156b4ae8.s1), and two s3-fast-list arms
 # (s3-fast-list.500509011e5c.s1, killed; s3-fast-list.540930a67436.s1) and an

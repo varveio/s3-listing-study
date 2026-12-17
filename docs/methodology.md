@@ -1979,12 +1979,12 @@ exclusions, allocation, treatment and limit:
 (one), whose headers give the source of every figure below. Varve maintains
 this study and builds Swath, one of the four tools.
 
-*Why these cells.* NBM (`noaa-nbm-grib2-pds`, 66,405,936 keys) is the one
-fixture of the 2026-09 release with no 2026-12 attempt, and that release
-recorded failures on it: all four s7cmd arms exited 1 with no count, and two
+*Why these cells.* NBM (`noaa-nbm-grib2-pds`, 66,405,936 keys) is one of the
+two fixtures of the 2026-09 release with no 2026-12 attempt (the other,
+`idc-open-data`, ran Swath alone in that release and is not revisited here),
+and that release recorded failures on it: all four s7cmd arms exited 1 with no count, and two
 s3-fast-list arms and an s5cmd arm ended without one
-([its rows](../results/2026-09-scale-diagnostics/attempts.jsonl)). It is the
-shape most likely to expose a tool. rclone's walk completed the blockchain
+([its rows](../results/2026-09-scale-diagnostics/attempts.jsonl)). rclone's walk completed the blockchain
 fixture in that release (`rclone.6319ec57665d.s1`) and has no 2026-12 attempt
 there.
 
