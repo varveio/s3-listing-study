@@ -234,13 +234,15 @@ does not cover it.
 
 **How it is declared.** Each launchable Go image is one entry in
 `APPROVED_GO_REPLAY_IMAGES` (`benchmark/src/benchmark/replay.py`), keyed by
-image digest. A released image names its release tag. A build names the full
-Swath commit, the exact command that built it, and the options it takes; the
-entry refuses a build without a full commit id or without a command naming
-that commit and `--target swath-replay`. A build made with the command below is
-one line, `"sha256:<digest>": built_from_swath("<reference>", "<full commit>")`,
-which records that command for it. Adding a build is that line plus its record
-in the table below, made by the procedure in the
+image digest. A released image names its release tag. A build names its
+image reference, the full Swath commit and the options it takes; its build
+command is not written down but derived, the one command below with that
+commit and reference, so an entry cannot record a command for another commit
+or target. The entry refuses a build without a full commit id, or a reference
+that carries a digest or anything besides one registry path and tag. A build
+is one line, `"sha256:<digest>": built_from_swath("<reference>", "<full commit>")`.
+Adding one is that line plus its record in the table below, made by the
+procedure in the
 [campaign runbook](operating/campaign-runbook.md#building-a-replay-image-from-a-swath-commit).
 
 **Rebuilding.** From a checkout of `https://github.com/varveio/swath` at the
