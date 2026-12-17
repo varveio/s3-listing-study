@@ -2729,3 +2729,98 @@ def test_a_stage_grant_does_not_transfer_to_an_unrelated_plan(
         gcp_batch.retry_attempt(
             con, row, suite=SUITE, image_set=images, results_bucket="results", options=options()
         )
+
+
+# The timed NARA stage: each plan's purpose, capacity status, server memory,
+# and the server and subject cpusets it renders on n4-highcpu-64 (docs/
+# methodology.md, "A timed comparative stage on NARA — 2026-12-17").
+TIMED_NARA = ROOT / "benchmark/plans/campaigns/nara-replay/timed-20261217"
+TIMED_SIX = {"daft", "datachain", "ps3", "s3p", "s7cmd", "swath"}
+TIMED_ARMS: dict[str, tuple[str, str, int, str, str, set[str]]] = {
+    "canary": ("canary", "uncalibrated", 32, "0-7,32-39", "8-11,40-43", {"datachain", "s3p"}),
+    "qualification-v0.6.0": (
+        "diagnostic",
+        "uncalibrated",
+        32,
+        "0-7,32-39",
+        "8-11,40-43",
+        TIMED_SIX,
+    ),
+    "calibration-candidate": (
+        "diagnostic",
+        "uncalibrated",
+        32,
+        "0-7,32-39",
+        "8-11,40-43",
+        TIMED_SIX,
+    ),
+    "calibration-control": (
+        "diagnostic",
+        "uncalibrated",
+        96,
+        "0-23,32-55",
+        "24-27,56-59",
+        TIMED_SIX,
+    ),
+}
+
+
+def _timed_nara_plan(arm: str) -> Plan:
+    return Plan.load(TIMED_NARA / arm / "nara-1950-census.yaml")
+
+
+@pytest.mark.parametrize("arm", sorted(TIMED_ARMS))
+def test_the_timed_nara_stage_renders_its_registered_allocation_on_spot(
+    arm: str, tmp_path: Path
+) -> None:
+    """Every cell of the stage renders as one Spot n4-highcpu-64 job with the
+    1,800 s limit's 3,005 s maxRunDuration, the server and subject on disjoint
+    physical cores with the registered memory ceilings, the subject's 16 GiB
+    for every tool, and only the signing tools carrying the credential
+    reference."""
+    purpose, status, server_memory, server_cpus, subject_cpus, tools = TIMED_ARMS[arm]
+    plan = _timed_nara_plan(arm)
+    assert {case.tool for case in plan.cases} == tools and len(plan.cases) == len(tools)
+    images = image_set(tmp_path)
+    for case in plan.cases:
+        assert (case.purpose, case.reps, case.timeout_s) == (purpose, 1, 1800)
+        assert case.replay is not None and case.replay.capacity_status == status
+        launch = context(plan, case, images)
+        attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+        request = gcp_batch.render_batch_job(
+            attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
+        )
+        policy = request["allocationPolicy"]["instances"][0]["policy"]
+        assert (policy["provisioningModel"], policy["machineType"]) == ("SPOT", "n4-highcpu-64")
+        task = request["taskGroups"][0]["taskSpec"]
+        assert task["maxRunDuration"] == "3005s"
+        assert task["computeResource"] == {"cpuMilli": "64000", "memoryMib": "131072"}
+        server, subject = (task["runnables"][i]["container"]["options"] for i in (2, 3))
+        assert f"--cpuset-cpus={server_cpus} --memory={server_memory}g " in server
+        assert f"--cpuset-cpus={subject_cpus} --memory=16g " in subject
+        assert ("secretVariables" in json.dumps(request)) == (case.tool in {"ps3", "s3p"})
+
+
+def test_the_timed_nara_canary_cases_are_the_old_sides_and_the_arms_are_not(
+    tmp_path: Path,
+) -> None:
+    """Purpose is not an identity input, so the canary mints the DataChain and
+    s3p case ids of the qualification's v0.6.0 side (the methodology's reason for
+    --repeat on that launch); the build's arms mint other ids for every cell,
+    and each other."""
+    images = image_set(tmp_path)
+
+    def ids(arm: str) -> dict[str, str]:
+        plan = _timed_nara_plan(arm)
+        return {
+            case.tool: campaign.planned_attempt(case, context(plan, case, images))[0]
+            for case in plan.cases
+        }
+
+    old = ids("qualification-v0.6.0")
+    assert ids("canary") == {"datachain": old["datachain"], "s3p": old["s3p"]}
+    seen = set(old.values())
+    for arm in ("calibration-candidate", "calibration-control"):
+        minted = set(ids(arm).values())
+        assert len(minted) == 6 and minted.isdisjoint(seen)
+        seen |= minted

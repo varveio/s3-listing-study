@@ -49,7 +49,16 @@ data keeps its bytes and its case ids, and running any of these again
 against today's capsules means writing a new plan. The campaign plan that
 renders at HEAD is the separate diagnostic revisit on
 [NBM](campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml), which runs
-after the selection. Every other campaign plan is Java-era and refused.
+after the selection. The timed comparative stage on NARA (the methodology's
+"A timed comparative stage on NARA — 2026-12-17"), not yet run, is in
+[`nara-replay/timed-20261217/`](campaigns/nara-replay/timed-20261217/calibration-candidate/nara-1950-census.yaml):
+a canary, the old side of the replay build's qualification for the stage
+(`qualification-v0.6.0/`, which differs from `calibration-candidate/` only in
+the replay image), and the two calibration arms (`calibration-candidate/` and
+`calibration-control/`, which differ only in the server's allocation). Its
+measurement plan is written from the methodology, and committed with the
+calibration record it depends on, only after calibration has run.
+Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.
 
@@ -80,7 +89,10 @@ must be retained and backed up; it is not interchangeable with result evidence.
 The current benchmark policy is `reps: 1`: one scheduled run per case, on one
 fresh Batch VM with one task. The plan schema retains `reps` as an explicit
 schedule field, but published campaigns do not raise it without a dated
-methodology change. There are no cold/warm arms.
+methodology change. There are no cold/warm arms. The timed NARA stage keeps
+`reps: 1` and takes its three measurements per configuration as three blocks
+of separate launches, with `submit --repeat` after the first, in the orders
+its methodology change registers.
 
 ## A screen's declarations sit beside its plan
 
@@ -105,9 +117,15 @@ data.
 The campaign's own terms (the draw seed, the two ceilings and the provisioning
 allowance) are in
 [`campaigns/screen-2026-12.terms.yaml`](campaigns/screen-2026-12.terms.yaml),
-which a test checks against the methodology's dated ceiling change.
+which a test checks against the methodology's dated ceiling change. The
+timed NARA stage runs in a ledger of its own under
+[`campaigns/timed-nara-2026-12.terms.yaml`](campaigns/timed-nara-2026-12.terms.yaml),
+the remainder of the campaign's ceilings, checked the same way against that
+stage's change.
 [`spot-rates.yaml`](spot-rates.yaml) holds the hourly Spot rates the reserve
 calculator prices with: dated estimates, overridden per run with `--spot-rate`.
+Its `n4-highcpu-64` rate is an operator-supplied estimate awaiting the owner's
+confirmation, flagged on its line.
 
 ## Most tools just run
 

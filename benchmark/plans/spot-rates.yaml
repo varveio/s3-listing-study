@@ -1,8 +1,9 @@
 # Spot rates `campaign.py rules reserve` prices spend and a dispatch reserve with.
 #
-# ESTIMATES, not quotes. They are the hourly rates the 2026-12 campaign's
-# first-rung dispatch reserve was computed with, as the operator took them on
-# 2026-12-16 for us-east1 Spot capacity; nothing in this repository checks
+# ESTIMATES, not quotes. The n4-highcpu-4 and -8 rates are the hourly rates the
+# 2026-12 campaign's first-rung dispatch reserve was computed with, as the
+# operator took them on 2026-12-16 for us-east1 Spot capacity; n4-highcpu-64 is
+# derived from them (flagged on its line). Nothing in this repository checks
 # them against a published price list, and Spot prices move. A campaign in
 # another region, or on another day, overrides them with
 # `--spot-rate MACHINE=USD_PER_HOUR` (or `--spot-rates FILE`) and says so.
@@ -12,7 +13,13 @@ spot_rates_version: 1
 as_of: "2026-12-16"
 region: us-east1
 currency: USD
-source: "operator-supplied estimates used for the 2026-12 first-rung reserve; not verified against a price list"
+source: "operator-supplied estimates: n4-highcpu-4 and -8 as used for the 2026-12 first-rung reserve; n4-highcpu-64 added 2026-12-17 for the timed NARA stage as eight times the -8 rate, awaiting the owner's confirmation; none verified against a price list"
 per_hour:
   n4-highcpu-4: "0.090344"
   n4-highcpu-8: "0.180688"
+  # OPERATOR-SUPPLIED ESTIMATE, added 2026-12-17 for the timed NARA stage
+  # (docs/methodology.md, "A timed comparative stage on NARA — 2026-12-17"):
+  # eight times the n4-highcpu-8 rate above (64 vCPU against 8, as if Spot
+  # prices scaled with vCPU), not a quote and not yet confirmed by the owner.
+  # Confirm or correct it before the stage's first dispatch.
+  n4-highcpu-64: "1.445504"

@@ -9,7 +9,7 @@ import textwrap
 from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
-from typing import TypedDict, Unpack
+from typing import Any, TypedDict, Unpack
 
 import pytest
 import yaml
@@ -1768,6 +1768,332 @@ def test_a_replay_case_mints_the_recorded_case_id_from_its_recorded_slices(
             platform=inputs["platform_sha256"],
         )
         assert minted == recorded[case.tool]
+
+
+# The timed NARA stage (docs/methodology.md, "A timed comparative stage on
+# NARA — 2026-12-17"). Its plans bind to no frozen plan: what they share with
+# the NARA rung is stated here as values, read from the rung's published rows.
+_TIMED = ROOT / "benchmark/plans/campaigns/nara-replay/timed-20261217"
+_TIMED_ARMS = (
+    "canary",
+    "qualification-v0.6.0",
+    "calibration-candidate",
+    "calibration-control",
+)
+_TIMED_SEEDS = (2026121701, 2026121702, 2026121703)
+# Each admitted configuration's NARA screen attempt, its grade there, its
+# staged count, and the tool version the screen ran.
+_TIMED_SCREEN = {
+    "daft": ("daft.0f81b7ab0de8.s1", "TIMING_VALID", 13_540_306, "0.7.26"),
+    "datachain": ("datachain.6ea4a3a203a0.s1", "TIMING_VALID", 13_540_306, "0.63.4"),
+    "ps3": ("ps3.34539fc09381.s1", "TIMING_VALID", 13_540_310, "0.1.16"),
+    "s3p": ("s3p.f65153832eb5.s1", "TIMING_VALID", 13_540_310, "3.7.2"),
+    "s7cmd": ("s7cmd.13d9eeb44e9a.s1", "CAPACITY_FAILED", 13_540_310, "1.11.0"),
+    "swath": ("swath.f73a59bbbafe.s1", "TIMING_VALID", 13_540_310, "0.6.0"),
+}
+# The selection record's documented defaults, each with the sentence that names
+# it there ("Second preference: the documented default width").
+_TIMED_DEFAULTS: dict[str, tuple[dict[str, object], str]] = {
+    "s7cmd": ({"concurrency": 64, "parallel_depth": 2}, "`--max-parallel-listings 64` and depth 2"),
+    "s3p": ({"concurrency": 100}, "s3p\n`--list-concurrency 100`"),
+    "swath": ({"concurrency": 64}, "Swath `--workers 64`"),
+    "ps3": ({"prefix_count": 500}, "ps3's\nprefix-count default is 500"),
+    "daft": ({"concurrency": 8}, "Daft's is concurrency 8"),
+    "datachain": ({"range_listing": "on"}, 'DataChain\'s is range_listing "on"'),
+}
+
+
+def _timed_plan(arm: str) -> bench.Plan:
+    return bench.Plan.load(_TIMED / arm / "nara-1950-census.yaml")
+
+
+def _timed_section() -> str:
+    methodology = (ROOT / "docs/methodology.md").read_text()
+    section = methodology[
+        methodology.index("**A timed comparative stage on NARA — 2026-12-17.**") :
+    ]
+    return section[: section.index("\n### Stage 2")]
+
+
+def _three_rung_configurations() -> list[tuple[str, str, dict[str, object]]]:
+    """The selection record's table of configurations that passed all three
+    rungs, parsed from its first column ("s7cmd recursive-tsv-nosort, c16,
+    depth 2"): tool, mode, and the stated settings as plan config keys."""
+    record = (ROOT / "receipts/2026-12-screen-selection.md").read_text()
+    table = record[record.index("## Configurations that passed all three rungs") :]
+    table = table[: table.index("**Disclosure.**")]
+    parsed = []
+    for line in table.splitlines():
+        if not line.startswith("| ") or line.startswith(("| configuration", "| ---")):
+            continue
+        head, *settings = (part.strip() for part in line.split("|")[1].split(","))
+        tool, mode = head.split(" ")
+        config: dict[str, object] = {}
+        for setting in settings:
+            if re.fullmatch(r"c\d+", setting):
+                config["concurrency"] = int(setting[1:])
+            elif setting.startswith("depth "):
+                config["parallel_depth"] = int(setting.split()[1])
+            elif setting.startswith("prefix-count "):
+                config["prefix_count"] = int(setting.split()[1])
+            elif setting == "range_listing on":
+                config["range_listing"] = "on"
+            else:
+                raise AssertionError(f"unparsed setting {setting!r} in {line!r}")
+        parsed.append((tool.lower(), mode, config))
+    return parsed
+
+
+def _nara_screen_rows() -> dict[str, dict[str, Any]]:
+    rows = {}
+    for line in (
+        (ROOT / "results/2026-12-functional-screen/attempts.jsonl").read_text().splitlines()
+    ):
+        row = json.loads(line)
+        rows[row["attempt_id"]] = row
+    return rows
+
+
+def _nara_attempts() -> dict[tuple[str, str, str], str]:
+    """Each three-rung configuration's NARA attempt, from the selection record's
+    table (its NARA column), keyed as ``_three_rung_configurations`` gives it."""
+    record = (ROOT / "receipts/2026-12-screen-selection.md").read_text()
+    table = record[record.index("## Configurations that passed all three rungs") :]
+    table = table[: table.index("**Disclosure.**")]
+    attempts = [
+        re.findall(r"`([a-z0-9]+\.[0-9a-f]{12}\.s\d)`", line.split("|")[3])[0]
+        for line in table.splitlines()
+        if line.startswith("| ") and not line.startswith(("| configuration", "| ---"))
+    ]
+    configurations = _three_rung_configurations()
+    assert len(attempts) == len(configurations)
+    return {
+        (tool, mode, json.dumps(config, sort_keys=True)): attempt
+        for (tool, mode, config), attempt in zip(configurations, attempts, strict=True)
+    }
+
+
+def test_the_timed_nara_stage_admits_each_three_rung_tools_documented_default() -> None:
+    """The admission rule, applied to the selection record's twelve three-rung
+    configurations: per tool, the one with every stated setting at the
+    documented default the record names, the listing product over the
+    snapshot; except where its NARA screen row is INSUFFICIENT_EVIDENCE for too
+    few resource samples, when the tool's widest configuration the screen
+    graded TIMING_VALID on NARA. Only Swath takes the exception, at width 16.
+    The result is the cells of every plan of the stage."""
+    record = (ROOT / "receipts/2026-12-screen-selection.md").read_text()
+    rows = _nara_screen_rows()
+    nara = _nara_attempts()
+    configurations = _three_rung_configurations()
+    assert len(configurations) == 12
+    assert {tool for tool, _, _ in configurations} == set(_TIMED_DEFAULTS)
+
+    def grade(tool: str, mode: str, config: dict[str, object]) -> dict[str, Any]:
+        replay: dict[str, Any] = rows[nara[tool, mode, json.dumps(config, sort_keys=True)]][
+            "replay"
+        ]
+        return replay
+
+    admitted: dict[str, tuple[str, dict[str, object]]] = {}
+    exceptions = []
+    for tool, mode, config in configurations:
+        defaults, sentence = _TIMED_DEFAULTS[tool]
+        assert sentence in record
+        if config != defaults or mode == "read-storage-snapshot":
+            continue
+        assert tool not in admitted
+        admitted[tool] = (mode, config)
+        default_grade = grade(tool, mode, config)
+        if default_grade["timing_state"] == "INSUFFICIENT_EVIDENCE":
+            assert any("resource samples" in r for r in default_grade["timing_reasons"])
+            graded = [
+                (int(str(other.get("concurrency", 0))), other_mode, other)
+                for name, other_mode, other in configurations
+                if name == tool
+                and other_mode == mode
+                and grade(tool, other_mode, other)["timing_state"] == "TIMING_VALID"
+            ]
+            _, mode, config = max(graded, key=lambda item: item[0])
+            admitted[tool] = (mode, config)
+            exceptions.append((tool, config))
+    assert exceptions == [("swath", {"concurrency": 16})]
+    assert sorted(admitted) == sorted(_TIMED_DEFAULTS)
+    for arm in _TIMED_ARMS:
+        cases = _timed_plan(arm).cases
+        assert sorted(case.tool for case in cases) == (
+            ["datachain", "s3p"] if arm == "canary" else sorted(admitted)
+        )
+        for case in cases:
+            mode, config = admitted[case.tool]
+            # The resolved config also carries what the capsule fills in (ps3's
+            # pager width, s3p's heap share); the record's settings must be in it.
+            assert case.mode == mode and config.items() <= dict(case.config).items()
+
+
+def test_the_timed_nara_canary_and_its_fallback_are_the_two_busiest_cells() -> None:
+    """The canary's cells, in plan order, are the two whose NARA screen attempts
+    used the most subject CPU seconds per wall second, highest first: the
+    first runs, the second only as its registered fallback."""
+    rows = _nara_screen_rows()
+
+    def busy(attempt: str) -> float:
+        outcome = rows[attempt]["outcome"]
+        return float(
+            (outcome["user_cpu_seconds"] + outcome["system_cpu_seconds"]) / outcome["wall_seconds"]
+        )
+
+    ordered = sorted(_TIMED_SCREEN, key=lambda tool: -busy(_TIMED_SCREEN[tool][0]))
+    assert ordered[:2] == ["datachain", "s3p"]
+    assert [case.tool for case in _timed_plan("canary").cases] == ordered[:2]
+
+
+# The NARA rung's backend and server settings, which every arm keeps; the
+# image is the build except on the old side of its qualification.
+_TIMED_IMAGE = "sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d"
+_TIMED_BUILD = (
+    "us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay@"
+    "sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0"
+)
+_TIMED_BACKEND: dict[str, object] = {
+    "server_implementation": "go",
+    "fixture_uri": (
+        "gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/"
+        "seekparquet-6ce6d7d12442/manifest.json"
+    ),
+    "fixture_sha256": "6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0",
+    "serving_mode": "sorted",
+    "latency_model": {
+        "deadlines_ms": {"worker_page": 86, "pivot_probe": 44, "structure_probe": 50},
+        "scale": 1.0,
+        "jitter": "none",
+    },
+}
+_TIMED_SERVER = {
+    "replay_parquet_connections": 64,
+    "replay_max_concurrent_requests": 4096,
+    "replay_prefetch": True,
+    "replay_prefetch_max_windows": 192,
+    "replay_heap_percent": 75,
+    "replay_list_index": True,
+}
+_TIMED_ALLOCATIONS = {
+    "canary": ("canary", "uncalibrated", 16, 32),
+    "qualification-v0.6.0": ("diagnostic", "uncalibrated", 16, 32),
+    "calibration-candidate": ("diagnostic", "uncalibrated", 16, 32),
+    "calibration-control": ("diagnostic", "uncalibrated", 48, 96),
+}
+
+
+@pytest.mark.parametrize("arm", _TIMED_ARMS)
+def test_the_timed_nara_arms_differ_only_as_registered(arm: str) -> None:
+    """Every arm: n4-highcpu-64, subject 8 vCPU / 16 GiB, the screen's 1,800 s,
+    the rung's fixture, deadlines and server settings; the build, except
+    v0.6.0 for the canary and the qualification's old side; the server 16 vCPU
+    / 32 GiB except in the control's 48 / 96; purpose and capacity status as
+    registered."""
+    purpose, status, replay_vcpus, replay_memory = _TIMED_ALLOCATIONS[arm]
+    for case in _timed_plan(arm).cases:
+        assert case.replay is not None
+        replay = json.loads(case.replay.canonical_json())
+        released = arm in ("canary", "qualification-v0.6.0")
+        image = f"ghcr.io/varveio/swath-replay@{_TIMED_IMAGE}" if released else _TIMED_BUILD
+        assert replay["backend"] == {**_TIMED_BACKEND, "server_image_uri": image}
+        allocation = replay["allocation"]
+        assert allocation == {
+            **_TIMED_SERVER,
+            "replay_vcpus": replay_vcpus,
+            "replay_memory_gb": replay_memory,
+            "subject_vcpus": 8,
+        }
+        assert replay["capacity_status"] == status
+        resources = case.resources
+        assert (resources.machine_type, resources.vcpus, resources.memory_gb) == (
+            "n4-highcpu-64",
+            64,
+            128,
+        )
+        assert resources.container_memory_gb == 16
+        assert (case.timeout_s, case.purpose, case.reps) == (1800, purpose, 1)
+
+
+def test_each_timed_nara_qualification_pair_differs_only_in_the_replay_image() -> None:
+    """Qualification rule 1: the two plans of each pair differ only in the
+    replay image URI and in nothing else that enters case identity."""
+
+    def cells(arm: str) -> dict[str, dict[str, Any]]:
+        out = {}
+        for case in _timed_plan(arm).cases:
+            assert case.replay is not None
+            replay = json.loads(case.replay.canonical_json())
+            replay["backend"].pop("server_image_uri")
+            out[case.tool] = {
+                "replay": replay,
+                "resources": case.resources,
+                "config": case.config,
+                "mode": case.mode,
+                "auth_role": case.auth_role,
+                "timeout_s": case.timeout_s,
+                "purpose": case.purpose,
+                "heap_percent": case.heap_percent,
+            }
+        return out
+
+    old, new = cells("qualification-v0.6.0"), cells("calibration-candidate")
+    assert old == new and len(old) == 6
+
+
+def test_the_timed_nara_block_orders_are_the_registered_seeds_shuffles() -> None:
+    """The methodology's shuffle call, run as written over a roster of all six
+    calibrated cells, gives the orders its table states; its canonical order
+    is the stage's six tools by name, the tools of every arm."""
+    section = _timed_section()
+    code = section[section.index("```python\n") + len("```python\n") :]
+    code = code[: code.index("```")]
+    code = "\n".join(line.removeprefix("   ") for line in code.splitlines())
+    assert f"for seed in {_TIMED_SEEDS}:" in code
+    orders: list[list[str]] = []
+    scope: dict[str, Any] = {"calibrated": set(_TIMED_SCREEN)}
+    exec(
+        code.replace(
+            "random.Random(seed).shuffle(order)",
+            "random.Random(seed).shuffle(order)\n    orders.append(order)",
+        ),
+        {"orders": orders},
+        scope,
+    )
+    assert scope["CANONICAL"] == tuple(sorted(_TIMED_SCREEN))
+    assert {case.tool for case in _timed_plan("calibration-candidate").cases} == set(
+        scope["CANONICAL"]
+    )
+    assert len(orders) == 3
+    for block, (seed, order) in enumerate(zip(_TIMED_SEEDS, orders, strict=True), start=1):
+        assert f"| {block} | {seed} | {', '.join(order)} |" in section
+
+
+def test_the_timed_nara_roster_is_the_screens_tools_at_the_screens_versions() -> None:
+    """The admission table's NARA screen attempts are the release's rows of
+    those configurations, with the grade and staged count the table states and
+    the tool version the methodology names, which is the version each capsule
+    pins."""
+    section = _timed_section()
+    rows = {}
+    for line in (
+        (ROOT / "results/2026-12-functional-screen/attempts.jsonl").read_text().splitlines()
+    ):
+        row = json.loads(line)
+        rows[row["attempt_id"]] = row
+    tool_names = {"daft": "Daft", "datachain": "DataChain", "swath": "Swath"}
+    tool_names |= {tool: tool for tool in ("ps3", "s3p", "s7cmd")}
+    for tool, (attempt, grade, staged, version) in _TIMED_SCREEN.items():
+        row = rows[attempt]
+        assert row["tool"]["name"] == tool and row["tool"]["version"] == version
+        assert row["outcome"]["row_count"] == staged
+        assert row["replay"]["timing_state"] == grade
+        assert row["replay"]["server_image_digest"] == _TIMED_IMAGE
+        assert f"`{attempt}`, `{grade}` | {staged:,} |" in section
+        image = json.loads((ROOT / "tools" / tool / "build/image.json").read_text())
+        assert image["tool_version"] == version
+        assert f"{tool_names[tool]} {version}" in " ".join(section.split())
 
 
 QUALIFICATION_STAGE_PLAN = (
