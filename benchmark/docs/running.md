@@ -423,11 +423,24 @@ code (otherwise `other`). Then whether the constructed key was shown absent and
 the proof as a token, a verdict per check, and `outcome`: `pass`, `fail` or
 `refused`. No key, query, header, signature or body is recorded, and the
 credential is named only as "the job's secret variable". As defence in depth,
-the serialized record is searched for the credential's values (raw,
-URL-encoded, base64 and hex), for the signatures the job generated and for the
-worker's credential-shaped patterns; on a match only the constants and the
-validated bucket and region are written (`outcome: withheld`), and if even
-those match, a fixed marker.
+the serialized record is searched for the credential's values and the
+signatures the job generated, in these forms and no others: as is and
+JSON-escaped; percent-encoded, with escapes in either case; hex in any case;
+base64, standard or URL-safe, at any alignment; and for the worker's
+credential-shaped patterns. On a match only the constants and the validated
+bucket and region are written (`outcome: withheld`), and if even those match, a
+fixed marker. Keys are decoded strictly: a malformed percent-escape or bytes
+that are not UTF-8 make the page malformed, and the row digest is taken over
+the exact decoded bytes. A refusal reached without the credential's values
+(no secret variable, or one that does not parse) records no bucket or region.
+
+**The scan's boundary.** The record's safety rests first on its closed shape,
+with no free text derived from a response, and on refusals that carry no string
+their caller wrote. The credential scan is defence in depth against a response
+reflecting the credential and against an operator's mistake, and covers only
+the forms listed above. The plan's own strings, its bucket and prefix, are
+public by definition because the plan is committed, so the scan is not a
+defence against someone deliberately committing a credential into a plan.
 
 **What a pass means.** The signing role could list the prefix and HEAD an
 existing and an absent key in it when the job ran, and unsigned and signed
