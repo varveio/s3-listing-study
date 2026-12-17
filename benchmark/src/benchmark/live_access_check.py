@@ -13,22 +13,23 @@ case: nothing here enters a case identity, a ledger row or a release.
   pinned toolbox, run by the authenticated worker identity with the credential
   attached as the job's secret variable exactly as a signed case's is, on Spot,
   and creates it. ``--dry-run`` prints the request and creates nothing.
-- ``run`` is that job's process, inside the toolbox. It sends at most
-  ``MAX_REQUESTS`` requests, serially, over one connection, with no retries,
-  and writes ``access-check-record.json``, published create-only, for every
-  outcome: passed, failed and refused.
+- ``run`` is that job's process, inside the toolbox. It validates its own
+  arguments again, addresses only ``<bucket>.s3.<region>.amazonaws.com`` over
+  TLS, sends at most ``MAX_REQUESTS`` requests, serially, over one connection
+  that is never reopened, with no retries and no redirects followed, and writes
+  ``access-check-record.json``, create-only, for every outcome: passed, failed
+  and refused.
 
 The six requests, in order:
 
 1. ``unsigned_listing``: an unsigned ``ListObjectsV2`` first page of the
-   prefix. Passes on 200 with at least one key.
+   prefix. Passes on 200 with a well-formed page of at least one key.
 2. ``signed_listing``: the same page signed. Passes on 200 with the same
-   (key, size, ETag) rows in the same order as the unsigned page.
+   (key, size, ETag) rows in the same order and the same truncation flag.
 3. ``signed_head_existing``: a signed ``HeadObject`` on the page's first key.
    Passes on 200 with ``Content-Length`` and ``ETag`` equal to the listing's.
-4. ``signed_head_absent``: a signed ``HeadObject`` on a key derived from the
-   first key (``absent_key``) and shown absent from the bucket by the page
-   itself. Passes on 404.
+4. ``signed_head_absent``: a signed ``HeadObject`` on a key constructed from
+   the first key and shown absent by the page itself. Passes on 404.
 5. and 6. the same two ``HeadObject`` requests unsigned, recorded whatever
    they answer: some tools send ``HeadObject`` unsigned.
 
@@ -37,20 +38,28 @@ role could list and HEAD this prefix when the job ran, and that unsigned and
 signed requests saw the same first page. It does not show that any tool will
 succeed, that the whole listing agrees, or anything about request rates.
 
-What the record never carries: credential material or identifiers, request
-or response headers, request signatures, response bodies (an S3 error body
-can echo the access key id), or the environment. A failed request is a status
-code and, for a listing, S3's error code token. Before the record is written
-it is searched for the credential's own values and for the worker's
-credential-shaped patterns; a match withholds the record's content.
+**The record has closed shapes only.** Every field is a constant of this
+module, a validated argument, a timestamp from this process, an integer, a
+boolean, a SHA-256, or a token from a closed set. Nothing a response says is
+copied as text: a listing is its status, key count, truncation flag and a
+digest over its rows; a HEAD is its status, its ``Content-Length`` as an
+integer and its ``ETag`` only if it has S3's ETag grammar; an S3 error code
+only if it is on ``S3_ERROR_CODES``. No header, signature, body, key or
+environment value is kept. As defence in depth, the serialized record is
+searched for the credential's values (raw, URL-encoded, base64 and hex), for
+the signatures this process generated, and for the worker's credential-shaped
+patterns; on a match only a stub of constants and the validated bucket and
+region is written, and if even that matches, a fixed marker.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import hmac
 import http.client
+import itertools
 import json
 import os
 import platform
@@ -61,7 +70,7 @@ import sys
 import tempfile
 import urllib.parse
 import xml.etree.ElementTree as ElementTree
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -70,6 +79,7 @@ from typing import Any, Protocol
 from benchmark.contract import CREDENTIAL_ENV_VAR
 
 RECORD_SCHEMA = "s3-listing-study/live-access-check-record/1"
+RECORD_TYPE = "live-access-check"
 RECORD_NAME = "access-check-record.json"
 USER_AGENT = "s3-listing-study-access-check/1 (+https://github.com/varveio/s3-listing-study)"
 MAX_REQUESTS = 6
@@ -92,15 +102,80 @@ IMAGE_METADATA = "/opt/benchmark/image-metadata.json"
 TOOLBOX_PYTHON = "/usr/bin/python3"
 JOB_MACHINE_TYPE = "n4-highcpu-2"
 JOB_MAX_RUN_DURATION = "900s"
-_ERROR_CODE_RE = re.compile(r"[A-Za-z][A-Za-z0-9.]{0,63}")
-_BUCKET_RE = re.compile(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]")
-_REGION_RE = re.compile(r"[a-z]{2}(-[a-z]+)+-\d")
-_JOB_NAME_RE = re.compile(r"[a-z]([a-z0-9-]{0,61}[a-z0-9])?")
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+CREDENTIAL_SOURCE = f"the job's secret variable {CREDENTIAL_ENV_VAR}, as a signed case receives it"
+ABOUT = (
+    "the effective-access check docs/methodology.md requires before a live plan's "
+    "signed cells are dispatched; not a measurement of any listing tool"
+)
+# The S3 error codes a record may name; any other is "other".
+S3_ERROR_CODES = frozenset(
+    {
+        "AccessDenied",
+        "AccountProblem",
+        "AllAccessDisabled",
+        "AuthorizationHeaderMalformed",
+        "ExpiredToken",
+        "InternalError",
+        "InvalidAccessKeyId",
+        "InvalidArgument",
+        "InvalidBucketName",
+        "InvalidObjectState",
+        "InvalidRequest",
+        "InvalidToken",
+        "MethodNotAllowed",
+        "NoSuchBucket",
+        "NoSuchKey",
+        "PermanentRedirect",
+        "RequestTimeTooSkewed",
+        "ServiceUnavailable",
+        "SignatureDoesNotMatch",
+        "SlowDown",
+        "TemporaryRedirect",
+        "TokenRefreshRequired",
+    }
+)
+# What a request that got no response is recorded as.
+TRANSPORT_ERRORS = (
+    "connection_lost",
+    "timeout",
+    "tls",
+    "http_protocol",
+    "network",
+    "body_too_large",
+)
+_ETAG_RE = re.compile(r'"[0-9a-f]{32}(-[0-9]{1,5})?"')
+_DECIMAL_RE = re.compile(r"[0-9]{1,19}")
+# Validated in both the controller and the worker.
+_BUCKET_RE = re.compile(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]")
+_REGION_RE = re.compile(r"[a-z]{2}(-[a-z]+)+-[0-9]")
+# S3's "safe characters" for key names, and "/": a prefix outside them is refused.
+_PREFIX_RE = re.compile(r"[A-Za-z0-9!_.*'()/-]{0,1024}")
+_JOB_NAME_RE = re.compile(r"[a-z]([a-z0-9-]{0,61}[a-z0-9])?")
+_PLAN_RE = re.compile(r"benchmark/plans/[A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)*\.yaml")
+_ROLE_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
+_DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}")
+_HEX40_RE = re.compile(r"[0-9a-f]{40}")
+_HEX64_RE = re.compile(r"[0-9a-f]{64}")
 
 
 class AccessCheckError(ValueError):
     """A check that cannot be rendered or run as asked."""
+
+
+class ConnectionLost(Exception):
+    """The one connection closed, or could not be opened; it is never reopened."""
+
+
+def valid_target(bucket: str, region: str, prefix: str) -> str | None:
+    """Why this bucket, region and prefix cannot be checked, or ``None``."""
+    if _BUCKET_RE.fullmatch(bucket) is None or ".." in bucket:
+        return "the bucket is not a name this check addresses virtual-hosted over TLS"
+    if _REGION_RE.fullmatch(region) is None:
+        return "the region is not an AWS region name"
+    if _PREFIX_RE.fullmatch(prefix) is None:
+        return "the prefix is not made of S3's safe key characters"
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -229,40 +304,56 @@ class Response:
 
 
 class Transport(Protocol):
+    connections_opened: int
+
     def send(self, method: str, target: str, headers: Mapping[str, str]) -> Response: ...
+
+    def close(self) -> None: ...
 
 
 class HTTPTransport:
-    """One connection, reused for every request, serial, with no retries.
+    """One connection, opened once, never reopened, serial, with no retries.
 
-    Only the status, ``Content-Length``, ``ETag`` and a listing's body are read
-    back; no header is kept.
+    ``http.client`` reopens a closed connection on the next request unless told
+    not to; here a closed connection fails every later request as
+    ``ConnectionLost``. Redirects are not followed: a 3xx is a status like any
+    other. Only the status, ``Content-Length``, ``ETag`` and a listing's body
+    are read back.
     """
 
-    def __init__(self, endpoint: str, *, timeout: float = HTTP_TIMEOUT_S) -> None:
-        parsed = urllib.parse.urlsplit(endpoint)
-        if parsed.scheme == "https" and parsed.hostname:
-            self.connection: http.client.HTTPConnection = http.client.HTTPSConnection(
-                parsed.hostname,
-                parsed.port or 443,
-                timeout=timeout,
-                context=ssl.create_default_context(),
+    def __init__(self, connection: http.client.HTTPConnection) -> None:
+        connection.auto_open = 0
+        self.connection = connection
+        self.connections_opened = 0
+
+    @classmethod
+    def to_s3(cls, host: str) -> HTTPTransport:
+        """The production transport: TLS to the one host the target derives."""
+        return cls(
+            http.client.HTTPSConnection(
+                host, 443, timeout=HTTP_TIMEOUT_S, context=ssl.create_default_context()
             )
-        elif parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost"}:
-            # Plain HTTP only to a local stub.
-            self.connection = http.client.HTTPConnection(
-                parsed.hostname, parsed.port or 80, timeout=timeout
-            )
-        else:
-            raise AccessCheckError(f"endpoint {endpoint!r} is not https, or http to loopback")
+        )
 
     def send(self, method: str, target: str, headers: Mapping[str, str]) -> Response:
-        self.connection.request(method, target, headers=dict(headers))
-        response = self.connection.getresponse()
-        body = response.read(MAX_BODY_BYTES + 1)
+        if self.connections_opened == 0:
+            self.connections_opened = 1
+            try:
+                self.connection.connect()
+            except OSError:
+                self.connection.close()
+                raise
+        elif self.connection.sock is None:
+            raise ConnectionLost
+        try:
+            self.connection.request(method, target, headers=dict(headers))
+            response = self.connection.getresponse()
+            body = response.read(MAX_BODY_BYTES + 1)
+        except http.client.NotConnected:
+            raise ConnectionLost from None
         if len(body) > MAX_BODY_BYTES:
             self.connection.close()
-            raise AccessCheckError("response body exceeds the bound for a first page")
+            raise AccessCheckError("body_too_large")
         return Response(
             status=response.status,
             content_length=response.getheader("Content-Length"),
@@ -274,36 +365,53 @@ class HTTPTransport:
         self.connection.close()
 
 
+def transport_error(exc: BaseException) -> str:
+    """A request that got no response, as one of ``TRANSPORT_ERRORS``."""
+    if isinstance(exc, AccessCheckError) and str(exc) == "body_too_large":
+        return "body_too_large"
+    if isinstance(exc, ConnectionLost | http.client.RemoteDisconnected | ConnectionError):
+        return "connection_lost"
+    if isinstance(exc, TimeoutError):
+        return "timeout"
+    if isinstance(exc, ssl.SSLError):
+        return "tls"
+    if isinstance(exc, http.client.HTTPException):
+        return "http_protocol"
+    return "network"
+
+
 # ---------------------------------------------------------------------------
 # The checks
 
 
 @dataclass(frozen=True)
 class Target:
-    """Where requests go: virtual-hosted on AWS, path-style on a local stub."""
+    """``<bucket>.s3.<region>.amazonaws.com``, virtual-hosted, and nothing else."""
 
     bucket: str
     region: str
-    endpoint: str | None = None
 
-    @property
-    def url(self) -> str:
-        return self.endpoint or f"https://{self.bucket}.s3.{self.region}.amazonaws.com"
+    def __post_init__(self) -> None:
+        reason = valid_target(self.bucket, self.region, "")
+        if reason is not None:
+            raise AccessCheckError(reason)
 
     @property
     def host(self) -> str:
-        parsed = urllib.parse.urlsplit(self.url)
-        assert parsed.netloc
-        return parsed.netloc
+        return f"{self.bucket}.s3.{self.region}.amazonaws.com"
 
-    def path(self, key: str = "") -> str:
-        encoded = _uri_encode(key, keep_slash=True)
-        if self.endpoint is None:
-            return "/" + encoded
-        return f"/{self.bucket}/{encoded}" if key else f"/{self.bucket}"
+    @staticmethod
+    def path(key: str = "") -> str:
+        return "/" + _uri_encode(key, keep_slash=True)
 
 
 Row = tuple[str, int, str]
+
+
+@dataclass(frozen=True)
+class Page:
+    rows: list[Row]
+    truncated: bool
 
 
 def rows_sha256(rows: Sequence[Row]) -> str:
@@ -312,35 +420,64 @@ def rows_sha256(rows: Sequence[Row]) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def parse_listing(body: bytes) -> tuple[list[Row], bool]:
-    """A ``ListObjectsV2`` page's rows and ``IsTruncated``, keys URL-decoded."""
-    root = ElementTree.fromstring(body)
+def parse_listing(body: bytes, prefix: str) -> Page:
+    """A well-formed ``ListObjectsV2`` page, or ``AccessCheckError``.
+
+    Well-formed: an explicit ``IsTruncated`` of ``true`` or ``false``; every
+    object with a key under the prefix, a decimal size and an ETag; and keys in
+    strictly increasing UTF-8 byte order, as S3 lists them.
+    """
+    try:
+        root = ElementTree.fromstring(body)
+    except ElementTree.ParseError:
+        raise AccessCheckError("not XML") from None
     if root.tag != f"{S3_NAMESPACE}ListBucketResult":
-        raise AccessCheckError("the listing body is not a ListBucketResult")
-    url_encoded = (root.findtext(f"{S3_NAMESPACE}EncodingType") or "") == "url"
+        raise AccessCheckError("not a ListBucketResult")
+    flag = root.findtext(f"{S3_NAMESPACE}IsTruncated")
+    if flag not in {"true", "false"}:
+        raise AccessCheckError("no valid IsTruncated")
+    url_encoded = root.findtext(f"{S3_NAMESPACE}EncodingType") == "url"
     rows: list[Row] = []
     for item in root.findall(f"{S3_NAMESPACE}Contents"):
         key = item.findtext(f"{S3_NAMESPACE}Key")
         size = item.findtext(f"{S3_NAMESPACE}Size")
         etag = item.findtext(f"{S3_NAMESPACE}ETag")
-        if key is None or size is None or etag is None:
-            raise AccessCheckError("a listed object lacks its key, size or ETag")
+        if key is None or size is None or etag is None or _DECIMAL_RE.fullmatch(size) is None:
+            raise AccessCheckError("an object without a key, a decimal size or an ETag")
         rows.append((urllib.parse.unquote_plus(key) if url_encoded else key, int(size), etag))
-    truncated = (root.findtext(f"{S3_NAMESPACE}IsTruncated") or "").strip() == "true"
-    return rows, truncated
+    keys = [row[0].encode() for row in rows]
+    if any(not row[0].startswith(prefix) for row in rows):
+        raise AccessCheckError("a key outside the prefix")
+    if any(earlier >= later for earlier, later in itertools.pairwise(keys)):
+        raise AccessCheckError("keys not in increasing order")
+    return Page(rows=rows, truncated=flag == "true")
 
 
 def error_code(body: bytes) -> str | None:
-    """S3's ``<Code>`` token from an error body, and nothing else from it."""
+    """S3's ``<Code>``, if it is one of ``S3_ERROR_CODES``; ``"other"`` if not."""
     try:
         code = ElementTree.fromstring(body).findtext("Code")
     except ElementTree.ParseError:
         return None
-    return code if code and _ERROR_CODE_RE.fullmatch(code) else None
+    if code is None:
+        return None
+    return code if code in S3_ERROR_CODES else "other"
+
+
+def content_length(value: str | None) -> int | str | None:
+    if value is None:
+        return None
+    return int(value) if _DECIMAL_RE.fullmatch(value) else "unparseable"
+
+
+def etag_token(value: str | None) -> str | None:
+    if value is None:
+        return None
+    return value if _ETAG_RE.fullmatch(value) else "unparseable"
 
 
 def absent_key(first_key: str) -> str:
-    """The key the absent-key HEAD asks for, derived from the page's first key.
+    """The key the absent-key HEAD asks for, constructed from the page's first key.
 
     It extends the first key, so it sorts just after it, and carries a digest of
     it, so it names no object anyone is likely to have written.
@@ -349,25 +486,29 @@ def absent_key(first_key: str) -> str:
     return f"{first_key}{ABSENT_MARKER}{digest}"
 
 
-def shown_absent(key: str, rows: Sequence[Row], truncated: bool) -> tuple[bool, str]:
-    """Whether the page proves ``key`` absent from the bucket.
+def shown_absent(key: str, page: Page, prefix: str) -> tuple[bool, str]:
+    """Whether a well-formed page proves ``key`` absent, and the proof as a token.
 
-    A page lists every key from its first to its last in byte order, so a key
-    that sorts inside that span and is not on the page is not in the bucket
-    (at the time of the listing). A complete page covers everything after its
-    first key.
+    The page's range runs from its first key to its last key if it is
+    truncated, and to the end of the prefix if it is not; S3 lists every key in
+    that range. A key inside the range and not among the page's keys is not in
+    the bucket (at the time of the listing).
     """
-    keys = [row[0] for row in rows]
+    keys = [row[0] for row in page.rows]
+    if not keys:
+        return False, "empty_page"
     if key in keys:
-        return False, "the derived key is on the listed page"
+        return False, "on_page"
+    if not key.startswith(prefix):
+        return False, "outside_prefix"
     encoded = key.encode()
     if encoded <= keys[0].encode():
-        return False, "the derived key does not sort after the page's first key"
-    if not truncated:
-        return True, "the page is the whole listing and does not contain it"
-    if encoded < keys[-1].encode():
-        return True, "it sorts between the page's first and last keys and is not on the page"
-    return False, "it sorts after the last key of a truncated page"
+        return False, "before_first_key"
+    if page.truncated and encoded >= keys[-1].encode():
+        return False, "after_last_key_of_truncated_page"
+    if page.truncated:
+        return True, "inside_first_to_last_key_and_not_listed"
+    return True, "after_first_key_of_complete_page_and_not_listed"
 
 
 @dataclass
@@ -380,6 +521,8 @@ class Checker:
     transport: Transport
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     requests: list[dict[str, Any]] = field(default_factory=list)
+    # The signatures this process generated: searched for, never recorded.
+    signatures: list[str] = field(default_factory=list, repr=False)
 
     def _send(
         self,
@@ -396,7 +539,7 @@ class Checker:
         query = canonical_query(params)
         target = f"{path}?{query}" if query else path
         started = self.clock()
-        headers = {"user-agent": USER_AGENT}
+        headers = {"user-agent": USER_AGENT, "host": self.target.host}
         if signed:
             headers.update(
                 sign(
@@ -409,31 +552,26 @@ class Checker:
                     now=started,
                 )
             )
-        else:
-            headers["host"] = self.target.host
+            self.signatures.append(headers["authorization"].rpartition("Signature=")[2])
         entry: dict[str, Any] = {
             "check": check,
             "method": method,
             "signed": signed,
-            "key": key,
-            "query": query or None,
             "started_at": started.isoformat(),
             "status": None,
+            "error": None,
         }
         response: Response | None = None
         try:
             response = self.transport.send(method, target, headers)
             entry["status"] = response.status
-        except AccessCheckError as exc:
-            entry["error"] = str(exc)
-        except (OSError, http.client.HTTPException) as exc:
-            # The exception's type only: its text is not needed to act on it.
-            entry["error"] = type(exc).__name__
+        except (OSError, http.client.HTTPException, ConnectionLost, AccessCheckError) as exc:
+            entry["error"] = transport_error(exc)
         entry["finished_at"] = self.clock().isoformat()
         self.requests.append(entry)
         return entry, response
 
-    def listing(self, check: str, *, signed: bool) -> tuple[dict[str, Any], list[Row] | None]:
+    def listing(self, check: str, *, signed: bool) -> tuple[dict[str, Any], Page | None]:
         params = [
             ("encoding-type", "url"),
             ("list-type", "2"),
@@ -441,31 +579,30 @@ class Checker:
             ("prefix", self.prefix),
         ]
         entry, response = self._send(check, "GET", None, params, signed=signed)
+        entry.update(page=None, error_code=None, key_count=None, is_truncated=None)
+        entry["rows_sha256"] = None
         if response is None:
             return entry, None
         if response.status != 200:
             entry["error_code"] = error_code(response.body)
             return entry, None
         try:
-            rows, truncated = parse_listing(response.body)
-        except (AccessCheckError, ElementTree.ParseError, ValueError) as exc:
-            entry["error"] = f"the listing did not parse ({type(exc).__name__})"
+            page = parse_listing(response.body, self.prefix)
+        except AccessCheckError:
+            entry["page"] = "malformed"
             return entry, None
         entry.update(
-            key_count=len(rows),
-            is_truncated=truncated,
-            rows_sha256=rows_sha256(rows),
-            first_key=rows[0][0] if rows else None,
-            last_key=rows[-1][0] if rows else None,
+            page="well_formed",
+            key_count=len(page.rows),
+            is_truncated=page.truncated,
+            rows_sha256=rows_sha256(page.rows),
         )
-        return entry, rows
+        return entry, page
 
     def head(self, check: str, key: str, *, signed: bool) -> tuple[dict[str, Any], Response | None]:
         entry, response = self._send(check, "HEAD", key, (), signed=signed)
-        if response is not None:
-            size = response.content_length
-            entry["content_length"] = int(size) if size and size.isdigit() else None
-            entry["etag"] = response.etag
+        entry["content_length"] = content_length(response.content_length) if response else None
+        entry["etag"] = etag_token(response.etag) if response else None
         return entry, response
 
 
@@ -476,45 +613,34 @@ def _verdict(outcome: str, reason: str) -> dict[str, str]:
 def run_checks(checker: Checker) -> dict[str, Any]:
     """Send the requests and judge each check; never raises for a failed request."""
     checks: dict[str, dict[str, str]] = {}
-    unsigned_entry, unsigned_rows = checker.listing("unsigned_listing", signed=False)
-    if unsigned_rows:
-        checks["unsigned_listing"] = _verdict("pass", "200 with at least one key")
-    else:
-        checks["unsigned_listing"] = _verdict(
-            "fail", _failure(unsigned_entry, "200 with no keys under the prefix")
-        )
-    signed_entry, signed_rows = checker.listing("signed_listing", signed=True)
-    if not signed_rows:
-        checks["signed_listing"] = _verdict(
-            "fail", _failure(signed_entry, "200 with no keys under the prefix")
-        )
-    elif not unsigned_rows:
-        checks["signed_listing"] = _verdict(
-            "fail", "200, but there is no unsigned page to compare it with"
-        )
-    elif signed_rows != unsigned_rows or (
-        signed_entry["is_truncated"] != unsigned_entry["is_truncated"]
-    ):
-        checks["signed_listing"] = _verdict(
-            "fail", "200, but its (key, size, ETag) rows differ from the unsigned page's"
-        )
-    else:
-        checks["signed_listing"] = _verdict(
-            "pass", "200 with the unsigned page's (key, size, ETag) rows, in the same order"
-        )
-    page_rows = unsigned_rows or signed_rows
-    page_entry = unsigned_entry if unsigned_rows else signed_entry
+    unsigned_entry, unsigned = checker.listing("unsigned_listing", signed=False)
+    checks["unsigned_listing"] = _listing_verdict(unsigned_entry, unsigned)
+    signed_entry, signed = checker.listing("signed_listing", signed=True)
+    verdict = _listing_verdict(signed_entry, signed)
+    if verdict["outcome"] == "pass":
+        if unsigned is None or not unsigned.rows:
+            verdict = _verdict("fail", "200, but there is no unsigned page to compare it with")
+        elif signed != unsigned:
+            verdict = _verdict(
+                "fail", "200, but its rows or truncation differ from the unsigned page's"
+            )
+        else:
+            verdict = _verdict(
+                "pass", "200 with the unsigned page's (key, size, ETag) rows, in the same order"
+            )
+    checks["signed_listing"] = verdict
+    page = unsigned if unsigned is not None and unsigned.rows else signed
     absent: dict[str, Any] | None = None
-    if not page_rows:
+    if page is None or not page.rows:
         for name in ("signed_head_existing", "signed_head_absent", *RECORDED_CHECKS):
             checks[name] = _verdict("not_run", "no listed key to address")
     else:
-        first_key, size, etag = page_rows[0]
+        first_key, size, etag = page.rows[0]
         entry, response = checker.head("signed_head_existing", first_key, signed=True)
         checks["signed_head_existing"] = _head_existing_verdict(entry, response, size, etag)
         derived = absent_key(first_key)
-        proven, why = shown_absent(derived, page_rows, bool(page_entry["is_truncated"]))
-        absent = {"key": derived, "derived_from": first_key, "shown_absent": proven, "why": why}
+        proven, proof = shown_absent(derived, page, checker.prefix)
+        absent = {"shown_absent": proven, "proof": proof}
         if proven:
             entry, response = checker.head("signed_head_absent", derived, signed=True)
             checks["signed_head_absent"] = (
@@ -523,14 +649,14 @@ def run_checks(checker: Checker) -> dict[str, Any]:
                 else _verdict("fail", _failure(entry, "expected 404"))
             )
         else:
-            checks["signed_head_absent"] = _verdict("not_run", f"no absent key: {why}")
-        entry, response = checker.head("unsigned_head_existing", first_key, signed=False)
+            checks["signed_head_absent"] = _verdict("not_run", f"no absent key: {proof}")
+        entry, _response = checker.head("unsigned_head_existing", first_key, signed=False)
         checks["unsigned_head_existing"] = _verdict("recorded", _status_text(entry))
         if proven:
-            entry, response = checker.head("unsigned_head_absent", derived, signed=False)
+            entry, _response = checker.head("unsigned_head_absent", derived, signed=False)
             checks["unsigned_head_absent"] = _verdict("recorded", _status_text(entry))
         else:
-            checks["unsigned_head_absent"] = _verdict("not_run", f"no absent key: {why}")
+            checks["unsigned_head_absent"] = _verdict("not_run", f"no absent key: {proof}")
     passed = all(checks[name]["outcome"] == "pass" for name in REQUIRED_CHECKS)
     return {
         "outcome": "pass" if passed else "fail",
@@ -539,6 +665,16 @@ def run_checks(checker: Checker) -> dict[str, Any]:
         "requests": checker.requests,
         "request_count": len(checker.requests),
     }
+
+
+def _listing_verdict(entry: Mapping[str, Any], page: Page | None) -> dict[str, str]:
+    if page is not None and page.rows:
+        return _verdict("pass", "200 with a well-formed page of at least one key")
+    if page is not None:
+        return _verdict("fail", "200 with no keys under the prefix")
+    if entry.get("page") == "malformed":
+        return _verdict("fail", "200, but the page is malformed")
+    return _verdict("fail", _failure(entry, "expected 200"))
 
 
 def _status_text(entry: Mapping[str, Any]) -> str:
@@ -551,12 +687,10 @@ def _failure(entry: Mapping[str, Any], otherwise: str) -> str:
     status = entry.get("status")
     if status is None:
         return f"no response ({entry.get('error')})"
-    if status != 200:
+    if status != 200 and status != 404:
         code = entry.get("error_code")
         return f"{status}" + (f" {code}" if code else "")
-    if entry.get("error"):
-        return f"200, but {entry['error']}"
-    return otherwise
+    return f"{status}; {otherwise}"
 
 
 def _head_existing_verdict(
@@ -567,6 +701,65 @@ def _head_existing_verdict(
     if entry.get("content_length") != size or response.etag != etag:
         return _verdict("fail", "200, but its size or ETag differs from the listing's")
     return _verdict("pass", "200 with the listing's size and ETag")
+
+
+# ---------------------------------------------------------------------------
+# The record's defence in depth
+
+
+def _forms(value: str) -> Iterator[bytes]:
+    """A secret as it could appear in serialized JSON: raw and re-encoded."""
+    raw = value.encode()
+    yield raw
+    yield json.dumps(value)[1:-1].encode()
+    for encoded in (urllib.parse.quote(value, safe=""), urllib.parse.quote_plus(value)):
+        yield encoded.encode()
+        yield re.sub(r"%[0-9A-F]{2}", lambda m: m.group(0).lower(), encoded).encode()
+    yield raw.hex().encode()
+    yield raw.hex().upper().encode()
+    for encoder in (base64.b64encode, base64.urlsafe_b64encode):
+        # The characters fixed by the value alone, at each of the three
+        # alignments it can start at inside a longer encoded string.
+        for offset in range(3):
+            text = encoder(b"\0" * offset + raw).rstrip(b"=")
+            core = text[(offset * 8 + 5) // 6 : -2]
+            if len(core) >= 8:
+                yield core
+
+
+def leaks(text: bytes, secrets: Sequence[str]) -> bool:
+    """Whether serialized bytes carry a secret in any of its forms, or a credential pattern."""
+    from benchmark.measure import SECRET_PATTERNS
+
+    if any(form in text for secret in secrets if secret for form in _forms(secret)):
+        return True
+    return any(pattern.search(text) for pattern in SECRET_PATTERNS.values())
+
+
+def _serialized(record: Mapping[str, Any]) -> bytes:
+    return (json.dumps(record, indent=2, sort_keys=True) + "\n").encode()
+
+
+WITHHELD_MARKER = {"schema": RECORD_SCHEMA, "record_type": RECORD_TYPE, "outcome": "withheld"}
+
+
+def final_record(
+    record: Mapping[str, Any], secrets: Sequence[str], bucket: str | None, region: str | None
+) -> bytes:
+    """The record's bytes; or a stub of constants and the validated target; or a marker."""
+    text = _serialized(record)
+    if not leaks(text, secrets):
+        return text
+    stub = {
+        **WITHHELD_MARKER,
+        "measurement": False,
+        "about": ABOUT,
+        "reasons": ["the record matched a credential form or pattern; its content is withheld"],
+        "bucket": bucket,
+        "region": region,
+    }
+    text = _serialized(stub)
+    return text if not leaks(text, secrets) else _serialized(WITHHELD_MARKER)
 
 
 # ---------------------------------------------------------------------------
@@ -589,48 +782,45 @@ def check_image(metadata_path: Path, harness_revision: str, manifest_sha256: str
         else None
     )
     if found != (harness_revision, manifest_sha256):
-        raise AccessCheckError(
-            f"this image carries toolbox {found}, the job expects "
-            f"{(harness_revision, manifest_sha256)}"
-        )
+        raise AccessCheckError("this image carries another toolbox than the job was rendered for")
 
 
-def redacted(record: Mapping[str, Any], credential: Credential | None) -> dict[str, Any]:
-    """The record, or a withheld stub if it carries a credential value or pattern."""
-    from benchmark.measure import SECRET_PATTERNS
-
-    text = json.dumps(record, sort_keys=True, default=str).encode()
-    leaked = credential is not None and any(value.encode() in text for value in credential.values())
-    leaked = leaked or any(pattern.search(text) for pattern in SECRET_PATTERNS.values())
-    if not leaked:
-        return dict(record)
-    return {
-        key: record[key]
-        for key in ("schema", "record_type", "measurement", "bucket", "prefix", "job_name")
-        if key in record
-    } | {
-        "outcome": "withheld",
-        "reasons": ["the record matched a credential value or pattern; its content is withheld"],
-    }
-
-
-def publish(path: Path, destination: str) -> None:
+def publish(data: bytes, destination: str) -> None:
     """The record, create-only: a ``gs://`` prefix, or a local directory for a test."""
-    if destination.startswith("gs://"):
-        from benchmark import gcs
+    with tempfile.TemporaryDirectory() as scratch:
+        path = Path(scratch) / RECORD_NAME
+        path.write_bytes(data)
+        if destination.startswith("gs://"):
+            from benchmark import gcs
 
-        gcs.upload_file(path, f"{destination.rstrip('/')}/{RECORD_NAME}", create_only=True)
-        return
-    target = Path(destination)
-    if not target.is_absolute():
-        raise AccessCheckError("a local destination must be an absolute path")
-    target.mkdir(parents=True, exist_ok=True)
-    final = target / RECORD_NAME
-    if final.exists():
-        raise AccessCheckError(f"{final} exists; a record is written once")
-    pending = target / f".{RECORD_NAME}.pending"
-    pending.write_bytes(path.read_bytes())
-    pending.replace(final)
+            gcs.upload_file(path, f"{destination.rstrip('/')}/{RECORD_NAME}", create_only=True)
+            return
+        target = Path(destination)
+        if not target.is_absolute():
+            raise AccessCheckError("a local destination must be an absolute path")
+        target.mkdir(parents=True, exist_ok=True)
+        final = target / RECORD_NAME
+        if final.exists():
+            raise AccessCheckError("a record is written once")
+        pending = target / f".{RECORD_NAME}.pending"
+        pending.write_bytes(data)
+        pending.replace(final)
+
+
+# Each run argument, the field it is recorded as, and the shape it must have.
+_RUN_FIELDS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    ("job_name", "job_name", _JOB_NAME_RE),
+    ("plan", "plan", _PLAN_RE),
+    ("plan_sha256", "plan_sha256", _HEX64_RE),
+    ("bucket", "bucket", _BUCKET_RE),
+    ("prefix", "prefix", _PREFIX_RE),
+    ("region", "region", _REGION_RE),
+    ("auth_role", "auth_role", _ROLE_RE),
+    ("toolbox_digest", "toolbox_image_digest", _DIGEST_RE),
+    ("expect_harness_revision", "harness_revision", _HEX40_RE),
+    ("expect_toolbox_manifest_sha256", "toolbox_manifest_sha256", _HEX64_RE),
+    ("expect_source_sha256", "expected_source_sha256", _HEX64_RE),
+)
 
 
 def run(
@@ -639,81 +829,85 @@ def run(
     environ: Mapping[str, str] | None = None,
     transport: Transport | None = None,
 ) -> int:
-    """Refuse, fail or pass, and in every case write and publish the record."""
+    """Refuse, fail or pass, and in every case write and publish the record.
+
+    ``transport`` exists for tests, which reach a stub through it; it cannot be
+    chosen from the command line, the environment or a plan. Without it the
+    one transport is TLS to the host the validated bucket and region derive.
+    """
     environment = os.environ if environ is None else environ
     record: dict[str, Any] = {
         "schema": RECORD_SCHEMA,
-        "record_type": "live-access-check",
+        "record_type": RECORD_TYPE,
         "measurement": False,
-        "about": (
-            "the effective-access check docs/methodology.md requires before a live "
-            "plan's signed cells are dispatched; not a measurement of any listing tool"
-        ),
+        "about": ABOUT,
         "outcome": "refused",
         "reasons": [],
         "started_at": datetime.now(UTC).isoformat(),
-        "job_name": args.job_name,
-        "plan": args.plan,
-        "plan_sha256": args.plan_sha256,
-        "bucket": args.bucket,
-        "prefix": args.prefix,
-        "region": args.region,
-        "auth_role": args.auth_role,
-        "credential_source": (
-            f"the job's secret variable {CREDENTIAL_ENV_VAR}, as a signed case receives it"
-        ),
-        "toolbox_image_digest": args.toolbox_digest,
-        "harness_revision": args.expect_harness_revision,
+        "credential_source": CREDENTIAL_SOURCE,
         "client": {
             "library": "Python http.client, with this module's SigV4 signer",
             "python": platform.python_version(),
             "source_sha256": source_sha256(),
             "user_agent": USER_AGENT,
-            "connections": 1,
             "retries": 0,
+            "redirects_followed": False,
             "max_requests": MAX_REQUESTS,
             "page_size": PAGE_SIZE,
         },
     }
+    reasons: list[str] = record["reasons"]
+    for name, recorded, shape in _RUN_FIELDS:
+        value = getattr(args, name)
+        valid = isinstance(value, str) and shape.fullmatch(value) is not None
+        record[recorded] = value if valid else None
+        if not valid:
+            reasons.append(f"invalid argument: --{name.replace('_', '-')}")
+    if not reasons:
+        target_reason = valid_target(args.bucket, args.region, args.prefix)
+        if target_reason is not None:
+            reasons.append(target_reason)
     credential: Credential | None = None
-    try:
-        if args.expect_source_sha256 != record["client"]["source_sha256"]:
-            raise AccessCheckError(
-                "this image carries other check code than the job was rendered from"
-            )
-        check_image(
-            Path(args.image_metadata),
-            args.expect_harness_revision,
-            args.expect_toolbox_manifest_sha256,
-        )
-        credential = credential_from_environment(environment)
-    except AccessCheckError as exc:
-        record["reasons"].append(str(exc))
-    if credential is not None:
-        target = Target(args.bucket, args.region, args.endpoint)
-        record["endpoint_host"] = target.host
-        checker: Checker | None = None
+    checker: Checker | None = None
+    if not reasons:
         try:
-            sender = transport if transport is not None else HTTPTransport(target.url)
-            checker = Checker(target, args.prefix, credential, sender)
+            if args.expect_source_sha256 != record["client"]["source_sha256"]:
+                raise AccessCheckError(
+                    "this image carries other check code than the job was rendered from"
+                )
+            check_image(
+                Path(IMAGE_METADATA),
+                args.expect_harness_revision,
+                args.expect_toolbox_manifest_sha256,
+            )
+            credential = credential_from_environment(environment)
+        except AccessCheckError as exc:
+            reasons.append(str(exc))
+    if credential is not None:
+        target = Target(args.bucket, args.region)
+        record["endpoint_host"] = target.host
+        sender = transport if transport is not None else HTTPTransport.to_s3(target.host)
+        checker = Checker(target, args.prefix, credential, sender)
+        try:
             record.update(run_checks(checker))
-        except Exception as exc:  # the record still says what happened, by type only
+        except Exception:  # the record still says the check stopped; no text from it
             record["outcome"] = "fail"
-            record["reasons"].append(f"the check stopped: {type(exc).__name__}")
-            if checker is not None:
-                record["requests"] = checker.requests
-                record["request_count"] = len(checker.requests)
+            reasons.append("the check stopped on an unexpected error")
+            record["requests"] = checker.requests
+            record["request_count"] = len(checker.requests)
         finally:
-            if checker is not None and isinstance(checker.transport, HTTPTransport):
-                checker.transport.close()
+            record["connections_opened"] = sender.connections_opened
+            sender.close()
     record["finished_at"] = datetime.now(UTC).isoformat()
-    final = redacted(record, credential)
-    with tempfile.TemporaryDirectory() as scratch:
-        path = Path(scratch) / RECORD_NAME
-        path.write_text(json.dumps(final, indent=2, sort_keys=True) + "\n")
-        publish(path, args.destination)
-    print(f"live_access_check: {final['outcome']}; record at {args.destination}")
-    return 0 if final["outcome"] == "pass" else 1
+    secrets = [
+        *(credential.values() if credential is not None else ()),
+        *(checker.signatures if checker is not None else ()),
+    ]
+    data = final_record(record, secrets, record.get("bucket"), record.get("region"))
+    publish(data, args.destination)
+    outcome = json.loads(data)["outcome"]
+    print(f"live_access_check: {outcome}")
+    return 0 if outcome == "pass" else 1
 
 
 # ---------------------------------------------------------------------------
@@ -736,6 +930,8 @@ def signing_role(plan: Any) -> str:
         raise AccessCheckError("no case in the plan signs; it needs no access check")
     if len(roles) > 1:
         raise AccessCheckError(f"the plan's cases sign under several roles: {', '.join(roles)}")
+    if _ROLE_RE.fullmatch(roles[0]) is None:
+        raise AccessCheckError(f"role {roles[0]!r} is not a role name")
     return roles[0]
 
 
@@ -749,16 +945,15 @@ def render(args: argparse.Namespace, *, now: datetime | None = None) -> Job:
         plan_path = Path(args.plan).resolve().relative_to(REPOSITORY_ROOT).as_posix()
     except ValueError:
         raise AccessCheckError("the plan must be a file of this repository") from None
+    if _PLAN_RE.fullmatch(plan_path) is None:
+        raise AccessCheckError(f"plan {plan_path!r} is not under benchmark/plans/")
     plan = campaign.load_campaign_plan(Path(args.plan))
     if plan.replay is not None:
         raise AccessCheckError("the plan serves a replay fixture; the check is for a live bucket")
     role = signing_role(plan)
-    if _BUCKET_RE.fullmatch(plan.bucket) is None:
-        raise AccessCheckError(
-            f"bucket {plan.bucket!r} cannot be addressed virtual-hosted over TLS by this check"
-        )
-    if _REGION_RE.fullmatch(plan.region) is None:
-        raise AccessCheckError(f"region {plan.region!r} is not an AWS region name")
+    reason = valid_target(plan.bucket, plan.region, campaign.TARGET_PREFIX)
+    if reason is not None:
+        raise AccessCheckError(f"{plan.bucket} in {plan.region}: {reason}")
     if not args.authenticated_worker_sa or any(c.isspace() for c in args.authenticated_worker_sa):
         raise AccessCheckError(
             f"a signed check runs as the signing worker identity: role {role} requires "
@@ -891,8 +1086,6 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     running.add_argument("--expect-toolbox-manifest-sha256", required=True)
     running.add_argument("--expect-source-sha256", required=True)
     running.add_argument("--destination", required=True)
-    running.add_argument("--endpoint", help=argparse.SUPPRESS)
-    running.add_argument("--image-metadata", default=IMAGE_METADATA, help=argparse.SUPPRESS)
     return parser.parse_args(argv)
 
 

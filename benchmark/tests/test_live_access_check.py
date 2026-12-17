@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import base64
+import http.client
 import json
+import re
 import threading
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, ClassVar
-from urllib.parse import parse_qsl, quote, unquote, urlsplit
+from urllib.parse import parse_qsl, quote, quote_plus, unquote, urlsplit
 from xml.sax.saxutils import escape as xml_escape
 
 import pytest
@@ -21,6 +24,7 @@ from benchmark.live_access_check import (
     AccessCheckError,
     Checker,
     Credential,
+    Page,
     Response,
     Target,
 )
@@ -33,44 +37,66 @@ NOW = datetime(2026, 12, 17, 12, 34, 56, tzinfo=UTC)
 ACCESS_KEY = "AKIDMADEUPFORTEST"
 SECRET_KEY = "made/up+secret=key"
 TOKEN = "made-up-session-token/+="
-CREDENTIAL = Credential(ACCESS_KEY, SECRET_KEY)
-PAYLOAD = f"AWS_ACCESS_KEY_ID={ACCESS_KEY}\nAWS_SECRET_ACCESS_KEY={SECRET_KEY}\n"
+CREDENTIAL = Credential(ACCESS_KEY, SECRET_KEY, TOKEN)
+PAYLOAD = (
+    f"AWS_ACCESS_KEY_ID={ACCESS_KEY}\nAWS_SECRET_ACCESS_KEY={SECRET_KEY}\n"
+    f"AWS_SESSION_TOKEN={TOKEN}\n"
+)
+# "10" in fullwidth digits: int() accepts it, a Content-Length must not.
+FULLWIDTH_TEN = chr(0xFF11) + chr(0xFF10)
+ETAG_A, ETAG_B, ETAG_C = ('"' + c * 32 + '"' for c in "abc")
 OBJECTS = [
-    ("gfs/2026/a.grib2", 10, '"etag-a"'),
-    ("gfs/2026/b.grib2", 20, '"etag-b"'),
-    ("gfs/2026/c d+e.grib2", 30, '"etag-c"'),
+    ("gfs/2026/a.grib2", 10, ETAG_A),
+    ("gfs/2026/b.grib2", 20, ETAG_B),
+    ("gfs/2026/c d+e.grib2", 30, ETAG_C),
 ]
+
+
+def secret_forms(value: str) -> list[str]:
+    """How a reflected secret could be spelled in a record."""
+    raw = value.encode()
+    return [
+        value,
+        quote(value, safe=""),
+        quote_plus(value),
+        base64.b64encode(raw).decode(),
+        raw.hex(),
+    ]
+
+
+FORBIDDEN = [form for value in CREDENTIAL.values() for form in secret_forms(value)]
 
 
 # ---------------------------------------------------------------------------
 # A stub S3: lists OBJECTS, answers HEAD, and can be told to misbehave per check.
 
 
-def listing_body(rows: list[tuple[str, int, str]], *, truncated: bool = False) -> bytes:
+def listing_body(
+    rows: list[tuple[str, int, str]],
+    *,
+    truncated: str | None = "false",
+) -> bytes:
     contents = "".join(
         f"<Contents><Key>{quote(key, safe='/')}</Key><Size>{size}</Size>"
         f"<ETag>{xml_escape(etag, {chr(34): '&quot;'})}</ETag></Contents>"
         for key, size, etag in rows
     )
+    flag = "" if truncated is None else f"<IsTruncated>{truncated}</IsTruncated>"
     return (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">'
         f"<Name>b</Name><EncodingType>url</EncodingType><KeyCount>{len(rows)}</KeyCount>"
-        f"<IsTruncated>{'true' if truncated else 'false'}</IsTruncated>{contents}"
-        "</ListBucketResult>"
+        f"{flag}{contents}</ListBucketResult>"
     ).encode()
 
 
 def error_body(code: str) -> bytes:
     # A real SignatureDoesNotMatch body echoes the access key id; the record
-    # must take only the code from it.
+    # takes nothing but an allowlisted code from it.
     return (
-        f"<Error><Code>{code}</Code><AWSAccessKeyId>{ACCESS_KEY}</AWSAccessKeyId>"
+        f"<Error><Code>{xml_escape(code)}</Code><AWSAccessKeyId>{ACCESS_KEY}</AWSAccessKeyId>"
         "<StringToSign>AWS4-HMAC-SHA256 ...</StringToSign></Error>"
     ).encode()
-
-
-Override = Callable[[str, bool], Response | Exception | None]
 
 
 class FakeS3:
@@ -80,21 +106,25 @@ class FakeS3:
         self,
         rows: list[tuple[str, int, str]] | None = None,
         *,
-        truncated: bool = False,
+        truncated: str | None = "false",
         overrides: Mapping[tuple[str, bool], Response | Exception] | None = None,
     ) -> None:
         self.rows = OBJECTS if rows is None else rows
         self.truncated = truncated
         self.overrides = dict(overrides or {})
         self.sent: list[tuple[str, str, dict[str, str]]] = []
+        self.connections_opened = 0
+        self.closed = False
 
     def send(self, method: str, target: str, headers: Mapping[str, str]) -> Response:
+        self.connections_opened = 1
         self.sent.append((method, target, dict(headers)))
         signed = "authorization" in headers
-        kind = "list" if method == "GET" else "head"
+        kind = "list"
+        key = ""
         if method == "HEAD":
             key = unquote(urlsplit(target).path.lstrip("/"))
-            kind = "head-existing" if key == self.rows[0][0] else "head-absent"
+            kind = "head-existing" if self.rows and key == self.rows[0][0] else "head-absent"
         override = self.overrides.get((kind, signed))
         if isinstance(override, Exception):
             raise override
@@ -106,6 +136,15 @@ class FakeS3:
         if not found:
             return Response(404, None, None, b"")
         return Response(200, str(found[0][1]), found[0][2], b"")
+
+    def close(self) -> None:
+        self.closed = True
+
+
+@pytest.fixture(autouse=True)
+def image_metadata(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The toolbox metadata the worker reads, here a file of the test's own."""
+    monkeypatch.setattr(live_access_check, "IMAGE_METADATA", str(tmp_path / "image-metadata.json"))
 
 
 def check(fake: FakeS3, prefix: str = "gfs/") -> dict[str, Any]:
@@ -136,7 +175,7 @@ def test_the_signer_reproduces_two_fixed_vectors() -> None:
             ("prefix", "gfs/2026 x+y/"),
         ],
         region="us-east-1",
-        credential=Credential(ACCESS_KEY, SECRET_KEY, TOKEN),
+        credential=CREDENTIAL,
         now=NOW,
     )
     assert listing["authorization"] == (
@@ -150,7 +189,7 @@ def test_the_signer_reproduces_two_fixed_vectors() -> None:
         target.path("gfs/2026/a b+c~d/é.grib2"),
         [],
         region="us-east-1",
-        credential=CREDENTIAL,
+        credential=Credential(ACCESS_KEY, SECRET_KEY),
         now=NOW,
     )
     assert head["authorization"].endswith(
@@ -160,8 +199,42 @@ def test_the_signer_reproduces_two_fixed_vectors() -> None:
 
 
 def test_the_credential_never_shows_in_its_repr() -> None:
-    shown = repr(Credential(ACCESS_KEY, SECRET_KEY, TOKEN))
+    shown = repr(CREDENTIAL)
     assert ACCESS_KEY not in shown and SECRET_KEY not in shown and TOKEN not in shown
+
+
+# ---------------------------------------------------------------------------
+# Where requests go
+
+
+def test_the_only_host_is_the_buckets_own_virtual_hosted_name() -> None:
+    target = Target("example-bucket", "us-east-1")
+    assert target.host == "example-bucket.s3.us-east-1.amazonaws.com"
+    transport = live_access_check.HTTPTransport.to_s3(target.host)
+    connection = transport.connection
+    assert isinstance(connection, http.client.HTTPSConnection)
+    assert (connection.host, connection.port) == (target.host, 443)
+    assert connection.auto_open == 0
+
+
+@pytest.mark.parametrize(
+    ("bucket", "region"),
+    [
+        ("evil.example.com", "us-east-1"),
+        ("bucket/../x", "us-east-1"),
+        ("Bucket", "us-east-1"),
+        ("example-bucket", "us-east-1.evil.test"),
+        ("example-bucket", "x"),
+    ],
+)
+def test_a_target_outside_the_buckets_own_name_is_refused(bucket: str, region: str) -> None:
+    with pytest.raises(AccessCheckError):
+        Target(bucket, region)
+
+
+def test_the_worker_takes_no_endpoint_from_its_command_line(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit):
+        live_access_check.parse_args([*run_args(tmp_path), "--endpoint", "https://e.test"])
 
 
 # ---------------------------------------------------------------------------
@@ -192,9 +265,13 @@ def test_a_passing_check_sends_six_serial_requests_in_order() -> None:
     assert result["request_count"] == len(fake.sent) == MAX_REQUESTS
     unsigned, signed = result["requests"][:2]
     assert unsigned["rows_sha256"] == signed["rows_sha256"]
-    assert unsigned["key_count"] == 3 and unsigned["first_key"] == OBJECTS[0][0]
+    assert unsigned["key_count"] == 3 and unsigned["is_truncated"] is False
     assert result["requests"][2]["content_length"] == 10
-    assert result["requests"][2]["etag"] == '"etag-a"'
+    assert result["requests"][2]["etag"] == ETAG_A
+    assert result["absent_key"] == {
+        "shown_absent": True,
+        "proof": "after_first_key_of_complete_page_and_not_listed",
+    }
     # Every request names the study; an unsigned one carries no signing header.
     for (_method, _target, headers), entry in zip(fake.sent, result["requests"], strict=True):
         assert headers["user-agent"] == USER_AGENT
@@ -202,8 +279,34 @@ def test_a_passing_check_sends_six_serial_requests_in_order() -> None:
         assert ("x-amz-date" in headers) is entry["signed"]
 
 
+def test_no_response_derived_text_reaches_a_request_entry() -> None:
+    """Keys, queries and bodies are not recorded: only closed shapes."""
+    result = check(FakeS3())
+    text = json.dumps(result)
+    for key, _size, _etag in OBJECTS:
+        assert key not in text and quote(key, safe="/") not in text
+    allowed = {
+        "check",
+        "method",
+        "signed",
+        "status",
+        "error",
+        "started_at",
+        "finished_at",
+        "page",
+        "error_code",
+        "key_count",
+        "is_truncated",
+        "rows_sha256",
+        "content_length",
+        "etag",
+    }
+    for entry in result["requests"]:
+        assert set(entry) <= allowed
+
+
 def test_the_listing_asks_for_one_first_page_of_the_prefix() -> None:
-    fake = FakeS3()
+    fake = FakeS3(rows=[("gfs/2026 x/a", 1, ETAG_A)])
     check(fake, prefix="gfs/2026 x/")
     target = urlsplit(fake.sent[0][1])
     assert target.path == "/"
@@ -229,20 +332,32 @@ FAILURES: list[tuple[str, dict[tuple[str, bool], Response | Exception], dict[str
         "403 SignatureDoesNotMatch",
     ),
     (
+        "signed listing refused with an unknown code",
+        {("list", True): Response(403, None, None, error_body("SomethingNew"))},
+        {"signed_listing": "fail"},
+        "403 other",
+    ),
+    (
         "signed listing differs",
         {
             ("list", True): Response(
-                200, None, None, listing_body([*OBJECTS[:2], (OBJECTS[2][0], 30, '"other"')])
+                200, None, None, listing_body([*OBJECTS[:2], (OBJECTS[2][0], 30, ETAG_A)])
             )
         },
         {"signed_listing": "fail"},
-        "rows differ",
+        "rows or truncation differ",
+    ),
+    (
+        "signed listing truncated differently",
+        {("list", True): Response(200, None, None, listing_body(OBJECTS, truncated="true"))},
+        {"signed_listing": "fail"},
+        "rows or truncation differ",
     ),
     (
         "signed listing unreadable",
         {("list", True): Response(200, None, None, b"<not-xml")},
         {"signed_listing": "fail"},
-        "did not parse",
+        "the page is malformed",
     ),
     (
         "signed HEAD on the object refused",
@@ -252,13 +367,19 @@ FAILURES: list[tuple[str, dict[tuple[str, bool], Response | Exception], dict[str
     ),
     (
         "signed HEAD on the object with another size",
-        {("head-existing", True): Response(200, "11", '"etag-a"', b"")},
+        {("head-existing", True): Response(200, "11", ETAG_A, b"")},
+        {"signed_head_existing": "fail"},
+        "size or ETag differs",
+    ),
+    (
+        "signed HEAD on the object with a malformed size",
+        {("head-existing", True): Response(200, FULLWIDTH_TEN, ETAG_A, b"")},
         {"signed_head_existing": "fail"},
         "size or ETag differs",
     ),
     (
         "signed HEAD on the object with another ETag",
-        {("head-existing", True): Response(200, "10", '"etag-z"', b"")},
+        {("head-existing", True): Response(200, "10", ETAG_B, b"")},
         {"signed_head_existing": "fail"},
         "size or ETag differs",
     ),
@@ -270,15 +391,15 @@ FAILURES: list[tuple[str, dict[tuple[str, bool], Response | Exception], dict[str
     ),
     (
         "signed HEAD on the absent key answered 200",
-        {("head-absent", True): Response(200, "1", '"x"', b"")},
+        {("head-absent", True): Response(200, "1", ETAG_A, b"")},
         {"signed_head_absent": "fail"},
-        "expected 404",
+        "200; expected 404",
     ),
     (
         "connection dropped",
         {("head-existing", True): ConnectionResetError("peer reset")},
         {"signed_head_existing": "fail"},
-        "no response (ConnectionResetError)",
+        "no response (connection_lost)",
     ),
 ]
 
@@ -316,7 +437,7 @@ def test_unsigned_heads_are_recorded_whatever_they_answer() -> None:
     result = check(
         FakeS3(
             overrides={
-                ("head-existing", False): Response(403, None, None, b""),
+                ("head-existing", False): Response(403, FULLWIDTH_TEN, "garbage", b""),
                 ("head-absent", False): Response(403, None, None, b""),
             }
         )
@@ -324,10 +445,58 @@ def test_unsigned_heads_are_recorded_whatever_they_answer() -> None:
     assert result["outcome"] == "pass"
     assert result["checks"]["unsigned_head_existing"] == {"outcome": "recorded", "reason": "403"}
     assert result["checks"]["unsigned_head_absent"] == {"outcome": "recorded", "reason": "403"}
+    entry = result["requests"][4]
+    assert entry["content_length"] == "unparseable" and entry["etag"] == "unparseable"
 
 
 # ---------------------------------------------------------------------------
-# The absent key
+# Pages and the absent key
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        listing_body(OBJECTS, truncated=None),
+        listing_body(OBJECTS, truncated="maybe"),
+        listing_body(OBJECTS, truncated=""),
+        listing_body(list(reversed(OBJECTS))),
+        listing_body([*OBJECTS, ("other/x", 1, ETAG_A)]),
+        listing_body([(OBJECTS[0][0], 10, ETAG_A), (OBJECTS[0][0], 10, ETAG_A)]),
+        listing_body([]).replace(b"ListBucketResult", b"ListAllMyBucketsResult"),
+    ],
+    ids=[
+        "no flag",
+        "invalid flag",
+        "empty flag",
+        "out of order",
+        "outside prefix",
+        "duplicate key",
+        "not a listing",
+    ],
+)
+def test_a_malformed_page_is_rejected_before_any_absence_is_derived(body: bytes) -> None:
+    with pytest.raises(AccessCheckError):
+        live_access_check.parse_listing(body, "gfs/")
+    result = check(FakeS3(overrides={("list", False): Response(200, None, None, body)}))
+    assert result["requests"][0]["page"] == "malformed"
+    assert result["checks"]["unsigned_listing"] == {
+        "outcome": "fail",
+        "reason": "200, but the page is malformed",
+    }
+    assert result["outcome"] == "fail"
+
+
+def test_a_one_row_page_without_a_truncation_flag_proves_nothing() -> None:
+    """The reviewer's case: read as complete, it would have proven absence."""
+    body = listing_body(OBJECTS[:1], truncated=None)
+    fake = FakeS3(
+        overrides={
+            ("list", False): Response(200, None, None, body),
+            ("list", True): Response(200, None, None, body),
+        }
+    )
+    result = check(fake)
+    assert result["outcome"] == "fail" and result["absent_key"] is None
 
 
 def test_the_absent_key_is_derived_from_the_first_key_and_sorts_after_it() -> None:
@@ -340,34 +509,33 @@ def test_the_absent_key_is_derived_from_the_first_key_and_sorts_after_it() -> No
 
 
 @pytest.mark.parametrize(
-    ("rows", "truncated", "proven"),
+    ("rows", "truncated", "proof"),
     [
-        # Between the first and last keys of a truncated page, and not on it.
-        (OBJECTS, True, True),
-        # A complete page covers everything after its first key.
-        (OBJECTS[:1], False, True),
-        # A truncated page whose last key sorts before it proves nothing.
-        (OBJECTS[:1], True, False),
+        (OBJECTS, True, "inside_first_to_last_key_and_not_listed"),
+        (OBJECTS[:1], False, "after_first_key_of_complete_page_and_not_listed"),
+        (OBJECTS[:1], True, "after_last_key_of_truncated_page"),
     ],
 )
-def test_the_absent_key_is_shown_absent_only_by_the_page_itself(
-    rows: list[tuple[str, int, str]], truncated: bool, proven: bool
+def test_the_absent_key_is_shown_absent_only_inside_the_pages_range(
+    rows: list[tuple[str, int, str]], truncated: bool, proof: str
 ) -> None:
     derived = live_access_check.absent_key(rows[0][0])
-    assert live_access_check.shown_absent(derived, rows, truncated)[0] is proven
+    proven, said = live_access_check.shown_absent(derived, Page(rows, truncated), "gfs/")
+    assert said == proof and proven is proof.endswith("not_listed")
 
 
-def test_a_derived_key_on_the_page_is_not_absent() -> None:
+def test_a_constructed_key_on_the_page_or_outside_the_prefix_is_not_absent() -> None:
     derived = live_access_check.absent_key(OBJECTS[0][0])
-    rows = [OBJECTS[0], (derived, 1, '"x"'), *OBJECTS[1:]]
-    assert live_access_check.shown_absent(derived, rows, True) == (
+    on_page = Page([OBJECTS[0], (derived, 1, ETAG_A), *OBJECTS[1:]], True)
+    assert live_access_check.shown_absent(derived, on_page, "gfs/") == (False, "on_page")
+    assert live_access_check.shown_absent(derived, Page(OBJECTS, True), "other/") == (
         False,
-        "the derived key is on the listed page",
+        "outside_prefix",
     )
 
 
 def test_an_unproven_absent_key_is_not_asked_for_and_the_check_fails() -> None:
-    fake = FakeS3(rows=OBJECTS[:1], truncated=True)
+    fake = FakeS3(rows=OBJECTS[:1], truncated="true")
     result = check(fake)
     assert result["outcome"] == "fail"
     assert outcomes(result)["signed_head_absent"] == "not_run"
@@ -377,22 +545,11 @@ def test_an_unproven_absent_key_is_not_asked_for_and_the_check_fails() -> None:
 
 
 # ---------------------------------------------------------------------------
-# The record
+# Reflection: what an adversarial response can and cannot get into the record
 
 
-def test_the_record_withholds_a_credential_value_or_pattern() -> None:
-    clean = {"schema": live_access_check.RECORD_SCHEMA, "outcome": "pass", "bucket": "b"}
-    assert live_access_check.redacted(clean, CREDENTIAL) == clean
-    for leak in (SECRET_KEY, ACCESS_KEY, "AKIA" + "Z" * 16):
-        withheld = live_access_check.redacted({**clean, "note": leak}, CREDENTIAL)
-        assert withheld["outcome"] == "withheld"
-        assert leak not in json.dumps(withheld)
-
-
-def run_args(
-    tmp_path: Path, *, endpoint: str | None = None, metadata: Mapping[str, str] | None = None
-) -> list[str]:
-    path = tmp_path / "image-metadata.json"
+def run_args(tmp_path: Path, *, metadata: Mapping[str, str] | None = None) -> list[str]:
+    path = Path(live_access_check.IMAGE_METADATA)
     path.write_text(
         json.dumps(metadata or {"harness_revision": "d" * 40, "toolbox_manifest_sha256": "9" * 64})
     )
@@ -410,32 +567,137 @@ def run_args(
         *("--expect-toolbox-manifest-sha256", "9" * 64),
         *("--expect-source-sha256", live_access_check.source_sha256()),
         *("--destination", str(tmp_path / "out")),
-        *("--image-metadata", str(path)),
-        *(("--endpoint", endpoint) if endpoint else ()),
     ]
 
 
-def read_record(tmp_path: Path) -> dict[str, Any]:
-    record: dict[str, Any] = json.loads((tmp_path / "out" / RECORD_NAME).read_text())
+def record_bytes(tmp_path: Path) -> bytes:
+    return (tmp_path / "out" / RECORD_NAME).read_bytes()
+
+
+def run_with(tmp_path: Path, fake: FakeS3, argv: list[str] | None = None) -> dict[str, Any]:
+    args = live_access_check.parse_args(argv or run_args(tmp_path))
+    live_access_check.run(args, environ={CREDENTIAL_ENV_VAR: PAYLOAD}, transport=fake)
+    record: dict[str, Any] = json.loads(record_bytes(tmp_path))
     return record
 
 
-def test_a_run_writes_a_record_without_credential_or_headers(
+@pytest.mark.parametrize("form", FORBIDDEN)
+def test_a_reflected_secret_never_reaches_the_record(tmp_path: Path, form: str) -> None:
+    """An adversarial server echoes a credential form in every field it controls:
+    the HEAD ETag and length, the error code, a listed key and its ETag."""
+    reflected = [(f"gfs/{quote(form, safe='')}", 1, form)]
+    fake = FakeS3(
+        overrides={
+            ("list", False): Response(200, None, None, listing_body([*OBJECTS, *reflected])),
+            ("list", True): Response(403, None, None, error_body(form)),
+            ("head-existing", True): Response(200, form, form, b""),
+            ("head-existing", False): Response(200, "10", f'"{form}"', b""),
+            ("head-absent", True): Response(404, form, form, b""),
+        }
+    )
+    record = run_with(tmp_path, fake)
+    text = record_bytes(tmp_path).decode()
+    assert record["outcome"] == "fail"
+    for forbidden in FORBIDDEN:
+        assert forbidden not in text
+    assert record["requests"][1]["error_code"] == "other"
+    assert record["requests"][2]["etag"] == "unparseable"
+
+
+def test_the_scan_catches_every_form_and_the_generated_signatures() -> None:
+    signature = "f" * 64
+    clean = {"schema": live_access_check.RECORD_SCHEMA, "outcome": "pass"}
+    secrets = [*CREDENTIAL.values(), signature]
+    assert not live_access_check.leaks(json.dumps(clean).encode(), secrets)
+    for value in secrets:
+        raw = value.encode()
+        for form in (
+            value,
+            quote(value, safe=""),
+            re.sub(r"%[0-9A-F]{2}", lambda m: m.group(0).lower(), quote(value, safe="")),
+            quote_plus(value),
+            raw.hex(),
+            raw.hex().upper(),
+            base64.b64encode(raw).decode(),
+            base64.urlsafe_b64encode(b"x" + raw).decode(),
+            base64.b64encode(b"xy" + raw + b"z").decode(),
+        ):
+            text = json.dumps({**clean, "field": f"before {form} after"}).encode()
+            assert live_access_check.leaks(text, secrets), (value, form)
+
+
+def test_a_withheld_record_keeps_only_constants_and_the_validated_target() -> None:
+    record = {"schema": live_access_check.RECORD_SCHEMA, "prefix": quote(SECRET_KEY, safe="")}
+    secrets = list(CREDENTIAL.values())
+    stub = json.loads(
+        live_access_check.final_record(record, secrets, "example-bucket", "us-east-1")
+    )
+    assert stub["outcome"] == "withheld"
+    assert set(stub) == {
+        "schema",
+        "record_type",
+        "outcome",
+        "measurement",
+        "about",
+        "reasons",
+        "bucket",
+        "region",
+    }
+    # If even the stub matched, only the fixed marker is written.
+    marker = json.loads(
+        live_access_check.final_record(
+            record, [*secrets, "example-bucket"], "example-bucket", "us-east-1"
+        )
+    )
+    assert marker == live_access_check.WITHHELD_MARKER
+
+
+@pytest.mark.parametrize(
+    ("flag", "value"),
+    [
+        ("--bucket", "evil.example.com"),
+        ("--region", "us-east-1.evil.test"),
+        ("--prefix", f"gfs/{SECRET_KEY}%"),
+        ("--plan", "/etc/passwd"),
+        ("--job-name", "Bad Name"),
+    ],
+)
+def test_an_invalid_argument_is_a_refusal_that_records_no_value(
+    tmp_path: Path, flag: str, value: str
+) -> None:
+    argv = run_args(tmp_path)
+    argv[argv.index(flag) + 1] = value
+    fake = FakeS3()
+    record = run_with(tmp_path, fake, argv)
+    assert record["outcome"] == "refused"
+    assert f"invalid argument: {flag}" in record["reasons"]
+    assert value not in record_bytes(tmp_path).decode()
+    assert fake.sent == [] and "requests" not in record
+
+
+def test_a_run_writes_a_record_and_prints_nothing_credential_like(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    fake = FakeS3(overrides={("list", True): Response(403, None, None, error_body("Denied"))})
+    fake = FakeS3(overrides={("list", True): Response(403, None, None, error_body("AccessDenied"))})
     args = live_access_check.parse_args(run_args(tmp_path))
     code = live_access_check.run(args, environ={CREDENTIAL_ENV_VAR: PAYLOAD}, transport=fake)
+    captured = capsys.readouterr()
     assert code == 1
-    text = (tmp_path / "out" / RECORD_NAME).read_text()
+    text = record_bytes(tmp_path).decode()
     record = json.loads(text)
     assert record["schema"] == live_access_check.RECORD_SCHEMA
     assert record["measurement"] is False and record["outcome"] == "fail"
-    assert record["auth_role"] == "public-read"
-    assert record["requests"][1]["error_code"] == "Denied"
-    for forbidden in (ACCESS_KEY, SECRET_KEY, "authorization", "x-amz-date", "Signature="):
-        assert forbidden not in text
-        assert forbidden not in capsys.readouterr().out
+    assert record["auth_role"] == "public-read" and record["connections_opened"] == 1
+    assert record["requests"][1]["error_code"] == "AccessDenied"
+    signatures = [
+        h["authorization"].rpartition("=")[2] for _m, _t, h in fake.sent if "authorization" in h
+    ]
+    assert len(signatures) == 3
+    for stream in (text, captured.out, captured.err):
+        for forbidden in (*FORBIDDEN, *signatures, "authorization", "x-amz-date", "Signature="):
+            assert forbidden not in stream
+    assert captured.out == "live_access_check: fail\n" and captured.err == ""
+    assert fake.closed
 
 
 @pytest.mark.parametrize(
@@ -447,7 +709,7 @@ def test_a_run_writes_a_record_without_credential_or_headers(
             {CREDENTIAL_ENV_VAR: PAYLOAD},
             {"harness_revision": "e" * 40, "toolbox_manifest_sha256": "9" * 64},
             None,
-            "this image carries toolbox",
+            "another toolbox",
         ),
         ({CREDENTIAL_ENV_VAR: PAYLOAD}, None, "0" * 64, "other check code"),
     ],
@@ -467,48 +729,49 @@ def test_a_run_refuses_before_any_request(
     code = live_access_check.run(
         live_access_check.parse_args(argv), environ=environ, transport=fake
     )
-    record = read_record(tmp_path)
+    record = json.loads(record_bytes(tmp_path))
     assert code == 1 and record["outcome"] == "refused"
     assert any(reason in text for text in record["reasons"])
     assert fake.sent == [] and "requests" not in record
     assert "not a payload" not in json.dumps(record)
 
 
+# ---------------------------------------------------------------------------
+# One connection, over real HTTP to a loopback stub
+
+
 class _StubHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    seen: ClassVar[list[tuple[str, str, tuple[str, int], dict[str, str]]]] = []
+    close_each: ClassVar[bool] = False
+    seen: ClassVar[list[tuple[str, tuple[str, int], dict[str, str]]]] = []
 
-    def _answer(self, status: int, headers: dict[str, str], body: bytes) -> None:
-        self.send_response(status)
-        for name, value in {**headers, "Content-Length": str(len(body))}.items():
-            self.send_header(name, value)
-        self.end_headers()
-        if self.command != "HEAD":
-            self.wfile.write(body)
+    def _record(self) -> None:
+        headers = {name.lower(): value for name, value in self.headers.items()}
+        self.seen.append((self.command, self.client_address, headers))
+
+    def _close_headers(self) -> None:
+        if self.close_each:
+            self.send_header("Connection", "close")
+            self.close_connection = True
 
     def do_GET(self) -> None:
-        self.seen.append(
-            ("GET", self.path, self.client_address, {k.lower(): v for k, v in self.headers.items()})
-        )
-        self._answer(200, {}, listing_body(OBJECTS, truncated=True))
+        self._record()
+        body = listing_body(OBJECTS, truncated="true")
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self._close_headers()
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_HEAD(self) -> None:
-        self.seen.append(
-            (
-                "HEAD",
-                self.path,
-                self.client_address,
-                {k.lower(): v for k, v in self.headers.items()},
-            )
-        )
-        key = unquote(urlsplit(self.path).path.removeprefix("/example-bucket/"))
+        self._record()
+        key = unquote(urlsplit(self.path).path.lstrip("/"))
         found = [row for row in OBJECTS if row[0] == key]
-        if not found:
-            self._answer(404, {}, b"")
-            return
-        self.send_response(200)
-        self.send_header("Content-Length", str(found[0][1]))
-        self.send_header("ETag", found[0][2])
+        self.send_response(200 if found else 404)
+        self.send_header("Content-Length", str(found[0][1]) if found else "0")
+        if found:
+            self.send_header("ETag", found[0][2])
+        self._close_headers()
         self.end_headers()
 
     def log_message(self, *args: object) -> None:
@@ -516,26 +779,39 @@ class _StubHandler(BaseHTTPRequestHandler):
 
 
 @pytest.fixture
-def stub_endpoint() -> Iterator[str]:
+def stub_port() -> Iterator[int]:
     _StubHandler.seen = []
     server = ThreadingHTTPServer(("127.0.0.1", 0), _StubHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        yield f"http://127.0.0.1:{server.server_address[1]}"
+        yield int(server.server_address[1])
     finally:
+        _StubHandler.close_each = False
         server.shutdown()
         server.server_close()
 
 
-def test_a_run_over_http_uses_one_connection_and_passes(tmp_path: Path, stub_endpoint: str) -> None:
-    args = live_access_check.parse_args(run_args(tmp_path, endpoint=stub_endpoint))
-    assert live_access_check.run(args, environ={CREDENTIAL_ENV_VAR: PAYLOAD}) == 0
-    record = read_record(tmp_path)
+def loopback(port: int) -> live_access_check.HTTPTransport:
+    """The test-only way to a local server: injected, never chosen by argument."""
+    return live_access_check.HTTPTransport(http.client.HTTPConnection("127.0.0.1", port, timeout=5))
+
+
+def test_a_run_over_http_uses_one_connection_and_passes(tmp_path: Path, stub_port: int) -> None:
+    args = live_access_check.parse_args(run_args(tmp_path))
+    transport = loopback(stub_port)
+    assert (
+        live_access_check.run(args, environ={CREDENTIAL_ENV_VAR: PAYLOAD}, transport=transport) == 0
+    )
+    record = json.loads(record_bytes(tmp_path))
     assert record["outcome"] == "pass" and record["request_count"] == MAX_REQUESTS
+    assert record["connections_opened"] == 1
     seen = _StubHandler.seen
     assert [method for method, *_ in seen] == ["GET", "GET", "HEAD", "HEAD", "HEAD", "HEAD"]
-    assert len({address for _m, _p, address, _h in seen}) == 1
+    assert len({address for _m, address, _h in seen}) == 1
+    assert {headers["host"] for *_rest, headers in seen} == {
+        "example-bucket.s3.us-east-1.amazonaws.com"
+    }
     assert all(headers["user-agent"] == USER_AGENT for *_rest, headers in seen)
     assert ["authorization" in headers for *_rest, headers in seen] == [
         False,
@@ -547,9 +823,24 @@ def test_a_run_over_http_uses_one_connection_and_passes(tmp_path: Path, stub_end
     ]
 
 
-def test_a_transport_only_talks_https_or_to_loopback() -> None:
-    with pytest.raises(AccessCheckError):
-        live_access_check.HTTPTransport("http://example.test")
+def test_a_server_that_closes_the_connection_is_not_reconnected_to(
+    tmp_path: Path, stub_port: int
+) -> None:
+    _StubHandler.close_each = True
+    args = live_access_check.parse_args(run_args(tmp_path))
+    transport = loopback(stub_port)
+    assert (
+        live_access_check.run(args, environ={CREDENTIAL_ENV_VAR: PAYLOAD}, transport=transport) == 1
+    )
+    record = json.loads(record_bytes(tmp_path))
+    assert record["connections_opened"] == 1
+    assert len(_StubHandler.seen) == 1
+    # The unsigned page arrived; every later request found the connection closed.
+    assert [r["error"] for r in record["requests"]] == [None] + ["connection_lost"] * 5
+    assert record["checks"]["signed_listing"] == {
+        "outcome": "fail",
+        "reason": "no response (connection_lost)",
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -590,6 +881,7 @@ def test_the_job_carries_the_credential_only_as_a_signed_case_does(tmp_path: Pat
     commands = runnable["container"]["commands"]
     arguments = dict(zip(commands[3::2], commands[4::2], strict=True))
     assert commands[:3] == ["-m", "benchmark.live_access_check", "run"]
+    assert "--endpoint" not in arguments
     assert arguments["--bucket"] == "noaa-nws-fourcastnetgfs-pds"
     assert arguments["--region"] == "us-east-1"
     assert arguments["--prefix"] == ""
@@ -598,6 +890,10 @@ def test_the_job_carries_the_credential_only_as_a_signed_case_does(tmp_path: Pat
     assert arguments["--expect-source-sha256"] == live_access_check.source_sha256()
     assert runnable["container"]["imageUri"] == image_set_document()["image_uri"]
     assert request["labels"] == {"suite": SUITE, "role": "live-access-check"}
+    # What the controller renders, the worker accepts.
+    rendered = live_access_check.parse_args(["run", *commands[3:]])
+    for name, _recorded, shape in live_access_check._RUN_FIELDS:
+        assert shape.fullmatch(getattr(rendered, name)), name
 
 
 @pytest.mark.parametrize(
