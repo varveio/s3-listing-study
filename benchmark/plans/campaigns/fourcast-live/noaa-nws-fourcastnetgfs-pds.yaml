@@ -126,7 +126,7 @@
 # (`<suite>-<tool>-<hash12>-s<n>`, printed by submit). Read-only; it cannot
 # exit before it prints what it found:
 #   set -uo pipefail
-#   source "<playbook-settings.sh>"
+#   ST="<state-directory>"; source "<playbook-settings.sh>"
 #   J="<job>"; O="$ST/describe-$J"
 #   if gcloud batch jobs describe "$J" --project "$PROJECT" --location "$REGION" --format json > "$O.json" 2> "$O.err"; then
 #     jq -r '.status.state' "$O.json"
@@ -168,6 +168,7 @@
 #   (keys, sizes and digests hold arbitrary digits), so they are searched only
 #   for status-line shapes (T):
 #     set -uo pipefail
+#     ST="<state-directory>"; source "<playbook-settings.sh>"
 #     P="gs://$RESULTS_BUCKET/$SUITE/noaa-nws-fourcastnetgfs-pds/<attempt id>"
 #     D="$ST/inspect/<attempt id>"; mkdir -p "$D"
 #     S='SlowDown|Slow Down|ServiceUnavailable|Service Unavailable|Throttl|RequestLimitExceeded|(^|[^0-9])503([^0-9]|$)'
