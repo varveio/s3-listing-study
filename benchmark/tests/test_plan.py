@@ -19,6 +19,7 @@ import benchmark.plan_cli as bench_cli
 import benchmark.replay as replay_contract
 from benchmark.contract import TOOLBOX_TOOLS
 from benchmark.runtime import command_adapter as capsule
+from tests.test_campaign import unfrozen_plans_tree
 
 ROOT = Path(__file__).parents[2]
 REPLAY_CANARY = ROOT / "benchmark/plans/canaries/runner-replay-canary.yaml"
@@ -232,9 +233,13 @@ FROZEN_RELEASE = "2026-09-scale-diagnostics"
 FROZEN_TAG = "release/2026-09-scale-diagnostics"
 
 
-def _frozen_release_plans() -> dict[str, str]:
+SCREEN_RELEASE = "2026-12-functional-screen"
+SCREEN_TAG = "release/2026-12-functional-screen"
+
+
+def _frozen_release_plans(release: str = FROZEN_RELEASE) -> dict[str, str]:
     """Plan path -> the plan_sha256 the published rows carry for it."""
-    rows = (ROOT / "results" / FROZEN_RELEASE / "attempts.jsonl").read_text().splitlines()
+    rows = (ROOT / "results" / release / "attempts.jsonl").read_text().splitlines()
     bound: dict[str, set[str]] = {}
     for line in rows:
         source = json.loads(line)["source"]
@@ -245,32 +250,45 @@ def _frozen_release_plans() -> dict[str, str]:
 
 
 FROZEN_PLANS = _frozen_release_plans()
+SCREEN_PLANS = _frozen_release_plans(SCREEN_RELEASE)
+# Each frozen release: its tag, the plans its rows cite, and how many.
+FROZEN_RELEASES = {
+    FROZEN_RELEASE: (FROZEN_TAG, FROZEN_PLANS, 24),
+    SCREEN_RELEASE: (SCREEN_TAG, SCREEN_PLANS, 18),
+}
 
 
-def test_the_frozen_release_binds_the_plans_its_spec_names() -> None:
+@pytest.mark.parametrize("release", sorted(FROZEN_RELEASES))
+def test_the_frozen_release_binds_the_plans_its_spec_names(release: str) -> None:
+    tag, plans, count = FROZEN_RELEASES[release]
     spec = yaml.safe_load(
-        (ROOT / "benchmark/publication" / f"{FROZEN_RELEASE}.yaml").read_text(encoding="utf-8")
+        (ROOT / "benchmark/publication" / f"{release}.yaml").read_text(encoding="utf-8")
     )
-    assert spec["frozen_at_tag"] == FROZEN_TAG
-    assert set(spec["plans"].values()) == set(FROZEN_PLANS)
-    assert len(FROZEN_PLANS) == 24
+    assert spec["frozen_at_tag"] == tag
+    assert set(spec["plans"].values()) == set(plans)
+    assert len(plans) == count
 
 
-@pytest.mark.parametrize("plan_path", sorted(FROZEN_PLANS))
+@pytest.mark.parametrize(
+    ("release", "plan_path"),
+    [(release, path) for release, (_, plans, _) in FROZEN_RELEASES.items() for path in plans],
+)
 def test_a_plan_bound_to_a_frozen_release_keeps_its_bytes_and_is_refused_at_head(
-    plan_path: str,
+    release: str, plan_path: str
 ) -> None:
     """The release's rows cite these bytes; HEAD's capsules are not the ones that ran them.
 
-    Most of these plans run Swath with Java modes and JVM config keys, and one
-    inherits its mode from the shared defaults, so against a later capsule at
-    tools/swath/ some would fail on an undeclared key and others would resolve
-    silently to a different implementation. Refusing every one, naming the tag,
-    is the only answer that cannot be wrong.
+    The 2026-09 release's plans mostly run Swath with Java modes and JVM config
+    keys, so against a later capsule at tools/swath/ some would fail on an
+    undeclared key and others would resolve silently to a different
+    implementation. Every later capsule change carries the same risk for any
+    published plan. Refusing every one, naming the tag, is the only answer that
+    cannot be wrong.
     """
+    tag, plans, _ = FROZEN_RELEASES[release]
     path = ROOT / plan_path
-    assert hashlib.sha256(path.read_bytes()).hexdigest() == FROZEN_PLANS[plan_path]
-    with pytest.raises(bench.PlanError, match=f"frozen at tag {re.escape(FROZEN_TAG)}"):
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == plans[plan_path]
+    with pytest.raises(bench.PlanError, match=f"frozen at tag {re.escape(tag)}"):
         bench.Plan.load(path)
 
 
@@ -1486,8 +1504,11 @@ def test_a_tool_registered_later_leaves_every_committed_plan_as_it_is(tmp_path: 
     inventory, skipped = bench.late_registration_inventory(LATE_TOOL)
     assert skipped == ()
     plans = [plan for plan, _ in inventory]
-    assert {FOURCAST_RUNG, REPEATABILITY} <= set(plans)
-    assert any("/go-screen-addendum-" in plan for plan in plans)
+    assert REPEATABILITY in plans
+    # A plan bound to a frozen release is not listed: it no longer loads here.
+    frozen = {path for _, (_, bound, _) in FROZEN_RELEASES.items() for path in bound}
+    assert FOURCAST_RUNG in frozen
+    assert not frozen & set(plans)
     before = {plan: (ROOT / plan).read_bytes() for plan in plans}
     registered = {*TOOLBOX_TOOLS, LATE_TOOL}
     committed = bench.load_late_registrations()
@@ -1713,66 +1734,29 @@ def test_the_inventory_lists_a_plan_named_like_a_companion_file(
     assert skipped == ()
 
 
-def test_the_instrument_qualification_arms_differ_only_as_declared() -> None:
-    """A drift guard on the committed qualification plans: the old arm resolves
-    to the NARA rung's own settings, new-a differs from it only in the server
-    image, and new-b only in the image and the two declared index fields.
-
-    It compares resolved settings (replay document, mode, config, resources,
-    timeout, role, purpose, repetitions), and then recomputes the old arm's
-    case ids with the tool and platform slices the NARA receipt records for
-    the rung's two cells: they are the rung's recorded ids. Under a rebuilt
-    toolbox both arms get new ids."""
-    nara = ROOT / "benchmark/plans/campaigns/nara-replay"
-    stage = nara / "instrument-qualification-8506a81af0be"
-
-    def cases(path: Path) -> dict[tuple[str, str], dict[str, object]]:
-        loaded = bench.Plan.load(path)
-        resolved: dict[tuple[str, str], dict[str, object]] = {}
-        for case in loaded.cases:
-            assert case.replay is not None
-            resolved[(case.tool, case.label)] = {
-                "replay": json.loads(case.replay.canonical_json()),
-                "rest": (
-                    case.mode,
-                    json.dumps(dict(case.config), sort_keys=True),
-                    case.resources,
-                    case.timeout_s,
-                    case.auth_role,
-                    case.purpose,
-                    case.reps,
-                ),
-            }
-        return resolved
-
-    rung = cases(nara / "go-screen/nara-1950-census.yaml")
-    old = cases(stage / "old/nara-1950-census.yaml")
-    new_a = cases(stage / "new-a/nara-1950-census.yaml")
-    new_b = cases(stage / "new-b/nara-1950-census.yaml")
-    assert set(old) == set(new_a) == set(new_b) and len(old) == 2
-    build = (
-        "us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay"
-        "@sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0"
-    )
-    for key, cell in old.items():
-        assert rung[key]["replay"] == cell["replay"] and rung[key]["rest"] == cell["rest"]
-        expected_a = json.loads(json.dumps(cell["replay"]))
-        expected_a["backend"]["server_image_uri"] = build
-        assert new_a[key]["replay"] == expected_a and new_a[key]["rest"] == cell["rest"]
-        expected_b = json.loads(json.dumps(expected_a))
-        expected_b["allocation"].update(
-            replay_list_index_max_changes_per_page=1000000,
-            replay_list_index_max_bytes=268435456,
-        )
-        assert new_b[key]["replay"] == expected_b and new_b[key]["rest"] == cell["rest"]
-
+def test_a_replay_case_mints_the_recorded_case_id_from_its_recorded_slices(
+    tmp_path: Path,
+) -> None:
+    """A fixed replay identity vector: the NARA rung's two cells, as the
+    qualification's old arm restates them, resolved from a copy of that plan
+    (the committed one is frozen) with the tool and platform slices the NARA
+    receipt records, mint the case ids that receipt records."""
     from benchmark import campaign
 
+    relative = "nara-replay/instrument-qualification-8506a81af0be/old/nara-1950-census.yaml"
+    copy = tmp_path / "old" / "nara-1950-census.yaml"
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes(
+        (ROOT / "benchmark/plans/campaigns" / relative).read_bytes()
+        + b"# A test copy: not the bytes any release cites.\n"
+    )
     receipt = json.loads((ROOT / "receipts/nara-go-screen-20261216/receipt.json").read_text())
     resolved = receipt["resolved_cases"]
-    plan = bench.Plan.load(stage / "old/nara-1950-census.yaml")
+    plan = bench.Plan.load(copy)
     recorded = {"s7cmd": "s7cmd.13d9eeb44e9a", "s3p": "s3p.f65153832eb5"}
+    assert sorted(case.tool for case in plan.cases) == ["s3p", "s7cmd"]
     for case in plan.cases:
+        assert case.replay is not None
         inputs = resolved[recorded[case.tool]]
         minted, _ = campaign.case_identity(
             case,
@@ -1786,75 +1770,8 @@ def test_the_instrument_qualification_arms_differ_only_as_declared() -> None:
         assert minted == recorded[case.tool]
 
 
-_CAMPAIGNS = ROOT / "benchmark/plans/campaigns"
-# Each screen-controls plan, and the plans whose cells it repeats.
-_SCREEN_CONTROLS = {
-    "fourcast-replay/screen-controls-20261217/noaa-nws-fourcastnetgfs-pds.yaml": (
-        "fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml",
-        "fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml",
-        "fourcast-replay/go-screen-addendum-daft/noaa-nws-fourcastnetgfs-pds.yaml",
-    ),
-    "nara-replay/screen-controls-20261217/nara-1950-census.yaml": (
-        "nara-replay/go-screen/nara-1950-census.yaml",
-        "nara-replay/go-screen-addendum-daft/nara-1950-census.yaml",
-    ),
-}
-# The two revisits, the only cells whose limit moves: (tool, mode, width or prefix count).
-_REVISIT_TIMEOUTS: dict[tuple[str, str, object], int] = {
-    ("ps3", "list", 5000): 7200,
-    ("rclone", "recursive-walk", 8): 5400,
-}
-
-
-@pytest.mark.parametrize("relative", sorted(_SCREEN_CONTROLS))
-def test_a_screen_control_repeats_its_original_cell_on_the_qualified_build(relative: str) -> None:
-    """A drift guard on the screen-controls plans: each cell resolves to exactly
-    one original cell, with the same mode, config, resources, role, purpose and
-    repetitions, and the same replay document except the server image, which is
-    the build in its qualified configuration; the limit moves only for the two
-    revisits."""
-    build = (
-        "us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay"
-        "@sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0"
-    )
-    originals = [
-        case
-        for path in _SCREEN_CONTROLS[relative]
-        for case in bench.Plan.load(_CAMPAIGNS / path).cases
-    ]
-
-    def key(case: bench.Case) -> tuple[str, str, str]:
-        return case.tool, case.mode, json.dumps(dict(case.config), sort_keys=True)
-
-    controls = bench.Plan.load(_CAMPAIGNS / relative).cases
-    assert controls
-    for control in controls:
-        (original,) = [case for case in originals if key(case) == key(control)]
-        assert control.replay is not None and original.replay is not None
-        expected = json.loads(original.replay.canonical_json())
-        expected["backend"]["server_image_uri"] = build
-        assert json.loads(control.replay.canonical_json()) == expected
-        assert (
-            control.resources,
-            control.auth_role,
-            control.purpose,
-            control.reps,
-            control.heap_percent,
-        ) == (
-            original.resources,
-            original.auth_role,
-            original.purpose,
-            original.reps,
-            original.heap_percent,
-        )
-        assert original.timeout_s == 1800
-        config = dict(control.config)
-        knob = config.get("prefix_count", config.get("concurrency"))
-        assert control.timeout_s == _REVISIT_TIMEOUTS.get((control.tool, control.mode, knob), 1800)
-
-
-QUALIFICATION_STAGE = (
-    ROOT / "benchmark/plans/campaigns/nara-replay/instrument-qualification-8506a81af0be"
+QUALIFICATION_STAGE_PLAN = (
+    "nara-replay/instrument-qualification-8506a81af0be/{arm}/nara-1950-census.yaml"
 )
 BUILD_DIGEST = "sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0"
 
@@ -1870,17 +1787,16 @@ def unqualified_build(monkeypatch: pytest.MonkeyPatch) -> replay_contract.Replay
 
 
 def test_an_unqualified_image_loads_only_in_its_own_qualification_stage(
-    tmp_path: Path, unqualified_build: replay_contract.ReplayImage
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    unqualified_build: replay_contract.ReplayImage,
 ) -> None:
     """Its own stage under the repository's campaign tree, and nowhere else: not a
     matching directory outside the tree, nor a screen stage inside it."""
-    source = QUALIFICATION_STAGE / "new-a/nara-1950-census.yaml"
+    relative = QUALIFICATION_STAGE_PLAN.format(arm="new-a")
+    source = unfrozen_plans_tree(tmp_path, monkeypatch, relative) / "campaigns" / relative
     assert len(bench.Plan.load(source).cases) == 2
-    outside = (
-        tmp_path
-        / "benchmark/plans/campaigns/nara-replay/instrument-qualification-8506a81af0be"
-        / "new-a/nara-1950-census.yaml"
-    )
+    outside = tmp_path / "elsewhere/benchmark/plans/campaigns" / relative
     outside.parent.mkdir(parents=True)
     outside.write_bytes(source.read_bytes())
     with pytest.raises(bench.PlanError) as refused:
@@ -1893,11 +1809,8 @@ def test_an_unqualified_image_loads_only_in_its_own_qualification_stage(
     # The released image is qualified: its plans load wherever they sit.
     released = tmp_path / "anywhere/nara-1950-census.yaml"
     released.parent.mkdir(parents=True)
-    released.write_bytes(
-        (
-            ROOT / "benchmark/plans/campaigns/nara-replay/go-screen/nara-1950-census.yaml"
-        ).read_bytes()
-    )
+    rung = ROOT / "benchmark/plans/campaigns/nara-replay/go-screen/nara-1950-census.yaml"
+    released.write_bytes(rung.read_bytes() + b"# A test copy: not the bytes any release cites.\n")
     assert bench.Plan.load(released).cases
 
 
@@ -1925,17 +1838,19 @@ def test_the_qualification_stage_is_one_directory_of_the_campaign_tree(
 
 
 def test_the_qualified_build_takes_only_its_qualified_configuration_outside_its_stage(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The committed build is qualified as new-a, the image with its own options
     at their defaults: a plan anywhere may name it, but only its stage's plans may
     ask it for a newer option, as new-b does."""
     entry = replay_contract.APPROVED_GO_REPLAY_IMAGES[BUILD_DIGEST]
     assert entry.qualified and entry.qualified_options == frozenset()
+    arms = {arm: QUALIFICATION_STAGE_PLAN.format(arm=arm) for arm in ("new-a", "new-b")}
+    tree = unfrozen_plans_tree(tmp_path, monkeypatch, *arms.values())
     for arm, refused in (("new-a", False), ("new-b", True)):
-        source = QUALIFICATION_STAGE / arm / "nara-1950-census.yaml"
+        source = tree / "campaigns" / arms[arm]
         assert len(bench.Plan.load(source).cases) == 2
-        moved = tmp_path / arm / "nara-1950-census.yaml"
+        moved = tmp_path / "moved" / arm / "nara-1950-census.yaml"
         moved.parent.mkdir(parents=True)
         moved.write_bytes(source.read_bytes())
         if not refused:

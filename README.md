@@ -12,13 +12,18 @@ check. This repo is an attempt to fix that: install each tool, read how it
 works, run it, and write down what happened, with enough detail that you can
 check us.
 
-> **Current release: `2026-09-scale-diagnostics`.** Ten tools, replay
-> fixtures from 4 million to 143 million objects, plus single runs of one
-> tool on live S3. The biggest of those: Swath 0.3.2 (the Java implementation,
-> since rewritten in Go) listed a billion objects
-> in under four minutes and ten billion in under twenty, on one VM, each once. It is a set of
-> findings about what each tool does at scale, not a benchmark and not a
-> ranking. **[Read what we found →](RESULTS.md)**
+> **Current release: `2026-12-functional-screen`.** Thirteen tools screened
+> on the Go replay server under rules committed before the data (one reading
+> of the selection order was adopted after the first fixture's attempts and
+> is disclosed), with ten controls and a four-cell live-S3 stage. It records
+> what completed and what each run returned, not a benchmark and not a
+> ranking; neither Swath configuration, the tool we build, was selected.
+>
+> **Earlier release: `2026-09-scale-diagnostics`**, not superseded: the
+> Java-era scale diagnostics, ten tools on replay fixtures from 4 million to
+> 143 million objects plus single live-S3 runs of Swath's Java implementation,
+> which listed a billion objects in under four minutes and ten billion in
+> under twenty, on one VM, each once. **[Read what we found →](RESULTS.md)**
 
 ## Who is behind this
 
@@ -41,12 +46,13 @@ is being crowned. If you maintain one of these tools and we got it wrong,
 [please tell us](CONTRIBUTING.md); that is the most useful contribution this
 repo can get.
 
-## What we found, in one paragraph
+## What the 2026-09 release found, in one paragraph
 
 The interesting result is not who is fastest. It is that the tools use one
 of four strategies, and each strategy runs into a different wall for a
 different reason. **Serial** tools (aws-cli, minio-mc, s3kor, s5cmd on its
-own) are correct and tiny in memory but page one request at a time, so 143
+own) returned the fixture's count and used little memory, but page one
+request at a time, so 143
 million objects would be about 143,000 sequential requests. **Prefix
 discovery** (rclone's walk, s7cmd) fans out across directories, which is
 fast on a bushy namespace and collapses on a flat one: rclone's walk filled
@@ -65,10 +71,10 @@ with the runs behind each sentence, is on the [findings page](RESULTS.md).
   memory it used, what happened at the largest size we tried, and where the
   study chose not to go further.
 - **Do not take:** a speed ranking. Most runs went through a replay server
-  that imitates S3 with a fixed latency, that server had a defect that
-  happens to slow our own tool, the setups were not equal everywhere, and
-  each cell is a single run. The release's `manifest.json` says all of this
-  in machine-readable form.
+  that imitates S3 with a fixed latency, the Java-era server behind the
+  2026-09 release had a defect that happens to slow our own tool, the setups
+  were not equal everywhere, and each cell is a single run. Each release's
+  `manifest.json` carries its claim ceiling in machine-readable form.
 - **Also do not take:** a promise of reproducibility. You can audit every
   run (its command, versions, image digests, outcome), but the fixture bytes
   and the raw logs are not published, so you cannot rerun the identical
@@ -79,16 +85,16 @@ with the runs behind each sentence, is on the [findings page](RESULTS.md).
 | You want | Go to |
 | --- | --- |
 | The short version | [`RESULTS.md`](RESULTS.md) |
-| Every number and attempt id | [the release report](results/2026-09-scale-diagnostics/REPORT.md) |
-| The raw rows, one JSON object per run | [`results/2026-09-scale-diagnostics/`](results/2026-09-scale-diagnostics/) and the [release contract](results/README.md) |
+| Every number and attempt id | the release reports: [2026-12](results/2026-12-functional-screen/REPORT.md), [2026-09](results/2026-09-scale-diagnostics/REPORT.md) |
+| The raw rows, one JSON object per run | [`results/2026-12-functional-screen/`](results/2026-12-functional-screen/), [`results/2026-09-scale-diagnostics/`](results/2026-09-scale-diagnostics/) and the [release contract](results/README.md) |
 | How one tool lists, and how it did here | [`tools/`](tools/README.md), one page per tool |
 | How the replay instrument works and where it is wrong | [`docs/instrument.md`](docs/instrument.md) |
 | The plan we wrote before running anything | [`docs/methodology.md`](docs/methodology.md) |
 | The harness itself | [`benchmark/`](benchmark/README.md) |
 
 Every tool page has the same shape: what the tool is, how its listing works
-under the hood (with links into its source), what we saw in the current
-release, what we saw in the earlier groundwork runs, and what is still open.
+under the hood (with links into its source), what we saw in the
+`2026-09-scale-diagnostics` release, what we saw in the earlier groundwork runs, and what is still open.
 
 ## How we work
 
@@ -118,6 +124,7 @@ need no bucket, no credentials and no network.
 ```sh
 uv sync            # or: python3 -m venv .venv && .venv/bin/pip install -e .
 uv run pytest      # the whole suite
+uv run python -m benchmark.public_validate --release-dir results/2026-12-functional-screen
 uv run python -m benchmark.public_validate --release-dir results/2026-09-scale-diagnostics
 ```
 

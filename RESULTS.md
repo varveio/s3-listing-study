@@ -1,19 +1,134 @@
 # What we found
 
 We install S3 listing tools, study how they work, and run them against staged
-copies of real buckets. This release publishes an allowlisted row for every
+copies of real buckets. Each release publishes an allowlisted row for every
 releasable settled attempt, including failures and cancellations. The original
 ledger, logs, listing products and fixture bytes stay private. This page is
-the short version; every claim on it names its run in the table at the end,
-and the public rows are one click below.
+the short version; every claim on it names its run in a table, and the public
+rows are one click below.
 
-Every Swath figure on this page is the **Java implementation** of Swath
-(0.3.2 and earlier builds), the only one that ran in this release. Swath has
-since been rewritten in Go; the Go implementation has no row here, and nothing
-on this page describes it. The Java capsule is kept at
+Two releases, each a diagnostic release whose `manifest.json.claim_ceiling`
+bounds what may be read from it:
+
+- **`2026-12-functional-screen`, the current release**: a functional screen
+  of thirteen listing tools on the Go replay server, with ten controls and a
+  four-cell live-S3 stage.
+- **`2026-09-scale-diagnostics`**, not superseded: the record of the Java-era
+  scale diagnostics, ten tools on replay fixtures from 4 million to 143
+  million objects and single live-S3 runs of Swath's Java implementation.
+
+Varve maintains this repository and builds Swath, one of the tools in it;
+every page says so. Swath ran in the 2026-12 screen under the same rules as
+every other tool, and it was not selected.
+
+## The 2026-12 functional screen
+
+### What was run
+
+Thirteen tools, 28 configurations, against three staged replay fixtures in
+turn (FourCast, 4,081,170 objects; NARA, 13,540,310; a flat namespace,
+13,868,442). A configuration went on to the next fixture only if it passed
+the previous one, and the serial and assisted modes stayed on the first.
+Two configurations were then selected, one per listing category, and ran
+once more on a fixture of 143,008,674 objects. Ten controls and revisits
+repeated FourCast and NARA cells once on a newer replay build. Finally the
+two selected configurations ran once each against the live FourCast bucket,
+between two aws-cli reference listings. Each cell ran once, on Spot, apart
+from one replacement the rules allow.
+
+What was fixed before the data, and what was not
+([methodology](docs/methodology.md), "Limits of the screen's rules,
+recorded — 2026-12-17"): the screen's rules, eligibility, the selection order
+and the draw's seed were committed before the first FourCast attempt. The
+reading that "documented default width" means every stated setting at its
+default was adopted after the FourCast attempts, before NARA and flat ran,
+and it decided the prefix-discovery place.
+
+### What may be read from it
+
+- **Each cell's outcome class.** Over the four fixtures, 52 cells passed, 2
+  completed (the post-selection cells on the 143-million fixture), 2 were the
+  tool's own result (rclone's walk at width 8 on NARA, whose timeout was
+  below the walk's least possible time, and at width 64 on the flat fixture),
+  1 is unresolved (ps3 at prefix count 5000 on FourCast), and 55 were not
+  run, each for a stated reason.
+- **Counts.** Each row's count against its expected count: the fixture's
+  staged count, less any exclusion its mode registered. On NARA, rclone's
+  walk, Daft and DataChain omit the fixture's four zero-byte directory
+  markers by design, so their expected count is 13,540,306 against the
+  staged 13,540,310; five passing NARA cells and two NARA controls matched
+  that lower count. Either way this is count agreement, not key-by-key
+  verification.
+- **The selection and how it was drawn.** In prefix discovery the rule's
+  preferences (all five contract fields, then every stated setting at its
+  documented default) left one configuration: s7cmd at width 64, depth 2. In
+  range splitting they left two, s3p at width 100 and Swath at width 64, and
+  a seeded draw over their case ids chose s3p. Both selected configurations
+  completed on the 143-million fixture with the staged count.
+- **Swath.** Both Swath configurations, widths 16 and 64, passed all three
+  rungs. Width 16 left the selection at the documented-default step (its
+  width is not the default); width 64 lost the seeded draw. Swath v0.6.0's
+  range engine caps a bounded range's structure probe at two folder levels,
+  a fixed constant its source attributes to the FourCast bucket; no cell
+  compensates for it.
+- **The live stage's completion and count agreement.** All four live
+  attempts completed, and both selected configurations returned 4,081,170
+  rows, the count both references returned.
+- **The controls.** All ten completed with their mode's expected count; they
+  change no outcome above.
+
+### What may not
+
+- **No ranking and no "better".** The selection is a rule's output about
+  contract fields and defaults, not performance.
+- **No rate and no elapsed-time comparison.** No row is a measurement, the
+  instrument is uncalibrated, and the ceiling forbids comparing wall times
+  (`wall_time_comparison: false`).
+- **Nothing about performance on live S3.** Each live row is a single
+  observation (`live_s3_performance: false`); the subject saw 8 vCPUs there
+  against 2 in the screen, and one subject signed.
+- **Key-level agreement is not established.** The live listings were compared
+  by count only; their products are retained, and no step compared them key
+  by key.
+
+The live rows carry these disclosures wherever they appear. Every s7cmd row,
+live included, passed a 15,000 ms connect timeout, inherited study setup
+whose reason no committed record states. The stage was gated on listing: its
+access check ([record](receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217-105518/README.md)) passed unsigned and signed listing,
+and answered the signing role's `HeadObject` of an existing key 403 and of an
+absent key 404, and the unsigned ones 200 and 404; no cell sends
+`HeadObject`. The check and the signed s3p cell named the credential's latest
+version, not a numbered one, and which version each received is not recorded.
+
+| claim | attempt | source |
+| --- | --- | --- |
+| s7cmd c64 depth 2 passed on FourCast | `s7cmd.f47bf138c161.s1` | row |
+| the draw's inputs, s3p c100 and Swath c64 on FourCast | `s3p.eb6e7222bc60.s1`, `swath.2acf57b2d50a.s1` | rows; the draw in the [selection record](receipts/2026-12-screen-selection.md) |
+| Swath c16 passed FourCast, NARA and flat | `swath.f7bfce5dfec9.s1`, `swath.f73a59bbbafe.s1`, `swath.e930e4ed97f4.s1` | rows |
+| Swath c64 passed FourCast, NARA and flat | `swath.2acf57b2d50a.s1`, `swath.8e11eb1e0c13.s1`, `swath.089535cb4e74.s1` | rows |
+| ps3 prefix count 5000 unresolved: no bound evidence, then a timeout | `ps3.0b5e4e28d5ae.s1`, `ps3.0b5e4e28d5ae.s2` | row |
+| both selected configurations, 143,008,674 of 143,008,674 | `s3p.38cc6330df3c.s1`, `s7cmd.66ceb4eaabe2.s1` | row |
+| live: references, 4,081,170 rows each | `aws-cli.c1e164fa98c1.s1`, `aws-cli.c1e164fa98c1.s2` | row |
+| live: s7cmd and s3p, 4,081,170 rows each | `s7cmd.d5f1ebeb2873.s1`, `s3p.62877bf517c9.s1` | row; the bracket in the [stage record](receipts/noaa-nws-fourcastnetgfs-pds-live-20261217/RECORD.md) |
+
+**[The full report](results/2026-12-functional-screen/REPORT.md)** has every
+cell, the instrument's grades, the controls, the live stage and every
+disclosure. The rows are in
+[`results/2026-12-functional-screen/`](results/2026-12-functional-screen/).
+The per-tool pages under [`tools/`](tools/README.md) still describe each
+tool's 2026-09 standing; for 2026-12, a tool's outcome is its row in the
+report's
+[outcome matrix](results/2026-12-functional-screen/REPORT.md#outcome-matrix).
+
+## The 2026-09 release: Java-era scale diagnostics
+
+Every Swath figure in this section is the **Java implementation** of Swath
+(0.3.2 and earlier builds), the only one that ran in that release. Swath has
+since been rewritten in Go; nothing in this section describes the Go
+implementation. The Java capsule is kept at
 [`tools/swath-java/`](tools/swath-java/README.md) as the record behind these rows.
 
-## A billion objects in four minutes, ten billion in twenty
+### A billion objects in four minutes, ten billion in twenty
 
 On 2026-09-03 we pointed Swath 0.3.2 at five large public buckets, one run
 each, from one 64-vCPU VM in GCP `us-east1`, writing compressed TSV to the
@@ -38,11 +153,11 @@ allowed, 32 writer lanes, TSV + zstd, one run each. Memory stays around 10 to
 
 What to read into it, and what not to:
 
-- **The flat bucket is the best case.** `elevation-tiles-prod` has ten
+- **The flat bucket differs in shape.** `elevation-tiles-prod` has ten
   billion keys in one flat namespace, so every request returns a full page
-  and there is no directory structure to probe. That is why it runs at
-  under two minutes per billion while the hierarchical buckets take three
-  to three and a half. Expect the slower figure for a bucket with structure.
+  and there is no directory structure to probe. Its single run came in under
+  two minutes per billion, and the hierarchical buckets' single runs at three
+  to three and a half; one run per bucket says nothing about another bucket.
 - **Why 0.3.2 is faster than the day before.** The same five buckets on
   Swath 0.3.1, same machine, took 1.35 to 4.4 times longer (the ten-billion
   run: 1 hour 22 minutes). Swath 0.3.2 fixes a wakeup storm in the pipeline
@@ -63,7 +178,7 @@ What to read into it, and what not to:
 Every live run, including the earlier 0.3.0 and 0.3.1 ones, is in the
 [report](results/2026-09-scale-diagnostics/REPORT.md#swath-on-live-s3).
 
-## What we did
+### What we did
 
 Ten tools were pinned by image digest and driven through versions of one
 harness against **replay fixtures**: staged copies of real buckets' key
@@ -88,7 +203,7 @@ tool splitting the listing across prefixes; *cut-points* are keyspace
 boundaries handed to a tool that cannot find its own; *RSS* is resident
 memory.
 
-## What we found
+### What we found
 
 Eleven tools were researched, counting Swath's Java implementation. Ten have attempts in this release; s4cmd lists
 through the legacy v1 API, which the replay server does not serve, and needs
@@ -134,7 +249,7 @@ Two more findings:
 The figures live in the report beside the rows they draw, each captioned
 with what it is and is not. None of them is a ranking.
 
-## Swath on live S3
+### Swath on live S3
 
 Thirty single runs of three Swath builds against seven public buckets, from
 13.9 million rows to 10.3 billion, on 16-, 32- and 64-vCPU VMs; the 0.3.2 rows
@@ -149,7 +264,7 @@ between them; neither was checked against a manifest, because none exists for a
 live bucket. The full ladder is
 [in the report](results/2026-09-scale-diagnostics/REPORT.md#swath-on-live-s3).
 
-## What this does not mean
+### What this does not mean
 
 - **Not a ranking, not a benchmark.** No run here is measurement-grade. The
   release's `manifest.json` says so in machine-readable form
@@ -182,7 +297,7 @@ live bucket. The full ladder is
   rerun from this repository alone.
 - **We build Swath and we run this study.** Every page says so.
 
-## The runs behind this page
+### The runs behind this page
 
 "Row" means the fact is a field of the public row; "row + log" means the
 number is in the row and the explanation is a diagnosis from the runner log
@@ -212,29 +327,31 @@ or the tool's source.
 
 ## Drill down
 
-- **[The full report](results/2026-09-scale-diagnostics/REPORT.md)**: every
-  rung, every tool's disposition, the instrument's defect in numbers, the
-  live-S3 runs, and what the study does not establish.
+- **The full reports**: [2026-12](results/2026-12-functional-screen/REPORT.md),
+  every cell, the selection, the controls and the live stage; and
+  [2026-09](results/2026-09-scale-diagnostics/REPORT.md), every rung, every
+  tool's disposition, the instrument's defect in numbers, the live-S3 runs.
+  Each says what its release does not establish.
 - **[How the instrument works](docs/instrument.md)**: the replay server, its
   latency deadlines and where they come from, and its known skews.
 - **[The measurement plan](docs/methodology.md)**, written before the
   comparative runs, with its dated changes.
 - **[Per-tool pages](tools/README.md)**: how each tool lists, its groundwork
-  evidence, and its standing in this release.
+  evidence, and its standing in the 2026-09 release.
 - **[How this work came together](https://sagi.org/posts/how-i-built-swath/)**:
   the story behind Swath, the tool survey, the replay instrument, and this
-  study. It provides context; result provenance is in the attempt table above.
-- **The public rows**, in `results/2026-09-scale-diagnostics/`:
-  [`attempts.jsonl`](results/2026-09-scale-diagnostics/attempts.jsonl) (one
-  object per run, canonical),
-  [`summary.csv`](results/2026-09-scale-diagnostics/summary.csv) (the same
-  rows, flat),
-  [`manifest.json`](results/2026-09-scale-diagnostics/manifest.json) (claim
-  ceiling and disclosures), and
+  study. It provides context; result provenance is in the attempt tables above.
+- **The public rows**, in each release directory
+  ([`results/2026-12-functional-screen/`](results/2026-12-functional-screen/),
+  [`results/2026-09-scale-diagnostics/`](results/2026-09-scale-diagnostics/)):
+  `attempts.jsonl` (one object per run, canonical), `summary.csv` (the same
+  rows, flat), `manifest.json` (claim ceiling and disclosures), and
   [`results/README.md`](results/README.md) for the release contract and what
   stays private. Check a release from a clone, with no private access:
 
   ```
+  uv run python -m benchmark.public_validate \
+      --release-dir results/2026-12-functional-screen
   uv run python -m benchmark.public_validate \
       --release-dir results/2026-09-scale-diagnostics
   ```

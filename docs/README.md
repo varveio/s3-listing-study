@@ -17,9 +17,12 @@ For anyone evaluating what this study is, how credible it is, and what it found.
   the run-record requirements. The measurement plan, written down before
   comparative runs and carrying dated material changes; its status header says
   which sections are the preregistration and which describe what has since run.
+- [`../results/2026-12-functional-screen/REPORT.md`](../results/2026-12-functional-screen/REPORT.md)
+  — the current release's report: the screen's outcome matrix, the selection
+  and its draw, the controls, the live stage, and the limits on every claim.
 - [`../results/2026-09-scale-diagnostics/REPORT.md`](../results/2026-09-scale-diagnostics/REPORT.md)
-  — the current release's report: the funnel, the instrument and its defect,
-  the per-tool dispositions, and the limits on every claim.
+  — the Java-era scale diagnostics: the funnel, the instrument and its
+  defect, the per-tool dispositions, and the limits on every claim.
 - [`s3-reference.md`](s3-reference.md) — the documented `ListObjectsV2` contract
   the tools drive: lexicographical ordering, `prefix`/`delimiter`/`CommonPrefixes`,
   `StartAfter`, pagination, key encoding, and the Express One Zone differences.
@@ -41,19 +44,24 @@ Published results live outside `docs/`, in the release directories under
 [`../results/`](../results/README.md). [`../RESULTS.md`](../RESULTS.md) is the
 index.
 
-The current release is `2026-09-scale-diagnostics`, and its written companion —
-what ran, the largest fixture each subject was taken to and why, the
-instrument and its known defect, and what the study does not establish — is
+The current release is `2026-12-functional-screen`: thirteen tools screened
+on the Go replay server under rules committed before the data (one reading
+of the selection order came after the first fixture's attempts), with ten
+controls and a
+four-cell live-S3 stage; its written companion is
+[`../results/2026-12-functional-screen/REPORT.md`](../results/2026-12-functional-screen/REPORT.md).
+The earlier `2026-09-scale-diagnostics` is not superseded: it remains the
+record of the Java-era scale diagnostics, with its companion at
 [`../results/2026-09-scale-diagnostics/REPORT.md`](../results/2026-09-scale-diagnostics/REPORT.md).
-It is a **diagnostic** release: no attempt in it carries
-`purpose = measurement`, so nothing in it is a calibrated benchmark or a
-ranking. The machine-readable ceiling is in that release's `manifest.json`.
+Both are **diagnostic** releases: no attempt in either carries
+`purpose = measurement`, so nothing in them is a calibrated benchmark or a
+ranking. The machine-readable ceiling is in each release's `manifest.json`.
 
 Groundwork findings also exist for every subject and live on those tools' own
 pages, with receipts under `tools/<tool>/receipts/`. Smoke receipts carry
 per-run wall-clock and RSS figures, but never as a comparison. See
 [`../tools/README.md`](../tools/README.md) for the cohort split, the per-tool
-status and the current release outcome. Cross-tool questions land in
+status and each tool's standing in the releases. Cross-tool questions land in
 [`open-questions.md`](open-questions.md).
 
 ## Operating & extending the study

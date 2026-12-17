@@ -11,49 +11,45 @@ capsule paths against replay, plus representative shapes against ordinary S3.
 The replay one that runs at HEAD is
 [`canaries/go-replay/`](canaries/go-replay/noaa-nws-fourcastnetgfs-pds.yaml),
 on the Go server; `runner-replay-canary.yaml` is the Java-era one and is refused
-at render, like every replay plan behind the 2026-09 release.
+at render. The replay plans the 2026-09 release binds are refused earlier, at
+load.
 [`campaigns/`](campaigns/) holds the capacity, tuning, and measurement plans
 that make up an actual campaign; treatment and stage directories allow one
 bucket to have multiple plans without weakening the filename-to-bucket guard.
-The campaign plans that render at HEAD belong to the 2026-12 functional
-screen on the Go server ([`docs/methodology.md`](../../docs/methodology.md), the
-2026-12-16 screening and addenda changes), each in a `go-screen/` directory
-with its fixture audit beside it: three selection rungs,
+The 2026-12 functional screen's plans
+([`docs/methodology.md`](../../docs/methodology.md), the 2026-12-16 screening
+and addenda changes and the dated changes after them) are bound to the
+`2026-12-functional-screen` release and frozen at its tag,
+`release/2026-12-functional-screen`: they keep their bytes here and are
+refused at load, and the tag is where they run
+([`../docs/publishing.md`](../docs/publishing.md#freezing-a-release-at-its-tag)).
+Each sits in a stage directory with its fixture audit beside it: three
+selection rungs,
 [FourCast](campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml),
 [NARA](campaigns/nara-replay/go-screen/nara-1950-census.yaml) and
-[flat](campaigns/real-changesets-replay/go-screen/real-changesets.yaml), and a
-separate diagnostic revisit on
-[NBM](campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml) that runs after
-selection is frozen. A cell added to
-a rung after it has run goes in an addendum plan in its own stage directory
-beside the rung's plan (`go-screen-addendum-<what>/`), so the plan that has
-data keeps its bytes and its case ids; the first is
-[`fourcast-replay/go-screen-addendum-s7cmd-depth/`](campaigns/fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml),
-and a tool registered after a rung was written enters the same way, as Daft does in
-[`fourcast-replay/go-screen-addendum-daft/`](campaigns/fourcast-replay/go-screen-addendum-daft/noaa-nws-fourcastnetgfs-pds.yaml)
-and DataChain in
-[`fourcast-replay/go-screen-addendum-datachain/`](campaigns/fourcast-replay/go-screen-addendum-datachain/noaa-nws-fourcastnetgfs-pds.yaml).
-The live-S3 stage runs on the first rung's real bucket, one subject at a time,
-in
-[`fourcast-live/`](campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml):
-the two selected configurations as live diagnostics inside one aws-cli
-reference bracket. disky's adaptive mode, which the replay instrument cannot
-serve (the methodology's live-only change), is not in it for now: it needs a
-signed `HeadObject`, which the access check showed the signing role is
-refused (403 in
-[its committed record](../../receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217/README.md)).
-After the selection, the two selected configurations run once on the
-blockchain fixture, a stage that is not a rung (the methodology's
-post-selection diagnostics), in
-[`aws-public-blockchain-replay/post-selection-diagnostic/`](campaigns/aws-public-blockchain-replay/post-selection-diagnostic/aws-public-blockchain.yaml),
-with its fixture audit and serial latency control beside it.
-The screen's controls and revisits, also not rungs (the methodology's
-"Screen controls and revisits"), repeat cells of the FourCast and NARA rungs
-on the qualified replay build in
+[flat](campaigns/real-changesets-replay/go-screen/real-changesets.yaml); their
+addenda (`go-screen-addendum-<what>/` beside each rung's plan, for a cell or a
+tool added after the rung was written, such as
+[`fourcast-replay/go-screen-addendum-s7cmd-depth/`](campaigns/fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml)
+and
+[`fourcast-replay/go-screen-addendum-daft/`](campaigns/fourcast-replay/go-screen-addendum-daft/noaa-nws-fourcastnetgfs-pds.yaml));
+the replay build's qualification in
+[`nara-replay/instrument-qualification-8506a81af0be/`](campaigns/nara-replay/instrument-qualification-8506a81af0be/);
+the post-selection diagnostic in
+[`aws-public-blockchain-replay/post-selection-diagnostic/`](campaigns/aws-public-blockchain-replay/post-selection-diagnostic/aws-public-blockchain.yaml);
+the controls and revisits in
 [`fourcast-replay/screen-controls-20261217/`](campaigns/fourcast-replay/screen-controls-20261217/noaa-nws-fourcastnetgfs-pds.yaml)
 and
-[`nara-replay/screen-controls-20261217/`](campaigns/nara-replay/screen-controls-20261217/nara-1950-census.yaml).
-Every other campaign plan is Java-era and refused.
+[`nara-replay/screen-controls-20261217/`](campaigns/nara-replay/screen-controls-20261217/nara-1950-census.yaml);
+and the live-S3 stage in
+[`fourcast-live/`](campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml).
+The layout is the one to follow: a cell added to a stage after it has run
+goes in an addendum plan in its own stage directory, so the plan that has
+data keeps its bytes and its case ids, and running any of these again
+against today's capsules means writing a new plan. The campaign plan that
+renders at HEAD is the separate diagnostic revisit on
+[NBM](campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml), which runs
+after the selection. Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.
 

@@ -5,7 +5,7 @@ are controlled, and what gets published. It was committed *before* comparative
 results existed, on purpose — see
 [We wrote the plan down first](#we-wrote-the-plan-down-first).
 
-**Document status — 2026-09-01.** This file is two things at once, and the
+**Document status — 2026-12-17.** This file is two things at once, and the
 line between them matters when reading it:
 
 - **Preregistration.** [Where we started](#where-we-started), [We wrote the
@@ -21,15 +21,24 @@ line between them matters when reading it:
   and the dated material-change notes below record every rule change in the
   order it happened.
 
-Comparative runs have executed and are published as a **diagnostic** release,
-`2026-09-scale-diagnostics`. No attempt in it carries `purpose = measurement`:
-the replay instrument overran its declared budget on one request shape, which
-this document's own gate treats as disqualifying for a measurement, so the
-release publishes controlled diagnostics and says so in
-`manifest.json.claim_ceiling`. The plan in this file is therefore *not* yet
-fully executed as written — the calibrated comparison it describes remains
-future work. What ran, what it settled and what it did not is
-[`../results/2026-09-scale-diagnostics/REPORT.md`](../results/2026-09-scale-diagnostics/REPORT.md).
+Comparative runs have executed and are published as two **diagnostic**
+releases. The current one, `2026-12-functional-screen`, is the functional
+screen of the 2026-12 changes below: thirteen tools on the Go replay server
+under the rules committed before its data (one reading of the selection
+order, adopted after the FourCast attempts, is recorded below in "Limits of
+the screen's rules, recorded — 2026-12-17"), a selection, ten controls and a four-cell
+live-S3 stage
+([`../results/2026-12-functional-screen/REPORT.md`](../results/2026-12-functional-screen/REPORT.md)).
+The earlier `2026-09-scale-diagnostics` is not superseded: it remains the
+record of the Java-era scale diagnostics
+([`../results/2026-09-scale-diagnostics/REPORT.md`](../results/2026-09-scale-diagnostics/REPORT.md)),
+where the replay instrument overran its declared budget on one request
+shape, which this document's own gate treats as disqualifying for a
+measurement. No attempt in either release carries `purpose = measurement`
+(each `manifest.json`'s `counts.by_purpose`), and each release's
+`claim_ceiling` bounds what may be read from it. The plan in this file is
+therefore *not* yet fully executed as written — the calibrated comparison it
+describes remains future work.
 
 Smoke receipts carry per-run wall-clock and RSS, but never as a comparison. All
 eleven subjects ran at smoke on amd64 through the attempt engine: seven
@@ -37,7 +46,7 @@ anonymously and `s3p`, `s3kor`, `s4cmd`, and `ps3` with a scoped credential.
 Those attempts establish that the retired groundwork path worked, not
 correctness: none is bound to the current comparative verifier. The replay path
 records in-container row counts, logs, and bound result markers. See
-`../tools/README.md` for per-tool status and the current release outcome, and
+`../tools/README.md` for per-tool status and each tool's standing, and
 `smoke-bucket.md` for the historical reference snapshot.
 
 **Qualification status — 2026-08-26.** A committed bounded three-tool replay

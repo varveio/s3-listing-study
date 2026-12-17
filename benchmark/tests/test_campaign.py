@@ -2403,61 +2403,7 @@ def test_the_go_canary_launches_the_released_go_image_by_digest() -> None:
 GO_SCREEN = (
     ROOT / "benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml"
 )
-GO_SCREEN_SHARDS = "ac08e1bcaca29450c1ea1b553d5da30760580bc99abce7715755ad6a67bcae54"
-GO_SCREEN_HINTS = "8b67bead165e9e88644f74ddc5c690e0879235cfaf5384d569e51a632a635773"
-SERIAL_BOX = ("n4-highcpu-4", 2, 2, 1, 4)
 WIDE_BOX = ("n4-highcpu-8", 8, 2, 4, 4)
-# (tool, mode, width, the rest of the stated config, signs, box): every cell.
-GO_SCREEN_MATRIX = {
-    ("aws-cli", "s3api-v2-text", None, (), False, SERIAL_BOX),
-    ("minio-mc", "recursive-json", None, (), False, SERIAL_BOX),
-    ("s3kor", "list", None, (), True, SERIAL_BOX),
-    ("rclone", "recursive-fastlist", None, (), False, SERIAL_BOX),
-    ("s5cmd", "recursive-with-dirs", None, (), False, SERIAL_BOX),
-    ("s3-fast-list", "list", None, (), False, SERIAL_BOX),
-    ("ps3", "list", 256, (("prefix_count", 500),), True, WIDE_BOX),
-    ("ps3", "list", 256, (("prefix_count", 5000),), True, WIDE_BOX),
-    ("rclone", "recursive-walk", 8, (), False, WIDE_BOX),
-    ("rclone", "recursive-walk", 64, (), False, WIDE_BOX),
-    ("s7cmd", "recursive-tsv-nosort", 16, (("parallel_depth", 2),), False, WIDE_BOX),
-    ("s7cmd", "recursive-tsv-nosort", 64, (("parallel_depth", 2),), False, WIDE_BOX),
-    ("s3p", "ls-raw", 16, (), True, WIDE_BOX),
-    ("s3p", "ls-raw", 100, (), True, WIDE_BOX),
-    (
-        "s5cmd",
-        "fanout-fixture-with-dirs",
-        64,
-        (("shard_file_sha256", GO_SCREEN_SHARDS),),
-        False,
-        WIDE_BOX,
-    ),
-    (
-        "s5cmd",
-        "fanout-fixture-with-dirs",
-        256,
-        (("shard_file_sha256", GO_SCREEN_SHARDS),),
-        False,
-        WIDE_BOX,
-    ),
-    (
-        "s3-fast-list",
-        "list-hinted-fixture",
-        16,
-        (("hints_file_sha256", GO_SCREEN_HINTS), ("segments", 1000)),
-        False,
-        WIDE_BOX,
-    ),
-    (
-        "s3-fast-list",
-        "list-hinted-fixture",
-        100,
-        (("hints_file_sha256", GO_SCREEN_HINTS), ("segments", 1000)),
-        False,
-        WIDE_BOX,
-    ),
-    ("swath", "list-tsv", 16, (), False, WIDE_BOX),
-    ("swath", "list-tsv", 64, (), False, WIDE_BOX),
-}
 
 
 def _go_screen_cell(case: Case) -> tuple[object, ...]:
@@ -2486,40 +2432,24 @@ def _go_screen_cell(case: Case) -> tuple[object, ...]:
     )
 
 
-def test_the_go_screen_declares_its_twenty_cells_exactly() -> None:
-    """The first-rung screen under the methodology's 2026-12-16 change: the whole
-    tool, mode, width, knob, signing, companion and box matrix, one diagnostic
-    attempt per cell, one Go backend with the release's FourCast deadlines."""
-    plan = Plan.load(GO_SCREEN)
-    cells = [_go_screen_cell(case) for case in plan.cases]
-    assert len(cells) == 20
-    assert set(cells) == GO_SCREEN_MATRIX
-    assert {case.purpose for case in plan.cases} == {"diagnostic"}
-    assert {(case.reps, case.timeout_s) for case in plan.cases} == {(1, 1800)}
-    (backend,) = {case.replay.backend for case in plan.cases if case.replay is not None}
-    assert backend.is_go
-    assert backend.fixture_uri is not None and backend.fixture_uri.endswith(
-        "/seekparquet-eb0e7f5af5a2/manifest.json"
-    )
-    assert backend.fixture_sha256 == (
-        "eb0e7f5af5a2dca9bf1b733572dcb3deef8b6573478021280c0627b6401f6684"
-    )
-    assert dict(backend.latency_deadlines_ms or ()) == {
-        "worker_page": 85,
-        "pivot_probe": 35,
-        "structure_probe": 37,
-    }
-    assert (backend.latency_scale, backend.latency_jitter) == (1.0, "none")
-    for case in plan.cases:
-        assert case.replay is not None and case.replay.capacity_status == "uncalibrated"
-        assert case.replay.allocation.replay_list_index is True
-    assert "s4cmd" not in plan.tools()
-    assert any(e.tool == "s4cmd" and "ListObjects v1" in e.reason for e in plan.exclusions)
+GO_SCREEN_SHARDS = "ac08e1bcaca29450c1ea1b553d5da30760580bc99abce7715755ad6a67bcae54"
+GO_SCREEN_HINTS = "8b67bead165e9e88644f74ddc5c690e0879235cfaf5384d569e51a632a635773"
 
 
-def test_the_committed_go_screen_renders_every_cell_on_spot(tmp_path: Path) -> None:
-    plan = Plan.load(GO_SCREEN)
-    images = image_set(tmp_path)
+def test_a_go_screen_copy_renders_every_cell_on_spot_with_its_own_companions(
+    tmp_path: Path,
+) -> None:
+    """The committed rung is frozen; a copy whose bytes differ is a new plan and
+    renders. Every cell is one Spot job on its own box, the serial ones on the
+    small machine, and each assisted cell's staging checks the digest of its own
+    companion (s5cmd's shard file, s3-fast-list's hints) and no other."""
+    copy = tmp_path / "draft" / "go-screen" / GO_SCREEN.name
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes(GO_SCREEN.read_bytes() + b"# A test copy: not the bytes any release cites.\n")
+    plan = Plan.load(copy)
+    images = image_set(tmp_path / "images")
+    staged: dict[str, set[str]] = {}
+    machines: set[tuple[str, str]] = set()
     for case in plan.cases:
         launch = context(plan, case, images)
         attempt = campaign.planned_attempt(case, launch)[2](1)[0]
@@ -2529,51 +2459,18 @@ def test_the_committed_go_screen_renders_every_cell_on_spot(tmp_path: Path) -> N
         policy = request["allocationPolicy"]["instances"][0]["policy"]
         assert policy["provisioningModel"] == "SPOT"
         assert policy["machineType"] == case.resources.machine_type
+        machines.add((case.mode, policy["machineType"]))
         staging = request["taskGroups"][0]["taskSpec"]["runnables"][0]["container"]["commands"][1]
         for digest in (GO_SCREEN_SHARDS, GO_SCREEN_HINTS):
             assert (digest in staging) is (digest in dict(case.config).values())
-
-
-GO_SCREEN_DATACHAIN = GO_SCREEN.parent.parent / "go-screen-addendum-datachain" / GO_SCREEN.name
-GO_SCREEN_DATACHAIN_MATRIX = {
-    ("datachain", "list-storage-tsv", None, (("range_listing", "on"),), False, WIDE_BOX),
-    ("datachain", "read-storage-snapshot", None, (("range_listing", "on"),), False, WIDE_BOX),
-    ("datachain", "list-storage-tsv", None, (("range_listing", "off"),), False, SERIAL_BOX),
-    ("datachain", "read-storage-snapshot", None, (("range_listing", "off"),), False, SERIAL_BOX),
-}
-
-
-def test_the_datachain_addendum_shares_the_go_screen_rung_and_declares_four_cells() -> None:
-    """Both modes at DataChain's default (range listing on, the range-splitting
-    cohort) and as one chain (off, the serial cohort), on the go-screen rung's own
-    fixture, backend, deadlines, schedule and boxes; go-screen itself is left as
-    it ran."""
-    plan = Plan.load(GO_SCREEN_DATACHAIN)
-    screen = Plan.load(GO_SCREEN)
-    assert {_go_screen_cell(case) for case in plan.cases} == GO_SCREEN_DATACHAIN_MATRIX
-    assert len(plan.cases) == 4
-    assert {case.purpose for case in plan.cases} == {"diagnostic"}
-    assert {(case.reps, case.timeout_s) for case in plan.cases} == {(1, 1800)}
-    (backend,) = {case.replay.backend for case in plan.cases if case.replay is not None}
-    (screen_backend,) = {case.replay.backend for case in screen.cases if case.replay is not None}
-    assert backend == screen_backend
-    assert (plan.bucket, plan.region) == (screen.bucket, screen.region)
-    assert list(plan.tools()) == ["datachain"]
-    assert "datachain" not in screen.tools()
-
-
-def test_the_committed_datachain_addendum_renders_every_cell_on_spot(tmp_path: Path) -> None:
-    plan = Plan.load(GO_SCREEN_DATACHAIN)
-    images = image_set(tmp_path)
-    for case in plan.cases:
-        launch = context(plan, case, images)
-        attempt = campaign.planned_attempt(case, launch)[2](1)[0]
-        request = gcp_batch.render_batch_job(
-            attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
-        )
-        policy = request["allocationPolicy"]["instances"][0]["policy"]
-        assert policy["provisioningModel"] == "SPOT"
-        assert policy["machineType"] == case.resources.machine_type
+            if digest in staging:
+                staged.setdefault(digest, set()).add(case.mode)
+    assert staged == {
+        GO_SCREEN_SHARDS: {"fanout-fixture-with-dirs"},
+        GO_SCREEN_HINTS: {"list-hinted-fixture"},
+    }
+    assert ("s3api-v2-text", "n4-highcpu-4") in machines
+    assert ("fanout-fixture-with-dirs", "n4-highcpu-8") in machines
 
 
 def test_a_go_screen_copy_without_its_companion_digests_refuses_the_assisted_cells(
@@ -2607,89 +2504,18 @@ def test_a_go_screen_copy_without_its_companion_digests_refuses_the_assisted_cel
     assert refused == 4
 
 
-# The later rungs carry the non-assisted selection-category configurations that
-# FourCast passed; only the fixture (with its deadlines and, past NARA, timeout)
-# moves. Each: (fixture_sha256, fixture_uri suffix, deadlines, timeout, cells).
+# A screen rung still to run: its cells and backend. The rungs the
+# 2026-12-functional-screen release binds are frozen at its tag (test_plan.py
+# checks their bytes and their refusal); what they declared is read there.
+# Each: (fixture_sha256, fixture_uri suffix, deadlines, timeout, cells).
 _DEPTH2 = (("parallel_depth", 2),)
-_RUNG_CELLS = {
-    ("rclone", "recursive-walk", 8, (), False, WIDE_BOX),
-    ("rclone", "recursive-walk", 64, (), False, WIDE_BOX),
-    ("s7cmd", "recursive-tsv-nosort", 16, _DEPTH2, False, WIDE_BOX),
-    ("s7cmd", "recursive-tsv-nosort", 64, _DEPTH2, False, WIDE_BOX),
-    ("ps3", "list", 256, (("prefix_count", 500),), True, WIDE_BOX),
-    ("s3p", "ls-raw", 16, (), True, WIDE_BOX),
-    ("s3p", "ls-raw", 100, (), True, WIDE_BOX),
-    ("swath", "list-tsv", 16, (), False, WIDE_BOX),
-    ("swath", "list-tsv", 64, (), False, WIDE_BOX),
-}
-_DEPTH4_C64 = ("s7cmd", "recursive-tsv-nosort", 64, (("parallel_depth", 4),), False, WIDE_BOX)
-# Every configuration that can be eligible by the flat rung enters it.
-_FLAT_CELLS = _RUNG_CELLS | {_DEPTH4_C64}
-_DAFT_CELLS = {
-    ("daft", "glob-jsonl", 8, (), False, WIDE_BOX),
-    ("daft", "glob-jsonl", 32, (), False, WIDE_BOX),
-}
-_DATACHAIN_ON_CELLS = {
-    ("datachain", "list-storage-tsv", None, (("range_listing", "on"),), False, WIDE_BOX),
-    ("datachain", "read-storage-snapshot", None, (("range_listing", "on"),), False, WIDE_BOX),
-}
 GO_SCREEN_RUNGS = {
-    "fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml": (
-        "eb0e7f5af5a2dca9bf1b733572dcb3deef8b6573478021280c0627b6401f6684",
-        "/noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2/manifest.json",
-        {"worker_page": 85, "pivot_probe": 35, "structure_probe": 37},
-        1800,
-        {_DEPTH4_C64},
-    ),
-    "nara-replay/go-screen/nara-1950-census.yaml": (
-        "6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0",
-        "/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json",
-        {"worker_page": 86, "pivot_probe": 44, "structure_probe": 50},
-        1800,
-        _RUNG_CELLS | {_DEPTH4_C64},
-    ),
-    "real-changesets-replay/go-screen/real-changesets.yaml": (
-        "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd",
-        "/real-changesets/current-2908fdf/part-*.parquet",
-        {"worker_page": 122, "pivot_probe": 88, "structure_probe": 88},
-        5400,
-        _FLAT_CELLS,
-    ),
     "nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml": (
         "de7e0487fe7237590b421299853ff7f88f27a006f5d8528ece23f3be26a2624a",
         "/noaa-nbm-grib2-pds/current-eba31d9/part-*.parquet",
         {"worker_page": 87, "pivot_probe": 37, "structure_probe": 51},
         7200,
         {("s7cmd", "recursive-tsv-nosort", 64, _DEPTH2, False, WIDE_BOX)},
-    ),
-    # The NARA and flat addenda for the tools registered after those rungs ran.
-    "nara-replay/go-screen-addendum-daft/nara-1950-census.yaml": (
-        "6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0",
-        "/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json",
-        {"worker_page": 86, "pivot_probe": 44, "structure_probe": 50},
-        1800,
-        _DAFT_CELLS,
-    ),
-    "nara-replay/go-screen-addendum-datachain/nara-1950-census.yaml": (
-        "6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0",
-        "/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json",
-        {"worker_page": 86, "pivot_probe": 44, "structure_probe": 50},
-        1800,
-        _DATACHAIN_ON_CELLS,
-    ),
-    "real-changesets-replay/go-screen-addendum-daft/real-changesets.yaml": (
-        "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd",
-        "/real-changesets/current-2908fdf/part-*.parquet",
-        {"worker_page": 122, "pivot_probe": 88, "structure_probe": 88},
-        5400,
-        _DAFT_CELLS,
-    ),
-    "real-changesets-replay/go-screen-addendum-datachain/real-changesets.yaml": (
-        "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd",
-        "/real-changesets/current-2908fdf/part-*.parquet",
-        {"worker_page": 122, "pivot_probe": 88, "structure_probe": 88},
-        5400,
-        _DATACHAIN_ON_CELLS,
     ),
 }
 
@@ -2721,136 +2547,6 @@ def test_a_later_go_screen_rung_declares_its_cells_and_renders_each(
         )
         policy = request["allocationPolicy"]["instances"][0]["policy"]
         assert (policy["provisioningModel"], policy["machineType"]) == ("SPOT", "n4-highcpu-8")
-
-
-# The screen-controls stage: each plan's cells, keyed (tool, mode, width or
-# prefix count, discovery depth), and the maxRunDuration each renders, the
-# figure the reserve prices.
-_TSV = "recursive-tsv-nosort"
-SCREEN_CONTROLS: dict[str, dict[tuple[str, str, object, object], int]] = {
-    "fourcast-replay/screen-controls-20261217/noaa-nws-fourcastnetgfs-pds.yaml": {
-        ("ps3", "list", 5000, None): 8405,
-        ("s7cmd", _TSV, 16, 2): 3005,
-        ("s7cmd", _TSV, 64, 2): 3005,
-        ("s7cmd", _TSV, 64, 4): 3005,
-        ("rclone", "recursive-walk", 64, None): 3005,
-        ("daft", "glob-jsonl", 32, None): 3005,
-        ("swath", "list-tsv", 64, None): 3005,
-    },
-    "nara-replay/screen-controls-20261217/nara-1950-census.yaml": {
-        ("rclone", "recursive-walk", 8, None): 6605,
-        ("s7cmd", _TSV, 64, 4): 3005,
-        ("daft", "glob-jsonl", 32, None): 3005,
-    },
-}
-
-
-@pytest.mark.parametrize("relative", sorted(SCREEN_CONTROLS))
-def test_the_screen_controls_render_on_spot_with_their_stated_limits(
-    relative: str, tmp_path: Path
-) -> None:
-    """Both plans load on the qualified build outside its qualification stage,
-    and every cell renders as one Spot n4-highcpu-8 job whose maxRunDuration is
-    the one the plan header states."""
-    plan = Plan.load(ROOT / "benchmark/plans/campaigns" / relative)
-    images = image_set(tmp_path)
-    rendered: list[tuple[tuple[str, str, object, object], int]] = []
-    for case in plan.cases:
-        assert (case.purpose, case.reps) == ("diagnostic", 1)
-        assert case.replay is not None and case.replay.capacity_status == "uncalibrated"
-        launch = context(plan, case, images)
-        attempt = campaign.planned_attempt(case, launch)[2](1)[0]
-        request = gcp_batch.render_batch_job(
-            attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
-        )
-        policy = request["allocationPolicy"]["instances"][0]["policy"]
-        assert (policy["provisioningModel"], policy["machineType"]) == ("SPOT", "n4-highcpu-8")
-        config = dict(case.config)
-        knob = config.get("prefix_count", config.get("concurrency"))
-        cell = (case.tool, case.mode, knob, config.get("parallel_depth"))
-        duration = request["taskGroups"][0]["taskSpec"]["maxRunDuration"]
-        rendered.append((cell, int(duration.removesuffix("s"))))
-    assert len(rendered) == len(SCREEN_CONTROLS[relative])
-    assert dict(rendered) == SCREEN_CONTROLS[relative]
-
-
-GO_SCREEN_DAFT = GO_SCREEN.parent.parent / "go-screen-addendum-daft" / GO_SCREEN.name
-
-
-def test_the_daft_screen_addendum_declares_two_cells_on_the_go_screen_backend() -> None:
-    """Daft's addendum to the FourCast rung: its default width and one other, on
-    the n4-highcpu-8 cohort, unsigned, against the rung's own backend; the rung's
-    own plan keeps its population and both cover the registered roster."""
-    plan = Plan.load(GO_SCREEN_DAFT)
-    rung = Plan.load(GO_SCREEN)
-    cells = {_go_screen_cell(case) for case in plan.cases}
-    assert len(plan.cases) == 2
-    assert cells == {
-        ("daft", "glob-jsonl", 8, (), False, WIDE_BOX),
-        ("daft", "glob-jsonl", 32, (), False, WIDE_BOX),
-    }
-    assert {case.purpose for case in plan.cases} == {"diagnostic"}
-    assert {(case.reps, case.timeout_s) for case in plan.cases} == {(1, 1800)}
-    (backend,) = {case.replay.backend for case in plan.cases if case.replay is not None}
-    (rung_backend,) = {case.replay.backend for case in rung.cases if case.replay is not None}
-    assert backend == rung_backend
-    for case in plan.cases:
-        assert case.replay is not None and case.replay.capacity_status == "uncalibrated"
-        assert case.replay.allocation.replay_list_index is True
-    assert plan.tools() == ["daft"]
-    assert "daft" not in rung.tools()
-    assert {_go_screen_cell(case) for case in rung.cases} == GO_SCREEN_MATRIX
-    bench.check_roster(plan, TOOLBOX_TOOLS)
-    bench.check_roster(rung, TOOLBOX_TOOLS)
-
-
-def test_the_committed_daft_screen_addendum_renders_every_cell_on_spot(tmp_path: Path) -> None:
-    plan = Plan.load(GO_SCREEN_DAFT)
-    images = image_set(tmp_path)
-    for case in plan.cases:
-        launch = context(plan, case, images)
-        attempt = campaign.planned_attempt(case, launch)[2](1)[0]
-        request = gcp_batch.render_batch_job(
-            attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
-        )
-        policy = request["allocationPolicy"]["instances"][0]["policy"]
-        assert policy["provisioningModel"] == "SPOT"
-        assert policy["machineType"] == "n4-highcpu-8"
-
-
-GO_SCREEN_OBSTORE = GO_SCREEN.parents[1] / "go-screen-addendum-obstore" / GO_SCREEN.name
-
-
-def test_the_obstore_screen_addendum_is_one_serial_cell_on_the_same_backend(
-    tmp_path: Path,
-) -> None:
-    """The addendum adds obstore's one mode on the serial box, unsigned, with
-    go-screen's backend, and renders on Spot; every other tool is excluded."""
-    plan = Plan.load(GO_SCREEN_OBSTORE)
-    screen = Plan.load(GO_SCREEN)
-    # No width and no stated knob: chunk_size stays obstore's own, rendered by the
-    # adapter, so the config blob carries the mode alone.
-    assert [_go_screen_cell(case) for case in plan.cases] == [
-        ("obstore", "stream-jsonl", None, (), False, SERIAL_BOX)
-    ]
-    (case,) = plan.cases
-    assert (case.purpose, case.reps, case.timeout_s) == ("diagnostic", 1, 1800)
-    assert case.replay is not None and case.replay.capacity_status == "uncalibrated"
-    assert {c.replay.backend for c in screen.cases if c.replay is not None} == {case.replay.backend}
-    # A tool registered after this addendum was written is covered by its entry in
-    # late-registrations.yaml; the plan itself does not name it.
-    late = {
-        entry.tool for entry in bench.late_registrations_for(plan, bench.load_late_registrations())
-    }
-    assert {e.tool for e in plan.exclusions} == set(TOOLBOX_TOOLS) - {"obstore"} - late
-    images = image_set(tmp_path)
-    launch = context(plan, case, images)
-    attempt = campaign.planned_attempt(case, launch)[2](1)[0]
-    request = gcp_batch.render_batch_job(
-        attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
-    )
-    policy = request["allocationPolicy"]["instances"][0]["policy"]
-    assert (policy["provisioningModel"], policy["machineType"]) == ("SPOT", "n4-highcpu-4")
 
 
 def test_a_main_build_renders_the_newer_options_and_the_released_image_refuses_them(
@@ -2896,6 +2592,33 @@ def test_a_main_build_renders_the_newer_options_and_the_released_image_refuses_t
 
 
 STAGE = "nara-replay/instrument-qualification-8506a81af0be"
+STAGE_PLAN = f"{STAGE}/new-a/nara-1950-census.yaml"
+
+
+def unfrozen_plans_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *campaign_plans: str
+) -> Path:
+    """A plans tree standing in for ``benchmark/plans``, holding the shared files
+    and a copy of each named campaign plan with one comment line added.
+
+    The committed qualification stage is bound to a frozen release and refused
+    at load, so a test of the stage mechanism needs a stage that is not: same
+    directory names, bytes that differ from the ones the release cites, and no
+    frozen release in the tree. ``bench_dir`` points at it for the test.
+    """
+    plans = tmp_path / "repo" / "benchmark" / "plans"
+    for name in ("tools.yaml", "instances.yaml", "spot-rates.yaml"):
+        (plans / name).parent.mkdir(parents=True, exist_ok=True)
+        (plans / name).write_bytes((ROOT / "benchmark/plans" / name).read_bytes())
+    for relative in campaign_plans:
+        copy = plans / "campaigns" / relative
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        source = (ROOT / "benchmark/plans/campaigns" / relative).read_bytes()
+        copy.write_bytes(source + b"\n# A test copy: not the bytes any release cites.\n")
+    monkeypatch.setattr(bench, "bench_dir", lambda: plans)
+    # Uncached for the test, so the repository's cached answer is left as it was.
+    monkeypatch.setattr(bench, "frozen_releases", bench.frozen_releases.__wrapped__)
+    return plans
 
 
 def test_an_unqualified_image_renders_only_under_its_stages_grant_and_retry_keeps_it(
@@ -2914,11 +2637,7 @@ def test_an_unqualified_image_renders_only_under_its_stages_grant_and_retry_keep
         replaced(replay.APPROVED_GO_REPLAY_IMAGES[digest], qualified=False),
     )
     monkeypatch.setattr(batch_client, "ensure_job", lambda *a, **k: ("SUBMITTED", None))
-    path = (
-        ROOT
-        / "benchmark/plans/campaigns/nara-replay/instrument-qualification-8506a81af0be"
-        / "new-a/nara-1950-census.yaml"
-    )
+    path = unfrozen_plans_tree(tmp_path, monkeypatch, STAGE_PLAN) / "campaigns" / STAGE_PLAN
     plan = Plan.load(path)
     case = plan.cases[0]
     images = image_set(tmp_path)
@@ -2951,7 +2670,7 @@ def test_an_unqualified_image_renders_only_under_its_stages_grant_and_retry_keep
 def test_a_stage_grant_does_not_transfer_to_an_unrelated_plan(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A real grant from the NARA qualification stage, carried on options, is
+    """A grant from the NARA qualification stage's layout, carried on options, is
     dropped by a launch of another plan, refused at render for a case its stage's
     plans do not define, and refused at retry for a journaled case that is not
     one of them, whatever the frozen request says."""
@@ -2965,9 +2684,7 @@ def test_a_stage_grant_does_not_transfer_to_an_unrelated_plan(
     )
     monkeypatch.setattr(batch_client, "ensure_job", lambda *a, **k: ("SUBMITTED", None))
     stage_plan_path = (
-        ROOT
-        / "benchmark/plans/campaigns/nara-replay/instrument-qualification-8506a81af0be"
-        / "new-a/nara-1950-census.yaml"
+        unfrozen_plans_tree(tmp_path, monkeypatch, STAGE_PLAN) / "campaigns" / STAGE_PLAN
     )
     stage_plan = Plan.load(stage_plan_path)
     granted = campaign.qualified_launch_options(options(), stage_plan, stage_plan_path)

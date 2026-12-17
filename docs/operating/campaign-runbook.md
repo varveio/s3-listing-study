@@ -13,6 +13,18 @@ the spend ledger) and writes it, with attempt ids, into the next plan's header,
 as the NARA header does. **The plan's review is the gate**: nothing of a rung is
 dispatched before its plan is reviewed and merged.
 
+**The 2026-12 screen's own plans are frozen.** Its rungs, addenda,
+qualification, post-selection diagnostic, controls and live stage are bound
+to the `2026-12-functional-screen` release and are refused at load at HEAD;
+they are reproduced from a checkout of the tag
+`release/2026-12-functional-screen`
+([`publishing.md`](../../benchmark/docs/publishing.md#freezing-a-release-at-its-tag)).
+This page's steps apply to them there, and at HEAD to a new plan: running
+any of those stages again against today's capsules, a later live sitting
+included, starts from a new plan, reviewed like any other. The commands below
+that name `screen-2026-12.terms.yaml` read the terms at HEAD, which are not a
+plan and are not frozen.
+
 ## How to follow this page
 
 - It is a procedure, not a program. Follow it top to bottom and keep each
