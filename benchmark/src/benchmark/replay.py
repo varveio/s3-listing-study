@@ -264,9 +264,10 @@ APPROVED_GO_REPLAY_IMAGES: dict[str, ReplayImage] = {
         qualified=True,
     ),
     # Built 2026-12-17 from Swath main; its record is in docs/instrument.md. Listed,
-    # not qualified: plans outside an instrument-qualification-* stage cannot name
-    # it. Adding qualified=True here is the one-line change that lands with its
-    # qualification receipt.
+    # not qualified: only plans in its own stage, campaigns/<fixture
+    # stage>/instrument-qualification-8506a81af0be/, may name it. Adding
+    # qualified=True here, with the drift-guard test's expectation in
+    # test_replay.py, lands with its qualification receipt.
     "sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0": built_from_swath(
         "us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay:main-8506a81af0be",
         "8506a81af0beb4adbf9ab357fa06c025df5827fa",

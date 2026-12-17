@@ -278,14 +278,20 @@ them.
 
 **Listed is not qualified.** No new row relies on a build until its
 qualification, as the methodology states it ([`methodology.md`](methodology.md),
-*Instrument builds from Swath `main`, 2026-12-16*), has a committed receipt.
-The harness enforces where such a build may be named: its entry carries
-`qualified=False`, and a plan that names it is refused at load unless the plan
-sits in an `instrument-qualification-*` stage directory, the plans that run
-its qualification. The refusal names the image and points at the methodology's
-rule. Setting `qualified=True` on the entry is the one-line change that lands
-with the qualification receipt; from then on any plan may name the build. The
-released v0.6.0 entry is qualified.
+*Instrument builds from Swath `main`, 2026-12-16*, amended 2026-12-17), has a
+committed receipt. The harness enforces where such a build may be named: its
+entry carries `qualified=False`, and a plan that names it loads only from the
+build's own stage, `benchmark/plans/campaigns/<fixture
+stage>/instrument-qualification-<first 12 of its commit>/`, resolved under the
+repository's campaign tree. Loading such a plan for submission grants the
+launch that image, the grant travels in the rendered request (so a retry keeps
+it), and a request for the image without it is refused at render. The refusal
+names the image and its stage and points at the methodology's rule. When the
+receipt lands, the same change sets `qualified=True` on the entry and updates
+the expectation of the entry's drift-guard test, which pins the recorded
+state; from then on any plan may name the build. Which of the qualification's
+configurations later plans use is stated by its record and bound by review,
+not by the harness. The released v0.6.0 entry is qualified.
 
 **Who can pull it.** A build is pushed to the study's registry, which an
 outside reader cannot pull from. The recipe above, at the recorded commit, is

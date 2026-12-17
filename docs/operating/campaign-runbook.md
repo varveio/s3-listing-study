@@ -652,10 +652,13 @@ entry will claim. Then, in one reviewed change: add the entry to
 and its row to the build table in [`instrument.md`](../instrument.md#a-go-server-built-from-swath-main)
 (digest, commit, options, the build time and the `docker buildx version`
 printed above). A new entry is unqualified (`qualified` defaults to false): plan
-loading refuses it in any plan outside an `instrument-qualification-*` stage
-directory. When the paired qualification in [`methodology.md`](../methodology.md)
-passes, its receipt lands in the same change as `qualified=True` on the entry,
-the one line that lets other plans name the image.
+loading refuses it in any plan outside its own stage,
+`benchmark/plans/campaigns/<fixture stage>/instrument-qualification-<first 12 of
+the commit>/`, and only a submit from that stage may render it. When an arm of
+the qualification in [`methodology.md`](../methodology.md) qualifies, its
+receipt lands in the same change as `qualified=True` on the entry and the
+updated expectation in the entry's drift-guard test (`test_replay.py`), which
+lets other plans name the image; the record names the configuration they use.
 
 ## When tools release new versions
 

@@ -1,7 +1,9 @@
 # Qualification of the replay instrument built from Swath main at
 # 8506a81af0beb4adbf9ab357fa06c025df5827fa (allow-list entry and build record:
 # docs/instrument.md, "Builds recorded"), under the methodology's dated rule
-# "Instrument builds from Swath main - 2026-12-16" (docs/methodology.md). NOT
+# "Instrument builds from Swath main - 2026-12-16" as amended by
+# "Instrument qualification by configuration - 2026-12-17"
+# (docs/methodology.md). NOT
 # YET RUN. This is not a screen plan: it has no rules file and fills no
 # selection place. Its rows are qualification runs only; no row relies on the
 # build until this qualification's receipt is committed.
@@ -14,13 +16,15 @@
 # - new-a/ the build with every option at its default: differs from old/ only
 #          in replay.server_image_uri;
 # - new-b/ the build with the listing index's density cap and budget raised:
-#          differs from old/ only in replay.server_image_uri and two allocation
-#          fields, replay_list_index_max_changes_per_page: 1000000 and
-#          replay_list_index_max_bytes: 268435456, the "local reads + dense
-#          index" arm of Swath's measurement on this fixture at that commit
-#          (docs/internals/measurements.md, "Delimiter listing cost on a census
-#          fixture, 2026-12-16": --list-index-max-changes-per-page 1000000
-#          --list-index-max-bytes 268435456).
+#          differs from old/ only in replay.server_image_uri and two declared
+#          options, replay_list_index_max_changes_per_page: 1000000 (only the
+#          build takes it) and replay_list_index_max_bytes: 268435456 (both
+#          images take it; the build's own help for the cap says to raise it
+#          "with --list-index-max-bytes"). Basis for both values: the "local
+#          reads + dense index" arm of Swath's measurement on this fixture at
+#          that commit (docs/internals/measurements.md, "Delimiter listing cost
+#          on a census fixture, 2026-12-16": --list-index-max-changes-per-page
+#          1000000 --list-index-max-bytes 268435456).
 # HeadObject is off in every arm. Pairs: (old, new-a) and (old, new-b) for each
 # cell; six attempts in all, one per cell per arm.
 #
@@ -39,11 +43,12 @@
 #   s7cmd.cc80ceb60bce.s1 and s7cmd.13d9eeb44e9a.s1) each made 252,100
 #   worker_page and 475 structure_probe requests (receipts/nara-go-screen-
 #   20261216/grading.json).
-# - s3p: deterministic. Its split points are computed from the keys a page
-#   returns, never sampled, and a range is split again only when its page came
-#   back full (tools/s3p claims bisect-key-is-arithmetic-no-sampling and
-#   two-lists-per-node), so the request set follows the listing, not timing; its
-#   two NARA attempts (widths 16 and 100, s3p.8f4c619f29ab.s1 and
+# - s3p: deterministic. It splits a range at a synthetic midpoint of the
+#   range's bounds, computed character by character from the bounds without
+#   sampling any key (tools/s3p claim bisect-key-is-arithmetic-no-sampling),
+#   and lists a side again only when its page came back with a full 1,000 keys
+#   (claim two-lists-per-node); so its requests follow the listing, not
+#   timing. Its two NARA attempts (widths 16 and 100, s3p.8f4c619f29ab.s1 and
 #   s3p.f65153832eb5.s1) each made 26,216 worker_page requests and no other
 #   shape (same grading.json). No band is declared for either tool: counts must
 #   be equal.
@@ -60,9 +65,47 @@
 # campaigns/nara-replay/go-screen/). A confirmed Spot preemption or an
 # instrument refusal gets one identical replacement; nothing else is re-run.
 #
-# Decision, fixed now: the simplest qualified configuration is the one later
-# stages use. new-a if both of its pairs pass; otherwise new-b if both of its
-# pairs pass; otherwise the build is not used and later stages stay on v0.6.0.
+# Arms and decision (docs/methodology.md, 2026-12-17 amendment, verbatim):
+# "An arm is qualified only if every one of its declared pairs passes (rule 3);
+# rule 4's "every declared pair" is read per arm. The old arm's attempt for a
+# cell is shared by the pairs of every arm; if it fails rule 3's conditions
+# after the one replacement rule 2 allows, every pair using it fails." and "The
+# plan states the order in which later stages choose among the arms that
+# qualify, ending with the old image. A configuration that was not declared
+# cannot be qualified by that run."
+#
+# Precedence, fixed now: new-a if it qualifies; otherwise new-b if it
+# qualifies; otherwise later stages stay on v0.6.0 and the build is not used
+# for new rows. The record states the configuration that qualified, and later
+# plans on the build use exactly its declared options (bound by review).
+#
+# Every outcome of the four pairs (P pass, F fail), and what the rule decides:
+#
+#   (old,new-a)    (old,new-b)    new-a      new-b      later stages use
+#   s7cmd  s3p     s7cmd  s3p     qualified  qualified
+#   P      P       P      P       yes        yes        the build, new-a
+#   P      P       P      F       yes        no         the build, new-a
+#   P      P       F      P       yes        no         the build, new-a
+#   P      P       F      F       yes        no         the build, new-a
+#   P      F       P      P       no         yes        the build, new-b
+#   P      F       P      F       no         no         v0.6.0
+#   P      F       F      P       no         no         v0.6.0
+#   P      F       F      F       no         no         v0.6.0
+#   F      P       P      P       no         yes        the build, new-b
+#   F      P       P      F       no         no         v0.6.0
+#   F      P       F      P       no         no         v0.6.0
+#   F      P       F      F       no         no         v0.6.0
+#   F      F       P      P       no         yes        the build, new-b
+#   F      F       P      F       no         no         v0.6.0
+#   F      F       F      P       no         no         v0.6.0
+#   F      F       F      F       no         no         v0.6.0
+#
+# Every pair is P or F, so the table covers every run: a new-image side graded
+# INSUFFICIENT_EVIDENCE (ungradable) makes its pair F; a confirmed Spot
+# preemption or an instrument refusal gets one identical replacement, and the
+# replacement's outcome stands (a second preemption leaves the side without
+# bound evidence: F); an old side that fails the conditions after its
+# replacement makes both pairs of that cell F, so neither arm can qualify.
 #
 # Results go to receipts/nara-instrument-qualification-8506a81af0be/ (receipt
 # and record page), committed before any row relies on the build.
