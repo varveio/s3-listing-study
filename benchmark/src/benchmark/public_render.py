@@ -23,6 +23,7 @@ import argparse
 import csv
 import io
 import json
+import os
 import re
 import sys
 from collections.abc import Mapping, Sequence
@@ -423,6 +424,91 @@ def chart_csv(
     return buffer.getvalue()
 
 
+# Row fields that are wall time or a rate derived from it. A release whose
+# claim ceiling sets `wall_time_comparison: false` draws no chart over them.
+WALL_TIME_FIELDS = (
+    "outcome.wall_seconds",
+    "outcome.listing_seconds",
+    "derived.wall_keys_per_second",
+    "native_summary.keys_per_sec",
+    "native_summary.duration_ms",
+    "native_summary.listing_duration_ms",
+    "preparation.prep_seconds",
+)
+WALL_TIME_PICKS = ("best-successful-wall-per-tool",)
+# The chart keys that only carry prose: everything else selects, orders, plots
+# or labels rows, and is checked.
+CHART_TEXT_KEYS = frozenset(
+    {"id", "status", "kind", "title", "caption", "axis_label", "x_label", "y_label"}
+)
+
+
+def forbids_wall_time(claim_ceiling: Mapping[str, Any] | None) -> bool:
+    """Whether a release's ceiling forbids comparing attempts by wall time."""
+    return isinstance(claim_ceiling, Mapping) and claim_ceiling.get("wall_time_comparison") is False
+
+
+def _strings(value: object) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, Mapping):
+        return [text for key, item in value.items() for text in (str(key), *_strings(item))]
+    if isinstance(value, (list, tuple)):
+        return [text for item in value for text in _strings(item)]
+    return []
+
+
+def wall_time_uses(chart: Mapping[str, Any]) -> list[str]:
+    """What in a chart entry plots, labels, selects or orders by wall time or a rate."""
+    found: list[str] = []
+    for key, value in chart.items():
+        if key in CHART_TEXT_KEYS:
+            continue
+        for text in _strings(value):
+            found.extend(f"{key}: {field}" for field in WALL_TIME_FIELDS if field in text)
+            found.extend(f"{key}: {pick}" for pick in WALL_TIME_PICKS if text == pick)
+    return sorted(set(found))
+
+
+def refuse_wall_time_charts(spec_path: Path) -> None:
+    """Refuse a chart spec that compares by wall time, pending entries included."""
+    for chart in load_spec(spec_path):
+        uses = wall_time_uses(chart)
+        if uses:
+            raise RenderError(
+                f"chart {chart.get('id')}: this release's claim ceiling sets "
+                f"wall_time_comparison: false, and the chart uses {'; '.join(uses)}"
+            )
+
+
+def write_atomically(path: Path, data: bytes) -> None:
+    """Replace ``path`` with ``data`` by a rename in its own directory.
+
+    The rename replaces the directory entry, so a link left at ``path`` is
+    replaced, never written through.
+    """
+    pending = path.with_name(f".{path.name}.{os.getpid()}.pending")
+    pending.write_bytes(data)
+    os.replace(pending, path)
+
+
+def undeclared_figures(spec_path: Path | None, output_dir: Path) -> list[str]:
+    """Files under ``output_dir`` that the spec's rendered charts do not account for."""
+    if not output_dir.is_dir():
+        return []
+    declared = {
+        f"{chart['id']}.{suffix}"
+        for chart in (load_spec(spec_path) if spec_path is not None else [])
+        if chart.get("status") == "rendered"
+        for suffix in ("svg", "csv")
+    }
+    return sorted(
+        path.relative_to(output_dir).as_posix()
+        for path in output_dir.rglob("*")
+        if path.is_file() and path.relative_to(output_dir).as_posix() not in declared
+    )
+
+
 def release_chart_spec(release_id: str, publication_dir: Path) -> Path | None:
     """The release's own chart spec, ``<release-id>.charts.yaml`` beside its
     release spec, or ``None``: a release that declares no charts draws none."""
@@ -479,9 +565,16 @@ def render_charts(
     rows: Sequence[Mapping[str, Any]],
     output_dir: Path,
     fixtures: Mapping[str, Any] | None = None,
+    claim_ceiling: Mapping[str, Any] | None = None,
 ) -> list[Path]:
-    """Draw every chart whose spec entry is `status: rendered`."""
+    """Draw every chart whose spec entry is `status: rendered`.
+
+    Under a ceiling that forbids wall-time comparison, a spec with any chart
+    over wall time or a rate is refused before anything is drawn.
+    """
     fixtures = fixtures or {}
+    if forbids_wall_time(claim_ceiling):
+        refuse_wall_time_charts(spec_path)
     charts = [chart for chart in load_spec(spec_path) if chart.get("status") == "rendered"]
     hit = bench.frozen_destination(chart_paths(spec_path, output_dir))
     if hit is not None:
@@ -505,8 +598,8 @@ def render_charts(
             raise RenderError(f"chart {chart['id']}: unknown kind {kind!r}")
         svg_path = output_dir / f"{chart['id']}.svg"
         csv_path = output_dir / f"{chart['id']}.csv"
-        svg_path.write_text(svg)
-        csv_path.write_text(chart_csv(chart, selected, fixtures))
+        write_atomically(svg_path, svg.encode())
+        write_atomically(csv_path, chart_csv(chart, selected, fixtures).encode())
         written.extend((svg_path, csv_path))
     return written
 
@@ -547,12 +640,17 @@ def main(argv: list[str] | None = None) -> int:
             if line
         ]
         fixtures = json.loads((args.release_dir / "fixtures.json").read_text())
+        ceiling = json.loads((args.release_dir / "manifest.json").read_text()).get("claim_ceiling")
         charts = args.charts or release_chart_spec(str(release_id), PUBLICATION_DIR)
         if charts is None:
             print(f"public-render: release {release_id} declares no charts; nothing drawn")
             return 0
         written = render_charts(
-            charts, rows=rows, output_dir=args.release_dir / "charts", fixtures=fixtures
+            charts,
+            rows=rows,
+            output_dir=args.release_dir / "charts",
+            fixtures=fixtures,
+            claim_ceiling=ceiling,
         )
     except (OSError, RenderError, ValueError, KeyError, yaml.YAMLError) as exc:
         print(f"public-render: {exc}", file=sys.stderr)

@@ -31,6 +31,7 @@ from typing import Any
 
 from benchmark.public_export import (
     MEASUREMENT_REFUSED,
+    RATE_COLUMNS,
     ROW_SCHEMA_VERSION,
     STAGED_COUNT_SOURCES,
     counts_by,
@@ -40,6 +41,7 @@ from benchmark.public_export import (
     sha256_hex,
     sort_key,
 )
+from benchmark.public_render import WALL_TIME_FIELDS, forbids_wall_time
 from benchmark.replay import TIMING_VALID
 from benchmark.runtime.command_adapter import PURPOSES
 
@@ -218,6 +220,10 @@ def check_rows(
         fixture = row.get("fixture")
         if fixture and str(fixture["id"]) not in fixtures:
             yield f"{attempt}: fixture {fixture['id']} does not resolve in fixtures.json"
+        elif fixture and fixture.get("sha256") != fixtures[str(fixture["id"])].get(
+            "manifest_sha256"
+        ):
+            yield f"{attempt}: fixture {fixture['id']} digest disagrees with fixtures.json"
 
 
 def check_fixtures(fixtures: Mapping[str, Any], manifest: Mapping[str, Any]) -> Iterator[str]:
@@ -255,6 +261,34 @@ def check_summary(directory: Path, rows: Sequence[Mapping[str, Any]]) -> Iterato
         for field in ("purpose", "publication_status"):
             if line[field] != str(row["classification"][field]):
                 yield f"summary.csv: {line['attempt_id']} {field} disagrees with attempts.jsonl"
+
+
+def check_wall_time(
+    directory: Path, rows: Sequence[Mapping[str, Any]], manifest: Mapping[str, Any]
+) -> Iterator[str]:
+    """Under `wall_time_comparison: false`, no rate and no wall-time figure.
+
+    A release that does not state the key (the 2026-09 release) is not checked
+    here. `outcome.wall_seconds` stays a recorded field either way.
+    """
+    if not forbids_wall_time(manifest.get("claim_ceiling")):
+        return
+    for row in rows:
+        if "wall_keys_per_second" in (row.get("derived") or {}):
+            yield f"{row['attempt_id']}: derived.wall_keys_per_second under a no-wall-time ceiling"
+        if "keys_per_sec" in (row.get("native_summary") or {}):
+            yield f"{row['attempt_id']}: native_summary.keys_per_sec under a no-wall-time ceiling"
+    with (directory / "summary.csv").open(newline="") as handle:
+        header = next(csv.reader(handle), [])
+    for column in RATE_COLUMNS:
+        if column in header:
+            yield f"summary.csv carries the rate column {column} under a no-wall-time ceiling"
+    for path in sorted((directory / "charts").glob("*.csv")):
+        with path.open(newline="") as handle:
+            columns = next(csv.reader(handle), [])
+        for column in columns:
+            if any(field in column for field in WALL_TIME_FIELDS):
+                yield f"charts/{path.name} plots {column} under a no-wall-time ceiling"
 
 
 def check_charts(directory: Path, rows: Sequence[Mapping[str, Any]]) -> Iterator[str]:
@@ -308,6 +342,7 @@ def validate(directory: Path) -> list[str]:
     problems.extend(check_fixtures(fixtures, manifest))
     problems.extend(check_summary(directory, rows))
     problems.extend(check_charts(directory, rows))
+    problems.extend(check_wall_time(directory, rows, manifest))
     return problems
 
 

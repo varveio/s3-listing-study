@@ -54,24 +54,41 @@ def reseal(release_dir: Path, *, spec_path: Path | None, charts_path: Path | Non
     public_export.refuse_frozen(release_id, spec, "reseal")
     if charts_path is None:
         charts_path = public_render.release_chart_spec(release_id, spec_path.parent)
+    chart_files = (
+        public_render.chart_paths(charts_path, release_dir / "charts")
+        if charts_path is not None
+        else []
+    )
     public_export.refuse_frozen_destinations(
-        [
-            release_dir,
-            *(release_dir / name for name in (*GENERATED_HERE, "charts")),
-            *(
-                public_render.chart_paths(charts_path, release_dir / "charts")
-                if charts_path is not None
-                else ()
-            ),
-        ],
+        [release_dir, *(release_dir / name for name in (*GENERATED_HERE, "charts")), *chart_files],
         "reseal",
     )
+    public_export.refuse_aliased_destinations(
+        release_dir,
+        [*(release_dir / name for name in (*GENERATED_HERE, "charts")), *chart_files],
+        [],
+    )
+    # A figure no spec declares any more is not resealed into the release.
+    public_export.refuse_undeclared_figures(charts_path, release_dir / "charts")
+    # The ceiling the release was exported under governs its rates and figures.
+    ceiling = manifest.get("claim_ceiling")
+    if charts_path is not None and public_render.forbids_wall_time(ceiling):
+        public_render.refuse_wall_time_charts(charts_path)
     release_dir = release_dir.resolve()
 
-    (release_dir / "summary.csv").write_text(public_export.summary_csv(rows, fixtures))
+    public_render.write_atomically(
+        release_dir / "summary.csv",
+        public_export.summary_csv(
+            rows, fixtures, omit_rates=public_render.forbids_wall_time(ceiling)
+        ).encode(),
+    )
     if charts_path is not None:
         public_render.render_charts(
-            charts_path, rows=rows, output_dir=release_dir / "charts", fixtures=fixtures
+            charts_path,
+            rows=rows,
+            output_dir=release_dir / "charts",
+            fixtures=fixtures,
+            claim_ceiling=ceiling,
         )
 
     manifest["fixtures"] = [
@@ -100,17 +117,20 @@ def reseal(release_dir: Path, *, spec_path: Path | None, charts_path: Path | Non
         }
         for path in sealed
     ]
-    (release_dir / "manifest.json").write_bytes(public_export.json_bytes(manifest))
+    public_render.write_atomically(
+        release_dir / "manifest.json", public_export.json_bytes(manifest)
+    )
     with_manifest = sorted(
         [*sealed, release_dir / "manifest.json"],
         key=lambda path: path.relative_to(release_dir).as_posix(),
     )
-    (release_dir / "checksums.sha256").write_text(
+    public_render.write_atomically(
+        release_dir / "checksums.sha256",
         "".join(
             f"{public_export.sha256_hex(path.read_bytes())}  "
             f"{path.relative_to(release_dir).as_posix()}\n"
             for path in with_manifest
-        )
+        ).encode(),
     )
     return [path.relative_to(release_dir).as_posix() for path in with_manifest]
 

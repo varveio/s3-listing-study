@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import shutil
 import sqlite3
 from pathlib import Path
 from types import SimpleNamespace
@@ -428,6 +430,9 @@ def test_the_validator_refuses_a_forged_and_resealed_status(
     directory.joinpath("attempts.jsonl").write_text(
         "".join(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n" for row in rows)
     )
+    # No figure is redrawn over the forged rows: the charts go, and the spec
+    # declares none, so the reseal has nothing stale to refuse.
+    shutil.rmtree(directory / "charts")
     pending = tmp_path / "pending.yaml"
     pending.write_text(PENDING_CHARTS)
     public_reseal.reseal(directory, spec_path=spec_at(tmp_path), charts_path=pending)
@@ -1344,20 +1349,37 @@ def _seekparquet_backend(uri: str, digest: str) -> Any:
 def test_a_seekparquet_manifest_gives_the_staged_count_only_when_it_hashes_to_the_digest() -> None:
     digest = hashlib.sha256(SEEKPARQUET_MANIFEST).hexdigest()
     store = _ManifestStore({SEEKPARQUET_URI: SEEKPARQUET_MANIFEST})
-    count = public_export.manifest_object_count
-    assert count(_seekparquet_backend(SEEKPARQUET_URI, digest), store) == 7
-    # A manifest that no longer hashes to the digest the rows carry counts nothing.
-    assert count(_seekparquet_backend(SEEKPARQUET_URI, "0" * 64), store) is None
-    # A Java-era parts fixture has no manifest to count, and an unreadable store neither.
-    parts = "gs://store/fixtures/example/current/part-*.parquet"
-    assert count(_seekparquet_backend(parts, digest), store) is None
-    assert count(_seekparquet_backend(SEEKPARQUET_URI, digest), _ManifestStore({})) is None
+    count = public_export.verified_manifest_count
+    assert count("f", _seekparquet_backend(SEEKPARQUET_URI, digest), store) == 7
+
+    class Missing:
+        def read(self, uri: str) -> bytes:
+            raise FileNotFoundError(uri)
+
+    class Denied:
+        def read(self, uri: str) -> bytes:
+            raise PermissionError("no access")
+
+    # Each failure refuses the export and says which it is.
+    with pytest.raises(public_export.ExportError, match="manifest digest mismatch"):
+        count("f", _seekparquet_backend(SEEKPARQUET_URI, "0" * 64), store)
+    with pytest.raises(public_export.ExportError, match="manifest missing"):
+        count("f", _seekparquet_backend(SEEKPARQUET_URI, digest), Missing())
+    with pytest.raises(public_export.ExportError, match=r"manifest not readable \(PermissionError"):
+        count("f", _seekparquet_backend(SEEKPARQUET_URI, digest), Denied())
+    garbage = b'{"format": "something-else"}'
+    with pytest.raises(public_export.ExportError, match="not a SeekParquet manifest"):
+        count(
+            "f",
+            _seekparquet_backend(SEEKPARQUET_URI, hashlib.sha256(garbage).hexdigest()),
+            _ManifestStore({SEEKPARQUET_URI: garbage}),
+        )
 
 
 def test_the_fixture_record_names_which_staged_record_its_count_came_from() -> None:
-    def row(count: int) -> dict[str, Any]:
+    def row(count: int, digest: str = "0" * 64) -> dict[str, Any]:
         return {
-            "fixture": {"id": "bucket/abc", "sha256": "0" * 64, "serving_mode": "sorted"},
+            "fixture": {"id": "bucket/abc", "sha256": digest, "serving_mode": "sorted"},
             "outcome": {"row_count": count},
             "state": {"provider": "SUCCEEDED"},
             "target": {"bucket": "bucket", "region": "us-east-1"},
@@ -1370,16 +1392,26 @@ def test_the_fixture_record_names_which_staged_record_its_count_came_from() -> N
     assert from_manifest["object_count"] == 7
     assert from_manifest["object_count_source"] == "seekparquet-manifest"
     assert from_manifest["observed_row_counts"]["distinct"] == [7, 8]
-    # A staged bundle summary still wins, as it always did.
+    # The verified manifest is the count; a summary found beside it is not read.
     both = public_export.build_fixtures(
         rows,
-        fetch=lambda identifier: {"fixture": {"distinct_keys": 6}},
+        fetch=lambda identifier: {"fixture": {"distinct_keys": 123}},
         manifest_rows=lambda identifier: 7,
     )["bucket/abc"]
-    assert (both["object_count"], both["object_count_source"]) == (6, "staged-bundle-summary")
+    assert (both["object_count"], both["object_count_source"]) == (7, "seekparquet-manifest")
+    # A parts fixture keeps its staged bundle summary.
+    parts = public_export.build_fixtures(
+        rows, fetch=lambda identifier: {"fixture": {"distinct_keys": 6}}
+    )["bucket/abc"]
+    assert (parts["object_count"], parts["object_count_source"]) == (6, "staged-bundle-summary")
     # Neither: null, as before.
     neither = public_export.build_fixtures(rows, fetch=lambda identifier: None)["bucket/abc"]
     assert (neither["object_count"], neither["object_count_source"]) == (None, None)
+    # Two digests for one fixture id are refused, never attributed to one of them.
+    with pytest.raises(public_export.ExportError, match="more than one digest"):
+        public_export.build_fixtures(
+            [row(7), row(7, "1" * 64)], fetch=lambda identifier: None, manifest_rows=lambda i: 7
+        )
 
 
 def test_the_validator_accepts_a_manifest_count_and_still_refuses_subject_output() -> None:
@@ -1628,14 +1660,142 @@ def test_no_new_field_is_a_rate() -> None:
 # ── the claim ceiling ─────────────────────────────────────────────────────────
 
 
-def test_a_release_may_state_that_it_supports_no_wall_time_comparison(tmp_path: Path) -> None:
-    body = SPEC.replace(
-        "  calibrated_replay_benchmark: false\n",
-        "  calibrated_replay_benchmark: false\n  wall_time_comparison: false\n",
+NO_WALL_SPEC = SPEC.replace(
+    "  calibrated_replay_benchmark: false\n",
+    "  calibrated_replay_benchmark: false\n  wall_time_comparison: false\n",
+)
+RSS_CHART = """
+spec_version: 1
+charts:
+  - id: alpha-rss
+    status: rendered
+    kind: bars
+    title: Peak memory
+    select:
+      attempt_ids: [alpha.aaaa.s1]
+    metric: outcome.max_rss_kb
+    axis_label: peak RSS (KiB)
+    series_label: "{tool.name} {tool.mode}"
+    caption: diagnostic; a recorded property, not a comparison of speed
+    csv_columns: [attempt_id, tool.name, outcome.max_rss_kb]
+"""
+
+
+def _no_wall_export(tmp_path: Path, charts: str) -> tuple[public_export.Release, Path]:
+    con, root = tiny_campaign(tmp_path)
+    release = public_export.build_release(
+        ledger.attempt_rows(con),
+        spec=public_export.load_release_spec(spec_at(tmp_path, NO_WALL_SPEC)),
+        commit=COMMIT,
+        repo_root=Path(report.DEFAULT_ADAPTER_ROOT).parent.resolve(),
+        adapter_root=root,
     )
-    release = export(tmp_path, tmp_path / "out", body=body)
+    spec = tmp_path / "charts-under-test.yaml"
+    spec.write_text(charts)
+    return release, spec
+
+
+def test_a_release_that_forbids_wall_time_comparison_carries_no_rate_and_no_wall_figure(
+    tmp_path: Path,
+) -> None:
+    release, rss_chart = _no_wall_export(tmp_path, RSS_CHART)
+    public_export.render_release(release, tmp_path / "out", chart_spec=rss_chart)
+    directory = tmp_path / "out" / "test-release"
     assert release.manifest["claim_ceiling"]["wall_time_comparison"] is False
+    for row in release.rows:
+        assert "wall_keys_per_second" not in row["derived"]
+        assert row["derived"]["formula_version"] == public_export.FORMULA_VERSION
+        # The wall clock is a recorded property of the run and stays in the row.
+        assert "wall_seconds" in row["outcome"]
+    header = directory.joinpath("summary.csv").read_text().splitlines()[0].split(",")
+    assert "wall_keys_per_second" not in header and "wall_seconds" in header
+    assert sorted(path.name for path in (directory / "charts").iterdir()) == [
+        "alpha-rss.csv",
+        "alpha-rss.svg",
+    ]
+    assert public_validate.validate(directory) == []
+
+
+@pytest.mark.parametrize(
+    ("change", "use"),
+    [
+        (("metric: outcome.max_rss_kb", "metric: outcome.wall_seconds"), "outcome.wall_seconds"),
+        (
+            ("metric: outcome.max_rss_kb", "metric: derived.wall_keys_per_second"),
+            "derived.wall_keys_per_second",
+        ),
+        (
+            ("attempt_ids: [alpha.aaaa.s1]", "pick: best-successful-wall-per-tool"),
+            "best-successful-wall-per-tool",
+        ),
+        (
+            (
+                'series_label: "{tool.name} {tool.mode}"',
+                'series_label: "{outcome.listing_seconds}"',
+            ),
+            "outcome.listing_seconds",
+        ),
+        (
+            ("outcome.max_rss_kb]", "outcome.max_rss_kb, native_summary.keys_per_sec]"),
+            "native_summary.keys_per_sec",
+        ),
+    ],
+    ids=["wall metric", "rate metric", "fastest pick", "wall label", "rate column"],
+)
+def test_a_wall_time_chart_is_refused_under_that_ceiling_before_anything_is_written(
+    tmp_path: Path, change: tuple[str, str], use: str
+) -> None:
+    release, spec = _no_wall_export(tmp_path, RSS_CHART.replace(*change))
+    with pytest.raises(public_render.RenderError, match=re.escape(use)):
+        public_export.render_release(release, tmp_path / "out", chart_spec=spec)
+    assert not (tmp_path / "out").exists()
+
+
+def test_the_same_chart_draws_under_a_ceiling_that_does_not_forbid_it(tmp_path: Path) -> None:
+    """The frozen release states no such key, and its wall-clock figures stand."""
+    export(tmp_path, tmp_path / "out")
+    assert (tmp_path / "out" / "test-release" / "charts" / "alpha-wall.svg").is_file()
     assert public_validate.validate(tmp_path / "out" / "test-release") == []
+    assert public_validate.validate(REPO_ROOT / "results" / FROZEN) == []
+
+
+def test_a_reseal_and_a_redraw_keep_to_the_ceiling(tmp_path: Path) -> None:
+    release, rss_chart = _no_wall_export(tmp_path, RSS_CHART)
+    public_export.render_release(release, tmp_path / "out", chart_spec=rss_chart)
+    directory = tmp_path / "out" / "test-release"
+    wall = tmp_path / "wall.yaml"
+    wall.write_text(RSS_CHART.replace("outcome.max_rss_kb", "outcome.wall_seconds"))
+    before = _snapshot(directory)
+    with pytest.raises(public_render.RenderError, match="wall_time_comparison: false"):
+        public_reseal.reseal(directory, spec_path=spec_at(tmp_path, NO_WALL_SPEC), charts_path=wall)
+    assert public_render.main(["--release-dir", str(directory), "--charts", str(wall)]) == 1
+    assert _snapshot(directory) == before
+    public_reseal.reseal(
+        directory, spec_path=spec_at(tmp_path, NO_WALL_SPEC), charts_path=rss_chart
+    )
+    header = directory.joinpath("summary.csv").read_text().splitlines()[0]
+    assert "wall_keys_per_second" not in header
+    assert public_validate.validate(directory) == []
+
+
+def test_the_validator_holds_a_no_wall_time_release_to_its_ceiling(tmp_path: Path) -> None:
+    release, rss_chart = _no_wall_export(tmp_path, RSS_CHART)
+    public_export.render_release(release, tmp_path / "out", chart_spec=rss_chart)
+    directory = tmp_path / "out" / "test-release"
+    rows = rows_in(directory)
+    rows[0]["derived"]["wall_keys_per_second"] = 1.0
+    directory.joinpath("attempts.jsonl").write_text(
+        "".join(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n" for row in rows)
+    )
+    directory.joinpath("summary.csv").write_text(
+        public_export.summary_csv(rows, json.loads((directory / "fixtures.json").read_text()))
+    )
+    chart = directory / "charts" / "alpha-rss.csv"
+    chart.write_text(chart.read_text().replace("outcome.max_rss_kb", "outcome.wall_seconds"))
+    problems = public_validate.validate(directory)
+    assert any("derived.wall_keys_per_second under" in problem for problem in problems)
+    assert any("summary.csv carries the rate column" in problem for problem in problems)
+    assert any("plots outcome.wall_seconds" in problem for problem in problems)
 
 
 def test_the_validator_refuses_a_ceiling_flag_that_is_not_a_boolean() -> None:
@@ -1655,3 +1815,283 @@ def test_the_validator_refuses_a_ceiling_flag_that_is_not_a_boolean() -> None:
         "universal_tool_ranking",
     }
     assert problems(frozen["claim_ceiling"]) == []
+
+
+# ── review fixes: bound CPU figures, the rusage fallback, fixture digests ─────
+
+
+def built(tmp_path: Path, campaign: Any) -> public_export.Release:
+    """The release a campaign projects to, without drawing any figure."""
+    con, root = campaign(tmp_path)
+    return public_export.build_release(
+        ledger.attempt_rows(con),
+        spec=public_export.load_release_spec(spec_at(tmp_path)),
+        commit=COMMIT,
+        repo_root=Path(report.DEFAULT_ADAPTER_ROOT).parent.resolve(),
+        adapter_root=root,
+    )
+
+
+BASE_EXECUTION = {
+    "timed_out": False,
+    "subreaper_enabled": True,
+    "process_tree_clean": True,
+    "process_group_empty": True,
+    "descendants_empty": True,
+    "max_rss_kb": 1024,
+    "elapsed_ns": 2_500_000_000,
+    "cgroup": {"oom_delta": 0, "oom_kill_delta": 0},
+}
+
+
+@pytest.mark.parametrize(
+    ("override", "state"),
+    [
+        ({"case_id": "someone.else"}, "IDENTITY_MISMATCH"),
+        ({"bucket": "elsewhere"}, "RESULT_MISMATCH"),
+    ],
+)
+def test_cpu_seconds_come_only_from_the_result_binding_accepted(
+    tmp_path: Path, override: dict[str, Any], state: str
+) -> None:
+    def campaign(directory: Path) -> tuple[sqlite3.Connection, str]:
+        con = fixture_ledger(directory)
+        write_evidence(
+            record(con, directory, tool="alpha", digest="aaaa", purpose="diagnostic"),
+            execution={**BASE_EXECUTION, "user_cpu_seconds": 9.0, "system_cpu_seconds": 3.0},
+            **override,
+        )
+        return con, adapter_root(directory, "alpha")
+
+    [row] = built(tmp_path, campaign).rows
+    assert row["state"]["evidence"] == state
+    assert row["outcome"]["user_cpu_seconds"] is None
+    assert row["outcome"]["system_cpu_seconds"] is None
+
+
+@pytest.mark.parametrize(
+    ("user", "system", "rss", "expected"),
+    [
+        # The worker's no-rusage fallback: all three zero, so none is a measurement.
+        (0.0, 0.0, 0, (None, None, None)),
+        # A measured zero beside a real peak RSS stays a zero.
+        (0.0, 0.01, 1024, (0.0, 0.01, 1024)),
+        (0.0, 0.0, 1024, (0.0, 0.0, 1024)),
+    ],
+)
+def test_the_rusage_fallback_publishes_null_and_a_measured_zero_stays(
+    tmp_path: Path, user: float, system: float, rss: int, expected: tuple[object, ...]
+) -> None:
+    def campaign(directory: Path) -> tuple[sqlite3.Connection, str]:
+        con = fixture_ledger(directory)
+        write_evidence(
+            record(con, directory, tool="alpha", digest="aaaa", purpose="diagnostic"),
+            wall_seconds=2.5,
+            max_rss_kb=rss,
+            execution={
+                **BASE_EXECUTION,
+                "max_rss_kb": rss,
+                "user_cpu_seconds": user,
+                "system_cpu_seconds": system,
+            },
+        )
+        return con, adapter_root(directory, "alpha")
+
+    [row] = built(tmp_path, campaign).rows
+    outcome = row["outcome"]
+    assert row["state"]["evidence"] == "RESULT_BOUND", row["state"]
+    assert (
+        outcome["user_cpu_seconds"],
+        outcome["system_cpu_seconds"],
+        outcome["max_rss_kb"],
+    ) == expected
+
+
+def _seekparquet_campaign(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, store: dict[str, bytes], digests: list[str]
+) -> Any:
+    import benchmark.gcs as gcs
+
+    def download(uri: str) -> bytes:
+        if uri in store:
+            return store[uri]
+        raise FileNotFoundError(uri)
+
+    monkeypatch.setattr(gcs, "download_bytes", download)
+
+    def campaign(directory: Path) -> tuple[sqlite3.Connection, str]:
+        con = fixture_ledger(directory)
+        for index, digest in enumerate(digests):
+            document = json.loads(replay_document(directory))
+            document["backend"].update(
+                server_implementation="go", fixture_uri=SEEKPARQUET_URI, fixture_sha256=digest
+            )
+            replay = json.dumps(document, sort_keys=True, separators=(",", ":"))
+            write_evidence(
+                record(
+                    con,
+                    directory,
+                    tool="alpha",
+                    digest=f"a{index:03d}",
+                    purpose="diagnostic",
+                    replay=replay,
+                ),
+                wall_seconds=2.5,
+            )
+        return con, adapter_root(directory, "alpha")
+
+    return campaign
+
+
+SEEKPARQUET_SUMMARY_URI = SEEKPARQUET_URI.replace("manifest.json", "fixture.json")
+STALE_SUMMARY = json.dumps({"fixture": {"distinct_keys": 123}}).encode()
+
+
+def test_a_seekparquet_count_never_comes_from_a_summary_beside_its_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    digest = hashlib.sha256(SEEKPARQUET_MANIFEST).hexdigest()
+    store = {SEEKPARQUET_URI: SEEKPARQUET_MANIFEST, SEEKPARQUET_SUMMARY_URI: STALE_SUMMARY}
+    campaign = _seekparquet_campaign(tmp_path, monkeypatch, store, [digest])
+    release = export(tmp_path, tmp_path / "out", campaign=campaign)
+    [record_] = release.fixtures.values()
+    assert (record_["object_count"], record_["object_count_source"]) == (7, "seekparquet-manifest")
+
+
+@pytest.mark.parametrize(
+    ("store", "reason"),
+    [
+        (
+            {SEEKPARQUET_URI: b"{}", SEEKPARQUET_SUMMARY_URI: STALE_SUMMARY},
+            "manifest digest mismatch",
+        ),
+        ({SEEKPARQUET_SUMMARY_URI: STALE_SUMMARY}, "manifest missing"),
+    ],
+    ids=["mismatched manifest beside a stale summary", "no manifest"],
+)
+def test_an_unverifiable_seekparquet_manifest_refuses_the_export(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, store: dict[str, bytes], reason: str
+) -> None:
+    digest = hashlib.sha256(SEEKPARQUET_MANIFEST).hexdigest()
+    campaign = _seekparquet_campaign(tmp_path, monkeypatch, store, [digest])
+    with pytest.raises(public_export.ExportError, match=reason):
+        export(tmp_path, tmp_path / "out", campaign=campaign)
+    assert not (tmp_path / "out").exists()
+
+
+def test_one_fixture_id_with_two_digests_is_refused_before_projection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    digest = hashlib.sha256(SEEKPARQUET_MANIFEST).hexdigest()
+    store = {SEEKPARQUET_URI: SEEKPARQUET_MANIFEST}
+    campaign = _seekparquet_campaign(tmp_path, monkeypatch, store, [digest, "0" * 64])
+    with pytest.raises(public_export.ExportError, match="more than one digest"):
+        export(tmp_path, tmp_path / "out", campaign=campaign)
+
+
+def test_the_validator_refuses_a_row_whose_fixture_digest_disagrees(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    digest = hashlib.sha256(SEEKPARQUET_MANIFEST).hexdigest()
+    campaign = _seekparquet_campaign(
+        tmp_path, monkeypatch, {SEEKPARQUET_URI: SEEKPARQUET_MANIFEST}, [digest]
+    )
+    release = built(tmp_path, campaign)
+    public_export.render_release(release, tmp_path / "out", chart_spec=None)
+    directory = tmp_path / "out" / "test-release"
+    assert public_validate.validate(directory) == []
+    rows = rows_in(directory)
+    rows[0]["fixture"]["sha256"] = "0" * 64
+    problems = list(
+        public_validate.check_rows(
+            rows,
+            json.loads((directory / "manifest.json").read_text()),
+            json.loads((directory / "fixtures.json").read_text()),
+        )
+    )
+    assert any("digest disagrees with fixtures.json" in problem for problem in problems)
+
+
+def test_derive_does_not_swallow_a_frozen_write_refusal() -> None:
+    import benchmark.fixture_rows as fixture_rows
+    import benchmark.plan as plan
+
+    class Frozen:
+        def read(self, uri: str) -> bytes:
+            raise plan.FrozenWriteError("cache write inside a frozen release")
+
+    with pytest.raises(plan.FrozenWriteError):
+        fixture_rows.derive(_seekparquet_backend(SEEKPARQUET_URI, "0" * 64), Frozen())
+
+
+# ── review fixes: the write guard, the index and stale figures ───────────────
+
+
+def test_an_export_never_writes_through_a_link_into_another_release(tmp_path: Path) -> None:
+    (tmp_path / "a").mkdir()
+    export(tmp_path / "a", tmp_path / "a" / "out")
+    other = tmp_path / "a" / "out" / "test-release"
+    before = _snapshot(other)
+
+    # A file link in the new release's directory is refused before any write.
+    (tmp_path / "b").mkdir()
+    linked = tmp_path / "b" / "out" / "test-release"
+    linked.mkdir(parents=True)
+    (linked / "summary.csv").symlink_to(other / "summary.csv")
+    with pytest.raises(public_export.ExportError, match="is a symlink"):
+        export(tmp_path / "b", tmp_path / "b" / "out")
+    assert _snapshot(other) == before
+
+    # So is a release directory that is itself a link.
+    (tmp_path / "c").mkdir()
+    (tmp_path / "c" / "out").mkdir()
+    (tmp_path / "c" / "out" / "test-release").symlink_to(other)
+    with pytest.raises(public_export.ExportError, match="is a symlink"):
+        export(tmp_path / "c", tmp_path / "c" / "out")
+    assert _snapshot(other) == before
+
+    # A hard link is replaced, not written through: the other copy keeps its bytes.
+    (tmp_path / "d").mkdir()
+    hard = tmp_path / "d" / "out" / "test-release"
+    hard.mkdir(parents=True)
+    os.link(other / "summary.csv", hard / "summary.csv")
+    export(tmp_path / "d", tmp_path / "d" / "out")
+    assert _snapshot(other) == before
+
+
+def test_an_unreadable_or_private_sibling_refuses_the_index_before_any_write(
+    tmp_path: Path,
+) -> None:
+    out = tmp_path / "first" / "out"
+    broken = out / "2026-01-broken"
+    broken.mkdir(parents=True)
+    (broken / "manifest.json").write_text("{not json")
+    with pytest.raises(public_export.ExportError, match="cannot be listed in the index"):
+        export(tmp_path / "first", out)
+    assert sorted(path.name for path in out.iterdir()) == ["2026-01-broken"]
+
+    leaky = tmp_path / "second" / "out"
+    path = _manifest_copy(leaky, "2026-01-leaky", "2026-01-01T00:00:00+00:00")
+    manifest = json.loads(path.read_text())
+    manifest["title"] = "see gs://a-private-store/somewhere"
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(public_export.ExportError, match="private result-store URI"):
+        export(tmp_path / "second", leaky)
+    assert sorted(item.name for item in leaky.iterdir()) == ["2026-01-leaky"]
+
+
+def test_figures_no_spec_declares_are_refused_not_resealed(tmp_path: Path) -> None:
+    release = export(tmp_path, tmp_path / "out")
+    directory = tmp_path / "out" / "test-release"
+    before = _snapshot(directory)
+    # The chart spec is gone; its figures are not sealed again by a reseal ...
+    with pytest.raises(public_export.ExportError, match="no chart spec declares"):
+        public_reseal.reseal(directory, spec_path=spec_at(tmp_path), charts_path=None)
+    # ... nor by a re-export, which refuses before writing anything.
+    with pytest.raises(public_export.ExportError, match="no chart spec declares"):
+        public_export.render_release(release, tmp_path / "out", chart_spec=None)
+    assert _snapshot(directory) == before
+    # Removing the figures with their spec lets both seal a release that validates.
+    shutil.rmtree(directory / "charts")
+    public_export.render_release(release, tmp_path / "out", chart_spec=None)
+    assert public_validate.validate(directory) == []
