@@ -145,9 +145,11 @@ methodology therefore requires an effective-access check before the first live
 dispatch: a harness job that receives the signing credential through its secret
 reference, like every signed case, and shows a signed listing, a 200 on an
 existing object, a 404 on an absent key, and the same listing to the unsigned
-reference. Nobody fetches, reads or hand-uses the credential. No such job
-exists in the harness yet; the live cells are not dispatched until one has
-passed.
+reference. Nobody fetches, reads or hand-uses the credential. The job is
+`benchmark.live_access_check`
+([running it](../../../benchmark/docs/running.md#the-effective-access-check));
+the live cells are not dispatched until a record of it that passed, for the
+live plan as it stands, is committed under `receipts/`.
 
 ## What the normaliser accepts and refuses
 

@@ -31,8 +31,12 @@
 # passed: a harness job that receives the signing credential through its secret
 # reference shows a signed listing, a 200 HeadObject on an existing object, a
 # 404 on an absent key, and the same listing unsigned. Nobody fetches, reads or
-# hand-uses the credential. No such job exists yet; until one has passed these
-# cells are not dispatched.
+# hand-uses the credential. The job is benchmark.live_access_check
+# (benchmark/docs/running.md, "The effective-access check"). These cells are
+# not dispatched until its record is committed under receipts/ reading pass,
+# matching this plan's plan_sha256, bucket, prefix, region and role, finished
+# within 24 hours before the first of them is submitted, and run with the same
+# numbered secret version as these cells.
 #
 # Correctness (methodology, same section): a live bucket has no staged count,
 # and `verify` compares only measurement attempts. One aws-cli `s3api-v2-text`

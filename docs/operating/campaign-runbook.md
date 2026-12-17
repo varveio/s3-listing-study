@@ -780,6 +780,41 @@ Read: `evidence.txt` has one line per attempt of the group (`status --group
 and its evidence state; a failed copy of a bound result is a stop. Then
 extract as in step 7.
 
+## Before a live-S3 dispatch: the effective-access check
+
+A live plan whose cells sign is dispatched only after the effective-access
+check has passed for its bucket, prefix and role
+([`running.md`](../../benchmark/docs/running.md#the-effective-access-check)).
+Render it, read the request (one runnable, the one secret variable, the
+authenticated worker, Spot), then submit it:
+
+```bash
+set -euo pipefail
+ST="<state-directory>"; source "<playbook-settings.sh>"
+CHECK=(uv run python -m benchmark.live_access_check submit --plan "<live plan.yaml>"
+  --suite "$SUITE" --image-set "$ST/images-<revision>.json" "${PROVIDER[@]}")
+"${CHECK[@]}" --dry-run > "$ST/access-check-render.txt"
+"${CHECK[@]}" | tee "$ST/access-check-submit.txt"
+```
+
+The toolbox in that image set must carry this revision's
+`live_access_check.py`; the job refuses otherwise. When the job has settled,
+copy its record from the path the submit printed into
+`receipts/<bucket>-access-check-<YYYYMMDD>/`, unchanged, with a README, and
+commit it whatever it says. Before the first live submission, check that:
+
+- the latest committed record for this plan reads `outcome: pass`;
+- its `plan_sha256`, `bucket`, `prefix`, `region` and `auth_role` equal the
+  plan's (`plan_sha256` is the SHA-256 of the plan file's bytes:
+  `sha256sum "<live plan.yaml>"`);
+- its `finished_at` is less than 24 hours before this submission;
+- the check and the live cells take the secret version from the same entry of
+  the private settings (`PROVIDER` carries it for both), and that entry names
+  a numbered version, not `latest`, so both use the same pinned credential.
+
+If any line does not hold, stop. A failed check is a setup problem for the
+owner, not a result about a tool.
+
 ## What is asked of the owner
 
 - Any change to the methodology or its rules; exceeding a ceiling needs a

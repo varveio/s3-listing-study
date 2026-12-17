@@ -794,7 +794,9 @@ signed case does, through the job's secret reference: a signed listing
 succeeds, a signed `HeadObject` returns 200 on an existing object and 404 on
 an absent key, and the unsigned reference sees the same listing. Nobody,
 operator or agent, fetches, reads or hand-uses the credential. An access
-failure is a setup problem, not a result about the tool.
+failure is a setup problem, not a result about the tool. The job is
+`benchmark.live_access_check`
+([`running.md`](../benchmark/docs/running.md#the-effective-access-check)).
 
 **Rule 2's limit, recorded — 2026-12-16.** On the flat rung, rule 2's
 projection from NARA admitted rclone's walk at width 64 at 2.3 % of its 8 GiB

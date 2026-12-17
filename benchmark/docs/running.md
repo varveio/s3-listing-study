@@ -309,6 +309,163 @@ rather than trusting the provider's view. `submit` also prints
 `campaign: group <id>` on the way out — the handle `retry`, `cancel`, `status`,
 `verify` and `prune` all take as their scope.
 
+## The effective-access check
+
+`VERIFIED: no` — no check has run on Batch.
+
+A live plan whose cells sign is not dispatched until this check has passed for
+its bucket, prefix and signing role
+([`docs/methodology.md`](../../docs/methodology.md), "Live-only subjects —
+2026-12-16"). It is a harness job, not a tool case: no ledger row, no case
+identity, nothing in a report or release. `benchmark/src/benchmark/live_access_check.py`
+is the whole of it.
+
+**Running it.** Dry-run first, read the request, then submit the same command
+without `--dry-run`:
+
+```sh
+uv run python -m benchmark.live_access_check submit \
+  --plan benchmark/plans/campaigns/<live stage>/<bucket>.yaml \
+  --suite <suite> --image-set /secure/images.json \
+  --project <project> --location <region> --zone <zone> --results-bucket <results bucket> \
+  --authenticated-worker-sa <authenticated worker service account> \
+  --secret-resource projects/<p>/secrets/<s>/versions/<v> \
+  --network <network> --subnetwork <subnetwork> --dry-run
+```
+
+It prints the job name, where its record will land
+(`gs://<results bucket>/<suite>/access-checks/<job>/access-check-record.json`)
+and the request. Check that the request has one runnable on the image set's
+toolbox, one secret variable, `S3_STUDY_AWS_CREDENTIAL`, naming the secret
+version, the authenticated worker identity, Spot, and no retry. The plan gives
+the bucket and region and the one role its signed cases resolve to; a plan
+with no signed case, with cases under two roles, or with a replay backend is
+refused, and so is a launch without `--authenticated-worker-sa` or a
+well-formed `--secret-resource`. `--provisioning` defaults to `SPOT`;
+`--anonymous-worker-sa` is accepted, so the campaign's provider flags pass
+through, and not used. Follow the job with
+`gcloud batch jobs describe <job> --location <region>`; nothing polls it.
+
+The job runs this module from the toolbox. The image set's toolbox must have
+been built at a revision whose `live_access_check.py` has the same bytes as the
+submitting checkout's: the rendered request carries the module's digest, and
+the job refuses, with a record saying so, when the toolbox carries other code.
+It need not be the toolbox the live cells run on.
+
+**Where it sends.** Only to `<bucket>.s3.<region>.amazonaws.com` on port 443
+over TLS, with the bucket, region and prefix validated again in the job (a
+bucket that is one DNS label of lowercase letters, digits and hyphens; a region
+with the shape of AWS region names, an area code, an optional qualifier, a
+compass direction and a number, checked by shape rather than against a list; a
+prefix of S3's safe key characters); there is no endpoint option. Redirects are
+not followed: a 3xx is a status like any other.
+
+**How the credential reaches it.** Only as a signed case's does: the job's
+`environment.secretVariables` maps `S3_STUDY_AWS_CREDENTIAL` to the secret
+version, Batch resolves it as the authenticated worker identity (the only one
+that can read it), and the process parses it with the worker's own parser.
+Nobody fetches or handles it. The process keeps it in memory, signs with it,
+and never prints, logs, hashes or stores it; a request's headers and
+signature, and any response body, are never kept. The credential is parsed
+before anything else, so the record's final scan always has its values.
+Without the variable, or with one that does not parse, the check refuses
+before sending anything.
+
+**What it sends.** At most six requests, serially, over one connection that is
+opened once and never reopened (if the server closes it, every later request
+is recorded as `connection_lost`; the record counts the one attempt and,
+separately, a connection only once it is established, TLS handshake included),
+with no retries, under the User-Agent
+`s3-listing-study-access-check/1 (+https://github.com/varveio/s3-listing-study)`:
+
+1. an unsigned `ListObjectsV2` first page (up to 1,000 keys) of the prefix:
+   passes on 200 with a well-formed page of at least one key: exactly one
+   `IsTruncated`, a direct child of the result with no children, reading
+   `true` or `false`; exactly one `EncodingType` reading `url`; exactly one
+   `Key`, decimal `Size` and `ETag` in each `Contents`, none with children;
+   every key under the prefix, in increasing UTF-8 byte order;
+2. the same page signed: passes on 200 with the same (key, size, ETag) rows in
+   the same order and the same truncation flag;
+3. a signed `HeadObject` on the page's first key: passes on 200 with the
+   listing's size and ETag;
+4. a signed `HeadObject` on a key absent from the bucket: passes on 404. The
+   key is the first key plus `!s3-listing-study-absent-` and 16 hex digits of
+   its SHA-256, so it sorts right after the first key; it is used only if the
+   page itself proves it absent: it sorts inside the page's key range and is
+   not among its keys, the range ending at the last key of a truncated page
+   and at the end of the prefix for a complete one. Otherwise the check fails
+   without sending it;
+5. and 6. the same two `HeadObject` requests unsigned, recorded whatever they
+   answer: some tools send `HeadObject` unsigned.
+
+The check passes only if 1 to 4 pass. A failed request is an outcome with its
+status code, never an exception: the job exits 1 and the record says which
+check failed and why.
+
+**The record.** `access-check-record.json`
+(`s3-listing-study/live-access-check-record/1`), written create-only for every
+outcome, refused runs included. A refusal records no string its caller wrote:
+it is the schema, the job's own constants, timestamps and fixed reason tokens
+(`no_secret_variable`, `credential_unparseable`, `invalid_argument:<name>`,
+`target_refused`, `other_check_code`, `other_toolbox`,
+`toolbox_metadata_unreadable`), and its bucket and region are null whatever
+the cause. A run that was not refused
+records, in fields of closed shape: the validated arguments (job name, plan and
+its digest, bucket, prefix, region, the signing role's name, the toolbox digest
+and harness revision), the client (Python's `http.client` and version, the
+module's digest, the User-Agent), the connection attempts and connections
+opened, and per request its check, method, signed or not, status,
+timestamps and, without a response, one of a fixed set of error tokens; for a
+listing whether the page was well formed, its key count, truncation flag and a
+SHA-256 over its (key, size, ETag) rows; for a HEAD its `Content-Length` as an
+integer and its `ETag` only if it has S3's ETag grammar (otherwise
+`unparseable`); for a refused listing S3's error code only if it is a known
+code (otherwise `other`). Then whether the constructed key was shown absent and
+the proof as a token, a verdict per check, and `outcome`: `pass`, `fail` or
+`refused`. No key, query, header, signature or body is recorded, and the
+credential is named only as "the job's secret variable". As defence in depth,
+the serialized record is searched for the credential's values and the
+signatures the job generated, in these forms and no others: as is and
+JSON-escaped; percent-encoded, with escapes in either case; hex in any case;
+base64, standard or URL-safe, at any alignment, matched by the run of at
+least eight encoded characters that the value alone determines (a value too
+short to give eight is not searched for in base64); and for the worker's
+credential-shaped patterns. On a match only the constants and the validated
+bucket and region are written (`outcome: withheld`), and if even those match, a
+fixed marker. Keys are decoded strictly: a malformed percent-escape or bytes
+that are not UTF-8 make the page malformed, and the row digest is taken over
+the exact decoded bytes.
+
+**The scan's boundary.** The record's safety rests first on its closed shape,
+with no free text derived from a response, and on refusals that carry no string
+their caller wrote: a refusal record is fixed tokens, timestamps, the schema
+and the job's own constants, with a null bucket and region, and nothing else.
+The credential scan is defence in depth against a response
+reflecting the credential and against an operator's mistake, and covers only
+the forms listed above. The plan's own strings, its bucket and prefix, are
+public by definition because the plan is committed, so the scan is not a
+defence against someone deliberately committing a credential into a plan.
+
+**What a pass means.** The signing role could list the prefix and HEAD an
+existing and an absent key in it when the job ran, and unsigned and signed
+requests saw the same first page. It does not mean any tool will succeed, that
+the whole listing agrees (only the first page is compared), that the role can
+read object contents, or anything about request rates or throttling. A failed
+check is a setup problem, not a result about any tool.
+
+**Showing that it passed.** Commit every check's record, failed ones too,
+unchanged (it carries no estate identifier), with a short README naming the
+plan, the job and the toolbox, under
+`receipts/<bucket>-access-check-<YYYYMMDD>/`. A live plan's signed cells are
+dispatched only while the latest committed record for that plan reads `pass`,
+matches the plan's `plan_sha256`, bucket, prefix, region and role, and
+finished within 24 hours before the first of them is submitted; and only if
+the check and the cells name the same numbered secret version, not `latest`
+(a fact of the private settings, which both launches take from the same
+entry). Otherwise run the
+check again. The harness does not enforce this; the runbook's live-dispatch
+step does.
+
 ## Watch it
 
 `VERIFIED: yes` — `replay-canary-current-20260826`, through `poll --watch` and
