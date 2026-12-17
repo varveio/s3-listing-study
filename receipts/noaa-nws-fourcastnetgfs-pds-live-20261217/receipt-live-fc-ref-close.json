@@ -1,0 +1,235 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "aws-cli.c1e164fa98c1.s2",
+      "case_id": "aws-cli.c1e164fa98c1",
+      "evidence": {
+        "argv": [
+          "/usr/local/bin/aws",
+          "s3api",
+          "list-objects-v2",
+          "--bucket",
+          "noaa-nws-fourcastnetgfs-pds",
+          "--region",
+          "us-east-1",
+          "--no-sign-request",
+          "--query",
+          "Contents[].[Key,Size,ETag,LastModified,StorageClass]",
+          "--output",
+          "text"
+        ],
+        "binding_errors": [],
+        "replay": null,
+        "result": {
+          "artifacts_size_bytes": 109132645,
+          "exit_code": 0,
+          "finished_at": "2026-12-17T11:47:52.689099+00:00",
+          "max_rss_kb": 88104,
+          "product": {
+            "artifact": "listing",
+            "channel": "stdout",
+            "name": "native/listing.txt.gz",
+            "sha256": "7d2cb5226918e3cb5184e01cad4c8563c7166cf77cacccdbcee23f2196c7b12e",
+            "size_bytes": 109132614
+          },
+          "product_error": null,
+          "row_count": 4081170,
+          "row_count_error": null,
+          "started_at": "2026-12-17T11:35:46.691322+00:00",
+          "stderr": {
+            "name": "stderr.log.gz",
+            "sha256": "6eca59fb92797cf30ac4258144718ca172f39edbe2edc58b5cd93299ea6dbfda",
+            "size_bytes": 31
+          },
+          "stdout": null,
+          "timed_out": false,
+          "wall_seconds": 725.996762,
+          "worker_exit_code": 0
+        },
+        "result_sha256": "e8585504f6340f2e7fae4062d1dc182d5a611bad78b0e6641434ad8579d2a89a",
+        "result_uri": "gs://s3-listing-study-results-29c02004/campaign-2026-12/noaa-nws-fourcastnetgfs-pds/aws-cli.c1e164fa98c1.s2/result.json",
+        "state": "BOUND",
+        "verification": null
+      },
+      "group_id": "live-fc-ref-close",
+      "implementation": "tools/aws-cli/",
+      "mode": "s3api-v2-text",
+      "origin": "planned",
+      "purpose": "diagnostic",
+      "recorded_at": "2026-12-17T11:34:45.215859+00:00",
+      "request": {
+        "allocationPolicy": {
+          "instances": [
+            {
+              "policy": {
+                "bootDisk": {
+                  "image": "batch-cos",
+                  "sizeGb": "100",
+                  "type": "hyperdisk-balanced"
+                },
+                "machineType": "n4-highcpu-8",
+                "provisioningModel": "SPOT"
+              }
+            }
+          ],
+          "location": {
+            "allowedLocations": [
+              "zones/us-east1-b"
+            ]
+          },
+          "network": {
+            "networkInterfaces": [
+              {
+                "network": "<network>",
+                "subnetwork": "<subnetwork>"
+              }
+            ]
+          },
+          "serviceAccount": {
+            "email": "<anonymous-worker-sa>"
+          }
+        },
+        "labels": {
+          "suite": "campaign-2026-12"
+        },
+        "logsPolicy": {
+          "destination": "CLOUD_LOGGING"
+        },
+        "taskGroups": [
+          {
+            "parallelism": "1",
+            "taskCount": "1",
+            "taskSpec": {
+              "computeResource": {
+                "cpuMilli": "8000",
+                "memoryMib": "16384"
+              },
+              "maxRetryCount": 0,
+              "maxRunDuration": "2405s",
+              "runnables": [
+                {
+                  "container": {
+                    "commands": [
+                      "10001:10001",
+                      "/tmp/attempt"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:8cb9a4f92a9844238c94be22556a44421c2fa2ce79584735d2760b2e0f4b317c",
+                    "options": "--user 0:0 --entrypoint /bin/chown --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "--tool",
+                      "aws-cli",
+                      "--mode",
+                      "s3api-v2-text",
+                      "--purpose",
+                      "diagnostic",
+                      "--bucket",
+                      "noaa-nws-fourcastnetgfs-pds",
+                      "--region",
+                      "us-east-1",
+                      "--prefix",
+                      "",
+                      "--output",
+                      "/tmp/attempt",
+                      "--destination",
+                      "gs://s3-listing-study-results-29c02004/campaign-2026-12/noaa-nws-fourcastnetgfs-pds/aws-cli.c1e164fa98c1.s2/",
+                      "--timeout",
+                      "1800",
+                      "--term-grace",
+                      "5.0",
+                      "--retain-products",
+                      "true",
+                      "--image",
+                      "<study-registry>/benchmark-toolbox@sha256:8cb9a4f92a9844238c94be22556a44421c2fa2ce79584735d2760b2e0f4b317c",
+                      "--toolbox-manifest-sha256",
+                      "57d9bab54d6f851bf365fcaea0cfebd4aa2f2cdfa0778636bb85df7c1037cc70",
+                      "--toolbox-recipe-sha256",
+                      "882d6d483244280151255b124373f7b5931e3d4589413646e73933c04e60eb42",
+                      "--tool-recipe-sha256",
+                      "67f6ce233eafd1a6a81f2b3ac20a01678088dc48b14306db4c76321ec1ce9e09",
+                      "--tool-build-inputs-sha256",
+                      "812c0cf00804309eb2bf72e85e82b58c5b0ccef68b326fb81e170b2428b86156",
+                      "--tool-version",
+                      "2.44.1",
+                      "--tool-build-sha256",
+                      "07637c2d5b1e3ea8981fafcfc7595b10bd1d090e02f82df74f5af3dab5151cbb",
+                      "--adapter-bundle-sha256",
+                      "3955222ffacd744a093f6c1f9a7a12346f398f4a7876276e166331d7c3cbd3bd",
+                      "--harness-revision",
+                      "a4447c19ddadf1b885bad301fda43a7b296ad085",
+                      "--subject-workdir",
+                      "/aws",
+                      "--image-set-sha256",
+                      "113cd87321ccd6db69f4367534538c02e68c1a922ce5979fa18e2e0c4323cc8f",
+                      "--group-id",
+                      "live-fc-ref-close",
+                      "--job-name",
+                      "campaign-2026-12-aws-cli-c1e164fa98c1-s2",
+                      "--case-id",
+                      "aws-cli.c1e164fa98c1",
+                      "--attempt-id",
+                      "aws-cli.c1e164fa98c1.s2",
+                      "--machine-type",
+                      "n4-highcpu-8",
+                      "--vcpus",
+                      "8",
+                      "--memory-gb",
+                      "16",
+                      "--container-memory-gb",
+                      "8",
+                      "--config",
+                      "{\"mode\":\"s3api-v2-text\"}"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:8cb9a4f92a9844238c94be22556a44421c2fa2ce79584735d2760b2e0f4b317c",
+                    "options": "--volume=/mnt/stateful_partition/attempt:/tmp/attempt --memory=8g --memory-swap=8g"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result_prefix": "gs://s3-listing-study-results-29c02004/campaign-2026-12/noaa-nws-fourcastnetgfs-pds/aws-cli.c1e164fa98c1.s2/",
+      "settled_at": "2026-12-17T11:50:33.644463+00:00",
+      "state": "SUCCEEDED",
+      "state_detail": null,
+      "statistic": "timing",
+      "tool": "aws-cli"
+    }
+  ],
+  "group_id": "live-fc-ref-close",
+  "kind": "campaign-receipt-draft",
+  "ledger_created_at": "2026-12-16T17:16:11.631100+00:00",
+  "ledger_schema_version": 3,
+  "purposes": [
+    "diagnostic"
+  ],
+  "resolved_cases": {
+    "aws-cli.c1e164fa98c1": {
+      "config": {
+        "mode": "s3api-v2-text"
+      },
+      "environment": {
+        "auth_role": null,
+        "container_memory_gb": 8,
+        "location": "us-east1",
+        "machine_type": "n4-highcpu-8",
+        "memory_gb": 16,
+        "output_target": "file",
+        "target_bucket": "noaa-nws-fourcastnetgfs-pds",
+        "target_prefix": "",
+        "target_region": "us-east-1",
+        "timeout_s": 1800,
+        "vcpus": 8
+      },
+      "platform_sha256": "cf589f0927f7248aa65b1e8b6d886371b15d0a589064e9103472a09d0dd550eb",
+      "tool_slice_sha256": "eab460bf3b9ad529ab0bb2930ba7355dccbb9bbe750a9acacf1e17505e52501f"
+    }
+  },
+  "schema_version": 1,
+  "slots": [],
+  "suite": "campaign-2026-12"
+}

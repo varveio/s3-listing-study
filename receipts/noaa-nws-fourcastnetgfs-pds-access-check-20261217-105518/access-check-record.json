@@ -1,0 +1,140 @@
+{
+  "about": "the effective-access check docs/methodology.md requires before a live plan's signed cells are dispatched; not a measurement of any listing tool",
+  "absent_key": {
+    "proof": "inside_first_to_last_key_and_not_listed",
+    "shown_absent": true
+  },
+  "auth_role": "public-read",
+  "bucket": "noaa-nws-fourcastnetgfs-pds",
+  "checks": {
+    "signed_head_absent": {
+      "outcome": "pass",
+      "reason": "404"
+    },
+    "signed_head_existing": {
+      "outcome": "fail",
+      "reason": "403"
+    },
+    "signed_listing": {
+      "outcome": "pass",
+      "reason": "200 with the unsigned page's (key, size, ETag) rows, in the same order"
+    },
+    "unsigned_head_absent": {
+      "outcome": "recorded",
+      "reason": "404"
+    },
+    "unsigned_head_existing": {
+      "outcome": "recorded",
+      "reason": "200"
+    },
+    "unsigned_listing": {
+      "outcome": "pass",
+      "reason": "200 with a well-formed page of at least one key"
+    }
+  },
+  "client": {
+    "library": "Python http.client, with this module's SigV4 signer",
+    "max_requests": 6,
+    "page_size": 1000,
+    "python": "3.11.2",
+    "redirects_followed": false,
+    "retries": 0,
+    "source_sha256": "abd66331d38c622b198567191744c1c5ce07ce43c3da009fb839979e5ac278c8",
+    "user_agent": "s3-listing-study-access-check/1 (+https://github.com/varveio/s3-listing-study)"
+  },
+  "connection_attempts": 1,
+  "connections_opened": 1,
+  "credential_source": "the job's secret variable S3_STUDY_AWS_CREDENTIAL, as a signed case receives it",
+  "endpoint_host": "noaa-nws-fourcastnetgfs-pds.s3.us-east-1.amazonaws.com",
+  "expected_source_sha256": "abd66331d38c622b198567191744c1c5ce07ce43c3da009fb839979e5ac278c8",
+  "finished_at": "2026-12-17T10:56:37.088339+00:00",
+  "harness_revision": "a4447c19ddadf1b885bad301fda43a7b296ad085",
+  "job_name": "campaign-2026-12-access-20261217-105518",
+  "measurement": false,
+  "outcome": "fail",
+  "plan": "benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml",
+  "plan_sha256": "25cfdc17ac15aed6b35fa74f3b5586cac22af55af0afaf993ebcfb2396cfc8db",
+  "prefix": "",
+  "reasons": [],
+  "record_type": "live-access-check",
+  "region": "us-east-1",
+  "request_count": 6,
+  "requests": [
+    {
+      "check": "unsigned_listing",
+      "error": null,
+      "error_code": null,
+      "finished_at": "2026-12-17T10:56:36.783569+00:00",
+      "is_truncated": true,
+      "key_count": 1000,
+      "method": "GET",
+      "page": "well_formed",
+      "rows_sha256": "5054e70c25ed5463e79e4a666bbf8ff2940fd4d2494ed72ede10e3e9227e5f9e",
+      "signed": false,
+      "started_at": "2026-12-17T10:56:36.490991+00:00",
+      "status": 200
+    },
+    {
+      "check": "signed_listing",
+      "error": null,
+      "error_code": null,
+      "finished_at": "2026-12-17T10:56:36.917321+00:00",
+      "is_truncated": true,
+      "key_count": 1000,
+      "method": "GET",
+      "page": "well_formed",
+      "rows_sha256": "5054e70c25ed5463e79e4a666bbf8ff2940fd4d2494ed72ede10e3e9227e5f9e",
+      "signed": true,
+      "started_at": "2026-12-17T10:56:36.794328+00:00",
+      "status": 200
+    },
+    {
+      "check": "signed_head_existing",
+      "content_length": null,
+      "error": null,
+      "etag": null,
+      "finished_at": "2026-12-17T10:56:36.970485+00:00",
+      "method": "HEAD",
+      "signed": true,
+      "started_at": "2026-12-17T10:56:36.938105+00:00",
+      "status": 403
+    },
+    {
+      "check": "signed_head_absent",
+      "content_length": null,
+      "error": null,
+      "etag": null,
+      "finished_at": "2026-12-17T10:56:37.001304+00:00",
+      "method": "HEAD",
+      "signed": true,
+      "started_at": "2026-12-17T10:56:36.970634+00:00",
+      "status": 404
+    },
+    {
+      "check": "unsigned_head_existing",
+      "content_length": 1340,
+      "error": null,
+      "etag": "\"44943b93a8fa3f867d80c04b03ecf7f6\"",
+      "finished_at": "2026-12-17T10:56:37.060899+00:00",
+      "method": "HEAD",
+      "signed": false,
+      "started_at": "2026-12-17T10:56:37.001343+00:00",
+      "status": 200
+    },
+    {
+      "check": "unsigned_head_absent",
+      "content_length": null,
+      "error": null,
+      "etag": null,
+      "finished_at": "2026-12-17T10:56:37.087975+00:00",
+      "method": "HEAD",
+      "signed": false,
+      "started_at": "2026-12-17T10:56:37.060965+00:00",
+      "status": 404
+    }
+  ],
+  "schema": "s3-listing-study/live-access-check-record/1",
+  "started_at": "2026-12-17T10:56:36.281870+00:00",
+  "toolbox_image_digest": "sha256:8cb9a4f92a9844238c94be22556a44421c2fa2ce79584735d2760b2e0f4b317c",
+  "toolbox_manifest_sha256": "57d9bab54d6f851bf365fcaea0cfebd4aa2f2cdfa0778636bb85df7c1037cc70"
+}

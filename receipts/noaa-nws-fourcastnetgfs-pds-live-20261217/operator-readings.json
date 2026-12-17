@@ -1,0 +1,321 @@
+{
+  "kind": "live-stage-operator-readings",
+  "about": "The operator's readings that decided continue-or-end after each step of the live stage, reduced to closed fields. provider: the job's terminal state and status events read from the provider after it settled (each event reduced to its time, type and state transition; preemption is 'preemption_event' if any event named 'Spot VM preemption' or 'exit code 50001', the patterns rules classify matches; task_exit_code is the exit code the terminal event quotes, if any). inspection: the plan header's inspection of each artifact in the attempt's results prefix (present in the listing, copied, decompressed if gzip, searched; matching_lines is the number of lines the pattern matched; copy_sha256 is the copy read; searched_by is when the last search of the attempt finished, from the saved reading). result: fields of the result.json copy that was inspected, with its sha256, which equals the grading extract's result_sha256; the product copy's sha256 equals the product sha256 that result.json records. Raw provider output and the artifacts themselves are kept privately.",
+  "plan": "benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml",
+  "jobs": [
+    {
+      "job": "campaign-2026-12-access-20261217-105518",
+      "attempt_id": null,
+      "group": null,
+      "provider": {
+        "terminal_state": "FAILED",
+        "status_events": [
+          {
+            "time": "2026-12-17T10:55:24.324536146Z",
+            "type": "STATUS_CHANGED",
+            "from": "QUEUED",
+            "to": "SCHEDULED"
+          },
+          {
+            "time": "2026-12-17T10:56:33.553463448Z",
+            "type": "STATUS_CHANGED",
+            "from": "SCHEDULED",
+            "to": "RUNNING"
+          },
+          {
+            "time": "2026-12-17T10:56:37.412277572Z",
+            "type": "STATUS_CHANGED",
+            "from": "RUNNING",
+            "to": "FAILED"
+          }
+        ],
+        "preemption": "no_preemption_event",
+        "task_exit_code": 1
+      }
+    },
+    {
+      "job": "campaign-2026-12-aws-cli-c1e164fa98c1-s1",
+      "attempt_id": "aws-cli.c1e164fa98c1.s1",
+      "group": "live-fc-ref-open",
+      "provider": {
+        "terminal_state": "SUCCEEDED",
+        "status_events": [
+          {
+            "time": "2026-12-17T10:59:16.131022788Z",
+            "type": "STATUS_CHANGED",
+            "from": "QUEUED",
+            "to": "SCHEDULED"
+          },
+          {
+            "time": "2026-12-17T11:00:20.342931626Z",
+            "type": "STATUS_CHANGED",
+            "from": "SCHEDULED",
+            "to": "RUNNING"
+          },
+          {
+            "time": "2026-12-17T11:13:09.782254323Z",
+            "type": "STATUS_CHANGED",
+            "from": "RUNNING",
+            "to": "SUCCEEDED"
+          }
+        ],
+        "preemption": "no_preemption_event",
+        "task_exit_code": null
+      },
+      "inspection": {
+        "result.json": {
+          "present": true,
+          "copied": true,
+          "decompressed": false,
+          "searched": true,
+          "pattern": "status-line shapes (T)",
+          "matching_lines": 0,
+          "copy_sha256": "f4ea2d2a3f591cacdd18104d8f33e918b00d40d65c164048dd0a6e2c5dfb4327"
+        },
+        "stderr.log.gz": {
+          "present": true,
+          "copied": true,
+          "decompressed": true,
+          "searched": true,
+          "pattern": "broad throttling pattern (S)",
+          "matching_lines": 0,
+          "copy_sha256": "19c62133492d0584aada92a58b6beee6fc7e2be7ab7573287887715d8cf21171"
+        },
+        "native/listing.txt.gz": {
+          "present": true,
+          "copied": true,
+          "decompressed": true,
+          "searched": true,
+          "pattern": "status-line shapes (T)",
+          "matching_lines": 0,
+          "copy_sha256": "4906974af0cda42ebfe13518ccdf6d0f62d3f954c89572dd0cfa013e1c3d08e3"
+        },
+        "searched_by": "2026-12-17T11:13:32Z"
+      },
+      "result": {
+        "exit_code": 0,
+        "worker_exit_code": 0,
+        "timed_out": false,
+        "row_count": 4081170,
+        "row_count_error": null,
+        "product_error": null,
+        "product_retained": true,
+        "result_sha256": "f4ea2d2a3f591cacdd18104d8f33e918b00d40d65c164048dd0a6e2c5dfb4327",
+        "product_sha256_in_result": "4906974af0cda42ebfe13518ccdf6d0f62d3f954c89572dd0cfa013e1c3d08e3"
+      }
+    },
+    {
+      "job": "campaign-2026-12-s7cmd-d5f1ebeb2873-s1",
+      "attempt_id": "s7cmd.d5f1ebeb2873.s1",
+      "group": "live-fc-s7cmd",
+      "provider": {
+        "terminal_state": "SUCCEEDED",
+        "status_events": [
+          {
+            "time": "2026-12-17T11:17:32.608134622Z",
+            "type": "STATUS_CHANGED",
+            "from": "QUEUED",
+            "to": "SCHEDULED"
+          },
+          {
+            "time": "2026-12-17T11:18:27.058400416Z",
+            "type": "STATUS_CHANGED",
+            "from": "SCHEDULED",
+            "to": "RUNNING"
+          },
+          {
+            "time": "2026-12-17T11:23:15.465562191Z",
+            "type": "STATUS_CHANGED",
+            "from": "RUNNING",
+            "to": "SUCCEEDED"
+          }
+        ],
+        "preemption": "no_preemption_event",
+        "task_exit_code": null
+      },
+      "inspection": {
+        "result.json": {
+          "present": true,
+          "copied": true,
+          "decompressed": false,
+          "searched": true,
+          "pattern": "status-line shapes (T)",
+          "matching_lines": 0,
+          "copy_sha256": "a2dd021f781d41b85ce6929deebdf5374dc80f8efabcfe22feff4fbee7101070"
+        },
+        "stderr.log.gz": {
+          "present": true,
+          "copied": true,
+          "decompressed": true,
+          "searched": true,
+          "pattern": "broad throttling pattern (S)",
+          "matching_lines": 0,
+          "copy_sha256": "2c87e7d23b820dce46776ec1e5fd200edaae9f8847afab3719f831c93cd9eea7"
+        },
+        "native/listing.tsv.gz": {
+          "present": true,
+          "copied": true,
+          "decompressed": true,
+          "searched": true,
+          "pattern": "status-line shapes (T)",
+          "matching_lines": 0,
+          "copy_sha256": "37ca70393b7d33b8e4fe8bdc218485f3ef2040a94bd379d57d635bd4091beaba"
+        },
+        "searched_by": "2026-12-17T11:25:36Z"
+      },
+      "result": {
+        "exit_code": 0,
+        "worker_exit_code": 0,
+        "timed_out": false,
+        "row_count": 4081170,
+        "row_count_error": null,
+        "product_error": null,
+        "product_retained": true,
+        "result_sha256": "a2dd021f781d41b85ce6929deebdf5374dc80f8efabcfe22feff4fbee7101070",
+        "product_sha256_in_result": "37ca70393b7d33b8e4fe8bdc218485f3ef2040a94bd379d57d635bd4091beaba"
+      }
+    },
+    {
+      "job": "campaign-2026-12-s3p-62877bf517c9-s1",
+      "attempt_id": "s3p.62877bf517c9.s1",
+      "group": "live-fc-s3p",
+      "provider": {
+        "terminal_state": "SUCCEEDED",
+        "status_events": [
+          {
+            "time": "2026-12-17T11:27:45.286128675Z",
+            "type": "STATUS_CHANGED",
+            "from": "QUEUED",
+            "to": "SCHEDULED"
+          },
+          {
+            "time": "2026-12-17T11:28:42.032332030Z",
+            "type": "STATUS_CHANGED",
+            "from": "SCHEDULED",
+            "to": "RUNNING"
+          },
+          {
+            "time": "2026-12-17T11:32:02.104454716Z",
+            "type": "STATUS_CHANGED",
+            "from": "RUNNING",
+            "to": "SUCCEEDED"
+          }
+        ],
+        "preemption": "no_preemption_event",
+        "task_exit_code": null
+      },
+      "inspection": {
+        "result.json": {
+          "present": true,
+          "copied": true,
+          "decompressed": false,
+          "searched": true,
+          "pattern": "status-line shapes (T)",
+          "matching_lines": 0,
+          "copy_sha256": "dd0d2926285abb7c57e5da7cef6cab5dd6517f15fb32ad0a20544758a98af71f"
+        },
+        "stderr.log.gz": {
+          "present": true,
+          "copied": true,
+          "decompressed": true,
+          "searched": true,
+          "pattern": "broad throttling pattern (S)",
+          "matching_lines": 0,
+          "copy_sha256": "741e0bb9fb5aab34a3965324fc0341133f2ff4a905be12bdebec87c07dc43f32"
+        },
+        "native/listing.txt.gz": {
+          "present": true,
+          "copied": true,
+          "decompressed": true,
+          "searched": true,
+          "pattern": "status-line shapes (T)",
+          "matching_lines": 0,
+          "copy_sha256": "cb280c13c2a38893879f5bd19ba2d734de1900cf8fe18791cb042af362fae6a6"
+        },
+        "searched_by": "2026-12-17T11:33:53Z"
+      },
+      "result": {
+        "exit_code": 0,
+        "worker_exit_code": 0,
+        "timed_out": false,
+        "row_count": 4081170,
+        "row_count_error": null,
+        "product_error": null,
+        "product_retained": true,
+        "result_sha256": "dd0d2926285abb7c57e5da7cef6cab5dd6517f15fb32ad0a20544758a98af71f",
+        "product_sha256_in_result": "cb280c13c2a38893879f5bd19ba2d734de1900cf8fe18791cb042af362fae6a6"
+      }
+    },
+    {
+      "job": "campaign-2026-12-aws-cli-c1e164fa98c1-s2",
+      "attempt_id": "aws-cli.c1e164fa98c1.s2",
+      "group": "live-fc-ref-close",
+      "provider": {
+        "terminal_state": "SUCCEEDED",
+        "status_events": [
+          {
+            "time": "2026-12-17T11:34:47.429315902Z",
+            "type": "STATUS_CHANGED",
+            "from": "QUEUED",
+            "to": "SCHEDULED"
+          },
+          {
+            "time": "2026-12-17T11:35:42.367703214Z",
+            "type": "STATUS_CHANGED",
+            "from": "SCHEDULED",
+            "to": "RUNNING"
+          },
+          {
+            "time": "2026-12-17T11:48:38.847100153Z",
+            "type": "STATUS_CHANGED",
+            "from": "RUNNING",
+            "to": "SUCCEEDED"
+          }
+        ],
+        "preemption": "no_preemption_event",
+        "task_exit_code": null
+      },
+      "inspection": {
+        "result.json": {
+          "present": true,
+          "copied": true,
+          "decompressed": false,
+          "searched": true,
+          "pattern": "status-line shapes (T)",
+          "matching_lines": 0,
+          "copy_sha256": "e8585504f6340f2e7fae4062d1dc182d5a611bad78b0e6641434ad8579d2a89a"
+        },
+        "stderr.log.gz": {
+          "present": true,
+          "copied": true,
+          "decompressed": true,
+          "searched": true,
+          "pattern": "broad throttling pattern (S)",
+          "matching_lines": 0,
+          "copy_sha256": "6eca59fb92797cf30ac4258144718ca172f39edbe2edc58b5cd93299ea6dbfda"
+        },
+        "native/listing.txt.gz": {
+          "present": true,
+          "copied": true,
+          "decompressed": true,
+          "searched": true,
+          "pattern": "status-line shapes (T)",
+          "matching_lines": 0,
+          "copy_sha256": "7d2cb5226918e3cb5184e01cad4c8563c7166cf77cacccdbcee23f2196c7b12e"
+        },
+        "searched_by": "2026-12-17T11:50:22Z"
+      },
+      "result": {
+        "exit_code": 0,
+        "worker_exit_code": 0,
+        "timed_out": false,
+        "row_count": 4081170,
+        "row_count_error": null,
+        "product_error": null,
+        "product_retained": true,
+        "result_sha256": "e8585504f6340f2e7fae4062d1dc182d5a611bad78b0e6641434ad8579d2a89a",
+        "product_sha256_in_result": "7d2cb5226918e3cb5184e01cad4c8563c7166cf77cacccdbcee23f2196c7b12e"
+      }
+    }
+  ]
+}

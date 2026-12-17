@@ -1,0 +1,27 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "s7cmd.d5f1ebeb2873.s1",
+      "evidence_state": "RESULT_BOUND",
+      "exit": 0,
+      "http_errors": null,
+      "http_requests": null,
+      "http_status_classes": null,
+      "list_index": null,
+      "max_rss_kb": 54028,
+      "mode": "recursive-tsv-nosort",
+      "replay_state": "-",
+      "replay_timing": "-",
+      "replay_timing_detail": null,
+      "result_sha256": "a2dd021f781d41b85ce6929deebdf5374dc80f8efabcfe22feff4fbee7101070",
+      "row_count": 4081170,
+      "state": "SUCCEEDED",
+      "tool": "s7cmd",
+      "wall_seconds": 228.732304,
+      "worker_exit": 0
+    }
+  ],
+  "group_id": "live-fc-s7cmd",
+  "kind": "campaign-grading-extract",
+  "timing_gate_version": 1
+}
