@@ -11,7 +11,11 @@ qualified the build for all six cells. Every figure below is a field of a
 committed record, named by attempt id:
 
 - [`control/`](control/README.md) (group `control`): `receipt.json` and
-  `grading.json` of the six control attempts;
+  `grading.json` of the six control attempts, and
+  [`control/resource-samples.json`](control/resource-samples.json), each
+  control attempt's resource samples (time, box vCPUs, the server's and
+  subject's observed cpusets and their utilisation), copied unchanged from its
+  `result.json`, whose `result_sha256` it carries and `grading.json` records;
 - [`../nara-timed-qualification-20261217/qual-build/`](../nara-timed-qualification-20261217/qual-build/README.md)
   (group `qual-build`): the six candidate attempts;
 - the plans:
@@ -31,7 +35,7 @@ candidate allocation, and each has a case in the stage's
 | image | the build, `sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0`, image-only configuration |
 | harness revision, toolbox | `32f129b6a631a860083e33174a3c591611ccb692`, `benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192`, the stage's one image set, read back before dispatch with `tools/` and `benchmark/src/` unchanged |
 | box | Spot `n4-highcpu-64`, `us-east1-b` |
-| allocation | server 48 vCPU / 96 GiB on cpus `0-23,32-55`; subject 8 vCPU / 16 GiB on cpus `24-27,56-59`; limit 1,800 s, `maxRunDuration` 3,005 s; every resource sample of every control attempt names those cpusets and `box_vcpus` 64 |
+| allocation | server 48 vCPU / 96 GiB on cpus `0-23,32-55`; subject 8 vCPU / 16 GiB on cpus `24-27,56-59`; limit 1,800 s, `maxRunDuration` 3,005 s; every resource sample of every control attempt names those cpusets and `box_vcpus` 64 ([`control/resource-samples.json`](control/resource-samples.json)) |
 | attempts | six, one dispatch, submitted 2026-12-17 15:09 UTC with `--case` for the six qualified cells; every one `SUCCEEDED`, none preempted (read from the provider exports with the runbook's reader), none a replacement |
 
 Source for the table: each attempt's `grading.json` entry, and
@@ -73,6 +77,21 @@ No control was preempted, so no replacement was owed. Each pair compares a
 configuration with itself across the two server allocations; nothing here
 compares one configuration with another.
 
+## Deviations from the procedure
+
+- **The qualification record was committed, not reviewed, before this
+  dispatch.** The methodology's ordering was met: the
+  [qualification record](../nara-timed-qualification-20261217/RECORD.md) was
+  committed before the control arm was dispatched. The runbook says
+  "committed through review"; it had not been through review then. That is a
+  deviation from the runbook, recorded in both records.
+- **Signed tools.** The control's ps3 and s3p attempts ran signed, after the
+  stage's own signed passes in `qual-build` (`ps3.2aa24f457863.s1`,
+  `s3p.865e822d0000.s1`). Those first signed uses in this ledger relied on the
+  2026-12 screen ledger's latest signed passes, `ps3.e6de221da23e.s1` and
+  `s3p.62877bf517c9.s1` (qualification record, *Deviations from the
+  procedure*).
+
 ## Observations
 
 Figures from the tables, stated without a cause.
@@ -85,7 +104,11 @@ Figures from the tables, stated without a cause.
 - **ps3's 4xx.** The control recorded one 4xx answer, as both of ps3's
   qualification attempts did.
 - **Sample counts.** DataChain's control had 6 resource samples and Swath's 7,
-  against the gate's minimum of five.
+  against the gate's minimum of five, as their candidates had 6 and 7. The
+  consequence is the methodology's: a measurement of either configuration
+  that comes back `INSUFFICIENT_EVIDENCE` is invalid, with no retry and no
+  substitution, and a configuration left with fewer than three valid
+  measurements has no published elapsed-time figure.
 
 ## What this does not establish
 

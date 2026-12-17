@@ -11,6 +11,10 @@ field of a committed record, named by attempt id:
   [`qual-build/`](qual-build/README.md) (group `qual-build`): each group's
   `receipt.json` (states, exits, bound evidence) and `grading.json` (timing
   grade and its inputs, HTTP counter deltas);
+- [`canary/resource-samples.json`](canary/resource-samples.json): the
+  canary's six resource samples (time, box vCPUs, the server's and subject's
+  observed cpusets and their utilisation), copied unchanged from its
+  `result.json`, whose `result_sha256` it carries and `grading.json` records;
 - the plans, which fixed the cells, the allocation and each tool's
   request-count declaration before any of this data existed:
   [canary](../../benchmark/plans/campaigns/nara-replay/timed-20261217/canary/nara-1950-census.yaml),
@@ -51,15 +55,16 @@ conditions, read from `canary/`:
 | subject exit, worker exit | 0, 0 |
 | row count, row-count error | 13,540,306 (DataChain's staged count), none |
 | evidence | `RESULT_BOUND`; replay evidence `COMPLETE` |
-| resource samples name the rendered cpusets | 6 samples, each with `box_vcpus` 64, `server_cpuset` `0-7,32-39`, `subject_cpuset` `8-11,40-43` |
+| resource samples name the rendered cpusets | 6 samples ([`canary/resource-samples.json`](canary/resource-samples.json)), each with `box_vcpus` 64, `server_cpuset` `0-7,32-39`, `subject_cpuset` `8-11,40-43` |
 | grade (recorded, not required) | `TIMING_VALID`; 0 of 6 samples at or above 0.9 replay CPU |
 
 It passed, so s3p's fallback canary did not run.
 
 **CPU topology.** The harness evidence does not record the host's CPU
 topology: no attempt's `result.json` or receipt carries thread-sibling or
-core-id data, and the job's logs carry none. What it shows is the box width
-(64) and the exact cpusets each sample observed, which are the ones the
+core-id data, and the job's logs carry none. What it shows (for the canary, in
+`canary/resource-samples.json`) is the box width (64) and the exact cpusets
+each sample observed, which are the ones the
 allocator renders. That the two cpusets sit on disjoint physical cores rests
 on the allocator's model (harness source,
 `benchmark/src/benchmark/replay.py`, `allocation_cpu_sets`: on N4 the sibling
@@ -96,9 +101,12 @@ a shape the attempt sent none of. Status classes are the positive deltas of
 | v0.6.0 | swath list-tsv c16 | `swath.2f486c8a6f0b.s1` | 0 / 0 | `RESULT_BOUND`, `COMPLETE` | 13,540,310 | 2xx 13,781 | 13,756 / 13 / 12 | `TIMING_VALID` | 7 (0) |
 | build | swath list-tsv c16 | `swath.cd6388a969f8.s1` | 0 / 0 | `RESULT_BOUND`, `COMPLETE` | 13,540,310 | 2xx 13,838 | 13,805 / 13 / 20 | `TIMING_VALID` | 7 (0) |
 
-No shape of any attempt had an overrun. Wall times, CPU seconds and peak RSS
-are in `grading.json` and the result records; this page compares nothing by
-them.
+No shape of any attempt had an overrun. Wall times and peak RSS are in
+`grading.json`. Subject CPU seconds (`execution.user_cpu_seconds` and
+`execution.system_cpu_seconds`) are only in each attempt's `result.json`,
+which is not committed here; any CPU figure is the operator's reading of those
+records, bound by the `result_sha256` in `grading.json`. This page compares
+nothing by any of them.
 
 ## The six pairs
 
@@ -124,6 +132,26 @@ so no replacement was owed. The build is qualified for this stage for each
 of the six cells, independently, under the stage's per-cell amendment of
 rule 4.
 
+## Deviations from the procedure
+
+- **Committed, not yet reviewed, before the control.** The methodology asks
+  that this record be committed as a receipt with a record page before
+  anything further is dispatched (*Order*, step 2); that was met: it was
+  committed (on the branch that carries it) before the control arm was
+  dispatched. The runbook (*Stages that are not rungs*, the timed NARA stage)
+  says "committed through review"; this record had not been through review
+  when the control was dispatched. That is a deviation from the runbook.
+- **The signed tools' first use in this ledger.** ps3 and s3p sign. The
+  runbook's step 2 asks for each signing tool's latest passing signed attempt
+  from an earlier group; this stage's ledger had none before the
+  qualification. The check relied instead on the 2026-12 screen ledger's
+  latest signed passes, `ps3.e6de221da23e.s1` (the FourCast screen controls,
+  [record](../fourcast-screen-controls-20261217/RECORD.md)) and
+  `s3p.62877bf517c9.s1` (the live stage,
+  [record](../noaa-nws-fourcastnetgfs-pds-live-20261217/RECORD.md)), taken with
+  the same settings entry for the secret; no signed canary ran first. Both
+  tools' attempts here ran signed and completed.
+
 ## Observations
 
 Figures from the tables above, stated without a cause.
@@ -137,7 +165,11 @@ Figures from the tables above, stated without a cause.
   `structure_probe` count by 8 (12 and 20), within each band. Daft's, s3p's
   and s7cmd's counts were equal, as declared.
 - **Sample counts.** DataChain's two attempts and the canary had 6 resource
-  samples each and Swath's two had 7, against the gate's minimum of five.
+  samples each and Swath's two had 7, against the gate's minimum of five. The
+  consequence is the methodology's: a measurement of either configuration
+  that comes back `INSUFFICIENT_EVIDENCE` is invalid, with no retry and no
+  substitution, and a configuration left with fewer than three valid
+  measurements has no published elapsed-time figure.
 - **s7cmd on v0.6.0.** At this allocation the v0.6.0 side of the s7cmd cell
   was graded `TIMING_VALID` with 0 of 475 `structure_probe` requests over
   their deadline; at `n4-highcpu-8` with a 4 vCPU server the same

@@ -61,7 +61,7 @@
 #   block 3  seed 2026121703  ps3, datachain, s7cmd, daft, s3p, swath
 #
 # (computed with CPython 3.12.3; they equal the methodology's table for six
-# calibrated cells.) Every reserve is taken under ../../timed-nara-2026-12.terms.yaml
+# calibrated cells.) Every reserve is taken under ../../../timed-nara-2026-12.terms.yaml
 # in the stage's own ledger and suite.
 #
 # Validity: a measurement is valid only if its job settled without a confirmed
