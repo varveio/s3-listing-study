@@ -714,7 +714,9 @@ non-default configurations.
 
 The NBM s7cmd cell is a separate diagnostic revisit of the 2026-09 release's
 failure on that fixture: it runs after selection is frozen, and its outcome
-does not enter eligibility.
+does not enter eligibility. (Superseded 2026-12-17: it was never dispatched,
+and the s7cmd cell of "A scale extension: four single diagnostics —
+2026-12-17" below replaces it.)
 
 The campaign ceiling rises to USD 25 or 100 attempts, whichever comes first,
 with the same reserve and stop rules. It was set for eleven tools; the owner
@@ -1963,6 +1965,86 @@ controls, two measurements) remain as records
 The stage's spend, USD 5.95 over those six jobs by the operator's reading
 of its ledger, is estimated compute spend at the listed, unconfirmed
 `n4-highcpu-64` rate (*Spend, labelled*, above).
+
+**A scale extension: four single diagnostics — 2026-12-17.** Registered
+before any of its attempts. Four cells, one scheduled attempt each, on Spot,
+each on a fresh VM; every attempt is a diagnostic on an uncalibrated replay
+allocation. The stage changes no prior eligibility, qualification,
+calibration or selection, and reclassifies no row of an earlier stage. Its
+plans fix, before dispatch, each cell's configuration, expected count,
+exclusions, allocation, treatment and limit:
+[`nbm-replay/scale-extension-20261217/`](../benchmark/plans/campaigns/nbm-replay/scale-extension-20261217/noaa-nbm-grib2-pds.yaml)
+(three cells) and
+[`aws-public-blockchain-replay/scale-extension-20261217/`](../benchmark/plans/campaigns/aws-public-blockchain-replay/scale-extension-20261217/aws-public-blockchain.yaml)
+(one), whose headers give the source of every figure below. Varve maintains
+this study and builds Swath, one of the four tools.
+
+*Why these cells.* NBM (`noaa-nbm-grib2-pds`, 66,405,936 keys) is one of the
+two fixtures of the 2026-09 release with no 2026-12 attempt (the other,
+`idc-open-data`, ran Swath alone in that release and is not revisited here),
+and that release recorded failures on it: all four s7cmd arms exited 1 with no count, and two
+s3-fast-list arms and an s5cmd arm ended without one
+([its rows](../results/2026-09-scale-diagnostics/attempts.jsonl)). rclone's walk completed the blockchain
+fixture in that release (`rclone.6319ec57665d.s1`) and has no 2026-12 attempt
+there.
+
+| # | fixture | tool and configuration | limit | expected rows |
+| --- | --- | --- | ---: | ---: |
+| 1 | NBM | Swath `list-tsv`, width 64 | 1,800 s | 66,405,936 |
+| 2 | NBM | DataChain `list-storage-tsv`, `range_listing` on | 1,800 s | 66,405,936 |
+| 3 | NBM | s7cmd `recursive-tsv-nosort`, width 64, depth 2 | 7,200 s | 66,405,936 |
+| 4 | blockchain | rclone `recursive-walk`, width 64 | 3,000 s | 143,008,665 |
+
+Cells 1 to 3 are each tool's documented default. rclone's width 64 is not
+its documented default, which is 8 (`--checkers`): it is the width of the
+2026-09 release's completed row on this fixture and one of the two widths the
+2026-12 screen ran. The NBM fixture holds no key ending in or starting with
+`/` (its [audit](../benchmark/plans/campaigns/nbm-replay/go-screen/README.md)),
+so each NBM cell expects the staged parts' rows. rclone's walk runs
+`lsjson --files-only`, which leaves out a zero-byte key ending in `/` (a
+source reading, recorded in the NARA rung's plan header, and the count its
+NARA width-64 walk returned); the blockchain fixture holds nine, so it
+expects the manifest's 143,008,674 less nine. The limits are allowances, not
+estimates. The s7cmd cell replaces the NBM s7cmd revisit of the 2026-12-16
+addenda change, which the screen's report lists as not run: that plan was
+never dispatched and keeps its bytes, and the tagged release is not edited.
+
+*Instrument and allocation.* The released Swath v0.6.0 replay image, each
+fixture's existing deadlines (NBM 87 / 37 / 51 ms, blockchain 94 / 46 /
+55 ms, scale 1.0, no jitter), the capsules pinned at registration, and the
+blockchain timed stage's candidate allocation: `n4-highcpu-64`, server
+16 vCPU / 32 GiB on cpus 0-7,32-39, subject 8 vCPU with a 16 GiB ceiling on
+8-11,40-43. The NBM unknown: the fixture is the 2026-09 release's Java-era
+Parquet, which the Go server reads through its legacy reader without the
+listing index, and no committed attempt has served it on a Go server, under
+load or otherwise. An instrument failure there (staging, the fixture check,
+server readiness, refused evidence) is recorded as the instrument's, not the
+tool's.
+
+*Kept and reported.* Every attempt is retained, failures included. Nothing
+is replaced automatically: a preempted attempt, or one whose evidence does
+not bind to its result, is recorded as unresolved and not re-run. For each
+attempt: whether it completed, its row count against the expected count,
+requests by shape, subject CPU seconds, peak RSS, its timing grade, and its
+raw subject wall time under the named treatment (image, fixture, deadlines,
+allocation). Nothing here is a ranking, a scaling law, a comparison of
+elapsed times, or a statement about live-S3 performance.
+
+*Ledger, terms and order.* A ledger of its own, with the suite label
+`scale-extension-2026-12`, under
+[`scale-extension-2026-12.terms.yaml`](../benchmark/plans/campaigns/scale-extension-2026-12.terms.yaml),
+the campaign's remainder: USD 25 less the settled USD 3.214477770898
+(screen), USD 8.91 (timed NARA) and USD 5.95 (blockchain timed), each the
+operator's reading as its record states it, is USD 6.925522229102, stated as
+USD 6.92; 130 less 78, 41 and 6 is 5 attempts. The three NBM attempts go
+first, in one dispatch. At the listed `n4-highcpu-64` rate, the reserve
+calculator (rendered `maxRunDuration` plus the ten-minute allowance) reserves
+3,605 s for Swath and for DataChain (USD 1.4475 each) and 9,005 s for s7cmd
+(USD 3.6158), USD 6.5108 in all, which fits. After they settle, the stage's
+spend is read and rclone's job, reserved 4,805 s (USD 1.9293), is dispatched
+only if its reserve fits, that is while the stage's spend is at or under
+USD 4.99. A refused reserve means that cell is not run, and the record says
+so. The stage uses at most four of its five attempts.
 
 ### Stage 2 — focused real-S3 validation
 
