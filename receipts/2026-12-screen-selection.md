@@ -70,6 +70,15 @@ for it (`docs/methodology.md:692-701`). Varve, which maintains this study,
 builds Swath; the selection below is the rule's output and contains no
 discretionary step.
 
+**Disclosure.** Every s7cmd attempt in the screen (all nine: three configurations on
+three rungs) ran with `--connect-timeout-milliseconds 15000`, as its recorded argv
+shows. That is inherited study setup, fixed in the adapter and outside the plans' width
+and depth settings; it replaces the AWS SDK's default of 3.1 s, no committed run record
+states why it was chosen, and it is a non-default setting most other tools do not get
+([`tools/s7cmd/docs/running.md`](../tools/s7cmd/docs/running.md)). It is not one of
+the knobs the documented-default preference considers, and the selection does not turn
+on it.
+
 ## The rule, sentence by sentence
 
 ### Categories
@@ -133,7 +142,7 @@ Each product, as its plan header declares it:
 
 | configuration | five fields | lacks | declared in |
 | --- | --- | --- | --- |
-| s7cmd (all three) | yes | none | FourCast plan header, line 65 |
+| s7cmd (all three) | yes | none | FourCast plan header, lines 65-66 |
 | ps3 list | no | etag, storage class (it carries key, size, mtime) | FourCast plan header, lines 66-67 |
 | Daft glob-jsonl | no | etag, mtime, storage class (it emits key and size only; claim `two-of-five-fields`) | Daft FourCast addendum header, lines 56-59 |
 | s3p ls-raw | yes | none | FourCast plan header, line 65 |
@@ -297,5 +306,5 @@ selection, so none was made: it is evaluated when the next stage's plan is
 written. The result would not differ if it were a precondition. Rule 2 applies
 only to modes a plan declares accumulating, and no rules file of any rung
 declares s7cmd, s3p or Swath accumulating; the only eligible mode declared
-accumulating is Daft's glob-jsonl, which leaves at the five-field step either
-way.
+accumulating is Daft's glob-jsonl, which would either fail such a gate or pass
+it and then leave at the five-field step. Neither outcome changes the selection.

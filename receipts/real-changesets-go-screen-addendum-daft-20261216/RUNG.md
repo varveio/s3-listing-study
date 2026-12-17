@@ -56,9 +56,7 @@ all, so it sent no plain page and no pivot probe. That is the count the flat
 Daft plan's header gave as the source model's expectation (13,869 delimiter
 requests and no plain page, the root holding no common prefix to fall back
 from); the header stated it as an expectation, not a check. Each request was
-priced at the 88 ms structure deadline; these are the same counts the flat
-rung recorded for every s7cmd configuration and rclone's walk
-([`../real-changesets-go-screen-20261216/RUNG.md`](../real-changesets-go-screen-20261216/RUNG.md)).
+priced at the 88 ms structure deadline.
 
 ## Rule 2: an observation on its limit
 
