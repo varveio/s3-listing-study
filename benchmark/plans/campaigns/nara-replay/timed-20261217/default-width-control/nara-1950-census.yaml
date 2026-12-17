@@ -1,0 +1,92 @@
+# The timed comparative stage on NARA: Swath at its documented default,
+# list-tsv c64, against the calibration's control server, 48 vCPU / 96 GiB
+# (cpus 0-23,32-55), with the subject on cpus 24-27,56-59. One attempt, in
+# block 3's sitting after that block's default-width candidate attempt.
+# Nothing claims this allocation was qualified.
+#
+# Registered by docs/methodology.md, "The timed NARA stage: the documented
+# default where the exception substituted — 2026-12-17", after the stage's
+# calibration data and before any measurement or any attempt of this
+# configuration at this allocation; NOT YET RUN. Its rule: a tool whose stage
+# configuration was substituted by the too-few-samples exception also runs
+# its documented-default configuration, as diagnostic rows reported
+# separately. Of the six, only Swath was substituted (list-tsv c16 for its
+# default, --workers 64), so the one cell is Swath list-tsv c64.
+#
+# These rows are diagnostic and uncalibrated, expected to be graded
+# INSUFFICIENT_EVIDENCE for too few resource samples (the NARA screen's c64
+# attempt, swath.8e11eb1e0c13.s1, had fewer than five). They are not
+# measurements, take no place in the stage's elapsed-time comparison, and no
+# rate or ranking is derived from them. The build is used here beyond its
+# qualification: this cell's pair could not pass, as neither side can be
+# graded.
+#
+# Everything else is as ../calibration-candidate/ states it: the build from
+# Swath main at 8506a81af0be in its image-only configuration, the NARA rung's
+# fixture, deadlines (86 / 44 / 50 ms, scale 1.0, no jitter) and server
+# settings, Spot n4-highcpu-64, a subject of 8 vCPU with a 16 GiB container
+# ceiling, the 1,800 s limit (rendered maxRunDuration 3,005 s), the stage's
+# one toolbox image set, its ledger and its terms
+# (../../timed-nara-2026-12.terms.yaml). Staged count 13,540,310. Varve, which
+# maintains this study, builds Swath.
+spec_version: 3
+
+bucket: nara-1950-census
+region: us-east-2
+auth_role: public-read
+
+replay:
+  capacity_status: uncalibrated
+  server_implementation: go
+  # The build from Swath main at 8506a81af0be (docs/instrument.md, "Builds recorded").
+  server_image_uri: us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay@sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0
+  fixture_uri: gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json
+  fixture_sha256: 6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0
+  serving_mode: sorted
+  latency_model:
+    deadlines_ms:
+      worker_page: 86
+      pivot_probe: 44
+      structure_probe: 50
+    scale: 1.0
+    jitter: none
+
+defaults:
+  reps: 1
+  timeout_s: 1800
+  vcpus: 64
+  memory_gb: 128
+  subject_vcpus: 8
+  container_memory_gb: 16
+  replay_vcpus: 48
+  replay_memory_gb: 96
+  replay_parquet_connections: 64
+  replay_max_concurrent_requests: 4096
+  replay_prefetch: true
+  replay_prefetch_max_windows: 192  # the Go server's own default, stated
+  replay_heap_percent: 75
+  replay_list_index: true
+
+tools:
+  swath:
+    cases:
+      - {mode: list-tsv, concurrency: 64, purpose: diagnostic}
+
+# The stage's five other tools ran their documented defaults, so the rule
+# adds nothing for them; every other registered tool is outside the stage
+# (../calibration-candidate/ gives each reason).
+exclude:
+  - {tool: daft, reason: "its stage configuration, glob-jsonl c8, is its documented default; the default-width rule adds nothing for it"}
+  - {tool: datachain, reason: "its stage configuration, list-storage-tsv with range_listing on, is its documented default; the default-width rule adds nothing for it"}
+  - {tool: ps3, reason: "its stage configuration, list with prefix count 500, is its documented default; the default-width rule adds nothing for it"}
+  - {tool: s3p, reason: "its stage configuration, ls-raw c100, is its documented default; the default-width rule adds nothing for it"}
+  - {tool: s7cmd, reason: "its stage configuration, recursive-tsv-nosort c64 depth 2, is its documented default; the default-width rule adds nothing for it"}
+  - {tool: aws-cli, reason: "serial chain; rule 3 ran it on the FourCast rung only, so it passed no later rung"}
+  - {tool: disky, reason: "live-only subject, with no replay cell (docs/methodology.md, live-only subjects)"}
+  - {tool: minio-mc, reason: "serial chain; rule 3 ran it on the FourCast rung only, so it passed no later rung"}
+  - {tool: obstore, reason: "serial chain; rule 3 ran it on the FourCast rung only, so it passed no later rung"}
+  - {tool: rclone, reason: "no configuration passed all three rungs: the walk at width 8 failed rule 1 on NARA, at width 64 on flat; fastlist is a serial chain"}
+  - {tool: s3-fast-list, reason: "list is a serial chain retired by rule 3; list-hinted-fixture is assisted and ran the FourCast rung only"}
+  - {tool: s3kor, reason: "serial chain; rule 3 ran it on the FourCast rung only, so it passed no later rung"}
+  - {tool: s5cmd, reason: "recursive-with-dirs is a serial chain retired by rule 3; fanout-fixture-with-dirs is assisted and ran the FourCast rung only"}
+  - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}

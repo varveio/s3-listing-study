@@ -1618,6 +1618,91 @@ USD 18.82, the control's dispatch would not fit, and the stage would stop
 there for the owner, its spend about that plus any provisioning beyond the
 allowance.
 
+**The timed NARA stage: the documented default where the exception
+substituted — 2026-12-17.** An addendum to the stage above, registered before
+any attempt of it. Three facts about when and why, stated plainly. It is
+added after the stage's calibration data existed
+(the calibration record, `receipts/nara-timed-calibration-20261217/`),
+and before any measurement and before any attempt of this configuration at
+this allocation. It concerns Swath, the tool Varve builds. And it was prompted
+by the owner's objection: the admission's exception moved Swath from its
+documented default to a narrower width because the instrument cannot grade a
+run shorter than about 50 s. At width 16 the run is close to its request
+arithmetic (13,801 worker pages × 86 ms ÷ 16 = 74.2 s on the screen's
+counts), while every other tool runs at its own default, so the stage's table
+says nothing about that tool as shipped. Nothing here changes the stage: its
+admission, its cells, its measurement plan, its blocks and its comparison
+stay as registered above.
+
+*Rule.* Any tool whose configuration in the timed stage was substituted by
+the too-few-samples exception also runs its documented-default
+configuration, at the stage's allocation, image set and fixture, as
+diagnostic rows reported separately: three attempts at the candidate
+allocation, one per measurement block, each on a fresh VM, and one attempt
+against the calibration's 48 vCPU control server. Of the stage's six tools
+only Swath was substituted (the admission table above: Swath `list-tsv` at
+width 16 for its default, `--workers 64`), so the rule adds one
+configuration, Swath `list-tsv` at width 64, and nothing else.
+
+*What these rows are and are not.* `purpose: diagnostic` under
+`capacity_status: uncalibrated`, so published as `diagnostic`
+([`publishing.md`](../benchmark/docs/publishing.md#publication-status)). They
+are expected to be graded `INSUFFICIENT_EVIDENCE` for too few resource
+samples: the NARA screen's width-64 attempt (`swath.8e11eb1e0c13.s1`) ran
+30.1 s with fewer than five. They are not measurement rows, take no place in
+the stage's elapsed-time comparison, and no rate or ranking is derived from
+them. The build is used here beyond its qualification: no qualification pair
+is run for this cell, and none could pass, as rule 3 asks the build's side
+to be graded `TIMING_VALID` and neither side of this cell can be graded; the
+screen controls (above) ran the build beyond its qualification for
+diagnostics in the same way.
+
+*What is recorded for each attempt.* Completion: provider state, subject and
+worker exits, evidence binding and replay evidence state. The row count,
+against the staged 13,540,310. Requests by shape. The per-shape figures the
+gate computes whether or not the attempt can be graded: the gate reads every
+shape's meters before it counts the resource samples, and an attempt refused
+only for too few samples keeps them in its grading detail
+(`replay_timing_detail` in a receipt's `grading.json`; harness source,
+`benchmark/src/benchmark/replay.py`, `replay_timing_assessment`). For each
+observed shape these are its deadline (`requested_ms`), `requests`,
+`request_mean_ms`, `mean_ratio` (the mean over the deadline), `overruns` and
+`overrun_fraction`; with them, the resource samples taken, how many were at
+or above 0.9 replay CPU, and that fraction. What an ungraded attempt does not
+have is the grade those figures would feed: the gate assigns no
+`TIMING_VALID`, `PRESSURE_DEGRADED` or `CAPACITY_FAILED`, and none is
+inferred from the figures. A public row carries the requests by shape
+(`replay.requests_by_shape`) but not the other per-shape figures, which the
+stage's receipt records. Subject CPU seconds (user plus system), peak RSS
+(`max_rss_kb`), and `wall_seconds` as a property of the attempt, which every
+run record carries. And, descriptively, the difference between the three
+candidate attempts and the control attempt in each of these figures, with no
+band applied and no verdict.
+
+*How they run.* Plans
+[`default-width-candidate/`](../benchmark/plans/campaigns/nara-replay/timed-20261217/default-width-candidate/nara-1950-census.yaml)
+and
+[`default-width-control/`](../benchmark/plans/campaigns/nara-replay/timed-20261217/default-width-control/nara-1950-census.yaml),
+identical to `calibration-candidate/` and `calibration-control/` except that
+their one case is Swath at width 64. The candidate plan's attempt runs once
+after each measurement block and its replacements have settled, before the
+next block starts: its own launch, with `--repeat` after the first. The
+control plan's attempt runs in the same sitting as the third, after it. A
+provider-confirmed Spot preemption gets one identical replacement, before
+the next block; nothing else is re-run. The attempts run in the stage's
+ledger under its terms: four attempts, so 41 of the stage's 52 with the 19
+used and the 18 measurements planned, which leaves 11 for replacements; each
+job is reserved like every other (USD 1.4475), and a refused reserve stops
+the stage as it does for any dispatch. Expected spend, by the stage's method
+(the screen attempt's 30.1 s plus 212 s at USD 1.445504 an hour): about
+USD 0.10 an attempt, USD 0.39 for the four.
+
+*What would make such a run measurable.* Open instrument work, not a
+promise. A shorter resource-sampling interval would give a 30 s run its five
+samples, but it changes the instrument and would need qualifying as an
+instrument change. Or a fixture on which the same configuration's run lasts
+minutes would be gradable at the present interval, on that fixture only.
+
 ### Stage 2 — focused real-S3 validation
 
 After replay identifies the strongest configuration or small candidate set for

@@ -2762,6 +2762,22 @@ TIMED_ARMS: dict[str, tuple[str, str, int, str, str, set[str]]] = {
         "24-27,56-59",
         TIMED_SIX,
     ),
+    "default-width-candidate": (
+        "diagnostic",
+        "uncalibrated",
+        32,
+        "0-7,32-39",
+        "8-11,40-43",
+        {"swath"},
+    ),
+    "default-width-control": (
+        "diagnostic",
+        "uncalibrated",
+        96,
+        "0-23,32-55",
+        "24-27,56-59",
+        {"swath"},
+    ),
 }
 
 
@@ -2806,8 +2822,8 @@ def test_the_timed_nara_canary_cases_are_the_old_sides_and_the_arms_are_not(
 ) -> None:
     """Purpose is not an identity input, so the canary mints the DataChain and
     s3p case ids of the qualification's v0.6.0 side (the methodology's reason for
-    --repeat on that launch); the build's arms mint other ids for every cell,
-    and each other."""
+    --repeat on that launch); the build's arms, the default-width addendum's
+    included, mint other ids for every cell, and each other."""
     images = image_set(tmp_path)
 
     def ids(arm: str) -> dict[str, str]:
@@ -2820,7 +2836,12 @@ def test_the_timed_nara_canary_cases_are_the_old_sides_and_the_arms_are_not(
     old = ids("qualification-v0.6.0")
     assert ids("canary") == {"datachain": old["datachain"], "s3p": old["s3p"]}
     seen = set(old.values())
-    for arm in ("calibration-candidate", "calibration-control"):
+    for arm in (
+        "calibration-candidate",
+        "calibration-control",
+        "default-width-candidate",
+        "default-width-control",
+    ):
         minted = set(ids(arm).values())
-        assert len(minted) == 6 and minted.isdisjoint(seen)
+        assert len(minted) == len(TIMED_ARMS[arm][5]) and minted.isdisjoint(seen)
         seen |= minted

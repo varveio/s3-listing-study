@@ -58,6 +58,10 @@ the replay image), and the two calibration arms (`calibration-candidate/` and
 `calibration-control/`, which differ only in the server's allocation). Its
 measurement plan is written from the methodology, and committed with the
 calibration record it depends on, only after calibration has run.
+Beside them, `default-width-candidate/` and `default-width-control/` hold
+the stage's addendum (the methodology's "The timed NARA stage: the
+documented default where the exception substituted"): Swath at its default
+width, 64, as diagnostic rows reported apart from the stage's comparison.
 Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.

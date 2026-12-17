@@ -698,3 +698,30 @@ def test_an_unreadable_staged_count_is_an_undetermined_result(
     monkeypatch.setattr(rules, "_one", one)
     args = type("Args", (), {"target": ["t=10@85"]})()
     assert rules.cmd_project_serial(args)["undetermined"] == "staged count: manifest not read"
+
+
+def test_the_timed_nara_default_width_addendum_fits_the_stages_terms() -> None:
+    """The addendum's four attempts, with the stage's 19 used and 18 planned,
+    are 41 of its 52; each is reserved at the stage's per-job figure; and its
+    expected spend is the screen's width-64 wall plus 212 s at the rate."""
+    change = _timed_nara_change()
+    addendum = change[change.index("**The timed NARA stage: the documented default") :]
+    terms_ = rules.load_terms(ROOT / "benchmark/plans/campaigns/timed-nara-2026-12.terms.yaml")
+    assert 19 + 18 + 4 == 41 and terms_.ceiling_attempts - 41 == 11
+    assert "so 41 of the stage's 52 with the 19 used and the 18 measurements planned" in addendum
+    assert "which leaves 11 for replacements" in addendum
+    rates = rules.load_rates(ROOT / "benchmark/plans/spot-rates.yaml", [])
+    rate = Fraction(str(rates.per_hour["n4-highcpu-64"])) / 3600
+    wall = None
+    for line in (ROOT / "results/2026-12-functional-screen/attempts.jsonl").open():
+        row = json.loads(line)
+        if row["attempt_id"] == "swath.8e11eb1e0c13.s1":
+            wall = Fraction(str(row["outcome"]["wall_seconds"]))
+    assert wall is not None
+    each = (wall + 212) * rate
+
+    def cents(value: Fraction) -> str:
+        return f"{Decimal(value.numerator) / Decimal(value.denominator):.2f}"
+
+    assert f"about USD {cents(each)} an attempt, USD {cents(4 * each)} for the four" in addendum
+    assert f"the screen attempt's {float(wall):.1f} s plus 212 s" in addendum
