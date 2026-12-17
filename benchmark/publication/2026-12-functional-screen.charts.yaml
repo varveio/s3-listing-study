@@ -1,0 +1,220 @@
+# Chart spec for the release `2026-12-functional-screen`. DRAFT, with the
+# release spec beside it.
+#
+# The release's claim ceiling sets wall_time_comparison: false, so every chart
+# may reference only the leaf fields benchmark/docs/publishing.md lists (no wall
+# time, no rate), and selects with explicit attempt ids only.
+#
+# Order. Both figures list the same 58 attempts, every attempt of the three
+# selection rungs, their addenda and the post-selection diagnostic, in one fixed
+# order that no measured value enters: tool alphabetically; then configuration
+# (mode, width, then its knobs, numbers in numeric order); then fixture
+# (FourCast, NARA, flat, blockchain); then attempt ordinal. The six instrument-
+# qualification attempts are not drawn: they qualify the instrument and are read
+# through their record. Failed and unbound attempts are listed in their place
+# and drawn without a bar where their value is null.
+#
+# Requests relative to the fixture's minimum page count would need a ratio of
+# two fields, which the chart tooling does not draw and a derived field would
+# add to the rows; the first figure therefore plots the raw count and states
+# each fixture's minimum in its caption.
+spec_version: 1
+
+charts:
+  - id: requests-answered
+    status: rendered
+    kind: bars
+    title: Requests the replay server answered, per configuration and fixture
+    select:
+      attempt_ids:
+        - aws-cli.33f3194f1d58.s1  # aws-cli s3api-v2-text | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - daft.b27d791aa664.s1  # daft glob-jsonl c8 | noaa-nws-fourcastnetgfs-pds | fc-add-daft
+        - daft.0f81b7ab0de8.s1  # daft glob-jsonl c8 | nara-1950-census | nara-add-daft
+        - daft.f92a0a6ac942.s1  # daft glob-jsonl c8 | real-changesets | flat-add-daft
+        - daft.43c7f5bcbb73.s1  # daft glob-jsonl c32 | noaa-nws-fourcastnetgfs-pds | fc-add-daft
+        - daft.0027edd13866.s1  # daft glob-jsonl c32 | nara-1950-census | nara-add-daft
+        - daft.6d8ed0a5ba35.s1  # daft glob-jsonl c32 | real-changesets | flat-add-daft
+        - datachain.8a6158b9732b.s1  # datachain list-storage-tsv range_listing=off | noaa-nws-fourcastnetgfs-pds | fc-add-datachain
+        - datachain.74de785c6be6.s1  # datachain list-storage-tsv range_listing=on | noaa-nws-fourcastnetgfs-pds | fc-add-datachain
+        - datachain.6ea4a3a203a0.s1  # datachain list-storage-tsv range_listing=on | nara-1950-census | nara-add-datachain
+        - datachain.d2bece0e8879.s1  # datachain list-storage-tsv range_listing=on | real-changesets | flat-add-datachain
+        - datachain.88763da0ac6b.s1  # datachain read-storage-snapshot range_listing=off | noaa-nws-fourcastnetgfs-pds | fc-add-datachain
+        - datachain.c1e2e04545e5.s1  # datachain read-storage-snapshot range_listing=on | noaa-nws-fourcastnetgfs-pds | fc-add-datachain
+        - datachain.bb91f1c3ef51.s1  # datachain read-storage-snapshot range_listing=on | nara-1950-census | nara-add-datachain
+        - datachain.176b440bae8c.s1  # datachain read-storage-snapshot range_listing=on | real-changesets | flat-add-datachain
+        - minio-mc.188f3ca76fb1.s1  # minio-mc recursive-json | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - obstore.98f710ec3615.s1  # obstore stream-jsonl | noaa-nws-fourcastnetgfs-pds | fc-add-obstore
+        - ps3.10584f53708d.s1  # ps3 list c256 prefix_count=500 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - ps3.34539fc09381.s1  # ps3 list c256 prefix_count=500 | nara-1950-census | nara-screen
+        - ps3.9f9017fe3119.s1  # ps3 list c256 prefix_count=500 | real-changesets | flat-screen
+        - ps3.0b5e4e28d5ae.s1  # ps3 list c256 prefix_count=5000 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - ps3.0b5e4e28d5ae.s2  # ps3 list c256 prefix_count=5000 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - rclone.31f17338721a.s1  # rclone recursive-fastlist | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - rclone.83e61925433d.s1  # rclone recursive-walk c8 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - rclone.4c5873f81674.s1  # rclone recursive-walk c8 | nara-1950-census | nara-screen
+        - rclone.8c9f50840322.s1  # rclone recursive-walk c64 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - rclone.be6a4c234f71.s1  # rclone recursive-walk c64 | nara-1950-census | nara-screen
+        - rclone.e730bce12faf.s1  # rclone recursive-walk c64 | real-changesets | flat-screen
+        - s3-fast-list.a0096d44a5ba.s1  # s3-fast-list list | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s3-fast-list.330a0615f9a1.s1  # s3-fast-list list-hinted-fixture c16 hints_file_sha256=8b67bead…,segments=1000 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s3-fast-list.be461f30ca65.s1  # s3-fast-list list-hinted-fixture c100 hints_file_sha256=8b67bead…,segments=1000 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s3kor.e51a39b221c9.s1  # s3kor list | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s3p.e932cd6e2002.s1  # s3p ls-raw c16 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s3p.8f4c619f29ab.s1  # s3p ls-raw c16 | nara-1950-census | nara-screen
+        - s3p.378ecfcaee33.s1  # s3p ls-raw c16 | real-changesets | flat-screen
+        - s3p.eb6e7222bc60.s1  # s3p ls-raw c100 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s3p.f65153832eb5.s1  # s3p ls-raw c100 | nara-1950-census | nara-screen
+        - s3p.43e7d667dda5.s1  # s3p ls-raw c100 | real-changesets | flat-screen
+        - s3p.38cc6330df3c.s1  # s3p ls-raw c100 | aws-public-blockchain | psd-blockchain
+        - s5cmd.aa2e95836603.s1  # s5cmd fanout-fixture-with-dirs c64 shard_file_sha256=ac08e1bc… | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s5cmd.8d2cb472a090.s1  # s5cmd fanout-fixture-with-dirs c256 shard_file_sha256=ac08e1bc… | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s5cmd.0e182c90f9cf.s1  # s5cmd recursive-with-dirs | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s7cmd.8e506aee29f3.s1  # s7cmd recursive-tsv-nosort c16 parallel_depth=2 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s7cmd.cc80ceb60bce.s1  # s7cmd recursive-tsv-nosort c16 parallel_depth=2 | nara-1950-census | nara-screen
+        - s7cmd.4f01a872d32f.s1  # s7cmd recursive-tsv-nosort c16 parallel_depth=2 | real-changesets | flat-screen
+        - s7cmd.f47bf138c161.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=2 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s7cmd.13d9eeb44e9a.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=2 | nara-1950-census | nara-screen
+        - s7cmd.f0e29f24ea95.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=2 | real-changesets | flat-screen
+        - s7cmd.66ceb4eaabe2.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=2 | aws-public-blockchain | psd-blockchain
+        - s7cmd.7737a126156f.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=4 | noaa-nws-fourcastnetgfs-pds | fc-addendum
+        - s7cmd.89d899bd1301.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=4 | nara-1950-census | nara-screen
+        - s7cmd.e8bc3a595ffb.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=4 | real-changesets | flat-screen
+        - swath.f7bfce5dfec9.s1  # swath list-tsv c16 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - swath.f73a59bbbafe.s1  # swath list-tsv c16 | nara-1950-census | nara-screen
+        - swath.e930e4ed97f4.s1  # swath list-tsv c16 | real-changesets | flat-screen
+        - swath.2acf57b2d50a.s1  # swath list-tsv c64 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - swath.8e11eb1e0c13.s1  # swath list-tsv c64 | nara-1950-census | nara-screen
+        - swath.089535cb4e74.s1  # swath list-tsv c64 | real-changesets | flat-screen
+    metric: replay.requests.after
+    axis_label: requests the server answered (its request counter when the run ended)
+    series_label: "{tool.name} {tool.mode} c{tool.concurrency} | {fixture.id}"
+    bar_label: "{case_id} [{classification.replay_timing}]"
+    caption: >-
+      Diagnostic rows of an uncalibrated replay instrument: this figure supports no timing, rate, ranking or live-S3 claim. The minimum page count of a fixture is one page per 1,000 keys of its row
+      total: FourCast 4,082, NARA 13,541, flat 13,869, blockchain 143,009. Bars follow a
+      fixed order (tool alphabetically, then configuration, then fixture), not any measured
+      value. A count follows each tool's listing mechanism; it is not a cost or a speed.
+      The CSV carries the counter at the run's start and the count per request shape.
+    csv_columns:
+      - attempt_id
+      - group_id
+      - tool.name
+      - tool.version
+      - tool.mode
+      - tool.concurrency
+      - tool.config.parallel_depth
+      - tool.config.prefix_count
+      - tool.config.range_listing
+      - fixture.id
+      - fixture.object_count
+      - machine.type
+      - machine.container_memory_gb
+      - classification.replay_timing
+      - state.provider
+      - state.evidence
+      - outcome.subject_exit_code
+      - outcome.row_count
+      - replay.requests.before
+      - replay.requests.after
+      - replay.requests_by_shape.worker_page
+      - replay.requests_by_shape.structure_probe
+      - replay.requests_by_shape.pivot_probe
+      - replay.errors.after
+
+  - id: peak-rss
+    status: rendered
+    kind: bars
+    title: Peak resident memory of the subject, per configuration and fixture
+    select:
+      attempt_ids:
+        - aws-cli.33f3194f1d58.s1  # aws-cli s3api-v2-text | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - daft.b27d791aa664.s1  # daft glob-jsonl c8 | noaa-nws-fourcastnetgfs-pds | fc-add-daft
+        - daft.0f81b7ab0de8.s1  # daft glob-jsonl c8 | nara-1950-census | nara-add-daft
+        - daft.f92a0a6ac942.s1  # daft glob-jsonl c8 | real-changesets | flat-add-daft
+        - daft.43c7f5bcbb73.s1  # daft glob-jsonl c32 | noaa-nws-fourcastnetgfs-pds | fc-add-daft
+        - daft.0027edd13866.s1  # daft glob-jsonl c32 | nara-1950-census | nara-add-daft
+        - daft.6d8ed0a5ba35.s1  # daft glob-jsonl c32 | real-changesets | flat-add-daft
+        - datachain.8a6158b9732b.s1  # datachain list-storage-tsv range_listing=off | noaa-nws-fourcastnetgfs-pds | fc-add-datachain
+        - datachain.74de785c6be6.s1  # datachain list-storage-tsv range_listing=on | noaa-nws-fourcastnetgfs-pds | fc-add-datachain
+        - datachain.6ea4a3a203a0.s1  # datachain list-storage-tsv range_listing=on | nara-1950-census | nara-add-datachain
+        - datachain.d2bece0e8879.s1  # datachain list-storage-tsv range_listing=on | real-changesets | flat-add-datachain
+        - datachain.88763da0ac6b.s1  # datachain read-storage-snapshot range_listing=off | noaa-nws-fourcastnetgfs-pds | fc-add-datachain
+        - datachain.c1e2e04545e5.s1  # datachain read-storage-snapshot range_listing=on | noaa-nws-fourcastnetgfs-pds | fc-add-datachain
+        - datachain.bb91f1c3ef51.s1  # datachain read-storage-snapshot range_listing=on | nara-1950-census | nara-add-datachain
+        - datachain.176b440bae8c.s1  # datachain read-storage-snapshot range_listing=on | real-changesets | flat-add-datachain
+        - minio-mc.188f3ca76fb1.s1  # minio-mc recursive-json | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - obstore.98f710ec3615.s1  # obstore stream-jsonl | noaa-nws-fourcastnetgfs-pds | fc-add-obstore
+        - ps3.10584f53708d.s1  # ps3 list c256 prefix_count=500 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - ps3.34539fc09381.s1  # ps3 list c256 prefix_count=500 | nara-1950-census | nara-screen
+        - ps3.9f9017fe3119.s1  # ps3 list c256 prefix_count=500 | real-changesets | flat-screen
+        - ps3.0b5e4e28d5ae.s1  # ps3 list c256 prefix_count=5000 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - ps3.0b5e4e28d5ae.s2  # ps3 list c256 prefix_count=5000 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - rclone.31f17338721a.s1  # rclone recursive-fastlist | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - rclone.83e61925433d.s1  # rclone recursive-walk c8 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - rclone.4c5873f81674.s1  # rclone recursive-walk c8 | nara-1950-census | nara-screen
+        - rclone.8c9f50840322.s1  # rclone recursive-walk c64 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - rclone.be6a4c234f71.s1  # rclone recursive-walk c64 | nara-1950-census | nara-screen
+        - rclone.e730bce12faf.s1  # rclone recursive-walk c64 | real-changesets | flat-screen
+        - s3-fast-list.a0096d44a5ba.s1  # s3-fast-list list | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s3-fast-list.330a0615f9a1.s1  # s3-fast-list list-hinted-fixture c16 hints_file_sha256=8b67bead…,segments=1000 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s3-fast-list.be461f30ca65.s1  # s3-fast-list list-hinted-fixture c100 hints_file_sha256=8b67bead…,segments=1000 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s3kor.e51a39b221c9.s1  # s3kor list | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s3p.e932cd6e2002.s1  # s3p ls-raw c16 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s3p.8f4c619f29ab.s1  # s3p ls-raw c16 | nara-1950-census | nara-screen
+        - s3p.378ecfcaee33.s1  # s3p ls-raw c16 | real-changesets | flat-screen
+        - s3p.eb6e7222bc60.s1  # s3p ls-raw c100 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s3p.f65153832eb5.s1  # s3p ls-raw c100 | nara-1950-census | nara-screen
+        - s3p.43e7d667dda5.s1  # s3p ls-raw c100 | real-changesets | flat-screen
+        - s3p.38cc6330df3c.s1  # s3p ls-raw c100 | aws-public-blockchain | psd-blockchain
+        - s5cmd.aa2e95836603.s1  # s5cmd fanout-fixture-with-dirs c64 shard_file_sha256=ac08e1bc… | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s5cmd.8d2cb472a090.s1  # s5cmd fanout-fixture-with-dirs c256 shard_file_sha256=ac08e1bc… | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s5cmd.0e182c90f9cf.s1  # s5cmd recursive-with-dirs | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s7cmd.8e506aee29f3.s1  # s7cmd recursive-tsv-nosort c16 parallel_depth=2 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s7cmd.cc80ceb60bce.s1  # s7cmd recursive-tsv-nosort c16 parallel_depth=2 | nara-1950-census | nara-screen
+        - s7cmd.4f01a872d32f.s1  # s7cmd recursive-tsv-nosort c16 parallel_depth=2 | real-changesets | flat-screen
+        - s7cmd.f47bf138c161.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=2 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - s7cmd.13d9eeb44e9a.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=2 | nara-1950-census | nara-screen
+        - s7cmd.f0e29f24ea95.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=2 | real-changesets | flat-screen
+        - s7cmd.66ceb4eaabe2.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=2 | aws-public-blockchain | psd-blockchain
+        - s7cmd.7737a126156f.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=4 | noaa-nws-fourcastnetgfs-pds | fc-addendum
+        - s7cmd.89d899bd1301.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=4 | nara-1950-census | nara-screen
+        - s7cmd.e8bc3a595ffb.s1  # s7cmd recursive-tsv-nosort c64 parallel_depth=4 | real-changesets | flat-screen
+        - swath.f7bfce5dfec9.s1  # swath list-tsv c16 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - swath.f73a59bbbafe.s1  # swath list-tsv c16 | nara-1950-census | nara-screen
+        - swath.e930e4ed97f4.s1  # swath list-tsv c16 | real-changesets | flat-screen
+        - swath.2acf57b2d50a.s1  # swath list-tsv c64 | noaa-nws-fourcastnetgfs-pds | fc-screen
+        - swath.8e11eb1e0c13.s1  # swath list-tsv c64 | nara-1950-census | nara-screen
+        - swath.089535cb4e74.s1  # swath list-tsv c64 | real-changesets | flat-screen
+    metric: outcome.max_rss_kb
+    axis_label: peak resident memory of the subject (KiB)
+    series_label: "{tool.name} {tool.mode} c{tool.concurrency} | {fixture.id}"
+    bar_label: "{case_id} [{machine.container_memory_gb} GiB ceiling]"
+    caption: >-
+      Diagnostic rows of an uncalibrated replay instrument: this figure supports no timing, rate, ranking or live-S3 claim. Bars follow a fixed order (tool alphabetically, then configuration, then
+      fixture), not any measured value. Peak RSS includes the worker's recorded floor
+      (outcome.max_rss_floor_kb, in the CSV). Container ceilings differ by tool class: 2 GiB
+      for the serial chains, 8 GiB for the rest. Peak RSS is not a container's charge: on
+      the blockchain fixture each subject's cgroup reached its 8 GiB ceiling with small RSS
+      (the post-selection diagnostic's record), and rclone's walk on the flat fixture was
+      killed at its ceiling (the flat rung's record).
+    csv_columns:
+      - attempt_id
+      - group_id
+      - tool.name
+      - tool.version
+      - tool.mode
+      - tool.concurrency
+      - tool.config.parallel_depth
+      - tool.config.prefix_count
+      - tool.config.range_listing
+      - fixture.id
+      - fixture.object_count
+      - machine.type
+      - machine.container_memory_gb
+      - classification.replay_timing
+      - state.provider
+      - state.evidence
+      - outcome.subject_exit_code
+      - outcome.row_count
+      - outcome.max_rss_kb
+      - outcome.max_rss_floor_kb
