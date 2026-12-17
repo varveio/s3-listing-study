@@ -339,6 +339,13 @@ def evidence_cache(directory: Path | None) -> Any:
         yield
         return
     bench.refuse_frozen_writes([directory], "cache")
+    # Nor inside any release directory, frozen or draft: a blob there would
+    # become a file the release does not account for.
+    enclosing = enclosing_release(directory)
+    if enclosing is not None:
+        raise ExportError(
+            f"the evidence cache {directory} is inside the release directory {enclosing}"
+        )
     directory = directory.resolve()
     directory.mkdir(parents=True, exist_ok=True)
     download, exists = gcs.download_bytes, gcs.blob_exists
@@ -2058,6 +2065,108 @@ def refuse_aliased_destinations(
             raise ExportError(f"{path} resolves outside the results root {root}")
 
 
+RELEASE_ROOT_FILES = frozenset(
+    {
+        "attempts.jsonl",
+        "summary.csv",
+        "fixtures.json",
+        "subjects.json",
+        "manifest.json",
+        "checksums.sha256",
+        *HANDWRITTEN_FILES,
+    }
+)
+"""Every file a release directory may hold at its root; the rest is `charts/`."""
+
+
+def unexpected_release_files(directory: Path) -> list[str]:
+    """What a release directory holds beyond its closed file set.
+
+    The set: ``RELEASE_ROOT_FILES`` at the root, and in ``charts/`` only a
+    chart's figure and CSV (``charts/<chart id>.svg``, ``.csv``). Nothing else is
+    sealed or passes validation, whatever the release's ceiling.
+    """
+    found: list[str] = []
+    for path in sorted(directory.rglob("*")):
+        relative = path.relative_to(directory)
+        name = relative.as_posix()
+        if path.is_dir() and not path.is_symlink():
+            if name != "charts":
+                found.append(f"{name}/")
+            continue
+        if len(relative.parts) == 1 and name in RELEASE_ROOT_FILES:
+            continue
+        if (
+            len(relative.parts) == 2
+            and relative.parts[0] == "charts"
+            and relative.suffix in {".svg", ".csv"}
+            and public_render.CHART_ID.fullmatch(relative.stem) is not None
+        ):
+            continue
+        found.append(name)
+    return found
+
+
+def refuse_unexpected_release_files(directory: Path) -> None:
+    """Refuse, before sealing, a release directory holding a file it may not."""
+    if not directory.is_dir():
+        return
+    unexpected = unexpected_release_files(directory)
+    if unexpected:
+        raise ExportError(
+            f"{directory} holds files a release may not ({', '.join(unexpected)}); "
+            "remove them before sealing"
+        )
+
+
+def enclosing_release(path: Path) -> Path | None:
+    """The release directory ``path`` lies in or is, judged by a release manifest.
+
+    ``path`` is resolved and it and every ancestor are looked at for a
+    ``manifest.json`` that names a release.
+    """
+    resolved = path.resolve()
+    for candidate in (resolved, *resolved.parents):
+        manifest = candidate / "manifest.json"
+        if not manifest.is_file():
+            continue
+        try:
+            document = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(document, Mapping) and "release_id" in document:
+            return candidate
+    return None
+
+
+def refuse_destination_of_another_release(
+    output_root: Path, directory: Path, release_id: str
+) -> None:
+    """Refuse an output root inside a release, or a directory holding another one.
+
+    The output root may not be, or lie inside, any existing release directory;
+    and if the release directory already holds a manifest, it must name the
+    release being exported.
+    """
+    enclosing = enclosing_release(output_root)
+    if enclosing is not None:
+        raise ExportError(
+            f"the output root {output_root} is inside the release directory {enclosing}; "
+            "a release is written beside the others, never inside one"
+        )
+    manifest = directory / "manifest.json"
+    if manifest.exists():
+        try:
+            existing = json.loads(manifest.read_text(encoding="utf-8")).get("release_id")
+        except (OSError, ValueError, AttributeError):
+            raise ExportError(f"{manifest} cannot be read to confirm whose release it is") from None
+        if existing != release_id:
+            raise ExportError(
+                f"{directory} holds release {existing!r}, not {release_id!r}; refusing to "
+                "write over another release"
+            )
+
+
 def refuse_undeclared_figures(spec: Path | None, charts: Path) -> None:
     """Refuse a charts directory holding figures the chart spec no longer declares.
 
@@ -2121,6 +2230,8 @@ def render_release(release: Release, output_root: Path, *, chart_spec: Path | No
         [*(directory / name for name in (*RELEASE_FILES, "charts")), *chart_files],
         [output_root / "latest.json", output_root / "README.md"],
     )
+    refuse_destination_of_another_release(output_root, directory, release_id)
+    refuse_unexpected_release_files(directory)
     refuse_undeclared_figures(chart_spec, directory / "charts")
     if chart_spec is not None and public_render.forbids_wall_time(release.spec.claim_ceiling):
         public_render.refuse_wall_time_charts(chart_spec)

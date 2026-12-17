@@ -41,6 +41,7 @@ from benchmark.public_export import (
     sha256_hex,
     sort_key,
     summary_columns,
+    unexpected_release_files,
 )
 from benchmark.public_render import forbids_wall_time, permitted_without_wall_time
 from benchmark.replay import TIMING_VALID
@@ -343,6 +344,9 @@ def validate(directory: Path) -> list[str]:
         candidate = directory.parent / sibling
         if candidate.is_file():
             scanned.append(candidate)
+    problems.extend(
+        f"{name}: not a file a release may hold" for name in unexpected_release_files(directory)
+    )
     problems.extend(check_forbidden(scanned, directory.parent))
     problems.extend(check_checksums(directory))
     problems.extend(check_manifest(manifest, directory))

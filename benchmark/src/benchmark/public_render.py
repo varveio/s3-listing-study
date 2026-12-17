@@ -185,15 +185,52 @@ def select(
     return sorted(chosen, key=lambda row: str(row["attempt_id"]))
 
 
+def parse_template(template: str) -> list[tuple[str, str | None]]:
+    """A label template as (literal text, field or None) pieces.
+
+    The one parser the renderer draws with and the claim-ceiling check reads:
+    a `{` opens a field that the next `}` closes. An unclosed `{`, a `}` with
+    no `{`, a `{` inside a field, or an empty field name is refused.
+    """
+    pieces: list[tuple[str, str | None]] = []
+    literal, field, inside = "", "", False
+    for character in template:
+        if not inside and character == "{":
+            pieces.append((literal, None))
+            literal, field, inside = "", "", True
+        elif not inside and character == "}":
+            raise RenderError(f"label template {template!r} closes a field it never opened")
+        elif inside and character == "{":
+            raise RenderError(f"label template {template!r} opens a field inside a field")
+        elif inside and character == "}":
+            if not field.strip():
+                raise RenderError(f"label template {template!r} names an empty field")
+            pieces.append(("", field))
+            inside = False
+        elif inside:
+            field += character
+        else:
+            literal += character
+    if inside:
+        raise RenderError(f"label template {template!r} leaves a field unclosed")
+    pieces.append((literal, None))
+    return [piece for piece in pieces if piece != ("", None)]
+
+
+def template_fields(template: str) -> list[str]:
+    return [field for _literal, field in parse_template(template) if field is not None]
+
+
 def label_for(row: Mapping[str, Any], template: str, fixtures: Mapping[str, Any]) -> str:
     """`{dotted.path}` substitution; a null renders as `-`, never as a blank."""
-    out, rest = "", template
-    while "{" in rest:
-        head, _, rest = rest.partition("{")
-        path, _, rest = rest.partition("}")
-        value = value_at(row, path, fixtures)
-        out += head + ("-" if value is None else str(value))
-    return out + rest
+    out = ""
+    for literal, field in parse_template(template):
+        if field is None:
+            out += literal
+        else:
+            value = value_at(row, field, fixtures)
+            out += "-" if value is None else str(value)
+    return out
 
 
 def _nice_ceiling(value: float) -> float:
@@ -508,7 +545,6 @@ CHART_KEYS = frozenset(
 )
 SELECT_KEYS = frozenset({"attempt_ids", "pick", "where"})
 TEMPLATE_KEYS = ("series_label", "bar_label")
-_PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
 
 
 def forbids_wall_time(claim_ceiling: Mapping[str, Any] | None) -> bool:
@@ -542,7 +578,7 @@ def chart_references(chart: Mapping[str, Any]) -> list[object]:
         references.extend(columns if isinstance(columns, list) else [columns])
     for key in TEMPLATE_KEYS:
         if key in chart:
-            references.extend(_PLACEHOLDER.findall(str(chart[key])))
+            references.extend(template_fields(str(chart[key])))
     selection = chart.get("select")
     where = selection.get("where") if isinstance(selection, Mapping) else None
     if isinstance(where, Mapping):
@@ -647,6 +683,12 @@ def chart_paths(spec_path: Path, output_dir: Path) -> list[Path]:
     for chart in declared:
         if not isinstance(chart.get("id"), str) or CHART_ID.fullmatch(chart["id"]) is None:
             raise RenderError(f"chart id {chart.get('id')!r} is not one canonical path component")
+        for key in TEMPLATE_KEYS:
+            if key in chart:
+                try:
+                    parse_template(str(chart[key]))
+                except RenderError as exc:
+                    raise RenderError(f"chart {chart['id']}: {key}: {exc}") from None
     charts = [chart for chart in declared if chart.get("status") == "rendered"]
     files = [
         output_dir / f"{chart['id']}.{suffix}" for chart in charts for suffix in ("svg", "csv")

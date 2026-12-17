@@ -2364,3 +2364,116 @@ def test_a_temporary_file_is_created_exclusively_and_never_left_behind(tmp_path:
         f".file.txt.{os.getpid()}.pending",
     }
     assert leftovers == set()
+
+
+# ── third review: templates, the closed file set, other releases' directories ─
+
+
+def test_one_parser_reads_label_templates_and_refuses_malformed_ones() -> None:
+    parse = public_render.parse_template
+    assert parse("{tool.name} c{tool.concurrency}") == [
+        ("", "tool.name"),
+        (" c", None),
+        ("", "tool.concurrency"),
+    ]
+    assert parse("plain") == [("plain", None)]
+    for malformed in ("{outcome.wall_seconds", "{outcome", "x}", "{a{b}}", "{}", "{ }", "}{"):
+        with pytest.raises(public_render.RenderError):
+            parse(malformed)
+
+
+@pytest.mark.parametrize(
+    "template", ["{outcome.wall_seconds", "{outcome", "{tool.name}}", "{{tool.name}", "{}"]
+)
+@pytest.mark.parametrize("ceiling", [SPEC, NO_WALL_SPEC], ids=["any ceiling", "no wall time"])
+def test_a_malformed_label_is_refused_before_anything_is_written(
+    tmp_path: Path, template: str, ceiling: str
+) -> None:
+    con, root = tiny_campaign(tmp_path)
+    release = public_export.build_release(
+        ledger.attempt_rows(con),
+        spec=public_export.load_release_spec(spec_at(tmp_path, ceiling)),
+        commit=COMMIT,
+        repo_root=Path(report.DEFAULT_ADAPTER_ROOT).parent.resolve(),
+        adapter_root=root,
+    )
+    spec = tmp_path / "labels.yaml"
+    spec.write_text(
+        RSS_CHART.replace('series_label: "{tool.name} {tool.mode}"', f"series_label: {template!r}")
+    )
+    with pytest.raises(public_render.RenderError, match="label template"):
+        public_export.render_release(release, tmp_path / "out", chart_spec=spec)
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_release_holds_its_closed_file_set_and_nothing_else(tmp_path: Path) -> None:
+    assert public_export.unexpected_release_files(REPO_ROOT / "results" / FROZEN) == []
+    release, rss_chart = _no_wall_export(tmp_path, RSS_CHART)
+    public_export.render_release(release, tmp_path / "out", chart_spec=rss_chart)
+    directory = tmp_path / "out" / "test-release"
+    assert public_validate.validate(directory) == []
+    for extra in ("rates.csv", "charts/notes.txt", "charts/sub/x.csv", ".summary.csv.pending"):
+        path = directory / extra
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("derived.keys_per_sec,outcome.wall_seconds\n4.0,1.0\n")
+        before = _snapshot(directory)
+        with pytest.raises(public_export.ExportError, match="holds files a release may not"):
+            public_reseal.reseal(
+                directory, spec_path=spec_at(tmp_path, NO_WALL_SPEC), charts_path=rss_chart
+            )
+        assert _snapshot(directory) == before
+        assert any(
+            "not a file a release may hold" in problem
+            for problem in public_validate.validate(directory)
+        )
+        with pytest.raises(public_export.ExportError, match="holds files a release may not"):
+            public_export.render_release(release, tmp_path / "out", chart_spec=rss_chart)
+        path.unlink()
+        if extra == "charts/sub/x.csv":
+            path.parent.rmdir()
+    assert public_validate.validate(directory) == []
+
+
+def test_an_export_never_lands_inside_or_over_another_release(tmp_path: Path) -> None:
+    (tmp_path / "a").mkdir()
+    export(tmp_path / "a", tmp_path / "a" / "out")
+    other = tmp_path / "a" / "out" / "test-release"
+    before = _snapshot(other)
+
+    # An output root that is, or lies in, another release's directory, as
+    # written or through a link.
+    (tmp_path / "b").mkdir()
+    for root in (other, other / "charts", tmp_path / "b" / "linked"):
+        if root.name == "linked":
+            root.symlink_to(other)
+        with pytest.raises(public_export.ExportError, match="is inside the release directory"):
+            export(tmp_path / "b", root)
+        assert _snapshot(other) == before
+
+    # A destination that already holds another release's manifest.
+    (tmp_path / "c").mkdir()
+    taken = tmp_path / "c" / "out" / "test-release"
+    taken.mkdir(parents=True)
+    manifest = json.loads((other / "manifest.json").read_text())
+    manifest["release_id"] = "someone-else"
+    (taken / "manifest.json").write_text(json.dumps(manifest))
+    held = _snapshot(taken)
+    with pytest.raises(public_export.ExportError, match="holds release 'someone-else'"):
+        export(tmp_path / "c", tmp_path / "c" / "out")
+    assert _snapshot(taken) == held
+
+
+def test_the_evidence_cache_never_lands_inside_a_release(tmp_path: Path) -> None:
+    export(tmp_path, tmp_path / "out")
+    release = tmp_path / "out" / "test-release"
+    before = _snapshot(release)
+    linked = tmp_path / "cache-link"
+    linked.symlink_to(release)
+    for cache in (release / "cache", linked / "cache", release):
+        with (
+            pytest.raises(public_export.ExportError, match="is inside the release directory"),
+            public_export.evidence_cache(cache),
+        ):
+            pass
+    assert _snapshot(release) == before
+    assert not (release / "cache").exists()

@@ -79,6 +79,7 @@ def reseal(release_dir: Path, *, spec_path: Path | None, charts_path: Path | Non
         [],
     )
     # A figure no spec declares any more is not resealed into the release.
+    public_export.refuse_unexpected_release_files(release_dir)
     public_export.refuse_undeclared_figures(charts_path, release_dir / "charts")
     # The ceiling the release was exported under governs its rates and figures.
     ceiling = manifest.get("claim_ceiling")
