@@ -7,52 +7,53 @@
     "wall_time_comparison": false
   },
   "counts": {
-    "attempts": 64,
+    "attempts": 78,
     "by_capacity_status": {
-      "UNCALIBRATED": 64
+      "UNCALIBRATED": 74,
+      "null": 4
     },
     "by_publication_status": {
-      "diagnostic": 64
+      "diagnostic": 78
     },
     "by_purpose": {
-      "diagnostic": 64
+      "diagnostic": 78
     },
     "by_replay_timing": {
-      "CAPACITY_FAILED": 4,
-      "INSUFFICIENT_EVIDENCE": 7,
-      "PRESSURE_DEGRADED": 7,
-      "TIMING_VALID": 45,
-      "null": 1
+      "CAPACITY_FAILED": 6,
+      "INSUFFICIENT_EVIDENCE": 9,
+      "PRESSURE_DEGRADED": 11,
+      "TIMING_VALID": 47,
+      "null": 5
     },
     "by_state": {
       "FAILED": 2,
-      "SUCCEEDED": 62
+      "SUCCEEDED": 76
     },
     "by_tool": {
-      "aws-cli": 1,
-      "daft": 6,
+      "aws-cli": 3,
+      "daft": 8,
       "datachain": 8,
       "minio-mc": 1,
       "obstore": 1,
-      "ps3": 5,
-      "rclone": 6,
+      "ps3": 6,
+      "rclone": 8,
       "s3-fast-list": 3,
       "s3kor": 1,
-      "s3p": 10,
+      "s3p": 11,
       "s5cmd": 3,
-      "s7cmd": 13,
-      "swath": 6
+      "s7cmd": 18,
+      "swath": 7
     },
     "by_workload": {
       "aws-public-blockchain": 2,
-      "nara-1950-census": 20,
-      "noaa-nws-fourcastnetgfs-pds": 29,
+      "nara-1950-census": 23,
+      "noaa-nws-fourcastnetgfs-pds": 40,
       "real-changesets": 13
     },
     "skipped_non_terminal": 0,
     "withheld_attempts": 0
   },
-  "data_as_of": "2026-12-17T05:25:13.150559+00:00",
+  "data_as_of": "2026-12-17T11:50:33.644463+00:00",
   "disclosures": [
     {
       "affects": "every row",
@@ -76,9 +77,14 @@
       "id": "fixture-metadata-not-staged"
     },
     {
-      "affects": "every row",
-      "detail": "The campaign's live-S3 stage has not run; this release holds no live row. benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml.",
-      "id": "live-stage-not-run"
+      "affects": [
+        "aws-cli.c1e164fa98c1.s1",
+        "aws-cli.c1e164fa98c1.s2",
+        "s3p.62877bf517c9.s1",
+        "s7cmd.d5f1ebeb2873.s1"
+      ],
+      "detail": "Rows with replay = null ran against the live bucket, uncontrolled and n=1. They are observations, not performance measurements.",
+      "id": "real-s3-rows-are-single-observations"
     },
     {
       "affects": "every row",
@@ -234,9 +240,9 @@
       "sha256": "84fb1668701b3e3a5aeea497f487991452db2525094cb9fbaacabe6c36ced41e"
     },
     {
-      "bytes": 252488,
+      "bytes": 305015,
       "path": "attempts.jsonl",
-      "sha256": "26a87044261d499ed2dee0d181578fb9b2796e908d82200d4d01ad21f1d50dad"
+      "sha256": "d7b2df166c5378f3201a4ac60aa7498e54dd418ee9e8c13752c1f0ad6cb26b10"
     },
     {
       "bytes": 11881,
@@ -264,14 +270,14 @@
       "sha256": "3b015c05c9d0d7da81fe0f912bf5e5a2c163fc693c442342bf52563958182b12"
     },
     {
-      "bytes": 13135,
+      "bytes": 14967,
       "path": "subjects.json",
-      "sha256": "f78901a0ab7d7794219554309dea262535490a12c365e772a929a8ab56e2c225"
+      "sha256": "c6783ed8a372e1107f8fc4636e4c00936508e6f803782c8c81e29add4b854809"
     },
     {
-      "bytes": 20755,
+      "bytes": 24999,
       "path": "summary.csv",
-      "sha256": "405cfbf52d56436853f956b80b716a1719c25572026103d6bcd3b43209dac3b1"
+      "sha256": "d7778a2730fbc41703cb4559fddde1f778ce23498118db2553b262c5c8ab7299"
     }
   ],
   "fixtures": [
@@ -322,6 +328,12 @@
       "plan_sha256": "be9f8e4ace9f765ee4d37c23f563015e0750dfc90ee43ec7b8effa12a8af090d"
     },
     {
+      "attempts": 7,
+      "group_id": "fc-controls",
+      "plan_path": "benchmark/plans/campaigns/fourcast-replay/screen-controls-20261217/noaa-nws-fourcastnetgfs-pds.yaml",
+      "plan_sha256": "9aac9b08a055ea4c06aa53fc43bc7066159095b22647f3a735773b8dad1e01af"
+    },
+    {
       "attempts": 21,
       "group_id": "fc-screen",
       "plan_path": "benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml",
@@ -346,6 +358,30 @@
       "plan_sha256": "fc3f0e0da48de686d14d45717c71a68c35f54c19909eaa8701ccaa243d0cd7d2"
     },
     {
+      "attempts": 1,
+      "group_id": "live-fc-ref-close",
+      "plan_path": "benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml",
+      "plan_sha256": "25cfdc17ac15aed6b35fa74f3b5586cac22af55af0afaf993ebcfb2396cfc8db"
+    },
+    {
+      "attempts": 1,
+      "group_id": "live-fc-ref-open",
+      "plan_path": "benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml",
+      "plan_sha256": "25cfdc17ac15aed6b35fa74f3b5586cac22af55af0afaf993ebcfb2396cfc8db"
+    },
+    {
+      "attempts": 1,
+      "group_id": "live-fc-s3p",
+      "plan_path": "benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml",
+      "plan_sha256": "25cfdc17ac15aed6b35fa74f3b5586cac22af55af0afaf993ebcfb2396cfc8db"
+    },
+    {
+      "attempts": 1,
+      "group_id": "live-fc-s7cmd",
+      "plan_path": "benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml",
+      "plan_sha256": "25cfdc17ac15aed6b35fa74f3b5586cac22af55af0afaf993ebcfb2396cfc8db"
+    },
+    {
       "attempts": 2,
       "group_id": "nara-add-daft",
       "plan_path": "benchmark/plans/campaigns/nara-replay/go-screen-addendum-daft/nara-1950-census.yaml",
@@ -356,6 +392,12 @@
       "group_id": "nara-add-datachain",
       "plan_path": "benchmark/plans/campaigns/nara-replay/go-screen-addendum-datachain/nara-1950-census.yaml",
       "plan_sha256": "ff945bd8f5f989999790ca4902311c1eb5a86a38ae76b681eebd94bca2205685"
+    },
+    {
+      "attempts": 3,
+      "group_id": "nara-controls",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/screen-controls-20261217/nara-1950-census.yaml",
+      "plan_sha256": "7d2b4f46b15f4ebe48e47d3b653cde4f81a973f3155fdfbbb2e994f8b97e4b9f"
     },
     {
       "attempts": 10,
@@ -392,10 +434,12 @@
     "image_set_sha256": [
       "09703677361de27551b42a3176d53b69cd5c1328cfff2a2f1d7ff03478287ceb",
       "0e662fa614e3f62757022093f361934a3374c035704962ec1e8059282dc58299",
+      "113cd87321ccd6db69f4367534538c02e68c1a922ce5979fa18e2e0c4323cc8f",
       "4c2759df3247ee28f425d3e6d6f91d3b6cc5f055b39b9ebe3cd13ce5e17183dd",
       "4ecaea8d4f6bceeb401199de8df23d4a6e9aea9328a4210c16420bb4cf327aea",
       "7313a52bd547e2f36a9dea6d93cb34839c353de847aa10d7ae5edd58bb7c7f89",
       "7fbc3ddd003667806b919235cab36fa9dc48b181574776b7608c6d57329e7aef",
+      "ad5683bcc5f53f77f511c9d4154142cd64e6f41dc70d9706cd8409c04f629623",
       "fcac81bca9877ede6f4577df0e7782c2db4cba464b9d47670fd0e74dbb1a604b"
     ],
     "replay_server_image_digests": [
@@ -404,7 +448,9 @@
     ],
     "toolbox_image_digests": [
       "sha256:4b98c3915d14a510804a8aa1790b546f8d7f9c3f99f770ba8a5c955ee0aecb52",
+      "sha256:7af290898908d6ccf56fe974bea67925e31c2d8e18ab18b9678e6bd3b58f6b26",
       "sha256:89967e1fb4b94e3471e7c9141166bf4507cf35ee76e1f9d45d0caed0f60057bf",
+      "sha256:8cb9a4f92a9844238c94be22556a44421c2fa2ce79584735d2760b2e0f4b317c",
       "sha256:a16a2e15419cc30f030fca8bd189121cd1d8ee79abcb109d658e6948ae8951ce",
       "sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
       "sha256:d89b0ab1f477033320d769b06455c1f7eeeb2a3aebd1c788628f35a29e680f3d",
@@ -413,7 +459,7 @@
     ]
   },
   "include": "all-terminal",
-  "published_at": "2026-12-17T05:25:13.150559+00:00",
+  "published_at": "2026-12-17T11:50:33.644463+00:00",
   "release_id": "2026-12-functional-screen",
   "schema_version": 1,
   "source": {
@@ -423,7 +469,7 @@
     "ledger_suite": "campaign-2026-12",
     "reader_ledger_schema_version": 3,
     "release_spec": "benchmark/publication/2026-12-functional-screen.yaml",
-    "repository_commit": "d7a481e195fe1e5fc4434a2be667de45b4684e6d",
+    "repository_commit": "31109d1ce2ef1cb30156b9e0b5ca5d46212b2092",
     "row_schema_version": 1
   },
   "status": "diagnostic",
