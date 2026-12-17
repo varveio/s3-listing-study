@@ -931,6 +931,22 @@ needs deadlines re-derived from a fresh capture first. For the 2026-12
 blockchain stage, the control already taken on 2026-12-17 (01:27Z) counts as
 the first of the three.
 
+**Live diagnostics of the selected configurations — 2026-12-17.** Before
+calibration, each configuration the selection sends forward may run once on
+the first rung's real bucket as a live diagnostic, in the same serialized
+sequence and reference bracket as the live-only cells above and under the
+same rules for usability, agreement, stopping and access. Such a row says
+whether the configuration completed against the live service and whether its
+count agreed with both references. It is not the Stage 2 validation below,
+which still follows calibration and the replay measurements, and it supports
+no claim about S3 performance. In any live sequence, a provider-confirmed
+Spot preemption gets one identical replacement, dispatched as the next
+attempt, before any later cell, so that one subject drives the bucket at a
+time and the bracket holds; it adds at most one attempt's requests to the
+bucket. Nothing else is re-run: a subject that failed is that subject's
+result, and a failure of the access check or the harness is recorded and
+reported for a reviewed decision.
+
 ### Stage 2 — focused real-S3 validation
 
 After replay identifies the strongest configuration or small candidate set for
