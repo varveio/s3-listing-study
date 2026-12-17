@@ -13,7 +13,8 @@
 #   the first subject and immediately after the last.
 # - "The live stage, gated on listing - 2026-12-17", which amends both before
 #   any live data: the gate, the exclusions, the opening reference, the
-#   bracket's maximum and the key-level comparison below follow it.
+#   bracket's maximum, the ordering after each attempt and the retained
+#   products below follow it.
 # Every row is purpose diagnostic, one attempt per cell, on Spot, inside the
 # campaign's ceilings (USD 25 or 100 attempts). Swath is not here: the
 # selection's draw chose s3p over it for range splitting, and nothing else
@@ -28,9 +29,11 @@
 # (receipts/fourcast-go-screen-20261216/grading.json, http_status_classes).
 #
 # A tool is in this stage only if it can run the live listing with what the
-# access check showed the signing role can do, under stated, tool-enforced
-# limits (the amendment's rule 2). The admitted cells' limits:
-#   cell                 width (in flight)  duration  retries (the tool's own; the harness adds none)
+# access check showed the signing role can do, under stated limits (the
+# amendment's rule 2): the tool's own width and retries, and the harness's
+# timeout on its run (measure.py's deadline, not the tool's). The admitted
+# cells' limits:
+#   cell                 width (in flight)  timeout   retries (the tool's own; the harness adds none)
 #   aws-cli references   1, serial          1,800 s   botocore standard mode, 3 attempts a request
 #                                                     (claim timeout-and-retry-defaults)
 #   s7cmd                64 page fetches    1,800 s   SDK standard mode, up to 10 attempts
@@ -38,8 +41,8 @@
 #   s3p                  100                1,800 s   none of its own over the SDK v3 defaults
 #                                                     (claim no-s3p-level-retry-sdk-defaults-remain)
 # None of these is a request ceiling: width bounds requests in flight, the
-# timeout bounds duration, the retry mode bounds attempts per request, and
-# nothing counts a live tool's requests.
+# harness's timeout bounds duration, the retry mode bounds attempts per
+# request, and nothing counts a live tool's requests.
 #
 # disky is not in this stage, for now: it lists only signed (claim
 # no-anonymous-mode), and its adaptive mode, the one it would run here, sends
@@ -88,31 +91,40 @@
 #   2. s7cmd, recursive-tsv-nosort, width 64, depth 2         (unsigned)
 #   3. s3p, ls-raw, width 100                                 (signed)
 #   4. aws-cli:s3api-v2-text.purpose-diagnostic, --repeat    (closing reference)
-#   5. offline, once the stage's last dispatch has settled (step 4, or the
-#      one a stop ended it at): the key-level comparison (below).
-# Every cell is submitted with --retain-products (each listing product is
+# Every cell is submitted with --retain-products: each listing product is
 # kept, gzipped, beside result.json, under the name result.json records in
-# `product.name`; the flag is not part of case identity).
+# `product.name` (the flag is not part of case identity). The products are
+# retained, not compared: this stage's record claims observed completion and
+# count agreement with the bracket only. A key-level comparison of the
+# retained products is not part of this stage's record; one is made only by a
+# comparison step merged after its own review, with its reading registered
+# with it.
 # The plan cannot enforce this. Take each case's label from
 #   uv run python -m benchmark.plan_cli --path PLAN --json
 # then, one at a time: dry-run `campaign.py submit ... --case TOOL:LABEL`,
 # submit it, wait until it has SETTLED, and INSPECT it before the next.
 #
-# PRECEDENCE, when an attempt has settled, in this order; the first that
-# applies decides:
-#   a. a provider confirms the attempt was preempted on Spot: it gets one
-#      identical replacement, dispatched next, before any later cell, whether
-#      or not any of its evidence survived ("Live diagnostics of the selected
-#      configurations - 2026-12-17"). The replacement proceeds only after the
-#      preempted job is terminal or gone, the freshness rule holds and the
-#      reserve fits. A replacement that is itself preempted is recorded and
-#      reported, and THE STAGE ENDS there: nothing further is dispatched, the
+# PRECEDENCE, when an attempt has settled, in this order (the amendment's
+# rule 5; the runbook, "Before a live-S3 dispatch"); the first that applies
+# decides:
+#   a. an observed throttling signal, a SlowDown or a 503 in the attempt's
+#      surviving logs or record (INSPECTION, below): THE STAGE STOPS, and
+#      nothing further is dispatched, a preemption replacement and the
 #      closing reference included.
-#   b. otherwise, inspection evidence that cannot be downloaded and
+#   b. otherwise, a provider confirms the attempt was preempted on Spot: it
+#      gets one identical replacement, dispatched next, before any later cell,
+#      whether or not any of its evidence survived ("Live diagnostics of the
+#      selected configurations - 2026-12-17"). The replacement proceeds only
+#      after the preempted job is terminal or gone, the freshness rule holds
+#      and the reserve fits. A replacement that is itself preempted is
+#      recorded and reported, and THE STAGE ENDS there: nothing further is
+#      dispatched, the closing reference included.
+#   c. otherwise, inspection evidence that cannot be downloaded and
 #      decompressed (INSPECTION, below): the stage stops for review.
-#   c. otherwise, the remaining outcomes: a SlowDown or 503 (STOP
-#      CONDITIONS), an opening reference that is not usable (step 1), and a
-#      subject that failed for another reason, which is its result.
+#   d. then the remaining outcomes: an opening reference that is not usable
+#      (step 1), the count outcomes once the closing reference has settled
+#      (STOP CONDITIONS), and a subject that failed for another reason, which
+#      is its result.
 #
 # SETTLED means the provider says so, never the ledger alone (`campaign.py
 # cancel` records CANCELLED at once while the provider deletes asynchronously,
@@ -190,7 +202,7 @@
 #   whose result.json, stderr.log.gz or retained product cannot be downloaded
 #   and decompressed is a stop for review (for every cell: `product.name` is
 #   set, and the product downloads and passes `gunzip -t`), unless a provider
-#   confirms it was preempted (PRECEDENCE a).
+#   confirms it was preempted and no throttling signal survives (PRECEDENCE).
 #
 # Comparison with the reference (the live-only rule): a live bucket has no
 # staged count, and `verify` compares only measurement attempts. The two
@@ -207,30 +219,7 @@
 # failure whatever the references show. Count agreement is cardinality, and
 # equal references hide churn that nets out and an error both share.
 #
-# KEY-LEVEL COMPARISON (step 5), offline, once the stage's last dispatch has
-# settled, whatever the counts show (leave out a cell that was not dispatched):
-#   uv run python -m benchmark.live_compare --state "$ST/campaign.db" \
-#     --reference <opening reference attempt> --subject <s7cmd attempt> \
-#     --subject <s3p attempt> --subject <closing reference attempt> \
-#     --detail "$ST/live-compare-detail.json" > "$ST/live-compare.json"
-# (benchmark/docs/running.md, "Comparing a live stage's listings"). Each side
-# must bind to its ledger row, be clean and have retained its product; it is
-# normalized by its capsule and compared with the opening reference: keys on
-# one side only, duplicate keys, then size, ETag, mtime and storage class
-# where both sides emit them (all three modes declare all five fields). A
-# replacement's attempt stands in for the cell it replaced; a side that
-# cannot be compared is a gap with a fixed token. Exits 0 (agreement), 1 (a
-# difference beyond mtime), 2 (mtime only) and 9 (a gap) are all outcomes:
-# commit live-compare.json with the stage's receipt whatever it says, and keep
-# the detail file, which holds sample keys and error text, private. Any other
-# exit is an operator error: fix the invocation and run it again. If the stage
-# stopped at step 1, there is no subject and no comparison: the receipt says
-# so. A difference is read as the methodology's rule 5: reported, not
-# attributed to a tool without review, and not a stop condition. A difference
-# between the two references' products is possible churn across the bracket,
-# or an error in either listing or its normalization, and the comparison
-# cannot tell which; agreement between them does not exclude churn that
-# reverted. Per-mode exclusions: none. Neither
+# Per-mode exclusions: none. Neither
 # selected mode declares a marker exclusion, and both matched NARA's full
 # staged count, which included four zero-byte markers
 # (receipts/nara-go-screen-20261216/RUNG.md); a matching total does not show
@@ -244,9 +233,9 @@
 # attempt's records show one (a subject that failed on it, or one its retained
 # logs name); one absorbed by an SDK's own retries leaves no record the stage
 # can act on." What the operator does:
-# - a SlowDown or 503 found by INSPECTION: dispatch nothing further, the
-#   closing reference included, so every row of the bracket is unresolved;
-#   report it.
+# - a SlowDown or 503 found by INSPECTION: dispatch nothing further, a
+#   preemption replacement and the closing reference included, so every row
+#   of the bracket is unresolved; report it (PRECEDENCE a).
 # - an unexplained count mismatch, known once the closing reference has
 #   settled: record it; no further live dispatch on any bucket until a reviewed
 #   decision.
@@ -287,8 +276,8 @@
 # The first two fit the maximum; the third exceeds it, and so does any
 # scenario in which the cells run far beyond their replay walls. Past the
 # maximum, every row in the bracket is unresolved, as when the references
-# disagree; each subject's completion or failure, and the key-level
-# comparison, are still recorded and reported. It is not a stop condition: by
+# disagree; each subject's completion or failure is still recorded and
+# reported. It is not a stop condition: by
 # the time it is known, nothing is left to dispatch.
 #
 # Expected requests against the bucket: a planning estimate from the FourCast
@@ -344,19 +333,18 @@
 # numbered one, and which version each received is not recorded.
 #
 # What this stage can establish: whether each configuration completed (or how
-# it failed) against the live bucket at that time; whether its count agreed
-# with both references; and, from the retained products, whether its listing
-# agreed key by key with the opening reference's, which is another tool's
-# listing, not ground truth. Its exits and peak memory are recorded. The two
+# it failed) against the live bucket at that time, and whether its count
+# agreed with both references. Its exits and peak memory are recorded. The two
 # subjects run on the boxes this plan states (Boxes, above), all 8 vCPUs
-# visible, not the screen's split, and their rows say so. What it cannot establish: key-level agreement beyond
-# what the comparison of the retained products shows; anything about rate,
-# timing, throttling headroom or request volume (a live-S3 row is never a
-# measurement, benchmark/docs/publishing.md; its wall is a property of one
-# attempt on a bucket the study does not control, and it is never compared by
-# wall time with a replay row or another live row); and any validation of the
-# replay screen, since the order is fixed, one subject signs and the others do
-# not, the box differs from the screen's, and each cell is a single
+# visible, not the screen's split, and their rows say so. What it cannot
+# establish: key-level agreement, which no step of this stage examines (the
+# products are retained for a later, separately reviewed comparison); anything
+# about rate, timing, throttling headroom or request volume (a live-S3 row is
+# never a measurement, benchmark/docs/publishing.md; its wall is a property of
+# one attempt on a bucket the study does not control, and it is never compared
+# by wall time with a replay row or another live row); and any validation of
+# the replay screen, since the order is fixed, one subject signs and the
+# others do not, the box differs from the screen's, and each cell is a single
 # observation.
 #
 # Submit from us-east1 (the campaign's runner region).

@@ -490,52 +490,6 @@ times, not when a job runs or when Batch resolves its credential. Otherwise
 run the check again. The harness does not enforce this; the runbook's
 live-dispatch step does.
 
-### Comparing a live stage's listings
-
-`VERIFIED: no` — tested offline only.
-
-`verify` compares only `purpose = measurement` attempts of one group, and a
-live stage's cells are diagnostics, one group each. Once the stage's last
-dispatch has settled, each retained listing is compared key by key with the
-opening reference's by naming the attempts:
-
-```sh
-uv run python -m benchmark.live_compare --state campaign.db \
-  --reference <opening reference attempt> \
-  --subject <attempt> --subject <attempt> --subject <closing reference attempt>
-```
-
-Each side is accepted only if its `result.json` binds to its ledger row as
-`report` requires (`verify.result_binding_errors`, on the bytes it then
-normalizes), its subject and worker are clean, it was submitted with
-`--retain-products` and its product is there, it holds no U+FEFF (DuckDB drops
-a byte-order mark at the start of a file, so such a key could compare equal to
-one without it), and its normalized rows number its recorded `row_count`. It
-is normalized by its capsule and compared with `verify`'s comparison: keys on
-one side only, duplicate keys on either side, then size, ETag, mtime and
-storage class wherever both sides emit a value.
-
-The report it prints is meant for a public receipt and has a closed shape:
-attempt ids, tools, row counts, the counts of each kind of difference, the
-fields compared, digests of each `result.json` and normalized listing, and for
-a side that could not be compared one fixed token (`not-settled`,
-`replay-attempt`, `other-target`, `no-marker`, `marker-unreadable`,
-`binding-mismatch`, `failed-subject`, `failed-worker`, `product-not-retained`,
-`normalize-failed`, `evidence-unreadable`, `bom-in-listing`,
-`row-count-mismatch`, `malformed-rows`). It carries no key, path, result-store
-prefix or error text. `--detail <file>` writes the sample keys and each gap's
-error text to a private file, which it refuses to write inside the repository;
-keep it with the private state. Nothing is written to the result store.
-
-Exit codes: `0` every comparison agrees, `1` a difference beyond mtime, `2`
-mtime differences only, `9` a side that could not be compared (the others are
-still compared and reported). These four are outcomes, to be committed as they
-are. `64` is a usage or setup error (an unknown attempt id, an unreadable ledger) and
-`6` a missing adapter root: fix the invocation
-and run it again. It needs at least one subject; a stage that stopped before
-any subject has nothing to compare. Agreement is between two listings of a
-bucket the study does not control, not ground truth.
-
 ## Watch it
 
 `VERIFIED: yes` — `replay-canary-current-20260826`, through `poll --watch` and

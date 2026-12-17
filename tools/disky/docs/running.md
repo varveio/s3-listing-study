@@ -236,15 +236,16 @@ disky has no replay screen cell. The policy is the methodology's live-only
 rule: the replay server does not serve `HeadObject`, so the adaptive mode runs
 on live S3 only, and `serial` is not screened.
 
-disky has not run on live S3 either. Its live cells, `adaptive` on the live
-FourCast bucket (`noaa-nws-fourcastnetgfs-pds`), signed, at `-P 8` and `-P 2`
-with `-w 3`, wait for an observable request ceiling: the adaptive mode can run
-many range workers, each with the SDK's own retries, and sends a `HeadObject`
-for every range it splits off, and nothing in the harness counts or stops its
-requests while it runs (a timeout bounds only its duration). The campaign's
-live stage,
+disky has not run on live S3 either. Its live cells would be `adaptive` on
+the live FourCast bucket (`noaa-nws-fourcastnetgfs-pds`), signed, at `-P 8`
+and `-P 2` with `-w 3`. The adaptive mode sends a signed `HeadObject` for every
+range it splits off, and a 403 fails the run; the effective-access check had
+the signing role's `HeadObject` of an existing key answered 403
+([its record](../../../receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217/README.md)).
+The campaign's live stage,
 [`fourcast-live/`](../../../benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml),
-therefore excludes it, with that reason. For reference only, not a plan: the
+therefore excludes it for now, with that reason ([`docs/methodology.md`](../../../docs/methodology.md),
+"The live stage, gated on listing — 2026-12-17"). For reference only, not a plan: the
 replay server gained an opt-in `HeadObject` at the Swath commit the study's
 instrument build is made from
 ([`docs/instrument.md`](../../../docs/instrument.md), the build's row); it is

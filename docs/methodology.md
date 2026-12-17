@@ -811,36 +811,40 @@ the signed `HeadObject` of an existing key
    required. A plan with a cell that sends `HeadObject` still needs the whole
    check to pass.
 2. **A tool is in the live stage only if it can run the live listing** with
-   what the check showed the signing role can do, under stated limits the
-   tool enforces: its width (requests in flight) and timeout, which the plan
-   states for each cell, and its own retry behaviour, from its entry, the
-   harness adding none. None of these is a request ceiling, and nothing
-   counts a live tool's requests; the plan says so. A tool that cannot is not
+   what the check showed the signing role can do, under stated limits: the
+   tool's own width (requests in flight) and retry behaviour, from its entry,
+   and the harness's timeout on its run, the harness adding no retries; the
+   plan states all three for each cell. None of these is a request ceiling,
+   and nothing counts a live tool's requests; the plan says so. A tool that cannot is not
    in the stage, for now: its plan records the exclusion and its reason, and it
    is not a result about the tool.
 3. **A usable opening reference comes first.** No subject is dispatched until
    the opening reference is usable as defined above and its listing product
    was retained; if it is not, after the one replacement a confirmed
-   preemption allows, the stage stops.
+   preemption allows (item 5), the stage stops.
 4. **The bracket has a stated maximum.** The plan states, before its data and
    with its arithmetic, the longest time from the opening reference's start to
    the closing reference's end. Past it, every row in the bracket is
    unresolved, as when the references disagree; each subject's completion or
    failure still stands.
-5. **Listings are compared key by key.** Every cell retains its listing
-   product, and once the stage's last dispatch has settled, each subject and
-   the closing reference are compared with the opening reference
-   ([`running.md`](../benchmark/docs/running.md#comparing-a-live-stages-listings)):
-   keys, duplicate keys, and size, ETag, mtime and storage class where both
-   sides emit them. A difference is reported by its counts, its sample keys
-   kept private, and is not attributed to a tool without review: the bucket
-   may have changed between the listings, either listing or its normalization
-   may be wrong, and the reference is another tool's listing, not ground
-   truth.
+5. **One ordering after each settled attempt**, the first that applies:
+   an observed throttling signal (a `SlowDown` or a 503 in the attempt's
+   surviving logs or record) stops the stage, and nothing further is
+   dispatched, a preemption replacement included; otherwise a
+   provider-confirmed Spot preemption gets the cell's one replacement, even
+   when no evidence survived, once the preempted job has settled, the check
+   is fresh and the reserve fits; otherwise evidence that cannot be read stops
+   the stage for review; then the remaining outcomes.
+6. **Products are retained, not compared.** Every cell retains its listing
+   product. The stage's record claims observed completion and count agreement
+   with the bracket only. A key-level comparison of the retained products is
+   not part of its record; one is made only by a comparison step merged after
+   its own review, with its reading registered with it.
 
 Such a stage shows whether each configuration completed against the live
-service and whether its listing agreed with the bracket. It shows nothing about
-rate or timing, and it does not validate the replay screen.
+service and whether its count agreed with the bracket. It does not show
+key-level agreement, it shows nothing about rate or timing, and it does not
+validate the replay screen.
 
 **Rule 2's limit, recorded — 2026-12-16.** On the flat rung, rule 2's
 projection from NARA admitted rclone's walk at width 64 at 2.3 % of its 8 GiB

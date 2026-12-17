@@ -877,26 +877,24 @@ Before the first live submission, check that:
 If any line does not hold, stop. A failed check is a setup problem for the
 owner, not a result about a tool.
 
-Submit every cell of a live stage with `--retain-products`. Once the stage's
-last dispatch has settled, compare each retained listing with the opening
-reference's
-([`running.md`](../../benchmark/docs/running.md#comparing-a-live-stages-listings)),
-outside `set -e`, because its outcomes are exit codes:
+Submit every cell of a live stage with `--retain-products`, so that its
+listing product is kept beside `result.json`. The stage's record claims
+observed completion and count agreement with the bracket only; a key-level
+comparison of the retained products is not part of it.
 
-```bash
-set -uo pipefail
-ST="<state-directory>"
-uv run python -m benchmark.live_compare --state "$ST/campaign.db" \
-  --reference "<opening reference attempt>" --subject "<attempt>" ... \
-  --detail "$ST/live-compare-detail.json" > "$ST/live-compare.json"
-echo "exit $?"
-```
+When a live attempt has settled, the first of these that applies decides what
+follows, in every live plan:
 
-Exits `0`, `1`, `2` and `9` are outcomes, not stops: copy `live-compare.json`
-into the stage's receipt and commit it whatever it says; the detail file holds
-sample keys and error text and stays in the state directory. Any other exit is
-an operator error: fix it and run again. A stage that stopped before any
-subject has nothing to compare, and its receipt says so.
+1. an observed throttling signal (a `SlowDown` or a 503 in the attempt's
+   surviving logs or record) stops the stage: nothing further is dispatched,
+   a preemption replacement included;
+2. otherwise, a provider-confirmed Spot preemption gets the cell's one
+   identical replacement, even when no evidence survived, once the preempted
+   job is terminal or gone, the freshness rule holds and the reserve fits; a
+   replacement that is itself preempted ends the stage;
+3. otherwise, evidence that cannot be downloaded and decompressed stops the
+   stage for review;
+4. then the plan's remaining outcomes.
 
 ## What is asked of the owner
 
