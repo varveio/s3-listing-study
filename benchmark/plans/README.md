@@ -37,6 +37,11 @@ A mode the replay instrument cannot serve runs on the first rung's real bucket
 instead (the methodology's live-only change), in
 [`fourcast-live-only/`](campaigns/fourcast-live-only/noaa-nws-fourcastnetgfs-pds.yaml):
 disky's adaptive mode, bracketed by an aws-cli reference listing.
+After the selection, the two selected configurations run once on the
+blockchain fixture, a stage that is not a rung (the methodology's
+post-selection diagnostics), in
+[`aws-public-blockchain-replay/post-selection-diagnostic/`](campaigns/aws-public-blockchain-replay/post-selection-diagnostic/aws-public-blockchain.yaml),
+with its fixture audit and serial latency control beside it.
 Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.

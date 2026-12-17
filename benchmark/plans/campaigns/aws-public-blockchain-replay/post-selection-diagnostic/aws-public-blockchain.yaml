@@ -1,0 +1,208 @@
+# Post-selection diagnostic of the 2026-12 campaign: the two configurations
+# the screen selected, on the 143,008,674-row aws-public-blockchain fixture on
+# the Go replay server. NOT YET RUN. The fixture and the checks behind every
+# figure below are in README.md beside this file.
+#
+# What this stage is. The selection record (receipts/2026-12-screen-selection.md)
+# sends s7cmd recursive-tsv-nosort at width 64, depth 2, and s3p ls-raw at width
+# 100 to the next stage. This plan runs each once on a fixture outside the
+# selection rungs, under the methodology's "Post-selection diagnostics -
+# 2026-12-17" (docs/methodology.md): not a rung of the screen, so no rules file,
+# no eligibility and no selection depend on it, and rules 2 and 3 do not apply.
+# One attempt per configuration, purpose diagnostic under capacity_status
+# uncalibrated, on Spot. An attempt completes when it meets rule 1's
+# conditions (both exits zero, a recorded row count with no row-count error,
+# RESULT_BOUND evidence, COMPLETE replay evidence, the staged count). A
+# provider-confirmed Spot preemption gets one identical replacement; nothing
+# else is re-run. Rows are diagnostic and uncalibrated and are never compared
+# by wall time, with each other or with any other row.
+#
+# PRECONDITION, NOT MET: the latency cross-check the methodology requires of a
+# capture's deadlines ("Latency-treatment provenance, 2026-09-02"): a
+# same-bucket serial sample of about 100 unsigned 1,000-key pages over one
+# keep-alive connection from the runner's zone, whose p50 must be within about
+# 15 % of the 94 ms worker-page deadline. The 2026-12-17 control
+# (serial-control-20261217-counted/observation.md beside this file; the row in
+# docs/instrument.md's serial-control table) measured a p50 of 113.0 ms over
+# 100 pages, two connections, 99 pages reusing one: the deadline is 16.8 % below
+# it (20.2 % of the deadline), outside the tolerance. Nothing here is dispatched
+# until a reviewed decision resolves that.
+#
+# Replay server: the build from Swath main at
+# 8506a81af0beb4adbf9ab357fa06c025df5827fa, in the configuration its
+# qualification selected under its pre-registered precedence: new-a, the
+# image-only arm, with the released image's resolved allocation and every
+# control both images take, and the options only the build takes left at their
+# defaults (no listing-index density cap or raised budget, HeadObject off).
+# Record: receipts/nara-instrument-qualification-8506a81af0be/ (linked from the
+# build's row in docs/instrument.md). What it covers: these two configurations,
+# on the NARA fixture, at this box and split, one attempt per side. What it
+# does not: this fixture, which is ten times NARA's rows, served from 3.18 GB of
+# parts, for runs expected to last over an hour. This plan is that dataset's
+# first record on any Go server; nothing committed has served it there.
+#
+# Fixture: the release's blockchain fixture as a SeekParquet dataset (adopted
+# from aws-public-blockchain/current-eba31d9; the bytes before every footer are
+# the release parts'), served sorted with the list index on. Deadlines are the
+# release's blockchain treatment, 94 / 46 / 55 ms (docs/instrument.md).
+#
+# Box and split: the screen's non-serial cohort, unchanged: n4-highcpu-8,
+# subject 2 vCPU / 8 GiB, replay 4 vCPU / 4 GiB, 64 Parquet connections, 4,096
+# concurrent requests, prefetch on at the server's 192 windows. Kept because
+# it is the allocation the qualification ran (a different one would leave the
+# qualified configuration) and because no committed record shows 4 GiB is
+# short for the server on any fixture. Not verified for this one: no committed
+# run measures the Go server's memory on a 3.18 GB dataset, and page cache
+# for the fixture is charged to the server's 4 GiB group (reclaimable).
+#
+# Staged count: 143,008,674, the manifest's total, for both cells; no
+# exclusion.
+# - s7cmd: it emits every object a listing returns, at each delimiter level and
+#   in each serial leaf scan (tools/s7cmd/docs/mechanism.md, claim
+#   parallel-path-algorithm). The nine zero-byte keys ending in "/" are
+#   objects to it: on NARA its depth-2 rows counted 13,540,310, the total with
+#   that fixture's four such keys (receipts/nara-go-screen-20261216/RUNG.md).
+#   Seven of the nine sit inside leaf scans, as NARA's did; two, v1.0/ and
+#   v1.1/, come back as objects of the depth-1 delimiter listings of their own
+#   prefixes, a case no committed run has exercised. The three keys with no
+#   "/" are objects of the root listing, as every flat-rung key was (13,868,442
+#   counted, receipts/real-changesets-go-screen-20261216/RUNG.md).
+# - s3p: it lists without a delimiter and returns every key; on NARA it
+#   counted 13,540,310, markers included, and in the 2026-09 release s3p 3.7.2
+#   counted 143,008,674 on this key set (s3p.1b77f20ed931.s1,
+#   results/2026-09-scale-diagnostics/attempts.jsonl; its ls mode, on the Java
+#   server).
+#
+# Expected request counts by shape (expectations, not checks):
+# - s7cmd: 10 structure_probe (one page each for the root, its 2 depth-1 and 7
+#   depth-2 prefixes), 143,030 worker_page (37 leaf scans of the depth-3
+#   prefixes), no pivot_probe. The same arithmetic reproduces every s7cmd
+#   count recorded in the screen (README.md beside this file).
+# - s3p: 271,952 worker_page and no other shape: the count the 2026-09 row
+#   above made on these keys. s3p splits at arithmetic midpoints without
+#   sampling keys (claim bisect-key-is-arithmetic-no-sampling), and the
+#   screen's width-16 and width-100 pairs made equal counts on all three
+#   rungs; that row ran ls rather than ls-raw. Its screen ratios to the
+#   1,000-key minimum were 1.64 (FourCast), 1.94 (NARA) and 1.44 (flat); this
+#   one is 1.90.
+#
+# s7cmd at depth 2 runs nearly serially here. Two depth-3 prefixes hold 99.1 %
+# of the keys (v1.1/stellar/ledgers/ 71,019,189, v1.1/stellar/parquet/
+# 70,715,376); each is one serial scan (71,020 and 70,716 pages), and no other
+# leaf exceeds 436 pages, so after about the first minute two requests are
+# expected in flight whatever the width: beyond the fan-out depth the walk
+# scans each leaf prefix serially, one task per leaf (claim
+# parallel-path-algorithm). That is this bucket's shape, not a setting.
+#
+# Timeouts, from arithmetic (Batch adds its own margin to maxRunDuration):
+# - s7cmd 10,800 s. Its wall is the longest scan: 71,020 pages x (94 ms + h),
+#   plus three 55 ms delimiter pages before that scan starts (about 0.2 s). h,
+#   the per-page overhead, is wall / pages - deadline from its screen runs: on
+#   the flat rung, one serial chain of 13,869 pages at 88 ms
+#   (s7cmd.4f01a872d32f.s1, s7cmd.f0e29f24ea95.s1, s7cmd.e8bc3a595ffb.s1:
+#   1,296.2, 1,293.9, 1,292.6 s), h = 5.2 to 5.5 ms, so 7,045 to 7,064 s; on
+#   FourCast, charging the whole wall to its longest scan, 2,590 pages at 85 ms
+#   (s7cmd.f47bf138c161.s1 244.7 s, s7cmd.8e506aee29f3.s1 251.1 s), h at most
+#   9.5 to 12.0 ms, so at most 7,349 to 7,525 s. The floor with h = 0 is 6,676
+#   s. 10,800 s is 1.44 times the highest estimate and holds h up to 58 ms.
+#   The 2026-09 release's 7,200 s timeout on this fixture would sit below that
+#   estimate; its s7cmd row (v1.5.0, depth 1, s7cmd.a9b999169187.s1) reached it
+#   with exit 124.
+# - s3p 7,200 s. s3p is bound by its own processing, not latency (271,952 x
+#   94 ms / 100 in flight is 256 s). Its width-100 screen rates, rows / wall,
+#   were 32,962 keys/s on FourCast (s3p.eb6e7222bc60.s1), 34,038 on NARA
+#   (s3p.f65153832eb5.s1) and 49,480 on flat (s3p.43e7d667dda5.s1); at those
+#   rates 143,008,674 keys take 4,339, 4,202 and 2,890 s. 7,200 s is 1.66 times
+#   the highest. (The 2026-09 width-16 row took 4,238.8 s on 8 subject vCPU.)
+# They render maxRunDuration 12,005 s and 8,405 s. Under the campaign's
+# ceilings each job is reserved that plus the 600 s allowance at the n4-highcpu-8
+# Spot rate in benchmark/plans/spot-rates.yaml (USD 0.180688/h, 2026-12-16):
+# USD 0.63 and 0.45.
+#
+# The timing grade and s7cmd's ten delimiter requests. The gate grades each
+# shape separately: TIMING_VALID needs fewer than 1 % of a shape's requests
+# overrun and its mean within 110 % of the deadline; a shape above 10 %
+# overruns or 125 % of its deadline is CAPACITY_FAILED (docs/methodology.md,
+# "Delivered-treatment correction, 2026-09-01"). With ten structure_probe
+# requests, one overrun is 10 %: no longer TIMING_VALID, PRESSURE_DEGRADED if
+# nothing else fails; two are 20 %, CAPACITY_FAILED, whatever the 143,030 pages
+# did. One slow request can also carry the shape's mean of ten past 110 % or
+# 125 % of 55 ms. They are the walk's first requests, on a freshly ready
+# server. In this stage the grade is recorded with the row; it does not decide
+# whether the attempt completed, and no attempt is re-run for it.
+#
+# Disclosed: every s7cmd adapter mode passes --connect-timeout-milliseconds
+# 15000, inherited study setup whose reason no committed record states (the
+# SDK default is 3.1 s; tools/s7cmd/docs/mechanism.md). Rule 2: neither mode is
+# declared accumulating in any plan of the screen; s7cmd's --no-sort streams
+# (claim default-mode-buffers-all), and the screen's peaks were at most 264,656
+# KiB for s7cmd at c64 depth 2 and 269,496 KiB for s3p at c100 against the
+# 8 GiB ceiling; the 2026-09 s3p row peaked at 335,352 KiB on this key set.
+# No projection is made from this stage. The staged-fixture branch is still
+# unqualified for measurement (benchmark/plans/README.md); these rows are
+# diagnostics.
+#
+# Signing: s3p has no unsigned path, so its row signs.
+spec_version: 3
+
+bucket: aws-public-blockchain
+region: us-east-2
+auth_role: public-read
+
+replay:
+  capacity_status: uncalibrated
+  server_implementation: go
+  # The build from Swath main at 8506a81af0be (docs/instrument.md), qualified arm new-a.
+  server_image_uri: us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay@sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0
+  fixture_uri: gs://s3-listing-study-results-29c02004/fixtures/aws-public-blockchain/seekparquet-c4a42eb4e7fb/manifest.json
+  fixture_sha256: c4a42eb4e7fb2a9627972cc1e457ed55d60ef3d3560813eff8e13e65ef182b29
+  serving_mode: sorted
+  latency_model:
+    deadlines_ms:
+      worker_page: 94
+      pivot_probe: 46
+      structure_probe: 55
+    scale: 1.0
+    jitter: none
+
+defaults:
+  reps: 1
+  timeout_s: 7200  # s3p's; s7cmd's own is on its layer (header)
+  vcpus: 8
+  memory_gb: 16
+  subject_vcpus: 2
+  container_memory_gb: 8
+  replay_vcpus: 4
+  replay_memory_gb: 4
+  replay_parquet_connections: 64
+  replay_max_concurrent_requests: 4096
+  replay_prefetch: true
+  replay_prefetch_max_windows: 192  # the Go server's own default, stated
+  replay_heap_percent: 75
+  replay_list_index: true
+
+tools:
+  s7cmd:
+    timeout_s: 10800
+    cases:
+      - {mode: recursive-tsv-nosort, concurrency: 64, config: {parallel_depth: 2}, purpose: diagnostic}
+  s3p:
+    cases:
+      - {mode: ls-raw, concurrency: 100, purpose: diagnostic}
+
+# Every other registered tool is excluded: this stage runs the two selected
+# configurations only.
+exclude:
+  - {tool: aws-cli, reason: "not selected (receipts/2026-12-screen-selection.md)"}
+  - {tool: daft, reason: "not selected (receipts/2026-12-screen-selection.md)"}
+  - {tool: datachain, reason: "not selected (receipts/2026-12-screen-selection.md)"}
+  - {tool: disky, reason: "live-only subject, in neither selection category (docs/methodology.md, live-only subjects)"}
+  - {tool: minio-mc, reason: "not selected (receipts/2026-12-screen-selection.md)"}
+  - {tool: obstore, reason: "not selected (receipts/2026-12-screen-selection.md)"}
+  - {tool: ps3, reason: "not selected (receipts/2026-12-screen-selection.md)"}
+  - {tool: rclone, reason: "not selected (receipts/2026-12-screen-selection.md)"}
+  - {tool: s3-fast-list, reason: "not selected (receipts/2026-12-screen-selection.md)"}
+  - {tool: s3kor, reason: "not selected (receipts/2026-12-screen-selection.md)"}
+  - {tool: s5cmd, reason: "not selected (receipts/2026-12-screen-selection.md)"}
+  - {tool: swath, reason: "not selected: left at the selection's draw (receipts/2026-12-screen-selection.md)"}
+  - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}
