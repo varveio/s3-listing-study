@@ -1250,3 +1250,55 @@ def test_a_head_object_server_is_disclosed_and_other_rows_keep_their_keys() -> N
 
     assert "head_object" not in block()
     assert block(head_object=True)["head_object"] is True
+
+
+# ── the results index with more than one release ─────────────────────────────
+
+
+def _manifest_copy(root: Path, release_id: str, published_at: str) -> Path:
+    directory = root / release_id
+    directory.mkdir(parents=True)
+    source = json.loads((REPO_ROOT / "results" / FROZEN / "manifest.json").read_text())
+    source.update(release_id=release_id, published_at=published_at)
+    (directory / "manifest.json").write_text(json.dumps(source))
+    return directory / "manifest.json"
+
+
+def test_the_index_lists_every_release_and_touches_none_but_its_own(tmp_path: Path) -> None:
+    """A second export keeps the first release in the index, newest first, and
+    `latest` names the release just exported."""
+    out = tmp_path / "out"
+    frozen_copy = out / FROZEN
+    frozen_copy.mkdir(parents=True)
+    committed = REPO_ROOT / "results" / FROZEN / "manifest.json"
+    (frozen_copy / "manifest.json").write_bytes(committed.read_bytes())
+    later = _manifest_copy(out, "2999-12-later", "2999-01-01T00:00:00+00:00")
+    before = {path: path.read_bytes() for path in out.rglob("*") if path.is_file()}
+
+    release = export(tmp_path, out)
+
+    readme = (out / "README.md").read_text()
+    listed = re.findall(r"^- \[`([^`]+)/`\]", readme, flags=re.MULTILINE)
+    assert listed == ["2999-12-later", "test-release", FROZEN]
+    assert "Scale-study replay diagnostics" in readme
+    latest = json.loads((out / "latest.json").read_text())
+    assert latest["release_id"] == "test-release"
+    assert latest["published_at"] == release.manifest["data_as_of"]
+    # The other releases' files are read, never written.
+    assert {path: path.read_bytes() for path in before} == before
+    assert later.read_bytes() == before[later]
+    assert public_validate.validate(out / "test-release") == []
+
+
+def test_an_unreadable_release_manifest_refuses_the_index(tmp_path: Path) -> None:
+    out = tmp_path / "first" / "out"
+    broken = out / "2026-01-broken"
+    broken.mkdir(parents=True)
+    (broken / "manifest.json").write_text("{not json")
+    with pytest.raises(public_export.ExportError, match="cannot be listed in the index"):
+        export(tmp_path / "first", out)
+    misnamed = tmp_path / "second" / "out"
+    _manifest_copy(misnamed, "elsewhere", "2026-01-01T00:00:00+00:00")
+    (misnamed / "elsewhere").rename(misnamed / "renamed")
+    with pytest.raises(public_export.ExportError, match="names release 'elsewhere'"):
+        export(tmp_path / "second", misnamed)

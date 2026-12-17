@@ -73,6 +73,21 @@ Note that the checksums and the manifest are written by the exporter, so a
 render-only pass — or an edit to `REPORT.md` — leaves the release inconsistent
 until the exporter runs again. The validator will say so.
 
+### The index of releases
+
+An export also rewrites two files at the root of `results/`: `README.md`, the
+reader-facing contract, and `latest.json`. The README's *Releases* list names
+every release directory under the output root that has a `manifest.json`, the
+one being exported included, newest first by the manifest's `published_at` and
+then by release id. Each other release is read from its own committed manifest
+(`release_id`, `title`, `status`, `published_at`) and nothing in its directory
+is written, so a tagged release stays byte-identical. A release directory whose
+manifest cannot be read, or whose manifest names another release id, refuses
+the export rather than dropping out of the list. `latest.json` names the
+release just exported: "latest" means the most recent export, not a judgement
+of which release supersedes which. A supersession is stated in the newer
+release's manifest and report, not by this pointer.
+
 ## What the exporter guarantees
 
 - **Allowlist, not deny-list.** A public row is built field by field and then

@@ -39,6 +39,7 @@ import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -1519,7 +1520,75 @@ def build_release(
     )
 
 
-def readme_text(release: Release) -> str:
+@dataclass(frozen=True)
+class IndexEntry:
+    """One release as the index lists it, read from its own committed manifest."""
+
+    release_id: str
+    title: str
+    status: str
+    published_at: str
+
+
+def release_index(output_root: Path, current: IndexEntry) -> list[IndexEntry]:
+    """Every release under ``output_root``, the one being exported included.
+
+    Each other release is read from its committed ``manifest.json`` and nothing
+    else; its directory is never written. Newest first by ``published_at``, then
+    by release id. A release directory whose manifest cannot be read refuses the
+    export rather than dropping out of the index.
+    """
+    entries = {current.release_id: current}
+    for manifest_path in sorted(output_root.glob("*/manifest.json")):
+        directory = manifest_path.parent.name
+        if directory == current.release_id:
+            continue
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            entry = IndexEntry(
+                release_id=str(manifest["release_id"]),
+                title=str(manifest["title"]),
+                status=str(manifest["status"]),
+                published_at=str(manifest["published_at"]),
+            )
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise ExportError(f"{manifest_path} cannot be listed in the index: {exc}") from None
+        if entry.release_id != directory:
+            raise ExportError(
+                f"{manifest_path} names release {entry.release_id!r} in directory {directory!r}"
+            )
+        entries[entry.release_id] = entry
+
+    def newest_first(entry: IndexEntry) -> tuple[float, str]:
+        try:
+            moment = datetime.fromisoformat(entry.published_at).timestamp()
+        except ValueError:
+            raise ExportError(
+                f"release {entry.release_id} has no ISO published_at ({entry.published_at!r})"
+            ) from None
+        return (-moment, entry.release_id)
+
+    return sorted(entries.values(), key=newest_first)
+
+
+def readme_text(release: Release, index: Sequence[IndexEntry] | None = None) -> str:
+    listed = (
+        list(index)
+        if index is not None
+        else [
+            IndexEntry(
+                release.spec.release_id,
+                release.spec.title,
+                release.spec.status,
+                str(release.manifest.get("published_at") or release.manifest["data_as_of"]),
+            )
+        ]
+    )
+    releases = "\n".join(
+        f"- [`{entry.release_id}/`]({entry.release_id}/) — {entry.title}\n"
+        f"  (`{entry.status}`, published {entry.published_at[:10]})"
+        for entry in listed
+    )
     return f"""# Public results
 
 Each directory under `results/` is one release of this study's public result
@@ -1571,8 +1640,9 @@ together. They are not a signature. Anyone editing a release can regenerate
 them, so the authentic boundary is the Git commit or tag, not the checksum
 file.
 
-`results/latest.json` points at the most recent release. Durable claims should
-cite a release path, not `latest`.
+`results/latest.json` points at the release exported most recently; the list
+under [Releases](#releases) holds every release, newest first by its
+`published_at`. Durable claims should cite a release path, not `latest`.
 
 ## Schema versions
 
@@ -1631,8 +1701,7 @@ by hand for that.
 
 ## Releases
 
-- [`{release.spec.release_id}/`]({release.spec.release_id}/) — {release.spec.title}
-  (`{release.spec.status}`)
+{releases}
 """
 
 
@@ -1722,6 +1791,16 @@ def render_release(release: Release, output_root: Path, *, chart_spec: Path | No
     )
     (directory / "checksums.sha256").write_text(checksums)
 
+    # The index lists every release present; `latest` is the one just exported.
+    index = release_index(
+        output_root,
+        IndexEntry(
+            release.spec.release_id,
+            release.spec.title,
+            release.spec.status,
+            str(manifest["published_at"]),
+        ),
+    )
     (output_root / "latest.json").write_bytes(
         json_bytes(
             {
@@ -1734,7 +1813,7 @@ def render_release(release: Release, output_root: Path, *, chart_spec: Path | No
             }
         )
     )
-    (output_root / "README.md").write_text(readme_text(release))
+    (output_root / "README.md").write_text(readme_text(release, index))
     return [*written, directory / "checksums.sha256"]
 
 
