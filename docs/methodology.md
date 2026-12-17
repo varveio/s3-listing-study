@@ -798,6 +798,44 @@ failure is a setup problem, not a result about the tool. The job is
 `benchmark.live_access_check`
 ([`running.md`](../benchmark/docs/running.md#the-effective-access-check)).
 
+**The live stage, gated on listing — 2026-12-17.** This amends the paragraphs
+above and "Live diagnostics of the selected configurations — 2026-12-17"
+below, before any live data; where they differ, this governs. The first check
+listed the bucket signed and unsigned with the same first page and was refused
+the signed `HeadObject` of an existing key
+([`receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217/`](../receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217/README.md)).
+
+1. **The gate is listing.** A live plan none of whose cells sends `HeadObject`
+   is dispatched once the check's unsigned and signed listings both pass; its
+   `HeadObject` verdicts are recorded and disclosed with the rows, not
+   required. A plan with a cell that sends `HeadObject` still needs the whole
+   check to pass.
+2. **A tool that cannot run the live test is not in the live stage**, for now:
+   one whose requests the study's access does not cover, or whose requests
+   nothing observable bounds. Its plan records the exclusion and its reason;
+   it is not a result about the tool.
+3. **A usable opening reference comes first.** No subject is dispatched until
+   the opening reference is usable as defined above and its listing product
+   was retained; if it is not, after the one replacement a confirmed
+   preemption allows, the stage stops.
+4. **The bracket has a stated maximum.** The plan states, before its data and
+   with its arithmetic, the longest time from the opening reference's start to
+   the closing reference's end. Past it, every row in the bracket is
+   unresolved, as when the references disagree; each subject's completion or
+   failure still stands.
+5. **Listings are compared key by key.** Every cell retains its listing
+   product, and once the stage's last dispatch has settled, each subject and
+   the closing reference are compared with the opening reference
+   ([`running.md`](../benchmark/docs/running.md#comparing-a-live-stages-listings)):
+   keys, duplicate keys, and size, ETag, mtime and storage class where both
+   sides emit them. A difference is reported with its samples and is not
+   attributed to a tool without review: the bucket may have changed between
+   the listings, and the reference is another tool's listing, not ground truth.
+
+Such a stage shows whether each configuration completed against the live
+service and whether its listing agreed with the bracket. It shows nothing about
+rate or timing, and it does not validate the replay screen.
+
 **Rule 2's limit, recorded — 2026-12-16.** On the flat rung, rule 2's
 projection from NARA admitted rclone's walk at width 64 at 2.3 % of its 8 GiB
 ceiling, and the walk was killed at a peak of 99.8 % of it: the projection scales by the

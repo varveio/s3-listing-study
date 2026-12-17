@@ -11,41 +11,78 @@
 # - "Live-only subjects - 2026-12-16", for its reference bracket: aws-cli
 #   s3api-v2-text, one serial ListObjectsV2 chain, unsigned, immediately before
 #   the first subject and immediately after the last.
+# - "The live stage, gated on listing - 2026-12-17", which amends both before
+#   any live data: the gate, the exclusions, the opening reference, the
+#   bracket's maximum and the key-level comparison below follow it.
 # Every row is purpose diagnostic, one attempt per cell, on Spot, inside the
 # campaign's ceilings (USD 25 or 100 attempts). Swath is not here: the
 # selection's draw chose s3p over it for range splitting, and nothing else
 # brings it into this stage.
 #
-# disky is not here. It stays registered and live-only, and has not run: its
-# adaptive mode can run many range workers, each with the SDK's own retries,
-# and sends a HeadObject for every range it splits off, and nothing in the
-# harness counts or stops its requests while it runs (a timeout bounds only
-# its duration). Its live cells wait for an observable request ceiling
-# (tools/disky/docs/running.md). For reference only: the replay server gained
-# an opt-in HeadObject at the Swath commit the study's instrument build is
-# made from (docs/instrument.md, the build's row); it is not enabled or
-# qualified in the study. s4cmd is not here either; see the exclusions.
+# THIS STAGE IS ABOUT LISTING. No cell sends HeadObject: each mode lists with
+# ListObjectsV2 only (tools/aws-cli/docs/mechanism.md, "API / request shape";
+# tools/s7cmd/docs/mechanism.md, "The engine issues no HeadObject or
+# GetObject"; tools/s3p/docs/mechanism.md, its mode table), and on the
+# FourCast replay rung, whose server answers HeadObject 405, every request of
+# the three cells' configurations was answered 2xx
+# (receipts/fourcast-go-screen-20261216/grading.json, http_status_classes).
+#
+# A tool that cannot run this live test is not in this stage, for now (the
+# amendment's rule 2). disky cannot: it lists only signed (claim
+# no-anonymous-mode), and its adaptive mode, the one it would run here, sends
+# a signed HeadObject whenever a split key names an object, where a 403 fails
+# the run; the access check of 2026-12-17 had the signing credential's HEAD of
+# an existing key answered 403
+# (receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217/). And that mode
+# can run many range workers, each with the SDK's own retries, while nothing
+# in the harness counts or stops its requests (a timeout bounds only its
+# duration; tools/disky/docs/running.md). It stays registered and
+# live-only and has not run. For reference only: the replay server gained an
+# opt-in HeadObject at the Swath commit the study's instrument build is made
+# from (docs/instrument.md, the build's row); it is not enabled or qualified in
+# the study. s4cmd is not here either; see the exclusions. No other tool's
+# place changes.
 #
 # ORDER, one dispatch at a time. Nothing runs against this bucket from any
 # group, campaign or check from step 0 until step 4 has settled.
 #   0. the effective-access check (benchmark.live_access_check, prefix "" =
 #      the whole bucket, role public-read). s3p signs, so the check is
-#      required; its record must read pass, match this plan's plan_sha256,
-#      bucket, prefix, region and role, and have finished within 24 hours
-#      before step 1 is submitted and still within 24 hours when step 3, the
-#      signed cell, is submitted; if it has expired by then, stop and run the
-#      check again before step 3. The record does not carry the secret
-#      version by design: that the check and the signed cell took the same
-#      numbered version is verified from the private launch settings (runbook,
-#      "Before a live-S3 dispatch"). A failed or refused
-#      check stops every later step, the unsigned ones included: its first
-#      request is the unsigned listing every cell depends on, and the bracket
-#      and the cells between its ends are one unit.
+#      required. The gate is listing: the latest committed record for this
+#      plan must show checks.unsigned_listing and checks.signed_listing both
+#      "pass", whatever its `outcome` and its HeadObject verdicts read (those
+#      are recorded and disclosed, not required, since no cell here sends
+#      HeadObject); match this plan's plan_sha256, bucket, prefix, region and
+#      role; and have finished within 24 hours before step 1 is submitted and
+#      still within 24 hours when step 3, the signed cell, is submitted; if it
+#      has expired by then, stop and run the check again before step 3. The
+#      check of 2026-12-17 passed both listings against this plan before its
+#      amendment, so it does not match these bytes: run it again first.
+#      Credential version: the check and the signed cell take the secret
+#      version from the same entry of the private launch settings, and that
+#      entry names the secret's latest version, not a numbered one: the
+#      submitting identity cannot read the secret's metadata, by design, so no
+#      numbered version can be resolved for it. The record does not carry the
+#      version either, so which version each received is not recorded; the
+#      24-hour window bounds how far apart they ran. Disclosed below
+#      (unpinned-credential-version). A record without both listing passes
+#      (a refused or withheld one has no verdicts) stops every later step, the
+#      unsigned ones included: its first request is the unsigned listing every
+#      cell depends on, and the bracket and the cells between its ends are one
+#      unit.
 #   1. aws-cli:s3api-v2-text.purpose-diagnostic              (opening reference)
+#      Steps 2 to 4 wait until it is USABLE (below) and its product was
+#      retained. If it is not, the only further dispatch is its one
+#      replacement when a provider confirms a Spot preemption; if that is not
+#      usable either, or the failure was anything else, THE STAGE STOPS: no
+#      subject runs, and the reference attempt(s) are recorded and reported.
 #   2. s7cmd, recursive-tsv-nosort, width 64, depth 2         (unsigned)
-#   3. s3p, ls-raw, width 100                                 (signed; submit
-#      with --retain-products, see INSPECTION)
+#   3. s3p, ls-raw, width 100                                 (signed)
 #   4. aws-cli:s3api-v2-text.purpose-diagnostic, --repeat    (closing reference)
+#   5. offline, once the stage's last dispatch has settled (step 4, or the
+#      one a stop ended it at): the key-level comparison (below).
+# Every cell is submitted with --retain-products (each listing product is
+# kept, gzipped, beside result.json, under the name result.json records in
+# `product.name`; the flag is not part of case identity).
 # The plan cannot enforce this. Take each case's label from
 #   uv run python -m benchmark.plan_cli --path PLAN --json
 # then, one at a time: dry-run `campaign.py submit ... --case TOOL:LABEL`,
@@ -74,7 +111,7 @@
 # INSPECTION, before every next step (the SlowDown stop below needs it):
 # - The access check: every request's `status` and, for a refused listing,
 #   `error_code`. A 503, or an error_code of SlowDown, on any request is a stop,
-#   the unsigned HEADs included, whose answer does not decide the check:
+#   the HEADs included, whose answers do not decide the gate:
 #     gcloud storage cat "gs://$RESULTS_BUCKET/$SUITE/access-checks/<job>/access-check-record.json" \
 #       | jq '{outcome, finished_at, requests: [.requests[] | {check, status, error_code, error}]}'
 # - A tool attempt: completion is decided by result.json, never by the Batch
@@ -118,10 +155,8 @@
 #     re-thrown, its heartbeat and final stats (`requests`, logical lists,
 #     claim request-counter-is-logical-not-http) go to stderr, and on a failed
 #     run it prints the fatal error to stdout (tools/s3p/docs/mechanism.md).
-#     stdout is its product, which is not uploaded by default; submitting this
-#     cell with --retain-products keeps it, gzipped, under the name
-#     result.json records in `product.name`; its tail is read too, after a
-#     successful download and decompression:
+#     stdout is its product, retained like every cell's; its tail is read
+#     too, after a successful download and decompression:
 #       NAME=$(gcloud storage cat "$P/result.json" | jq -er '.product.name')
 #       gcloud storage cp "$P/$NAME" "$ST/<attempt id>.product.gz"
 #       gunzip -t "$ST/<attempt id>.product.gz"
@@ -130,24 +165,42 @@
 #   of these tools: no live attempt carries a request counter (there is no
 #   replay server), and the methodology accepts that limit ("one absorbed by
 #   an SDK's own retries leaves no record the stage can act on"). An attempt
-#   whose result.json, stderr.log.gz or (for s3p) retained product cannot be
-#   downloaded and decompressed is a stop for review.
+#   whose result.json, stderr.log.gz or retained product cannot be downloaded
+#   and decompressed is a stop for review (for every cell: `product.name` is
+#   set, and the product downloads and passes `gunzip -t`).
 #
 # Comparison with the reference (the live-only rule): a live bucket has no
-# staged count, and `verify` compares only measurement attempts, so only counts
-# are compared; no documented procedure compares a diagnostic row's content.
-# The two references play the staged count's part. A reference or a row is
-# usable only if it settled, is RESULT_BOUND, its subject and worker both
-# exited 0, and the worker recorded a row count with no row-count or product
-# error. A usable row agrees when its count equals both usable reference
-# counts. If either reference is missing or unusable, or the two disagree,
-# every row between them is unresolved: a disagreement may mean the bucket
-# changed during the window, or that one reference listed wrongly, and the
-# bracket cannot tell which; it is not a finding about any tool. If both agree
-# and a usable row's count differs, that is an unexplained count mismatch. A
-# subject that failed is recorded as its failure whatever the references show.
-# Agreement is cardinality, not key-by-key verification, and the reference is
-# another tool's listing, not ground truth. Per-mode exclusions: none. Neither
+# staged count, and `verify` compares only measurement attempts. The two
+# references play the staged count's part. A reference or a row is USABLE only
+# if it settled, is RESULT_BOUND, its subject and worker both exited 0, and the
+# worker recorded a row count with no row-count or product error. A usable row
+# agrees when its count equals both usable reference counts. If the closing
+# reference is missing or unusable, or the two disagree, or the bracket ran
+# past its maximum (below), every row between them is unresolved: a
+# disagreement may mean the bucket changed during the window, or that one
+# reference listed wrongly, and the bracket cannot tell which; it is not a
+# finding about any tool. If both agree and a usable row's count differs, that
+# is an unexplained count mismatch. A subject that failed is recorded as its
+# failure whatever the references show. Count agreement is cardinality, and
+# equal references hide churn that nets out and an error both share.
+#
+# KEY-LEVEL COMPARISON (step 5), offline, once the stage's last dispatch has
+# settled, whatever the counts show (leave out a cell that was not dispatched):
+#   uv run python -m benchmark.live_compare --state "$ST/campaign.db" \
+#     --reference <opening reference attempt> --subject <s7cmd attempt> \
+#     --subject <s3p attempt> --subject <closing reference attempt> \
+#     > "$ST/live-compare.json"
+# (benchmark/docs/running.md, "Comparing a live stage's listings"). Each side
+# is bound and normalized as `verify` does it and compared with the opening
+# reference: keys missing or extra, duplicate keys, then size, ETag, mtime and
+# storage class where both sides emit them (all three modes declare all five
+# fields). A replacement's attempt stands in for the cell it replaced; an
+# attempt that is not usable is a gap, named in the report. The report is
+# committed with the stage's receipt whatever it says, and is read as the
+# methodology's rule 5: a difference is reported with its samples, not
+# attributed to a tool without review, and is not a stop condition; the
+# closing reference's own comparison shows churn across the bracket, not
+# churn that reverted. Per-mode exclusions: none. Neither
 # selected mode declares a marker exclusion, and both matched NARA's full
 # staged count, which included four zero-byte markers
 # (receipts/nara-go-screen-20261216/RUNG.md); a matching total does not show
@@ -156,7 +209,8 @@
 # Amazon S3 always sends one.
 #
 # STOP CONDITIONS (methodology, verbatim): "any SlowDown, an unexplained count
-# mismatch, drift, or a budget breach". "A SlowDown stops the stage when the
+# mismatch, drift, or a budget breach"; and, by the amendment, an opening
+# reference that is not usable (step 1). "A SlowDown stops the stage when the
 # attempt's records show one (a subject that failed on it, or one its retained
 # logs name); one absorbed by an SDK's own retries leaves no record the stage
 # can act on." What the operator does:
@@ -186,9 +240,31 @@
 # jobs created (the export's jobs labelled role=live-access-check), and the
 # runbook's check that the two agree is read with that difference.
 #
+# MAXIMUM BRACKET: 3 hours (10,800 s), from the opening reference's
+# result.json `started_at` to the closing reference's `finished_at`, judged
+# once the closing reference has settled. Arithmetic, from records: subject
+# time about 1,937 s (each aws-cli reference 767.4 s, its FourCast replay
+# wall, beside the instrument page's ~743 s for its live August pass; s7cmd
+# 251.1 s and s3p 151.1 s, their largest FourCast replay walls, used only to
+# size this); plus the methodology's ten-minute provisioning allowance for
+# each of the four dispatches, 2,400 s; plus 600 s per gap between cells for
+# settling and inspection, 1,800 s (a planning allowance, not a record):
+# 6,137 s expected. One preemption replacement of the longest cell adds
+# 767 + 600 = 1,367 s, 7,504 s. Three hours leaves about 3,300 s beyond that,
+# and also covers all four cells running to their 1,800 s limits with their
+# provisioning allowance (9,600 s), but not that together with a replacement.
+# Past it, every row in the bracket is unresolved, as when the references
+# disagree; each subject's completion or failure, and the key-level
+# comparison, are still recorded and reported. It is not a stop condition: by
+# the time it is known, nothing is left to dispatch.
+#
 # Expected requests against the bucket: a planning estimate from the FourCast
 # fixture (receipts/fourcast-go-screen-20261216/grading.json), not a
-# guaranteed minimum; the live bucket may have changed since the capture:
+# guaranteed minimum and not a ceiling; the live bucket may have changed since
+# the capture. Nothing counts a live tool's requests: no live attempt carries a
+# request counter, the tools' own counts (s7cmd api_calls, s3p `requests`) are
+# logical page fetches, not HTTP requests, and each cell's 1,800 s timeout
+# bounds only its duration, not its requests:
 # - access check: at most 6;
 # - each aws-cli reference: 4,082 ListObjectsV2 pages (aws-cli.33f3194f1d58.s1);
 # - s7cmd: 7,163, 3,293 with delimiter "/" and 3,870 without
@@ -226,17 +302,29 @@
 #
 # Disclosures, required on every page where these rows appear, and wherever
 # they appear beside screen rows: the subject saw 8 vCPUs here and 2 in the
-# screen; and every s7cmd adapter mode passes --connect-timeout-milliseconds
+# screen; every s7cmd adapter mode passes --connect-timeout-milliseconds
 # 15000, inherited study setup whose reason no committed record states (the
-# SDK default is 3.1 s; tools/s7cmd/docs/mechanism.md).
+# SDK default is 3.1 s; tools/s7cmd/docs/mechanism.md); the stage was gated on
+# listing, with the gating check's HeadObject verdicts stated as its record
+# gives them; and, for the s3p row, unpinned-credential-version: the check and
+# the signed cell named the credential secret's latest version, not a
+# numbered one, and which version each received is not recorded.
 #
-# What a row of this stage may claim: that the configuration completed (or how
-# it failed) against the live bucket at that time, its count and whether it
-# agreed with both references, its exits and peak memory. It may not claim a
-# timing or rate: a live-S3 row is never a measurement
-# (benchmark/docs/publishing.md), its wall is a property of one attempt on a
-# bucket the study does not control, and it is never compared by wall time
-# with a replay row or another live row. It is a single observation.
+# What this stage can establish: whether each configuration completed (or how
+# it failed) against the live bucket at that time; whether its count agreed
+# with both references; and, from the retained products, whether its listing
+# agreed key by key with the opening reference's, which is another tool's
+# listing, not ground truth. Its exits and peak memory are recorded. The two
+# subjects run on the boxes this plan states (Boxes, above), all 8 vCPUs
+# visible, not the screen's split, and their rows say so. What it cannot establish: key-level agreement beyond
+# what the comparison of the retained products shows; anything about rate,
+# timing, throttling headroom or request volume (a live-S3 row is never a
+# measurement, benchmark/docs/publishing.md; its wall is a property of one
+# attempt on a bucket the study does not control, and it is never compared by
+# wall time with a replay row or another live row); and any validation of the
+# replay screen, since the order is fixed, one subject signs and the others do
+# not, the box differs from the screen's, and each cell is a single
+# observation.
 #
 # Submit from us-east1 (the campaign's runner region).
 spec_version: 2
@@ -266,7 +354,7 @@ tools:
 exclude:
   - {tool: daft, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
   - {tool: datachain, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
-  - {tool: disky, reason: "live-only, not yet run: its live cells wait for an observable request ceiling (header; tools/disky/docs/running.md)"}
+  - {tool: disky, reason: "cannot run this live test, so not in this stage for now: its adaptive mode needs a signed HeadObject the access check saw refused, and its requests have no observable ceiling (header; tools/disky/docs/running.md)"}
   - {tool: minio-mc, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
   - {tool: obstore, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
   - {tool: ps3, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}

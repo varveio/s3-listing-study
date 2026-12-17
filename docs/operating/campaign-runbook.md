@@ -783,8 +783,10 @@ extract as in step 7.
 ## Before a live-S3 dispatch: the effective-access check
 
 A live plan whose cells sign is dispatched only after the effective-access
-check has passed for its bucket, prefix and role
-([`running.md`](../../benchmark/docs/running.md#the-effective-access-check)).
+check has passed its gate for the plan's bucket, prefix and role
+([`running.md`](../../benchmark/docs/running.md#the-effective-access-check)):
+the whole check if a cell of the plan sends `HeadObject`, the two listing
+checks if none does (the plan header says which).
 Render it and read the request (one runnable, the one secret variable, the
 authenticated worker, Spot):
 
@@ -840,21 +842,44 @@ The toolbox in that image set must carry this revision's
 `live_access_check.py`; the job refuses otherwise. When the job has settled,
 copy its record from the path the submit printed into
 `receipts/<bucket>-access-check-<YYYYMMDD>/`, unchanged, with a README, and
-commit it whatever it says. Before the first live submission, check that:
+commit it whatever it says. Read it from the commit:
 
-- the latest committed record for this plan reads `outcome: pass`;
+```bash
+set -euo pipefail
+jq '{outcome, plan_sha256, bucket, prefix, region, auth_role, finished_at,
+     checks: (.checks // {} | map_values(.outcome))}' \
+  "receipts/<bucket>-access-check-<YYYYMMDD>/access-check-record.json"
+sha256sum "<live plan.yaml>"
+```
+
+Before the first live submission, check that:
+
+- the latest committed record for this plan passes the plan's gate: `outcome`
+  reads `pass` if any cell sends `HeadObject`; if none does,
+  `checks.unsigned_listing` and `checks.signed_listing` both read `pass`,
+  whatever `outcome` and the `HeadObject` verdicts read, and those verdicts go
+  into the disclosures of the plan's rows (a refused or withheld record has no
+  `checks` and passes neither gate);
 - its `plan_sha256`, `bucket`, `prefix`, `region` and `auth_role` equal the
-  plan's (`plan_sha256` is the SHA-256 of the plan file's bytes:
-  `sha256sum "<live plan.yaml>"`);
+  plan's (`plan_sha256` is the SHA-256 of the plan file's bytes);
 - its `finished_at` is less than 24 hours before this submission, and this
   is checked again before every later live submission of the sequence, the
   signed ones in particular: if it has expired, stop and run the check again;
 - the check and the live cells take the secret version from the same entry of
-  the private settings (`PROVIDER` carries it for both), and that entry names
-  a numbered version, not `latest`, so both use the same pinned credential.
+  the private settings (`PROVIDER` carries it for both). The entry may name
+  `latest`: the submitting identity cannot read the secret's metadata, by
+  design, so a numbered version cannot be resolved for it. Which version each
+  launch received is then not recorded, and every signed row of the plan
+  discloses that (`unpinned-credential-version`).
 
 If any line does not hold, stop. A failed check is a setup problem for the
 owner, not a result about a tool.
+
+Submit every cell of a live stage with `--retain-products`. Once the stage's
+last dispatch has settled, compare each retained listing with the opening
+reference's (`benchmark.live_compare`,
+[`running.md`](../../benchmark/docs/running.md#comparing-a-live-stages-listings))
+and commit its report with the stage's receipt, whatever it says.
 
 ## What is asked of the owner
 

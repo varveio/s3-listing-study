@@ -311,12 +311,18 @@ rather than trusting the provider's view. `submit` also prints
 
 ## The effective-access check
 
-`VERIFIED: no` — no check has run on Batch.
+`VERIFIED: yes` — `campaign-2026-12-access-20261217-094827`
+([its record](../../receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217/)):
+submitted, given the credential through its secret reference, sent its six
+requests and wrote its record on Batch. Its outcome was `fail`, on the signed
+`HeadObject` of an existing key.
 
-A live plan whose cells sign is not dispatched until this check has passed for
-its bucket, prefix and signing role
+A live plan whose cells sign is not dispatched until this check's gate holds
+for its bucket, prefix and signing role
 ([`docs/methodology.md`](../../docs/methodology.md), "Live-only subjects —
-2026-12-16"). It is a harness job, not a tool case: no ledger row, no case
+2026-12-16" and "The live stage, gated on listing — 2026-12-17"): the whole
+check for a plan with a cell that sends `HeadObject`, its two listing checks
+for a plan with none. It is a harness job, not a tool case: no ledger row, no case
 identity, nothing in a report or release. `benchmark/src/benchmark/live_access_check.py`
 is the whole of it.
 
@@ -398,7 +404,8 @@ with no retries, under the User-Agent
 5. and 6. the same two `HeadObject` requests unsigned, recorded whatever they
    answer: some tools send `HeadObject` unsigned.
 
-The check passes only if 1 to 4 pass. A failed request is an outcome with its
+The check passes only if 1 to 4 pass; its record keeps each check's verdict
+under `checks`, which is what a listing-only gate reads. A failed request is an outcome with its
 status code, never an exception: the job exits 1 and the record says which
 check failed and why.
 
@@ -448,7 +455,10 @@ defence against someone deliberately committing a credential into a plan.
 
 **What a pass means.** The signing role could list the prefix and HEAD an
 existing and an absent key in it when the job ran, and unsigned and signed
-requests saw the same first page. It does not mean any tool will succeed, that
+requests saw the same first page. Two listing checks that pass, whatever the
+HEADs answered, mean only the listing part of that: the signing role and the
+unsigned reference could each list the prefix and saw the same first page. A
+pass does not mean any tool will succeed, that
 the whole listing agrees (only the first page is compared), that the role can
 read object contents, or anything about request rates or throttling. A failed
 check is a setup problem, not a result about any tool.
@@ -457,14 +467,52 @@ check is a setup problem, not a result about any tool.
 unchanged (it carries no estate identifier), with a short README naming the
 plan, the job and the toolbox, under
 `receipts/<bucket>-access-check-<YYYYMMDD>/`. A live plan's signed cells are
-dispatched only while the latest committed record for that plan reads `pass`,
-matches the plan's `plan_sha256`, bucket, prefix, region and role, and
-finished within 24 hours before the first of them is submitted; and only if
-the check and the cells name the same numbered secret version, not `latest`
-(a fact of the private settings, which both launches take from the same
-entry). Otherwise run the
-check again. The harness does not enforce this; the runbook's live-dispatch
-step does.
+dispatched only while the latest committed record for that plan matches the
+plan's `plan_sha256`, bucket, prefix, region and role, finished within 24
+hours before the first of them is submitted, and passes the plan's gate: it
+reads `outcome: pass` if any cell of the plan sends `HeadObject`; for a plan
+none of whose cells does (its header says so, from each mode's entry),
+`checks.unsigned_listing.outcome` and `checks.signed_listing.outcome` both
+read `pass`, whatever `outcome` and the `HeadObject` verdicts read, and those
+verdicts are disclosed with the plan's rows. A refused or withheld record has
+no verdicts and passes no gate. The check and the cells take the secret
+version from the same entry of the private settings. That entry may name
+`latest`: the submitting identity cannot read the secret's metadata, by
+design, so no numbered version can be resolved for it, and the record does not
+carry the version either. Which version each launch received is then not
+recorded, and every signed row of the plan discloses it
+(`unpinned-credential-version`, as the signed replay rows do); the 24-hour
+window bounds how far apart the two launches are. Otherwise run the check
+again. The harness does not enforce this; the runbook's live-dispatch step
+does.
+
+### Comparing a live stage's listings
+
+`VERIFIED: no` — tested offline only.
+
+`verify` compares only `purpose = measurement` attempts of one group, and a
+live stage's cells are diagnostics, one group each. Once the stage's last
+dispatch has settled, each retained listing is compared key by key with the
+opening reference's by naming the attempts:
+
+```sh
+uv run python -m benchmark.live_compare --state campaign.db \
+  --reference <opening reference attempt> \
+  --subject <attempt> --subject <attempt> --subject <closing reference attempt>
+```
+
+It binds and normalizes each side as `verify` does (the result marker and its
+identity, a clean subject and worker record, the capsule's normalizer over the
+retained product, so every attempt must have been submitted with
+`--retain-products`), and compares them with `verify`'s comparison: keys
+missing or extra, duplicate keys on either side, then size, ETag, mtime and
+storage class wherever both sides emit a value. It prints a JSON report, with
+counts and up to five sample keys per kind of difference, and writes nothing
+back to the result store; the report is committed with the stage's receipt.
+Exit codes are `verify`'s: `0` agreement, `1` a difference beyond mtime, `2`
+mtime only, `9` a side that could not be compared (it names why: not settled,
+failed, another bucket or prefix, no retained product). Agreement is between
+two listings of a bucket the study does not control, not ground truth.
 
 ## Watch it
 
