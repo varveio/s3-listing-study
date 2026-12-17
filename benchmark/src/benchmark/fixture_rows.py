@@ -43,6 +43,7 @@ from typing import Protocol
 
 from benchmark import gcs, seekparquet_check
 from benchmark import replay as replay_contract
+from benchmark.plan import FrozenWriteError
 
 SOURCE_MANIFEST = "seekparquet-manifest"
 DERIVE_TIMEOUT_S = 5.0
@@ -94,13 +95,23 @@ def _manifest_rows(store: Store, backend: replay_contract.ReplayBackend) -> Fixt
 
 
 def derive(backend: replay_contract.ReplayBackend, store: Store) -> FixtureRows:
-    """The fixture's row total, or ``rows=None`` with the reason; never raises."""
+    """The fixture's row total, or ``rows=None`` with the reason.
+
+    An unreadable fixture is a reason, not an error. The one exception that
+    propagates is ``FrozenWriteError``: a refused write into a frozen release
+    (the evidence cache's guard) stops the caller rather than reading as an
+    unavailable fixture.
+    """
     if backend.fixture_uri is None:
         return FixtureRows(None, None, False, "the fixture is bundled in the server image")
     if backend.fixture_layout != replay_contract.FIXTURE_LAYOUT_SEEKPARQUET:
         return FixtureRows(None, None, False, SEEKPARQUET_ONLY)
     try:
         return _manifest_rows(store, backend)
+    except FrozenWriteError:
+        # A refusal to write into a frozen release (the evidence cache's guard)
+        # is not an unavailable fixture.
+        raise
     except Exception as exc:  # no access, no object, or bytes that are not a manifest
         return FixtureRows(None, None, False, f"unavailable: {type(exc).__name__}: {exc}")
 

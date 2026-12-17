@@ -32,6 +32,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import sqlite3
@@ -222,7 +223,7 @@ def row_for(row: sqlite3.Row, *, adapter_root: str) -> dict[str, Any]:
     loaded_result = load_json_at(row["result_prefix"], "result.json")
     if loaded_result is None:
         return {**base, "evidence_state": "RESULT_UNAVAILABLE"}
-    result, _result_raw = loaded_result
+    result, result_raw = loaded_result
     if identity_errors(
         result,
         attempt_id=row["attempt_id"],
@@ -272,7 +273,13 @@ def row_for(row: sqlite3.Row, *, adapter_root: str) -> dict[str, Any]:
             execution.get("max_rss_floor_kb", "-") if isinstance(execution, dict) else "-"
         ),
     }
-    return {**measured, "evidence_state": "RESULT_BOUND"}
+    # The digest of the bytes bound here, so a later reader (the public export)
+    # can check that it projects this very result and not a re-read that changed.
+    return {
+        **measured,
+        "evidence_state": "RESULT_BOUND",
+        "result_sha256": hashlib.sha256(result_raw).hexdigest(),
+    }
 
 
 def attach_preparations(rows: list[dict[str, Any]]) -> None:

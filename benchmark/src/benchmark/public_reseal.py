@@ -15,7 +15,10 @@ exporter computes from the ledger waits for the next export.
 Usage:
     python -m benchmark.public_reseal --release-dir results/<release-id> \
         [--spec benchmark/publication/<release-id>.yaml] \
-        [--charts benchmark/publication/charts.yaml]
+        [--charts benchmark/publication/<release-id>.charts.yaml]
+
+The chart spec defaults to ``<release-id>.charts.yaml`` beside the release spec;
+a release with none has its figures left as they are and draws no new ones.
 """
 
 from __future__ import annotations
@@ -30,7 +33,7 @@ from benchmark import public_export, public_render
 GENERATED_HERE = ("summary.csv", "manifest.json", "checksums.sha256")
 
 
-def reseal(release_dir: Path, *, spec_path: Path | None, charts_path: Path) -> list[str]:
+def reseal(release_dir: Path, *, spec_path: Path | None, charts_path: Path | None) -> list[str]:
     rows = [
         json.loads(line)
         for line in (release_dir / "attempts.jsonl").read_text().splitlines()
@@ -49,20 +52,63 @@ def reseal(release_dir: Path, *, spec_path: Path | None, charts_path: Path) -> l
             f"{spec_path} declares release {spec.release_id}; the directory is {release_id}"
         )
     public_export.refuse_frozen(release_id, spec, "reseal")
-    public_export.refuse_frozen_destinations(
-        [
-            release_dir,
-            *(release_dir / name for name in (*GENERATED_HERE, "charts")),
-            *public_render.chart_paths(charts_path, release_dir / "charts"),
-        ],
-        "reseal",
-    )
-    release_dir = release_dir.resolve()
+    if charts_path is None:
+        charts_path = public_render.release_chart_spec(release_id, spec_path.parent)
 
-    (release_dir / "summary.csv").write_text(public_export.summary_csv(rows, fixtures))
-    public_render.render_charts(
-        charts_path, rows=rows, output_dir=release_dir / "charts", fixtures=fixtures
+    def destinations(directory: Path) -> list[Path]:
+        return [
+            directory,
+            *(directory / name for name in (*GENERATED_HERE, "charts")),
+            *(
+                public_render.chart_paths(charts_path, directory / "charts")
+                if charts_path is not None
+                else []
+            ),
+        ]
+
+    # The frozen-release guard sees the directory as written, as before; then it
+    # is anchored once to its resolved parent, the final component left as is so
+    # a link there is seen, and every later check and write uses that.
+    public_export.refuse_frozen_destinations(destinations(release_dir), "reseal")
+    release_dir = release_dir.parent.resolve() / release_dir.name
+    chart_files = destinations(release_dir)[len(GENERATED_HERE) + 2 :]
+    public_export.refuse_frozen_destinations(destinations(release_dir), "reseal")
+    public_export.refuse_aliased_destinations(
+        release_dir,
+        [*(release_dir / name for name in (*GENERATED_HERE, "charts")), *chart_files],
+        [],
     )
+    # A figure no spec declares any more is not resealed into the release.
+    public_export.refuse_unexpected_release_files(release_dir)
+    public_export.refuse_undeclared_figures(charts_path, release_dir / "charts")
+    # The ceiling the release was exported under governs its rates and figures.
+    ceiling = manifest.get("claim_ceiling")
+    if public_render.forbids_wall_time(ceiling):
+        # The committed rows are checked against their closed shape before the
+        # summary or any figure is derived from them.
+        problems = public_export.no_wall_time_row_problems(rows)
+        if problems:
+            raise public_export.ExportError(
+                f"{release_dir}/attempts.jsonl does not fit a no-wall-time release: "
+                + "; ".join(problems[:5])
+            )
+        if charts_path is not None:
+            public_render.refuse_wall_time_charts(charts_path)
+
+    public_render.write_atomically(
+        release_dir / "summary.csv",
+        public_export.summary_csv(
+            rows, fixtures, omit_rates=public_render.forbids_wall_time(ceiling)
+        ).encode(),
+    )
+    if charts_path is not None:
+        public_render.render_charts(
+            charts_path,
+            rows=rows,
+            output_dir=release_dir / "charts",
+            fixtures=fixtures,
+            claim_ceiling=ceiling,
+        )
 
     manifest["fixtures"] = [
         {"id": key, "sha256": value["manifest_sha256"], "object_count": value["object_count"]}
@@ -90,17 +136,20 @@ def reseal(release_dir: Path, *, spec_path: Path | None, charts_path: Path) -> l
         }
         for path in sealed
     ]
-    (release_dir / "manifest.json").write_bytes(public_export.json_bytes(manifest))
+    public_render.write_atomically(
+        release_dir / "manifest.json", public_export.json_bytes(manifest)
+    )
     with_manifest = sorted(
         [*sealed, release_dir / "manifest.json"],
         key=lambda path: path.relative_to(release_dir).as_posix(),
     )
-    (release_dir / "checksums.sha256").write_text(
+    public_render.write_atomically(
+        release_dir / "checksums.sha256",
         "".join(
             f"{public_export.sha256_hex(path.read_bytes())}  "
             f"{path.relative_to(release_dir).as_posix()}\n"
             for path in with_manifest
-        )
+        ).encode(),
     )
     return [path.relative_to(release_dir).as_posix() for path in with_manifest]
 
@@ -109,7 +158,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Reseal one release from its public files.")
     parser.add_argument("--release-dir", type=Path, required=True)
     parser.add_argument("--spec", type=Path, default=None)
-    parser.add_argument("--charts", type=Path, default=Path("benchmark/publication/charts.yaml"))
+    parser.add_argument(
+        "--charts",
+        type=Path,
+        default=None,
+        help="chart spec; default <release-id>.charts.yaml beside the release spec, if present",
+    )
     return parser.parse_args(argv)
 
 

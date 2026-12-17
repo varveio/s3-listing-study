@@ -26,10 +26,15 @@ is itself generated. This page is the operator's side.
   machine-readable claim ceiling, what is included, exclusions, the source
   ledger's suite and schema version, and the declared group-to-plan attribution.
   **Release facts live here, never in the exporter.**
-- `benchmark/publication/charts.yaml` — one entry per figure: its selection rule
+- `benchmark/publication/<release-id>.charts.yaml` — the release's own chart
+  spec, beside its release spec: one entry per figure, with its selection rule
   over `attempts.jsonl`, its metric, its axis units, and the caption that bounds
   what the picture may be read to say. Entries at `status: pending` are declared
-  but not drawn.
+  but not drawn. The export, the reseal and the renderer find it by the release
+  id; `--charts` names another file instead. A release with no chart spec
+  publishes no figures and validates. The 2026-09 release's spec keeps its
+  original name, `benchmark/publication/charts.yaml`, and names that release's
+  attempts; it is frozen with the release and no later release reads it.
 - `benchmark/src/benchmark/public_export.py` — the exporter.
 - `benchmark/src/benchmark/public_render.py` — the SVG renderer.
 - `benchmark/src/benchmark/public_validate.py` — the committed-files-only gate.
@@ -45,33 +50,53 @@ is itself generated. This page is the operator's side.
 ```
 uv run python -m benchmark.public_export \
     --state /path/to/campaign.db \
-    --release benchmark/publication/2026-09-scale-diagnostics.yaml \
-    --charts benchmark/publication/charts.yaml \
+    --release benchmark/publication/<release-id>.yaml \
     --output results \
     --cache-dir .cache/public-export
 ```
 
-Then, from the committed files alone:
+The chart spec is `benchmark/publication/<release-id>.charts.yaml` when that
+file exists; otherwise the release has no figures. Then, from the committed
+files alone:
 
 ```
 uv run python -m benchmark.public_validate \
-    --release-dir results/2026-09-scale-diagnostics
+    --release-dir results/<release-id>
 ```
 
 `--cache-dir` is a content-addressed read-through cache over the evidence store.
-The evidence is immutable, so the cache buys a cheap re-run and one less way for
-a transient read failure to change a release.
+The evidence is immutable, so the cache buys a cheap re-run. Only a successful
+read is cached: a failed one is tried again on the next read, never remembered
+as a missing object.
 
 To redraw only the figures after a chart-spec edit:
 
 ```
 uv run python -m benchmark.public_render \
-    --release-dir results/2026-09-scale-diagnostics
+    --release-dir results/<release-id>
 ```
 
 Note that the checksums and the manifest are written by the exporter, so a
 render-only pass — or an edit to `REPORT.md` — leaves the release inconsistent
 until the exporter runs again. The validator will say so.
+
+### The index of releases
+
+An export also rewrites two files at the root of `results/`: `README.md`, the
+reader-facing contract, and `latest.json`. The README's *Releases* list names
+every release directory under the output root that has a `manifest.json`, the
+one being exported included, newest first by the manifest's `published_at` and
+then by release id. Each other release is read from its own committed manifest
+(`release_id`, `title`, `status`, `published_at`) and nothing in its directory
+is written, so a tagged release stays byte-identical. The siblings are read,
+and both index files composed and checked against the forbidden patterns,
+before anything of the new release is written. An output root or release
+directory that cannot be listed, a manifest that cannot be read, or one that
+names another release id refuses the export rather than dropping out of the
+list. `latest.json` names the
+release just exported: "latest" means the most recent export, not a judgement
+of which release supersedes which. A supersession is stated in the newer
+release's manifest and report, not by this pointer.
 
 ## What the exporter guarantees
 
@@ -122,6 +147,120 @@ until the exporter runs again. The validator will say so.
   writers check before writing is in § *What the write guard does and does
   not do*.
 
+## Row fields added after the first release
+
+The row schema stays at version 1: these fields are additive. A row of the
+2026-09 release has none of them and is not regenerated; a row exported now
+carries them as described. Each comes from something the row is already bound
+to.
+
+| Field | Present on | From |
+| --- | --- | --- |
+| `replay.server_implementation` | replay rows whose recorded replay document states it (every Go row) | the replay document in the ledger, which case identity hashes |
+| `replay.requests_by_shape` | Go replay rows | the timing gate's per-shape request counts (`replay_timing_assessment`, over the server's own per-shape request meters in the bound `result.json`); `null` where the gate read none, and a shape with no request is absent |
+| `outcome.user_cpu_seconds`, `outcome.system_cpu_seconds` | every row; `null` where the subject never ran, where the evidence is not `RESULT_BOUND`, or where the worker had no resource usage (below) | the worker's rusage of the subject, in the `result.json` binding accepted (`execution`) |
+
+They are not in `summary.csv`, and no rate was added. Every field taken from
+`result.json` (the CPU figures, and also the argv, tool version, timeout flag,
+start and finish times, replay counters and evidence entries) is projected
+only from the result binding accepted, and only if the bytes read for the
+projection hash to the bytes binding read: an attempt whose evidence is
+`IDENTITY_MISMATCH` or `RESULT_MISMATCH` carries none of them, and a result
+that changed between the two reads refuses the export.
+
+**When the worker had no resource usage.** The worker records 0.0 for both CPU
+times and 0 for peak RSS when it could not read the subject's resource usage,
+and carries no field saying so. A subject that ran has a non-zero peak RSS, so
+the export reads that exact signature (both CPU times zero and peak RSS zero)
+as unavailable and publishes `outcome.user_cpu_seconds`,
+`outcome.system_cpu_seconds` and `outcome.max_rss_kb` as `null`. A measured
+zero CPU time beside a non-zero RSS stays a zero. The worker is unchanged.
+
+Two existing fields are rates: `derived.wall_keys_per_second` (also the
+`wall_keys_per_second` column of `summary.csv`) and
+`native_summary.keys_per_sec`. A release whose ceiling sets
+`wall_time_comparison: false` carries neither (below).
+
+## The claim ceiling
+
+`manifest.json.claim_ceiling` is copied from the release spec. Every value is a
+YAML boolean: the spec loader refuses a string, and the validator refuses a
+manifest whose ceiling is empty or holds a value that is not a boolean. The keys
+in use:
+
+| Key | `true` means the release may be read to support |
+| --- | --- |
+| `controlled_replay_diagnostics` | per-attempt diagnostics against the controlled replay instrument |
+| `calibrated_replay_benchmark` | timings on a calibrated replay instrument, as measurements |
+| `live_s3_performance` | performance on live S3 |
+| `universal_tool_ranking` | a ranking of tools |
+| `wall_time_comparison` | comparing attempts, within or across tools, by wall time or by a rate derived from it |
+
+A key a release does not state claims nothing. Other keys are accepted, so a
+later release can add one, and the meaning of each belongs here before a release
+uses it.
+
+**`wall_time_comparison: false` is enforced.** It was added for releases after
+2026-09, which does not state it and is held to nothing below. When a
+release's ceiling sets it false:
+
+- every row fits the public allowlist, `derived` holds exactly
+  `{formula_version}` (formula version 1 defines `wall_keys_per_second` and
+  `formula_version`; the rate is left out), and `native_summary`, when present,
+  holds only keys of `{objects, listing_duration_ms, duration_ms,
+  peak_in_flight, api_calls, probe_latency}`: the exporter's own fixed
+  projection without `keys_per_sec`, closed because the projection is,
+  whatever a tool's native file holds (`public_export.NO_WALL_DERIVED_KEYS`,
+  `NO_WALL_NATIVE_KEYS`);
+- `summary.csv`'s header is exactly the summary columns without
+  `wall_keys_per_second`;
+- a chart may reference only the leaf fields below, in its metric, axes,
+  labels (`{...}` placeholders), selection (`where` keys) and CSV columns. Its
+  keys are a closed set (`id`, `status`, `kind`, `title`, `caption`,
+  `axis_label`, `x_label`, `y_label`, `metric`, `x`, `y`, `csv_columns`,
+  `series_label`, `bar_label`, `select`), its selection takes only
+  `attempt_ids`, `where` and `pick: all`, and any other reference, a parent
+  mapping such as `outcome` included, refuses the chart spec before anything
+  is written. Export, reseal, renderer and validator share the one check
+  (`public_render.permitted_without_wall_time`), and the reseal and the
+  renderer check the committed rows' shape before using them;
+- `outcome.wall_seconds` stays in every row: it is a recorded property of the
+  run, which every run record carries, and the ceiling forbids comparing by it,
+  not recording it.
+
+The fields a chart may reference under this ceiling
+(`public_render.NO_WALL_CHART_FIELDS`, with two free maps), and nothing else:
+
+| Kind | Fields |
+| --- | --- |
+| identity and labels | `attempt_id`, `case_id`, `group_id`, `attempt`, `tool.name`, `tool.version`, `tool.mode`, `tool.product`, `tool.concurrency`, `tool.config.<knob>`, `target.bucket`, `target.region`, `target.prefix`, `target.auth_role`, `fixture.id`, `machine.type`, `machine.vcpus`, `machine.memory_gb`, `machine.container_memory_gb`, `machine.subject_vcpus` |
+| counts | `outcome.row_count`, `fixture.object_count` |
+| request counts | `replay.requests.before`, `replay.requests.after`, `replay.errors.before`, `replay.errors.after`, `replay.requests_by_shape.<shape>` |
+| memory | `outcome.max_rss_kb`, `outcome.max_rss_floor_kb` |
+| CPU seconds | `outcome.user_cpu_seconds`, `outcome.system_cpu_seconds` |
+| grades and statuses | `classification.purpose`, `classification.publication_status`, `classification.capacity_status`, `classification.replay_timing`, `state.provider`, `state.evidence`, `outcome.subject_exit_code`, `outcome.worker_exit_code`, `outcome.timed_out`, `replay.evidence_state`, `replay.timing_state`, `replay.server_implementation`, `replay.serving_mode` |
+
+A field the row schema gains later is refused under this ceiling until it is
+judged and added here. The validator checks the row shape, the summary header
+and every chart CSV column against the same rules. A label template is read by
+one parser, the one the renderer draws with: `{field}` pieces, and an unclosed
+or unopened brace, a brace inside a field, or an empty field name refuses the
+chart spec before anything is written, whatever the ceiling.
+
+**What the false ceiling does not police.** It holds the committed data and
+figures to the shapes above, and nothing more. Review of the release PR covers
+the rest:
+
+- prose: chart titles, captions and axis labels, `REPORT.md`, and the manifest's
+  disclosures;
+- the order in which a chart lists attempts it names explicitly
+  (`select.attempt_ids`), which an author could choose to follow wall time;
+- SVG content, beyond the check that no figure carries a script;
+- cell values under permitted headers in `summary.csv` and the chart CSVs,
+  which the validator does not re-derive from the rows;
+- `outcome.wall_seconds`, which stays in every row as a recorded property of
+  the run, and from which a reader can compute a rate.
+
 ## What the validator checks
 
 It runs on the committed files only, so it works in a fresh clone and in CI.
@@ -130,6 +269,8 @@ It checks exactly these:
 - **Integrity and privacy.** JSON parses; `checksums.sha256` covers every file
   and every digest matches; the manifest's file digests match; no generated
   file matches a forbidden pattern.
+- **The file set.** The release directory holds only its closed file set
+  (below), for every release, 2026-09 included, which holds exactly that.
 - **Rows.** Attempt ids are unique; the JSONL is in the release's stable sort
   order; every row carries the release's schema version and release id; no
   outcome metric is a `-` or empty sentinel; every `fixture` reference
@@ -155,8 +296,51 @@ It checks exactly these:
   `attempt_id` column and every line names a known attempt that is not a
   refused measurement; every chart CSV has its figure, and no figure carries a
   script.
-- **Fixtures.** A fixture's `object_count` comes from a staged bundle or is
-  `null`, and the manifest agrees with `fixtures.json`.
+- **Fixtures.** A fixture's `object_count` comes from a staged record, named in
+  `object_count_source` (below), or is `null`; the manifest agrees with
+  `fixtures.json`; and every row's fixture digest is the one `fixtures.json`
+  records for that fixture.
+- **The claim ceiling.** It is a non-empty map of booleans, and under
+  `wall_time_comparison: false` every row fits its closed shape, the
+  `summary.csv` header is exactly the permitted one, and every chart CSV column
+  is a permitted leaf field (above).
+
+### Where a fixture's count comes from
+
+`fixtures.json` gives each fixture an `object_count` only from a record staged
+with the fixture, and says which in `object_count_source`
+(`public_export.STAGED_COUNT_SOURCES`):
+
+- `staged-bundle-summary`: a Java-era parts bundle's `fixture.json`, staged
+  beside its parts.
+- `seekparquet-manifest`: for a SeekParquet fixture, the sum of `parts[].rows`
+  in its `manifest.json`, used only if those bytes hash to the fixture digest
+  the rows carry. Added for releases after 2026-09; the validator accepts it
+  beside the older source, so a release that has only the older source still
+  validates.
+
+The source follows the fixture's layout. A SeekParquet fixture's count is its
+verified manifest's and nothing else: a `fixture.json` found beside it is not
+read. If its manifest cannot be verified the export refuses, and says which of
+three it is: the manifest is missing from the store, it cannot be read (or is
+not a SeekParquet manifest with a row count per part), or its bytes do not
+hash to the fixture digest. A release does not ship a count it could not
+verify; a fixture removed from the store after its campaign would block the
+release until it is restored. Before any row is projected, the export also
+refuses a staged SeekParquet fixture with no public fixture identity (a
+fixture URI outside `/fixtures/`, whose count could be neither verified nor
+published), and one fixture id referenced with two digests or two layouts, so
+a count verified against one is never published beside the other. A parts
+fixture keeps the staged summary.
+
+Otherwise `object_count` is `null` and the `fixture-metadata-not-staged`
+disclosure names the fixture. A parts fixture whose store holds no
+`fixture.json` stays `null`. Its count in a committed plan audit (a plan
+directory's README, for example) may be quoted in the release report with that
+source named, but it is not a staged record and never enters `fixtures.json`.
+The flat fixture of the 2026-12 campaign, `real-changesets/current-2908fdf`, is
+a parts bundle whose audit records a staged `fixture.json`, so an export that
+reads the store gets its count from that record, as the 2026-09 release did.
 
 **What a pass means.** The release is internally consistent on those points.
 It does not mean the private evidence says what the public row says: the
@@ -339,6 +523,34 @@ refused, and directories are created along the resolved path that was
 checked. The guard follows symlinks; it does not detect hard links to frozen
 files, and it knows nothing of writes by other tools.
 
+**Writes stay inside the release being written.** The output root (for a
+reseal, the release directory's parent) is resolved once, first; every later
+check and write is anchored to it, with final components left unresolved so a
+link there is seen, and the frozen-release guard also sees the paths as
+written. Before its first write, an export or reseal refuses if the release
+directory, an index file or any destination is a symbolic link or resolves
+outside the release directory (the index files: outside the results root), and
+it writes each file through an exclusively created temporary file renamed into
+place, so a link left at a destination is replaced rather than written
+through. An export also refuses an output root that is, or lies inside, an
+existing release directory (any directory whose `manifest.json` names a
+release), and a release directory that already holds another release's
+manifest; the evidence cache refuses a directory inside a release before
+creating anything.
+
+**The closed file set.** A release directory holds `manifest.json`,
+`checksums.sha256`, `attempts.jsonl`, `summary.csv`, `fixtures.json`,
+`subjects.json`, `REPORT.md` (when written) and `charts/`, which holds only
+`<chart id>.svg` and `<chart id>.csv` pairs. Anything else (a stray CSV at the
+root, a subdirectory, a leftover temporary file) is refused by the export and
+the reseal before they seal, and flagged by the validator, for every release.
+
+The write guards prevent an export, a reseal or a cache write from landing
+outside its own release by mistake (a wrong path, a stale symlink); they are
+not a defence against a working tree deliberately arranged to defeat them,
+hard links between release directories included, which review of the release
+PR covers.
+
 ### Resealing without the ledger
 
 An edit to `REPORT.md`, a chart-spec change, or a change to one of the
@@ -350,18 +562,24 @@ checksums) and reseals the directory:
 
 ```
 uv run python -m benchmark.public_reseal \
-    --release-dir results/2026-09-scale-diagnostics
-uv run python -m benchmark.public_validate --release-dir results/2026-09-scale-diagnostics
+    --release-dir results/<release-id>
+uv run python -m benchmark.public_validate --release-dir results/<release-id>
 ```
 
 It never touches `attempts.jsonl`, `fixtures.json`, `subjects.json` or
 `REPORT.md`. Anything that needs the ledger (a new row, a fixture's staged
-metadata, the exporter's disclosures list) waits for the next export.
+metadata, the exporter's disclosures list) waits for the next export. A figure
+in `charts/` that the chart spec no longer declares is refused, by the reseal
+and by a re-export alike, rather than sealed again: remove it, or declare it
+again, first.
 
 ## Adding a figure
 
-Add an entry to `benchmark/publication/charts.yaml` with its selection rule and
-caption, then re-export. Prefer explicit attempt ids where the figure exists to
+Add an entry to the release's chart spec,
+`benchmark/publication/<release-id>.charts.yaml` (create it if the release has
+none), with its selection rule and caption, then re-export or reseal. Each
+release's figures name that release's attempts, so a spec is never shared
+between releases. Prefer explicit attempt ids where the figure exists to
 compare specific configurations — a "best per tool" rule quietly changes the
 comparison the next time the release is cut, which is fine for a survey and
 wrong for a head-to-head.

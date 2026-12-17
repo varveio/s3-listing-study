@@ -1,11 +1,14 @@
 """Render a release's committed figures as deterministic, self-contained SVG.
 
 A chart is an argument, so the selection behind it belongs in a committed file
-rather than in the plotting code: `benchmark/publication/charts.yaml` names, per
-chart, which rows it draws, by what rule, against which metric, and with what
-caption. This module only draws what the spec selects, and writes the exact rows
-it drew beside each figure as CSV so a reader can check the picture against the
-data without re-running anything.
+rather than in the plotting code: a release's chart spec,
+`benchmark/publication/<release-id>.charts.yaml` beside its release spec, names,
+per chart, which rows it draws, by what rule, against which metric, and with
+what caption. A release with no chart spec publishes no figures. (The 2026-09
+release's spec keeps its original name, `charts.yaml`; it is frozen at its tag.)
+This module only draws what the spec selects, and writes the exact rows it drew
+beside each figure as CSV so a reader can check the picture against the data
+without re-running anything.
 
 No JavaScript, no web fonts, no external assets: an SVG committed to a
 repository has to render the same in a browser, in a diff and in ten years.
@@ -17,11 +20,14 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import io
 import json
+import os
 import re
 import sys
+import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -35,6 +41,8 @@ from benchmark.report import MEASUREMENT_REFUSED
 from benchmark.verify import check_worker_record
 
 SPEC_VERSION = 1
+PUBLICATION_DIR = Path("benchmark/publication")
+CHART_SPEC_SUFFIX = ".charts.yaml"
 # A chart id names two files beside each other; it may not name a path.
 CHART_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
@@ -177,15 +185,52 @@ def select(
     return sorted(chosen, key=lambda row: str(row["attempt_id"]))
 
 
+def parse_template(template: str) -> list[tuple[str, str | None]]:
+    """A label template as (literal text, field or None) pieces.
+
+    The one parser the renderer draws with and the claim-ceiling check reads:
+    a `{` opens a field that the next `}` closes. An unclosed `{`, a `}` with
+    no `{`, a `{` inside a field, or an empty field name is refused.
+    """
+    pieces: list[tuple[str, str | None]] = []
+    literal, field, inside = "", "", False
+    for character in template:
+        if not inside and character == "{":
+            pieces.append((literal, None))
+            literal, field, inside = "", "", True
+        elif not inside and character == "}":
+            raise RenderError(f"label template {template!r} closes a field it never opened")
+        elif inside and character == "{":
+            raise RenderError(f"label template {template!r} opens a field inside a field")
+        elif inside and character == "}":
+            if not field.strip():
+                raise RenderError(f"label template {template!r} names an empty field")
+            pieces.append(("", field))
+            inside = False
+        elif inside:
+            field += character
+        else:
+            literal += character
+    if inside:
+        raise RenderError(f"label template {template!r} leaves a field unclosed")
+    pieces.append((literal, None))
+    return [piece for piece in pieces if piece != ("", None)]
+
+
+def template_fields(template: str) -> list[str]:
+    return [field for _literal, field in parse_template(template) if field is not None]
+
+
 def label_for(row: Mapping[str, Any], template: str, fixtures: Mapping[str, Any]) -> str:
     """`{dotted.path}` substitution; a null renders as `-`, never as a blank."""
-    out, rest = "", template
-    while "{" in rest:
-        head, _, rest = rest.partition("{")
-        path, _, rest = rest.partition("}")
-        value = value_at(row, path, fixtures)
-        out += head + ("-" if value is None else str(value))
-    return out + rest
+    out = ""
+    for literal, field in parse_template(template):
+        if field is None:
+            out += literal
+        else:
+            value = value_at(row, field, fixtures)
+            out += "-" if value is None else str(value)
+    return out
 
 
 def _nice_ceiling(value: float) -> float:
@@ -418,6 +463,205 @@ def chart_csv(
     return buffer.getvalue()
 
 
+# Under `wall_time_comparison: false` a chart may reference these leaf fields and
+# nothing else (benchmark/docs/publishing.md, "The claim ceiling"): identity and
+# labels, counts, request counts, memory, CPU seconds, grades and statuses. No
+# wall time, no rate, no parent mapping. A closed list, so a field the row
+# schema gains later is refused until it is judged and added here.
+NO_WALL_CHART_FIELDS = frozenset(
+    {
+        # identity and labels
+        "attempt_id",
+        "case_id",
+        "group_id",
+        "attempt",
+        "tool.name",
+        "tool.version",
+        "tool.mode",
+        "tool.product",
+        "tool.concurrency",
+        "target.bucket",
+        "target.region",
+        "target.prefix",
+        "target.auth_role",
+        "fixture.id",
+        "machine.type",
+        "machine.vcpus",
+        "machine.memory_gb",
+        "machine.container_memory_gb",
+        "machine.subject_vcpus",
+        # counts
+        "outcome.row_count",
+        "fixture.object_count",
+        # request counts
+        "replay.requests.before",
+        "replay.requests.after",
+        "replay.errors.before",
+        "replay.errors.after",
+        # memory
+        "outcome.max_rss_kb",
+        "outcome.max_rss_floor_kb",
+        # CPU seconds
+        "outcome.user_cpu_seconds",
+        "outcome.system_cpu_seconds",
+        # grades and statuses
+        "classification.purpose",
+        "classification.publication_status",
+        "classification.capacity_status",
+        "classification.replay_timing",
+        "state.provider",
+        "state.evidence",
+        "outcome.subject_exit_code",
+        "outcome.worker_exit_code",
+        "outcome.timed_out",
+        "replay.evidence_state",
+        "replay.timing_state",
+        "replay.server_implementation",
+        "replay.serving_mode",
+    }
+)
+# Leaves under a free map: a tool's own configuration knob, and one request shape.
+NO_WALL_CHART_MAPS = ("tool.config.", "replay.requests_by_shape.")
+_MAP_KEY = re.compile(r"[a-z][a-z0-9_]{0,39}")
+# Every key a chart entry and its selection may carry; a template is a label.
+CHART_KEYS = frozenset(
+    {
+        "id",
+        "status",
+        "kind",
+        "title",
+        "caption",
+        "axis_label",
+        "x_label",
+        "y_label",
+        "metric",
+        "x",
+        "y",
+        "csv_columns",
+        "series_label",
+        "bar_label",
+        "select",
+    }
+)
+SELECT_KEYS = frozenset({"attempt_ids", "pick", "where"})
+TEMPLATE_KEYS = ("series_label", "bar_label")
+
+
+def forbids_wall_time(claim_ceiling: Mapping[str, Any] | None) -> bool:
+    """Whether a release's ceiling forbids comparing attempts by wall time."""
+    return isinstance(claim_ceiling, Mapping) and claim_ceiling.get("wall_time_comparison") is False
+
+
+def permitted_without_wall_time(path: object) -> bool:
+    """Whether a chart may reference ``path`` under `wall_time_comparison: false`."""
+    if not isinstance(path, str):
+        return False
+    if path in NO_WALL_CHART_FIELDS:
+        return True
+    return any(
+        path.startswith(prefix) and _MAP_KEY.fullmatch(path[len(prefix) :]) is not None
+        for prefix in NO_WALL_CHART_MAPS
+    )
+
+
+def chart_references(chart: Mapping[str, Any]) -> list[object]:
+    """Every row field a chart entry plots, labels, selects by or lists."""
+    references: list[object] = []
+    for key in ("metric", "y"):
+        if key in chart:
+            references.append(chart[key])
+    if "x" in chart:
+        x = chart["x"]
+        references.extend(x if isinstance(x, list) else [x])
+    if "csv_columns" in chart:
+        columns = chart["csv_columns"]
+        references.extend(columns if isinstance(columns, list) else [columns])
+    for key in TEMPLATE_KEYS:
+        if key in chart:
+            references.extend(template_fields(str(chart[key])))
+    selection = chart.get("select")
+    where = selection.get("where") if isinstance(selection, Mapping) else None
+    if isinstance(where, Mapping):
+        references.extend(where)
+    return references
+
+
+def no_wall_chart_problems(chart: Mapping[str, Any]) -> list[str]:
+    """What a chart entry carries that a no-wall-time release may not draw."""
+    problems = [f"unknown key {key!r}" for key in sorted(set(chart) - CHART_KEYS, key=str)]
+    selection = chart.get("select")
+    if selection is not None and not isinstance(selection, Mapping):
+        problems.append("select is not a mapping")
+    elif isinstance(selection, Mapping):
+        problems.extend(
+            f"unknown select key {key!r}" for key in sorted(set(selection) - SELECT_KEYS, key=str)
+        )
+        if selection.get("pick", "all") != "all":
+            problems.append(f"select.pick {selection.get('pick')!r} (only 'all' orders nothing)")
+        where = selection.get("where")
+        if where is not None and not isinstance(where, Mapping):
+            problems.append("select.where is not a mapping")
+    problems.extend(
+        f"references {reference!r}, which is not a permitted leaf field"
+        for reference in chart_references(chart)
+        if not permitted_without_wall_time(reference)
+    )
+    return problems
+
+
+def refuse_wall_time_charts(spec_path: Path) -> None:
+    """Refuse a chart spec a no-wall-time release may not draw, pending entries included."""
+    for chart in load_spec(spec_path):
+        problems = no_wall_chart_problems(chart)
+        if problems:
+            raise RenderError(
+                f"chart {chart.get('id')}: this release's claim ceiling sets "
+                f"wall_time_comparison: false, and the chart {'; '.join(problems)}"
+            )
+
+
+def write_atomically(path: Path, data: bytes) -> None:
+    """Replace ``path`` with ``data`` by a rename in its own directory.
+
+    The temporary file is created exclusively under an unpredictable name, and
+    the rename replaces the directory entry, so a link left at ``path`` is
+    replaced, never written through.
+    """
+    handle, pending = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(handle, "wb") as stream:
+            stream.write(data)
+        os.replace(pending, path)
+    except BaseException:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(pending)
+        raise
+
+
+def undeclared_figures(spec_path: Path | None, output_dir: Path) -> list[str]:
+    """Files under ``output_dir`` that the spec's rendered charts do not account for."""
+    if not output_dir.is_dir():
+        return []
+    declared = {
+        f"{chart['id']}.{suffix}"
+        for chart in (load_spec(spec_path) if spec_path is not None else [])
+        if chart.get("status") == "rendered"
+        for suffix in ("svg", "csv")
+    }
+    return sorted(
+        path.relative_to(output_dir).as_posix()
+        for path in output_dir.rglob("*")
+        if path.is_file() and path.relative_to(output_dir).as_posix() not in declared
+    )
+
+
+def release_chart_spec(release_id: str, publication_dir: Path) -> Path | None:
+    """The release's own chart spec, ``<release-id>.charts.yaml`` beside its
+    release spec, or ``None``: a release that declares no charts draws none."""
+    path = publication_dir / f"{release_id}{CHART_SPEC_SUFFIX}"
+    return path if path.is_file() else None
+
+
 def load_spec(path: Path) -> list[Mapping[str, Any]]:
     document = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(document, dict) or document.get("spec_version") != SPEC_VERSION:
@@ -439,6 +683,12 @@ def chart_paths(spec_path: Path, output_dir: Path) -> list[Path]:
     for chart in declared:
         if not isinstance(chart.get("id"), str) or CHART_ID.fullmatch(chart["id"]) is None:
             raise RenderError(f"chart id {chart.get('id')!r} is not one canonical path component")
+        for key in TEMPLATE_KEYS:
+            if key in chart:
+                try:
+                    parse_template(str(chart[key]))
+                except RenderError as exc:
+                    raise RenderError(f"chart {chart['id']}: {key}: {exc}") from None
     charts = [chart for chart in declared if chart.get("status") == "rendered"]
     files = [
         output_dir / f"{chart['id']}.{suffix}" for chart in charts for suffix in ("svg", "csv")
@@ -467,9 +717,16 @@ def render_charts(
     rows: Sequence[Mapping[str, Any]],
     output_dir: Path,
     fixtures: Mapping[str, Any] | None = None,
+    claim_ceiling: Mapping[str, Any] | None = None,
 ) -> list[Path]:
-    """Draw every chart whose spec entry is `status: rendered`."""
+    """Draw every chart whose spec entry is `status: rendered`.
+
+    Under a ceiling that forbids wall-time comparison, a spec with any chart
+    over wall time or a rate is refused before anything is drawn.
+    """
     fixtures = fixtures or {}
+    if forbids_wall_time(claim_ceiling):
+        refuse_wall_time_charts(spec_path)
     charts = [chart for chart in load_spec(spec_path) if chart.get("status") == "rendered"]
     hit = bench.frozen_destination(chart_paths(spec_path, output_dir))
     if hit is not None:
@@ -493,8 +750,8 @@ def render_charts(
             raise RenderError(f"chart {chart['id']}: unknown kind {kind!r}")
         svg_path = output_dir / f"{chart['id']}.svg"
         csv_path = output_dir / f"{chart['id']}.csv"
-        svg_path.write_text(svg)
-        csv_path.write_text(chart_csv(chart, selected, fixtures))
+        write_atomically(svg_path, svg.encode())
+        write_atomically(csv_path, chart_csv(chart, selected, fixtures).encode())
         written.extend((svg_path, csv_path))
     return written
 
@@ -502,7 +759,12 @@ def render_charts(
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Render one release's committed charts.")
     parser.add_argument("--release-dir", type=Path, required=True)
-    parser.add_argument("--charts", type=Path, default=Path("benchmark/publication/charts.yaml"))
+    parser.add_argument(
+        "--charts",
+        type=Path,
+        default=None,
+        help="chart spec; default benchmark/publication/<release-id>.charts.yaml if present",
+    )
     return parser.parse_args(argv)
 
 
@@ -530,8 +792,26 @@ def main(argv: list[str] | None = None) -> int:
             if line
         ]
         fixtures = json.loads((args.release_dir / "fixtures.json").read_text())
+        ceiling = json.loads((args.release_dir / "manifest.json").read_text()).get("claim_ceiling")
+        if forbids_wall_time(ceiling):
+            # The committed rows fit their closed shape before a figure uses them.
+            from benchmark.public_export import no_wall_time_row_problems
+
+            problems = no_wall_time_row_problems(rows)
+            if problems:
+                raise RenderError(
+                    "attempts.jsonl does not fit a no-wall-time release: " + "; ".join(problems[:5])
+                )
+        charts = args.charts or release_chart_spec(str(release_id), PUBLICATION_DIR)
+        if charts is None:
+            print(f"public-render: release {release_id} declares no charts; nothing drawn")
+            return 0
         written = render_charts(
-            args.charts, rows=rows, output_dir=args.release_dir / "charts", fixtures=fixtures
+            charts,
+            rows=rows,
+            output_dir=args.release_dir / "charts",
+            fixtures=fixtures,
+            claim_ceiling=ceiling,
         )
     except (OSError, RenderError, ValueError, KeyError, yaml.YAMLError) as exc:
         print(f"public-render: {exc}", file=sys.stderr)

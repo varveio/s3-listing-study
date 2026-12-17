@@ -32,13 +32,18 @@ from typing import Any
 from benchmark.public_export import (
     MEASUREMENT_REFUSED,
     ROW_SCHEMA_VERSION,
+    STAGED_COUNT_SOURCES,
     counts_by,
     forbidden_hits,
     name_of,
+    no_wall_time_row_problems,
     publication_status,
     sha256_hex,
     sort_key,
+    summary_columns,
+    unexpected_release_files,
 )
+from benchmark.public_render import forbids_wall_time, permitted_without_wall_time
 from benchmark.replay import TIMING_VALID
 from benchmark.runtime.command_adapter import PURPOSES
 
@@ -97,6 +102,13 @@ def check_manifest(manifest: Mapping[str, Any], directory: Path) -> Iterator[str
     ceiling = manifest.get("claim_ceiling") or {}
     if not isinstance(ceiling, Mapping) or not ceiling:
         yield "manifest carries no machine-readable claim ceiling"
+    else:
+        # A flag a reader acts on without the prose must be a real boolean, as
+        # the spec loader already requires; unknown keys are accepted, so a
+        # later release can state a new one (publishing.md, "The claim ceiling").
+        for key, value in ceiling.items():
+            if not isinstance(value, bool):
+                yield f"manifest claim_ceiling.{key} is {value!r}, not a boolean"
 
 
 def _classified(field: str, row: Mapping[str, Any]) -> str:
@@ -210,15 +222,23 @@ def check_rows(
         fixture = row.get("fixture")
         if fixture and str(fixture["id"]) not in fixtures:
             yield f"{attempt}: fixture {fixture['id']} does not resolve in fixtures.json"
+        elif fixture and fixture.get("sha256") != fixtures[str(fixture["id"])].get(
+            "manifest_sha256"
+        ):
+            yield f"{attempt}: fixture {fixture['id']} digest disagrees with fixtures.json"
 
 
 def check_fixtures(fixtures: Mapping[str, Any], manifest: Mapping[str, Any]) -> Iterator[str]:
-    """A fixture's cardinality is staged or null; never what a subject returned."""
+    """A fixture's cardinality is staged or null; never what a subject returned.
+
+    Staged means one of ``STAGED_COUNT_SOURCES``: the Java-era bundle summary or,
+    added later and additively, a SeekParquet manifest's part counts.
+    """
     for key, record in fixtures.items():
         count, source = record.get("object_count"), record.get("object_count_source")
         if source == "observed-row-count":
             yield f"fixtures.json: {key} takes its object_count from subject output"
-        if count is not None and source != "staged-bundle-summary":
+        if count is not None and source not in STAGED_COUNT_SOURCES:
             yield f"fixtures.json: {key} carries an object_count with no staged source"
         if count is None and source is not None:
             yield f"fixtures.json: {key} names an object_count_source but has no count"
@@ -243,6 +263,41 @@ def check_summary(directory: Path, rows: Sequence[Mapping[str, Any]]) -> Iterato
         for field in ("purpose", "publication_status"):
             if line[field] != str(row["classification"][field]):
                 yield f"summary.csv: {line['attempt_id']} {field} disagrees with attempts.jsonl"
+
+
+def check_wall_time(
+    directory: Path, rows: Sequence[Mapping[str, Any]], manifest: Mapping[str, Any]
+) -> Iterator[str]:
+    """Under `wall_time_comparison: false`, closed shapes only.
+
+    Every row fits the public allowlist, with `derived` exactly
+    ``NO_WALL_DERIVED_KEYS`` and `native_summary` within ``NO_WALL_NATIVE_KEYS``;
+    the `summary.csv` header is exactly the permitted header; every chart CSV
+    column is a field ``permitted_without_wall_time`` admits. A release that
+    does not state the key (the 2026-09 release) is not checked here.
+    `outcome.wall_seconds` stays a recorded field either way.
+    """
+    if not forbids_wall_time(manifest.get("claim_ceiling")):
+        return
+    yield from no_wall_time_row_problems(rows)
+    with (directory / "summary.csv").open(newline="") as handle:
+        header = next(csv.reader(handle), [])
+    permitted = list(summary_columns(omit_rates=True))
+    if header != permitted:
+        yield (
+            "summary.csv header is not the permitted header under a no-wall-time ceiling: "
+            f"extra {sorted(set(header) - set(permitted))}, "
+            f"missing {sorted(set(permitted) - set(header))}"
+        )
+    for path in sorted((directory / "charts").glob("*.csv")):
+        with path.open(newline="") as handle:
+            columns = next(csv.reader(handle), [])
+        for column in columns:
+            if not permitted_without_wall_time(column):
+                yield (
+                    f"charts/{path.name} lists {column}, which is not a permitted leaf field "
+                    "under a no-wall-time ceiling"
+                )
 
 
 def check_charts(directory: Path, rows: Sequence[Mapping[str, Any]]) -> Iterator[str]:
@@ -289,6 +344,9 @@ def validate(directory: Path) -> list[str]:
         candidate = directory.parent / sibling
         if candidate.is_file():
             scanned.append(candidate)
+    problems.extend(
+        f"{name}: not a file a release may hold" for name in unexpected_release_files(directory)
+    )
     problems.extend(check_forbidden(scanned, directory.parent))
     problems.extend(check_checksums(directory))
     problems.extend(check_manifest(manifest, directory))
@@ -296,6 +354,7 @@ def validate(directory: Path) -> list[str]:
     problems.extend(check_fixtures(fixtures, manifest))
     problems.extend(check_summary(directory, rows))
     problems.extend(check_charts(directory, rows))
+    problems.extend(check_wall_time(directory, rows, manifest))
     return problems
 
 

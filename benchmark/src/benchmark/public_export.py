@@ -32,19 +32,22 @@ import csv
 import hashlib
 import io
 import json
+import os
 import re
 import sqlite3
 import subprocess
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import yaml
+from google.api_core.exceptions import NotFound
 
-from benchmark import contract, gcs, public_render, report
+from benchmark import contract, fixture_rows, gcs, public_render, report, seekparquet_check
 from benchmark import plan as bench
 from benchmark import replay as replay_contract
 from benchmark.ledger import SCHEMA_VERSION as LEDGER_SCHEMA_VERSION
@@ -150,6 +153,12 @@ ALLOWLIST: Mapping[str, Any] = {
         "server_image_digest": LEAF,
         # Present only on a row whose server answered HEAD; absent otherwise.
         "head_object": LEAF,
+        # Present only where the replay document states the implementation
+        # (every Go row); absent on rows recorded before it did.
+        "server_implementation": LEAF,
+        # Go rows only: the timing gate's request count per shape, from the
+        # server's own per-shape request meters in the bound evidence.
+        "requests_by_shape": CONFIG_MAP,
         "latency_model": {
             "deadlines_ms": CONFIG_MAP,
             "scale": LEAF,
@@ -187,6 +196,8 @@ ALLOWLIST: Mapping[str, Any] = {
         "listing_seconds": LEAF,
         "max_rss_kb": LEAF,
         "max_rss_floor_kb": LEAF,
+        "user_cpu_seconds": LEAF,
+        "system_cpu_seconds": LEAF,
         "started_at": LEAF,
         "finished_at": LEAF,
     },
@@ -328,6 +339,13 @@ def evidence_cache(directory: Path | None) -> Any:
         yield
         return
     bench.refuse_frozen_writes([directory], "cache")
+    # Nor inside any release directory, frozen or draft: a blob there would
+    # become a file the release does not account for.
+    enclosing = enclosing_release(directory)
+    if enclosing is not None:
+        raise ExportError(
+            f"the evidence cache {directory} is inside the release directory {enclosing}"
+        )
     directory = directory.resolve()
     directory.mkdir(parents=True, exist_ok=True)
     download, exists = gcs.download_bytes, gcs.blob_exists
@@ -337,16 +355,11 @@ def evidence_cache(directory: Path | None) -> Any:
         # Raises FrozenWriteError, which every evidence-read handler re-raises.
         bench.refuse_frozen_writes([path], "cache")
         if path.exists():
-            raw = path.read_bytes()
-            if not raw:
-                raise FileNotFoundError(uri)
-            return raw
-        try:
-            raw = download(uri)
-        except Exception:
-            path.write_bytes(b"")
-            raise
-        path.write_bytes(raw)
+            return path.read_bytes()
+        # A failed read is not cached: the next read tries the store again, so a
+        # transient failure is never remembered as a missing object.
+        raw = download(uri)
+        public_render.write_atomically(path, raw)
         return raw
 
     def cached_exists(uri: str) -> bool:
@@ -696,6 +709,15 @@ def public_row(
     )
     row_count = unset(bound["row_count"])
     wall_seconds = unset(bound["wall_seconds"])
+    # Only the result `report.row_for` accepted: an identity or binding mismatch
+    # leaves the CPU fields null rather than another result's figures.
+    execution = (
+        as_mapping(result.get("execution")) if bound["evidence_state"] == "RESULT_BOUND" else {}
+    )
+    rusage_missing = rusage_unavailable(execution, bound.get("max_rss_kb"))
+    forbid_wall = public_render.forbids_wall_time(spec.claim_ceiling)
+    if forbid_wall and native_block is not None:
+        native_block = {key: value for key, value in native_block.items() if key != "keys_per_sec"}
     plan_path = spec.plans.get(str(db_row["group_id"]))
     row: dict[str, Any] = {
         "schema_version": ROW_SCHEMA_VERSION,
@@ -789,15 +811,29 @@ def public_row(
             "row_count": row_count,
             "wall_seconds": wall_seconds,
             "listing_seconds": listing_seconds,
-            "max_rss_kb": unset(bound["max_rss_kb"]),
+            "max_rss_kb": None if rusage_missing else unset(bound["max_rss_kb"]),
             "max_rss_floor_kb": unset(bound["max_rss_floor_kb"]),
+            # The subject's own CPU time, as the worker's rusage recorded it in
+            # the bound result; null where the subject never ran, where the
+            # evidence is not bound, or where the worker had no rusage.
+            "user_cpu_seconds": (
+                None if rusage_missing else _seconds(execution.get("user_cpu_seconds"))
+            ),
+            "system_cpu_seconds": (
+                None if rusage_missing else _seconds(execution.get("system_cpu_seconds"))
+            ),
             "started_at": result.get("started_at"),
             "finished_at": result.get("finished_at"),
         },
-        "derived": {
-            "wall_keys_per_second": wall_keys_per_second(row_count, wall_seconds),
-            "formula_version": FORMULA_VERSION,
-        },
+        # A release whose ceiling forbids wall-time comparison carries no rate.
+        "derived": (
+            {"formula_version": FORMULA_VERSION}
+            if forbid_wall
+            else {
+                "wall_keys_per_second": wall_keys_per_second(row_count, wall_seconds),
+                "formula_version": FORMULA_VERSION,
+            }
+        ),
         "preparation": (
             None
             if db_row["produced_by"] is None and not bound.get("preparations")
@@ -866,7 +902,105 @@ def _replay_block(
         # The digest names the binary, not this setting. A row that never set it
         # keeps exactly the keys it always had.
         block["head_object"] = True
+    implementation = backend.get("server_implementation")
+    if isinstance(implementation, str) and implementation:
+        # A row recorded before the document stated it keeps its keys.
+        block["server_implementation"] = implementation
+        if implementation == "go":
+            block["requests_by_shape"] = _requests_by_shape(detail)
     return block
+
+
+NO_WALL_DERIVED_KEYS = frozenset({"formula_version"})
+"""`derived` under `wall_time_comparison: false`: formula version 1 defines
+`wall_keys_per_second` and `formula_version`; the rate is left out."""
+NO_WALL_NATIVE_KEYS = frozenset(
+    {
+        "objects",
+        "listing_duration_ms",
+        "duration_ms",
+        "peak_in_flight",
+        "api_calls",
+        "probe_latency",
+    }
+)
+"""`native_summary` under that ceiling: the exporter's own fixed projection
+(`native_summary_block`) without `keys_per_sec`. It is closed because the
+projection is, whatever a tool's native file holds."""
+
+
+def no_wall_time_row_problems(rows: Sequence[Mapping[str, Any]]) -> list[str]:
+    """What a row of a no-wall-time release carries beyond its closed shape.
+
+    Every row must fit the public allowlist, `derived` must be exactly
+    ``NO_WALL_DERIVED_KEYS`` and `native_summary` (when present) within
+    ``NO_WALL_NATIVE_KEYS``. Shared by the validator, the reseal and the
+    renderer, which check it before using a row.
+    """
+    problems: list[str] = []
+    for row in rows:
+        attempt = row.get("attempt_id")
+        try:
+            check_allowlist(dict(row), dict(ALLOWLIST), "")
+        except ExportError as exc:
+            problems.append(f"{attempt}: {exc}")
+            continue
+        derived = row.get("derived")
+        if not isinstance(derived, Mapping) or set(derived) != NO_WALL_DERIVED_KEYS:
+            problems.append(
+                f"{attempt}: derived must hold exactly {sorted(NO_WALL_DERIVED_KEYS)} under a "
+                "no-wall-time ceiling"
+            )
+        native = row.get("native_summary")
+        if native is not None and not set(native) <= NO_WALL_NATIVE_KEYS:
+            problems.append(
+                f"{attempt}: native_summary carries {sorted(set(native) - NO_WALL_NATIVE_KEYS)} "
+                "under a no-wall-time ceiling"
+            )
+    return problems
+
+
+def rusage_unavailable(execution: Mapping[str, Any], max_rss_kb: object) -> bool:
+    """Whether the worker recorded its no-rusage fallback rather than a measurement.
+
+    When the worker cannot read the subject's resource usage it writes 0.0 for
+    both CPU times and 0 for peak RSS. A subject that ran has a non-zero peak
+    RSS, so that exact signature (both CPU values zero and RSS zero) is read as
+    unavailable; a single measured zero beside a real RSS stays a zero.
+    """
+    user, system = execution.get("user_cpu_seconds"), execution.get("system_cpu_seconds")
+    numbers = [value for value in (user, system, max_rss_kb) if not isinstance(value, bool)]
+    return (
+        len(numbers) == 3
+        and all(isinstance(value, (int, float)) for value in numbers)
+        and all(value == 0 for value in numbers)
+    )
+
+
+def _seconds(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def _requests_by_shape(detail: object) -> dict[str, float] | None:
+    """The timing gate's per-shape request counts, or ``None`` where it has none.
+
+    Read from the assessment `report.report_rows` bound to the row, which takes
+    them from the server's own per-shape request meters. A shape the gate saw no
+    request of is absent; no figure is computed here.
+    """
+    shapes = detail.get("shapes") if isinstance(detail, Mapping) else None
+    if not isinstance(shapes, Mapping):
+        return None
+    counts = {
+        str(shape): float(figures["requests"])
+        for shape, figures in sorted(shapes.items())
+        if isinstance(figures, Mapping)
+        and isinstance(figures.get("requests"), (int, float))
+        and not isinstance(figures.get("requests"), bool)
+    }
+    return counts or None
 
 
 WITHHELD = "private result store; the public fields are projected into this row"
@@ -971,18 +1105,29 @@ def _cell(value: object) -> str:
     return str(value)
 
 
-def summary_csv(rows: Sequence[Mapping[str, Any]], fixtures: Mapping[str, Any]) -> str:
+RATE_COLUMNS = ("wall_keys_per_second",)
+"""`summary.csv` columns that are rates; absent when the ceiling forbids wall time."""
+
+
+def summary_columns(*, omit_rates: bool = False) -> tuple[str, ...]:
+    return tuple(name for name in SUMMARY_COLUMNS if not (omit_rates and name in RATE_COLUMNS))
+
+
+def summary_csv(
+    rows: Sequence[Mapping[str, Any]], fixtures: Mapping[str, Any], *, omit_rates: bool = False
+) -> str:
     """The flat convenience view, generated from the JSONL and nothing else."""
     buffer = io.StringIO(newline="")
     writer = csv.writer(buffer, lineterminator="\n")
-    writer.writerow(SUMMARY_COLUMNS)
+    columns = summary_columns(omit_rates=omit_rates)
+    writer.writerow(columns)
     for row in rows:
         fixture = row.get("fixture") or {}
         replay = row.get("replay") or {}
-        writer.writerow(
-            [
-                _cell(value)
-                for value in (
+        values = dict(
+            zip(
+                SUMMARY_COLUMNS,
+                (
                     row["release_id"],
                     row["target"]["bucket"],
                     row["tool"]["name"],
@@ -1001,7 +1146,7 @@ def summary_csv(rows: Sequence[Mapping[str, Any]], fixtures: Mapping[str, Any]) 
                     row["outcome"]["row_count"],
                     row["outcome"]["wall_seconds"],
                     row["outcome"]["listing_seconds"],
-                    row["derived"]["wall_keys_per_second"],
+                    row["derived"].get("wall_keys_per_second"),
                     row["outcome"]["max_rss_kb"],
                     row["outcome"]["max_rss_floor_kb"],
                     fixture.get("id"),
@@ -1014,9 +1159,11 @@ def summary_csv(rows: Sequence[Mapping[str, Any]], fixtures: Mapping[str, Any]) 
                     row["group_id"],
                     row["case_id"],
                     row["attempt_id"],
-                )
-            ]
+                ),
+                strict=True,
+            )
         )
+        writer.writerow([_cell(values[name]) for name in columns])
     return buffer.getvalue()
 
 
@@ -1027,8 +1174,126 @@ def staged_count(bundle: Mapping[str, Any], report_block: Mapping[str, Any]) -> 
     return None
 
 
+STAGED_BUNDLE_SUMMARY = "staged-bundle-summary"
+STAGED_COUNT_SOURCES = (STAGED_BUNDLE_SUMMARY, fixture_rows.SOURCE_MANIFEST)
+"""Where a fixture's public ``object_count`` may come from, and nowhere else.
+
+``staged-bundle-summary``: the Java-era bundle's staged ``fixture.json``.
+``seekparquet-manifest``: the sum of ``parts[].rows`` in a SeekParquet
+``manifest.json`` whose SHA-256 is the fixture digest the rows carry
+(``fixture_rows.derive``). Never what a subject returned."""
+
+
+MANIFEST_MISSING = "manifest missing"
+MANIFEST_UNREADABLE = "manifest not readable"
+MANIFEST_DIGEST_MISMATCH = "manifest digest mismatch"
+
+
+def verified_manifest_count(
+    identifier: str, backend: replay_contract.ReplayBackend, store: fixture_rows.Store
+) -> int:
+    """A SeekParquet fixture's row total from manifest bytes that hash to its digest.
+
+    Refuses the export, naming which of three failures it is: the manifest is
+    missing from the store, it cannot be read (or is not a SeekParquet manifest
+    with a row count per part), or its bytes do not hash to the fixture digest
+    the rows carry. A release does not ship a count it could not verify.
+    """
+    assert backend.fixture_uri is not None
+    try:
+        raw = store.read(backend.fixture_uri)
+    except bench.FrozenWriteError:
+        raise
+    except (FileNotFoundError, NotFound):
+        raise ExportError(f"fixture {identifier}: {MANIFEST_MISSING} from the store") from None
+    except Exception as exc:
+        raise ExportError(
+            f"fixture {identifier}: {MANIFEST_UNREADABLE} ({type(exc).__name__})"
+        ) from None
+    if sha256_hex(raw) != backend.fixture_sha256:
+        raise ExportError(
+            f"fixture {identifier}: {MANIFEST_DIGEST_MISMATCH}: the store's manifest does not "
+            f"hash to the digest {backend.fixture_sha256} the rows carry"
+        )
+    try:
+        parts = seekparquet_check.manifest_parts(json.loads(raw))
+    except (ValueError, seekparquet_check.ManifestError):
+        raise ExportError(
+            f"fixture {identifier}: {MANIFEST_UNREADABLE} (not a SeekParquet manifest)"
+        ) from None
+    counts = [part.get("rows") for part in parts]
+    if not all(isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in counts):
+        raise ExportError(
+            f"fixture {identifier}: {MANIFEST_UNREADABLE} (a part states no row count)"
+        )
+    return sum(n for n in counts if isinstance(n, int))
+
+
+@dataclass(frozen=True)
+class FixtureSource:
+    """One fixture as the rows reference it: its one digest, layout, URI and backend."""
+
+    digest: str
+    layout: str
+    uri: str
+    backend: replay_contract.ReplayBackend | None
+
+
+def fixture_catalog(db_rows: Sequence[sqlite3.Row]) -> dict[str, FixtureSource]:
+    """Each referenced fixture's one digest and one layout, checked before projection.
+
+    Refused before any row is projected: a staged SeekParquet fixture with no
+    public fixture identity (its count could not be verified and published),
+    and a fixture id named with two digests or two layouts (a count verified
+    against one would otherwise be published beside the other).
+    """
+    seen: dict[str, list[tuple[str, str, str, replay_contract.ReplayBackend | None]]] = {}
+    for db_row in db_rows:
+        if db_row["replay"] is None:
+            continue
+        document = json.loads(str(db_row["replay"]))
+        uri = as_mapping(document.get("backend")).get("fixture_uri")
+        if not uri:
+            continue
+        identifier, digest = fixture_ref(document)
+        layout = replay_contract.fixture_layout(str(uri))
+        if identifier is None:
+            if layout == replay_contract.FIXTURE_LAYOUT_SEEKPARQUET:
+                raise ExportError(
+                    f"{db_row['attempt_id']}: its SeekParquet fixture has no public fixture "
+                    "identity (the fixture URI is not under /fixtures/), so its count cannot be "
+                    "verified or published"
+                )
+            continue
+        backend: replay_contract.ReplayBackend | None = None
+        with suppress(replay_contract.ReplayError):
+            backend = replay_contract.parse_document(str(db_row["replay"])).backend
+        seen.setdefault(identifier, []).append((str(digest), layout, str(uri), backend))
+    catalog: dict[str, FixtureSource] = {}
+    for identifier, references in sorted(seen.items()):
+        digests = sorted({digest for digest, _layout, _uri, _backend in references})
+        layouts = sorted({layout for _digest, layout, _uri, _backend in references})
+        if len(digests) > 1:
+            raise ExportError(
+                f"a fixture id is referenced with more than one digest: {identifier}: "
+                f"{', '.join(digests)}"
+            )
+        if len(layouts) > 1:
+            raise ExportError(
+                f"a fixture id is referenced with more than one layout: {identifier}: "
+                f"{', '.join(layouts)}"
+            )
+        digest, layout, uri, _backend = references[0]
+        backend = next((item[3] for item in references if item[3] is not None), None)
+        catalog[identifier] = FixtureSource(digest, layout, uri, backend)
+    return catalog
+
+
 def build_fixtures(
-    rows: Sequence[Mapping[str, Any]], *, fetch: Callable[[str], Mapping[str, Any] | None]
+    rows: Sequence[Mapping[str, Any]],
+    *,
+    fetch: Callable[[str], Mapping[str, Any] | None],
+    manifest_rows: Callable[[str], int | None] = lambda _identifier: None,
 ) -> dict[str, Any]:
     """One record per replay fixture the release depends on.
 
@@ -1059,6 +1324,24 @@ def build_fixtures(
         shape = as_mapping(report_block.get("shape"))
         bundle = as_mapping(as_mapping(staged).get("fixture"))
         latency = as_mapping(as_mapping(staged).get("latency_model"))
+        digests = {
+            str((other.get("fixture") or {}).get("sha256"))
+            for other in rows
+            if (other.get("fixture") or {}).get("id") == identifier
+        }
+        if len(digests) != 1:
+            raise ExportError(
+                f"fixture {identifier} is referenced with more than one digest: "
+                f"{', '.join(sorted(digests))}"
+            )
+        # The source follows the layout: a SeekParquet fixture's count is its
+        # verified manifest's and nothing else (a summary beside it is not
+        # read); a parts fixture keeps the staged bundle summary.
+        count = manifest_rows(identifier)
+        source = fixture_rows.SOURCE_MANIFEST if count is not None else None
+        if count is None:
+            count = staged_count(bundle, report_block)
+            source = STAGED_BUNDLE_SUMMARY if count is not None else None
         catalog[identifier] = {
             "id": identifier,
             "source": {
@@ -1072,14 +1355,13 @@ def build_fixtures(
             # by a campaign attempt, so there is no capture attempt to cite.
             "capture_attempt_id": None,
             "captured_at": (staged or {}).get("generated_at"),
-            # The fixture's cardinality comes from the staged bundle summary or it
-            # is null. Where no summary was staged the column stays empty and
-            # `observed_row_counts` says what the runs returned, so no row can
-            # be judged "matched the fixture" against its own output.
-            "object_count": staged_count(bundle, report_block),
-            "object_count_source": (
-                "staged-bundle-summary" if staged_count(bundle, report_block) else None
-            ),
+            # The fixture's cardinality comes from a staged record (the bundle
+            # summary, or a SeekParquet manifest that hashes to the fixture
+            # digest) or it is null. Where neither exists the column stays empty
+            # and `observed_row_counts` says what the runs returned, so no row
+            # can be judged "matched the fixture" against its own output.
+            "object_count": count,
+            "object_count_source": source,
             "observed_row_counts": (
                 {
                     "min": min(observed[identifier]),
@@ -1309,19 +1591,28 @@ def build_release(
             sha256_hex(candidate.read_bytes()) if candidate.is_file() else None
         )
 
-    fixture_sources: dict[str, str] = {}
+    # Every fixture's one digest, checked before any row is projected.
+    fixtures_seen = fixture_catalog(terminal)
     rows: list[dict[str, Any]] = []
     for db_row in terminal:
-        loaded = report.load_json_at(str(db_row["result_prefix"]), "result.json")
-        if loaded is None and bound_by_id[str(db_row["attempt_id"])]["evidence_state"] == (
-            "RESULT_BOUND"
-        ):
-            # Binding read it a moment ago; a row projected without it would keep
-            # the bound statuses and lose the evidence behind them.
-            raise ExportError(
-                f"{db_row['attempt_id']}: result.json was bound but could not be read again"
-            )
-        result = loaded[0] if loaded else None
+        bound = bound_by_id[str(db_row["attempt_id"])]
+        result: dict[str, Any] | None = None
+        if bound["evidence_state"] == "RESULT_BOUND":
+            loaded = report.load_json_at(str(db_row["result_prefix"]), "result.json")
+            if loaded is None:
+                # Binding read it a moment ago; a row projected without it would
+                # keep the bound statuses and lose the evidence behind them.
+                raise ExportError(
+                    f"{db_row['attempt_id']}: result.json was bound but could not be read again"
+                )
+            if sha256_hex(loaded[1]) != bound.get("result_sha256"):
+                raise ExportError(
+                    f"{db_row['attempt_id']}: result.json changed between binding and "
+                    "projection; the evidence is meant to be immutable"
+                )
+            result = loaded[0]
+        # Evidence binding did not accept projects nothing from its result:
+        # every result-derived field of that row is null.
         native = _load_native_summary(db_row, result)
         row = public_row(
             db_row,
@@ -1333,16 +1624,18 @@ def build_release(
             native=native,
         )
         rows.append(row)
-        if db_row["replay"] is not None:
-            backend = as_mapping(json.loads(str(db_row["replay"])).get("backend"))
-            identifier, _ = fixture_ref(json.loads(str(db_row["replay"])))
-            if identifier and backend.get("fixture_uri"):
-                fixture_sources.setdefault(identifier, str(backend["fixture_uri"]))
     rows.sort(key=sort_key)
 
+    def seekparquet(identifier: str) -> bool:
+        source = fixtures_seen.get(identifier)
+        return source is not None and source.layout == replay_contract.FIXTURE_LAYOUT_SEEKPARQUET
+
     def fetch(identifier: str) -> Mapping[str, Any] | None:
-        uri = fixture_sources.get(identifier)
-        if uri is None:
+        source = fixtures_seen.get(identifier)
+        uri = None if source is None else source.uri
+        if uri is None or seekparquet(identifier):
+            # A SeekParquet fixture has no bundle summary to read; one found
+            # beside it is not its record.
             return None
         try:
             return dict(json.loads(gcs.download_bytes(_fixture_metadata_uri(uri))))
@@ -1351,7 +1644,17 @@ def build_release(
         except Exception:
             return None
 
-    fixtures = build_fixtures(rows, fetch=fetch)
+    def manifest_rows(identifier: str) -> int | None:
+        if not seekparquet(identifier):
+            return None
+        backend = fixtures_seen[identifier].backend
+        if backend is None:
+            raise ExportError(
+                f"fixture {identifier}: {MANIFEST_UNREADABLE} (its replay document does not parse)"
+            )
+        return verified_manifest_count(identifier, backend, fixture_rows.GcsStore())
+
+    fixtures = build_fixtures(rows, fetch=fetch, manifest_rows=manifest_rows)
     subjects = build_subjects(rows)
 
     groups = counts_by(rows, lambda row: name_of(row["group_id"]))
@@ -1398,9 +1701,11 @@ def build_release(
             "id": "fixture-metadata-not-staged",
             "detail": (
                 "No staged fixture bundle summary was found for these fixtures, so their shape "
-                "metrics and object_count are null. observed_row_counts records the distinct "
-                "row counts successful attempts returned off the fixture; that is subject "
-                "output, not fixture cardinality, and no count-match judgement rests on it."
+                "metrics are null, and so is their object_count unless object_count_source "
+                "names another staged record (a SeekParquet manifest that hashes to the "
+                "fixture digest). observed_row_counts records the distinct row counts "
+                "successful attempts returned off the fixture; that is subject output, not "
+                "fixture cardinality, and no count-match judgement rests on it."
             ),
             "affects": unstaged,
         },
@@ -1519,7 +1824,91 @@ def build_release(
     )
 
 
-def readme_text(release: Release) -> str:
+@dataclass(frozen=True)
+class IndexEntry:
+    """One release as the index lists it, read from its own committed manifest."""
+
+    release_id: str
+    title: str
+    status: str
+    published_at: str
+
+
+def release_index(output_root: Path, current: IndexEntry) -> list[IndexEntry]:
+    """Every release under ``output_root``, the one being exported included.
+
+    Called before anything is written. Each other release is read from its
+    committed ``manifest.json`` and nothing else; its directory is never
+    written. Newest first by ``published_at``, then by release id. An output
+    root, a release directory or a manifest that cannot be read refuses the
+    export rather than dropping a release from the index silently: the
+    directory listing reports its errors, and a directory with no manifest at
+    all is simply not a release.
+    """
+    entries = {current.release_id: current}
+    try:
+        with os.scandir(output_root) as listing:
+            directories = sorted(entry.name for entry in listing if entry.is_dir())
+    except FileNotFoundError:
+        directories = []
+    except OSError as exc:
+        raise ExportError(f"{output_root} cannot be listed for the index: {exc}") from None
+    for name in directories:
+        if name == current.release_id:
+            continue
+        manifest_path = output_root / name / "manifest.json"
+        try:
+            raw = manifest_path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            raise ExportError(f"{manifest_path} cannot be listed in the index: {exc}") from None
+        try:
+            manifest = json.loads(raw)
+            entry = IndexEntry(
+                release_id=str(manifest["release_id"]),
+                title=str(manifest["title"]),
+                status=str(manifest["status"]),
+                published_at=str(manifest["published_at"]),
+            )
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ExportError(f"{manifest_path} cannot be listed in the index: {exc}") from None
+        if entry.release_id != name:
+            raise ExportError(
+                f"{manifest_path} names release {entry.release_id!r} in directory {name!r}"
+            )
+        entries[entry.release_id] = entry
+
+    def newest_first(entry: IndexEntry) -> tuple[float, str]:
+        try:
+            moment = datetime.fromisoformat(entry.published_at).timestamp()
+        except ValueError:
+            raise ExportError(
+                f"release {entry.release_id} has no ISO published_at ({entry.published_at!r})"
+            ) from None
+        return (-moment, entry.release_id)
+
+    return sorted(entries.values(), key=newest_first)
+
+
+def readme_text(release: Release, index: Sequence[IndexEntry] | None = None) -> str:
+    listed = (
+        list(index)
+        if index is not None
+        else [
+            IndexEntry(
+                release.spec.release_id,
+                release.spec.title,
+                release.spec.status,
+                str(release.manifest.get("published_at") or release.manifest["data_as_of"]),
+            )
+        ]
+    )
+    releases = "\n".join(
+        f"- [`{entry.release_id}/`]({entry.release_id}/) — {entry.title}\n"
+        f"  (`{entry.status}`, published {entry.published_at[:10]})"
+        for entry in listed
+    )
     return f"""# Public results
 
 Each directory under `results/` is one release of this study's public result
@@ -1571,8 +1960,9 @@ together. They are not a signature. Anyone editing a release can regenerate
 them, so the authentic boundary is the Git commit or tag, not the checksum
 file.
 
-`results/latest.json` points at the most recent release. Durable claims should
-cite a release path, not `latest`.
+`results/latest.json` points at the release exported most recently; the list
+under [Releases](#releases) holds every release, newest first by its
+`published_at`. Durable claims should cite a release path, not `latest`.
 
 ## Schema versions
 
@@ -1596,10 +1986,13 @@ yet publishable as a measurement. A measurement-purpose row that fails the gate
 stays in the data as `measurement_refused`: the run is recorded, its timing is
 not a measurement, and no figure draws it.
 
-A fixture's `object_count` is the staged bundle's count or `null`. It is never
-inferred from what a tool returned; `observed_row_counts` carries that
-separately, and "count matched the fixture" is only ever said against a staged
-count.
+A fixture's `object_count` is the staged count or `null`, and
+`object_count_source` says which record it came from: `staged-bundle-summary`
+(the bundle's staged `fixture.json`) or `seekparquet-manifest` (the sum of the
+part row counts in a SeekParquet manifest whose SHA-256 is the fixture digest).
+It is never inferred from what a tool returned; `observed_row_counts` carries
+that separately, and "count matched the fixture" is only ever said against a
+staged count.
 
 ## Correction policy
 
@@ -1631,8 +2024,7 @@ by hand for that.
 
 ## Releases
 
-- [`{release.spec.release_id}/`]({release.spec.release_id}/) — {release.spec.title}
-  (`{release.spec.status}`)
+{releases}
 """
 
 
@@ -1647,40 +2039,250 @@ RELEASE_FILES = (
 """Every generated file of a release directory; charts are checked by the renderer."""
 
 
+def refuse_aliased_destinations(
+    directory: Path, paths: Sequence[Path], index: Sequence[Path]
+) -> None:
+    """Refuse, before any write, a destination that is a link or lies outside its place.
+
+    Every release file must be a plain entry inside the release directory, which
+    is itself no link; the index files must be plain entries at the output
+    root. A link left in the tree (a stale path, a copy made with ``cp -s``)
+    would otherwise carry this export's writes into another release.
+    """
+    if directory.is_symlink():
+        raise ExportError(f"{directory} is a symlink; a release directory must be its own")
+    root = directory.parent.resolve()
+    own = root / directory.name
+    for path in [*paths, *index]:
+        if path.is_symlink():
+            raise ExportError(f"{path} is a symlink; every destination must be a plain file")
+    for path in paths:
+        parent = path.parent.resolve()
+        if parent != own and own not in parent.parents:
+            raise ExportError(f"{path} resolves outside the release directory {own}")
+    for path in index:
+        if path.parent.resolve() != root:
+            raise ExportError(f"{path} resolves outside the results root {root}")
+
+
+RELEASE_ROOT_FILES = frozenset(
+    {
+        "attempts.jsonl",
+        "summary.csv",
+        "fixtures.json",
+        "subjects.json",
+        "manifest.json",
+        "checksums.sha256",
+        *HANDWRITTEN_FILES,
+    }
+)
+"""Every file a release directory may hold at its root; the rest is `charts/`."""
+
+
+def unexpected_release_files(directory: Path) -> list[str]:
+    """What a release directory holds beyond its closed file set.
+
+    The set: ``RELEASE_ROOT_FILES`` at the root, and in ``charts/`` only a
+    chart's figure and CSV (``charts/<chart id>.svg``, ``.csv``). Nothing else is
+    sealed or passes validation, whatever the release's ceiling.
+    """
+    found: list[str] = []
+    for path in sorted(directory.rglob("*")):
+        relative = path.relative_to(directory)
+        name = relative.as_posix()
+        if path.is_dir() and not path.is_symlink():
+            if name != "charts":
+                found.append(f"{name}/")
+            continue
+        if len(relative.parts) == 1 and name in RELEASE_ROOT_FILES:
+            continue
+        if (
+            len(relative.parts) == 2
+            and relative.parts[0] == "charts"
+            and relative.suffix in {".svg", ".csv"}
+            and public_render.CHART_ID.fullmatch(relative.stem) is not None
+        ):
+            continue
+        found.append(name)
+    return found
+
+
+def refuse_unexpected_release_files(directory: Path) -> None:
+    """Refuse, before sealing, a release directory holding a file it may not."""
+    if not directory.is_dir():
+        return
+    unexpected = unexpected_release_files(directory)
+    if unexpected:
+        raise ExportError(
+            f"{directory} holds files a release may not ({', '.join(unexpected)}); "
+            "remove them before sealing"
+        )
+
+
+def enclosing_release(path: Path) -> Path | None:
+    """The release directory ``path`` lies in or is, judged by a release manifest.
+
+    ``path`` is resolved and it and every ancestor are looked at for a
+    ``manifest.json`` that names a release.
+    """
+    resolved = path.resolve()
+    for candidate in (resolved, *resolved.parents):
+        manifest = candidate / "manifest.json"
+        if not manifest.is_file():
+            continue
+        try:
+            document = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(document, Mapping) and "release_id" in document:
+            return candidate
+    return None
+
+
+def refuse_destination_of_another_release(
+    output_root: Path, directory: Path, release_id: str
+) -> None:
+    """Refuse an output root inside a release, or a directory holding another one.
+
+    The output root may not be, or lie inside, any existing release directory;
+    and if the release directory already holds a manifest, it must name the
+    release being exported.
+    """
+    enclosing = enclosing_release(output_root)
+    if enclosing is not None:
+        raise ExportError(
+            f"the output root {output_root} is inside the release directory {enclosing}; "
+            "a release is written beside the others, never inside one"
+        )
+    manifest = directory / "manifest.json"
+    if manifest.exists():
+        try:
+            existing = json.loads(manifest.read_text(encoding="utf-8")).get("release_id")
+        except (OSError, ValueError, AttributeError):
+            raise ExportError(f"{manifest} cannot be read to confirm whose release it is") from None
+        if existing != release_id:
+            raise ExportError(
+                f"{directory} holds release {existing!r}, not {release_id!r}; refusing to "
+                "write over another release"
+            )
+
+
+def refuse_undeclared_figures(spec: Path | None, charts: Path) -> None:
+    """Refuse a charts directory holding figures the chart spec no longer declares.
+
+    Sealing them would authenticate figures no spec stands behind; remove them,
+    or declare them again, first.
+    """
+    stale = public_render.undeclared_figures(spec, charts)
+    if stale:
+        raise ExportError(
+            f"{charts} holds figures no chart spec declares ({', '.join(stale)}); "
+            "remove them or declare them before sealing"
+        )
+
+
 def render_release(release: Release, output_root: Path, *, chart_spec: Path | None) -> list[Path]:
-    """Write every file of the release, then seal it with its own checksums."""
-    directory = output_root / canonical_release_id(release.spec.release_id, release.spec.path)
+    """Write every file of the release, then seal it with its own checksums.
+
+    Everything that can refuse runs before the first write: the frozen-release
+    and link guards, stale figures, the chart spec against the claim ceiling,
+    and the results index (every sibling manifest read, the index text checked
+    for private patterns). Each file is then replaced atomically in its own
+    directory.
+    """
+    release_id = canonical_release_id(release.spec.release_id, release.spec.path)
     refuse_frozen(release.spec.release_id, release.spec, "export")
-    refuse_frozen_destinations(
-        [
-            output_root,
+
+    def destinations(root: Path, chart_files: Sequence[Path]) -> list[Path]:
+        directory = root / release_id
+        return [
+            root,
             directory,
-            output_root / "latest.json",
-            output_root / "README.md",
+            root / "latest.json",
+            root / "README.md",
             *(directory / name for name in (*RELEASE_FILES, "charts")),
-            *(
-                public_render.chart_paths(chart_spec, directory / "charts")
-                if chart_spec is not None
-                else ()
-            ),
-        ],
+            *chart_files,
+        ]
+
+    # The frozen-release guard sees the paths as written, as before.
+    written_as = output_root / release_id
+    refuse_frozen_destinations(
+        destinations(
+            output_root,
+            public_render.chart_paths(chart_spec, written_as / "charts")
+            if chart_spec is not None
+            else [],
+        ),
         "export",
     )
-    # Validated, then resolved: directories are created along the path that
-    # was checked, never along a spelling whose `..` the check collapsed.
+    # Then the output root is resolved once, and every later check and write is
+    # anchored to it, final components unresolved so a link there is seen.
     output_root = output_root.resolve()
-    directory = directory.resolve()
+    directory = output_root / release_id
+    chart_files = (
+        public_render.chart_paths(chart_spec, directory / "charts")
+        if chart_spec is not None
+        else []
+    )
+    refuse_frozen_destinations(destinations(output_root, chart_files), "export")
+    refuse_aliased_destinations(
+        directory,
+        [*(directory / name for name in (*RELEASE_FILES, "charts")), *chart_files],
+        [output_root / "latest.json", output_root / "README.md"],
+    )
+    refuse_destination_of_another_release(output_root, directory, release_id)
+    refuse_unexpected_release_files(directory)
+    refuse_undeclared_figures(chart_spec, directory / "charts")
+    if chart_spec is not None and public_render.forbids_wall_time(release.spec.claim_ceiling):
+        public_render.refuse_wall_time_charts(chart_spec)
+
+    manifest = dict(release.manifest)
+    manifest["published_at"] = manifest["published_at"] or manifest["data_as_of"]
+    # The index lists every release present; `latest` is the one being exported.
+    index = release_index(
+        output_root,
+        IndexEntry(
+            release.spec.release_id,
+            release.spec.title,
+            release.spec.status,
+            str(manifest["published_at"]),
+        ),
+    )
+    latest = json_bytes(
+        {
+            "schema_version": ROW_SCHEMA_VERSION,
+            "release_id": release.spec.release_id,
+            "status": release.spec.status,
+            "path": f"{RELEASE_DIRNAME}/{release.spec.release_id}/",
+            "source_commit": release.manifest["source"]["repository_commit"],
+            "published_at": manifest["published_at"],
+        }
+    )
+    readme = readme_text(release, index).encode()
+    for name, payload in (("latest.json", latest), ("README.md", readme)):
+        hits = forbidden_hits(payload.decode())
+        if hits:
+            raise ExportError(f"results/{name} would publish {', '.join(sorted(set(hits)))}")
+
+    # Created along the anchored path every check above was made on.
     directory.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
 
     def write(relative: str, payload: bytes) -> None:
         path = directory / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(payload)
+        public_render.write_atomically(path, payload)
         written.append(path)
 
     write("attempts.jsonl", jsonl_bytes(release.rows))
-    write("summary.csv", summary_csv(release.rows, release.fixtures).encode())
+    write(
+        "summary.csv",
+        summary_csv(
+            release.rows,
+            release.fixtures,
+            omit_rates=public_render.forbids_wall_time(release.spec.claim_ceiling),
+        ).encode(),
+    )
     write("fixtures.json", json_bytes(release.fixtures))
     write("subjects.json", json_bytes(release.subjects))
     if chart_spec is not None:
@@ -1690,6 +2292,7 @@ def render_release(release: Release, output_root: Path, *, chart_spec: Path | No
                 rows=release.rows,
                 output_dir=directory / "charts",
                 fixtures=release.fixtures,
+                claim_ceiling=release.spec.claim_ceiling,
             )
         )
 
@@ -1704,8 +2307,6 @@ def render_release(release: Release, output_root: Path, *, chart_spec: Path | No
         if path.is_file():
             written.append(path)
 
-    manifest = dict(release.manifest)
-    manifest["published_at"] = manifest["published_at"] or manifest["data_as_of"]
     manifest["files"] = [
         {
             "path": path.relative_to(directory).as_posix(),
@@ -1720,21 +2321,9 @@ def render_release(release: Release, output_root: Path, *, chart_spec: Path | No
         f"{sha256_hex(path.read_bytes())}  {path.relative_to(directory).as_posix()}\n"
         for path in sorted(written, key=lambda item: item.relative_to(directory).as_posix())
     )
-    (directory / "checksums.sha256").write_text(checksums)
-
-    (output_root / "latest.json").write_bytes(
-        json_bytes(
-            {
-                "schema_version": ROW_SCHEMA_VERSION,
-                "release_id": release.spec.release_id,
-                "status": release.spec.status,
-                "path": f"{RELEASE_DIRNAME}/{release.spec.release_id}/",
-                "source_commit": release.manifest["source"]["repository_commit"],
-                "published_at": manifest["published_at"],
-            }
-        )
-    )
-    (output_root / "README.md").write_text(readme_text(release))
+    public_render.write_atomically(directory / "checksums.sha256", checksums.encode())
+    public_render.write_atomically(output_root / "latest.json", latest)
+    public_render.write_atomically(output_root / "README.md", readme)
     return [*written, directory / "checksums.sha256"]
 
 
@@ -1743,7 +2332,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--state", default=STATE_FILENAME, help="campaign.db path (sqlite3).")
     parser.add_argument("--release", type=Path, required=True, help="release spec YAML.")
     parser.add_argument("--output", type=Path, default=Path(RELEASE_DIRNAME))
-    parser.add_argument("--charts", type=Path, default=None, help="chart spec YAML.")
+    parser.add_argument(
+        "--charts",
+        type=Path,
+        default=None,
+        help=(
+            "chart spec YAML; default <release-id>.charts.yaml beside the release spec, if "
+            "present. A release with no chart spec publishes no figures."
+        ),
+    )
     parser.add_argument(
         "--cache-dir",
         type=Path,
@@ -1767,7 +2364,10 @@ def main(argv: list[str] | None = None) -> int:
                 repo_root=args.repo_root.resolve(),
                 adapter_root=args.adapter_root,
             )
-        written = render_release(release, args.output, chart_spec=args.charts)
+        charts = args.charts or public_render.release_chart_spec(
+            spec.release_id, args.release.parent
+        )
+        written = render_release(release, args.output, chart_spec=charts)
     except (ExportError, public_render.RenderError, OSError, KeyError, ValueError) as exc:
         print(f"public-export: {exc}", file=sys.stderr)
         return 1
