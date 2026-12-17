@@ -283,10 +283,16 @@ committed receipt. The harness enforces where such a build may be named: its
 entry carries `qualified=False`, and a plan that names it loads only from the
 build's own stage, `benchmark/plans/campaigns/<fixture
 stage>/instrument-qualification-<first 12 of its commit>/`, resolved under the
-repository's campaign tree. Loading such a plan for submission grants the
-launch that image, the grant travels in the rendered request (so a retry keeps
-it), and a request for the image without it is refused at render. The refusal
-names the image and its stage and points at the methodology's rule. When the
+repository's campaign tree. Every launch derives its grant afresh from the
+plan it launches: a plan in the stage earns a grant naming that stage, any
+other plan earns none. The render boundary then accepts the image only for a
+case that one of the stage's plans, loaded again, defines; the grant travels in
+the rendered request, and a retry re-checks the journaled case against the
+stage's plans the same way. The refusal names the image and its stage and
+points at the methodology's rule. This gate protects against a plan, an
+operator flag or a reused option putting an unqualified image into a row by
+mistake; it does not defend against a contributor writing code that constructs
+launch options to forge a grant, which review of code changes covers. When the
 receipt lands, the same change sets `qualified=True` on the entry and updates
 the expectation of the entry's drift-guard test, which pins the recorded
 state; from then on any plan may name the build. Which of the qualification's

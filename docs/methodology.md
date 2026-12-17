@@ -851,8 +851,10 @@ rule above, before any qualification has run; where they differ, this
 paragraph governs.
 
 1. **Arms.** A qualification may declare in advance more than one
-   configuration of the new image, each a named arm. The *image-only* arm sets
-   every server option to the default both images share. Other arms may also
+   configuration of the new image, each a named arm. The *image-only* arm
+   keeps the old arm's resolved allocation and every control both images take
+   exactly as the old arm sets them, and leaves the options only the new image
+   takes at their defaults. Other arms may also
    set options only the new image takes, and, where the new image's own
    documentation says such an option is to be set together with a shared one,
    that shared option too; the plan declares each such option and its value

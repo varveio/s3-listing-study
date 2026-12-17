@@ -8,13 +8,17 @@
 # selection place. Its rows are qualification runs only; no row relies on the
 # build until this qualification's receipt is committed.
 #
-# THIS ARM: new-a: the build, every option at its default
+# THIS ARM: new-a: the image-only arm (the build; old/'s allocation and shared controls; new-only options at their defaults)
 #
 # Arms, each its own plan, declared before any of their data (this directory):
 # - old/   the released v0.6.0 image, as the NARA rung recorded it, re-run now
 #          so both sides of each pair share a day and a zone;
-# - new-a/ the build with every option at its default: differs from old/ only
-#          in replay.server_image_uri;
+# - new-a/ the image-only arm: the build with old/'s resolved allocation and
+#          every control both images take exactly as old/ sets them (64 Parquet
+#          connections, 4,096 concurrent requests, the list index on at its
+#          default budget, and the rest below), and the options only the build
+#          takes at their defaults; it differs from old/ only in
+#          replay.server_image_uri;
 # - new-b/ the build with the listing index's density cap and budget raised:
 #          differs from old/ only in replay.server_image_uri and two declared
 #          options, replay_list_index_max_changes_per_page: 1000000 (only the
