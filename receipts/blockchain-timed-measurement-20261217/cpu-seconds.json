@@ -1,0 +1,19 @@
+{
+  "source": "each result.json's execution.user_cpu_seconds and execution.system_cpu_seconds, unchanged",
+  "attempts": [
+    {
+      "group": "b1-swath",
+      "attempt_id": "swath.0e3c76073a6c.s1",
+      "result_sha256": "72c4aa287e5aa637f71f84f8aab888b7118085695e3b60e15ce95efba6c53de8",
+      "user_cpu_seconds": 408.166915,
+      "system_cpu_seconds": 39.397743
+    },
+    {
+      "group": "b1-datachain",
+      "attempt_id": "datachain.0b8ab8d7ebf6.s1",
+      "result_sha256": "210451dc93106307a4c8b69889d1e114b8d59fddf312dd60a7053e2a6f482cc6",
+      "user_cpu_seconds": 1889.331734,
+      "system_cpu_seconds": 65.548787
+    }
+  ]
+}
