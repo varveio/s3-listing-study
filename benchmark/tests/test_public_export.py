@@ -2477,3 +2477,84 @@ def test_the_evidence_cache_never_lands_inside_a_release(tmp_path: Path) -> None
             pass
     assert _snapshot(release) == before
     assert not (release / "cache").exists()
+
+
+def _bar_row(attempt: str, value: float | None, evidence: str = "RESULT_BOUND") -> dict[str, Any]:
+    return {
+        "attempt_id": attempt,
+        "tool": {"name": "s3p", "mode": "ls-raw", "concurrency": 100},
+        "state": {"provider": "SUCCEEDED", "evidence": evidence},
+        "classification": {"replay_timing": "TIMING_VALID"},
+        "outcome": {"max_rss_kb": value},
+    }
+
+
+BAR_CHART = {
+    "id": "rss",
+    "kind": "bars",
+    "title": "t",
+    "caption": "one two three four five six seven eight nine ten",
+    "axis_label": "KiB",
+    "metric": "outcome.max_rss_kb",
+    "series_label": "{tool.name} c{tool.concurrency}",
+    "bar_label": "{attempt_id}",
+    "select": {"attempt_ids": ["s3p.a.s1", "s3p.b.s1", "s3p.c.s1"]},
+}
+
+
+def test_a_missing_bar_value_draws_no_bar_and_says_why() -> None:
+    rows = [
+        _bar_row("s3p.a.s1", 1000.0),
+        _bar_row("s3p.b.s1", None, evidence="MISSING_EVIDENCE"),
+        _bar_row("s3p.c.s1", None),
+    ]
+    svg = public_render.render_bars(BAR_CHART, rows, {})
+    # One background rect and one bar: neither missing value is drawn as a stub.
+    assert svg.count("<rect") == 2
+    assert "no bound evidence  s3p.b.s1" in svg
+    assert "no value  s3p.c.s1" in svg
+
+
+def test_a_chart_without_layout_keeps_its_geometry() -> None:
+    svg = public_render.render_bars(BAR_CHART, [_bar_row("s3p.a.s1", 1000.0)], {})
+    assert 'width="900"' in svg
+    assert svg.count(str(BAR_CHART["caption"])) == 2  # the description and one caption line
+    assert ">s3p c100<" in svg
+
+
+def test_layout_and_row_labels_set_the_columns_wrap_the_caption_and_name_rows() -> None:
+    chart = {
+        **BAR_CHART,
+        "layout": {"label_width": 300, "annotation_width": 250, "caption_chars": 20},
+        "row_labels": {"s3p.a.s1": "s3p c100 · NARA"},
+    }
+    svg = public_render.render_bars(chart, [_bar_row("s3p.a.s1", 1234567.0)], {})
+    assert 'width="1190"' in svg  # 300 + 10 + 630 + 250
+    assert ">s3p c100 · NARA<" in svg
+    assert ">1,234,567  s3p.a.s1<" in svg
+    assert ">one two three four<" in svg and ">nine ten<" in svg
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        ({"layout": {"label_width": 0}}, "positive integer"),
+        ({"layout": {"margin": 10}}, "layout takes only"),
+        ({"row_labels": {"s3p.z.s1": "x"}}, "does not list"),
+        ({"row_labels": {"s3p.a.s1": "{tool.name}"}}, "without braces"),
+    ],
+)
+def test_a_bad_layout_or_row_label_is_refused(extra: dict[str, Any], message: str) -> None:
+    with pytest.raises(public_render.RenderError, match=message):
+        public_render.render_bars({**BAR_CHART, **extra}, [_bar_row("s3p.a.s1", 1.0)], {})
+
+
+def test_layout_and_row_labels_are_permitted_under_the_no_wall_ceiling() -> None:
+    chart = {
+        **BAR_CHART,
+        "status": "rendered",
+        "csv_columns": ["attempt_id"],
+        "layout": {"label_width": 300},
+        "row_labels": {"s3p.a.s1": "s3p c100"},
+    }
+    assert public_render.no_wall_chart_problems(chart) == []

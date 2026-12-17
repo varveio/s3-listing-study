@@ -218,7 +218,7 @@ release's ceiling sets it false:
   labels (`{...}` placeholders), selection (`where` keys) and CSV columns. Its
   keys are a closed set (`id`, `status`, `kind`, `title`, `caption`,
   `axis_label`, `x_label`, `y_label`, `metric`, `x`, `y`, `csv_columns`,
-  `series_label`, `bar_label`, `select`), its selection takes only
+  `series_label`, `bar_label`, `select`, `row_labels`, `layout`), its selection takes only
   `attempt_ids`, `where` and `pick: all`, and any other reference, a parent
   mapping such as `outcome` included, refuses the chart spec before anything
   is written. Export, reseal, renderer and validator share the one check
@@ -583,6 +583,17 @@ between releases. Prefer explicit attempt ids where the figure exists to
 compare specific configurations — a "best per tool" rule quietly changes the
 comparison the next time the release is cut, which is fine for a survey and
 wrong for a head-to-head.
+
+A bar chart may also carry two optional keys. `layout` sets the label
+column's and the annotation column's widths in px (`label_width`,
+`annotation_width`) and wraps the caption at `caption_chars` characters; with
+it the values and axis ticks print with thousands separators. A chart without
+it is drawn exactly as before the key existed. `row_labels` maps an explicitly
+selected attempt id to a literal label that replaces `series_label` for that
+row: prose, not a template, so braces are refused and it references no field.
+A bar whose value is missing is drawn as no bar at all, labelled `no bound
+evidence` when the row's evidence is not `RESULT_BOUND` and `no value`
+otherwise.
 
 `best-successful-wall-per-tool` reads success from the row's outcome, not its
 provider state: the subject exited 0 inside its deadline and the worker's

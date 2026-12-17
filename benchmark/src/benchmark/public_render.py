@@ -28,6 +28,7 @@ import os
 import re
 import sys
 import tempfile
+import textwrap
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -247,7 +248,25 @@ def _text(x: float, y: float, body: str, *, size: float, fill: str, anchor: str 
     )
 
 
-def _frame(width: float, height: float, title: str, caption: str, body: str) -> str:
+def _frame(
+    width: float,
+    height: float,
+    title: str,
+    caption: str,
+    body: str,
+    caption_lines: Sequence[str] | None = None,
+) -> str:
+    """The SVG around a figure. ``caption_lines``, when given, draws the caption
+    wrapped, one line under the other, the last 16 px above the bottom edge; a
+    figure without a ``layout`` draws the single-line caption it always has."""
+    if caption_lines is not None:
+        first = height - 16 - CAPTION_LINE * (len(caption_lines) - 1)
+        caption_svg = "\n".join(
+            _text(24, first + CAPTION_LINE * index, line, size=11, fill=MUTED)
+            for index, line in enumerate(caption_lines)
+        )
+    else:
+        caption_svg = _text(24, height - 16, caption, size=11, fill=MUTED)
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:g} {height:g}" '
         f'width="{width:g}" height="{height:g}" role="img" '
@@ -259,9 +278,64 @@ def _frame(width: float, height: float, title: str, caption: str, body: str) -> 
         + "\n"
         + body
         + "\n"
-        + _text(24, height - 16, caption, size=11, fill=MUTED)
+        + caption_svg
         + "\n</svg>\n"
     )
+
+
+# A bar chart's optional `layout`: the width in px of the label column and of
+# the annotation column beside the bars, and the caption's wrap width in
+# characters. A figure without it is drawn exactly as before the key existed.
+LAYOUT_KEYS = frozenset({"label_width", "annotation_width", "caption_chars"})
+CAPTION_LINE = 15.0
+
+
+def chart_layout(chart: Mapping[str, Any]) -> dict[str, int] | None:
+    """The chart's `layout`, checked: a mapping of those keys to positive integers."""
+    layout = chart.get("layout")
+    if layout is None:
+        return None
+    if not isinstance(layout, Mapping) or not set(layout) <= LAYOUT_KEYS:
+        raise RenderError(f"chart {chart.get('id')}: layout takes only {sorted(LAYOUT_KEYS)}")
+    checked: dict[str, int] = {}
+    for key, value in layout.items():
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise RenderError(f"chart {chart.get('id')}: layout.{key} must be a positive integer")
+        checked[str(key)] = value
+    return checked
+
+
+def row_labels(chart: Mapping[str, Any]) -> dict[str, str]:
+    """The chart's literal `row_labels`, attempt id to label, checked.
+
+    A literal label replaces `series_label` for the attempt it names. It is
+    prose, not a template: braces are refused, so it references no row field,
+    and every key must be one of the chart's explicitly selected attempt ids.
+    """
+    labels = chart.get("row_labels")
+    if labels is None:
+        return {}
+    selection = chart.get("select")
+    explicit = set(selection.get("attempt_ids") or []) if isinstance(selection, Mapping) else set()
+    if not isinstance(labels, Mapping):
+        raise RenderError(f"chart {chart.get('id')}: row_labels is not a mapping")
+    for attempt, label in labels.items():
+        if attempt not in explicit:
+            raise RenderError(
+                f"chart {chart.get('id')}: row_labels names {attempt!r}, which "
+                "select.attempt_ids does not list"
+            )
+        if not isinstance(label, str) or "{" in label or "}" in label:
+            raise RenderError(
+                f"chart {chart.get('id')}: row_labels[{attempt!r}] must be a string without braces"
+            )
+    return {str(attempt): str(label) for attempt, label in labels.items()}
+
+
+def _bar_value(value: float, layout: Mapping[str, int] | None) -> str:
+    if layout is not None and float(value).is_integer():
+        return f"{int(value):,}"
+    return f"{float(value):g}"
 
 
 def render_bars(
@@ -275,10 +349,21 @@ def render_bars(
     if not numeric:
         raise RenderError(f"chart {chart['id']}: no numeric values to draw")
     top = _nice_ceiling(max(numeric))
+    layout = chart_layout(chart)
+    literal = row_labels(chart)
     left, right, head, foot = 210.0, 60.0, 62.0, 74.0
     band, gap = 34.0, 16.0
+    caption_lines: list[str] | None = None
+    if layout is not None:
+        left = float(layout.get("label_width", 200)) + 10.0
+        right = float(layout.get("annotation_width", 60))
+        if "caption_chars" in layout:
+            caption_lines = textwrap.wrap(
+                " ".join(str(chart["caption"]).split()), width=layout["caption_chars"]
+            )
+            foot += CAPTION_LINE * (len(caption_lines) - 1)
     height = head + foot + len(selected) * (band + gap)
-    width = 900.0
+    width = 900.0 if layout is None else left + 630.0 + right
     plot = width - left - right
     parts = []
     for index in range(5):
@@ -287,25 +372,36 @@ def render_bars(
             f'<line x1="{x:.1f}" y1="{head:.1f}" x2="{x:.1f}" y2="{height - foot:.1f}" '
             f'stroke="{GRID}" stroke-width="1"/>'
         )
+        tick = top * index / 4
         parts.append(
             _text(
-                x, height - foot + 16, f"{top * index / 4:g}", size=10, fill=MUTED, anchor="middle"
+                x,
+                height - foot + 16,
+                f"{tick:g}" if layout is None else _bar_value(tick, layout),
+                size=10,
+                fill=MUTED,
+                anchor="middle",
             )
         )
     for index, (row, value) in enumerate(zip(selected, values, strict=True)):
         y = head + index * (band + gap)
         failed = not isinstance(value, (int, float))
         length = 0.0 if failed else plot * float(value) / top
-        fill = FAILED_FILL if failed else PALETTE[index % len(PALETTE)]
-        parts.append(
-            f'<rect x="{left:.1f}" y="{y:.1f}" width="{max(length, 2.0):.1f}" '
-            f'height="{band:.1f}" fill="{fill}"/>'
-        )
+        # A missing value is drawn as no bar at all, never as a stub that reads
+        # like a small measured one.
+        if not failed:
+            parts.append(
+                f'<rect x="{left:.1f}" y="{y:.1f}" width="{max(length, 2.0):.1f}" '
+                f'height="{band:.1f}" fill="{PALETTE[index % len(PALETTE)]}"/>'
+            )
+        attempt = str(row.get("attempt_id"))
         parts.append(
             _text(
                 left - 10,
                 y + band * 0.62,
-                label_for(row, str(chart["series_label"]), fixtures),
+                literal[attempt]
+                if attempt in literal
+                else label_for(row, str(chart["series_label"]), fixtures),
                 size=12,
                 fill=INK,
                 anchor="end",
@@ -316,7 +412,11 @@ def render_bars(
             if chart.get("bar_label")
             else ""
         )
-        shown = "no value" if failed else f"{float(value):g}"
+        if failed:
+            evidence = (row.get("state") or {}).get("evidence")
+            shown = "no bound evidence" if evidence != "RESULT_BOUND" else "no value"
+        else:
+            shown = _bar_value(float(value), layout)
         parts.append(
             _text(
                 left + max(length, 2.0) + 8,
@@ -336,7 +436,14 @@ def render_bars(
             anchor="middle",
         )
     )
-    return _frame(width, height, str(chart["title"]), str(chart["caption"]), "\n".join(parts))
+    return _frame(
+        width,
+        height,
+        str(chart["title"]),
+        str(chart["caption"]),
+        "\n".join(parts),
+        caption_lines,
+    )
 
 
 def render_scatter(
@@ -541,6 +648,9 @@ CHART_KEYS = frozenset(
         "series_label",
         "bar_label",
         "select",
+        # Prose and geometry, never a row reference (row_labels refuses braces).
+        "row_labels",
+        "layout",
     }
 )
 SELECT_KEYS = frozenset({"attempt_ids", "pick", "where"})
@@ -689,6 +799,8 @@ def chart_paths(spec_path: Path, output_dir: Path) -> list[Path]:
                     parse_template(str(chart[key]))
                 except RenderError as exc:
                     raise RenderError(f"chart {chart['id']}: {key}: {exc}") from None
+        chart_layout(chart)
+        row_labels(chart)
     charts = [chart for chart in declared if chart.get("status") == "rendered"]
     files = [
         output_dir / f"{chart['id']}.{suffix}" for chart in charts for suffix in ("svg", "csv")
