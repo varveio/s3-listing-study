@@ -846,6 +846,39 @@ Before any new row relies on a build, the build is qualified. The rule:
 A later build, from another commit or a rebuild of the same one, is a new
 image and is qualified the same way against the image then relied on.
 
+**Instrument qualification by configuration — 2026-12-17.** This amends the
+rule above, before any qualification has run; where they differ, this
+paragraph governs.
+
+1. **Arms.** A qualification may declare in advance more than one
+   configuration of the new image, each a named arm. The *image-only* arm
+   keeps the old arm's resolved allocation and every control both images take
+   exactly as the old arm sets them, and leaves the options only the new image
+   takes at their defaults. Other arms may also
+   set options only the new image takes, and, where the new image's own
+   documentation says such an option is to be set together with a shared one,
+   that shared option too; the plan declares each such option and its value
+   before dispatch, with its basis.
+2. **Pairs.** Each arm is paired, cell for cell, with the old image's arm.
+   Within a pair everything both images support is identical except an arm's
+   declared options, which are the only difference besides the image itself.
+   Rule 1's "differ only in the replay image URI" and "only server options
+   both images take" hold for the image-only arm; for any other arm they hold
+   except for that arm's declared options.
+3. **Arms are judged independently.** An arm is qualified only if every one of
+   its declared pairs passes (rule 3); rule 4's "every declared pair" is read
+   per arm. The old arm's attempt for a cell is shared by the pairs of every
+   arm; if it fails rule 3's conditions after the one replacement rule 2
+   allows, every pair using it fails.
+4. **Precedence, fixed before dispatch.** The plan states the order in which
+   later stages choose among the arms that qualify, ending with the old image.
+   A configuration that was not declared cannot be qualified by that run.
+5. **Binding.** The harness records qualification per image (`qualified` on
+   its allow-list entry). The qualification record states the configuration
+   that qualified and that later stages use; a later plan on the image uses
+   exactly that configuration's declared options. Review enforces that
+   binding; the harness does not check option values against the record.
+
 ### Stage 2 — focused real-S3 validation
 
 After replay identifies the strongest configuration or small candidate set for

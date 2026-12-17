@@ -256,9 +256,8 @@ docker buildx build --platform linux/amd64 --target swath-replay \
 docker buildx imagetools inspect <registry>/swath-replay:main-<first 12 of the commit>
 ```
 
-The build the study is preparing is from `main` at
-`8506a81af0beb4adbf9ab357fa06c025df5827fa`, which takes both options above. It
-is not launchable until its digest is recorded.
+The study's one build so far is from `main` at
+`8506a81af0beb4adbf9ab357fa06c025df5827fa`; its record is the table below.
 
 **What is and is not reproducible.** The commit fixes the source; Swath's
 `Dockerfile` pins its Go toolchain image by digest and `go.sum` verifies every
@@ -277,15 +276,39 @@ different case from the same case on v0.6.0, and no recorded case or row
 changes. The two option fields enter a case's identity only when a plan states
 them.
 
-**Before a row relies on a build**, the build is qualified as the methodology
-states ([`methodology.md`](methodology.md), *Instrument builds from Swath
-`main`, 2026-12-16*).
+**Listed is not qualified.** No new row relies on a build until its
+qualification, as the methodology states it ([`methodology.md`](methodology.md),
+*Instrument builds from Swath `main`, 2026-12-16*, amended 2026-12-17), has a
+committed receipt. The harness enforces where such a build may be named: its
+entry carries `qualified=False`, and a plan that names it loads only from the
+build's own stage, `benchmark/plans/campaigns/<fixture
+stage>/instrument-qualification-<first 12 of its commit>/`, resolved under the
+repository's campaign tree. Every launch derives its grant afresh from the
+plan it launches: a plan in the stage earns a grant naming that stage, any
+other plan earns none. The render boundary then accepts the image only for a
+case that one of the stage's plans, loaded again, defines; the grant travels in
+the rendered request, and a retry re-checks the journaled case against the
+stage's plans the same way. The refusal names the image and its stage and
+points at the methodology's rule. This gate protects against a plan, an
+operator flag or a reused option putting an unqualified image into a row by
+mistake; it does not defend against a contributor writing code that constructs
+launch options to forge a grant, which review of code changes covers. When the
+receipt lands, the same change sets `qualified=True` on the entry and updates
+the expectation of the entry's drift-guard test, which pins the recorded
+state; from then on any plan may name the build. Which of the qualification's
+configurations later plans use is stated by its record and bound by review,
+not by the harness. The released v0.6.0 entry is qualified.
+
+**Who can pull it.** A build is pushed to the study's registry, which an
+outside reader cannot pull from. The recipe above, at the recorded commit, is
+how a reader obtains an equivalent image; it will have another digest (see
+*What is and is not reproducible*).
 
 Builds recorded:
 
-| image digest | Swath commit | options | built (UTC) | builder |
-| --- | --- | --- | --- | --- |
-| none yet | | | | |
+| image digest | Swath commit | reference | options | built (UTC) | builder | checked before listing |
+| --- | --- | --- | --- | --- | --- | --- |
+| `sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0` (OCI index; linux/amd64 manifest `sha256:b53a5d0e843e738273a17cbc6e7e40cf7ebe49c1b93e7406d064dac6ef2cee55`, read back from the registry) | `8506a81af0beb4adbf9ab357fa06c025df5827fa` | `us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay:main-8506a81af0be` | `head_object`, `replay_list_index_max_changes_per_page` | 2026-12-17, 00:17:49 to 00:19:40 | Docker Engine 29.7.2, buildx v0.36.1, from a clean clone detached at the commit, with the canonical command | `--version` prints `swath-replay devel (8506a81af0be…)`; runs as 65532:65532; `serve --help` lists `-head-object` and `-list-index-max-changes-per-page`; with defaults the list index reports `max_changes_per_page=8` and the gauge is published; with `--head-object` off the startup line carries no `head_object=` token and `/metrics` `serving` no `head_object` key. Not qualified. |
 
 ## What a deadline is
 

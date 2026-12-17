@@ -20,7 +20,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -1489,6 +1489,50 @@ def render_launch(
     return lines
 
 
+def qualified_launch_options(options: BatchOptions, plan: Plan, path: Path) -> BatchOptions:
+    """``options`` with the grant derived afresh from the plan being launched.
+
+    Any grant the incoming options carry is dropped: only a plan loaded from an
+    unqualified image's own qualification stage earns one
+    (``replay.qualification_grant``), and it names that stage.
+    """
+    grant = (
+        None
+        if plan.replay is None
+        else replay_contract.qualification_grant(
+            plan.replay.backend, path, bench.bench_dir() / "campaigns"
+        )
+    )
+    return replace(options, replay_qualification=grant)
+
+
+def stage_defines_case(stage: str, attempt: Attempt) -> bool:
+    """Whether a plan in the qualification ``stage`` defines ``attempt``'s case.
+
+    The stage's plans are loaded afresh from the campaign tree, so a grant
+    carried on options or read back from a frozen request is checked against
+    the plans, not trusted: the attempt's tool, config and replay document must
+    be one of their resolved cases.
+    """
+    campaigns = (bench.bench_dir() / "campaigns").resolve()
+    directory = (campaigns / stage).resolve()
+    if directory.parent.parent != campaigns or not directory.is_dir():
+        return False
+    config = json.loads(attempt.config)
+    for path in sorted(directory.rglob("*.yaml")):
+        if path.name.endswith(".rules.yaml"):
+            continue
+        for case in bench.Plan.load(path).cases:
+            if (
+                case.tool == attempt.tool
+                and case.replay is not None
+                and case.replay.canonical_json() == attempt.replay
+                and dict(case.config) == config
+            ):
+                return True
+    return False
+
+
 def cmd_submit(args: argparse.Namespace) -> int:
     if getattr(args, "executor", "gcp-batch") == "docker":
         from benchmark import docker_executor
@@ -1514,7 +1558,7 @@ def cmd_submit(args: argparse.Namespace) -> int:
     cases = selected_cases(loaded.cases, args.case)
     from benchmark.drivers.gcp_batch import _options
 
-    options = _options(args)
+    options = qualified_launch_options(_options(args), loaded, Path(args.plan))
     image_set = load_image_set(args.image_set, {case.tool for case in loaded.cases})
     # The capsules declare the chains, so what a plan comes to is knowable before
     # anything is contacted: N rows, M attempts, K slots.

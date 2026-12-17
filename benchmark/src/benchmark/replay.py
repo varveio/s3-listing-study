@@ -9,6 +9,7 @@ import math
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 from benchmark.contract import canonical_json
 
@@ -107,13 +108,16 @@ class ReplayImage:
     false). A build's command is not stated, it is derived: the one canonical
     ``SWATH_REPLAY_BUILD_COMMAND`` formatted with the entry's commit and
     reference, so the record cannot name another commit or target. ``options``
-    are the newer server options the image accepts.
+    are the newer server options the image accepts. ``qualified`` is false for an
+    image whose qualification (docs/methodology.md) has no committed receipt:
+    only a plan in an ``instrument-qualification-*`` stage directory may name it.
     """
 
     reference: str
     swath: str
     released: bool
     options: frozenset[str] = frozenset()
+    qualified: bool = False
 
     def __post_init__(self) -> None:
         unknown = sorted(self.options - set(GO_REPLAY_OPTIONS))
@@ -153,12 +157,106 @@ SWATH_REPLAY_BUILD_COMMAND = (
 
 
 def built_from_swath(
-    reference: str, commit: str, options: Iterable[str] = GO_REPLAY_OPTIONS
+    reference: str,
+    commit: str,
+    options: Iterable[str] = GO_REPLAY_OPTIONS,
+    *,
+    qualified: bool = False,
 ) -> ReplayImage:
     """The entry for an image built with SWATH_REPLAY_BUILD_COMMAND at ``commit``."""
     return ReplayImage(
-        reference=reference, swath=commit, released=False, options=frozenset(options)
+        reference=reference,
+        swath=commit,
+        released=False,
+        options=frozenset(options),
+        qualified=qualified,
     )
+
+
+# The stage directories whose plans may name a listed but unqualified image:
+# the plans that run its qualification.
+QUALIFICATION_STAGE_PREFIX = "instrument-qualification-"
+
+
+def qualification_stage(image: ReplayImage) -> str:
+    """The one stage directory whose plans may name ``image`` before it qualifies."""
+    return QUALIFICATION_STAGE_PREFIX + image.swath[:12]
+
+
+def _image_entry(backend: ReplayBackend) -> tuple[str, ReplayImage] | None:
+    digest = backend.server_image_uri.rpartition("@")[2]
+    image = APPROVED_GO_REPLAY_IMAGES.get(digest)
+    return None if image is None else (digest, image)
+
+
+def in_qualification_stage(image: ReplayImage, plan_path: Path, campaigns_root: Path) -> bool:
+    """Whether ``plan_path`` lies in ``image``'s own qualification stage.
+
+    That is ``<campaigns_root>/<fixture stage>/<qualification_stage(image)>/.../<plan>``,
+    with ``campaigns_root`` the repository's ``benchmark/plans/campaigns``, both
+    resolved: a matching directory elsewhere, a matching file name or another
+    image's stage does not count.
+    """
+    try:
+        relative = plan_path.resolve().relative_to(campaigns_root.resolve())
+    except ValueError:
+        return False
+    parts = relative.parts
+    return len(parts) >= 3 and parts[1] == qualification_stage(image)
+
+
+def qualification_grant(
+    backend: ReplayBackend, plan_path: Path, campaigns_root: Path
+) -> str | None:
+    """The qualification stage this plan earns, or ``None``.
+
+    The stage is the plan's ``<fixture stage>/instrument-qualification-<commit>``
+    directory relative to the campaign tree, granted only when the plan names an
+    unqualified image and lies in that image's own stage. The render boundary
+    accepts the image only for a case one of that stage's plans defines.
+    """
+    entry = _image_entry(backend)
+    if entry is None or entry[1].qualified:
+        return None
+    if not in_qualification_stage(entry[1], plan_path, campaigns_root):
+        return None
+    parts = plan_path.resolve().relative_to(campaigns_root.resolve()).parts
+    return f"{parts[0]}/{parts[1]}"
+
+
+def unqualified_refusal(image: ReplayImage) -> str:
+    return (
+        f"replay server {image.describe()} is listed but not qualified: until its "
+        'qualification receipt is committed (docs/methodology.md, "Instrument builds from '
+        'Swath main"), only a plan in its own qualification stage, '
+        f"benchmark/plans/campaigns/<fixture stage>/{qualification_stage(image)}/, may name it"
+    )
+
+
+def unqualified_image_refusal(
+    backend: ReplayBackend, plan_path: Path, campaigns_root: Path
+) -> str | None:
+    """Why a plan may not name its replay image yet, or ``None`` if it may."""
+    entry = _image_entry(backend)
+    if entry is None or entry[1].qualified:
+        return None
+    if in_qualification_stage(entry[1], plan_path, campaigns_root):
+        return None
+    return unqualified_refusal(entry[1])
+
+
+def require_launchable_image(backend: ReplayBackend, granted: str | None) -> ReplayImage:
+    """The render boundary's first check: approved, and qualified or granted a stage.
+
+    A granted stage must be this image's own; whether the case is one that
+    stage's plans define is checked beside it, where the plans can be loaded.
+    """
+    image = require_approved_go_image(backend.server_image_uri)
+    if image.qualified:
+        return image
+    if granted is None or granted.split("/")[-1] != qualification_stage(image):
+        raise ReplayError(unqualified_refusal(image))
+    return image
 
 
 # The Go replay images this harness launches, by image digest. Stating
@@ -168,15 +266,20 @@ def built_from_swath(
 # a recorded attempt names them.
 APPROVED_GO_REPLAY_IMAGES: dict[str, ReplayImage] = {
     "sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d": ReplayImage(
-        reference="ghcr.io/varveio/swath-replay:0.6.0", swath="v0.6.0", released=True
+        reference="ghcr.io/varveio/swath-replay:0.6.0",
+        swath="v0.6.0",
+        released=True,
+        qualified=True,
     ),
-    # The build from Swath main at 8506a81af0beb4adbf9ab357fa06c025df5827fa takes
-    # both newer options. It is listed once the operator has built it and recorded
-    # its digest, as one line in this form (the runbook's procedure):
-    #   "sha256:<digest>": built_from_swath(
-    #       "<registry>/swath-replay:main-8506a81af0be",
-    #       "8506a81af0beb4adbf9ab357fa06c025df5827fa",
-    #   ),
+    # Built 2026-12-17 from Swath main; its record is in docs/instrument.md. Listed,
+    # not qualified: only plans in its own stage, campaigns/<fixture
+    # stage>/instrument-qualification-8506a81af0be/, may name it. Adding
+    # qualified=True here, with the drift-guard test's expectation in
+    # test_replay.py, lands with its qualification receipt.
+    "sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0": built_from_swath(
+        "us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay:main-8506a81af0be",
+        "8506a81af0beb4adbf9ab357fa06c025df5827fa",
+    ),
 }
 LATENCY_MODEL_FIELDS = ("deadlines_ms", "scale", "jitter")
 WARMUP_COUNT_FIELDS = ("structure_probes", "pivot_probes", "worker_pages")
