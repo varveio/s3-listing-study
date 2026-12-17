@@ -6,7 +6,9 @@ and the evidence behind every observation. This page is the map: who is in
 the study, which listing strategy each one uses, and where each stood in the
 `2026-09-scale-diagnostics` release, the Java-era scale diagnostics. The
 current release, `2026-12-functional-screen`, screened thirteen of these
-tools on the Go replay server under pre-registered rules; each tool's
+tools on the Go replay server under rules committed before the data (one
+reading of the selection order came after the first fixture's attempts);
+each tool's
 outcome in it is a row of its report's
 [outcome matrix](../results/2026-12-functional-screen/REPORT.md#outcome-matrix).
 

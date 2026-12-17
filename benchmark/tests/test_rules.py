@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import random
 import re
@@ -448,6 +449,60 @@ def test_the_committed_rules_files_bind_their_screen_plans() -> None:
             continue
         with pytest.raises(bench.PlanError, match=f"frozen at tag {re.escape(frozen.tag)}"):
             rules.load_plan_rules(plan)
+
+
+def _unfrozen_pair(tmp_path: Path, relative: str) -> Path:
+    """A copy of a committed screen plan, one comment line added, and its rules
+    file rebound to the copy's bytes: a new plan the freeze does not touch, with
+    the committed declarations."""
+    source = ROOT / "benchmark/plans/campaigns" / relative
+    plan = tmp_path / relative
+    plan.parent.mkdir(parents=True)
+    plan.write_bytes(source.read_bytes() + b"# A test copy: not the bytes any release cites.\n")
+    digest = hashlib.sha256(plan.read_bytes()).hexdigest()
+    committed = rules.rules_path_for(source).read_text(encoding="utf-8")
+    old = yaml.safe_load(committed)["plan_sha256"]
+    rules.rules_path_for(plan).write_text(committed.replace(old, digest), encoding="utf-8")
+    return plan
+
+
+def test_a_rules_file_declares_serial_and_accumulating_modes_over_a_manifest_count(
+    tmp_path: Path,
+) -> None:
+    plan = _unfrozen_pair(tmp_path, "fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml")
+    loaded = rules.load_plan_rules(plan)
+    assert (loaded.staged_rows, loaded.staged_source) == (4081170, "manifest")
+    assert loaded.exclusions == {}
+    assert loaded.accumulating == {
+        rules.ModeRef("s3-fast-list", "list"),
+        rules.ModeRef("s3-fast-list", "list-hinted-fixture"),
+        rules.ModeRef("rclone", "recursive-walk"),
+    }
+    assert set(loaded.serial) == {
+        rules.ModeRef("aws-cli", "s3api-v2-text"),
+        rules.ModeRef("minio-mc", "recursive-json"),
+        rules.ModeRef("s3kor", "list"),
+        rules.ModeRef("rclone", "recursive-fastlist"),
+        rules.ModeRef("s5cmd", "recursive-with-dirs"),
+        rules.ModeRef("s3-fast-list", "list"),
+    }
+    assert all(set(shapes.values()) == {0} for shapes in loaded.serial.values())
+
+
+def test_a_rules_file_declares_a_per_mode_exclusion(tmp_path: Path) -> None:
+    plan = _unfrozen_pair(tmp_path, "nara-replay/go-screen/nara-1950-census.yaml")
+    loaded = rules.load_plan_rules(plan)
+    assert (loaded.staged_rows, loaded.staged_source) == (13540310, "manifest")
+    assert loaded.exclusions == {rules.ModeRef("rclone", "recursive-walk"): 4}
+    assert loaded.accumulating == {rules.ModeRef("rclone", "recursive-walk")}
+    assert loaded.serial == {}
+
+
+def test_a_rules_file_bound_to_other_plan_bytes_is_refused(tmp_path: Path) -> None:
+    plan = _unfrozen_pair(tmp_path, "nara-replay/go-screen/nara-1950-census.yaml")
+    plan.write_bytes(plan.read_bytes() + b"# edited after the rules were written\n")
+    with pytest.raises(rules.RulesError, match="written for other plan bytes"):
+        rules.load_plan_rules(plan)
 
 
 def test_every_screen_plan_has_its_rules_file() -> None:

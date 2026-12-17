@@ -2432,6 +2432,47 @@ def _go_screen_cell(case: Case) -> tuple[object, ...]:
     )
 
 
+GO_SCREEN_SHARDS = "ac08e1bcaca29450c1ea1b553d5da30760580bc99abce7715755ad6a67bcae54"
+GO_SCREEN_HINTS = "8b67bead165e9e88644f74ddc5c690e0879235cfaf5384d569e51a632a635773"
+
+
+def test_a_go_screen_copy_renders_every_cell_on_spot_with_its_own_companions(
+    tmp_path: Path,
+) -> None:
+    """The committed rung is frozen; a copy whose bytes differ is a new plan and
+    renders. Every cell is one Spot job on its own box, the serial ones on the
+    small machine, and each assisted cell's staging checks the digest of its own
+    companion (s5cmd's shard file, s3-fast-list's hints) and no other."""
+    copy = tmp_path / "draft" / "go-screen" / GO_SCREEN.name
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes(GO_SCREEN.read_bytes() + b"# A test copy: not the bytes any release cites.\n")
+    plan = Plan.load(copy)
+    images = image_set(tmp_path / "images")
+    staged: dict[str, set[str]] = {}
+    machines: set[tuple[str, str]] = set()
+    for case in plan.cases:
+        launch = context(plan, case, images)
+        attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+        request = gcp_batch.render_batch_job(
+            attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
+        )
+        policy = request["allocationPolicy"]["instances"][0]["policy"]
+        assert policy["provisioningModel"] == "SPOT"
+        assert policy["machineType"] == case.resources.machine_type
+        machines.add((case.mode, policy["machineType"]))
+        staging = request["taskGroups"][0]["taskSpec"]["runnables"][0]["container"]["commands"][1]
+        for digest in (GO_SCREEN_SHARDS, GO_SCREEN_HINTS):
+            assert (digest in staging) is (digest in dict(case.config).values())
+            if digest in staging:
+                staged.setdefault(digest, set()).add(case.mode)
+    assert staged == {
+        GO_SCREEN_SHARDS: {"fanout-fixture-with-dirs"},
+        GO_SCREEN_HINTS: {"list-hinted-fixture"},
+    }
+    assert ("s3api-v2-text", "n4-highcpu-4") in machines
+    assert ("fanout-fixture-with-dirs", "n4-highcpu-8") in machines
+
+
 def test_a_go_screen_copy_without_its_companion_digests_refuses_the_assisted_cells(
     tmp_path: Path,
 ) -> None:

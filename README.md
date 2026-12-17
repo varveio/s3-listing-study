@@ -13,10 +13,11 @@ works, run it, and write down what happened, with enough detail that you can
 check us.
 
 > **Current release: `2026-12-functional-screen`.** Thirteen tools screened
-> on the Go replay server under pre-registered rules, with ten controls and a
-> four-cell live-S3 stage. It records what completed and what each run
-> returned, not a benchmark and not a ranking; Swath, which we build, was not
-> selected by the draw.
+> on the Go replay server under rules committed before the data (one reading
+> of the selection order was adopted after the first fixture's attempts and
+> is disclosed), with ten controls and a four-cell live-S3 stage. It records
+> what completed and what each run returned, not a benchmark and not a
+> ranking; neither Swath configuration, the tool we build, was selected.
 >
 > **Earlier release: `2026-09-scale-diagnostics`**, not superseded: the
 > Java-era scale diagnostics, ten tools on replay fixtures from 4 million to
@@ -45,12 +46,13 @@ is being crowned. If you maintain one of these tools and we got it wrong,
 [please tell us](CONTRIBUTING.md); that is the most useful contribution this
 repo can get.
 
-## What we found, in one paragraph
+## What the 2026-09 release found, in one paragraph
 
 The interesting result is not who is fastest. It is that the tools use one
 of four strategies, and each strategy runs into a different wall for a
 different reason. **Serial** tools (aws-cli, minio-mc, s3kor, s5cmd on its
-own) are correct and tiny in memory but page one request at a time, so 143
+own) returned the fixture's count and used little memory, but page one
+request at a time, so 143
 million objects would be about 143,000 sequential requests. **Prefix
 discovery** (rclone's walk, s7cmd) fans out across directories, which is
 fast on a bushy namespace and collapses on a flat one: rclone's walk filled
@@ -69,10 +71,10 @@ with the runs behind each sentence, is on the [findings page](RESULTS.md).
   memory it used, what happened at the largest size we tried, and where the
   study chose not to go further.
 - **Do not take:** a speed ranking. Most runs went through a replay server
-  that imitates S3 with a fixed latency, that server had a defect that
-  happens to slow our own tool, the setups were not equal everywhere, and
-  each cell is a single run. The release's `manifest.json` says all of this
-  in machine-readable form.
+  that imitates S3 with a fixed latency, the Java-era server behind the
+  2026-09 release had a defect that happens to slow our own tool, the setups
+  were not equal everywhere, and each cell is a single run. Each release's
+  `manifest.json` carries its claim ceiling in machine-readable form.
 - **Also do not take:** a promise of reproducibility. You can audit every
   run (its command, versions, image digests, outcome), but the fixture bytes
   and the raw logs are not published, so you cannot rerun the identical

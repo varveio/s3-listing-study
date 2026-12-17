@@ -17,47 +17,65 @@ bounds what may be read from it:
   scale diagnostics, ten tools on replay fixtures from 4 million to 143
   million objects and single live-S3 runs of Swath's Java implementation.
 
-We build Swath and we run this study; every page says so. Swath ran in the
-2026-12 screen under the same rules as every other tool, and it was not
-selected: the draw that settled range splitting chose s3p.
+Varve maintains this repository and builds Swath, one of the tools in it;
+every page says so. Swath ran in the 2026-12 screen under the same rules as
+every other tool, and it was not selected.
 
 ## The 2026-12 functional screen
 
 ### What was run
 
 Thirteen tools, 28 configurations, against three staged replay fixtures in
-turn (FourCast, 4.08 million objects; NARA, 13.5 million; a flat
-namespace, 13.9 million), under rules registered in the
-[methodology](docs/methodology.md) before the data: a configuration went on
-to the next fixture only if it passed the previous one, and the serial and
-assisted modes stayed on the first. Two
-configurations were then selected by a pre-registered rule and ran once
-more on a 143-million-object fixture. Ten controls and revisits repeated
-FourCast and NARA cells once on a newer replay build. Finally the two selected
-configurations ran once each against the live FourCast bucket, between two
-aws-cli reference listings. Each cell ran once, on Spot, apart from one
-replacement the rules allow.
+turn (FourCast, 4,081,170 objects; NARA, 13,540,310; a flat namespace,
+13,868,442). A configuration went on to the next fixture only if it passed
+the previous one, and the serial and assisted modes stayed on the first.
+Two configurations were then selected, one per listing category, and ran
+once more on a fixture of 143,008,674 objects. Ten controls and revisits
+repeated FourCast and NARA cells once on a newer replay build. Finally the
+two selected configurations ran once each against the live FourCast bucket,
+between two aws-cli reference listings. Each cell ran once, on Spot, apart
+from one replacement the rules allow.
+
+What was fixed before the data, and what was not
+([methodology](docs/methodology.md), "Limits of the screen's rules,
+recorded — 2026-12-17"): the screen's rules, eligibility, the selection order
+and the draw's seed were committed before the first FourCast attempt. The
+reading that "documented default width" means every stated setting at its
+default was adopted after the FourCast attempts, before NARA and flat ran,
+and it decided the prefix-discovery place.
 
 ### What may be read from it
 
-- **Each cell's outcome class.** 52 fixture cells passed, two were the tool's
-  own result (rclone's walk at width 8 on NARA, whose timeout was below the
-  walk's least possible time, and at width 64 on the flat fixture), one is
-  unresolved (ps3 at prefix count 5000 on FourCast), and the rest were not
+- **Each cell's outcome class.** Over the four fixtures, 52 cells passed, 2
+  completed (the post-selection cells on the 143-million fixture), 2 were the
+  tool's own result (rclone's walk at width 8 on NARA, whose timeout was
+  below the walk's least possible time, and at width 64 on the flat fixture),
+  1 is unresolved (ps3 at prefix count 5000 on FourCast), and 55 were not
   run, each for a stated reason.
-- **Counts.** Each row's count against the fixture's staged count. That is
-  count agreement, not key-by-key verification.
+- **Counts.** Each row's count against its expected count: the fixture's
+  staged count, less any exclusion its mode registered. On NARA, rclone's
+  walk, Daft and DataChain omit the fixture's four zero-byte directory
+  markers by design, so their expected count is 13,540,306 against the
+  staged 13,540,310; five passing NARA cells and two NARA controls matched
+  that lower count. Either way this is count agreement, not key-by-key
+  verification.
 - **The selection and how it was drawn.** In prefix discovery the rule's
-  preferences (all five contract fields, then documented defaults) left one
-  configuration: s7cmd at width 64, depth 2. In range splitting they left two,
-  s3p at width 100 and Swath at width 64, and a seeded draw over their case
-  ids chose s3p. Both selected configurations completed on the 143-million
-  fixture with the staged count.
+  preferences (all five contract fields, then every stated setting at its
+  documented default) left one configuration: s7cmd at width 64, depth 2. In
+  range splitting they left two, s3p at width 100 and Swath at width 64, and
+  a seeded draw over their case ids chose s3p. Both selected configurations
+  completed on the 143-million fixture with the staged count.
+- **Swath.** Both Swath configurations, widths 16 and 64, passed all three
+  rungs. Width 16 left the selection at the documented-default step (its
+  width is not the default); width 64 lost the seeded draw. Swath v0.6.0's
+  range engine caps a bounded range's structure probe at two folder levels,
+  a fixed constant its source attributes to the FourCast bucket; no cell
+  compensates for it.
 - **The live stage's completion and count agreement.** All four live
   attempts completed, and both selected configurations returned 4,081,170
   rows, the count both references returned.
-- **The controls.** All ten completed with the staged count; they change no
-  outcome above.
+- **The controls.** All ten completed with their mode's expected count; they
+  change no outcome above.
 
 ### What may not
 
@@ -73,10 +91,21 @@ replacement the rules allow.
   by count only; their products are retained, and no step compared them key
   by key.
 
+The live rows carry these disclosures wherever they appear. Every s7cmd row,
+live included, passed a 15,000 ms connect timeout, inherited study setup
+whose reason no committed record states. The stage was gated on listing: its
+access check ([record](receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217-105518/README.md)) passed unsigned and signed listing,
+and answered the signing role's `HeadObject` of an existing key 403 and of an
+absent key 404, and the unsigned ones 200 and 404; no cell sends
+`HeadObject`. The check and the signed s3p cell named the credential's latest
+version, not a numbered one, and which version each received is not recorded.
+
 | claim | attempt | source |
 | --- | --- | --- |
 | s7cmd c64 depth 2 passed on FourCast | `s7cmd.f47bf138c161.s1` | row |
 | the draw's inputs, s3p c100 and Swath c64 on FourCast | `s3p.eb6e7222bc60.s1`, `swath.2acf57b2d50a.s1` | rows; the draw in the [selection record](receipts/2026-12-screen-selection.md) |
+| Swath c16 passed FourCast, NARA and flat | `swath.f7bfce5dfec9.s1`, `swath.f73a59bbbafe.s1`, `swath.e930e4ed97f4.s1` | rows |
+| Swath c64 passed FourCast, NARA and flat | `swath.2acf57b2d50a.s1`, `swath.8e11eb1e0c13.s1`, `swath.089535cb4e74.s1` | rows |
 | ps3 prefix count 5000 unresolved: no bound evidence, then a timeout | `ps3.0b5e4e28d5ae.s1`, `ps3.0b5e4e28d5ae.s2` | row |
 | both selected configurations, 143,008,674 of 143,008,674 | `s3p.38cc6330df3c.s1`, `s7cmd.66ceb4eaabe2.s1` | row |
 | live: references, 4,081,170 rows each | `aws-cli.c1e164fa98c1.s1`, `aws-cli.c1e164fa98c1.s2` | row |
@@ -86,6 +115,10 @@ replacement the rules allow.
 cell, the instrument's grades, the controls, the live stage and every
 disclosure. The rows are in
 [`results/2026-12-functional-screen/`](results/2026-12-functional-screen/).
+The per-tool pages under [`tools/`](tools/README.md) still describe each
+tool's 2026-09 standing; for 2026-12, a tool's outcome is its row in the
+report's
+[outcome matrix](results/2026-12-functional-screen/REPORT.md#outcome-matrix).
 
 ## The 2026-09 release: Java-era scale diagnostics
 
@@ -120,11 +153,11 @@ allowed, 32 writer lanes, TSV + zstd, one run each. Memory stays around 10 to
 
 What to read into it, and what not to:
 
-- **The flat bucket is the best case.** `elevation-tiles-prod` has ten
+- **The flat bucket differs in shape.** `elevation-tiles-prod` has ten
   billion keys in one flat namespace, so every request returns a full page
-  and there is no directory structure to probe. That is why it runs at
-  under two minutes per billion while the hierarchical buckets take three
-  to three and a half. Expect the slower figure for a bucket with structure.
+  and there is no directory structure to probe. Its single run came in under
+  two minutes per billion, and the hierarchical buckets' single runs at three
+  to three and a half; one run per bucket says nothing about another bucket.
 - **Why 0.3.2 is faster than the day before.** The same five buckets on
   Swath 0.3.1, same machine, took 1.35 to 4.4 times longer (the ten-billion
   run: 1 hour 22 minutes). Swath 0.3.2 fixes a wakeup storm in the pipeline
@@ -304,7 +337,7 @@ or the tool's source.
 - **[The measurement plan](docs/methodology.md)**, written before the
   comparative runs, with its dated changes.
 - **[Per-tool pages](tools/README.md)**: how each tool lists, its groundwork
-  evidence, and its standing in each release.
+  evidence, and its standing in the 2026-09 release.
 - **[How this work came together](https://sagi.org/posts/how-i-built-swath/)**:
   the story behind Swath, the tool survey, the replay instrument, and this
   study. It provides context; result provenance is in the attempt tables above.

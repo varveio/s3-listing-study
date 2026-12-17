@@ -1506,8 +1506,9 @@ def test_a_tool_registered_later_leaves_every_committed_plan_as_it_is(tmp_path: 
     plans = [plan for plan, _ in inventory]
     assert REPEATABILITY in plans
     # A plan bound to a frozen release is not listed: it no longer loads here.
-    assert FOURCAST_RUNG not in plans
-    assert not any("/go-screen-addendum-" in plan for plan in plans)
+    frozen = {path for _, (_, bound, _) in FROZEN_RELEASES.items() for path in bound}
+    assert FOURCAST_RUNG in frozen
+    assert not frozen & set(plans)
     before = {plan: (ROOT / plan).read_bytes() for plan in plans}
     registered = {*TOOLBOX_TOOLS, LATE_TOOL}
     committed = bench.load_late_registrations()
@@ -1731,6 +1732,42 @@ def test_the_inventory_lists_a_plan_named_like_a_companion_file(
     listed, skipped = bench.late_registration_inventory(LATE_TOOL, root=tmp_path)
     assert [path for path, _ in listed] == [f"benchmark/plans/stage/{bucket}.yaml"]
     assert skipped == ()
+
+
+def test_a_replay_case_mints_the_recorded_case_id_from_its_recorded_slices(
+    tmp_path: Path,
+) -> None:
+    """A fixed replay identity vector: the NARA rung's two cells, as the
+    qualification's old arm restates them, resolved from a copy of that plan
+    (the committed one is frozen) with the tool and platform slices the NARA
+    receipt records, mint the case ids that receipt records."""
+    from benchmark import campaign
+
+    relative = "nara-replay/instrument-qualification-8506a81af0be/old/nara-1950-census.yaml"
+    copy = tmp_path / "old" / "nara-1950-census.yaml"
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes(
+        (ROOT / "benchmark/plans/campaigns" / relative).read_bytes()
+        + b"# A test copy: not the bytes any release cites.\n"
+    )
+    receipt = json.loads((ROOT / "receipts/nara-go-screen-20261216/receipt.json").read_text())
+    resolved = receipt["resolved_cases"]
+    plan = bench.Plan.load(copy)
+    recorded = {"s7cmd": "s7cmd.13d9eeb44e9a", "s3p": "s3p.f65153832eb5"}
+    assert sorted(case.tool for case in plan.cases) == ["s3p", "s7cmd"]
+    for case in plan.cases:
+        assert case.replay is not None
+        inputs = resolved[recorded[case.tool]]
+        minted, _ = campaign.case_identity(
+            case,
+            auth_role=case.auth_role,
+            target_bucket=plan.bucket,
+            target_region=plan.region,
+            location=inputs["environment"]["location"],
+            tool_slice=inputs["tool_slice_sha256"],
+            platform=inputs["platform_sha256"],
+        )
+        assert minted == recorded[case.tool]
 
 
 QUALIFICATION_STAGE_PLAN = (

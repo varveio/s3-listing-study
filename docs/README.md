@@ -45,7 +45,9 @@ Published results live outside `docs/`, in the release directories under
 index.
 
 The current release is `2026-12-functional-screen`: thirteen tools screened
-on the Go replay server under pre-registered rules, with ten controls and a
+on the Go replay server under rules committed before the data (one reading
+of the selection order came after the first fixture's attempts), with ten
+controls and a
 four-cell live-S3 stage; its written companion is
 [`../results/2026-12-functional-screen/REPORT.md`](../results/2026-12-functional-screen/REPORT.md).
 The earlier `2026-09-scale-diagnostics` is not superseded: it remains the

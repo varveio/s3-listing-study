@@ -11,7 +11,8 @@ capsule paths against replay, plus representative shapes against ordinary S3.
 The replay one that runs at HEAD is
 [`canaries/go-replay/`](canaries/go-replay/noaa-nws-fourcastnetgfs-pds.yaml),
 on the Go server; `runner-replay-canary.yaml` is the Java-era one and is refused
-at render, like every replay plan behind the 2026-09 release.
+at render. The replay plans the 2026-09 release binds are refused earlier, at
+load.
 [`campaigns/`](campaigns/) holds the capacity, tuning, and measurement plans
 that make up an actual campaign; treatment and stage directories allow one
 bucket to have multiple plans without weakening the filename-to-bucket guard.
