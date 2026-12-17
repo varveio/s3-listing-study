@@ -15,11 +15,12 @@ Thirteen listing tools were run against staged replay fixtures of real S3
 buckets on the Go replay server, under the rules of the methodology's 2026-12
 functional screen
 ([`docs/methodology.md`](../../docs/methodology.md), "Material screening
-change — 2026-12-16" and the dated changes after it). Each row records whether
-a configuration completed against a fixture, the row count it returned
-against the fixture's staged count, the requests the server answered, the
-subject's peak memory and CPU seconds, and the grade of the instrument's
-server-pressure gate. The release also carries the screen's ten controls and
+change — 2026-12-16" and the dated changes after it). Each bound replay row
+records whether a configuration completed against a fixture, the row count it
+returned against the fixture's staged count, the requests the server
+answered, the subject's peak memory and CPU seconds, and the grade of the
+instrument's server-pressure gate; one replay attempt has no bound evidence.
+The release also carries the screen's ten controls and
 revisits, which are not rungs and change no outcome of it, and the four
 attempts of the live stage on the FourCast bucket.
 
@@ -61,8 +62,9 @@ What one attempt per cell can say. Rule 1's classes record operational
 outcomes, not causes, and the attribution they imply is asymmetric: a pressure
 grade turns a timeout into unresolved infrastructure, while an attempt with no
 bound evidence, which says nothing about the tool, used up the one replacement
-of the ps3 prefix-count 5000 cell. Each cell ran once on Spot, and ten were
-repeated once by the controls and revisits; no row establishes reliability,
+of the ps3 prefix-count 5000 cell. Each cell ran once on Spot, apart from
+that cell's one replacement, and ten were repeated once by the controls and
+revisits; no row establishes reliability,
 repeatability, scaling with width or size, or a best width.
 
 ## Who is behind this
@@ -167,7 +169,7 @@ one (`configurations-chosen-by-the-study`). Widths are the tools' own knobs;
 | datachain | list-storage-tsv and read-storage-snapshot, `range_listing` on (default) and off | range splitting (on); a first-rung diagnostic (off) | study-authored launcher; at most two child processes on two subject vCPUs | [DataChain](../../tools/datachain/docs/running.md#why-a-launcher) |
 | minio-mc | recursive-json | serial | — | the FourCast plan |
 | obstore | stream-jsonl | serial | study-authored launcher | [obstore](../../tools/obstore/docs/running.md#the-launcher) |
-| ps3 | list, prefix-count 500 (default) and 5000, width fixed at 256 | prefix discovery | — | the FourCast plan |
+| ps3 | list, prefix-count 500 (default) and 5000; its pager holds at most 256 requests, its prefix discovery is uncapped | prefix discovery | — | the FourCast plan |
 | rclone | recursive-fastlist; recursive-walk, width 8 (default) and 64 | serial; prefix discovery | — | the FourCast plan |
 | s3-fast-list | list; list-hinted-fixture, width 16 and 100 | serial; assisted | cut points supplied by the harness | the FourCast plan |
 | s3kor | list | serial | — | the FourCast plan |
@@ -451,7 +453,10 @@ The ps3 revisit's request total is 666,667. The plan stated no expected count
 for it, and none is read from it.
 
 **The pressure controls.** One per selection-category cell whose original was
-pressure-graded, or ungraded with recorded overruns. Requests are page /
+pressure-graded, or ungraded with recorded overruns, and that had not already
+run on the qualified build: NARA's s7cmd c64 depth 2 is left out, since the
+qualification already repeated it on that build. The two revisits above are
+separate from the eight. Requests are page /
 delimiter / pivot; overruns are the gate's, per shape, from each receipt's
 `grading.json`.
 
@@ -484,16 +489,31 @@ bucket, between two aws-cli reference listings, under the methodology's
 "Live diagnostics of the selected configurations — 2026-12-17" and "The live
 stage, gated on listing — 2026-12-17", in the order the
 [live plan](../../benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml)
-fixes ([the stage record](../../receipts/noaa-nws-fourcastnetgfs-pds-live-20261217/RECORD.md)). One rule governed dispatch: after
-the access check and after each cell, the stage continued only if that step
-settled without preemption, was bound with exits 0 and a row count, retained
-its product, and showed no `SlowDown` or 503; anything else ended the stage,
-with no replacement. Nothing ended it.
+fixes ([the stage record](../../receipts/noaa-nws-fourcastnetgfs-pds-live-20261217/RECORD.md)).
 
 **The gate** was listing (`live-stage-gated-on-listing`;
-[the access-check record](../../receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217-105518/README.md)). Both listing verdicts passed. The
-signing role's `HeadObject` of an existing key was answered 403, which the
-gate records and does not require, since no cell sends `HeadObject`.
+[the access-check record](../../receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217-105518/README.md)). The plan lets the stage start only
+if the check's job settled without preemption, its record matches the plan,
+both listing verdicts pass, no request in it was answered 503 or `SlowDown`,
+and every cell is submitted within 24 hours of it; the job's exit code is not
+read. All of that held. The job itself settled `FAILED` with exit 1, and the
+record's `outcome` is `fail`, both because of one `HeadObject` verdict, which
+the gate does not require, since no cell sends `HeadObject`:
+
+| request | signed | status | verdict |
+| --- | --- | --- | --- |
+| listing | no | 200 | pass |
+| listing | yes | 200, the same rows | pass |
+| `HeadObject`, existing key | yes | 403 | fail |
+| `HeadObject`, absent key | yes | 404 | pass |
+| `HeadObject`, existing key | no | 200 | recorded |
+| `HeadObject`, absent key | no | 404 | recorded |
+
+**The cells** then continued one at a time: after each, the next was
+dispatched only if its job settled without preemption, the attempt was bound
+with subject and worker exit 0, a row count and its product retained, and no
+`SlowDown` or 503 appeared in any surviving artifact. Anything else would have
+ended the stage, with no replacement. Nothing ended it.
 
 | step | role | configuration | attempt | signing | version | subject / worker exit | rows | peak RSS (KiB) |
 | --- | --- | --- | --- | --- | --- | --- | ---: | ---: |
@@ -508,9 +528,9 @@ bracket's span, from the opening reference's `started_at` to the closing
 reference's `finished_at`, was 2,847.5 s, inside the plan's maximum of
 10,800 s. **The inspection**, from the stage record (the operator's readings,
 not a row field): every attempt's `result.json`, product and stderr log was
-searched, and none held a throttling or 503 line. Throttling an SDK absorbed
-through its own retries leaves no such line, so this does not show that none
-occurred.
+searched, and none held a throttling or 503 line. Whether a throttle an SDK
+retried leaves a line in these logs is not established for any of the three
+tools, so throttling absorbed without a retained signal cannot be excluded.
 
 What the stage shows: each selected configuration completed against the
 live bucket in that window, and its count agreed with both references. What
@@ -518,9 +538,14 @@ it does not show (`live-rows-count-agreement-only`): key-level agreement,
 which no step examined (the four products are retained); anything about rate, timing or request
 volume; or any validation of the replay screen. The order was fixed, one
 subject signed, and the subject saw all 8 vCPUs here against 2 in the screen
-(`live-stage-boxes`). s7cmd ran with its inherited connect timeout
-(`s7cmd-connect-timeout`), and the s3p row named the credential secret's
-latest version (`unpinned-credential-version`).
+(`live-stage-boxes`). The live plan requires two further disclosures
+wherever these rows appear. s7cmd passed `--connect-timeout-milliseconds
+15000`, inherited study setup whose reason no committed record states
+(`s7cmd-connect-timeout`). The access check and the signed s3p cell both named
+the credential secret's latest version, not a numbered one, and which version
+each received is not recorded (`unpinned-credential-version`; the
+[live plan](../../benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml), the
+[access-check record](../../receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217-105518/README.md)).
 
 ## The instrument in this release
 

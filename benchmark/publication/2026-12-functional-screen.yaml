@@ -1,6 +1,4 @@
 # Release spec for the public result release `2026-12-functional-screen`.
-# DRAFT: the owner decides the release id, its timing, its scope and its
-# ceiling.
 #
 # This file holds the *release facts*: status, claim ceiling, what is included,
 # what is excluded, the release-level disclosures, and the declared group ->
@@ -13,9 +11,12 @@ title: 2026-12 functional screen on the Go replay server
 status: diagnostic
 
 # The machine-readable ceiling on what this release may be used to claim
-# (benchmark/docs/publishing.md, "The claim ceiling"). Every row is an
-# uncalibrated functional diagnostic: it records whether a configuration
-# completed against a replay fixture, its count, its requests and its memory.
+# (benchmark/docs/publishing.md, "The claim ceiling"). Every row is a
+# functional diagnostic. A replay row, on an uncalibrated instrument, records
+# whether a configuration completed against a replay fixture, its count, its
+# requests and its memory; a live row records whether a configuration
+# completed against the live bucket, its count and its memory, and is a single
+# observation.
 # wall_time_comparison: false is enforced by the exporter, the reseal, the
 # renderer and the validator; outcome.wall_seconds stays in every row as a
 # recorded property of the run.
@@ -100,7 +101,7 @@ disclosures:
       does not grade a run with fewer than five resource samples, whatever its per-shape
       meters show. docs/methodology.md, "Material screening change - 2026-12-16"; docs/instrument.md,
       "How a release grades the delivered treatment".
-    affects: every row with classification.replay_timing other than TIMING_VALID
+    affects: every replay row with classification.replay_timing other than TIMING_VALID
   - id: instrument-two-images
     detail: >-
       Two Go replay images served these rows: Swath v0.6.0's released image (the three
@@ -128,10 +129,14 @@ disclosures:
     detail: >-
       disky and s4cmd have no row, and both are live-only. disky's adaptive mode needs
       HeadObject, which the server configurations this release used do not answer (the newer
-      build has an opt-in HeadObject, not enabled or qualified here); its live cells wait for
-      an observable request ceiling. s4cmd lists with ListObjects v1, which the server does
-      not serve, and stays under the shared exclusion. docs/methodology.md, "Live-only subjects - 2026-12-16";
-      tools/disky/docs/running.md; benchmark/plans/campaigns/fourcast-live/.
+      build has an opt-in HeadObject, not enabled or qualified here). It is not in the live
+      stage either: it lists only signed and its adaptive mode needs a signed HeadObject,
+      which the stage's access check showed refused (403) for the study's signing role. s4cmd
+      lists with ListObjects v1, which the server does not serve, and the shared exclusion
+      keeps it out of replay and of the live stage. docs/methodology.md, "Live-only subjects -
+      2026-12-16"; tools/disky/docs/running.md;
+      benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml; the stage's
+      access-check record under receipts/.
     affects: disky, s4cmd
   - id: large-fixture-latency-cross-check
     detail: >-
@@ -188,11 +193,13 @@ disclosures:
     detail: >-
       A live row records whether its configuration completed against the live bucket at
       that time and whether its count agreed with the two aws-cli references around it.
-      Key-level agreement is not established: the listing products are retained for a
-      later, separately reviewed comparison that is not part of this release. A live row
+      Key-level agreement is not established: the listing products are retained, and no
+      comparison of them is part of this release. A live row
       supports no statement of rate, timing, throttling headroom or request volume, and no
-      validation of the replay screen: the order was fixed, one subject signed, the box
-      differs from the screen's and each cell is a single observation. The live plan's
+      validation of the replay screen: the order was fixed, one subject signed, each cell is
+      a single observation, and the allocation differs from the screen's (the two subjects
+      ran on the same machine type with all 8 vCPUs instead of 2; aws-cli's screen cell ran
+      on n4-highcpu-4). The live plan's
       header.
     affects: groups live-fc-ref-open, live-fc-s7cmd, live-fc-s3p, live-fc-ref-close
   - id: per-class-cohorts

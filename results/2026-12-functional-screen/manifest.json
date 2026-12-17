@@ -117,7 +117,7 @@
       "id": "nara-walk-c8-timeout-below-floor"
     },
     {
-      "affects": "every row with classification.replay_timing other than TIMING_VALID",
+      "affects": "every replay row with classification.replay_timing other than TIMING_VALID",
       "detail": "A row's grade says whether the replay server's own work, as the server timed it, stayed inside each shape's deadline; it does not show that a client saw the deadlines, and it says nothing about whether the tool succeeded. In this functional screen a grade decided only whether a timeout was unresolved infrastructure and whether a serial chain could be projected, and never bought a larger box. The gate does not grade a run with fewer than five resource samples, whatever its per-shape meters show. docs/methodology.md, \"Material screening change - 2026-12-16\"; docs/instrument.md, \"How a release grades the delivered treatment\".",
       "id": "timing-grades-are-instrument-evidence"
     },
@@ -138,7 +138,7 @@
     },
     {
       "affects": "disky, s4cmd",
-      "detail": "disky and s4cmd have no row, and both are live-only. disky's adaptive mode needs HeadObject, which the server configurations this release used do not answer (the newer build has an opt-in HeadObject, not enabled or qualified here); its live cells wait for an observable request ceiling. s4cmd lists with ListObjects v1, which the server does not serve, and stays under the shared exclusion. docs/methodology.md, \"Live-only subjects - 2026-12-16\"; tools/disky/docs/running.md; benchmark/plans/campaigns/fourcast-live/.",
+      "detail": "disky and s4cmd have no row, and both are live-only. disky's adaptive mode needs HeadObject, which the server configurations this release used do not answer (the newer build has an opt-in HeadObject, not enabled or qualified here). It is not in the live stage either: it lists only signed and its adaptive mode needs a signed HeadObject, which the stage's access check showed refused (403) for the study's signing role. s4cmd lists with ListObjects v1, which the server does not serve, and the shared exclusion keeps it out of replay and of the live stage. docs/methodology.md, \"Live-only subjects - 2026-12-16\"; tools/disky/docs/running.md; benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml; the stage's access-check record under receipts/.",
       "id": "roster-subjects-not-run"
     },
     {
@@ -173,7 +173,7 @@
     },
     {
       "affects": "groups live-fc-ref-open, live-fc-s7cmd, live-fc-s3p, live-fc-ref-close",
-      "detail": "A live row records whether its configuration completed against the live bucket at that time and whether its count agreed with the two aws-cli references around it. Key-level agreement is not established: the listing products are retained for a later, separately reviewed comparison that is not part of this release. A live row supports no statement of rate, timing, throttling headroom or request volume, and no validation of the replay screen: the order was fixed, one subject signed, the box differs from the screen's and each cell is a single observation. The live plan's header.",
+      "detail": "A live row records whether its configuration completed against the live bucket at that time and whether its count agreed with the two aws-cli references around it. Key-level agreement is not established: the listing products are retained, and no comparison of them is part of this release. A live row supports no statement of rate, timing, throttling headroom or request volume, and no validation of the replay screen: the order was fixed, one subject signed, each cell is a single observation, and the allocation differs from the screen's (the two subjects ran on the same machine type with all 8 vCPUs instead of 2; aws-cli's screen cell ran on n4-highcpu-4). The live plan's header.",
       "id": "live-rows-count-agreement-only"
     },
     {
@@ -235,9 +235,9 @@
   ],
   "files": [
     {
-      "bytes": 57487,
+      "bytes": 59056,
       "path": "REPORT.md",
-      "sha256": "71fd878e5867ee260e4803103aaca35aa2af9811b1f727b1f6c91ee11de0ddd4"
+      "sha256": "3375636ddbd0ee10c969a5f85613147c2785b554e0fe7a9e1838c4f9f2bb1bcd"
     },
     {
       "bytes": 305015,
@@ -250,9 +250,9 @@
       "sha256": "b015cc7e9ce486804373e4ce01a0bda14d744d3cb4a836ae940dc9aea4df8743"
     },
     {
-      "bytes": 42236,
+      "bytes": 43605,
       "path": "charts/peak-rss.svg",
-      "sha256": "e023dddf97df2a8a028d2af30e54e5fbdb3d4107d03851685fc779cb21ff1a26"
+      "sha256": "3de36dfaaeb64da8d6e74ab732060c821436effe7473d2c2f84987338b85635f"
     },
     {
       "bytes": 15076,
@@ -260,9 +260,9 @@
       "sha256": "da81679a4d4661c05a7872ffbf3b8f5dd319f8a260edc8f646f92b9c68b6c743"
     },
     {
-      "bytes": 39130,
+      "bytes": 39220,
       "path": "charts/requests-answered.svg",
-      "sha256": "3aa44dc6317e312566c1138e57e1c066e83b4703ed6424919ee143cdc0c834a9"
+      "sha256": "f822622f2c053f976883308a085689a1da2f3f72cd15561fa8effde261809daa"
     },
     {
       "bytes": 6120,

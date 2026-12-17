@@ -228,7 +228,7 @@ release's ceiling sets it false:
   labels (`{...}` placeholders), selection (`where` keys) and CSV columns. Its
   keys are a closed set (`id`, `status`, `kind`, `title`, `caption`,
   `axis_label`, `x_label`, `y_label`, `metric`, `x`, `y`, `csv_columns`,
-  `series_label`, `bar_label`, `select`, `row_labels`, `layout`), its selection takes only
+  `series_label`, `bar_label`, `select`, `row_labels`, `layout`, `colour_by`), its selection takes only
   `attempt_ids`, `where` and `pick: all`, and any other reference, a parent
   mapping such as `outcome` included, refuses the chart spec before anything
   is written. Export, reseal, renderer and validator share the one check
