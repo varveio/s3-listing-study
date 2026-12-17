@@ -1,0 +1,171 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "s7cmd.24e2e5261d92.s1",
+      "evidence_state": "RESULT_BOUND",
+      "exit": 0,
+      "http_errors": [
+        {
+          "delta": 0.0,
+          "tags": {}
+        }
+      ],
+      "http_requests": [
+        {
+          "delta": 252575.0,
+          "tags": {}
+        }
+      ],
+      "http_status_classes": [
+        {
+          "delta": 252575.0,
+          "tags": {
+            "protocol": "s3",
+            "status_class": "2xx"
+          }
+        }
+      ],
+      "list_index": {
+        "build": {
+          "budget_exhausted": 0,
+          "builds_recorded": 1,
+          "bytes": 2104768,
+          "entries": 15956,
+          "groups_failed": 0,
+          "groups_indexed": 40,
+          "groups_skipped": 0,
+          "max_bytes": 67108864,
+          "max_changes_per_page": 8,
+          "pages": 13234,
+          "seconds": 0.669456
+        },
+        "outcome": "index_in_use",
+        "requested": {
+          "enabled": true,
+          "max_bytes": null,
+          "seekparquet": true
+        }
+      },
+      "max_rss_kb": 305256,
+      "mode": "recursive-tsv-nosort",
+      "replay_state": "COMPLETE",
+      "replay_timing": "TIMING_VALID",
+      "replay_timing_detail": {
+        "gate_version": 1,
+        "reasons": [],
+        "resource": {
+          "high_cpu_fraction": 0.0,
+          "high_cpu_samples": 0,
+          "high_cpu_threshold": 0.9,
+          "samples": 35
+        },
+        "shapes": {
+          "structure_probe": {
+            "mean_ratio": 0.1799901021473684,
+            "overrun_fraction": 0.004210526315789474,
+            "overruns": 2.0,
+            "request_mean_ms": 8.999505107368421,
+            "requested_ms": 50.0,
+            "requests": 475.0
+          },
+          "worker_page": {
+            "mean_ratio": 0.009596940584024426,
+            "overrun_fraction": 0.0,
+            "overruns": 0.0,
+            "request_mean_ms": 0.8253368902261007,
+            "requested_ms": 86.0,
+            "requests": 252100.0
+          }
+        },
+        "state": "TIMING_VALID"
+      },
+      "result_sha256": "b4a4a84717919492640ba0e8fc082578754f3e8770515be1ed30f675689b6c86",
+      "row_count": 13540310,
+      "state": "SUCCEEDED",
+      "tool": "s7cmd",
+      "wall_seconds": 356.300789,
+      "worker_exit": 0
+    },
+    {
+      "attempt_id": "s3p.d83137f25469.s1",
+      "evidence_state": "RESULT_BOUND",
+      "exit": 0,
+      "http_errors": [
+        {
+          "delta": 0.0,
+          "tags": {}
+        }
+      ],
+      "http_requests": [
+        {
+          "delta": 26216.0,
+          "tags": {}
+        }
+      ],
+      "http_status_classes": [
+        {
+          "delta": 26216.0,
+          "tags": {
+            "protocol": "s3",
+            "status_class": "2xx"
+          }
+        }
+      ],
+      "list_index": {
+        "build": {
+          "budget_exhausted": 0,
+          "builds_recorded": 1,
+          "bytes": 2104768,
+          "entries": 15956,
+          "groups_failed": 0,
+          "groups_indexed": 40,
+          "groups_skipped": 0,
+          "max_bytes": 67108864,
+          "max_changes_per_page": 8,
+          "pages": 13234,
+          "seconds": 0.649515
+        },
+        "outcome": "index_in_use",
+        "requested": {
+          "enabled": true,
+          "max_bytes": null,
+          "seekparquet": true
+        }
+      },
+      "max_rss_kb": 250812,
+      "mode": "ls-raw",
+      "replay_state": "COMPLETE",
+      "replay_timing": "TIMING_VALID",
+      "replay_timing_detail": {
+        "gate_version": 1,
+        "reasons": [],
+        "resource": {
+          "high_cpu_fraction": 0.0,
+          "high_cpu_samples": 0,
+          "high_cpu_threshold": 0.9,
+          "samples": 37
+        },
+        "shapes": {
+          "worker_page": {
+            "mean_ratio": 0.015164561557028906,
+            "overrun_fraction": 0.0,
+            "overruns": 0.0,
+            "request_mean_ms": 1.3041522939044858,
+            "requested_ms": 86.0,
+            "requests": 26216.0
+          }
+        },
+        "state": "TIMING_VALID"
+      },
+      "result_sha256": "504a1f8216fa3d0fae793e3ff27149f61b1898005d22c78789db61c8d69e8f03",
+      "row_count": 13540310,
+      "state": "SUCCEEDED",
+      "tool": "s3p",
+      "wall_seconds": 371.627704,
+      "worker_exit": 0
+    }
+  ],
+  "group_id": "qual-new-a",
+  "kind": "campaign-grading-extract",
+  "timing_gate_version": 1
+}

@@ -111,6 +111,9 @@ class ReplayImage:
     are the newer server options the image accepts. ``qualified`` is false for an
     image whose qualification (docs/methodology.md) has no committed receipt:
     only a plan in an ``instrument-qualification-*`` stage directory may name it.
+    ``qualified_options`` are the newer options the qualified configuration
+    sets, as its qualification record states it: outside the image's own stage
+    a case on it may ask for those and no other.
     """
 
     reference: str
@@ -118,11 +121,14 @@ class ReplayImage:
     released: bool
     options: frozenset[str] = frozenset()
     qualified: bool = False
+    qualified_options: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
         unknown = sorted(self.options - set(GO_REPLAY_OPTIONS))
         if unknown:
             raise ValueError(f"unknown Go replay option(s): {', '.join(unknown)}")
+        if not self.qualified_options <= self.options:
+            raise ValueError("a qualified configuration sets only options the image takes")
         if _REFERENCE_RE.fullmatch(self.reference) is None:
             raise ValueError("an image reference is one registry path and tag, no digest")
         if self.released:
@@ -162,6 +168,7 @@ def built_from_swath(
     options: Iterable[str] = GO_REPLAY_OPTIONS,
     *,
     qualified: bool = False,
+    qualified_options: Iterable[str] = (),
 ) -> ReplayImage:
     """The entry for an image built with SWATH_REPLAY_BUILD_COMMAND at ``commit``."""
     return ReplayImage(
@@ -170,6 +177,7 @@ def built_from_swath(
         released=False,
         options=frozenset(options),
         qualified=qualified,
+        qualified_options=frozenset(qualified_options),
     )
 
 
@@ -245,6 +253,31 @@ def unqualified_image_refusal(
     return unqualified_refusal(entry[1])
 
 
+def unqualified_configuration_refusal(
+    config: ReplayConfig, plan_path: Path, campaigns_root: Path
+) -> str | None:
+    """Why a case may not ask its qualified image for a newer option, or ``None``.
+
+    Outside the image's own qualification stage, a case may ask only for the
+    newer options its entry's ``qualified_options`` lists. Values of options
+    both images take are bound by review, not here (docs/methodology.md).
+    """
+    entry = _image_entry(config.backend)
+    if entry is None or not entry[1].qualified:
+        return None
+    image = entry[1]
+    extra = sorted(requested_go_options(config) - image.qualified_options)
+    if not extra or in_qualification_stage(image, plan_path, campaigns_root):
+        return None
+    allowed = ", ".join(sorted(image.qualified_options)) or "none"
+    return (
+        f"replay server {image.describe()} is qualified in a configuration that sets "
+        f"{allowed} of its newer options; this case asks for {', '.join(extra)}, which "
+        "only a plan in its qualification stage, "
+        f"benchmark/plans/campaigns/<fixture stage>/{qualification_stage(image)}/, may set"
+    )
+
+
 def require_launchable_image(backend: ReplayBackend, granted: str | None) -> ReplayImage:
     """The render boundary's first check: approved, and qualified or granted a stage.
 
@@ -271,14 +304,15 @@ APPROVED_GO_REPLAY_IMAGES: dict[str, ReplayImage] = {
         released=True,
         qualified=True,
     ),
-    # Built 2026-12-17 from Swath main; its record is in docs/instrument.md. Listed,
-    # not qualified: only plans in its own stage, campaigns/<fixture
-    # stage>/instrument-qualification-8506a81af0be/, may name it. Adding
-    # qualified=True here, with the drift-guard test's expectation in
-    # test_replay.py, lands with its qualification receipt.
+    # Built 2026-12-17 from Swath main; its record is in docs/instrument.md.
+    # Qualified in configuration new-a, the image with its own options at their
+    # defaults (receipts/nara-instrument-qualification-8506a81af0be/RECORD.md):
+    # outside its qualification stage a case on it sets neither newer option.
     "sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0": built_from_swath(
         "us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay:main-8506a81af0be",
         "8506a81af0beb4adbf9ab357fa06c025df5827fa",
+        qualified=True,
+        qualified_options=(),
     ),
 }
 LATENCY_MODEL_FIELDS = ("deadlines_ms", "scale", "jitter")

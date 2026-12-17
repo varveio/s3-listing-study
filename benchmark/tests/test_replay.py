@@ -1237,11 +1237,18 @@ def test_an_image_that_takes_the_cap_must_publish_its_gauge(main_build: str) -> 
 
 def test_the_recorded_build_is_listed_as_built_and_takes_both_options() -> None:
     """A drift guard on the one build entry: its digest, commit, reference and
-    the derived command match the build recorded in docs/instrument.md."""
+    the derived command match the build recorded in docs/instrument.md, and it is
+    qualified in the configuration its record names (new-a: no newer option set)."""
     entry = replay.APPROVED_GO_REPLAY_IMAGES[
         "sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0"
     ]
-    assert not entry.released and not entry.qualified
+    assert not entry.released and entry.qualified
+    assert entry.qualified_options == frozenset()
+    root = Path(__file__).parents[2]
+    qualification = root / "receipts" / "nara-instrument-qualification-8506a81af0be"
+    assert "The qualified configuration is new-a" in (qualification / "RECORD.md").read_text()
+    for arm in ("old", "new-a", "new-b"):
+        assert (qualification / arm / "receipt.json").is_file()
     assert all(
         image.qualified for image in replay.APPROVED_GO_REPLAY_IMAGES.values() if image.released
     )
@@ -1253,6 +1260,7 @@ def test_the_recorded_build_is_listed_as_built_and_takes_both_options() -> None:
         "--tag us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay:"
         "main-8506a81af0be --push ."
     )
-    record = (Path(__file__).parents[2] / "docs" / "instrument.md").read_text()
+    record = (root / "docs" / "instrument.md").read_text()
     assert "0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0" in record
     assert "8506a81af0beb4adbf9ab357fa06c025df5827fa" in record
+    assert "nara-instrument-qualification-8506a81af0be/RECORD.md" in record
