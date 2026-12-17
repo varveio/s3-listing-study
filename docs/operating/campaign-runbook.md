@@ -335,10 +335,9 @@ Read: `fits` is `true`, both comparisons hold, and (3A) `spent_basis` prices
 as many jobs as the jobs created. A job still running in an export stops the
 reserve until it settles: `reserve` prices settled jobs only, so wait, and
 take the reading again with the next stage. `--outstanding
-MACHINE=MAX_RUN_SECONDS` is only for this sitting's own jobs, in the two
-places this page uses it: the earlier dispatches of *Several dispatches in one
-sitting*, priced from a reading taken before them, and a job still running
-when replacements are proposed (step 6). If `fits` is false, nothing is
+MACHINE=MAX_RUN_SECONDS` is only for this sitting's own jobs, in the one
+place this page uses it: the earlier dispatches of *Several dispatches in one
+sitting*, priced from a reading taken before them. If `fits` is false, nothing is
 dispatched; the owner decides what the ceiling sets aside.
 
 ### Several dispatches in one sitting
@@ -500,7 +499,10 @@ began has settled; an attempt that a slot submitted during that pass is not
 among them. So, for every stage, the group is settled only when the `status`
 after the poll prints no attempt line; if it prints one, run the block again.
 A `BLOCKED` slot printed once every attempt has settled is owed, and step 6
-accounts for it (a retry pays it; `accept-failure` declares it absent); with
+accounts for it (a retry pays it; `accept-failure` declares it absent). A
+slot `status` marks `OWED, nothing can pay it`, with no failed producer to
+accept, is declared absent with `accept-failure --slot <group>/<n>`; check
+that `status` then shows it `ABANDONED`. With
 several groups, the block runs for each. When every row is settled, run step 3's first block again with the
 next `settled-<n>` stage, for a new, read-only `jobs-*.json` export: the only
 record of a Spot preemption, and spend's basis.
@@ -576,10 +578,11 @@ replacement does not render, none of the proposal is dispatched.
    the job name, destination and attempt id, and the group id, which must be
    exactly the new group, `<group>-r1`.
 
-3. Reserve the whole proposal: one `--propose MACHINE=MAX_RUN_SECONDS` per
-   retried attempt (its first attempt's frozen machine type and
-   `maxRunDuration`), the re-submissions' render when there is one, and an
-   `--outstanding` for any job still running. First run step 3's first block
+3. Wait until every job of the suite has settled: a fresh export holding a
+   running job stops the reserve. Then reserve the whole proposal: one
+   `--propose MACHINE=MAX_RUN_SECONDS` per retried attempt (its first
+   attempt's frozen machine type and `maxRunDuration`) and the
+   re-submissions' render when there is one. First run step 3's first block
    again, in this sitting, with stage `replace`, for the attempts used, the
    jobs created and a fresh export:
 
@@ -600,7 +603,7 @@ replacement does not render, none of the proposal is dispatched.
    a first attempt owed its replacement; every listed re-submission rendered
    in item 2 of this sitting and its requests were compared; the reserve in
    item 3 covers the whole proposal (one `--propose` per swept attempt, the
-   re-submissions' render) and every outstanding job; its attempts used came
+   re-submissions' render); its attempts used came
    from step 3's `status` run in this sitting; every provider export,
    including this sitting's, is present, and the jobs it priced equal the
    jobs created; and it says `fits: true` with both comparisons within their
