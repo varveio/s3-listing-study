@@ -468,10 +468,11 @@ check is a setup problem, not a result about any tool.
 **Showing that it passed.** Commit every check's record, failed ones too,
 unchanged (it carries no estate identifier), with a short README naming the
 plan, the job and the toolbox, under
-`receipts/<bucket>-access-check-<YYYYMMDD>/`. A live plan whose cells sign
-has any of its cells dispatched only while the latest committed record for that plan matches the
-plan's `plan_sha256`, bucket, prefix, region and role, is fresh, and passes
-the plan's gate: it reads `outcome: pass` if any cell of the plan sends
+`receipts/<bucket>-access-check-<YYYYMMDD>/`. A live plan whose cells sign has
+any of its cells dispatched only while the latest committed record for that
+plan matches the plan's `plan_sha256`, bucket, prefix, region and role, is
+fresh, has no request answered 503 or with an `error_code` of `SlowDown`, and
+passes the plan's gate: it reads `outcome: pass` if any cell of the plan sends
 `HeadObject`; for a plan none of whose cells does (its header says so, from
 each mode's entry), `checks.unsigned_listing.outcome` and
 `checks.signed_listing.outcome` both read `pass`, whatever `outcome` and the
@@ -484,11 +485,10 @@ it, and the record does not carry the version either. Which version each
 launch received is then not recorded, and every signed row of the plan
 discloses it (`unpinned-credential-version`, as the signed replay rows do).
 Freshness: the record finished less than 24 hours before every live submission
-of the stage, each replacement included, and is checked again before each one;
-if it has expired, stop and run the check again. The 24 hours bound submission
-times, not when a job runs or when Batch resolves its credential. Otherwise
-run the check again. The harness does not enforce this; the runbook's
-live-dispatch step does.
+of the stage, and is checked again before each one; if it has expired, stop
+and run the check again. The 24 hours bound submission times, not when a job
+runs or when Batch resolves its credential. Otherwise run the check again. The
+harness does not enforce this; the runbook's live-dispatch step does.
 
 ## Watch it
 

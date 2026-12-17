@@ -854,12 +854,17 @@ commit it whatever it says. Read it from the commit:
 ```bash
 set -euo pipefail
 jq '{outcome, plan_sha256, bucket, prefix, region, auth_role, finished_at,
-     checks: (.checks // {} | map_values(.outcome))}' \
+     checks: (.checks // {} | map_values(.outcome)),
+     requests: [.requests[]? | {check, status, error_code}]}' \
   "receipts/<bucket>-access-check-<YYYYMMDD>/access-check-record.json"
 sha256sum "<live plan.yaml>"
 ```
 
-Before the first live submission, check that:
+Before the first live submission, and on every refreshed check, check that:
+
+- no request in the record was answered 503 or has an `error_code` of
+  `SlowDown`, the `HeadObject` requests included; one that was ends the stage
+  before any cell;
 
 - the latest committed record for this plan passes the plan's gate: `outcome`
   reads `pass` if any cell sends `HeadObject`; if none does,
@@ -870,9 +875,8 @@ Before the first live submission, check that:
 - its `plan_sha256`, `bucket`, `prefix`, `region` and `auth_role` equal the
   plan's (`plan_sha256` is the SHA-256 of the plan file's bytes);
 - its `finished_at` is fresh. Freshness: the record finished less than 24
-  hours before every live submission of the stage, each replacement
-  included, and is checked again before each one; if it has expired, stop
-  and run the check again. The 24 hours bound submission times, not when a
+  hours before every live submission of the stage, and is checked again
+  before each one; if it has expired, stop and run the check again. The 24 hours bound submission times, not when a
   job runs or when Batch resolves its credential;
 - the check and the live cells take the secret version from the same entry of
   the private settings (`PROVIDER` carries it for both). The entry may name
@@ -889,19 +893,17 @@ listing product is kept beside `result.json`. The stage's record claims
 observed completion and count agreement with the bracket only; a key-level
 comparison of the retained products is not part of it.
 
-When a live attempt has settled, the first of these that applies decides what
-follows, in every live plan:
-
-1. an observed throttling signal (a `SlowDown` or a 503 in the attempt's
-   surviving logs or record) stops the stage: nothing further is dispatched,
-   a preemption replacement included;
-2. otherwise, a provider-confirmed Spot preemption gets the cell's one
-   identical replacement, even when no evidence survived, once the preempted
-   job is terminal or gone, the freshness rule holds and the reserve fits; a
-   replacement that is itself preempted ends the stage;
-3. otherwise, evidence that cannot be downloaded and decompressed stops the
-   stage for review;
-4. then the plan's remaining outcomes.
+The live stage has no replacements. After the access check and after every
+cell, the stage continues only if that step settled as a usable, bound result
+and no throttling signal appears anywhere. For a cell: the job has settled per
+the provider; the attempt is `RESULT_BOUND` with subject and worker exit 0, a
+row count and the product retained; and no `SlowDown` or 503 appears in any
+artifact that survives (the plan's inspection reads each one on its own, and
+an absent or unreadable artifact is never read as "no throttling"). Anything
+else ends the stage: nothing further is dispatched (no replacement, no next
+subject, no closing reference), and the bracket is unresolved. A subject's
+own completion or failure is still recorded as what it is. The stage may run
+again only as a whole, from the access check, in a later sitting.
 
 ## What is asked of the owner
 

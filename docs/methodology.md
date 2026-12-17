@@ -815,27 +815,27 @@ the signed `HeadObject` of an existing key
    tool's own width (requests in flight) and retry behaviour, from its entry,
    and the harness's timeout on its run, the harness adding no retries; the
    plan states all three for each cell. None of these is a request ceiling,
-   and nothing counts a live tool's requests; the plan says so. A tool that cannot is not
-   in the stage, for now: its plan records the exclusion and its reason, and it
-   is not a result about the tool.
-3. **A usable opening reference comes first.** No subject is dispatched until
-   the opening reference is usable as defined above and its listing product
-   was retained; if it is not, after the one replacement a confirmed
-   preemption allows (item 5), the stage stops.
-4. **The bracket has a stated maximum.** The plan states, before its data and
+   and nothing counts a live tool's requests; the plan says so. A tool that
+   cannot is not in the stage, for now: its plan records the exclusion and its
+   reason, and it is not a result about the tool.
+3. **The bracket has a stated maximum.** The plan states, before its data and
    with its arithmetic, the longest time from the opening reference's start to
    the closing reference's end. Past it, every row in the bracket is
    unresolved, as when the references disagree; each subject's completion or
    failure still stands.
-5. **One ordering after each settled attempt**, the first that applies:
-   an observed throttling signal (a `SlowDown` or a 503 in the attempt's
-   surviving logs or record) stops the stage, and nothing further is
-   dispatched, a preemption replacement included; otherwise a
-   provider-confirmed Spot preemption gets the cell's one replacement, even
-   when no evidence survived, once the preempted job has settled, the check
-   is fresh and the reserve fits; otherwise evidence that cannot be read stops
-   the stage for review; then the remaining outcomes.
-6. **Products are retained, not compared.** Every cell retains its listing
+4. **Continue or end; no replacements.** The live stage replaces no attempt,
+   whatever the paragraph below allows. After the access check and after
+   every cell, the stage continues only if that step settled as a usable,
+   bound result and no throttling signal (a `SlowDown` or a 503) appears in
+   anything that survives of it. Anything else (a preemption, unbound or
+   missing evidence, a timeout, a nonzero exit, an inspection that could not
+   be completed) ends the stage: nothing further is dispatched, no next
+   subject and no closing reference, and the bracket is unresolved. Its rows
+   can then be read only as each subject's recorded completion or failure,
+   with no count agreement; an infrastructure end is recorded as that, not as
+   a result about the tool. The stage may run again only as a whole, from the
+   access check, in a later sitting, and every sitting's rows are kept.
+5. **Products are retained, not compared.** Every cell retains its listing
    product. The stage's record claims observed completion and count agreement
    with the bracket only. A key-level comparison of the retained products is
    not part of its record; one is made only by a comparison step merged after

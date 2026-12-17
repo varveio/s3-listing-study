@@ -12,13 +12,13 @@
 #   s3api-v2-text, one serial ListObjectsV2 chain, unsigned, immediately before
 #   the first subject and immediately after the last.
 # - "The live stage, gated on listing - 2026-12-17", which amends both before
-#   any live data: the gate, the exclusions, the opening reference, the
-#   bracket's maximum, the ordering after each attempt and the retained
-#   products below follow it.
-# Every row is purpose diagnostic, one attempt per cell, on Spot, inside the
-# campaign's ceilings (USD 25 or 100 attempts). Swath is not here: the
-# selection's draw chose s3p over it for range splitting, and nothing else
-# brings it into this stage.
+#   any live data: the gate, the exclusions, the bracket's maximum, the
+#   continue-or-end rule (no replacements) and the retained products below
+#   follow it.
+# Every row is purpose diagnostic, one attempt per cell and no replacement, on
+# Spot, inside the campaign's ceilings (USD 25 or 100 attempts). Swath is not
+# here: the selection's draw chose s3p over it for range splitting, and
+# nothing else brings it into this stage.
 #
 # THIS STAGE IS ABOUT LISTING. No cell sends HeadObject: each mode lists with
 # ListObjectsV2 only (tools/aws-cli/docs/mechanism.md, "API / request shape";
@@ -57,7 +57,7 @@
 # place changes.
 #
 # ORDER, one dispatch at a time. Nothing runs against this bucket from any
-# group, campaign or check from step 0 until step 4 has settled.
+# group, campaign or check from step 0 until the stage has ended.
 #   0. the effective-access check (benchmark.live_access_check, prefix "" =
 #      the whole bucket, role public-read). s3p signs, so the check is
 #      required. The gate is listing: the latest committed record for this
@@ -66,8 +66,8 @@
 #      are recorded and disclosed, not required, since no cell here sends
 #      HeadObject); match this plan's plan_sha256, bucket, prefix, region and
 #      role; and be fresh. Freshness: the record finished less than 24 hours
-#      before every live submission of the stage, each replacement included,
-#      and is checked again before each one; if it has expired, stop and run
+#      before every live submission of the stage, and is checked again before
+#      each one; if it has expired, stop and run
 #      the check again. The 24 hours bound submission times, not when a job
 #      runs or when Batch resolves its credential. The check of 2026-12-17
 #      passed both listings against this plan before its amendment, so it
@@ -78,16 +78,8 @@
 #      submitting identity cannot read the secret's metadata, by design, so no
 #      numbered version can be resolved for it. The record does not carry the
 #      version either, so which version each received is not recorded.
-#      Disclosed below (unpinned-credential-version). A record without both listing passes
-#      (a refused or withheld one has no verdicts) stops every later step, the
-#      unsigned ones included: its first request is the unsigned listing every
-#      cell depends on, and the bracket and the cells between its ends are one
-#      unit.
+#      Disclosed below (unpinned-credential-version).
 #   1. aws-cli:s3api-v2-text.purpose-diagnostic              (opening reference)
-#      Steps 2 to 4 wait until it is USABLE (below) and its product was
-#      retained. If it is not, and no preemption replacement is owed
-#      (PRECEDENCE, below), THE STAGE STOPS: no subject runs, and the
-#      reference attempt(s) are recorded and reported.
 #   2. s7cmd, recursive-tsv-nosort, width 64, depth 2         (unsigned)
 #   3. s3p, ls-raw, width 100                                 (signed)
 #   4. aws-cli:s3api-v2-text.purpose-diagnostic, --repeat    (closing reference)
@@ -104,27 +96,23 @@
 # then, one at a time: dry-run `campaign.py submit ... --case TOOL:LABEL`,
 # submit it, wait until it has SETTLED, and INSPECT it before the next.
 #
-# PRECEDENCE, when an attempt has settled, in this order (the amendment's
-# rule 5; the runbook, "Before a live-S3 dispatch"); the first that applies
-# decides:
-#   a. an observed throttling signal, a SlowDown or a 503 in the attempt's
-#      surviving logs or record (INSPECTION, below): THE STAGE STOPS, and
-#      nothing further is dispatched, a preemption replacement and the
-#      closing reference included.
-#   b. otherwise, a provider confirms the attempt was preempted on Spot: it
-#      gets one identical replacement, dispatched next, before any later cell,
-#      whether or not any of its evidence survived ("Live diagnostics of the
-#      selected configurations - 2026-12-17"). The replacement proceeds only
-#      after the preempted job is terminal or gone, the freshness rule holds
-#      and the reserve fits. A replacement that is itself preempted is
-#      recorded and reported, and THE STAGE ENDS there: nothing further is
-#      dispatched, the closing reference included.
-#   c. otherwise, inspection evidence that cannot be downloaded and
-#      decompressed (INSPECTION, below): the stage stops for review.
-#   d. then the remaining outcomes: an opening reference that is not usable
-#      (step 1), the count outcomes once the closing reference has settled
-#      (STOP CONDITIONS), and a subject that failed for another reason, which
-#      is its result.
+# CONTINUE OR END (the amendment's rule 4, identical in the runbook, "Before a
+# live-S3 dispatch"). The live stage has no replacements. After the access
+# check, the stage continues only if the check's job settled, its record
+# passes the gate above, and no request in it was answered 503 or SlowDown.
+# After each cell, it continues only if the job has settled per the provider;
+# the attempt is RESULT_BOUND with subject and worker exit 0, a row count and
+# the product retained; and no SlowDown or 503 appears in any artifact that
+# survives. Anything else ends the stage: a preemption, unbound evidence
+# (IDENTITY_MISMATCH, RESULT_MISMATCH, missing evidence), a timeout, a nonzero
+# exit, an inspection that could not be completed, a reserve that refuses the
+# next dispatch. Nothing further is dispatched (no replacement, no next
+# subject, no closing reference), and the bracket is unresolved. A subject's
+# own completion or failure is still recorded as what it is, and an
+# infrastructure end (preemption, unbound evidence) is recorded as that, not as
+# the tool's result; neither changes dispatch. The stage may run again only as
+# a whole, from the access check, in a later sitting; every sitting's rows are
+# kept.
 #
 # SETTLED means the provider says so, never the ledger alone (`campaign.py
 # cancel` records CANCELLED at once while the provider deletes asynchronously,
@@ -143,32 +131,41 @@
 # terminal or not found.
 #
 # INSPECTION, before every next step (the SlowDown stop below needs it):
-# - The access check: every request's `status` and, for a refused listing,
-#   `error_code`. A 503, or an error_code of SlowDown, on any request is a stop,
-#   the HEADs included, whose answers do not decide the gate:
+# - The access check: every request's `status` and `error_code`; a 503 or a
+#   SlowDown on any request, the HEADs included, ends the stage, on the first
+#   check and on every refresh:
 #     gcloud storage cat "gs://$RESULTS_BUCKET/$SUITE/access-checks/<job>/access-check-record.json" \
 #       | jq '{outcome, finished_at, requests: [.requests[] | {check, status, error_code, error}]}'
-# - A tool attempt: completion is decided by result.json, never by the Batch
-#   job's state (a job can succeed around a failed subject): `exit_code` (the
-#   subject's) and `worker_exit_code` both 0, `row_count` set and
-#   `row_count_error` null, and the report's `evidence_state` RESULT_BOUND.
-#   Throttling is read from the attempt's stderr, uploaded as stderr.log.gz
-#   beside result.json (benchmark/src/benchmark/measure.py: the worker gzips
-#   the subject's stderr and uploads it before the marker):
+# - A tool attempt: completion is decided by result.json and the group's
+#   report (runbook step 7: `evidence_state` RESULT_BOUND), never by the Batch
+#   job's state (a job can succeed around a failed subject). Each surviving
+#   artifact is inspected on its own, so that a missing result.json (the
+#   worker uploads it last; measure.py) does not stop the others being read:
+#   result.json, stderr.log.gz, and the product at the capsule-declared path
+#   (native/listing.txt.gz for aws-cli and s3p, native/listing.tsv.gz for
+#   s7cmd). An artifact not in the attempt's listing is "absent"; one that
+#   cannot be copied, decompressed or searched is "inspection failed";
+#   neither is read as "no throttling":
+#     set -uo pipefail
 #     P="gs://$RESULTS_BUCKET/$SUITE/noaa-nws-fourcastnetgfs-pds/<attempt id>"
-#     set -euo pipefail
-#     gcloud storage cat "$P/result.json" \
-#       | jq '{exit_code, worker_exit_code, timed_out, row_count, row_count_error, product_error}'
-#     gcloud storage cp "$P/stderr.log.gz" "$ST/<attempt id>.stderr.log.gz"
-#     gunzip -t "$ST/<attempt id>.stderr.log.gz"
-#     gunzip -c "$ST/<attempt id>.stderr.log.gz" > "$ST/<attempt id>.stderr.log"
-#     rc=0
-#     grep -n -i -E 'SlowDown|ServiceUnavailable|Service Unavailable|reduce your request rate|throttl|(status|code|http)[^0-9]{0,12}503([^0-9]|$)|HTTP/[0-9.]+ 503([^0-9]|$)' \
-#       "$ST/<attempt id>.stderr.log" || rc=$?
-#     test "$rc" -le 1   # 0: matches printed, a stop; 1: no match; anything else is an error, also a stop
-#   The download, the gzip test and the decompression must each succeed before
-#   the search means anything; only grep's exit 1 is "no throttling text".
-#   `product_error` must be null with the rest (the usability rule).
+#     D="$ST/inspect/<attempt id>"; mkdir -p "$D"
+#     T='SlowDown|ServiceUnavailable|Service Unavailable|reduce your request rate|throttl|(status|code|http)[^0-9]{0,12}503([^0-9]|$)|HTTP/[0-9.]+ 503([^0-9]|$)'
+#     gcloud storage ls --recursive "$P/" > "$D/objects" || { echo "all: inspection failed"; exit 1; }
+#     for A in result.json stderr.log.gz native/<product file>.gz; do
+#       grep -qxF "$P/$A" "$D/objects" || { echo "$A: absent"; continue; }
+#       F="$D/${A##*/}"
+#       gcloud storage cp "$P/$A" "$F" || { echo "$A: inspection failed"; continue; }
+#       case "$F" in *.gz) gunzip -c "$F" > "${F%.gz}" || { echo "$A: inspection failed"; continue; }; F="${F%.gz}";; esac
+#       rc=0; n=$(grep -c -i -E "$T" "$F") || rc=$?
+#       case "$rc" in 0) echo "$A: THROTTLING TEXT, $n lines";; 1) echo "$A: read, no throttling text";; *) echo "$A: inspection failed";; esac
+#     done
+#     if test -f "$D/result.json"; then
+#       jq '{exit_code, worker_exit_code, timed_out, row_count, row_count_error, product_error, product_retained}' "$D/result.json" \
+#         || echo "result.json: inspection failed"
+#     fi
+#   The stage continues only if all three were read, none shows throttling
+#   text, and result.json shows both exits 0, a row count with no row-count
+#   or product error, and product_retained true.
 #   Per tool:
 #   - aws-cli: botocore's standard retry mode allows 3 attempts for an S3
 #     request (claim timeout-and-retry-defaults); the adapter passes no
@@ -188,21 +185,12 @@
 #     no-s3p-level-retry-sdk-defaults-remain); each failed list is logged and
 #     re-thrown, its heartbeat and final stats (`requests`, logical lists,
 #     claim request-counter-is-logical-not-http) go to stderr, and on a failed
-#     run it prints the fatal error to stdout (tools/s3p/docs/mechanism.md).
-#     stdout is its product, retained like every cell's; its tail is read
-#     too, after a successful download and decompression:
-#       NAME=$(gcloud storage cat "$P/result.json" | jq -er '.product.name')
-#       gcloud storage cp "$P/$NAME" "$ST/<attempt id>.product.gz"
-#       gunzip -t "$ST/<attempt id>.product.gz"
-#       gunzip -c "$ST/<attempt id>.product.gz" | tail -n 20
+#     run it prints the fatal error to stdout (tools/s3p/docs/mechanism.md),
+#     which is its product, searched above.
 #   Throttling that an SDK absorbs without a record is not observable for any
 #   of these tools: no live attempt carries a request counter (there is no
 #   replay server), and the methodology accepts that limit ("one absorbed by
-#   an SDK's own retries leaves no record the stage can act on"). An attempt
-#   whose result.json, stderr.log.gz or retained product cannot be downloaded
-#   and decompressed is a stop for review (for every cell: `product.name` is
-#   set, and the product downloads and passes `gunzip -t`), unless a provider
-#   confirms it was preempted and no throttling signal survives (PRECEDENCE).
+#   an SDK's own retries leaves no record the stage can act on").
 #
 # Comparison with the reference (the live-only rule): a live bucket has no
 # staged count, and `verify` compares only measurement attempts. The two
@@ -228,24 +216,15 @@
 # Amazon S3 always sends one.
 #
 # STOP CONDITIONS (methodology, verbatim): "any SlowDown, an unexplained count
-# mismatch, drift, or a budget breach"; and, by the amendment, an opening
-# reference that is not usable (step 1). "A SlowDown stops the stage when the
+# mismatch, drift, or a budget breach". "A SlowDown stops the stage when the
 # attempt's records show one (a subject that failed on it, or one its retained
 # logs name); one absorbed by an SDK's own retries leaves no record the stage
-# can act on." What the operator does:
-# - a SlowDown or 503 found by INSPECTION: dispatch nothing further, a
-#   preemption replacement and the closing reference included, so every row
-#   of the bracket is unresolved; report it (PRECEDENCE a).
-# - an unexplained count mismatch, known once the closing reference has
-#   settled: record it; no further live dispatch on any bucket until a reviewed
-#   decision.
-# - drift (read here as the two references disagreeing): every row is
-#   unresolved; record it, and no live dispatch repeats the stage until a
-#   reviewed decision.
-# - a budget breach: the reserve before each dispatch (below) refuses it;
-#   dispatch nothing further.
-# A subject that fails for another reason is that subject's result: record it
-# and go on to the next step.
+# can act on." A SlowDown, a 503 or a budget breach ends the stage under
+# CONTINUE OR END. Once the closing reference has settled: an unexplained
+# count mismatch is recorded, and no further live dispatch on any bucket
+# follows until a reviewed decision; drift (read here as the two references
+# disagreeing) leaves every row unresolved, is recorded, and no live dispatch
+# repeats the stage until a reviewed decision.
 #
 # RESERVE. Each tool cell is reserved as runbook step 3 says, from its own
 # render. The access check is a provider job with the campaign's suite label
@@ -270,10 +249,8 @@
 # of the three gaps between cells, 1,800 s (a planning allowance, not a
 # record). Scenarios:
 #   expected:                               1,937 + 2,400 + 1,800 =  6,137 s
-#   plus one replacement of the longest cell (its run, its provisioning and
-#   one more gap):                          6,137 + 767 + 600 + 600 = 8,104 s
 #   every cell to its 1,800 s limit:        7,200 + 2,400 + 1,800 = 11,400 s
-# The first two fit the maximum; the third exceeds it, and so does any
+# The first fits the maximum; the second exceeds it, and so does any
 # scenario in which the cells run far beyond their replay walls. Past the
 # maximum, every row in the bracket is unresolved, as when the references
 # disagree; each subject's completion or failure is still recorded and
@@ -293,9 +270,7 @@
 #   (s7cmd.f47bf138c161.s1);
 # - s3p: 6,708 (s3p.eb6e7222bc60.s1).
 # Estimated baseline: 22,041 requests over the stage, one subject at a time.
-# Not in it: SDK retries, which no live record counts, and each preemption
-# replacement, which adds up to one more cell's requests (at most one per
-# cell).
+# Not in it: SDK retries, which no live record counts.
 #
 # Politeness: one subject at a time; one attempt per cell; no retries beyond a
 # tool's own (the harness sets maxRetryCount 0); unsigned wherever a tool can
