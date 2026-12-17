@@ -92,7 +92,7 @@
 #     gunzip -t "$ST/<attempt id>.stderr.log.gz"
 #     gunzip -c "$ST/<attempt id>.stderr.log.gz" > "$ST/<attempt id>.stderr.log"
 #     rc=0
-#     grep -n -i -E 'SlowDown|ServiceUnavailable|Service Unavailable|reduce your request rate|throttl|(status|code|http)[^0-9]{0,12}503' \
+#     grep -n -i -E 'SlowDown|ServiceUnavailable|Service Unavailable|reduce your request rate|throttl|(status|code|http)[^0-9]{0,12}503([^0-9]|$)|HTTP/[0-9.]+ 503([^0-9]|$)' \
 #       "$ST/<attempt id>.stderr.log" || rc=$?
 #     test "$rc" -le 1   # 0: matches printed, a stop; 1: no match; anything else is an error, also a stop
 #   The download, the gzip test and the decompression must each succeed before
