@@ -93,6 +93,9 @@ GO_REPLAY_OPTION_HEAD_OBJECT = "head_object"
 GO_REPLAY_OPTION_MAX_CHANGES = "replay_list_index_max_changes_per_page"
 GO_REPLAY_OPTIONS = (GO_REPLAY_OPTION_HEAD_OBJECT, GO_REPLAY_OPTION_MAX_CHANGES)
 _COMMIT_RE = re.compile(r"[0-9a-f]{40}")
+# A registry path and tag: no whitespace, so nothing can ride into the derived
+# build command beside it, and no digest, which the allow-list key carries.
+_REFERENCE_RE = re.compile(r"[a-z0-9][a-z0-9._/:-]*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 
 
 @dataclass(frozen=True)
@@ -101,33 +104,35 @@ class ReplayImage:
 
     ``swath`` is a release tag for an image Swath published, or the full commit
     id for one the study built from ``SWATH_REPOSITORY`` itself (``released``
-    false), in which case ``build_command`` is the exact command that built it
-    from a checkout of that commit. ``options`` are the newer server options the
-    image accepts.
+    false). A build's command is not stated, it is derived: the one canonical
+    ``SWATH_REPLAY_BUILD_COMMAND`` formatted with the entry's commit and
+    reference, so the record cannot name another commit or target. ``options``
+    are the newer server options the image accepts.
     """
 
     reference: str
     swath: str
     released: bool
     options: frozenset[str] = frozenset()
-    build_command: str | None = None
 
     def __post_init__(self) -> None:
         unknown = sorted(self.options - set(GO_REPLAY_OPTIONS))
         if unknown:
             raise ValueError(f"unknown Go replay option(s): {', '.join(unknown)}")
+        if _REFERENCE_RE.fullmatch(self.reference) is None:
+            raise ValueError("an image reference is one registry path and tag, no digest")
         if self.released:
-            if re.fullmatch(r"v\d+\.\d+\.\d+", self.swath) is None or self.build_command:
-                raise ValueError("a released image names its release tag and no build command")
-            return
-        if _COMMIT_RE.fullmatch(self.swath) is None:
+            if re.fullmatch(r"v\d+\.\d+\.\d+", self.swath) is None:
+                raise ValueError("a released image names its release tag")
+        elif _COMMIT_RE.fullmatch(self.swath) is None:
             raise ValueError("an unreleased image names the full commit it was built from")
-        command = self.build_command or ""
-        if self.swath not in command or f"--target {SWATH_REPLAY_TARGET}" not in command:
-            raise ValueError(
-                "an unreleased image records the exact build command, naming its commit "
-                f"and --target {SWATH_REPLAY_TARGET}"
-            )
+
+    @property
+    def build_command(self) -> str | None:
+        """The exact command that built an unreleased image; ``None`` for a release."""
+        if self.released:
+            return None
+        return SWATH_REPLAY_BUILD_COMMAND.format(commit=self.swath, reference=self.reference)
 
     def describe(self) -> str:
         origin = (
@@ -152,11 +157,7 @@ def built_from_swath(
 ) -> ReplayImage:
     """The entry for an image built with SWATH_REPLAY_BUILD_COMMAND at ``commit``."""
     return ReplayImage(
-        reference=reference,
-        swath=commit,
-        released=False,
-        options=frozenset(options),
-        build_command=SWATH_REPLAY_BUILD_COMMAND.format(commit=commit, reference=reference),
+        reference=reference, swath=commit, released=False, options=frozenset(options)
     )
 
 
@@ -458,13 +459,12 @@ class ReplayConfig:
                 value = getattr(allocation, field)
                 if value is not None and value > _INT64_MAX:
                     raise ReplayError(f"{field} exceeds the server's 64-bit range")
-            index_budget = allocation.replay_list_index_max_bytes
-            if index_budget is not None and float(index_budget) != index_budget:
-                # The server reports the budget as a float64 gauge; a value it
-                # cannot represent exactly could never be confirmed.
-                raise ReplayError(
-                    "replay_list_index_max_bytes must be exactly representable as a float64"
-                )
+            for field in ("replay_list_index_max_bytes", "replay_list_index_max_changes_per_page"):
+                limit = getattr(allocation, field)
+                if limit is not None and float(limit) != limit:
+                    # The server reports each as a float64 gauge; a value it
+                    # cannot represent exactly could never be confirmed.
+                    raise ReplayError(f"{field} must be exactly representable as a float64")
             for field in ("replay_list_index_max_bytes", "replay_list_index_max_changes_per_page"):
                 if allocation.replay_list_index is False and getattr(allocation, field) is not None:
                     raise ReplayError(f"{field} requires replay_list_index on")
@@ -1134,12 +1134,20 @@ def list_index_summary(config: ReplayConfig, evidence: object) -> dict[str, obje
                         f"list-index max_changes_per_page is {build['max_changes_per_page']}, "
                         f"the case asked {cap}"
                     )
+    # An image whose entry takes the cap publishes its gauge from startup, set
+    # or not; only a server that predates it (v0.6.0) may lack it.
+    image = APPROVED_GO_REPLAY_IMAGES.get(config.backend.server_image_uri.rpartition("@")[2])
+    takes_cap = image is not None and GO_REPLAY_OPTION_MAX_CHANGES in image.options
     if (
         not missing
-        and config.allocation.replay_list_index_max_changes_per_page is not None
+        and (takes_cap or config.allocation.replay_list_index_max_changes_per_page is not None)
         and "max_changes_per_page" not in build
     ):
-        reasons.append("the server reports no max_changes_per_page gauge for a case that set it")
+        reasons.append(
+            "the server reports no max_changes_per_page gauge, which its image publishes"
+            if takes_cap
+            else "the server reports no max_changes_per_page gauge for a case that set it"
+        )
     outcome: str | None = None
     if not reasons:
         # A failed build clears its retained gauges (seekparquet go v0.5.0

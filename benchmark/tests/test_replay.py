@@ -1061,21 +1061,45 @@ def test_an_image_entry_says_what_the_image_is() -> None:
     assert MAIN_BUILD.options == frozenset(replay.GO_REPLAY_OPTIONS)
     released = next(iter(replay.APPROVED_GO_REPLAY_IMAGES.values()))
     assert released.released and released.swath == "v0.6.0" and not released.options
-    good = MAIN_BUILD.build_command
-    for swath, command, options in (
-        ("main", good, frozenset[str]()),
-        (MAIN_BUILD_COMMIT, None, frozenset[str]()),
-        (MAIN_BUILD_COMMIT, "docker build .", frozenset[str]()),
-        (MAIN_BUILD_COMMIT, good, frozenset({"x"})),
+    assert released.build_command is None
+    for reference, swath, options in (
+        ("registry.example/swath-replay:main", "main", frozenset[str]()),
+        ("registry.example/swath-replay:main", "c" * 39, frozenset[str]()),
+        ("registry.example/swath-replay:main", MAIN_BUILD_COMMIT, frozenset({"x"})),
+        # Nothing may ride into the derived command beside the reference.
+        (
+            "registry.example/swath-replay:main --target swath-replay-debug",
+            MAIN_BUILD_COMMIT,
+            frozenset[str](),
+        ),
+        ("registry.example/swath-replay@sha256:" + "c" * 64, MAIN_BUILD_COMMIT, frozenset[str]()),
     ):
         with pytest.raises(ValueError):
-            replay.ReplayImage(
-                reference="r",
-                swath=swath,
-                released=False,
-                options=options,
-                build_command=command,
-            )
+            replay.ReplayImage(reference=reference, swath=swath, released=False, options=options)
+
+
+def test_a_build_record_cannot_name_another_commit_or_target() -> None:
+    """The command is derived from the entry's own commit and reference with the
+    one template: there is no field through which an entry could state a command
+    whose revision or target differs from what the entry declares."""
+    other = "e" * 40
+    # A tag that mentions another commit changes nothing about the revision built.
+    entry = replay.built_from_swath(
+        f"registry.example/swath-replay:main-{other}", MAIN_BUILD_COMMIT
+    )
+    tokens = (entry.build_command or "").split()
+    assert tokens.count("--build-arg") == 1
+    assert tokens[tokens.index("--build-arg") + 1] == f"SWATH_REVISION={MAIN_BUILD_COMMIT}"
+    assert tokens.count("--target") == 1
+    assert tokens[tokens.index("--target") + 1] == "swath-replay"
+    with pytest.raises(TypeError):
+        replay.ReplayImage(  # type: ignore[call-arg]
+            reference="registry.example/swath-replay:main",
+            swath=MAIN_BUILD_COMMIT,
+            released=False,
+            build_command=f"docker buildx build --target swath-replay-debug "
+            f"--build-arg SWATH_REVISION={other} .",
+        )
 
 
 def test_newer_options_resolve_on_an_image_that_takes_them(main_build: str) -> None:
@@ -1179,3 +1203,33 @@ def test_the_max_changes_gauge_is_read_where_the_server_publishes_it() -> None:
     assert replay.list_index_summary(asked, golden_evidence())["reasons"] == [  # type: ignore[index]
         "the server reports no max_changes_per_page gauge for a case that set it"
     ]
+
+
+def test_the_cap_gets_the_float64_guard_its_gauge_needs(main_build: str) -> None:
+    """The server reports the cap as a float64 gauge, as it does the budget."""
+    with pytest.raises(replay.ReplayError, match="float64"):
+        _plan_case(main_build, replay_list_index_max_changes_per_page=(1 << 53) + 1)
+    _plan_case(main_build, replay_list_index_max_changes_per_page=1 << 53)
+
+
+def test_an_image_that_takes_the_cap_must_publish_its_gauge(main_build: str) -> None:
+    """Left at its default the cap is still in force on such a server, which
+    publishes the gauge from startup; a scrape without it is refused. v0.6.0
+    takes no cap and may lack it."""
+    case = replay.parse_document(
+        go_document(
+            server_image_uri=main_build,
+            latency_model=INJECTED,
+            replay_max_concurrent_requests=64,
+        )
+    )
+    summary = replay.list_index_summary(case, golden_evidence())
+    assert summary is not None
+    assert summary["reasons"] == [
+        "the server reports no max_changes_per_page gauge, which its image publishes"
+    ]
+    errors = replay.evidence_errors(case, golden_evidence(), purpose="canary")
+    assert any("max_changes_per_page" in error for error in errors)
+    assert replay.replay_timing_assessment(case, golden_evidence())["state"] == (
+        replay.INSUFFICIENT_EVIDENCE
+    )

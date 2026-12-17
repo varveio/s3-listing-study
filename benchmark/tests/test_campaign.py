@@ -2813,15 +2813,7 @@ def test_a_main_build_renders_the_newer_options_and_the_released_image_refuses_t
     monkeypatch.setitem(
         replay.APPROVED_GO_REPLAY_IMAGES,
         digest,
-        replay.ReplayImage(
-            reference="registry.example/swath-replay:main-dddddddddddd",
-            swath=commit,
-            released=False,
-            options=frozenset(replay.GO_REPLAY_OPTIONS),
-            build_command=(
-                f"docker buildx build --target swath-replay --build-arg SWATH_REVISION={commit} ."
-            ),
-        ),
+        replay.built_from_swath("registry.example/swath-replay:main-dddddddddddd", commit),
     )
     plan = Plan.load(REPLAY_CANARY)
     case = plan.cases[0]

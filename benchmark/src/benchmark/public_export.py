@@ -148,6 +148,8 @@ ALLOWLIST: Mapping[str, Any] = {
         "capacity_status": LEAF,
         "serving_mode": LEAF,
         "server_image_digest": LEAF,
+        # Present only on a row whose server answered HEAD; absent otherwise.
+        "head_object": LEAF,
         "latency_model": {
             "deadlines_ms": CONFIG_MAP,
             "scale": LEAF,
@@ -824,7 +826,7 @@ def _replay_block(
     backend = as_mapping(replay_document.get("backend"))
     latency = as_mapping(backend.get("latency_model"))
     reasons = detail.get("reasons") if isinstance(detail, Mapping) else None
-    return {
+    block: dict[str, Any] = {
         "capacity_status": unset(bound["capacity_status"]),
         "serving_mode": backend.get("serving_mode"),
         "server_image_digest": image_digest(backend.get("server_image_uri")),
@@ -860,6 +862,11 @@ def _replay_block(
             ),
         },
     }
+    if backend.get("head_object") is True:
+        # The digest names the binary, not this setting. A row that never set it
+        # keeps exactly the keys it always had.
+        block["head_object"] = True
+    return block
 
 
 WITHHELD = "private result store; the public fields are projected into this row"
