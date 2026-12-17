@@ -1448,3 +1448,82 @@ def test_an_export_publishes_a_seekparquet_fixtures_manifest_count(
     manifest = json.loads((tmp_path / "out" / "test-release" / "manifest.json").read_text())
     assert manifest["fixtures"] == [{"id": identifier, "sha256": digest, "object_count": 7}]
     assert public_validate.validate(tmp_path / "out" / "test-release") == []
+
+
+# ── per-release chart specs ───────────────────────────────────────────────────
+
+
+def _export_cli(tmp_path: Path, *extra: str) -> Path:
+    con, root = tiny_campaign(tmp_path)
+    con.close()
+    out = tmp_path / "out"
+    argv = [
+        "--state",
+        str(tmp_path / "campaign.db"),
+        "--release",
+        str(spec_at(tmp_path)),
+        "--output",
+        str(out),
+        "--adapter-root",
+        root,
+        "--repo-root",
+        str(REPO_ROOT),
+        *extra,
+    ]
+    assert public_export.main(argv) == 0
+    return out / "test-release"
+
+
+def test_a_release_with_no_chart_spec_publishes_no_figures_and_validates(tmp_path: Path) -> None:
+    release = _export_cli(tmp_path)
+    assert not (release / "charts").exists()
+    assert public_validate.validate(release) == []
+    manifest = json.loads((release / "manifest.json").read_text())
+    assert not any(entry["path"].startswith("charts/") for entry in manifest["files"])
+    # A reseal with no chart spec leaves it so, and the release still validates.
+    public_reseal.reseal(release, spec_path=spec_at(tmp_path), charts_path=None)
+    assert not (release / "charts").exists()
+    assert public_validate.validate(release) == []
+
+
+def test_the_release_chart_spec_beside_its_release_spec_is_the_default(tmp_path: Path) -> None:
+    (tmp_path / "test-release.charts.yaml").write_text(CHARTS)
+    assert public_render.release_chart_spec("test-release", tmp_path) == (
+        tmp_path / "test-release.charts.yaml"
+    )
+    assert public_render.release_chart_spec("other-release", tmp_path) is None
+    release = _export_cli(tmp_path)
+    assert sorted(path.name for path in (release / "charts").iterdir()) == [
+        "alpha-wall.csv",
+        "alpha-wall.svg",
+    ]
+    assert public_validate.validate(release) == []
+    # The reseal finds the same spec without being told, and the seal holds.
+    (release / "charts" / "alpha-wall.svg").unlink()
+    public_reseal.reseal(release, spec_path=spec_at(tmp_path), charts_path=None)
+    assert (release / "charts" / "alpha-wall.svg").is_file()
+    assert public_validate.validate(release) == []
+
+
+def test_another_releases_chart_spec_is_not_picked_up(tmp_path: Path) -> None:
+    """The shared 2026-09 file names that release's attempts; a later release
+    takes only its own spec, so a release with none draws none."""
+    (tmp_path / "charts.yaml").write_text(CHARTS)
+    (tmp_path / "2026-09-scale-diagnostics.charts.yaml").write_text(CHARTS)
+    release = _export_cli(tmp_path)
+    assert not (release / "charts").exists()
+
+
+def test_render_draws_nothing_for_a_release_that_declares_no_charts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    export(tmp_path, tmp_path / "out")
+    release = tmp_path / "out" / "test-release"
+    before = _snapshot(release)
+    monkeypatch.setattr(public_render, "PUBLICATION_DIR", tmp_path / "publication")
+    assert public_render.main(["--release-dir", str(release)]) == 0
+    assert "declares no charts" in capsys.readouterr().out
+    assert _snapshot(release) == before
+    (tmp_path / "publication").mkdir()
+    (tmp_path / "publication" / "test-release.charts.yaml").write_text(CHARTS)
+    assert public_render.main(["--release-dir", str(release)]) == 0

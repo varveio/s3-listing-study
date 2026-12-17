@@ -26,10 +26,15 @@ is itself generated. This page is the operator's side.
   machine-readable claim ceiling, what is included, exclusions, the source
   ledger's suite and schema version, and the declared group-to-plan attribution.
   **Release facts live here, never in the exporter.**
-- `benchmark/publication/charts.yaml` — one entry per figure: its selection rule
+- `benchmark/publication/<release-id>.charts.yaml` — the release's own chart
+  spec, beside its release spec: one entry per figure, with its selection rule
   over `attempts.jsonl`, its metric, its axis units, and the caption that bounds
   what the picture may be read to say. Entries at `status: pending` are declared
-  but not drawn.
+  but not drawn. The export, the reseal and the renderer find it by the release
+  id; `--charts` names another file instead. A release with no chart spec
+  publishes no figures and validates. The 2026-09 release's spec keeps its
+  original name, `benchmark/publication/charts.yaml`, and names that release's
+  attempts; it is frozen with the release and no later release reads it.
 - `benchmark/src/benchmark/public_export.py` — the exporter.
 - `benchmark/src/benchmark/public_render.py` — the SVG renderer.
 - `benchmark/src/benchmark/public_validate.py` — the committed-files-only gate.
@@ -45,17 +50,18 @@ is itself generated. This page is the operator's side.
 ```
 uv run python -m benchmark.public_export \
     --state /path/to/campaign.db \
-    --release benchmark/publication/2026-09-scale-diagnostics.yaml \
-    --charts benchmark/publication/charts.yaml \
+    --release benchmark/publication/<release-id>.yaml \
     --output results \
     --cache-dir .cache/public-export
 ```
 
-Then, from the committed files alone:
+The chart spec is `benchmark/publication/<release-id>.charts.yaml` when that
+file exists; otherwise the release has no figures. Then, from the committed
+files alone:
 
 ```
 uv run python -m benchmark.public_validate \
-    --release-dir results/2026-09-scale-diagnostics
+    --release-dir results/<release-id>
 ```
 
 `--cache-dir` is a content-addressed read-through cache over the evidence store.
@@ -66,7 +72,7 @@ To redraw only the figures after a chart-spec edit:
 
 ```
 uv run python -m benchmark.public_render \
-    --release-dir results/2026-09-scale-diagnostics
+    --release-dir results/<release-id>
 ```
 
 Note that the checksums and the manifest are written by the exporter, so a
@@ -390,8 +396,8 @@ checksums) and reseals the directory:
 
 ```
 uv run python -m benchmark.public_reseal \
-    --release-dir results/2026-09-scale-diagnostics
-uv run python -m benchmark.public_validate --release-dir results/2026-09-scale-diagnostics
+    --release-dir results/<release-id>
+uv run python -m benchmark.public_validate --release-dir results/<release-id>
 ```
 
 It never touches `attempts.jsonl`, `fixtures.json`, `subjects.json` or
@@ -400,8 +406,11 @@ metadata, the exporter's disclosures list) waits for the next export.
 
 ## Adding a figure
 
-Add an entry to `benchmark/publication/charts.yaml` with its selection rule and
-caption, then re-export. Prefer explicit attempt ids where the figure exists to
+Add an entry to the release's chart spec,
+`benchmark/publication/<release-id>.charts.yaml` (create it if the release has
+none), with its selection rule and caption, then re-export or reseal. Each
+release's figures name that release's attempts, so a spec is never shared
+between releases. Prefer explicit attempt ids where the figure exists to
 compare specific configurations — a "best per tool" rule quietly changes the
 comparison the next time the release is cut, which is fine for a survey and
 wrong for a head-to-head.

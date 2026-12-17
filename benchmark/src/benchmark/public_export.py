@@ -1868,7 +1868,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--state", default=STATE_FILENAME, help="campaign.db path (sqlite3).")
     parser.add_argument("--release", type=Path, required=True, help="release spec YAML.")
     parser.add_argument("--output", type=Path, default=Path(RELEASE_DIRNAME))
-    parser.add_argument("--charts", type=Path, default=None, help="chart spec YAML.")
+    parser.add_argument(
+        "--charts",
+        type=Path,
+        default=None,
+        help=(
+            "chart spec YAML; default <release-id>.charts.yaml beside the release spec, if "
+            "present. A release with no chart spec publishes no figures."
+        ),
+    )
     parser.add_argument(
         "--cache-dir",
         type=Path,
@@ -1892,7 +1900,10 @@ def main(argv: list[str] | None = None) -> int:
                 repo_root=args.repo_root.resolve(),
                 adapter_root=args.adapter_root,
             )
-        written = render_release(release, args.output, chart_spec=args.charts)
+        charts = args.charts or public_render.release_chart_spec(
+            spec.release_id, args.release.parent
+        )
+        written = render_release(release, args.output, chart_spec=charts)
     except (ExportError, public_render.RenderError, OSError, KeyError, ValueError) as exc:
         print(f"public-export: {exc}", file=sys.stderr)
         return 1

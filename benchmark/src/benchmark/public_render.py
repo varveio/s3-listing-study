@@ -1,11 +1,14 @@
 """Render a release's committed figures as deterministic, self-contained SVG.
 
 A chart is an argument, so the selection behind it belongs in a committed file
-rather than in the plotting code: `benchmark/publication/charts.yaml` names, per
-chart, which rows it draws, by what rule, against which metric, and with what
-caption. This module only draws what the spec selects, and writes the exact rows
-it drew beside each figure as CSV so a reader can check the picture against the
-data without re-running anything.
+rather than in the plotting code: a release's chart spec,
+`benchmark/publication/<release-id>.charts.yaml` beside its release spec, names,
+per chart, which rows it draws, by what rule, against which metric, and with
+what caption. A release with no chart spec publishes no figures. (The 2026-09
+release's spec keeps its original name, `charts.yaml`; it is frozen at its tag.)
+This module only draws what the spec selects, and writes the exact rows it drew
+beside each figure as CSV so a reader can check the picture against the data
+without re-running anything.
 
 No JavaScript, no web fonts, no external assets: an SVG committed to a
 repository has to render the same in a browser, in a diff and in ten years.
@@ -35,6 +38,8 @@ from benchmark.report import MEASUREMENT_REFUSED
 from benchmark.verify import check_worker_record
 
 SPEC_VERSION = 1
+PUBLICATION_DIR = Path("benchmark/publication")
+CHART_SPEC_SUFFIX = ".charts.yaml"
 # A chart id names two files beside each other; it may not name a path.
 CHART_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
@@ -418,6 +423,13 @@ def chart_csv(
     return buffer.getvalue()
 
 
+def release_chart_spec(release_id: str, publication_dir: Path) -> Path | None:
+    """The release's own chart spec, ``<release-id>.charts.yaml`` beside its
+    release spec, or ``None``: a release that declares no charts draws none."""
+    path = publication_dir / f"{release_id}{CHART_SPEC_SUFFIX}"
+    return path if path.is_file() else None
+
+
 def load_spec(path: Path) -> list[Mapping[str, Any]]:
     document = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(document, dict) or document.get("spec_version") != SPEC_VERSION:
@@ -502,7 +514,12 @@ def render_charts(
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Render one release's committed charts.")
     parser.add_argument("--release-dir", type=Path, required=True)
-    parser.add_argument("--charts", type=Path, default=Path("benchmark/publication/charts.yaml"))
+    parser.add_argument(
+        "--charts",
+        type=Path,
+        default=None,
+        help="chart spec; default benchmark/publication/<release-id>.charts.yaml if present",
+    )
     return parser.parse_args(argv)
 
 
@@ -530,8 +547,12 @@ def main(argv: list[str] | None = None) -> int:
             if line
         ]
         fixtures = json.loads((args.release_dir / "fixtures.json").read_text())
+        charts = args.charts or release_chart_spec(str(release_id), PUBLICATION_DIR)
+        if charts is None:
+            print(f"public-render: release {release_id} declares no charts; nothing drawn")
+            return 0
         written = render_charts(
-            args.charts, rows=rows, output_dir=args.release_dir / "charts", fixtures=fixtures
+            charts, rows=rows, output_dir=args.release_dir / "charts", fixtures=fixtures
         )
     except (OSError, RenderError, ValueError, KeyError, yaml.YAMLError) as exc:
         print(f"public-render: {exc}", file=sys.stderr)

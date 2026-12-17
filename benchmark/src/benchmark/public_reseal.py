@@ -15,7 +15,10 @@ exporter computes from the ledger waits for the next export.
 Usage:
     python -m benchmark.public_reseal --release-dir results/<release-id> \
         [--spec benchmark/publication/<release-id>.yaml] \
-        [--charts benchmark/publication/charts.yaml]
+        [--charts benchmark/publication/<release-id>.charts.yaml]
+
+The chart spec defaults to ``<release-id>.charts.yaml`` beside the release spec;
+a release with none has its figures left as they are and draws no new ones.
 """
 
 from __future__ import annotations
@@ -30,7 +33,7 @@ from benchmark import public_export, public_render
 GENERATED_HERE = ("summary.csv", "manifest.json", "checksums.sha256")
 
 
-def reseal(release_dir: Path, *, spec_path: Path | None, charts_path: Path) -> list[str]:
+def reseal(release_dir: Path, *, spec_path: Path | None, charts_path: Path | None) -> list[str]:
     rows = [
         json.loads(line)
         for line in (release_dir / "attempts.jsonl").read_text().splitlines()
@@ -49,20 +52,27 @@ def reseal(release_dir: Path, *, spec_path: Path | None, charts_path: Path) -> l
             f"{spec_path} declares release {spec.release_id}; the directory is {release_id}"
         )
     public_export.refuse_frozen(release_id, spec, "reseal")
+    if charts_path is None:
+        charts_path = public_render.release_chart_spec(release_id, spec_path.parent)
     public_export.refuse_frozen_destinations(
         [
             release_dir,
             *(release_dir / name for name in (*GENERATED_HERE, "charts")),
-            *public_render.chart_paths(charts_path, release_dir / "charts"),
+            *(
+                public_render.chart_paths(charts_path, release_dir / "charts")
+                if charts_path is not None
+                else ()
+            ),
         ],
         "reseal",
     )
     release_dir = release_dir.resolve()
 
     (release_dir / "summary.csv").write_text(public_export.summary_csv(rows, fixtures))
-    public_render.render_charts(
-        charts_path, rows=rows, output_dir=release_dir / "charts", fixtures=fixtures
-    )
+    if charts_path is not None:
+        public_render.render_charts(
+            charts_path, rows=rows, output_dir=release_dir / "charts", fixtures=fixtures
+        )
 
     manifest["fixtures"] = [
         {"id": key, "sha256": value["manifest_sha256"], "object_count": value["object_count"]}
@@ -109,7 +119,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Reseal one release from its public files.")
     parser.add_argument("--release-dir", type=Path, required=True)
     parser.add_argument("--spec", type=Path, default=None)
-    parser.add_argument("--charts", type=Path, default=Path("benchmark/publication/charts.yaml"))
+    parser.add_argument(
+        "--charts",
+        type=Path,
+        default=None,
+        help="chart spec; default <release-id>.charts.yaml beside the release spec, if present",
+    )
     return parser.parse_args(argv)
 
 
