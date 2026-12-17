@@ -656,9 +656,12 @@ loading refuses it in any plan outside its own stage,
 `benchmark/plans/campaigns/<fixture stage>/instrument-qualification-<first 12 of
 the commit>/`, and only a submit from that stage may render it. When an arm of
 the qualification in [`methodology.md`](../methodology.md) qualifies, its
-receipt lands in the same change as `qualified=True` on the entry and the
-updated expectation in the entry's drift-guard test (`test_replay.py`), which
-lets other plans name the image; the record names the configuration they use.
+receipt lands in the same change as `qualified=True` on the entry, with
+`qualified_options` naming the newer options the qualified configuration sets
+(none for an image-only arm), and the updated expectation in the entry's
+drift-guard test (`test_replay.py`), which lets other plans name the image; the
+record names the configuration they use, and outside the stage a plan that
+asks the image for any other newer option is refused.
 
 ## When tools release new versions
 

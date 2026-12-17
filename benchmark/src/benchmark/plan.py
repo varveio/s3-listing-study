@@ -1862,6 +1862,11 @@ def _case_replay(
         )
     except replay_contract.ReplayError as exc:
         raise PlanError(f"'tools.{tool}' in {path}: {exc}") from exc
+    refusal = replay_contract.unqualified_configuration_refusal(
+        replay, path, bench_dir() / "campaigns"
+    )
+    if refusal is not None:
+        raise PlanError(f"'tools.{tool}' in {path}: {refusal}")
     purpose = _purpose(
         tool, resolved.get("purpose"), str(resolved["mode"]), context.adapters[tool], path
     )
