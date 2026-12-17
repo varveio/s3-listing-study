@@ -574,8 +574,10 @@ Each is in `manifest.json.disclosures` with its pointer.
 | `large-fixture-latency-cross-check` | Three serial controls checked the blockchain worker-page deadline only; the first missed. | the fixture audit |
 | `post-selection-diagnostic-not-a-rung` | The blockchain rows are a post-selection diagnostic. | its record |
 | `unpinned-credential-version` | Signed rows (ps3, s3kor, s3p) named the credential secret's latest version, from the private requests; which version each received is not recorded. | [`docs/methodology.md`](../../docs/methodology.md#stage-1--controlled-replay-screening) |
-| `live-stage-not-run` | The live-S3 stage has not run. | below |
-| `per-class-cohorts` | Two boxes, one per tool class; each row carries its machine. | the instrument section |
+| `live-stage-boxes` | The live rows ran with all 8 vCPUs visible, the screen's subjects with 2. | the live plan's header |
+| `live-stage-gated-on-listing` | The live stage was gated on listing; its `HeadObject` verdicts are recorded. | the live plan and its access-check record |
+| `live-rows-count-agreement-only` | Live rows show completion and count agreement only; key-level agreement is not established. | the live plan's header |
+| `per-class-cohorts` | Two replay boxes, one per tool class; each row carries its machine. | the instrument section |
 | `late-registrations-via-addenda` | obstore, Daft and DataChain entered through addenda on the same rules. | the addenda records |
 | `latency-model-is-not-s3` | Fixed deadlines, no tail, no throttling. | [`docs/instrument.md`](../../docs/instrument.md) |
 | `shared-host-disk` | Server fixture and subject output share one disk. | [`docs/instrument.md`](../../docs/instrument.md) |

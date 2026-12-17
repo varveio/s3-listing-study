@@ -29,7 +29,8 @@ claim_ceiling:
 # Every terminal attempt in the source ledger. The 2026-12 campaign's ledger
 # holds only this campaign's groups, each mapped to its plan below: the rungs
 # and their addenda, the instrument qualification, the post-selection
-# diagnostic, and the screen controls and revisits; nothing is selected out.
+# diagnostic, the screen controls and revisits, and the live stage; nothing is
+# selected out.
 include: all-terminal
 
 exclusions:
@@ -72,7 +73,8 @@ disclosures:
       Every s7cmd row ran with --connect-timeout-milliseconds 15000, inherited study setup
       whose reason no committed record states (the SDK default is 3.1 s), and every s7cmd
       subject gets a nofile=1048576:1048576 container limit that no other subject gets.
-      Neither was explored for the other tools. tools/s7cmd/docs/running.md.
+      Neither was explored for the other tools. The live s7cmd row carries both too.
+      tools/s7cmd/docs/running.md.
     affects: s7cmd
   - id: configurations-chosen-by-the-study
     detail: >-
@@ -158,22 +160,49 @@ disclosures:
     affects: group psd-blockchain
   - id: unpinned-credential-version
     detail: >-
-      Signed rows (ps3, s3kor, s3p) named the credential secret's latest version rather than
-      a numbered one (from the private requests, which the receipts redact). Which version
-      each attempt received is not recorded. docs/methodology.md, Stage 1.
-    affects: ps3, s3kor, s3p
-  - id: live-stage-not-run
-    detail: >-
-      The campaign's live-S3 stage has not run; this release holds no live row.
+      Signed rows (ps3, s3kor, s3p, the live s3p row included) named the credential
+      secret's latest version rather than a numbered one (for the replay rows from the
+      private requests, which the receipts redact; for the live stage, its access check and
+      its signed cell, from the live plan's header). Which version each attempt received
+      is not recorded. docs/methodology.md, Stage 1;
       benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml.
-    affects: every row
+    affects: ps3, s3kor, s3p
+  - id: live-stage-boxes
+    detail: >-
+      The four live rows (groups live-fc-ref-open, live-fc-s7cmd, live-fc-s3p,
+      live-fc-ref-close) ran on n4-highcpu-8 on Spot with an 8 GiB container ceiling and no
+      replay server, so the subject saw all 8 vCPUs, where every screen subject had 2. The
+      live plan's header, "Boxes".
+    affects: groups live-fc-ref-open, live-fc-s7cmd, live-fc-s3p, live-fc-ref-close
+  - id: live-stage-gated-on-listing
+    detail: >-
+      The live stage was gated on listing: its access check had to show unsigned and signed
+      listing of the bucket passing, and its HeadObject verdicts were recorded, not
+      required. The check that gated the stage answered the signing role's HeadObject of an
+      existing key 403 (fail), of an absent key 404 (pass), and the unsigned HeadObject of
+      an existing key 200 and of an absent key 404; no cell sends HeadObject.
+      benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml; the stage's
+      access-check record under receipts/.
+    affects: groups live-fc-ref-open, live-fc-s7cmd, live-fc-s3p, live-fc-ref-close
+  - id: live-rows-count-agreement-only
+    detail: >-
+      A live row records whether its configuration completed against the live bucket at
+      that time and whether its count agreed with the two aws-cli references around it.
+      Key-level agreement is not established: the listing products are retained for a
+      later, separately reviewed comparison that is not part of this release. A live row
+      supports no statement of rate, timing, throttling headroom or request volume, and no
+      validation of the replay screen: the order was fixed, one subject signed, the box
+      differs from the screen's and each cell is a single observation. The live plan's
+      header.
+    affects: groups live-fc-ref-open, live-fc-s7cmd, live-fc-s3p, live-fc-ref-close
   - id: per-class-cohorts
     detail: >-
-      Rows ran on one box per tool class, not on one common allocation: the serial chains
-      and DataChain's range_listing off cells on n4-highcpu-4 (subject 2 vCPU, 2 GiB ceiling;
-      server 1 vCPU), the others on n4-highcpu-8 (subject 2 vCPU, 8 GiB ceiling; server 4
-      vCPU). Each row carries its machine and allocation. The rung plans' headers.
-    affects: every row
+      Replay rows ran on one box per tool class, not on one common allocation: the serial
+      chains and DataChain's range_listing off cells on n4-highcpu-4 (subject 2 vCPU, 2 GiB
+      ceiling; server 1 vCPU), the others on n4-highcpu-8 (subject 2 vCPU, 8 GiB ceiling;
+      server 4 vCPU). Each row carries its machine and allocation. The rung plans' headers;
+      the live rows' boxes are live-stage-boxes.
+    affects: every row with replay != null
   - id: study-authored-launchers
     detail: >-
       obstore, Daft and DataChain are libraries; each runs through a study-authored launcher
@@ -253,3 +282,7 @@ plans:
   psd-blockchain: benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/aws-public-blockchain.yaml
   fc-controls: benchmark/plans/campaigns/fourcast-replay/screen-controls-20261217/noaa-nws-fourcastnetgfs-pds.yaml
   nara-controls: benchmark/plans/campaigns/nara-replay/screen-controls-20261217/nara-1950-census.yaml
+  live-fc-ref-open: benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml
+  live-fc-s7cmd: benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml
+  live-fc-s3p: benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml
+  live-fc-ref-close: benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml

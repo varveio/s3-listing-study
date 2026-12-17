@@ -396,3 +396,18 @@ charts:
 #   after swath.2acf57b2d50a.s1:  swath.2ae65a2761c5.s1:  "swath c64 · FourCast (control)"
 # The header's order sentence then reads "each control or revisit directly
 # after its original", and the count becomes 68.
+#
+# The four live rows (groups live-fc-*) have no replay block, so no request
+# counter: they are not in requests-answered. They join peak-rss only, after
+# their configuration's last replay row, with these literal labels; the chart's
+# bar_label then reads "[8 GiB ceiling]" for them, the live plan's container
+# ceiling (check machine.container_memory_gb is 8 in the exported rows; if it is
+# null, leave them out of the figure instead):
+#   after aws-cli.33f3194f1d58.s1: aws-cli.c1e164fa98c1.s1: "aws-cli · FourCast live, opening reference (8 vCPU)"
+#                                  aws-cli.c1e164fa98c1.s2: "aws-cli · FourCast live, closing reference (8 vCPU)"
+#   after s3p.38cc6330df3c.s1:     s3p.62877bf517c9.s1:     "s3p c100 · FourCast live (8 vCPU)"
+#   after s7cmd.66ceb4eaabe2.s1:   s7cmd.d5f1ebeb2873.s1:   "s7cmd c64 depth 2 · FourCast live (8 vCPU)"
+# Their bars take the FourCast bucket's colour; the label says live. The
+# peak-rss caption then adds: "Four rows labelled live ran against the live
+# bucket with no replay server, the subject seeing all 8 vCPUs (2 in the
+# screen); each is a single observation."
