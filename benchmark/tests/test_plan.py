@@ -1708,3 +1708,51 @@ def test_the_inventory_lists_a_plan_named_like_a_companion_file(
     listed, skipped = bench.late_registration_inventory(LATE_TOOL, root=tmp_path)
     assert [path for path, _ in listed] == [f"benchmark/plans/stage/{bucket}.yaml"]
     assert skipped == ()
+
+
+def test_the_instrument_qualification_arms_differ_only_as_declared() -> None:
+    """A drift guard on the committed qualification plans: the old arm resolves
+    to the NARA rung's own cases, new-a differs from it only in the server image,
+    and new-b only in the image and the two declared index fields."""
+    nara = ROOT / "benchmark/plans/campaigns/nara-replay"
+    stage = nara / "instrument-qualification-8506a81af0be"
+
+    def cases(path: Path) -> dict[tuple[str, str], dict[str, object]]:
+        loaded = bench.Plan.load(path)
+        resolved: dict[tuple[str, str], dict[str, object]] = {}
+        for case in loaded.cases:
+            assert case.replay is not None
+            resolved[(case.tool, case.label)] = {
+                "replay": json.loads(case.replay.canonical_json()),
+                "rest": (
+                    case.mode,
+                    json.dumps(dict(case.config), sort_keys=True),
+                    case.resources,
+                    case.timeout_s,
+                    case.auth_role,
+                    case.purpose,
+                    case.reps,
+                ),
+            }
+        return resolved
+
+    rung = cases(nara / "go-screen/nara-1950-census.yaml")
+    old = cases(stage / "old/nara-1950-census.yaml")
+    new_a = cases(stage / "new-a/nara-1950-census.yaml")
+    new_b = cases(stage / "new-b/nara-1950-census.yaml")
+    assert set(old) == set(new_a) == set(new_b) and len(old) == 2
+    build = (
+        "us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay"
+        "@sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0"
+    )
+    for key, cell in old.items():
+        assert rung[key]["replay"] == cell["replay"] and rung[key]["rest"] == cell["rest"]
+        expected_a = json.loads(json.dumps(cell["replay"]))
+        expected_a["backend"]["server_image_uri"] = build
+        assert new_a[key]["replay"] == expected_a and new_a[key]["rest"] == cell["rest"]
+        expected_b = json.loads(json.dumps(expected_a))
+        expected_b["allocation"].update(
+            replay_list_index_max_changes_per_page=1000000,
+            replay_list_index_max_bytes=268435456,
+        )
+        assert new_b[key]["replay"] == expected_b and new_b[key]["rest"] == cell["rest"]

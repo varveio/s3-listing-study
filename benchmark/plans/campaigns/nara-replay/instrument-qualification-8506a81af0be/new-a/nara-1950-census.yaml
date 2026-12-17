@@ -1,0 +1,132 @@
+# Qualification of the replay instrument built from Swath main at
+# 8506a81af0beb4adbf9ab357fa06c025df5827fa (allow-list entry and build record:
+# docs/instrument.md, "Builds recorded"), under the methodology's dated rule
+# "Instrument builds from Swath main - 2026-12-16" (docs/methodology.md). NOT
+# YET RUN. This is not a screen plan: it has no rules file and fills no
+# selection place. Its rows are qualification runs only; no row relies on the
+# build until this qualification's receipt is committed.
+#
+# THIS ARM: new-a: the build, every option at its default
+#
+# Arms, each its own plan, declared before any of their data (this directory):
+# - old/   the released v0.6.0 image, as the NARA rung recorded it, re-run now
+#          so both sides of each pair share a day and a zone;
+# - new-a/ the build with every option at its default: differs from old/ only
+#          in replay.server_image_uri;
+# - new-b/ the build with the listing index's density cap and budget raised:
+#          differs from old/ only in replay.server_image_uri and two allocation
+#          fields, replay_list_index_max_changes_per_page: 1000000 and
+#          replay_list_index_max_bytes: 268435456, the "local reads + dense
+#          index" arm of Swath's measurement on this fixture at that commit
+#          (docs/internals/measurements.md, "Delimiter listing cost on a census
+#          fixture, 2026-12-16": --list-index-max-changes-per-page 1000000
+#          --list-index-max-bytes 268435456).
+# HeadObject is off in every arm. Pairs: (old, new-a) and (old, new-b) for each
+# cell; six attempts in all, one per cell per arm.
+#
+# Cells, from the NARA rung's recorded rows (campaigns/nara-replay/go-screen/,
+# receipts/nara-go-screen-20261216/RUNG.md), on the same fixture, box, split,
+# deadlines, timeout and tool builds, on Spot:
+# - s7cmd recursive-tsv-nosort, parallel_depth 2, width 64 (recorded as
+#   s7cmd.13d9eeb44e9a.s1); also the widest delimiter cell in use;
+# - s3p ls-raw, width 100 (recorded as s3p.f65153832eb5.s1).
+# They are the two configurations the screen's selection sends to the next
+# stage. SELECTION RECORD PATH: <to be filled with the selection record's path
+# on main>.
+#
+# Determinism of request counts by shape on this fixture, declared now:
+# - s7cmd: deterministic. Its two depth-2 NARA attempts (widths 16 and 64,
+#   s7cmd.cc80ceb60bce.s1 and s7cmd.13d9eeb44e9a.s1) each made 252,100
+#   worker_page and 475 structure_probe requests (receipts/nara-go-screen-
+#   20261216/grading.json).
+# - s3p: deterministic. Its split points are computed from the keys a page
+#   returns, never sampled, and a range is split again only when its page came
+#   back full (tools/s3p claims bisect-key-is-arithmetic-no-sampling and
+#   two-lists-per-node), so the request set follows the listing, not timing; its
+#   two NARA attempts (widths 16 and 100, s3p.8f4c619f29ab.s1 and
+#   s3p.f65153832eb5.s1) each made 26,216 worker_page requests and no other
+#   shape (same grading.json). No band is declared for either tool: counts must
+#   be equal.
+#
+# Pass conditions (docs/methodology.md, verbatim): "A pair passes only if both
+# sides exit clean with bound, complete evidence; both list the same row
+# count, matching the fixture's staged count as rule 1 requires; the server
+# answered the same HTTP status classes on both; request counts by shape
+# (worker_page, pivot_probe, structure_probe, from the server's own request
+# meters) are equal where the plan declared them deterministic and within its
+# declared band where it did not; and the build's side is graded
+# TIMING_VALID. A side the gate cannot grade (INSUFFICIENT_EVIDENCE) does not
+# pass." Staged count: 13,540,310 (the fixture's manifest.json total; see
+# campaigns/nara-replay/go-screen/). A confirmed Spot preemption or an
+# instrument refusal gets one identical replacement; nothing else is re-run.
+#
+# Decision, fixed now: the simplest qualified configuration is the one later
+# stages use. new-a if both of its pairs pass; otherwise new-b if both of its
+# pairs pass; otherwise the build is not used and later stages stay on v0.6.0.
+#
+# Results go to receipts/nara-instrument-qualification-8506a81af0be/ (receipt
+# and record page), committed before any row relies on the build.
+#
+# Signing: s3p has no unsigned path, so its row signs.
+spec_version: 3
+
+bucket: nara-1950-census
+region: us-east-2
+auth_role: public-read
+
+replay:
+  capacity_status: uncalibrated
+  server_implementation: go
+  # The build from Swath main at 8506a81af0be (docs/instrument.md); listed, not qualified.
+  server_image_uri: us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay@sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0
+  fixture_uri: gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json
+  fixture_sha256: 6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0
+  serving_mode: sorted
+  latency_model:
+    deadlines_ms:
+      worker_page: 86
+      pivot_probe: 44
+      structure_probe: 50
+    scale: 1.0
+    jitter: none
+
+defaults:
+  reps: 1
+  timeout_s: 1800
+  vcpus: 8
+  memory_gb: 16
+  subject_vcpus: 2
+  container_memory_gb: 8
+  replay_vcpus: 4
+  replay_memory_gb: 4
+  replay_parquet_connections: 64
+  replay_max_concurrent_requests: 4096
+  replay_prefetch: true
+  replay_prefetch_max_windows: 192  # the Go server's own default, stated
+  replay_heap_percent: 75
+  replay_list_index: true
+
+tools:
+  s7cmd:
+    cases:
+      - {mode: recursive-tsv-nosort, concurrency: 64, config: {parallel_depth: 2}, purpose: diagnostic}
+  s3p:
+    cases:
+      - {mode: ls-raw, concurrency: 100, purpose: diagnostic}
+
+# Every other registered tool is excluded: this qualification's cells are the
+# two configurations above.
+exclude:
+  - {tool: aws-cli, reason: "not one of this qualification's declared cells"}
+  - {tool: daft, reason: "not one of this qualification's declared cells"}
+  - {tool: datachain, reason: "not one of this qualification's declared cells"}
+  - {tool: disky, reason: "not one of this qualification's declared cells"}
+  - {tool: minio-mc, reason: "not one of this qualification's declared cells"}
+  - {tool: obstore, reason: "not one of this qualification's declared cells"}
+  - {tool: ps3, reason: "not one of this qualification's declared cells"}
+  - {tool: rclone, reason: "not one of this qualification's declared cells"}
+  - {tool: s3-fast-list, reason: "not one of this qualification's declared cells"}
+  - {tool: s3kor, reason: "not one of this qualification's declared cells"}
+  - {tool: s5cmd, reason: "not one of this qualification's declared cells"}
+  - {tool: swath, reason: "not one of this qualification's declared cells"}
+  - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}
