@@ -35,9 +35,10 @@ Every figure below is a field of a committed file:
 | limits | 7,200 s for ps3's revisit, 1,800 s for the six controls |
 | attempts | seven, journaled 2026-12-17 10:26:23 to 10:26:25 UTC, group `fc-controls`; every one `planned`, none a replacement |
 
-**Outcome order.** No attempt was preempted: each job's provider record
-reads `SUCCEEDED` on Spot with no preemption event, so no replacement was
-owed or dispatched. Every attempt's evidence is `RESULT_BOUND`, each
+**Outcome order.** No attempt was preempted, so no replacement was owed or
+dispatched: the receipt records each job as `SUCCEEDED` on Spot, and the
+operator's reading of each job's provider events found no preemption event
+(that event history is not in the committed receipt). Every attempt's evidence is `RESULT_BOUND`, each
 `result_sha256` in `grading.json` equals the receipt's, and no attempt was
 refused by the instrument (replay evidence `COMPLETE` in all seven). All
 seven were therefore read under the fourth step of the order.
@@ -75,9 +76,11 @@ seven.
 | resource samples (high-CPU) | s2: 179 (4) | 256 (1) |
 
 The revisit **completed within 7,200 s**, with 4,081,170 rows, graded
-`PRESSURE_DEGRADED`: it did not pass the server-pressure gate. Its requests
-were all `worker_page`; its gate count exceeds the original replacement's,
-which stopped at its 1,800 s limit, by 164,180. The paragraph states no
+`PRESSURE_DEGRADED`: it did not pass the server-pressure gate. `worker_page`
+was the only shape the gate recorded, 666,666 of them; the HTTP counters, kept
+separately above, show 666,667 answers, one of them a 4xx whose shape is not
+established. The gate count exceeds the original replacement's, which stopped
+at its 1,800 s limit, by 164,180. The paragraph states no
 expectation for this count, and none is read from it. As the plan header
 fixed, no further attempt is made in this stage, and the screen's record of
 the cell stays **unresolved**.
@@ -101,8 +104,9 @@ Every attempt in this table answered only 2xx: the `http_requests` delta equals
 the sum of its shapes (7,163, 7,163, 7,220, 7,684, 5,209 and 5,512 on the
 originals; the same on the controls except Swath's, 5,574).
 
-The four expected counts held exactly. Swath has no request model; its counts
-differ from its original's as shown and are reported only.
+The expectation held exactly in all five controls that have one (two of them,
+the s7cmd depth-2 cells, share one expected combination). Swath has no request
+model; its counts differ from its original's as shown and are reported only.
 
 ### Grades and overruns
 
@@ -130,7 +134,10 @@ over their 37 ms deadline.
 ## Reading, as the paragraph fixes it
 
 Completion repeated in all six controls, and the aggregate counts repeated in
-the five with an expectation. The image, the harness revision and the instance
+the five with an expectation. On the qualified build one control passed the
+server-pressure gate, three did not (two `CAPACITY_FAILED`, one
+`PRESSURE_DEGRADED`), and two were not graded (`INSUFFICIENT_EVIDENCE`), as the
+table above shows. The image, the harness revision and the instance
 all changed between each original and its control, and one repeat separates
 none of them from pressure or ordinary variation; why any grade or overrun
 count moved is left unresolved. Every original keeps its classification.
@@ -154,5 +161,7 @@ inherited study setup (the SDK default is 3.1 s;
 range engine caps a bounded range's structure probe at two folder levels
 (`structureLevels = 2`), a constant its source attributes to this bucket
 (`internal/source/keyrange/structure.go:37-41` at v0.6.0); no cell compensates
-for it. ps3 has no unsigned path, so its row signed against the replay
-server.
+for it. Daft is a library run through the study's launcher `daft_list.py`
+inside the timed boundary, so its row is the tool plus that launcher
+([`tools/daft/docs/running.md`](../../tools/daft/docs/running.md#the-launcher)).
+ps3 has no unsigned path, so its row signed against the replay server.

@@ -34,9 +34,10 @@ Every figure below is a field of a committed file:
 | limits | 5,400 s for rclone's revisit, 1,800 s for the two controls |
 | attempts | three, journaled 2026-12-17 10:26:41 to 10:26:42 UTC, group `nara-controls`; every one `planned`, none a replacement |
 
-**Outcome order.** No attempt was preempted: each job's provider record
-reads `SUCCEEDED` on Spot with no preemption event, so no replacement was
-owed or dispatched. Every attempt's evidence is `RESULT_BOUND`, each
+**Outcome order.** No attempt was preempted, so no replacement was owed or
+dispatched: the receipt records each job as `SUCCEEDED` on Spot, and the
+operator's reading of each job's provider events found no preemption event
+(that event history is not in the committed receipt). Every attempt's evidence is `RESULT_BOUND`, each
 `result_sha256` in `grading.json` equals the receipt's, and no attempt was
 refused by the instrument (replay evidence `COMPLETE` in all three). All
 three were therefore read under the fourth step of the order.
@@ -136,5 +137,8 @@ keeps its classification.
 
 Every s7cmd adapter mode passes `--connect-timeout-milliseconds 15000`,
 inherited study setup (the SDK default is 3.1 s;
-[`tools/s7cmd/docs/running.md`](../../tools/s7cmd/docs/running.md)). All
-three cells listed unsigned.
+[`tools/s7cmd/docs/running.md`](../../tools/s7cmd/docs/running.md)). Daft is
+a library run through the study's launcher `daft_list.py` inside the timed
+boundary, so its row is the tool plus that launcher
+([`tools/daft/docs/running.md`](../../tools/daft/docs/running.md#the-launcher)).
+All three cells listed unsigned.
