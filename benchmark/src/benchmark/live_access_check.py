@@ -429,9 +429,35 @@ class Page:
 
 
 def rows_sha256(rows: Sequence[Row]) -> str:
-    """One digest over a page's (key, size, ETag) rows, in listed order."""
-    text = json.dumps([list(row) for row in rows], ensure_ascii=True, separators=(",", ":"))
-    return hashlib.sha256(text.encode()).hexdigest()
+    """One digest over a page's (key, size, ETag) rows, in listed order.
+
+    Over the exact bytes: each key and ETag as UTF-8, length-prefixed, and each
+    size as eight bytes, so distinct rows never share a digest input.
+    """
+    digest = hashlib.sha256(b"s3-listing-study-access-check-rows-v1\0")
+    for key, size, etag in rows:
+        for part in (key.encode(), etag.encode()):
+            digest.update(len(part).to_bytes(8, "big") + part)
+        digest.update(size.to_bytes(8, "big"))
+    return digest.hexdigest()
+
+
+_URL_ENCODED_RE = re.compile(r"(?:[^%]|%[0-9A-Fa-f]{2})+")
+
+
+def decode_key(text: str) -> str:
+    """A key as S3 URL-encodes it, decoded strictly, or ``AccessCheckError``.
+
+    Every ``%`` begins two hex digits, ``+`` is a space (as S3 encodes one),
+    and the bytes are valid UTF-8; nothing is replaced, so two distinct keys
+    never decode to one.
+    """
+    if _URL_ENCODED_RE.fullmatch(text) is None:
+        raise AccessCheckError("a malformed percent-escape in a key")
+    try:
+        return urllib.parse.unquote_to_bytes(text.replace("+", " ")).decode("utf-8")
+    except UnicodeDecodeError:
+        raise AccessCheckError("a key that is not UTF-8") from None
 
 
 def _leaf(parent: ElementTree.Element, name: str) -> str:
@@ -472,7 +498,7 @@ def parse_listing(body: bytes, prefix: str) -> Page:
         etag = _leaf(item, f"{S3_NAMESPACE}ETag")
         if not key or _DECIMAL_RE.fullmatch(size) is None:
             raise AccessCheckError("an object without a key or a decimal size")
-        rows.append((urllib.parse.unquote_plus(key), int(size), etag))
+        rows.append((decode_key(key), int(size), etag))
     keys = [row[0].encode() for row in rows]
     if any(not row[0].startswith(prefix) for row in rows):
         raise AccessCheckError("a key outside the prefix")
@@ -739,19 +765,11 @@ def _head_existing_verdict(
 # The record's defence in depth
 
 
-def _forms(value: str) -> Iterator[bytes]:
-    """A secret as it could appear in serialized JSON: raw and re-encoded."""
-    raw = value.encode()
-    yield raw
-    yield json.dumps(value)[1:-1].encode()
-    for encoded in (urllib.parse.quote(value, safe=""), urllib.parse.quote_plus(value)):
-        yield encoded.encode()
-        yield re.sub(r"%[0-9A-F]{2}", lambda m: m.group(0).lower(), encoded).encode()
-    yield raw.hex().encode()
-    yield raw.hex().upper().encode()
+def _base64_cores(raw: bytes) -> Iterator[bytes]:
+    """The base64 characters fixed by ``raw`` alone, at each of the three
+    alignments it can start at inside a longer encoded string, standard and
+    URL-safe alphabets."""
     for encoder in (base64.b64encode, base64.urlsafe_b64encode):
-        # The characters fixed by the value alone, at each of the three
-        # alignments it can start at inside a longer encoded string.
         for offset in range(3):
             text = encoder(b"\0" * offset + raw).rstrip(b"=")
             core = text[(offset * 8 + 5) // 6 : -2]
@@ -759,12 +777,34 @@ def _forms(value: str) -> Iterator[bytes]:
                 yield core
 
 
+_ESCAPE_RE = re.compile(rb"%[0-9A-Fa-f]{2}")
+
+
 def leaks(text: bytes, secrets: Sequence[str]) -> bool:
-    """Whether serialized bytes carry a secret in any of its forms, or a credential pattern."""
+    """Whether serialized bytes carry a secret in one of the forms the scan covers.
+
+    The forms, and no others: the value as is and JSON-escaped; percent-encoded
+    (``quote`` and ``quote_plus``) with escapes in either case; hex in any
+    case; base64, standard or URL-safe, at any alignment, exactly as encoded;
+    and the worker's credential-shaped patterns.
+    """
     from benchmark.measure import SECRET_PATTERNS
 
-    if any(form in text for secret in secrets if secret for form in _forms(secret)):
-        return True
+    lowered = text.lower()
+    escapes_upper = _ESCAPE_RE.sub(lambda m: m.group(0).upper(), text)
+    for secret in secrets:
+        if not secret:
+            continue
+        raw = secret.encode()
+        if raw in text or json.dumps(secret)[1:-1].encode() in text:
+            return True
+        for encoded in (urllib.parse.quote(secret, safe=""), urllib.parse.quote_plus(secret)):
+            if encoded.encode() in escapes_upper:
+                return True
+        if raw.hex().encode() in lowered:
+            return True
+        if any(core in text for core in _base64_cores(raw)):
+            return True
     return any(pattern.search(text) for pattern in SECRET_PATTERNS.values())
 
 
@@ -942,9 +982,11 @@ def run(
     reasons[:] = [reason if reason in REFUSALS else "refused" for reason in reasons]
     checker: Checker | None = None
     if reasons:
-        # Only what passed its own validation, and nothing the caller wrote freely.
-        record["bucket"] = validated.get("bucket")
-        record["region"] = validated.get("region")
+        # Only what passed its own validation, and only when the credential's
+        # values are there for the final scan to look for; otherwise nothing.
+        known = credential is not None
+        record["bucket"] = validated.get("bucket") if known else None
+        record["region"] = validated.get("region") if known else None
     else:
         assert credential is not None
         record.update(validated)

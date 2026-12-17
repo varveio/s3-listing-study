@@ -1118,3 +1118,116 @@ def test_a_refused_connection_counts_an_attempt_and_no_connection(tmp_path: Path
     assert code == 1
     assert record["connection_attempts"] == 1 and record["connections_opened"] == 0
     assert [r["error"] for r in record["requests"]] == ["connection_lost", "connection_lost"]
+
+
+# ---------------------------------------------------------------------------
+# Third review: refusals without values, hex in any case, strict key decoding
+
+
+def raw_listing(encoded_keys: list[str], *, truncated: str = "false") -> bytes:
+    """A page whose keys are written exactly as given, already URL-encoded."""
+    contents = "".join(
+        f"<Contents><Key>{key}</Key><Size>1</Size><ETag>{xml_escape(ETAG_A, {chr(34): '&quot;'})}"
+        "</ETag></Contents>"
+        for key in encoded_keys
+    )
+    return (
+        '<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">'
+        f"<EncodingType>url</EncodingType><IsTruncated>{truncated}</IsTruncated>{contents}"
+        "</ListBucketResult>"
+    ).encode()
+
+
+@pytest.mark.parametrize(
+    "environ",
+    [{}, {CREDENTIAL_ENV_VAR: f"garbage {SAFE_KEY_ID}"}],
+    ids=["no secret", "bad payload"],
+)
+def test_a_refusal_without_the_credentials_values_records_no_target(
+    tmp_path: Path, environ: dict[str, str]
+) -> None:
+    """The reviewer's case: a valid bucket name carrying the hex of the key id."""
+    hex_id = SAFE_KEY_ID.encode().hex()
+    argv = run_args(tmp_path)
+    argv[argv.index("--bucket") + 1] = hex_id
+    live_access_check.run(live_access_check.parse_args(argv), environ=environ, transport=FakeS3())
+    text = record_bytes(tmp_path).decode()
+    record = json.loads(text)
+    assert record["outcome"] == "refused"
+    assert record["bucket"] is None and record["region"] is None
+    assert hex_id not in text.lower()
+
+
+def mixed_case(text: str) -> str:
+    return "".join(c.upper() if i % 2 else c for i, c in enumerate(text))
+
+
+def test_hex_in_any_case_and_escapes_in_either_case_are_caught() -> None:
+    secrets = [SAFE_SECRET, SECRET_KEY]
+    hexed = mixed_case(SAFE_SECRET.encode().hex())
+    # Only the escapes' hex digits change case; the value's own letters do not.
+    escaped = re.sub(
+        r"%[0-9A-F]{2}", lambda m: mixed_case(m.group(0).lower()), quote(SECRET_KEY, safe="")
+    )
+    for form in (hexed, escaped, quote(SECRET_KEY, safe="").lower()):
+        assert live_access_check.leaks(json.dumps({"p": f"x{form}y"}).encode(), secrets), form
+
+
+def test_a_prefix_carrying_mixed_case_hex_of_the_secret_is_withheld(tmp_path: Path) -> None:
+    """The reviewer's case, on a run that is not refused: the prefix is recorded,
+    so the scan must catch the secret in it in any case of hex."""
+    prefix = mixed_case(SAFE_SECRET.encode().hex()) + "/"
+    argv = run_args(tmp_path)
+    argv[argv.index("--prefix") + 1] = prefix
+    rows = [(prefix + "a", 1, ETAG_A)]
+    live_access_check.run(
+        live_access_check.parse_args(argv),
+        environ={CREDENTIAL_ENV_VAR: SAFE_PAYLOAD},
+        transport=FakeS3(rows=rows),
+    )
+    text = record_bytes(tmp_path).decode()
+    assert json.loads(text)["outcome"] == "withheld"
+    assert SAFE_SECRET.encode().hex() not in text.lower()
+
+
+@pytest.mark.parametrize(
+    ("encoded", "decoded"),
+    [
+        ("gfs/a+b%2Fc", "gfs/a b/c"),
+        ("gfs/%C3%A9", "gfs/\u00e9"),
+        ("gfs/%c3%a9", "gfs/\u00e9"),
+    ],
+)
+def test_a_key_decodes_strictly(encoded: str, decoded: str) -> None:
+    assert live_access_check.decode_key(encoded) == decoded
+
+
+@pytest.mark.parametrize("encoded", ["gfs/%FF", "gfs/%FE", "gfs/%C3", "gfs/%G1", "gfs/%F", "gfs/%"])
+def test_a_malformed_escape_or_invalid_utf8_is_refused(encoded: str) -> None:
+    with pytest.raises(AccessCheckError):
+        live_access_check.decode_key(encoded)
+
+
+def test_distinct_invalid_keys_never_collapse_into_a_pass() -> None:
+    """The reviewer's case: unsigned %FF and signed %FE once both decoded to
+    U+FFFD and passed. Both pages are now malformed and no HEAD is sent."""
+    fake = FakeS3(
+        overrides={
+            ("list", False): Response(200, None, None, raw_listing(["gfs/%FF"])),
+            ("list", True): Response(200, None, None, raw_listing(["gfs/%FE"])),
+        }
+    )
+    result = check(fake)
+    assert result["outcome"] == "fail"
+    assert [r["page"] for r in result["requests"]] == ["malformed", "malformed"]
+    assert [method for method, *_ in fake.sent] == ["GET", "GET"]
+
+
+def test_the_row_digest_separates_distinct_rows() -> None:
+    a = live_access_check.rows_sha256([("gfs/a", 1, ETAG_A)])
+    assert a != live_access_check.rows_sha256([("gfs/b", 1, ETAG_A)])
+    assert a != live_access_check.rows_sha256([("gfs/a", 2, ETAG_A)])
+    assert a != live_access_check.rows_sha256([("gfs/a", 1, ETAG_B)])
+    assert live_access_check.rows_sha256([("ab", 1, "c")]) != live_access_check.rows_sha256(
+        [("a", 1, "bc")]
+    )
