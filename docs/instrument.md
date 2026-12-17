@@ -191,16 +191,39 @@ staged fixtures of two kinds, the Java-era sorted parts the 2026-09 release
 staged (read by the server's legacy reader) and SeekParquet datasets (needed
 for the server's `/` listing index, which Java-era parts do not get).
 
-**What is and is not qualified on this harness.** One qualification has run
-(below, *Builds recorded*): it qualified the build from Swath `8506a81af0be`
-against v0.6.0 for exactly two configurations, s7cmd recursive-tsv-nosort at
-width 64, depth 2, and s3p ls-raw at width 100, on the NARA fixture at one box
-size (`n4-highcpu-8`, replay 4 vCPU / 4 GiB), one attempt per side. No run
-establishes either server on any other fixture, configuration or allocation,
+**What is and is not qualified on this harness.** Two qualifications have
+run, both of the build from Swath `8506a81af0be` against v0.6.0, one attempt
+per side. The first (below, *Builds recorded*) qualified it for exactly two
+configurations, s7cmd recursive-tsv-nosort at width 64, depth 2, and s3p
+ls-raw at width 100, on the NARA fixture at one box size (`n4-highcpu-8`,
+replay 4 vCPU / 4 GiB). The second qualified it for the timed NARA stage only,
+for that stage's six cells (Daft glob-jsonl at width 8, DataChain
+list-storage-tsv with `range_listing` on, ps3 list with prefix count 500, s3p
+ls-raw at width 100, s7cmd recursive-tsv-nosort at width 64, depth 2, and
+Swath list-tsv at width 16), on the NARA fixture on Spot `n4-highcpu-64`, with
+the server on 16 vCPU / 32 GiB and the subject on 8 vCPU / 16 GiB
+([record](../receipts/nara-timed-qualification-20261217/RECORD.md)). No run
+qualifies either server on any other fixture, configuration or allocation,
 including the larger blockchain fixture; the released v0.6.0 entry is marked
 qualified as the image the study relied on, not by a run. The Go runner canary
-(`benchmark/plans/canaries/go-replay/`) has not been submitted, and no
-capacity calibration has run. Qualification work done in
+(`benchmark/plans/canaries/go-replay/`) has not been submitted.
+
+Capacity calibration, the paired control on a server three times the
+candidate's (48 vCPU / 96 GiB against 16 vCPU / 32 GiB, the subject 8 vCPU on
+Spot `n4-highcpu-64` in both arms), has run for two stages, and each
+calibrates only the cells named, at that allocation, on that fixture and
+image:
+
+- the timed NARA stage, on the build from `8506a81af0be`: the six cells
+  above, all six pairs passing
+  ([record](../receipts/nara-timed-calibration-20261217/RECORD.md));
+- the timed blockchain stage, on the released v0.6.0 with no qualification
+  pair, on the `aws-public-blockchain` fixture: two cells, DataChain
+  list-storage-tsv with `range_listing` on and Swath list-tsv at width 64,
+  both pairs passing
+  ([record](../receipts/blockchain-timed-calibration-20261217/RECORD.md)).
+
+Qualification work done in
 November 2026 on a pre-release Go build (Swath commit `43ffab2f`, before
 v0.6.0, serving SeekParquet conversions made by a converter that was never
 released) does not transfer: v0.6.0 reads SeekParquet through a later reader
@@ -541,13 +564,15 @@ case it is also a reason the grade cannot be computed, so the case is
 latency is graded `NOT_APPLICABLE` whatever its evidence; the refusal still
 applies to its replay state. These checks cover only what the scrapes state.
 
-A claim that the treatment was delivered to the client needs three things,
-none of which exists yet for the Go server: evidence of admission headroom
-(the queue before the shape clock), an independent client-side latency check,
-and the paired materially overprovisioned replay control that
-[`methodology.md`](methodology.md) requires before `capacity_status:
-calibrated`. The study now has a tool for the second, the client-side probe
-below, but no qualification has been run with it. Until then
+A claim that the treatment was delivered to the client needs three things:
+evidence of admission headroom (the queue before the shape clock), an
+independent client-side latency check, and the paired materially
+overprovisioned replay control that [`methodology.md`](methodology.md)
+requires before `capacity_status: calibrated`. For the Go server the first two
+do not exist yet; the third exists only for the calibrated cells listed under
+*What is and is not qualified on this harness* above. The study now has a
+tool for the second, the client-side probe below, but no qualification has
+been run with it. Until then
 `TIMING_VALID` means the server kept its own work inside the deadline, not that
 the treatment was delivered; it never means the treatment matches S3. The
 thresholds are in [`methodology.md`](methodology.md).

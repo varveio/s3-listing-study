@@ -1325,16 +1325,21 @@ page](../tools/datachain/docs/running.md)). The server has 16 vCPU / 32 GiB in
 the *candidate* allocation, which the canary, both sides of the qualification,
 the calibration's candidate arm and any measurement use, and 48 vCPU / 96 GiB
 in the *control*, three times the candidate; within a calibration pair only
-the server's allocation differs. Server and subject get disjoint physical
-cores (the 2026-08-28 correction): candidate server CPUs 0-7,32-39 and subject
-8-11,40-43; control server 0-23,32-55 and subject 24-27,56-59, leaving the
-host 20 and 4 physical cores of its own. The subject's limit is 1,800 s for
-every cell, the screen's: no NARA screen attempt of the six took more than
-753.7 s, and a serial-cost allowance for DataChain, its 15,699 requests at 86
-ms one at a time, is 1,350.1 s; it renders a 3,005 s `maxRunDuration`. The
-tools are the capsules at the versions the screen ran: Daft 0.7.26, DataChain
-0.63.4, ps3 0.1.16, s3p 3.7.2, s7cmd 1.11.0, Swath 0.6.0. A change of version,
-image or allocation before the last attempt needs a new registration.
+the server's allocation differs. Server and subject get disjoint logical
+cpusets: candidate server CPUs 0-7,32-39 and subject 8-11,40-43; control
+server 0-23,32-55 and subject 24-27,56-59, leaving the host 40 and 8 logical
+CPUs of its own. These are the cpusets the resource samples observed. That
+they are also disjoint physical cores (20 and 4 left to the host) assumes the
+N4 sibling topology of the 2026-08-28 correction, logical CPU *i*'s sibling
+being *i* + 32 here, which was not observed on `n4-highcpu-64` (wording
+corrected 2026-12-17; it said disjoint physical cores).
+The subject's limit is 1,800 s for every cell, the screen's: no NARA screen
+attempt of the six took more than 753.7 s, and a serial-cost allowance for
+DataChain, its 15,699 requests at 86 ms one at a time, is 1,350.1 s; it
+renders a 3,005 s `maxRunDuration`. The tools are the capsules at the
+versions the screen ran: Daft 0.7.26, DataChain 0.63.4, ps3 0.1.16, s3p
+3.7.2, s7cmd 1.11.0, Swath 0.6.0. A change of version, image or allocation
+before the last attempt needs a new registration.
 
 *Ledger and toolbox.* The stage runs in a ledger of its own: a new state
 directory and a new suite label in the operator's settings, distinct from the
@@ -1618,6 +1623,13 @@ USD 18.82, the control's dispatch would not fit, and the stage would stop
 there for the owner, its spend about that plus any provisioning beyond the
 allowance.
 
+*Spend, labelled — 2026-12-17.* Every spend figure for the 2026-12 campaign
+and its stages, settled or expected, is estimated compute spend: provider job
+durations priced at the operator-supplied rates in
+[`spot-rates.yaml`](../benchmark/plans/spot-rates.yaml), which were not
+confirmed against provider billing, before this stage's first dispatch or
+since.
+
 **The timed NARA stage: the documented default where the exception
 substituted — 2026-12-17.** An addendum to the stage above, registered before
 any attempt of it. Three facts about when and why, stated plainly. It is
@@ -1633,6 +1645,17 @@ counts), while every other tool runs at its own default, so the stage's table
 says nothing about that tool as shipped. Nothing here changes the stage: its
 admission, its cells, its measurement plan, its blocks and its comparison
 stay as registered above.
+
+*Correction, 2026-12-17.* The paragraph above says this addendum was added
+before any measurement. It was not. The stage's measurement block 1 was
+launched from 15:50:32 UTC and had settled by 16:05 UTC; the addendum landed
+on `main` at 16:06:34 UTC (commit `cca605c`); its own first attempt, the first
+default-width candidate, was launched at 16:07:21 UTC (the
+[measurement record](../receipts/nara-timed-measurement-20261217/RECORD.md),
+"Order, as dispatched"). So it was registered after one of the stage's three
+measurement blocks had run and before any attempt of its own configuration.
+It concerns Swath, the tool Varve builds. The measurement plan is
+byte-identical before and after it.
 
 *Rule.* Any tool whose configuration in the timed stage was substituted by
 the too-few-samples exception also runs its documented-default
@@ -1730,7 +1753,10 @@ elapsed time among the NARA stage's configurations with three valid
 measurements. The rule is applied to data that already exists, so its
 outcome was known when it was written: DataChain (median 59.630262 s) and
 Swath `list-tsv` at width 16 (78.153866 s). Varve maintains this
-study and builds Swath; the rule, not a choice, put Swath here. Only two,
+study and builds Swath. The rule was written with the NARA stage's results
+known, so the two tools were chosen by a rule adopted with its outcome in
+view: it was prospective for this stage's blockchain attempts only (wording
+corrected 2026-12-17; it said the rule, not a choice, put Swath here). Only two,
 for cost. The only attempts on this fixture by the next two by the same
 rule, s3p and s7cmd,
 are the post-selection diagnostic's (`s3p.38cc6330df3c.s1`, 5,600.8 s;
@@ -1925,6 +1951,18 @@ the subjects run well past their estimates, the third block's preflight can
 be refused. If so, the stage stops there for the owner, and nothing from it
 is published as a measurement for either tool: a tool's elapsed times are
 published only if it has three valid measurements.
+
+*Closed — 2026-12-17.* The stage was closed on 2026-12-17 after the first of
+its three measurement blocks, by the owner's decision and not for any
+failure: blocks 2 and 3 were not dispatched. Each tool has one valid
+measurement, so under this section's rule no elapsed-time result and no
+median is published for either tool. The six attempts (two candidates, two
+controls, two measurements) remain as records
+([calibration](../receipts/blockchain-timed-calibration-20261217/RECORD.md),
+[measurement](../receipts/blockchain-timed-measurement-20261217/RECORD.md)).
+The stage's spend, USD 5.95 over those six jobs by the operator's reading
+of its ledger, is estimated compute spend at the listed, unconfirmed
+`n4-highcpu-64` rate (*Spend, labelled*, above).
 
 ### Stage 2 — focused real-S3 validation
 

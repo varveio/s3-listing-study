@@ -73,8 +73,11 @@ with the runs behind each sentence, is on the [findings page](RESULTS.md).
 - **Do not take:** a speed ranking. Most runs went through a replay server
   that imitates S3 with a fixed latency, the Java-era server behind the
   2026-09 release had a defect that happens to slow our own tool, the setups
-  were not equal everywhere, and each cell is a single run. Each release's
-  `manifest.json` carries its claim ceiling in machine-readable form.
+  were not equal everywhere, and most cases in both releases are single runs
+  (276 of 300 in 2026-09, 74 of 76 in 2026-12). The December timed stage on
+  NARA has three
+  measurements per configuration, which are not yet in a release. Each
+  release's `manifest.json` carries its claim ceiling in machine-readable form.
 - **Also do not take:** a promise of reproducibility. You can audit every
   run (its command, versions, image digests, outcome), but the fixture bytes
   and the raw logs are not published, so you cannot rerun the identical
