@@ -32,6 +32,7 @@ from typing import Any
 from benchmark.public_export import (
     MEASUREMENT_REFUSED,
     ROW_SCHEMA_VERSION,
+    STAGED_COUNT_SOURCES,
     counts_by,
     forbidden_hits,
     name_of,
@@ -213,12 +214,16 @@ def check_rows(
 
 
 def check_fixtures(fixtures: Mapping[str, Any], manifest: Mapping[str, Any]) -> Iterator[str]:
-    """A fixture's cardinality is staged or null; never what a subject returned."""
+    """A fixture's cardinality is staged or null; never what a subject returned.
+
+    Staged means one of ``STAGED_COUNT_SOURCES``: the Java-era bundle summary or,
+    added later and additively, a SeekParquet manifest's part counts.
+    """
     for key, record in fixtures.items():
         count, source = record.get("object_count"), record.get("object_count_source")
         if source == "observed-row-count":
             yield f"fixtures.json: {key} takes its object_count from subject output"
-        if count is not None and source != "staged-bundle-summary":
+        if count is not None and source not in STAGED_COUNT_SOURCES:
             yield f"fixtures.json: {key} carries an object_count with no staged source"
         if count is None and source is not None:
             yield f"fixtures.json: {key} names an object_count_source but has no count"

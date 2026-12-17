@@ -37,7 +37,7 @@ import sqlite3
 import subprocess
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -45,7 +45,7 @@ from typing import Any
 
 import yaml
 
-from benchmark import contract, gcs, public_render, report
+from benchmark import contract, fixture_rows, gcs, public_render, report
 from benchmark import plan as bench
 from benchmark import replay as replay_contract
 from benchmark.ledger import SCHEMA_VERSION as LEDGER_SCHEMA_VERSION
@@ -1028,8 +1028,33 @@ def staged_count(bundle: Mapping[str, Any], report_block: Mapping[str, Any]) -> 
     return None
 
 
+STAGED_BUNDLE_SUMMARY = "staged-bundle-summary"
+STAGED_COUNT_SOURCES = (STAGED_BUNDLE_SUMMARY, fixture_rows.SOURCE_MANIFEST)
+"""Where a fixture's public ``object_count`` may come from, and nowhere else.
+
+``staged-bundle-summary``: the Java-era bundle's staged ``fixture.json``.
+``seekparquet-manifest``: the sum of ``parts[].rows`` in a SeekParquet
+``manifest.json`` whose SHA-256 is the fixture digest the rows carry
+(``fixture_rows.derive``). Never what a subject returned."""
+
+
+def manifest_object_count(
+    backend: replay_contract.ReplayBackend, store: fixture_rows.Store
+) -> int | None:
+    """A SeekParquet fixture's row total from its manifest, or ``None``.
+
+    Only a manifest that hashes to the fixture digest counts; anything else,
+    a parts fixture, an unreadable store or a manifest that moved, is ``None``.
+    """
+    derived = fixture_rows.derive(backend, store)
+    return derived.rows if derived.verified else None
+
+
 def build_fixtures(
-    rows: Sequence[Mapping[str, Any]], *, fetch: Callable[[str], Mapping[str, Any] | None]
+    rows: Sequence[Mapping[str, Any]],
+    *,
+    fetch: Callable[[str], Mapping[str, Any] | None],
+    manifest_rows: Callable[[str], int | None] = lambda _identifier: None,
 ) -> dict[str, Any]:
     """One record per replay fixture the release depends on.
 
@@ -1060,6 +1085,13 @@ def build_fixtures(
         shape = as_mapping(report_block.get("shape"))
         bundle = as_mapping(as_mapping(staged).get("fixture"))
         latency = as_mapping(as_mapping(staged).get("latency_model"))
+        # The staged bundle summary first, as before; a SeekParquet fixture has
+        # none, and its manifest's part counts are its staged count instead.
+        count = staged_count(bundle, report_block)
+        source = STAGED_BUNDLE_SUMMARY if count is not None else None
+        if count is None:
+            count = manifest_rows(identifier)
+            source = fixture_rows.SOURCE_MANIFEST if count is not None else None
         catalog[identifier] = {
             "id": identifier,
             "source": {
@@ -1073,14 +1105,13 @@ def build_fixtures(
             # by a campaign attempt, so there is no capture attempt to cite.
             "capture_attempt_id": None,
             "captured_at": (staged or {}).get("generated_at"),
-            # The fixture's cardinality comes from the staged bundle summary or it
-            # is null. Where no summary was staged the column stays empty and
-            # `observed_row_counts` says what the runs returned, so no row can
-            # be judged "matched the fixture" against its own output.
-            "object_count": staged_count(bundle, report_block),
-            "object_count_source": (
-                "staged-bundle-summary" if staged_count(bundle, report_block) else None
-            ),
+            # The fixture's cardinality comes from a staged record (the bundle
+            # summary, or a SeekParquet manifest that hashes to the fixture
+            # digest) or it is null. Where neither exists the column stays empty
+            # and `observed_row_counts` says what the runs returned, so no row
+            # can be judged "matched the fixture" against its own output.
+            "object_count": count,
+            "object_count_source": source,
             "observed_row_counts": (
                 {
                     "min": min(observed[identifier]),
@@ -1311,6 +1342,7 @@ def build_release(
         )
 
     fixture_sources: dict[str, str] = {}
+    fixture_backends: dict[str, replay_contract.ReplayBackend] = {}
     rows: list[dict[str, Any]] = []
     for db_row in terminal:
         loaded = report.load_json_at(str(db_row["result_prefix"]), "result.json")
@@ -1339,6 +1371,11 @@ def build_release(
             identifier, _ = fixture_ref(json.loads(str(db_row["replay"])))
             if identifier and backend.get("fixture_uri"):
                 fixture_sources.setdefault(identifier, str(backend["fixture_uri"]))
+                # A document the contract cannot parse has no manifest to count.
+                with suppress(replay_contract.ReplayError):
+                    fixture_backends.setdefault(
+                        identifier, replay_contract.parse_document(str(db_row["replay"])).backend
+                    )
     rows.sort(key=sort_key)
 
     def fetch(identifier: str) -> Mapping[str, Any] | None:
@@ -1352,7 +1389,11 @@ def build_release(
         except Exception:
             return None
 
-    fixtures = build_fixtures(rows, fetch=fetch)
+    def manifest_rows(identifier: str) -> int | None:
+        backend = fixture_backends.get(identifier)
+        return None if backend is None else manifest_object_count(backend, fixture_rows.GcsStore())
+
+    fixtures = build_fixtures(rows, fetch=fetch, manifest_rows=manifest_rows)
     subjects = build_subjects(rows)
 
     groups = counts_by(rows, lambda row: name_of(row["group_id"]))
@@ -1399,9 +1440,11 @@ def build_release(
             "id": "fixture-metadata-not-staged",
             "detail": (
                 "No staged fixture bundle summary was found for these fixtures, so their shape "
-                "metrics and object_count are null. observed_row_counts records the distinct "
-                "row counts successful attempts returned off the fixture; that is subject "
-                "output, not fixture cardinality, and no count-match judgement rests on it."
+                "metrics are null, and so is their object_count unless object_count_source "
+                "names another staged record (a SeekParquet manifest that hashes to the "
+                "fixture digest). observed_row_counts records the distinct row counts "
+                "successful attempts returned off the fixture; that is subject output, not "
+                "fixture cardinality, and no count-match judgement rests on it."
             ),
             "affects": unstaged,
         },
@@ -1666,10 +1709,13 @@ yet publishable as a measurement. A measurement-purpose row that fails the gate
 stays in the data as `measurement_refused`: the run is recorded, its timing is
 not a measurement, and no figure draws it.
 
-A fixture's `object_count` is the staged bundle's count or `null`. It is never
-inferred from what a tool returned; `observed_row_counts` carries that
-separately, and "count matched the fixture" is only ever said against a staged
-count.
+A fixture's `object_count` is the staged count or `null`, and
+`object_count_source` says which record it came from: `staged-bundle-summary`
+(the bundle's staged `fixture.json`) or `seekparquet-manifest` (the sum of the
+part row counts in a SeekParquet manifest whose SHA-256 is the fixture digest).
+It is never inferred from what a tool returned; `observed_row_counts` carries
+that separately, and "count matched the fixture" is only ever said against a
+staged count.
 
 ## Correction policy
 

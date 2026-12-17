@@ -1302,3 +1302,149 @@ def test_an_unreadable_release_manifest_refuses_the_index(tmp_path: Path) -> Non
     (misnamed / "elsewhere").rename(misnamed / "renamed")
     with pytest.raises(public_export.ExportError, match="names release 'elsewhere'"):
         export(tmp_path / "second", misnamed)
+
+
+# ── staged counts for SeekParquet fixtures ───────────────────────────────────
+
+SEEKPARQUET_MANIFEST = json.dumps(
+    {
+        "format": "seekparquet",
+        "parts": [
+            {"path": "data/part-0.parquet", "rows": 3, "bytes": 1, "sha256": "a" * 64},
+            {"path": "data/part-1.parquet", "rows": 4, "bytes": 1, "sha256": "b" * 64},
+        ],
+    }
+).encode()
+SEEKPARQUET_URI = "gs://store/fixtures/example/seekparquet-0123456789ab/manifest.json"
+
+
+class _ManifestStore:
+    def __init__(self, objects: dict[str, bytes]) -> None:
+        self.objects = objects
+
+    def read(self, uri: str) -> bytes:
+        return self.objects[uri]
+
+
+def _seekparquet_backend(uri: str, digest: str) -> Any:
+    import benchmark.replay as replay
+
+    return replay.ReplayBackend(
+        server_image_uri="registry/replay@sha256:" + "f" * 64,
+        fixture_sha256=digest,
+        fixture_uri=uri,
+        serving_mode="sorted",
+        latency_deadlines_ms=None,
+        latency_scale=None,
+        latency_jitter=None,
+        server_implementation="go",
+    )
+
+
+def test_a_seekparquet_manifest_gives_the_staged_count_only_when_it_hashes_to_the_digest() -> None:
+    digest = hashlib.sha256(SEEKPARQUET_MANIFEST).hexdigest()
+    store = _ManifestStore({SEEKPARQUET_URI: SEEKPARQUET_MANIFEST})
+    count = public_export.manifest_object_count
+    assert count(_seekparquet_backend(SEEKPARQUET_URI, digest), store) == 7
+    # A manifest that no longer hashes to the digest the rows carry counts nothing.
+    assert count(_seekparquet_backend(SEEKPARQUET_URI, "0" * 64), store) is None
+    # A Java-era parts fixture has no manifest to count, and an unreadable store neither.
+    parts = "gs://store/fixtures/example/current/part-*.parquet"
+    assert count(_seekparquet_backend(parts, digest), store) is None
+    assert count(_seekparquet_backend(SEEKPARQUET_URI, digest), _ManifestStore({})) is None
+
+
+def test_the_fixture_record_names_which_staged_record_its_count_came_from() -> None:
+    def row(count: int) -> dict[str, Any]:
+        return {
+            "fixture": {"id": "bucket/abc", "sha256": "0" * 64, "serving_mode": "sorted"},
+            "outcome": {"row_count": count},
+            "state": {"provider": "SUCCEEDED"},
+            "target": {"bucket": "bucket", "region": "us-east-1"},
+        }
+
+    rows = [row(7), row(8)]
+    from_manifest = public_export.build_fixtures(
+        rows, fetch=lambda identifier: None, manifest_rows=lambda identifier: 7
+    )["bucket/abc"]
+    assert from_manifest["object_count"] == 7
+    assert from_manifest["object_count_source"] == "seekparquet-manifest"
+    assert from_manifest["observed_row_counts"]["distinct"] == [7, 8]
+    # A staged bundle summary still wins, as it always did.
+    both = public_export.build_fixtures(
+        rows,
+        fetch=lambda identifier: {"fixture": {"distinct_keys": 6}},
+        manifest_rows=lambda identifier: 7,
+    )["bucket/abc"]
+    assert (both["object_count"], both["object_count_source"]) == (6, "staged-bundle-summary")
+    # Neither: null, as before.
+    neither = public_export.build_fixtures(rows, fetch=lambda identifier: None)["bucket/abc"]
+    assert (neither["object_count"], neither["object_count_source"]) == (None, None)
+
+
+def test_the_validator_accepts_a_manifest_count_and_still_refuses_subject_output() -> None:
+    def check(source: str | None, count: int | None) -> list[str]:
+        fixtures = {"f1": {"object_count": count, "object_count_source": source}}
+        manifest = {"fixtures": [{"id": "f1", "object_count": count}]}
+        return list(public_validate.check_fixtures(fixtures, manifest))
+
+    assert check("seekparquet-manifest", 7) == []
+    assert check("staged-bundle-summary", 7) == []
+    assert check(None, None) == []
+    assert any("from subject output" in problem for problem in check("observed-row-count", 7))
+    assert any("no staged source" in problem for problem in check("a-guess", 7))
+    assert any("no staged source" in problem for problem in check(None, 7))
+
+
+def test_the_frozen_release_still_validates_and_carries_only_the_old_source() -> None:
+    release = REPO_ROOT / "results" / FROZEN
+    assert public_validate.validate(release) == []
+    fixtures = json.loads((release / "fixtures.json").read_text())
+    assert {record["object_count_source"] for record in fixtures.values()} == {
+        None,
+        "staged-bundle-summary",
+    }
+
+
+def test_an_export_publishes_a_seekparquet_fixtures_manifest_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """End to end: a Go replay row on a SeekParquet fixture, whose store holds a
+    manifest and no Java-era fixture.json, exports a count the validator accepts."""
+    import benchmark.gcs as gcs
+
+    digest = hashlib.sha256(SEEKPARQUET_MANIFEST).hexdigest()
+    document = json.loads(replay_document(tmp_path))
+    document["backend"].update(
+        server_implementation="go", fixture_uri=SEEKPARQUET_URI, fixture_sha256=digest
+    )
+    replay = json.dumps(document, sort_keys=True, separators=(",", ":"))
+    reads: list[str] = []
+
+    def download(uri: str) -> bytes:
+        reads.append(uri)
+        if uri == SEEKPARQUET_URI:
+            return SEEKPARQUET_MANIFEST
+        raise FileNotFoundError(uri)
+
+    monkeypatch.setattr(gcs, "download_bytes", download)
+
+    def campaign(directory: Path) -> tuple[sqlite3.Connection, str]:
+        con = fixture_ledger(directory)
+        write_evidence(
+            record(
+                con, directory, tool="alpha", digest="aaaa", purpose="diagnostic", replay=replay
+            ),
+            wall_seconds=2.5,
+        )
+        return con, adapter_root(directory, "alpha")
+
+    release = export(tmp_path, tmp_path / "out", campaign=campaign)
+    identifier = "example/seekparquet-0123456789ab"
+    record_ = release.fixtures[identifier]
+    assert (record_["object_count"], record_["object_count_source"]) == (7, "seekparquet-manifest")
+    assert record_["metadata_staged"] is False
+    assert SEEKPARQUET_URI in reads
+    manifest = json.loads((tmp_path / "out" / "test-release" / "manifest.json").read_text())
+    assert manifest["fixtures"] == [{"id": identifier, "sha256": digest, "object_count": 7}]
+    assert public_validate.validate(tmp_path / "out" / "test-release") == []

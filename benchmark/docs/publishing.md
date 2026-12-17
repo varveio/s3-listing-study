@@ -170,8 +170,33 @@ It checks exactly these:
   `attempt_id` column and every line names a known attempt that is not a
   refused measurement; every chart CSV has its figure, and no figure carries a
   script.
-- **Fixtures.** A fixture's `object_count` comes from a staged bundle or is
-  `null`, and the manifest agrees with `fixtures.json`.
+- **Fixtures.** A fixture's `object_count` comes from a staged record, named in
+  `object_count_source` (below), or is `null`, and the manifest agrees with
+  `fixtures.json`.
+
+### Where a fixture's count comes from
+
+`fixtures.json` gives each fixture an `object_count` only from a record staged
+with the fixture, and says which in `object_count_source`
+(`public_export.STAGED_COUNT_SOURCES`):
+
+- `staged-bundle-summary`: a Java-era parts bundle's `fixture.json`, staged
+  beside its parts. The exporter reads it first.
+- `seekparquet-manifest`: for a SeekParquet fixture, which has no
+  `fixture.json`, the sum of `parts[].rows` in its `manifest.json`, read only
+  if those bytes hash to the fixture digest the rows carry
+  (`fixture_rows.derive`, the derivation the campaign report uses). Added for
+  releases after 2026-09; the validator accepts it beside the older source, so
+  a release that has only the older source still validates.
+
+Otherwise `object_count` is `null` and the `fixture-metadata-not-staged`
+disclosure names the fixture. A parts fixture whose store holds no
+`fixture.json` stays `null`. Its count in a committed plan audit (a plan
+directory's README, for example) may be quoted in the release report with that
+source named, but it is not a staged record and never enters `fixtures.json`.
+The flat fixture of the 2026-12 campaign, `real-changesets/current-2908fdf`, is
+a parts bundle whose audit records a staged `fixture.json`, so an export that
+reads the store gets its count from that record, as the 2026-09 release did.
 
 **What a pass means.** The release is internally consistent on those points.
 It does not mean the private evidence says what the public row says: the
