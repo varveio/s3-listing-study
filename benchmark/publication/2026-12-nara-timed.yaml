@@ -1,0 +1,266 @@
+# Release spec for the public result release `2026-12-nara-timed`.
+#
+# This file holds the *release facts*: status, claim ceiling, what is included,
+# what is excluded, the release-level disclosures, and the declared group ->
+# plan attribution. The exporter holds no release facts of its own.
+spec_version: 1
+
+release_id: 2026-12-nara-timed
+title: 2026-12 timed stage on the NARA fixture
+# One of: diagnostic | benchmark | erratum.
+status: diagnostic
+
+# The machine-readable ceiling on what this release may be used to claim
+# (benchmark/docs/publishing.md, "The claim ceiling"). The stage's registration
+# allowed a bounded elapsed-time comparison between configurations with three
+# valid measurements; this release does not publish one. It keeps every row's
+# raw wall seconds, derives no rate, and supports no comparison of attempts or
+# tools by wall time: the conservative ceiling, chosen so that no rate is
+# derived for any row, the four ungraded default-width diagnostics included.
+# wall_time_comparison: false is enforced by the exporter, the reseal, the
+# renderer and the validator; outcome.wall_seconds stays in every row as a
+# recorded property of the run.
+claim_ceiling:
+  controlled_replay_diagnostics: true
+  calibrated_replay_benchmark: false
+  live_s3_performance: false
+  universal_tool_ranking: false
+  wall_time_comparison: false
+
+# Every terminal attempt in the source ledger. The stage ran in a ledger of its
+# own (suite timed-nara-2026-12), which holds only this stage's 41 attempts,
+# each group mapped to its plan below; nothing is selected out.
+include: all-terminal
+
+exclusions:
+  - rule: state not in the ledger's TERMINAL_STATES at export time
+    reason: >-
+      A running or queued attempt has no settled outcome. It is not hidden: the
+      manifest records how many rows were skipped for this reason.
+
+withheld_workloads: {}
+
+source_ledger:
+  suite: timed-nara-2026-12
+  schema_version: 3
+
+# Release-level disclosures, appended to manifest.json.disclosures verbatim.
+# Each is a short statement with a pointer to the page that holds the full
+# text; the pages, not this file, are the record.
+disclosures:
+  - id: maintainer-builds-swath
+    detail: >-
+      Varve maintains this study and builds Swath, one of the six tools in it. Who is
+      behind the study: README.md. Swath was admitted and its configuration chosen by the
+      same registered rules as every other tool. docs/methodology.md, "A timed comparative
+      stage on NARA - 2026-12-17", Admission.
+    affects: every row
+  - id: no-wall-time-comparison-published
+    detail: >-
+      The stage's registration permits an elapsed-time comparison between configurations
+      with three valid measurements. This release publishes none: its ceiling sets
+      wall_time_comparison false, no rate is derived for any row, and REPORT.md describes
+      each configuration's three runs without comparing one configuration with another.
+      outcome.wall_seconds stays in every row as a recorded property of the run.
+    affects: every row
+  - id: configurations-chosen-by-rule
+    detail: >-
+      One configuration per tool, chosen mechanically by the stage's admission rule: each
+      tool's documented default from the selection record, except where the NARA screen
+      attempt of the default could not be graded for too few resource samples. No tool's
+      maintainers nominated a configuration and no tool's knobs were explored in this
+      stage. docs/methodology.md, "A timed comparative stage on NARA - 2026-12-17",
+      Admission; receipts/2026-12-screen-selection.md.
+    affects: every row
+  - id: swath-width-16-by-exception
+    detail: >-
+      Swath's measured configuration is list-tsv at width 16, narrower than its documented
+      default of 64, taken by the admission's too-few-samples exception; every other tool
+      runs at its documented default. The measurements say nothing about Swath at its
+      default. docs/methodology.md, "A timed comparative stage on NARA - 2026-12-17",
+      Admission.
+    affects: swath
+  - id: default-width-addendum
+    detail: >-
+      Four rows (groups dw1-swath, dw2-swath, dw3-swath, dwc-swath) are Swath list-tsv at its
+      default width 64, run under an addendum registered after the stage's calibration data
+      and after its first measurement block had run (the addendum's dated correction), and
+      prompted by the owner's objection to the exception. They are diagnostics under
+      capacity_status uncalibrated, on the build beyond its qualification (no pair was run
+      for this cell); each was graded INSUFFICIENT_EVIDENCE with two resource samples where
+      the gate needs five; no grade is inferred and no elapsed-time difference is computed
+      for them. docs/methodology.md, "The timed NARA stage: the documented default where
+      the exception substituted - 2026-12-17"; receipts/nara-timed-measurement-20261217/RECORD.md.
+    affects: groups dw1-swath, dw2-swath, dw3-swath, dwc-swath
+  - id: swath-fourcast-tuned-constant
+    detail: >-
+      Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a constant
+      its source attributes to the FourCast bucket; it is not a setting and no cell
+      compensates for it. docs/methodology.md, "Screening addenda and ceiling - 2026-12-16".
+    affects: swath
+  - id: unequal-products
+    detail: >-
+      The tools return unequal output fields: s3p, s7cmd and Swath return all five contract
+      fields; DataChain four (no storage class); ps3 three (no ETag, no storage class); Daft
+      two (key and size). Elapsed time includes each tool's own output work.
+      docs/methodology.md, "A timed comparative stage on NARA - 2026-12-17", What will be
+      published.
+    affects: every row
+  - id: directory-markers-omitted
+    detail: >-
+      Daft's glob and DataChain omit the fixture's four directory markers, so their staged
+      count is 13,540,306 of the manifest's 13,540,310 and their rows are checked against
+      it. docs/methodology.md, "A timed comparative stage on NARA - 2026-12-17", Admission.
+    affects: daft, datachain
+  - id: ps3-unexplained-4xx
+    detail: >-
+      Every completed ps3 attempt of this stage recorded one 4xx answer and a request total
+      one above its page-shape count, as every completed ps3 attempt of the screen did; it
+      is unexplained, and no investigation of it has been committed.
+      docs/methodology.md, "A timed comparative stage on NARA - 2026-12-17", Exclusions;
+      receipts/nara-timed-measurement-20261217/RECORD.md.
+    affects: ps3
+  - id: unpinned-credential-version
+    detail: >-
+      ps3 and s3p sign. Their rows named the credential secret's latest version rather than
+      a numbered one (from the private launch requests, which the receipts redact); which
+      version each attempt received is not recorded. Their first signed use in this ledger
+      relied on the 2026-12 screen ledger's latest signed passes, with no signed canary
+      first. receipts/nara-timed-qualification-20261217/RECORD.md, "Deviations from the
+      procedure".
+    affects: ps3, s3p
+  - id: s7cmd-connect-timeout
+    detail: >-
+      Every s7cmd row ran with --connect-timeout-milliseconds 15000 (the SDK default is
+      3.1 s), and every s7cmd subject gets a nofile=1048576:1048576 container limit that no
+      other subject gets. Neither was explored for the other tools.
+      tools/s7cmd/docs/running.md.
+    affects: s7cmd
+  - id: s3p-heap-ceiling
+    detail: >-
+      s3p's Node heap ceiling is fixed at 75 % of the container by its adapter.
+      docs/methodology.md, "A timed comparative stage on NARA - 2026-12-17", Disclosures
+      that travel with the rows.
+    affects: s3p
+  - id: study-authored-launchers
+    detail: >-
+      Daft and DataChain are libraries; each runs through a study-authored launcher inside
+      the timed boundary, so each of their results is the tool plus that launcher.
+      tools/daft/docs/running.md, tools/datachain/docs/running.md.
+    affects: daft, datachain
+  - id: library-allocation
+    detail: >-
+      On the 8 vCPU subject, Daft's request permits are its width times min(8, visible
+      CPUs), 64 at width 8, and DataChain may run up to eight child processes.
+      tools/daft/docs/running.md, tools/datachain/docs/running.md.
+    affects: daft, datachain
+  - id: instrument-two-images
+    detail: >-
+      The canary and the qualification's v0.6.0 side (groups canary, qual-v060) ran on Swath
+      v0.6.0's released replay image; every other row ran on a build from Swath main at
+      8506a81af0be in its image-only configuration, qualified for this stage cell by cell.
+      The build is not the released image. Each row carries its server image digest.
+      receipts/nara-timed-qualification-20261217/RECORD.md.
+    affects: every row
+  - id: two-allocations
+    detail: >-
+      Every row ran on Spot n4-highcpu-64 with an 8 vCPU / 16 GiB subject. The server had
+      16 vCPU / 32 GiB (the candidate allocation: canary, qualification, calibration
+      candidates, measurements, default-width candidates) or 48 vCPU / 96 GiB (groups
+      control and dwc-swath). Each row carries its allocation. That server and subject
+      cpusets are on disjoint physical cores assumes a sibling topology not observed on
+      this machine type. receipts/nara-timed-qualification-20261217/RECORD.md, step 1.
+    affects: every row
+  - id: one-attempt-two-readings
+    detail: >-
+      Each qual-build attempt is both the build's side of its cell's qualification pair and
+      the candidate side of its calibration pair, as registered.
+      receipts/nara-timed-calibration-20261217/RECORD.md.
+    affects: group qual-build
+  - id: procedure-deviations
+    detail: >-
+      The qualification record was committed but not yet reviewed when the control arm was
+      dispatched, against the runbook's "committed through review"; and the default-width
+      addendum was registered after measurement block 1 had run. Each record lists its
+      deviations. receipts/nara-timed-qualification-20261217/RECORD.md,
+      receipts/nara-timed-calibration-20261217/RECORD.md, docs/methodology.md (the
+      addendum's correction).
+    affects: every row
+  - id: timing-grades-are-instrument-evidence
+    detail: >-
+      A row's grade says whether the replay server's own work, as the server timed it,
+      stayed inside each shape's deadline; a calibrated row does not show that clients saw
+      the deadlines, and the grade says nothing about whether the tool succeeded. The gate
+      does not grade a run with fewer than five resource samples. docs/instrument.md, "How a
+      release grades the delivered treatment".
+    affects: every row
+  - id: latency-model-is-not-s3
+    detail: >-
+      Replay applies one fixed deadline per request shape (86 / 44 / 50 ms here), with no
+      tail, no throttling and no rise under load, and prices a request by its syntax.
+      docs/instrument.md.
+    affects: every row
+  - id: shared-host-disk
+    detail: >-
+      The replay server's fixture and the subject's output live on the same boot disk of one
+      VM; CPU sets are separated, disk bandwidth and page cache are not. docs/instrument.md.
+    affects: every row
+  - id: fixtures-not-published
+    detail: >-
+      The fixture is published as a digest and a count only; the fixture bytes and the
+      evidence store are private, so the release is auditable, not independently
+      reproducible.
+    affects: every row
+  - id: count-agreement-only
+    detail: >-
+      Counts are checked against the staged count; no listing was verified key by key.
+    affects: every row
+  - id: result-digest-conventions
+    detail: >-
+      A row's evidence[] result-json digest is the SHA-256 of the result re-serialised with
+      sorted keys and ASCII escapes; the receipts' result_sha256 is the SHA-256 of the
+      file's stored bytes. benchmark/docs/publishing.md, "Two digests of one result.json".
+    affects: every row with state.evidence RESULT_BOUND
+  - id: not-compared-with-other-releases
+    detail: >-
+      This release, 2026-12-blockchain-diagnostics, 2026-12-functional-screen and
+      2026-09-scale-diagnostics are on different instruments, fixtures, allocations or
+      builds, and no row of one is compared with a row of another.
+    affects: every row
+  - id: prose-cites-private-evidence
+    detail: >-
+      One statement in REPORT.md rests on a record that is neither a release field nor a
+      committed file: that signed rows named the credential secret's latest version, from
+      the private launch requests (unpinned-credential-version).
+    affects: REPORT.md
+
+# Group -> committed plan path, one per group of the stage's ledger. Each file
+# has a single commit on main, and its bytes equal the bytes on the branch
+# commit that preceded the group's dispatch.
+plans:
+  canary: benchmark/plans/campaigns/nara-replay/timed-20261217/canary/nara-1950-census.yaml
+  qual-v060: benchmark/plans/campaigns/nara-replay/timed-20261217/qualification-v0.6.0/nara-1950-census.yaml
+  qual-build: benchmark/plans/campaigns/nara-replay/timed-20261217/calibration-candidate/nara-1950-census.yaml
+  control: benchmark/plans/campaigns/nara-replay/timed-20261217/calibration-control/nara-1950-census.yaml
+  b1-daft: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  b1-datachain: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  b1-ps3: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  b1-s3p: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  b1-s7cmd: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  b1-swath: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  b2-daft: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  b2-datachain: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  b2-ps3: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  b2-s3p: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  b2-s7cmd: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  b2-swath: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  b3-daft: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  b3-datachain: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  b3-ps3: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  b3-s3p: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  b3-s7cmd: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  b3-swath: benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml
+  dw1-swath: benchmark/plans/campaigns/nara-replay/timed-20261217/default-width-candidate/nara-1950-census.yaml
+  dw2-swath: benchmark/plans/campaigns/nara-replay/timed-20261217/default-width-candidate/nara-1950-census.yaml
+  dw3-swath: benchmark/plans/campaigns/nara-replay/timed-20261217/default-width-candidate/nara-1950-census.yaml
+  dwc-swath: benchmark/plans/campaigns/nara-replay/timed-20261217/default-width-control/nara-1950-census.yaml

@@ -1,0 +1,183 @@
+# Release spec for the public result release `2026-12-blockchain-diagnostics`.
+#
+# This file holds the *release facts*: status, claim ceiling, what is included,
+# what is excluded, the release-level disclosures, and the declared group ->
+# plan attribution. The exporter holds no release facts of its own.
+spec_version: 1
+
+release_id: 2026-12-blockchain-diagnostics
+title: 2026-12 timed stage on the blockchain fixture, closed after one block
+# One of: diagnostic | benchmark | erratum.
+status: diagnostic
+
+# The machine-readable ceiling on what this release may be used to claim
+# (benchmark/docs/publishing.md, "The claim ceiling"). The stage was closed
+# after one of its three registered measurement blocks, so under its own rule
+# no elapsed-time result is published for either tool. The release keeps every
+# row's raw wall seconds, derives no rate and supports no comparison of
+# attempts or tools by wall time.
+# wall_time_comparison: false is enforced by the exporter, the reseal, the
+# renderer and the validator; outcome.wall_seconds stays in every row as a
+# recorded property of the run.
+claim_ceiling:
+  controlled_replay_diagnostics: true
+  calibrated_replay_benchmark: false
+  live_s3_performance: false
+  universal_tool_ranking: false
+  wall_time_comparison: false
+
+# Every terminal attempt in the source ledger. The stage ran in a ledger of its
+# own (suite timed-blockchain-2026-12), which holds only this stage's six
+# attempts, each group mapped to its plan below; nothing is selected out.
+include: all-terminal
+
+exclusions:
+  - rule: state not in the ledger's TERMINAL_STATES at export time
+    reason: >-
+      A running or queued attempt has no settled outcome. It is not hidden: the
+      manifest records how many rows were skipped for this reason.
+
+withheld_workloads: {}
+
+source_ledger:
+  suite: timed-blockchain-2026-12
+  schema_version: 3
+
+# Release-level disclosures, appended to manifest.json.disclosures verbatim.
+# Each is a short statement with a pointer to the page that holds the full
+# text; the pages, not this file, are the record.
+disclosures:
+  - id: stage-incomplete
+    detail: >-
+      The stage registered three measurement blocks; one ran. Blocks 2 and 3 were not
+      dispatched, by the owner's decision on 2026-12-17 and not for any failure. Each tool
+      has one valid measurement of the three the stage requires, so under its rule no
+      elapsed-time result and no median is published for either tool. docs/methodology.md,
+      "A timed stage on the blockchain fixture - 2026-12-17", Closed;
+      receipts/blockchain-timed-measurement-20261217/RECORD.md.
+    affects: every row
+  - id: maintainer-builds-swath
+    detail: >-
+      Varve maintains this study and builds Swath, one of the two tools in it. Who is behind
+      the study: README.md.
+    affects: every row
+  - id: who-advances-rule-written-with-outcome-known
+    detail: >-
+      The two tools were chosen by a rule applied to the timed NARA stage's existing data,
+      written with its outcome in view; it was prospective for this stage's attempts only,
+      and one of the two tools it chose is Swath. docs/methodology.md, "A timed stage on the
+      blockchain fixture - 2026-12-17", Who advances.
+    affects: every row
+  - id: configurations-at-documented-default
+    detail: >-
+      Each tool ran at its documented default from the selection record: DataChain
+      list-storage-tsv with range_listing on, Swath list-tsv at width 64. No tool's
+      maintainers nominated a configuration and no knobs were explored.
+      docs/methodology.md, "A timed stage on the blockchain fixture - 2026-12-17",
+      Configuration.
+    affects: every row
+  - id: unequal-products
+    detail: >-
+      Swath returns all five contract fields and DataChain four (no storage class). Elapsed
+      time includes each tool's own output work.
+    affects: every row
+  - id: directory-markers-omitted
+    detail: >-
+      DataChain produces no row for a key ending in a slash; the fixture holds nine, so its
+      staged count is 143,008,665 of the manifest's 143,008,674 and its rows are checked
+      against it. docs/methodology.md, "A timed stage on the blockchain fixture -
+      2026-12-17", Staged counts.
+    affects: datachain
+  - id: unequal-limits
+    detail: >-
+      The subject limit is 1,800 s for Swath and 3,000 s for DataChain, each sized from an
+      estimate of its own run. docs/methodology.md, "A timed stage on the blockchain fixture
+      - 2026-12-17", Limits.
+    affects: every row
+  - id: study-authored-launcher
+    detail: >-
+      DataChain is a library; it runs through a study-authored launcher inside the timed
+      boundary, so its result is the tool plus that launcher. tools/datachain/docs/running.md.
+    affects: datachain
+  - id: swath-fourcast-tuned-constant
+    detail: >-
+      Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a constant
+      its source attributes to the FourCast bucket; it is not a setting and no cell
+      compensates for it. docs/methodology.md, "Screening addenda and ceiling - 2026-12-16".
+    affects: swath
+  - id: released-image-no-qualification-pair
+    detail: >-
+      Every row ran on Swath v0.6.0's released replay image, with no qualification pair,
+      for budget reasons; no v0.6.0 server had served this fixture before the stage. Each
+      row carries its server image digest. docs/methodology.md, "A timed stage on the
+      blockchain fixture - 2026-12-17", Instrument.
+    affects: every row
+  - id: two-allocations
+    detail: >-
+      Every row ran on Spot n4-highcpu-64 with an 8 vCPU / 16 GiB subject. The server had
+      16 vCPU / 32 GiB for the candidates and the block-1 measurements, and 48 vCPU / 96 GiB
+      for the controls. Each row carries its allocation. That server and subject cpusets are
+      on disjoint physical cores assumes a sibling topology not observed on this machine
+      type. receipts/blockchain-timed-calibration-20261217/RECORD.md.
+    affects: every row
+  - id: deadlines-cross-checked-worker-page-only
+    detail: >-
+      Of the fixture's deadlines (94 / 46 / 55 ms), only the worker page's was cross-checked
+      against the live bucket, by the median of three serial controls; no structure or pivot
+      probe was checked. docs/instrument.md, "Where the deadlines come from".
+    affects: every row
+  - id: procedure-deviations
+    detail: >-
+      The calibration record and the measurement plan were committed together, but not yet
+      reviewed, when block 1 was dispatched, against the section's "committed together
+      through review". receipts/blockchain-timed-calibration-20261217/RECORD.md,
+      receipts/blockchain-timed-measurement-20261217/RECORD.md.
+    affects: groups b1-datachain, b1-swath
+  - id: timing-grades-are-instrument-evidence
+    detail: >-
+      A row's grade says whether the replay server's own work, as the server timed it,
+      stayed inside each shape's deadline; a calibrated row does not show that clients saw
+      the deadlines, and the grade says nothing about whether the tool succeeded.
+      docs/instrument.md, "How a release grades the delivered treatment".
+    affects: every row
+  - id: latency-model-is-not-s3
+    detail: >-
+      Replay applies one fixed deadline per request shape, with no tail, no throttling and
+      no rise under load, and prices a request by its syntax. docs/instrument.md.
+    affects: every row
+  - id: shared-host-disk
+    detail: >-
+      The replay server's fixture and the subject's output live on the same boot disk of one
+      VM; CPU sets are separated, disk bandwidth and page cache are not. docs/instrument.md.
+    affects: every row
+  - id: fixtures-not-published
+    detail: >-
+      The fixture is published as a digest and a count only; the fixture bytes and the
+      evidence store are private, so the release is auditable, not independently
+      reproducible.
+    affects: every row
+  - id: count-agreement-only
+    detail: >-
+      Counts are checked against the staged count; no listing was verified key by key.
+    affects: every row
+  - id: result-digest-conventions
+    detail: >-
+      A row's evidence[] result-json digest is the SHA-256 of the result re-serialised with
+      sorted keys and ASCII escapes; the receipts' result_sha256 is the SHA-256 of the
+      file's stored bytes. benchmark/docs/publishing.md, "Two digests of one result.json".
+    affects: every row with state.evidence RESULT_BOUND
+  - id: not-compared-with-other-releases
+    detail: >-
+      This release, 2026-12-nara-timed, 2026-12-functional-screen and
+      2026-09-scale-diagnostics are on different instruments, fixtures, allocations or
+      builds, and no row of one is compared with a row of another.
+    affects: every row
+
+# Group -> committed plan path, one per group of the stage's ledger. Each file's
+# bytes at this commit equal its bytes on the commit that preceded the group's
+# dispatch.
+plans:
+  cand: benchmark/plans/campaigns/aws-public-blockchain-replay/timed-20261217/calibration-candidate/aws-public-blockchain.yaml
+  ctrl: benchmark/plans/campaigns/aws-public-blockchain-replay/timed-20261217/calibration-control/aws-public-blockchain.yaml
+  b1-swath: benchmark/plans/campaigns/aws-public-blockchain-replay/timed-20261217/measurement/aws-public-blockchain.yaml
+  b1-datachain: benchmark/plans/campaigns/aws-public-blockchain-replay/timed-20261217/measurement/aws-public-blockchain.yaml

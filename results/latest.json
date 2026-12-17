@@ -1,8 +1,8 @@
 {
-  "path": "results/2026-12-functional-screen/",
-  "published_at": "2026-12-17T11:50:33.644463+00:00",
-  "release_id": "2026-12-functional-screen",
+  "path": "results/2026-12-blockchain-diagnostics/",
+  "published_at": "2026-12-17T20:12:23.387629+00:00",
+  "release_id": "2026-12-blockchain-diagnostics",
   "schema_version": 1,
-  "source_commit": "31109d1ce2ef1cb30156b9e0b5ca5d46212b2092",
+  "source_commit": "53233fe3f3f48df0ffc77fbd96f4802a41fb628c",
   "status": "diagnostic"
 }
