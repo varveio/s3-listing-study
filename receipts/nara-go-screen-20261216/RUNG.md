@@ -40,6 +40,21 @@ Ten of the eleven pass. `rclone.4c5873f81674.s1` reached the 1,800 s timeout
 under rule 1 it is the tool's result, and rclone's walk at width 8 is not
 carried further.
 
+**The timeout was below the walk's floor on this fixture.** The same walk at
+width 64, `rclone.be6a4c234f71.s1`, completed with 482,313 requests, every one
+a `delimiter=/` request, which the plan's latency model holds to its
+structure-probe deadline of 50 ms (on FourCast both widths issued the same
+7,684). At width 8, with at most eight requests in flight and no client cost
+at all, those requests take at least 482,313 × 50 ms / 8 = 3,014.5 s; the
+plan's timeout was 1,800 s, in which the same arithmetic allows at most
+288,000 requests. The server answered 279,263. The cell's rule-1 class stands
+as registered, but this attempt does not show a limitation of the tool: no
+client could have finished this walk at this width inside this timeout. The
+flat plan made the same arithmetic for its single-chain cells and raised its
+timeout to 5,400 s because "the screen's 1,800 s would decide those cells"
+([its header](../../benchmark/plans/campaigns/real-changesets-replay/go-screen/real-changesets.yaml));
+the NARA plan made no such check.
+
 The depth-4 configuration entered NARA on the condition that its FourCast
 addendum attempt pass rule 1, which `s7cmd.7737a126156f.s1` did.
 
