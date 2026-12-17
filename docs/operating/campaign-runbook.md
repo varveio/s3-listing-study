@@ -18,8 +18,8 @@ dispatched before its plan is reviewed and merged.
 - It is a procedure, not a program. Follow it top to bottom and keep each
   step's output in the state directory. A sitting is usually one dispatch;
   once a ledger exists it may hold several, each with its own render, reserve
-  and checklist (step 3, *Several dispatches in one sitting*). Two sittings
-  may share one ledger (step 3, *Two sittings in one ledger*).
+  and checklist (step 3, *Several dispatches in one sitting*). A ledger has
+  one sitting at a time (step 3, *One sitting at a time in a ledger*).
 - **Stop** at the first command that exits non-zero, and at the first
   checklist line that does not hold. A calculator answer of `undetermined`
   is a stop too: it names the missing input. The one exception is
@@ -226,10 +226,11 @@ name it has, never renamed or copied.
    GROUP="<earlier group>"
    jq -r '.result.attempts[] | select(.class == "pass") | .facts.attempt_id' \
      "$ST/classify-$GROUP.json" \
-     | awk 'FILENAME == ARGV[1] { signed[$0] = 1; next }
+     | awk 'FILENAME == ARGV[1] {
+              if (/"secretVariables"/) { id = $1; sub(/\.s[0-9]+$/, "", id); signed[id] = 1 }
+              next }
             { id = $1; sub(/\.s[0-9]+$/, "", id); if (id in signed) print $1 }' \
-         <(awk '/"secretVariables"/ { id = $1; sub(/\.s[0-9]+$/, "", id); print id }' \
-             "$ST/dryrun-$GROUP.txt" | sort -u) -
+         "$ST/dryrun-$GROUP.txt" -
    ```
 
    A group with no classify output (*Stages that are not rungs*) has no
@@ -255,20 +256,12 @@ uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" stat
 awk '$1 != "slot"' "$ST/status-<group>-<stage>.txt" | wc -l                     # attempts used
 awk '$1 != "slot" && $2 != "NOT_CREATED"' "$ST/status-<group>-<stage>.txt" | wc -l  # before adjustment
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
-PART="$ST/reading-$STAMP-<group>-<stage>.part"
-test ! -e "$PART"
-gcloud batch jobs list --project "$PROJECT" --location "$REGION" \
-  --filter "labels.suite=$SUITE" --format json > "$PART"
-UNSETTLED='.[] | select(.status.state | IN("SUCCEEDED", "FAILED", "CANCELLED") | not)'
-if [ "$(jq "[$UNSETTLED] | length" "$PART")" -eq 0 ]; then
-  EXPORT="$ST/jobs-$STAMP-<group>-<stage>.json"
-else
-  EXPORT="$ST/provider-$STAMP-<group>-<stage>.json"
-fi
+EXPORT="$ST/jobs-$STAMP-<group>-<stage>.json"
 test ! -e "$EXPORT"
-mv "$PART" "$EXPORT"
+gcloud batch jobs list --project "$PROJECT" --location "$REGION" \
+  --filter "labels.suite=$SUITE" --format json > "$EXPORT.part"
+mv "$EXPORT.part" "$EXPORT"
 chmod a-w "$EXPORT"
-echo "$EXPORT"; jq -r "$UNSETTLED | [.name, .status.state] | @tsv" "$EXPORT"
 ```
 
 `<stage>` names when it ran, so no reading overwrites another: `before`
@@ -279,16 +272,7 @@ after the first dispatch is `settled-1`, after a retry `settled-2`).
 several groups (a sitting's `before` under *Several dispatches in one
 sitting*, or the settlement of groups dispatched together) is named for the
 first of them, and the launch record lists the groups it covers. The status
-file and the provider reading of one run share `<group>-<stage>`.
-
-The provider reading is kept as a `jobs-*.json` export, which every spend and
-classify block passes, only when every job in it has settled; one that holds
-an unsettled job is kept as `provider-*.json`, which no `--spent-jobs` glob
-passes, and the block lists the unsettled jobs. `reserve` prices settled jobs
-only, and refuses a job that has no terminal record in any export it is
-passed: so when a job is listed, wait until it settles and run this block
-again with the next stage (`before-2`, ...), unless it is another sitting's
-still at work (*Two sittings in one ledger*).
+file and the export of one run share `<group>-<stage>`.
 `status` has no JSON form: each attempt is one line, slots begin with `slot`.
 The first count is **attempts used**. **Jobs created** is the second count
 less every `ACCEPTED` attempt whose job was never created: `status` shows it
@@ -348,13 +332,14 @@ Then run **exactly one** of:
   ```
 
 Read: `fits` is `true`, both comparisons hold, and (3A) `spent_basis` prices
-as many jobs as the jobs created. 3A runs on a reading whose jobs have all
-settled. A job that has not settled is never priced from an export; it is
-added as `--outstanding MACHINE=MAX_RUN_SECONDS` only by the two procedures
-below, each with its own reading: this sitting's earlier dispatches
-(*Several dispatches in one sitting*) and another sitting's jobs (*Two
-sittings in one ledger*). If `fits` is false, nothing is dispatched; the
-owner decides what the ceiling sets aside.
+as many jobs as the jobs created. A job still running in an export stops the
+reserve until it settles: `reserve` prices settled jobs only, so wait, and
+take the reading again with the next stage. `--outstanding
+MACHINE=MAX_RUN_SECONDS` is only for this sitting's own jobs, in the two
+places this page uses it: the earlier dispatches of *Several dispatches in one
+sitting*, priced from a reading taken before them, and a job still running
+when replacements are proposed (step 6). If `fits` is false, nothing is
+dispatched; the owner decides what the ceiling sets aside.
 
 ### Several dispatches in one sitting
 
@@ -433,84 +418,41 @@ Read as for 3A, against the `before` reading's jobs created, and
 needs a ledger: a campaign's first launch (3B) is one dispatch. After
 the last dispatch, step 5's settled reading is the sitting's next fresh one.
 
-### Two sittings in one ledger
+### One sitting at a time in a ledger
 
-Two sittings may work in one ledger at once (a live stage beside a replay
-stage, for one). `submit` allocates each attempt's ordinal under the ledger's
-write lock, so their submits do not collide, and a group name the ledger
-already holds is refused. The rest is the operators':
+A ledger has one sitting at a time, whatever the stage. A second sitting
+starts only when every job of the campaign's suite has settled, as the
+provider reports it, and the ledger shows no unsettled attempt. Overlap is
+unsafe for three reasons in the code:
 
-- **Each sitting acts on its own groups only.** It never cancels, retries,
-  re-submits, accepts a failure of, or prunes another sitting's attempts.
-- **`poll` has no group scope.** It writes the provider's state through for
-  every unsettled row of the ledger, whatever its group, and in the same
-  pass resolves the slots a settled attempt's group owes, which can submit
-  their jobs; `poll --watch` keeps doing so, for rows submitted after it
-  started too, until every row has settled. So with two sittings, step 5 is
-  one pass at a time (`poll` without `--watch`), each only after this check
-  lists no group but the sitting's own:
+- `poll` writes the provider's state through for every unsettled row of the
+  ledger, whatever its group, and when an attempt settles it resolves the
+  slots its group owes, which can submit their jobs.
+- `reserve` prices settled jobs only and refuses a job with no terminal
+  record in the exports it is passed, so another sitting's running job stops
+  every reserve.
+- `reserve` and `status` are readings taken apart from `submit`, which checks
+  no ceiling: nothing makes a reading and the submit it allows one step.
 
-  ```bash
-  set -euo pipefail
-  ST="<state-directory>"
-  uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" status \
-    | awk '$1 != "slot" && $2 !~ /^(SUCCEEDED|FAILED|NOT_CREATED|CANCELLED|ACCEPTED)$/ { print $4, $1, $2 }'
-  ```
+The new sitting's first reading (step 3's first block, stage `before`) shows
+whether it may start:
 
-  While another sitting's row is listed, read this sitting's jobs from the
-  provider (the describe block in *Before a live-S3 dispatch*); its rows are
-  written when the other sitting polls, or by its own pass once the check
-  lists only its own. Steps 6 and 7 start only from a ledger that shows the
-  group settled.
-- **Dispatches take turns.** A reserve counts the other sitting's jobs only
-  as of its own reading, so the two never both stand between a reading and
-  its submit, an access check (which has no ledger row) included.
-  Immediately before a submit, run `status` again: its attempt count must
-  still be the reading's attempts used (plus this sitting's own dispatches
-  since); if it is larger, take the reading again.
-- **The reading and the reserve.** `status` covers the whole ledger, so
-  attempts used counts both sittings' attempts, as the ceiling does. While
-  the other sitting has a job unsettled, step 3's first block keeps the
-  provider reading as `provider-*.json` and lists the job, and 3A cannot run.
-  In its place, spend is priced from the `jobs-*.json` exports, all settled,
-  and every job of that reading with no terminal record in any of them,
-  settled or not, either sitting's, is outstanding at its machine type and
-  `maxRunDuration`, read from the reading. This lists them, with each one's
-  seconds from creation to its terminal transition, or to now while
-  unsettled:
+```bash
+set -euo pipefail
+ST="<state-directory>"
+jq -r '.[] | select(.status.state | IN("SUCCEEDED", "FAILED", "CANCELLED") | not)
+  | [.name, .status.state] | @tsv' "$ST/jobs-<stamp>-<group>-before.json"
+awk '$1 != "slot" && $2 !~ /^(SUCCEEDED|FAILED|NOT_CREATED|CANCELLED|ACCEPTED)$/' \
+  "$ST/status-<group>-before.txt"
+```
 
-  ```bash
-  set -euo pipefail
-  ST="<state-directory>"
-  READING="$ST/provider-<stamp>-<group>-<stage>.json"
-  shopt -s nullglob
-  EXPORTS=("$ST"/jobs-*.json)
-  jq -n -r --slurpfile r "$READING" '
-    def t: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601;
-    def settled: IN("SUCCEEDED", "FAILED", "CANCELLED");
-    ([inputs[] | select(.status.state | settled) | .name] | unique) as $priced
-    | $r[0][] | select(.name | IN($priced[]) | not)
-    | .status.state as $s
-    | ([.status.statusEvents[]? | select((.description // "") | contains("to " + $s)) | .eventTime] | last) as $end
-    | [.allocationPolicy.instances[0].policy.machineType + "="
-         + (.taskGroups[0].taskSpec.maxRunDuration | rtrimstr("s")),
-       (.name | split("/") | last), $s,
-       ((if ($s | settled) and $end then ($end | t) else now end) - (.createTime | t) | ceil)]
-    | @tsv' "${EXPORTS[@]}" < /dev/null
-  ```
-
-  A settled job priced at its reservation is counted on the safe side only
-  while it ran within that reservation: if any line's seconds exceed its
-  `maxRunDuration` plus the terms' `provisioning_allowance_s`, **stop**: wait
-  until the other sitting's jobs have settled, take step 3's first block
-  again with the next stage, and reserve as 3A. Otherwise reserve with
-  *Several dispatches in one sitting*'s last block, one `--outstanding` per
-  line's first column and this reading's attempts used. Read as for 3A,
-  except that `spent_basis` and `outstanding` together count the jobs created
-  plus the access-check jobs created (*Before a live-S3 dispatch*). A reading
-  taken after this sitting's own earlier dispatch lists those jobs too, so
-  with two sittings this takes the place of *Several dispatches in one
-  sitting*'s frozen `before` reading.
+Read: both print nothing. Anything printed means the earlier sitting is still
+at work: nothing is dispatched; wait, and take the reading again with the next
+stage (`before-2`, ...). The export counts access-check jobs too, which have
+no ledger row. A slot still `BLOCKED` in a group whose attempts have all
+settled is not dispatched by `poll`, which resolves a group's slots only when
+one of that group's attempts settles; a retry of that group pays it, and that
+retry is a dispatch of its own sitting.
 
 ## 4. Submit
 
@@ -523,10 +465,9 @@ Before this block, check that:
   jobs created; for a later dispatch of the sitting, all of that holds of
   the `before` reading, no earlier job of the sitting has outlasted its
   reservation, the attempts dispatched since are added to its attempts used,
-  and each of their jobs is outstanding; with two sittings in the ledger,
-  the reserve's inputs are as *Two sittings in one ledger* lists them, and
-  `status` run just now counts no attempt the reading did not; for 3B: there
-  is no ledger, and the reserve states zero
+  and each of their jobs is outstanding; the reading showed no other
+  sitting at work (*One sitting at a time in a ledger*); for 3B: there is no
+  ledger, and the reserve states zero
   attempts used and zero spend (`--attempts-used 0`, `--spent-usd 0`);
 - `reserve` ran on this render with those inputs and says `fits: true`, with
   both comparisons within their ceilings.
@@ -549,26 +490,27 @@ uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" subm
 set -euo pipefail
 ST="<state-directory>"
 uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" poll --watch --interval 600
+uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" status --group "<group>" \
+  | awk '($1 != "slot" && $2 !~ /^(SUCCEEDED|FAILED|NOT_CREATED|CANCELLED|ACCEPTED)$/) || ($1 == "slot" && $3 == "BLOCKED")'
 ```
 
 A rung whose cells run for tens of minutes is polled every ten minutes or less
-often. `poll` covers every unsettled row of the ledger, not one group: with
-another sitting at work in the same ledger, follow *Two sittings in one
-ledger* instead of this block. When every row is settled, run step 3's first
-block again with the next `settled-<n>` stage, for a new, read-only reading:
-the only record of a Spot preemption, and spend's basis. It is a
-`jobs-*.json` export only when no job of the suite is still unsettled
-(another sitting's, for one); otherwise it is kept as `provider-*.json`, which
-records this group's settlement for step 6, and spend is read from a later
-reading.
+often. `poll --watch` stops once every attempt that was unsettled when a pass
+began has settled; an attempt that a slot submitted during that pass is not
+among them. So, for every stage, the group is settled only when the `status`
+after the poll prints no attempt line; if it prints one, run the block again.
+A `BLOCKED` slot printed once every attempt has settled is owed, and step 6
+accounts for it (a retry pays it; `accept-failure` declares it absent); with
+several groups, the block runs for each. When every row is settled, run step 3's first block again with the
+next `settled-<n>` stage, for a new, read-only `jobs-*.json` export: the only
+record of a Spot preemption, and spend's basis.
 
 ## 6. Classify, then assemble each cell's outcome
 
 ```bash
 set -euo pipefail
 ST="<state-directory>"
-shopt -s nullglob
-BATCH=(); for f in "$ST"/jobs-*.json "$ST"/provider-*.json; do BATCH+=(--batch-jobs "$f"); done
+BATCH=(); for f in "$ST"/jobs-*.json; do BATCH+=(--batch-jobs "$f"); done
 uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" rules classify \
   --plan "<plan.yaml>" --group "<group>" "${BATCH[@]}" \
   --fixture-manifest "$ST/manifests/<rung>.json" > "$ST/classify-<group>.json"
@@ -576,10 +518,8 @@ jq -r '.result.attempts[] | [.facts.attempt_id, .class, .kind, .detail] | @tsv' 
   "$ST/classify-<group>.json"
 ```
 
-`classify`, unlike `reserve`, is given the `provider-*.json` readings too: it
-looks up only its group's jobs, and a terminal record of a job supersedes a
-running one. For a parts fixture, drop `--fixture-manifest`: the count is the
-rules file's audited one. `classify` reads each `result.json` from its recorded prefix, so an absent
+For a parts fixture, drop `--fixture-manifest`: the count is the rules file's
+audited one. `classify` reads each `result.json` from its recorded prefix, so an absent
 marker is a verified `MISSING_EVIDENCE`; a local mirror (`--evidence-dir`) is
 for offline review and counts an attempt it lacks as `NOT_READ`. The operator
 applies rule 1 across each cell's attempts:
@@ -829,8 +769,7 @@ The selection, with each step's list, is recorded and reviewed like a plan.
 `reserve` is also how the campaign's spend to date is read, once a wave has
 settled. It prices settled jobs only, from the exports passed, and refuses a
 job with no terminal record, so take a fresh export first (step 3's first
-block, with the next `settled-<n>` stage); one kept as `provider-*.json` is
-not yet a spend reading. It needs a proposal, so give it a
+block, with the next `settled-<n>` stage). It needs a proposal, so give it a
 zero-second one and read only `spent_usd` and `spent_basis` (the probe's own
 reserve, its allowance, is not spend); `spent_basis` must price as many jobs
 as the jobs created that reading counted. `<attempts used>` is from the same
@@ -922,34 +861,39 @@ Read: `evidence.txt` has one line per attempt of the group (`status --group
 and its evidence state; a failed copy of a bound result is a stop. Then
 extract as in step 7.
 
-Nor does anything read these groups' preemptions for the operator. A
-confirmed Spot preemption, the one replacement a diagnostic or control
-allows, is read from the provider readings (steps 3 and 5) as `classify`
-reads it: the job settled, and its status event for the transition to that
-state names `Spot VM preemption` or `exit code 50001`. For one group:
+Nor does `classify` read these groups' preemptions: it needs a rules file.
+A confirmed Spot preemption, the one replacement a diagnostic or control
+allows, is read from the exports with the harness's own reader, as `classify`
+reads it:
 
 ```bash
 set -euo pipefail
 ST="<state-directory>"
-shopt -s nullglob
-READINGS=("$ST"/jobs-*.json "$ST"/provider-*.json)
-STATUS=$(uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" \
-  status --group "<group>")
-mapfile -t JOBS < <(awk '$1 != "slot" { print $5 }' <<< "$STATUS")
-printf '%s\n' "${JOBS[@]}"
-jq -r '.[] | (.name | split("/") | last) as $job | select($job | IN($ARGS.positional[]))
-  | .status.state as $s | select($s | IN("SUCCEEDED", "FAILED", "CANCELLED"))
-  | [$job, $s, (if any(.status.statusEvents[]?; ((.description // "") | contains("to " + $s))
-      and ((.description // "") | test("Spot VM preemption|exit code 50001")))
-      then "preempted" else "not-preempted" end)]
-  | @tsv' "${READINGS[@]}" --args "${JOBS[@]}" | sort -u
+EXPORTS=("$ST"/jobs-*.json)
+uv run python -c 'import sys; from pathlib import Path
+from benchmark.ledger import attempt_rows, ledger
+from benchmark.rules import PROVIDER_TERMINAL, load_jobs, provider_name
+jobs = load_jobs([Path(p) for p in sys.argv[3:]])
+undetermined = 0
+with ledger(sys.argv[1], readonly=True) as con:
+    for r in attempt_rows(con, group_id=sys.argv[2]):
+        if r["state"] == "NOT_CREATED" or str(r["state_detail"] or "").startswith("accepted NOT_CREATED"):
+            print(r["attempt_id"], "never-created")
+            continue
+        job = jobs.get(provider_name(r)) or {"state": "no record"}
+        if job["state"] not in PROVIDER_TERMINAL:
+            undetermined += 1
+            print(r["attempt_id"], "undetermined:", job["state"])
+            continue
+        print(r["attempt_id"], job["state"], "preempted" if job["preempted"] else "not-preempted")
+sys.exit(1 if undetermined else 0)' "$ST/campaign.db" "<group>" "${EXPORTS[@]}"
 ```
 
-Read: after the group's job names, one line per job, and `preempted` is a
-provider-confirmed preemption. A job with no line has no settled record in
-any reading yet (an attempt never created has no job at all): take a settled
-reading first. A job with two lines has readings that disagree, which
-`classify` calls a conflict: a stop. The judgement cites the reading.
+Read: one line per attempt of the group; `preempted` is a provider-confirmed
+preemption, and an attempt never created has no job. The block exits 1 when
+an attempt has no settled record in any export, or its exports' terminal
+records disagree (`conflict`): the reading is undetermined, and the stage
+stops for a person. The judgement cites the exports read.
 
 ## Before a live-S3 dispatch: the effective-access check
 
@@ -976,10 +920,10 @@ echo "$ST/access-check-render-$J.txt"
 ```
 
 Each output is kept under the job name it prints first
-(`<suite>-access-<YYYYMMDD-HHMMSS>`, the UTC time of the render), so a second
-check never overwrites the first's files. The name is minted afresh at each
-run: the submitted job's differs from its render's, and the submit's file
-carries the submitted job's.
+(`<suite>-access-<YYYYMMDD-HHMMSS>`, from the UTC time it ran), so a second
+check never overwrites the first's files. The name is minted at each run, so
+the submitted job's name may differ from the render's: the job is the one
+the submit printed.
 
 Then reserve it, before it is submitted. The job carries the campaign's suite label,
 so it is in every provider export the reserve prices, but it has no ledger
@@ -1037,26 +981,30 @@ copy its record from the path the submit printed into
 commit it whatever it says. `<YYYYMMDD>` is the date in the job's name; a
 later check of the same bucket on that date takes
 `<bucket>-access-check-<YYYYMMDD>-<HHMMSS>/`, the time in its job's name, and
-the first keeps its name. The gate below reads the latest committed record,
-so the commit is made before the first cell is submitted (a local commit is
-enough for the gate). Read it from the commit:
+the first keeps its name. The README names the plan and the job, as the
+submit printed it. The gate below reads the latest committed record, so the
+commit is made before the first cell is submitted (a local commit is enough
+for the gate). Read it from the commit:
 
 ```bash
 set -euo pipefail
 R="receipts/<record directory>/access-check-record.json"
-C=$(git log -1 --format=%H -- "$R")
-test -n "$C"
+git cat-file -e "HEAD:$R"
 git diff --quiet HEAD -- "$R"
-echo "committed in $C"
-jq '{outcome, plan_sha256, bucket, prefix, region, auth_role, finished_at,
-     checks: (.checks // {} | map_values(.outcome)),
-     requests: [.requests[]? | {check, status, error_code}]}' "$R"
+git show "HEAD:$R" | jq '{outcome, job_name, plan_sha256, bucket, prefix, region, auth_role,
+     finished_at, checks: (.checks // {} | map_values(.outcome)),
+     requests: [.requests[]? | {check, status, error_code}]}'
 sha256sum "<live plan.yaml>"
 ```
 
-The block stops unless the record is committed and unchanged since. Of
-several committed records for the plan, the latest is the one with the
-latest `finished_at`.
+The block stops unless the record is committed and the working tree holds
+the same bytes. A record that is withheld carries no plan, job or time, so
+checks are ordered by the job each README names, whose name carries the time
+its submit ran, and tied to a plan by the plan each README names; where the
+record carries `job_name`, it must be that job. The latest committed record
+for a plan is the one whose job is latest among the checks whose README names
+the plan. If a check of the bucket has no README naming its plan and job, it
+cannot be ordered: stop.
 
 Before the first live submission, and on every refreshed check, check that:
 
