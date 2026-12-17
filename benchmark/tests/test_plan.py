@@ -1029,7 +1029,8 @@ def test_every_key_a_row_may_state_changes_the_case_it_resolves_to(
         "replay_list_index_max_changes_per_page": (8, 64),
     }
     # An option newer than v0.6.0 resolves only on an image that takes it: the
-    # fixture backend's digest stands for a build that takes every one.
+    # fixture backend's digest stands for a build that takes every one, qualified
+    # in a configuration that may set every one.
     monkeypatch.setitem(
         replay_contract.APPROVED_GO_REPLAY_IMAGES,
         "sha256:" + "b" * 64,
@@ -1039,6 +1040,7 @@ def test_every_key_a_row_may_state_changes_the_case_it_resolves_to(
             released=True,
             options=frozenset(replay_contract.GO_REPLAY_OPTIONS),
             qualified=True,
+            qualified_options=frozenset(replay_contract.GO_REPLAY_OPTIONS),
         ),
     )
     assert set(pairs) == set(bench.ROW_FIELDS), "a row key with no coverage here"
@@ -1853,3 +1855,39 @@ def test_the_qualification_stage_is_one_directory_of_the_campaign_tree(
         replay_contract.in_qualification_stage(unqualified_build, campaigns / relative, campaigns)
         is inside
     )
+
+
+def test_the_qualified_build_takes_only_its_qualified_configuration_outside_its_stage(
+    tmp_path: Path,
+) -> None:
+    """The committed build is qualified as new-a, the image with its own options
+    at their defaults: a plan anywhere may name it, but only its stage's plans may
+    ask it for a newer option, as new-b does."""
+    entry = replay_contract.APPROVED_GO_REPLAY_IMAGES[BUILD_DIGEST]
+    assert entry.qualified and entry.qualified_options == frozenset()
+    for arm, refused in (("new-a", False), ("new-b", True)):
+        source = QUALIFICATION_STAGE / arm / "nara-1950-census.yaml"
+        assert len(bench.Plan.load(source).cases) == 2
+        moved = tmp_path / arm / "nara-1950-census.yaml"
+        moved.parent.mkdir(parents=True)
+        moved.write_bytes(source.read_bytes())
+        if not refused:
+            assert len(bench.Plan.load(moved).cases) == 2
+            continue
+        with pytest.raises(bench.PlanError) as refusal:
+            bench.Plan.load(moved)
+        message = str(refusal.value)
+        assert "qualified in a configuration that sets none of its newer options" in message
+        assert "replay_list_index_max_changes_per_page" in message
+        assert "instrument-qualification-8506a81af0be/" in message
+
+
+def test_a_qualified_configuration_sets_only_options_its_image_takes() -> None:
+    with pytest.raises(ValueError, match="only options the image takes"):
+        replay_contract.ReplayImage(
+            reference="example/replay-server:fixture",
+            swath="v0.0.0",
+            released=True,
+            qualified=True,
+            qualified_options=frozenset({replay_contract.GO_REPLAY_OPTION_HEAD_OBJECT}),
+        )

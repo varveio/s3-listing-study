@@ -879,6 +879,16 @@ paragraph governs.
    exactly that configuration's declared options. Review enforces that
    binding; the harness does not check option values against the record.
 
+**The binding, partly on the entry — 2026-12-17.** Where this differs from
+item 5 above, this governs. An image's allow-list entry records which of the
+options only the new image takes its qualified configuration sets
+(`qualified_options`); outside the image's own qualification stage, a plan
+that asks it for any other is refused when it loads. The values of options
+both images take, and the rest of the configuration, remain bound by review.
+The first qualification to land under it is the build from Swath `main` at
+`8506a81af0be`, qualified in its image-only arm
+([`receipts/nara-instrument-qualification-8506a81af0be/RECORD.md`](../receipts/nara-instrument-qualification-8506a81af0be/RECORD.md)).
+
 **Post-selection diagnostics — 2026-12-17.** After the selection is recorded,
 the selected configurations may run on a replay fixture outside the selection
 rungs before calibration, to see whether they complete there. Such a stage is

@@ -295,9 +295,13 @@ mistake; it does not defend against a contributor writing code that constructs
 launch options to forge a grant, which review of code changes covers. When the
 receipt lands, the same change sets `qualified=True` on the entry and updates
 the expectation of the entry's drift-guard test, which pins the recorded
-state; from then on any plan may name the build. Which of the qualification's
-configurations later plans use is stated by its record and bound by review,
-not by the harness. The released v0.6.0 entry is qualified.
+state; from then on any plan may name the build. The entry also records, as
+`qualified_options`, which of the options only the build takes its qualified
+configuration sets, as the qualification record states it; outside the
+build's own stage a plan that asks it for any other is refused when it loads.
+The values of options both images take, and the rest of the configuration,
+are stated by the record and bound by review, not by the harness. The
+released v0.6.0 entry is qualified.
 
 **Who can pull it.** A build is pushed to the study's registry, which an
 outside reader cannot pull from. The recipe above, at the recorded commit, is
@@ -308,7 +312,7 @@ Builds recorded:
 
 | image digest | Swath commit | reference | options | built (UTC) | builder | checked before listing |
 | --- | --- | --- | --- | --- | --- | --- |
-| `sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0` (OCI index; linux/amd64 manifest `sha256:b53a5d0e843e738273a17cbc6e7e40cf7ebe49c1b93e7406d064dac6ef2cee55`, read back from the registry) | `8506a81af0beb4adbf9ab357fa06c025df5827fa` | `us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay:main-8506a81af0be` | `head_object`, `replay_list_index_max_changes_per_page` | 2026-12-17, 00:17:49 to 00:19:40 | Docker Engine 29.7.2, buildx v0.36.1, from a clean clone detached at the commit, with the canonical command | `--version` prints `swath-replay devel (8506a81af0be…)`; runs as 65532:65532; `serve --help` lists `-head-object` and `-list-index-max-changes-per-page`; with defaults the list index reports `max_changes_per_page=8` and the gauge is published; with `--head-object` off the startup line carries no `head_object=` token and `/metrics` `serving` no `head_object` key. Not qualified. |
+| `sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0` (OCI index; linux/amd64 manifest `sha256:b53a5d0e843e738273a17cbc6e7e40cf7ebe49c1b93e7406d064dac6ef2cee55`, read back from the registry) | `8506a81af0beb4adbf9ab357fa06c025df5827fa` | `us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay:main-8506a81af0be` | `head_object`, `replay_list_index_max_changes_per_page` | 2026-12-17, 00:17:49 to 00:19:40 | Docker Engine 29.7.2, buildx v0.36.1, from a clean clone detached at the commit, with the canonical command | `--version` prints `swath-replay devel (8506a81af0be…)`; runs as 65532:65532; `serve --help` lists `-head-object` and `-list-index-max-changes-per-page`; with defaults the list index reports `max_changes_per_page=8` and the gauge is published; with `--head-object` off the startup line carries no `head_object=` token and `/metrics` `serving` no `head_object` key. Qualified 2026-12-17 in configuration new-a, the image with its own options at their defaults (no `replay_list_index_max_changes_per_page` stated, HeadObject off; `qualified_options` empty), on NARA at `n4-highcpu-8`, by [its qualification record](../receipts/nara-instrument-qualification-8506a81af0be/RECORD.md). |
 
 ## What a deadline is
 
