@@ -98,44 +98,60 @@
 #
 # CONTINUE OR END (the amendment's rule 4, identical in the runbook, "Before a
 # live-S3 dispatch"). The live stage has no replacements. After the access
-# check, the stage continues only if the check's job settled, its record
-# passes the gate above, and no request in it was answered 503 or SlowDown.
-# After each cell, it continues only if the job has settled per the provider;
-# the attempt is RESULT_BOUND with subject and worker exit 0, a row count and
-# the product retained; and no SlowDown or 503 appears in any artifact that
-# survives. Anything else ends the stage: a preemption, unbound evidence
-# (IDENTITY_MISMATCH, RESULT_MISMATCH, missing evidence), a timeout, a nonzero
-# exit, an inspection that could not be completed, a reserve that refuses the
-# next dispatch. Nothing further is dispatched (no replacement, no next
-# subject, no closing reference), and the bracket is unresolved. A subject's
-# own completion or failure is still recorded as what it is, and an
-# infrastructure end (preemption, unbound evidence) is recorded as that, not as
-# the tool's result; neither changes dispatch. The stage may run again only as
-# a whole, from the access check, in a later sitting; every sitting's rows are
-# kept.
+# check, the stage continues only if its job settled and was not preempted,
+# its record matches the plan (plan_sha256, bucket, prefix, region, role), its
+# two listing verdicts pass, and no request in it was answered 503 or
+# SlowDown; the job's own exit code is not read (it exits 1 whenever a check
+# the gate does not require fails). After each tool cell, the stage continues
+# only if the job has settled per the provider and was not preempted; the
+# attempt is RESULT_BOUND with subject and worker exit 0, a row count and the
+# product retained; and no SlowDown or 503 appears in any artifact that
+# survives. Anything else ends the stage: a preemption (even with a complete
+# bound result), unbound evidence (IDENTITY_MISMATCH, RESULT_MISMATCH, missing
+# evidence), a timeout, a nonzero exit, an inspection that could not be
+# completed, a reserve that refuses the next dispatch, and any doubt in a
+# reading the operator records. Nothing further is dispatched (no
+# replacement, no next subject, no closing reference), and the bracket is
+# unresolved. A subject's own completion or failure is still recorded as what
+# it is, and an infrastructure end (preemption, unbound evidence) is recorded
+# as that, not as the tool's result; neither changes dispatch. The stage may
+# run again only as a whole, from the access check, in a later sitting, in
+# fresh groups: every cell of a re-run is submitted with --repeat (the ledger
+# refuses a case that already has a successful attempt without it). Every
+# sitting's rows are kept.
 #
-# SETTLED means the provider says so, never the ledger alone (`campaign.py
-# cancel` records CANCELLED at once while the provider deletes asynchronously,
-# and `poll` skips rows the ledger holds terminal). For a tool attempt, its job
-# (`<suite>-<tool>-<hash12>-s<n>`, printed by submit) is terminal or gone, and
-# its result.json exists or its absence is recorded; for the access check,
-# which has no ledger row or result.json, its job is terminal and its record
-# object exists. Read-only:
-#   set -euo pipefail
+# SETTLED, and PREEMPTED, are read from the provider, never from the ledger
+# alone (`campaign.py cancel` records CANCELLED at once while the provider
+# deletes asynchronously), for the access check's job and every cell's job
+# (`<suite>-<tool>-<hash12>-s<n>`, printed by submit). Read-only; it cannot
+# exit before it prints what it found:
+#   set -uo pipefail
 #   source "<playbook-settings.sh>"
-#   gcloud batch jobs describe "<job>" --project "$PROJECT" --location "$REGION" \
-#     --format 'value(status.state)'   # SUCCEEDED, FAILED or CANCELLED, or not found once deleted
-#   gcloud storage ls "gs://$RESULTS_BUCKET/$SUITE/access-checks/<job>/access-check-record.json"
-#   gcloud storage ls "gs://$RESULTS_BUCKET/$SUITE/noaa-nws-fourcastnetgfs-pds/<attempt id>/result.json"
-# After any cancellation, nothing is dispatched until describe shows the job
-# terminal or not found.
+#   J="<job>"; O="$ST/describe-$J"
+#   if gcloud batch jobs describe "$J" --project "$PROJECT" --location "$REGION" --format json > "$O.json" 2> "$O.err"; then
+#     jq -r '.status.state' "$O.json"
+#     jq -r '.status.statusEvents[]? | [.eventTime, .type, .description] | @tsv' "$O.json"
+#   elif grep -q -i 'not.found' "$O.err"; then
+#     echo "job not found: deleted"
+#   else
+#     echo "describe failed:"; cat "$O.err"
+#   fi
+# The operator reads and records: the state (SUCCEEDED, FAILED or CANCELLED
+# is settled; anything else is not yet, so wait and read again); and whether
+# any status event's description names a preemption ("Spot VM preemption" or
+# "exit code 50001", what `rules classify` matches). A preemption ends the
+# stage whatever evidence survived. A job not found has been deleted, which
+# follows a cancellation; its events cannot be read, and it ends the stage. A
+# describe that keeps failing is doubt, and ends the stage.
 #
 # INSPECTION, before every next step (the SlowDown stop below needs it):
 # - The access check: every request's `status` and `error_code`; a 503 or a
 #   SlowDown on any request, the HEADs included, ends the stage, on the first
 #   check and on every refresh:
+#     set -uo pipefail
 #     gcloud storage cat "gs://$RESULTS_BUCKET/$SUITE/access-checks/<job>/access-check-record.json" \
-#       | jq '{outcome, finished_at, requests: [.requests[] | {check, status, error_code, error}]}'
+#       | jq '{outcome, finished_at, requests: [.requests[] | {check, status, error_code, error}]}' \
+#       || echo "record: absent or unreadable"
 # - A tool attempt: completion is decided by result.json and the group's
 #   report (runbook step 7: `evidence_state` RESULT_BOUND), never by the Batch
 #   job's state (a job can succeed around a failed subject). Each surviving
@@ -145,10 +161,16 @@
 #   (native/listing.txt.gz for aws-cli and s3p, native/listing.tsv.gz for
 #   s7cmd). An artifact not in the attempt's listing is "absent"; one that
 #   cannot be copied, decompressed or searched is "inspection failed";
-#   neither is read as "no throttling":
+#   neither is read as "no throttling". stderr, where a tool reports its
+#   errors, is searched broadly (S): SlowDown, Slow Down, ServiceUnavailable,
+#   Service Unavailable, Throttl, RequestLimitExceeded, and 503 as a number
+#   standing alone, case-insensitive. result.json and the product are data
+#   (keys, sizes and digests hold arbitrary digits), so they are searched only
+#   for status-line shapes (T):
 #     set -uo pipefail
 #     P="gs://$RESULTS_BUCKET/$SUITE/noaa-nws-fourcastnetgfs-pds/<attempt id>"
 #     D="$ST/inspect/<attempt id>"; mkdir -p "$D"
+#     S='SlowDown|Slow Down|ServiceUnavailable|Service Unavailable|Throttl|RequestLimitExceeded|(^|[^0-9])503([^0-9]|$)'
 #     T='SlowDown|ServiceUnavailable|Service Unavailable|reduce your request rate|throttl|(status|code|http)[^0-9]{0,12}503([^0-9]|$)|HTTP/[0-9.]+ 503([^0-9]|$)'
 #     gcloud storage ls --recursive "$P/" > "$D/objects" || { echo "all: inspection failed"; exit 1; }
 #     for A in result.json stderr.log.gz native/<product file>.gz; do
@@ -156,16 +178,24 @@
 #       F="$D/${A##*/}"
 #       gcloud storage cp "$P/$A" "$F" || { echo "$A: inspection failed"; continue; }
 #       case "$F" in *.gz) gunzip -c "$F" > "${F%.gz}" || { echo "$A: inspection failed"; continue; }; F="${F%.gz}";; esac
-#       rc=0; n=$(grep -c -i -E "$T" "$F") || rc=$?
-#       case "$rc" in 0) echo "$A: THROTTLING TEXT, $n lines";; 1) echo "$A: read, no throttling text";; *) echo "$A: inspection failed";; esac
+#       X="$T"; test "$A" = stderr.log.gz && X="$S"
+#       rc=0; grep -n -i -E "$X" "$F" > "$F.matches" || rc=$?
+#       case "$rc" in
+#         0) echo "$A: $(wc -l < "$F.matches") matching lines:"; cat "$F.matches";;
+#         1) echo "$A: read, no match";;
+#         *) echo "$A: inspection failed";;
+#       esac
 #     done
 #     if test -f "$D/result.json"; then
 #       jq '{exit_code, worker_exit_code, timed_out, row_count, row_count_error, product_error, product_retained}' "$D/result.json" \
 #         || echo "result.json: inspection failed"
 #     fi
-#   The stage continues only if all three were read, none shows throttling
-#   text, and result.json shows both exits 0, a row count with no row-count
-#   or product error, and product_retained true.
+#   An artifact is clear only if it was read with no match, or if the
+#   operator records, for each matching line, that it is not an HTTP status or
+#   an S3 error code. A match that is one, or any doubt, ends the stage. The
+#   stage continues only if all three artifacts were read and are clear, and
+#   result.json shows both exits 0, a row count with no row-count or product
+#   error, and product_retained true.
 #   Per tool:
 #   - aws-cli: botocore's standard retry mode allows 3 attempts for an S3
 #     request (claim timeout-and-retry-defaults); the adapter passes no

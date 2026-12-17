@@ -824,12 +824,18 @@ the signed `HeadObject` of an existing key
    unresolved, as when the references disagree; each subject's completion or
    failure still stands.
 4. **Continue or end; no replacements.** The live stage replaces no attempt,
-   whatever the paragraph below allows. After the access check and after
-   every cell, the stage continues only if that step settled as a usable,
-   bound result and no throttling signal (a `SlowDown` or a 503) appears in
-   anything that survives of it. Anything else (a preemption, unbound or
-   missing evidence, a timeout, a nonzero exit, an inspection that could not
-   be completed) ends the stage: nothing further is dispatched, no next
+   whatever the paragraph below allows. After the access check, the stage
+   continues only if its job settled and was not preempted, its record
+   matches the plan, its two listing verdicts pass, and no request in it was
+   answered 503 or `SlowDown` (its job's exit code is not read: it exits 1
+   whenever a check the gate does not require fails). After each tool cell,
+   it continues only if the job settled and was not preempted, the attempt is
+   `RESULT_BOUND` with subject and worker exit 0, a row count and its product
+   retained, and no throttling signal (a `SlowDown` or a 503) appears in
+   anything that survives of it. Anything else (a preemption, even with a
+   complete bound result; unbound or missing evidence; a timeout; a nonzero
+   exit; an inspection that could not be completed; any doubt in a reading)
+   ends the stage: nothing further is dispatched, no next
    subject and no closing reference, and the bracket is unresolved. Its rows
    can then be read only as each subject's recorded completion or failure,
    with no count agreement; an infrastructure end is recorded as that, not as
@@ -989,9 +995,10 @@ count agreed with both references. It is not the Stage 2 validation below,
 which still follows calibration and the replay measurements, and it supports
 no claim about S3 performance. In any live sequence, a scheduled cell (each
 reference position included) whose attempt a provider confirms was preempted
-on Spot gets one identical replacement, at most one per cell, dispatched as
-the next attempt before any later cell, so that one subject drives the bucket
-at a time and the bracket holds. A replacement that is itself preempted is
+on Spot gets one identical replacement (superseded for the live stage by
+"The live stage, gated on listing — 2026-12-17", rule 4, which allows none),
+at most one per cell, dispatched as the next attempt before any later cell,
+so that one subject drives the bucket at a time and the bracket holds. A replacement that is itself preempted is
 recorded and reported, not replaced again; the stop conditions and the
 reserve take precedence over any replacement. Nothing else is re-run: a
 subject that failed is that subject's result, and a failure of the access

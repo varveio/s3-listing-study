@@ -29,7 +29,9 @@ dispatched before its plan is reviewed and merged.
   it needs from the private playbook's settings file or from a literal the
   operator writes in (`<like-this>`); nothing is carried from an earlier
   block. The settings file's template below is the one block that is not a
-  step.
+  step. The live stage's provider reading (*Before a live-S3 dispatch*) and
+  its plan's inspection start with `set -uo pipefail` instead: they are
+  read-only, and must print what they found rather than exit before it.
 - The ceilings and the rules are enforced by reading the calculators'
   answers, as each step says. The blocks enforce nothing on their own, and
   nothing here makes a skipped step safe.
@@ -736,7 +738,9 @@ Swath `main` — 2026-12-16") for a qualification, pair by pair and arm by arm;
 "Post-selection diagnostics — 2026-12-17" for a diagnostic, attempt by
 attempt; "Screen controls and revisits — 2026-12-17" for a control or revisit,
 each against its original attempt with the readings its plan header fixes,
-replaced as a diagnostic is. Only the replacements the paragraph allows are dispatched, with step
+replaced as a diagnostic is. (A live-S3 stage replaces nothing: see *Before a
+live-S3 dispatch* below.) Only the replacements the paragraph allows are
+dispatched, with step
 6's mechanics: a qualification gives a confirmed Spot preemption or an
 instrument refusal one identical replacement; a diagnostic gives a
 provider-confirmed Spot preemption one, and reports an instrument refusal for
@@ -893,17 +897,50 @@ listing product is kept beside `result.json`. The stage's record claims
 observed completion and count agreement with the bracket only; a key-level
 comparison of the retained products is not part of it.
 
-The live stage has no replacements. After the access check and after every
-cell, the stage continues only if that step settled as a usable, bound result
-and no throttling signal appears anywhere. For a cell: the job has settled per
-the provider; the attempt is `RESULT_BOUND` with subject and worker exit 0, a
-row count and the product retained; and no `SlowDown` or 503 appears in any
-artifact that survives (the plan's inspection reads each one on its own, and
-an absent or unreadable artifact is never read as "no throttling"). Anything
-else ends the stage: nothing further is dispatched (no replacement, no next
-subject, no closing reference), and the bracket is unresolved. A subject's
-own completion or failure is still recorded as what it is. The stage may run
-again only as a whole, from the access check, in a later sitting.
+The live stage has no replacements. After the access check, the stage
+continues only if its job settled and was not preempted, its record matches
+the plan, its two listing verdicts pass, and no request in it was answered 503
+or `SlowDown`; its job's exit code is not read (it exits 1 whenever a check the
+gate does not require fails). After each tool cell, it continues only if the
+job settled and was not preempted; the attempt is `RESULT_BOUND` with subject
+and worker exit 0, a row count and the product retained; and no `SlowDown` or
+503 appears in any artifact that survives (the plan's inspection reads each
+one on its own, and an absent or unreadable artifact is never read as "no
+throttling"). Anything else, and any doubt in a reading, ends the stage:
+nothing further is dispatched (no replacement, no next subject, no closing
+reference), and the bracket is unresolved. A subject's own completion or
+failure is still recorded as what it is.
+
+Settlement and preemption are read from the provider for the access check's
+job and for every cell's job, independently of any evidence that survived, and
+the reading is recorded:
+
+```bash
+set -uo pipefail
+ST="<state-directory>"; source "<playbook-settings.sh>"
+J="<job>"; O="$ST/describe-$J"
+if gcloud batch jobs describe "$J" --project "$PROJECT" --location "$REGION" --format json > "$O.json" 2> "$O.err"; then
+  jq -r '.status.state' "$O.json"
+  jq -r '.status.statusEvents[]? | [.eventTime, .type, .description] | @tsv' "$O.json"
+elif grep -q -i 'not.found' "$O.err"; then
+  echo "job not found: deleted"
+else
+  echo "describe failed:"; cat "$O.err"
+fi
+```
+
+Read: `SUCCEEDED`, `FAILED` or `CANCELLED` is settled; any other state is not
+yet, so wait and read again. A status event whose description names a
+preemption (`Spot VM preemption` or `exit code 50001`, what `rules classify`
+matches) is a confirmed preemption, and it ends the stage even when a complete
+bound result survived. A job not found was deleted after a cancellation; its
+events cannot be read, and it ends the stage. A describe that keeps failing is
+doubt, and ends the stage.
+
+The stage may run again only as a whole, from the access check, in a later
+sitting, in fresh groups, with `--repeat` on every cell (the ledger refuses a
+case that already has a successful attempt without it). Every sitting's rows
+are kept.
 
 ## What is asked of the owner
 
