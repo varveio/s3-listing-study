@@ -939,13 +939,15 @@ same rules for usability, agreement, stopping and access. Such a row says
 whether the configuration completed against the live service and whether its
 count agreed with both references. It is not the Stage 2 validation below,
 which still follows calibration and the replay measurements, and it supports
-no claim about S3 performance. In any live sequence, a provider-confirmed
-Spot preemption gets one identical replacement, dispatched as the next
-attempt, before any later cell, so that one subject drives the bucket at a
-time and the bracket holds; it adds at most one attempt's requests to the
-bucket. Nothing else is re-run: a subject that failed is that subject's
-result, and a failure of the access check or the harness is recorded and
-reported for a reviewed decision.
+no claim about S3 performance. In any live sequence, a scheduled cell (each
+reference position included) whose attempt a provider confirms was preempted
+on Spot gets one identical replacement, at most one per cell, dispatched as
+the next attempt before any later cell, so that one subject drives the bucket
+at a time and the bracket holds. A replacement that is itself preempted is
+recorded and reported, not replaced again; the stop conditions and the
+reserve take precedence over any replacement. Nothing else is re-run: a
+subject that failed is that subject's result, and a failure of the access
+check or the harness is recorded and reported for a reviewed decision.
 
 ### Stage 2 — focused real-S3 validation
 
