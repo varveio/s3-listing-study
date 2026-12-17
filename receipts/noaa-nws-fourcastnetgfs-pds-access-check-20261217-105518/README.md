@@ -5,7 +5,8 @@ wrote, committed unchanged (SHA-256
 `3ffd9df8500026c1f9ee97054806fa814bd943bcf9acc4510062edba937b583d`), as
 [`running.md`](../../benchmark/docs/running.md#the-effective-access-check)
 requires for every check. It is not a measurement of any listing tool. Every
-figure below is a field of the record.
+figure below is a field of the record, except the job's exit code, whose
+source is named where it appears.
 
 This is the second check of the day on this bucket. The first,
 [`../noaa-nws-fourcastnetgfs-pds-access-check-20261217/`](../noaa-nws-fourcastnetgfs-pds-access-check-20261217/README.md),

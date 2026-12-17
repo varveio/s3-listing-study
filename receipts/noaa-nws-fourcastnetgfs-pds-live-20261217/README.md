@@ -15,8 +15,9 @@ Disclosures the plan requires wherever these rows appear:
 
 - **Subject allocation.** Every cell ran on `n4-highcpu-8` on Spot with an
   8 GiB container ceiling and no replay server, so the subject saw all 8
-  vCPUs. The FourCast screen's cells for these configurations ran on the
-  same machine type with the subject given 2 of its 8 vCPUs.
+  vCPUs. The FourCast screen's cells for the two selected configurations
+  (s7cmd and s3p) ran on the same machine type with the subject given 2 of
+  its 8 vCPUs; aws-cli's screen cell ran on `n4-highcpu-4`.
 - **s7cmd's connect timeout.** Every s7cmd adapter mode passes
   `--connect-timeout-milliseconds 15000`, inherited study setup whose reason
   no committed record states (the SDK default is 3.1 s;

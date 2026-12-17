@@ -114,7 +114,8 @@ searched, the eight gzip artifacts decompressed first, and **none had a
 matching line**, so no reading needed to be recorded for a match. This is the
 operator's reading of artifacts in the results prefix, recorded per artifact
 in `operator-readings.json` (`inspection`); the stderr logs are not
-committed.
+committed, and the line counts in the table below are the operator's
+observation, not a field of that file.
 
 | attempt | `result.json` | `stderr.log.gz` | product |
 | --- | --- | --- | --- |
@@ -192,9 +193,10 @@ cell is a single observation.
 
 - **Subject allocation.** Every cell ran on `n4-highcpu-8` on Spot with an
   8 GiB container ceiling and no replay server, so the subject saw all 8
-  vCPUs. The FourCast screen's cells for these configurations ran on the same
-  machine type with the subject given 2 of its 8 vCPUs; what changed is the
-  subject's CPU allocation, not the box.
+  vCPUs. The FourCast screen's cells for the two selected configurations
+  (s7cmd and s3p) ran on the same machine type with the subject given 2 of its
+  8 vCPUs, so for them what changed is the subject's CPU allocation, not the
+  box; aws-cli's screen cell ran on `n4-highcpu-4`.
 - **s7cmd.** Every s7cmd adapter mode passes
   `--connect-timeout-milliseconds 15000`, inherited study setup whose reason
   no committed record states (the SDK default is 3.1 s;
