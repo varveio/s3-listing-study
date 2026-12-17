@@ -1,0 +1,159 @@
+{
+  "source": "each result.json's execution.user_cpu_seconds and execution.system_cpu_seconds, unchanged",
+  "attempts": [
+    {
+      "group": "b1-daft",
+      "attempt_id": "daft.2517619b61a1.s1",
+      "result_sha256": "3d2a61f5193abc5f46b750882dbfb1422db54b6b752a71fa7f0d885d1c671c28",
+      "user_cpu_seconds": 132.177252,
+      "system_cpu_seconds": 11.552154999999999
+    },
+    {
+      "group": "b1-datachain",
+      "attempt_id": "datachain.49c913ada219.s1",
+      "result_sha256": "b96fc20837dbf71c6020dd272ef036d4b9405c22fafcb2cd5ae338f8940bb001",
+      "user_cpu_seconds": 160.725477,
+      "system_cpu_seconds": 7.343193
+    },
+    {
+      "group": "b1-ps3",
+      "attempt_id": "ps3.57d25bb903a3.s1",
+      "result_sha256": "a06d3d7b0efe98941726e6186f6cb2a58f59d49976ce62beef483afa42bda9d5",
+      "user_cpu_seconds": 502.331632,
+      "system_cpu_seconds": 28.080457
+    },
+    {
+      "group": "b1-s3p",
+      "attempt_id": "s3p.99961d31e0a9.s1",
+      "result_sha256": "3af84fa870e54b24b142ecc6dc26bf66f4a6b5715e69b7e2f6e73a1176f97473",
+      "user_cpu_seconds": 309.482258,
+      "system_cpu_seconds": 19.040185
+    },
+    {
+      "group": "b1-s7cmd",
+      "attempt_id": "s7cmd.7c090b86e151.s1",
+      "result_sha256": "812d02917f265a2f63cd2cb33698f48fae39bc52394d8ea7140bb7330596c727",
+      "user_cpu_seconds": 165.368433,
+      "system_cpu_seconds": 17.802183
+    },
+    {
+      "group": "b1-swath",
+      "attempt_id": "swath.af9f61eb2eda.s1",
+      "result_sha256": "6bc8f8e612c65e3adf74cf68885c04969799c0e823ef63a88af5a841a86d7dc9",
+      "user_cpu_seconds": 25.306159,
+      "system_cpu_seconds": 4.712944
+    },
+    {
+      "group": "b2-daft",
+      "attempt_id": "daft.2517619b61a1.s2",
+      "result_sha256": "b445250742a2995452346d550417089774fc7c53a87099791ba06b421cc2bf71",
+      "user_cpu_seconds": 122.772392,
+      "system_cpu_seconds": 11.393827
+    },
+    {
+      "group": "b2-datachain",
+      "attempt_id": "datachain.49c913ada219.s2",
+      "result_sha256": "a586f79ebb35ee2ed92ea0d0d75095754f1cbd7e46bafea3d6c603389eef36e9",
+      "user_cpu_seconds": 145.179296,
+      "system_cpu_seconds": 6.616153
+    },
+    {
+      "group": "b2-ps3",
+      "attempt_id": "ps3.57d25bb903a3.s2",
+      "result_sha256": "10b906e97e47fb532d6dec9d7e43fe169d4d15d83af056471e6f175566c19d3f",
+      "user_cpu_seconds": 421.918255,
+      "system_cpu_seconds": 24.325938
+    },
+    {
+      "group": "b2-s3p",
+      "attempt_id": "s3p.99961d31e0a9.s2",
+      "result_sha256": "9d2446248ee09860bf9e64a51ad321658fcc124c68d7de04357fa75517e6385b",
+      "user_cpu_seconds": 351.660637,
+      "system_cpu_seconds": 21.729673
+    },
+    {
+      "group": "b2-s7cmd",
+      "attempt_id": "s7cmd.7c090b86e151.s2",
+      "result_sha256": "f2253aee441e2bb76034deb2000b49d031b4c57dc9a82b288e681f14860d08b0",
+      "user_cpu_seconds": 152.339254,
+      "system_cpu_seconds": 16.859431
+    },
+    {
+      "group": "b2-swath",
+      "attempt_id": "swath.af9f61eb2eda.s2",
+      "result_sha256": "3382f845a41bb72e929b745d30dd279523cf853f6fff6d2e30dd4e370e1f226b",
+      "user_cpu_seconds": 25.289492,
+      "system_cpu_seconds": 4.951322
+    },
+    {
+      "group": "b3-daft",
+      "attempt_id": "daft.2517619b61a1.s3",
+      "result_sha256": "0cfce7d61e6de5c589d498311e60aa814c034e1410219ca7a139b65528121cb2",
+      "user_cpu_seconds": 124.191759,
+      "system_cpu_seconds": 11.658
+    },
+    {
+      "group": "b3-datachain",
+      "attempt_id": "datachain.49c913ada219.s3",
+      "result_sha256": "ad50510c00e5dac53bbe71c8d8a261068079727b9e9a51c9acecf92f80f67863",
+      "user_cpu_seconds": 162.303347,
+      "system_cpu_seconds": 7.259614
+    },
+    {
+      "group": "b3-ps3",
+      "attempt_id": "ps3.57d25bb903a3.s3",
+      "result_sha256": "6087ddb8d5b57762253d7bbfbb056a922c92f3322d51025e4a9cd0a471f42c35",
+      "user_cpu_seconds": 436.380755,
+      "system_cpu_seconds": 24.8164
+    },
+    {
+      "group": "b3-s3p",
+      "attempt_id": "s3p.99961d31e0a9.s3",
+      "result_sha256": "12808aaa547ccccea04fb858b1a72e8376cfceb0e0ded346fe6bb5bf7b2d2a3d",
+      "user_cpu_seconds": 346.468071,
+      "system_cpu_seconds": 21.791605
+    },
+    {
+      "group": "b3-s7cmd",
+      "attempt_id": "s7cmd.7c090b86e151.s3",
+      "result_sha256": "71442649fbb6ae900a382a34dc6cd7b20937455739396e2ed018b7dea48f02c8",
+      "user_cpu_seconds": 155.002206,
+      "system_cpu_seconds": 16.541199
+    },
+    {
+      "group": "b3-swath",
+      "attempt_id": "swath.af9f61eb2eda.s3",
+      "result_sha256": "4a15136c8a7a8cf3de05dfa417a776d7bc644c24d839fc3b57a8186b02fd3cc9",
+      "user_cpu_seconds": 26.422515,
+      "system_cpu_seconds": 4.950836
+    },
+    {
+      "group": "dw1-swath",
+      "attempt_id": "swath.824f0d8c3ba3.s1",
+      "result_sha256": "e3a65fe3fe4b99b7df67aeaabac28f95f123087306f7381194fc86a82ea3e0ed",
+      "user_cpu_seconds": 31.769031,
+      "system_cpu_seconds": 5.414072
+    },
+    {
+      "group": "dw2-swath",
+      "attempt_id": "swath.824f0d8c3ba3.s2",
+      "result_sha256": "1753dbd2a9fdf4066d4dc816f6e49b7a4d2754d574f68e4f36bd818dd28293c2",
+      "user_cpu_seconds": 31.772683,
+      "system_cpu_seconds": 5.620715
+    },
+    {
+      "group": "dw3-swath",
+      "attempt_id": "swath.824f0d8c3ba3.s3",
+      "result_sha256": "64ef7b572fa7ecfb54cf003952fd57b3b3731b66f8d9e9401be5ce0e3cd45ce8",
+      "user_cpu_seconds": 31.160471,
+      "system_cpu_seconds": 5.322851
+    },
+    {
+      "group": "dwc-swath",
+      "attempt_id": "swath.6f1734f3b26d.s1",
+      "result_sha256": "de2a4fd0b72fd4e305276958f67e5def1b1b02197add28bae9258215b83cebbd",
+      "user_cpu_seconds": 32.165335,
+      "system_cpu_seconds": 5.346355
+    }
+  ]
+}
