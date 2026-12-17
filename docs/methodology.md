@@ -879,6 +879,22 @@ paragraph governs.
    exactly that configuration's declared options. Review enforces that
    binding; the harness does not check option values against the record.
 
+**Post-selection diagnostics — 2026-12-17.** After the selection is recorded,
+the selected configurations may run on a replay fixture outside the selection
+rungs before calibration, to see whether they complete there. Such a stage is
+not a rung: it enters no eligibility and changes no selection, and rules 2 and
+3 do not apply to it. Its reviewed plan names, before its data, the staged
+count and any per-mode exclusion, and the latency cross-check above for its
+deadlines. One attempt per configuration, `purpose: diagnostic` under
+`capacity_status: uncalibrated`, on Spot. An attempt completes when it meets
+rule 1's conditions: subject and worker exit zero, a recorded row count with
+no row-count error, evidence `RESULT_BOUND`, replay evidence `COMPLETE`, and
+the staged count. A provider-confirmed Spot preemption gets one identical
+replacement; nothing else is re-run, and every attempt stays in the data. Its
+rows are diagnostic and uncalibrated: they say whether a configuration
+completed, with its count and memory, and they are never compared by wall
+time, with each other or with any other row.
+
 ### Stage 2 — focused real-S3 validation
 
 After replay identifies the strongest configuration or small candidate set for
