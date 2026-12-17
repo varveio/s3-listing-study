@@ -18,8 +18,8 @@ functional screen
 change — 2026-12-16" and the dated changes after it). Each row records whether
 a configuration completed against a fixture, the row count it returned
 against the fixture's staged count, the requests the server answered, the
-subject's peak memory and CPU seconds, and the grade the instrument gave its
-own delivery of the latency treatment.
+subject's peak memory and CPU seconds, and the grade of the instrument's
+server-pressure gate.
 
 It is a **functional screen**. It settles what ran and what each run returned.
 It does not settle speed, and nothing in it orders tools. The
@@ -46,9 +46,19 @@ How to read the tables:
   verification.
 - "× minimum" divides the requests the server answered by the fixture's
   minimum page count, one page per 1,000 keys of its row total. A count follows
-  each tool's listing mechanism; it is not a cost and not a speed.
+  each tool's listing mechanism; it is not a cost and not a speed. An attempt
+  that did not complete gets no ratio: its count is marked "partial", the
+  requests answered before a timeout or a kill, not an amplification.
 - CPU seconds are the subject's own, on its own box; they are not compared.
 - Tables are ordered by tool, then configuration, then fixture.
+
+What one attempt per cell can say. Rule 1's classes record operational
+outcomes, not causes, and the attribution they imply is asymmetric: a pressure
+grade turns a timeout into unresolved infrastructure, while an attempt with no
+bound evidence, which says nothing about the tool, used up the one replacement
+of the ps3 prefix-count 5000 cell. Each cell ran once, on Spot, so no row
+establishes reliability, repeatability, scaling with width or size, or a best
+width.
 
 ## Who is behind this
 
@@ -93,7 +103,7 @@ through an addendum on the same fixture, box and rules.
 | ps3 list, prefix-count 500 | passed | passed | passed | not run |
 | ps3 list, prefix-count 5000 | unresolved | not run: did not pass | not run | not run |
 | rclone recursive-fastlist (serial) | passed | not run: serial (rule 3) | not run: serial (rule 3) | not run |
-| rclone recursive-walk c8 | passed | the tool's result | not run: did not pass | not run |
+| rclone recursive-walk c8 | passed | the tool's result (timeout below the walk's floor; see NARA) | not run: did not pass | not run |
 | rclone recursive-walk c64 | passed | passed | the tool's result | not run |
 | s3-fast-list list (serial) | passed | not run: rules 2 and 3 | not run | not run |
 | s3-fast-list list-hinted-fixture c16 (assisted) | passed | not run: assisted | not run: assisted | not run |
@@ -120,27 +130,45 @@ through an addendum on the same fixture, box and rules.
 
 Each cell is checked against the rows below and the rung records. "Serial
 (rule 3)": rule 3 runs a single continuation chain on the first rung only, and
-it applied to seven modes, the first rung's six and obstore's. Of these, only
-obstore's later-rung projections are published, as labelled prose in the
-[FourCast addenda record](../../receipts/fourcast-go-screen-addendum-daft-20261216/RUNG.md),
-never as rows. s3-fast-list's `list` was also not carried further (study
-decision) under rule 2, which projected it above its memory ceiling (the NARA
-plan's header). "Assisted" modes, whose shards or cut points the harness
+it applied to seven modes, the first rung's six and obstore's. No later-rung
+projection is published for any of them. s3-fast-list's `list` was not carried
+further (study decision) under rule 3, and also under rule 2: projected to
+NARA, its peak came to 125.8 % of the serial cohort's 2 GiB ceiling, the
+ceiling it ran under (the NARA plan's header); against the parallel cohort's
+8 GiB the same projection is 31.5 %. "Assisted" modes, whose shards or cut points the harness
 supplied, fill no selection place and were not carried further. The DataChain
 `range_listing off` rows were declared a first-rung diagnostic of that knob
 (its FourCast addendum's header).
 
+## Configurations and setup
+
+The study chose every configuration that ran; no tool's maintainers nominated
+one (`configurations-chosen-by-the-study`). Widths are the tools' own knobs;
+"default" is the documented default the plan names.
+
+| tool | configurations run | category | set by the study or the harness | where |
+| --- | --- | --- | --- | --- |
+| aws-cli | s3api-v2-text | serial | — | the FourCast plan |
+| daft | glob-jsonl, width 8 (default) and 32 | prefix discovery | study-authored launcher; on two subject vCPUs its request permits are 16 and 64 | [Daft](../../tools/daft/docs/running.md#the-launcher) |
+| datachain | list-storage-tsv and read-storage-snapshot, `range_listing` on (default) and off | range splitting (on); a first-rung diagnostic (off) | study-authored launcher; at most two child processes on two subject vCPUs | [DataChain](../../tools/datachain/docs/running.md#why-a-launcher) |
+| minio-mc | recursive-json | serial | — | the FourCast plan |
+| obstore | stream-jsonl | serial | study-authored launcher | [obstore](../../tools/obstore/docs/running.md#the-launcher) |
+| ps3 | list, prefix-count 500 (default) and 5000, width fixed at 256 | prefix discovery | — | the FourCast plan |
+| rclone | recursive-fastlist; recursive-walk, width 8 (default) and 64 | serial; prefix discovery | — | the FourCast plan |
+| s3-fast-list | list; list-hinted-fixture, width 16 and 100 | serial; assisted | cut points supplied by the harness | the FourCast plan |
+| s3kor | list | serial | — | the FourCast plan |
+| s3p | ls-raw, width 16 and 100 (default) | range splitting | Node heap ceiling fixed at 75 % of the container by its adapter | [`tools/s3p/adapter/command.py`](../../tools/s3p/adapter/command.py) |
+| s5cmd | recursive-with-dirs; fanout-fixture-with-dirs, width 64 and 256 | serial; assisted | shards supplied by the harness | the FourCast plan |
+| s7cmd | recursive-tsv-nosort, width 16 and 64 (default) at depth 2 (default), and width 64 at depth 4 | prefix discovery | 15,000 ms connect timeout (the SDK's is 3.1 s); a `nofile=1048576` container limit no other subject gets | [`tools/s7cmd/docs/running.md`](../../tools/s7cmd/docs/running.md#adapter-and-harness-contract) |
+| swath | list-tsv, width 16 and 64 (default) | range splitting | — ; its source caps a bounded range's structure probe at two folder levels, a constant it attributes to the FourCast bucket, and no cell compensates | [`docs/methodology.md`](../../docs/methodology.md), "Screening addenda and ceiling — 2026-12-16" |
+
+The same knobs were not explored for every tool: only s7cmd got a second
+discovery depth, no other tool's connect timeout or descriptor limit was set,
+and the serial chains ran one configuration each. The effect of that on any
+outcome is unknown. Each library's result is the tool plus its launcher, and
+DataChain's two modes are different products, never pooled.
+
 ## The rows, by fixture
-
-Setup that travels with every row below:
-
-| rows | disclosure | where |
-| --- | --- | --- |
-| swath | Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a constant its source attributes to the FourCast bucket; no cell compensates. | [`docs/methodology.md`](../../docs/methodology.md), "Screening addenda and ceiling — 2026-12-16" |
-| s7cmd | Every row passed an inherited 15,000 ms connect timeout, whose reason no committed record states. | [`tools/s7cmd/docs/running.md`](../../tools/s7cmd/docs/running.md) |
-| obstore, daft, datachain | Each is a library run through a study-authored launcher inside the timed boundary: each result is the tool plus that launcher. | [obstore](../../tools/obstore/docs/running.md#the-launcher), [Daft](../../tools/daft/docs/running.md#the-launcher), [DataChain](../../tools/datachain/docs/running.md#why-a-launcher) |
-| datachain | Its child processes follow the subject's vCPUs; every DataChain row had two, so at most two child processes. Its tsv mode streams text and its snapshot mode writes a SQLite catalog: different products, never pooled. | [`tools/datachain/docs/running.md`](../../tools/datachain/docs/running.md); the DataChain FourCast addendum's header |
-| s5cmd fanout, s3-fast-list hinted | Assisted: the harness supplied the shards or cut points. | the FourCast plan's header |
 
 ### FourCast (minimum 4,082 pages)
 
@@ -157,7 +185,7 @@ Setup that travels with every row below:
 | obstore | stream-jsonl | `obstore.98f710ec3615.s1` | passed | 4,081,170 / 4,081,170 | 4,082 / 0 / 0 | 4,082, ×1.00 | 53,516 | 30.4 / 1.8 | TIMING_VALID |
 | ps3 | list prefix-count 500 | `ps3.10584f53708d.s1` | passed | 4,081,170 / 4,081,170 | 18,371 / 0 / 0 | 18,372, ×4.50 | 123,960 | 125.4 / 6.6 | TIMING_VALID |
 | ps3 | list prefix-count 5000 | `ps3.0b5e4e28d5ae.s1` | no evidence | — / 4,081,170 | — | no evidence | — | — | — |
-| ps3 | list prefix-count 5000 | `ps3.0b5e4e28d5ae.s2` | unresolved | — / 4,081,170 | 502,486 / 0 / 0 | 502,469, ×123.09 | 227,544 | 420.6 / 36.3 | PRESSURE_DEGRADED |
+| ps3 | list prefix-count 5000 | `ps3.0b5e4e28d5ae.s2` | unresolved | — / 4,081,170 | 502,486 / 0 / 0 | 502,469, partial | 227,544 | 420.6 / 36.3 | PRESSURE_DEGRADED |
 | rclone | recursive-fastlist | `rclone.31f17338721a.s1` | passed | 4,081,170 / 4,081,170 | 4,082 / 0 / 0 | 4,082, ×1.00 | 78,932 | 93.8 / 5.9 | TIMING_VALID |
 | rclone | recursive-walk c8 | `rclone.83e61925433d.s1` | passed | 4,081,170 / 4,081,170 | 0 / 7,684 / 0 | 7,684, ×1.88 | 130,912 | 126.9 / 7.5 | TIMING_VALID |
 | rclone | recursive-walk c64 | `rclone.8c9f50840322.s1` | passed | 4,081,170 / 4,081,170 | 0 / 7,684 / 0 | 7,684, ×1.88 | 360,768 | 127.8 / 7.4 | CAPACITY_FAILED |
@@ -192,7 +220,7 @@ infrastructure, so the cell is unresolved (the NARA plan's header).
 | datachain | list-storage-tsv range_listing on | `datachain.6ea4a3a203a0.s1` | passed | 13,540,306 / 13,540,306 | 15,696 / 1 / 2 | 15,699, ×1.16 | 145,396 | 250.9 / 7.1 | TIMING_VALID |
 | datachain | read-storage-snapshot range_listing on | `datachain.bb91f1c3ef51.s1` | passed | 13,540,306 / 13,540,306 | 15,926 / 1 / 2 | 15,929, ×1.18 | 278,084 | 335.3 / 9.1 | TIMING_VALID |
 | ps3 | list prefix-count 500 | `ps3.34539fc09381.s1` | passed | 13,540,310 / 13,540,310 | 96,369 / 0 / 0 | 96,370, ×7.12 | 1,837,588 | 475.4 / 21.7 | TIMING_VALID |
-| rclone | recursive-walk c8 | `rclone.4c5873f81674.s1` | the tool's result | — / 13,540,306 | 0 / 279,271 / 0 | 279,263, ×20.62 | 169,552 | 228.4 / 24.7 | TIMING_VALID |
+| rclone | recursive-walk c8 | `rclone.4c5873f81674.s1` | the tool's result | — / 13,540,306 | 0 / 279,271 / 0 | 279,263, partial | 169,552 | 228.4 / 24.7 | TIMING_VALID |
 | rclone | recursive-walk c64 | `rclone.be6a4c234f71.s1` | passed | 13,540,306 / 13,540,306 | 0 / 482,313 / 0 | 482,313, ×35.62 | 187,392 | 406.0 / 37.3 | TIMING_VALID |
 | s3p | ls-raw c16 | `s3p.8f4c619f29ab.s1` | passed | 13,540,310 / 13,540,310 | 26,216 / 0 / 0 | 26,216, ×1.94 | 201,520 | 402.2 / 20.4 | TIMING_VALID |
 | s3p | ls-raw c100 | `s3p.f65153832eb5.s1` | passed | 13,540,310 / 13,540,310 | 26,216 / 0 / 0 | 26,216, ×1.94 | 249,988 | 429.2 / 22.8 | TIMING_VALID |
@@ -203,8 +231,24 @@ infrastructure, so the cell is unresolved (the NARA plan's header).
 | swath | list-tsv c64 | `swath.8e11eb1e0c13.s1` | passed | 13,540,310 / 13,540,310 | 14,327 / 64 / 13 | 14,404, ×1.06 | 1,445,376 | 40.2 / 4.5 | INSUFFICIENT_EVIDENCE |
 
 rclone's walk at width 8 reached its timeout on a `TIMING_VALID` attempt, so
-rule 1 counts it as the tool's result. The instrument's own qualification
-attempts on this fixture are in the instrument section.
+rule 1 counts it as the tool's result, and that class stands as registered.
+The attempt does not show a limitation of the tool: the timeout was below the
+least time the walk could take at this width on this fixture
+(`nara-walk-c8-timeout-below-floor`; [the NARA record](../../receipts/nara-go-screen-20261216/RUNG.md)):
+
+| quantity | value | from |
+| --- | ---: | --- |
+| requests the walk needs, all `delimiter=/` | 482,313 | `rclone.be6a4c234f71.s1`, the same walk at width 64 |
+| the plan's structure-probe deadline | 50 ms | the NARA plan's latency model |
+| width | 8 | the cell |
+| least time, eight requests always in flight, no client cost | 3,014.5 s | 482,313 × 50 ms / 8 |
+| the plan's timeout | 1,800 s | the NARA plan |
+| most requests that timeout allows | 288,000 | 1,800 s × 8 / 50 ms |
+| requests the server answered | 279,263 | `rclone.4c5873f81674.s1` |
+
+The flat plan made the same check for its single-chain cells and raised its
+timeout to 5,400 s; the NARA plan made none. The instrument's own
+qualification attempts on this fixture are in the instrument section.
 
 ### Flat (minimum 13,869 pages)
 
@@ -215,7 +259,7 @@ attempts on this fixture are in the instrument section.
 | datachain | list-storage-tsv range_listing on | `datachain.d2bece0e8879.s1` | passed | 13,868,442 / 13,868,442 | 14,426 / 1 / 2 | 14,429, ×1.04 | 122,392 | 191.7 / 4.4 | TIMING_VALID |
 | datachain | read-storage-snapshot range_listing on | `datachain.176b440bae8c.s1` | passed | 13,868,442 / 13,868,442 | 14,416 / 1 / 2 | 14,419, ×1.04 | 269,768 | 303.4 / 5.9 | TIMING_VALID |
 | ps3 | list prefix-count 500 | `ps3.9f9017fe3119.s1` | passed | 13,868,442 / 13,868,442 | 50,619 / 0 / 0 | 50,620, ×3.65 | 2,937,384 | 454.5 / 16.2 | TIMING_VALID |
-| rclone | recursive-walk c64 | `rclone.e730bce12faf.s1` | the tool's result | — / 13,868,442 | 0 / 13,869 / 0 | 13,869, ×1.00 | 8,375,600 | 207.8 / 20.4 | TIMING_VALID |
+| rclone | recursive-walk c64 | `rclone.e730bce12faf.s1` | the tool's result | — / 13,868,442 | 0 / 13,869 / 0 | 13,869, partial | 8,375,600 | 207.8 / 20.4 | TIMING_VALID |
 | s3p | ls-raw c16 | `s3p.378ecfcaee33.s1` | passed | 13,868,442 / 13,868,442 | 19,940 / 0 / 0 | 19,940, ×1.44 | 204,196 | 339.8 / 17.0 | TIMING_VALID |
 | s3p | ls-raw c100 | `s3p.43e7d667dda5.s1` | passed | 13,868,442 / 13,868,442 | 19,940 / 0 / 0 | 19,940, ×1.44 | 248,292 | 300.4 / 16.4 | TIMING_VALID |
 | s7cmd | recursive-tsv-nosort c16 depth 2 | `s7cmd.4f01a872d32f.s1` | passed | 13,868,442 / 13,868,442 | 0 / 13,869 / 0 | 13,869, ×1.00 | 53,904 | 76.7 / 6.4 | TIMING_VALID |
@@ -262,8 +306,9 @@ not explain the difference.
 Both figures list the same 58 attempts in the tables' order, with a literal
 label per attempt (tool, distinguishing settings, fixture). A bar's colour
 encodes its fixture's bucket, named in a legend under the title, and nothing
-else. The attempt with no bound evidence is drawn with no bar. Each caption
-carries the setup disclosures above.
+else. The attempt with no bound evidence is drawn with no bar, and the three
+attempts that did not complete are labelled "partial". Each caption carries
+the setup disclosures above.
 
 ![Requests the replay server answered, per configuration and fixture](charts/requests-answered.svg)
 
@@ -319,6 +364,13 @@ The record gives the command and its full output. Varve, which maintains this
 study, builds Swath; the selection has no discretionary step, and neither Swath
 configuration was selected.
 
+What bounds the outcome, none of it a finding about quality: the study chose
+which configurations entered; every configuration in either category had two
+subject vCPUs, which bound DataChain's child processes and Daft's request
+permits; s7cmd ran with the setup in the table above; and in prefix discovery
+only s7cmd's product carries all five fields, so that preference left only
+s7cmd configurations there.
+
 ## The post-selection diagnostic
 
 Both selected configurations ran once on the blockchain fixture under the
@@ -334,11 +386,23 @@ selection.
 The request counts by shape match the plan header's stated expectations
 exactly; the record compares them. Not in the rows, from the record: each
 subject's container reached its 8 GiB memory ceiling with small resident
-memory and no OOM kill, an observation the plan did not anticipate. The
-fixture's latency deadlines were cross-checked by three counted serial controls
-against the live bucket, compared by the median of their p50s, which was
-within the tolerance (`large-fixture-latency-cross-check`;
+memory and no OOM kill, an observation the plan did not anticipate.
+
+Only the fixture's worker-page deadline, 94 ms, was cross-checked against the
+live bucket: each of three counted serial controls timed plain 1,000-key pages
+with no delimiter, so no structure or pivot probe was checked
+(`large-fixture-latency-cross-check`;
 [the fixture audit](../../benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/README.md#deadlines)).
+The rule that compares the median of three controls was adopted after the
+first control, which missed the tolerance; the methodology's "Post-selection
+diagnostics — 2026-12-17" counts it as the first of the three.
+
+| control | serial p50 | above the deadline |
+| --- | ---: | ---: |
+| 1 | 113.0 ms | 20.2 %, outside the 15 % tolerance |
+| 2 | 96.8 ms | 3.0 % |
+| 3 | 94.5 ms | 0.5 % |
+| median | 96.8 ms | 3.0 %, within it |
 
 ## The instrument in this release
 
@@ -377,16 +441,46 @@ Grades across all 64 rows (`manifest.json`):
 | `CAPACITY_FAILED` | 4 |
 | none (no evidence) | 1 |
 
-A grade says how the server delivered its latency treatment, not whether the
-tool succeeded (`timing-grades-are-instrument-evidence`;
+A grade says whether the server's own work, as the server timed it, stayed
+inside each shape's deadline; it says nothing about whether the tool
+succeeded (`timing-grades-are-instrument-evidence`;
 [`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment)).
-In this screen a grade decided two things only: whether a timeout was
-unresolved infrastructure, and whether a serial chain could be projected. It
-never bought a larger box. Every `INSUFFICIENT_EVIDENCE` row here records the
-same reason in `replay.timing_reasons`: fewer than five resource samples. Replay applies one fixed deadline per
-request shape, with no tail and no throttling (`latency-model-is-not-s3`), and
-the server's fixture and the subject's output share one disk
-(`shared-host-disk`).
+Its timers miss admission queues, sleep overshoot, the response write and the
+client's side, so no grade shows that a client saw the deadlines. No row shows
+that its count would be the same without server pressure; the qualification's
+paired attempts above are the only evidence on that, for two configurations on
+one fixture. In this screen a grade decided two things only: whether a timeout
+was unresolved infrastructure, and whether a serial chain could be projected.
+It never bought a larger box.
+
+The gate does not grade a run with fewer than five ten-second resource
+samples: every `INSUFFICIENT_EVIDENCE` row here records that reason in
+`replay.timing_reasons`, whatever its per-shape meters show. One such run's
+meters, from its grading extract
+([`grading.json`](../../receipts/fourcast-go-screen-addendum-s7cmd-depth-20261216/grading.json)):
+
+| attempt | shape | requests | overruns | server's mean work / deadline | resource samples |
+| --- | --- | ---: | ---: | --- | ---: |
+| `s7cmd.7737a126156f.s1` | `structure_probe` | 3,305 | 2,228 | 64.5 / 37 ms | 2 |
+| `s7cmd.7737a126156f.s1` | `worker_page` | 3,915 | 81 | 3.3 / 85 ms | 2 |
+
+Read on its meters alone, that structure-probe overrun share is beyond the
+10 % that marks `CAPACITY_FAILED`. Replay applies one fixed deadline per
+request shape, with no tail and no throttling (`latency-model-is-not-s3`).
+
+The boxes (`per-class-cohorts`), from each row's `machine` and
+`replay.allocation`:
+
+| cohort | machine | subject | server | rows |
+| --- | --- | --- | --- | ---: |
+| the serial chains and DataChain's `range_listing` off cells | `n4-highcpu-4` | 2 vCPU, 2 GiB ceiling | 1 vCPU, 4 GiB | 9 |
+| every other row | `n4-highcpu-8` | 2 vCPU, 8 GiB ceiling | 4 vCPU, 4 GiB | 55 |
+
+Two subject vCPUs bound DataChain's child processes to two and Daft's request
+permits to 16 at width 8 and 64 at width 32 (`datachain-allocation-and-products`,
+`daft-allocation`; their running pages); whether either bound an outcome is not
+in the rows. The server's fixture and the subject's output share one boot disk
+(`shared-host-disk`); the rows record no disk metric.
 
 ## Disclosures
 
@@ -397,23 +491,27 @@ Each is in `manifest.json.disclosures` with its pointer.
 | `maintainer-builds-swath` | Varve maintains the study and builds Swath. | [`README.md`](../../README.md#who-is-behind-this) |
 | `selection-is-a-rule-output` | The selection is a pre-registered rule's output, not a ranking. | [selection record](../../receipts/2026-12-screen-selection.md) |
 | `swath-fourcast-tuned-constant` | Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a constant its source attributes to the FourCast bucket; no cell compensates. | [`docs/methodology.md`](../../docs/methodology.md), "Screening addenda and ceiling — 2026-12-16" |
-| `s7cmd-connect-timeout` | Every s7cmd row passed an inherited 15,000 ms connect timeout. | [`tools/s7cmd/docs/running.md`](../../tools/s7cmd/docs/running.md) |
-| `timing-grades-are-instrument-evidence` | A grade other than `TIMING_VALID` describes the instrument, not the tool. | above |
+| `s7cmd-connect-timeout` | Every s7cmd row passed an inherited 15,000 ms connect timeout and had a descriptor limit no other subject gets. | [`tools/s7cmd/docs/running.md`](../../tools/s7cmd/docs/running.md) |
+| `configurations-chosen-by-the-study` | The study chose every configuration; equivalent exploration was not done for every tool. | "Configurations and setup" |
+| `nara-walk-c8-timeout-below-floor` | rclone's width-8 walk on NARA had a timeout below its least possible time. | the NARA section |
+| `timing-grades-are-instrument-evidence` | A grade reads the server's own work, not the tool and not what a client saw; short runs are not graded. | above |
 | `instrument-two-images` | Two server images; the build was qualified before use. | above |
 | `rule-2-limit` | Rule 2's projection does not bound a walk whose memory follows its largest directory. | the flat record |
-| `serial-chains-projected-not-run` | Serial chains ran on FourCast only. | the outcome matrix |
+| `serial-chains-projected-not-run` | Serial chains ran on FourCast only; no later-rung projection is published. | the outcome matrix |
 | `roster-subjects-not-run` | disky and s4cmd have no replay row; both are live-only. | below |
-| `large-fixture-latency-cross-check` | Three serial controls checked the blockchain deadlines. | the fixture audit |
+| `large-fixture-latency-cross-check` | Three serial controls checked the blockchain worker-page deadline only; the first missed. | the fixture audit |
 | `post-selection-diagnostic-not-a-rung` | The blockchain rows are a post-selection diagnostic. | its record |
-| `unpinned-credential-version` | Signed rows (ps3, s3kor, s3p) named the credential secret's latest version, from the private requests; the replay server validates no signature, so no result depends on it. | [`docs/methodology.md`](../../docs/methodology.md#stage-1--controlled-replay-screening) |
+| `unpinned-credential-version` | Signed rows (ps3, s3kor, s3p) named the credential secret's latest version, from the private requests; which version each received is not recorded. | [`docs/methodology.md`](../../docs/methodology.md#stage-1--controlled-replay-screening) |
 | `live-stage-not-run` | The live-S3 stage has not run. | below |
-| `per-class-cohorts` | Serial chains ran on `n4-highcpu-4` with a 2 GiB ceiling, the others on `n4-highcpu-8` with 8 GiB; each row carries its machine. | the rung plans' headers |
+| `per-class-cohorts` | Two boxes, one per tool class; each row carries its machine. | the instrument section |
 | `late-registrations-via-addenda` | obstore, Daft and DataChain entered through addenda on the same rules. | the addenda records |
 | `latency-model-is-not-s3` | Fixed deadlines, no tail, no throttling. | [`docs/instrument.md`](../../docs/instrument.md) |
 | `shared-host-disk` | Server fixture and subject output share one disk. | [`docs/instrument.md`](../../docs/instrument.md) |
 | `fixtures-not-published` | Fixtures are published as digests and counts only. | the fixture audits beside each plan |
 | `study-authored-launchers` | obstore, Daft and DataChain each run through a study-authored launcher. | the tools' running pages |
 | `datachain-allocation-and-products` | DataChain's child processes follow two subject vCPUs; its two modes are different products. | [`tools/datachain/docs/running.md`](../../tools/datachain/docs/running.md) |
+| `daft-allocation` | Daft's request permits follow two subject vCPUs. | [`tools/daft/docs/running.md`](../../tools/daft/docs/running.md) |
+| `result-digest-conventions` | Rows and receipts digest each result by different rules. | the audit section |
 | `prose-cites-private-evidence` | One statement, the credential version, rests on the private launch requests; every other non-field statement cites a committed page. | this report |
 | `no-measurement-rows` | No row is a measurement. | the exporter |
 | `evidence-not-bound` | One row has no bound evidence. | the FourCast table |
@@ -440,12 +538,47 @@ Each is in `manifest.json.disclosures` with its pointer.
   defaults, not performance.
 - **It does not establish anything about live S3.** Replay prices requests by
   fixed deadlines, and no live row exists.
-- **It does not establish correctness.** "Rows / staged" is cardinality; no
-  listing was verified key by key.
+- **It does not establish correctness beyond cardinality.** "Rows / staged"
+  is a count; no listing was verified key by key. An equal total does not
+  exclude a substituted key, a duplicate offset by an omission, or a wrong
+  field value. The adapters' own checks differ in strictness: Swath's
+  cross-checks its run report, s7cmd's checks each row's field count and
+  contract fields, and each tool's running page states its own.
+- **On NARA, a matching total does not show the common population.** The keys
+  every tool was asked to list in common are the fixture's keys less its four
+  directory markers. Three tools' staged count is that population (rclone's
+  walk, Daft, DataChain); the others' adds the markers. A total shows neither
+  that each common key was listed nor which keys an omitting tool left out.
+- **It does not generalise across bucket shapes.** Four fixtures, each an
+  extreme shape, and shape moves together with size, with each fixture's own
+  latency model, and with the server's reader: flat is Java-era parts read
+  without a listing index, and blockchain ran on the newer build. On flat a
+  `delimiter=/` request returns plain pages at the structure deadline, which
+  is lower than the worker-page deadline there, so rclone's walk, s7cmd and
+  Daft were priced less per page than the other modes
+  ([`docs/instrument.md`](../../docs/instrument.md#known-skews), "Priced by
+  syntax").
 - **It does not establish memory bounds.** Peak RSS is one attempt's; rule 2's
   projection is a screening device with a recorded limit.
 - **It says nothing about a bucket it did not list**, nor about versioned
   buckets, S3-compatible stores or other box sizes.
+
+## What was registered before data
+
+The rules and the first rung's plan were merged before the first dispatch;
+much of what followed was written after data existed. From the merge commits
+on `main` (times UTC; the first attempt was recorded at 17:16 on 2026-12-16):
+
+| what | commit | merged | relative to data |
+| --- | --- | --- | --- |
+| rules 1 to 3, the selection preferences and the draw's seed; the FourCast plan | `b179d11` | 12-16 17:13 | before the first dispatch |
+| the NARA, flat and NBM plans; the s7cmd depth arm; the addenda route; the raised ceiling; "documented default" read across every knob | `faeb2f0` | 12-16 19:41 | after FourCast data |
+| obstore, Daft and DataChain registered | `8dd8e98`, `5001885`, `3b819c7` | 12-16 21:39 to 22:37 | after FourCast and NARA data |
+| eight clarifications, among them how a timeout graded `INSUFFICIENT_EVIDENCE` and a capsule's setup failure are classed, and that a preference narrows only when it can | `c6f9261` | 12-16 21:50 | after NARA data, before flat's |
+| rule 2's limit recorded | `ac4e2f3` | 12-16 22:40 | after flat data |
+| live-only subjects | `9d40992` | 12-16 23:00 | after flat data |
+| the selection record | `b51f5de` | 12-17 00:37 | after every rung |
+| the post-selection diagnostic and its three-control cross-check | `80e5290` | 12-17 02:53 | after the selection and the first control |
 
 ## Audit, and the reproduction boundary
 
@@ -460,6 +593,13 @@ are not published (`fixtures-not-published`). Group-to-plan attribution in
 | a figure | each chart's rows are beside it as CSV; the selection is [`benchmark/publication/2026-12-functional-screen.charts.yaml`](../../benchmark/publication/2026-12-functional-screen.charts.yaml) |
 | a decision | the record pages under [`receipts/`](../../receipts/) |
 | the release's integrity | `uv run python -m benchmark.public_validate --release-dir results/2026-12-functional-screen`, from a clone, no private access |
+
+Two digests name each bound `result.json` (`result-digest-conventions`). A
+row's `evidence[]` digest is of the result as the exporter re-serialises it;
+the receipts' `result_sha256` is of the file's stored bytes. They differ for
+every bound row, and
+[`publishing.md`](../../benchmark/docs/publishing.md#row-fields-added-after-the-first-release)
+gives each rule.
 
 ## Publication decisions
 

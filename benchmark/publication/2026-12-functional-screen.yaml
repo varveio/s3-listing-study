@@ -70,16 +70,33 @@ disclosures:
   - id: s7cmd-connect-timeout
     detail: >-
       Every s7cmd row ran with --connect-timeout-milliseconds 15000, inherited study setup
-      whose reason no committed record states (the SDK default is 3.1 s).
-      tools/s7cmd/docs/running.md.
+      whose reason no committed record states (the SDK default is 3.1 s), and every s7cmd
+      subject gets a nofile=1048576:1048576 container limit that no other subject gets.
+      Neither was explored for the other tools. tools/s7cmd/docs/running.md.
     affects: s7cmd
+  - id: configurations-chosen-by-the-study
+    detail: >-
+      The study chose every configuration that ran (modes, widths, depths, prefix counts);
+      no tool's maintainers nominated one. The same knobs were not explored for every tool,
+      and the effect of that on any outcome is unknown. REPORT.md, "Configurations and
+      setup".
+    affects: every row
+  - id: nara-walk-c8-timeout-below-floor
+    detail: >-
+      rclone's walk at width 8 on NARA needed at least 3,014.5 s of structure-probe deadlines
+      (482,313 requests, as its width-64 attempt made, at 50 ms, eight in flight) against the
+      plan's 1,800 s timeout. Its rule-1 class stands as registered; the attempt shows no
+      limitation of the tool. receipts/nara-go-screen-20261216/RUNG.md.
+    affects: rclone
   - id: timing-grades-are-instrument-evidence
     detail: >-
-      A row graded PRESSURE_DEGRADED, CAPACITY_FAILED or INSUFFICIENT_EVIDENCE says how the
-      replay server delivered its latency treatment, not whether the tool succeeded. In this
+      A row's grade says whether the replay server's own work, as the server timed it, stayed
+      inside each shape's deadline; it does not show that a client saw the deadlines, and it
+      says nothing about whether the tool succeeded. In this
       functional screen a grade decided only whether a timeout was unresolved infrastructure
-      and whether a serial chain could be projected, and never bought a larger box.
-      docs/methodology.md, "Material screening change - 2026-12-16"; docs/instrument.md,
+      and whether a serial chain could be projected, and never bought a larger box. The gate
+      does not grade a run with fewer than five resource samples, whatever its per-shape
+      meters show. docs/methodology.md, "Material screening change - 2026-12-16"; docs/instrument.md,
       "How a release grades the delivered treatment".
     affects: every row with classification.replay_timing other than TIMING_VALID
   - id: instrument-two-images
@@ -101,8 +118,8 @@ disclosures:
   - id: serial-chains-projected-not-run
     detail: >-
       The serial chains ran on the FourCast rung only, under rule 3; no later-rung row exists
-      for them, and any later-rung figure for one is a labelled projection in the report,
-      never a row. docs/methodology.md, rule 3; the NARA plan's header.
+      for them and no later-rung projection for any of them is published. docs/methodology.md,
+      rule 3; the NARA plan's header.
     affects: aws-cli, minio-mc, s3kor, rclone recursive-fastlist, s5cmd recursive-with-dirs, s3-fast-list list, obstore
   - id: roster-subjects-not-run
     detail: >-
@@ -115,9 +132,11 @@ disclosures:
     affects: disky, s4cmd
   - id: large-fixture-latency-cross-check
     detail: >-
-      The blockchain fixture's deadlines were cross-checked by three counted serial controls
-      against the live bucket, compared by the median of their p50s, which was within the
-      tolerance. benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/README.md,
+      Only the blockchain fixture's worker-page deadline (94 ms) was cross-checked against the
+      live bucket, by three counted serial controls of plain 1,000-key pages; no structure or
+      pivot probe was checked. The first control's p50, 113.0 ms, missed the tolerance; the
+      rule that compares the median of three was adopted after it, and the median, 96.8 ms,
+      is within it. benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/README.md,
       "Deadlines"; docs/instrument.md.
     affects: group psd-blockchain
   - id: post-selection-diagnostic-not-a-rung
@@ -130,9 +149,8 @@ disclosures:
   - id: unpinned-credential-version
     detail: >-
       Signed rows (ps3, s3kor, s3p) named the credential secret's latest version rather than
-      a numbered one (from the private requests, which the receipts redact). The replay
-      server does not validate signatures, so no result depends on which version it was.
-      docs/methodology.md, Stage 1.
+      a numbered one (from the private requests, which the receipts redact). Which version
+      each attempt received is not recorded. docs/methodology.md, Stage 1.
     affects: ps3, s3kor, s3p
   - id: live-stage-not-run
     detail: >-
@@ -141,9 +159,10 @@ disclosures:
     affects: every row
   - id: per-class-cohorts
     detail: >-
-      Rows ran on one box per tool class (serial chains on n4-highcpu-4 with a 2 GiB
-      ceiling; the others on n4-highcpu-8 with an 8 GiB ceiling), not on one common
-      allocation. Each row carries its machine. The rung plans' headers.
+      Rows ran on one box per tool class, not on one common allocation: the serial chains
+      and DataChain's range_listing off cells on n4-highcpu-4 (subject 2 vCPU, 2 GiB ceiling;
+      server 1 vCPU), the others on n4-highcpu-8 (subject 2 vCPU, 8 GiB ceiling; server 4
+      vCPU). Each row carries its machine and allocation. The rung plans' headers.
     affects: every row
   - id: study-authored-launchers
     detail: >-
@@ -159,6 +178,19 @@ disclosures:
       text and its read-storage-snapshot mode writes a SQLite catalog: different products,
       never pooled. tools/datachain/docs/running.md; the DataChain FourCast addendum's header.
     affects: datachain
+  - id: daft-allocation
+    detail: >-
+      Daft's request permits are its width times min(8, visible CPUs); on the two subject
+      vCPUs every Daft row had, that is 16 at width 8 and 64 at width 32.
+      tools/daft/docs/running.md, claim max-connections-per-io-thread.
+    affects: daft
+  - id: result-digest-conventions
+    detail: >-
+      A row's evidence[] result-json digest is the SHA-256 of the result re-serialised with
+      sorted keys and ASCII escapes; the receipts' result_sha256 is the SHA-256 of the
+      file's stored bytes. They differ for every bound row. benchmark/docs/publishing.md,
+      "Two digests of one result.json".
+    affects: every row with state.evidence RESULT_BOUND
   - id: late-registrations-via-addenda
     detail: >-
       Tools registered after a rung was written (obstore, Daft, DataChain) entered it through

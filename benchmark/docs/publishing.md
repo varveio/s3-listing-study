@@ -176,6 +176,16 @@ as unavailable and publishes `outcome.user_cpu_seconds`,
 `outcome.system_cpu_seconds` and `outcome.max_rss_kb` as `null`. A measured
 zero CPU time beside a non-zero RSS stays a zero. The worker is unchanged.
 
+**Two digests of one `result.json`.** A row's `evidence[]` entry of kind
+`result-json` carries the SHA-256 of the result re-serialised by the exporter,
+`json.dumps(result, sort_keys=True, ensure_ascii=True).encode()` with Python's
+default separators (`public_export._evidence_entries`). A receipt's
+`result_sha256`, and a grading extract's, is the SHA-256 of the file's bytes
+as stored (`receipt.py`), the digest the exporter binds against before it
+projects. The two agree only if the stored bytes happen to be that exact
+serialisation; in the 2026-12 release they differ for every bound row. Anyone
+holding the file reproduces each by its own rule.
+
 Two existing fields are rates: `derived.wall_keys_per_second` (also the
 `wall_keys_per_second` column of `summary.csv`) and
 `native_summary.keys_per_sec`. A release whose ceiling sets

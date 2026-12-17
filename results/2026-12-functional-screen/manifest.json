@@ -92,12 +92,22 @@
     },
     {
       "affects": "s7cmd",
-      "detail": "Every s7cmd row ran with --connect-timeout-milliseconds 15000, inherited study setup whose reason no committed record states (the SDK default is 3.1 s). tools/s7cmd/docs/running.md.",
+      "detail": "Every s7cmd row ran with --connect-timeout-milliseconds 15000, inherited study setup whose reason no committed record states (the SDK default is 3.1 s), and every s7cmd subject gets a nofile=1048576:1048576 container limit that no other subject gets. Neither was explored for the other tools. tools/s7cmd/docs/running.md.",
       "id": "s7cmd-connect-timeout"
     },
     {
+      "affects": "every row",
+      "detail": "The study chose every configuration that ran (modes, widths, depths, prefix counts); no tool's maintainers nominated one. The same knobs were not explored for every tool, and the effect of that on any outcome is unknown. REPORT.md, \"Configurations and setup\".",
+      "id": "configurations-chosen-by-the-study"
+    },
+    {
+      "affects": "rclone",
+      "detail": "rclone's walk at width 8 on NARA needed at least 3,014.5 s of structure-probe deadlines (482,313 requests, as its width-64 attempt made, at 50 ms, eight in flight) against the plan's 1,800 s timeout. Its rule-1 class stands as registered; the attempt shows no limitation of the tool. receipts/nara-go-screen-20261216/RUNG.md.",
+      "id": "nara-walk-c8-timeout-below-floor"
+    },
+    {
       "affects": "every row with classification.replay_timing other than TIMING_VALID",
-      "detail": "A row graded PRESSURE_DEGRADED, CAPACITY_FAILED or INSUFFICIENT_EVIDENCE says how the replay server delivered its latency treatment, not whether the tool succeeded. In this functional screen a grade decided only whether a timeout was unresolved infrastructure and whether a serial chain could be projected, and never bought a larger box. docs/methodology.md, \"Material screening change - 2026-12-16\"; docs/instrument.md, \"How a release grades the delivered treatment\".",
+      "detail": "A row's grade says whether the replay server's own work, as the server timed it, stayed inside each shape's deadline; it does not show that a client saw the deadlines, and it says nothing about whether the tool succeeded. In this functional screen a grade decided only whether a timeout was unresolved infrastructure and whether a serial chain could be projected, and never bought a larger box. The gate does not grade a run with fewer than five resource samples, whatever its per-shape meters show. docs/methodology.md, \"Material screening change - 2026-12-16\"; docs/instrument.md, \"How a release grades the delivered treatment\".",
       "id": "timing-grades-are-instrument-evidence"
     },
     {
@@ -112,7 +122,7 @@
     },
     {
       "affects": "aws-cli, minio-mc, s3kor, rclone recursive-fastlist, s5cmd recursive-with-dirs, s3-fast-list list, obstore",
-      "detail": "The serial chains ran on the FourCast rung only, under rule 3; no later-rung row exists for them, and any later-rung figure for one is a labelled projection in the report, never a row. docs/methodology.md, rule 3; the NARA plan's header.",
+      "detail": "The serial chains ran on the FourCast rung only, under rule 3; no later-rung row exists for them and no later-rung projection for any of them is published. docs/methodology.md, rule 3; the NARA plan's header.",
       "id": "serial-chains-projected-not-run"
     },
     {
@@ -122,7 +132,7 @@
     },
     {
       "affects": "group psd-blockchain",
-      "detail": "The blockchain fixture's deadlines were cross-checked by three counted serial controls against the live bucket, compared by the median of their p50s, which was within the tolerance. benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/README.md, \"Deadlines\"; docs/instrument.md.",
+      "detail": "Only the blockchain fixture's worker-page deadline (94 ms) was cross-checked against the live bucket, by three counted serial controls of plain 1,000-key pages; no structure or pivot probe was checked. The first control's p50, 113.0 ms, missed the tolerance; the rule that compares the median of three was adopted after it, and the median, 96.8 ms, is within it. benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/README.md, \"Deadlines\"; docs/instrument.md.",
       "id": "large-fixture-latency-cross-check"
     },
     {
@@ -132,7 +142,7 @@
     },
     {
       "affects": "ps3, s3kor, s3p",
-      "detail": "Signed rows (ps3, s3kor, s3p) named the credential secret's latest version rather than a numbered one (from the private requests, which the receipts redact). The replay server does not validate signatures, so no result depends on which version it was. docs/methodology.md, Stage 1.",
+      "detail": "Signed rows (ps3, s3kor, s3p) named the credential secret's latest version rather than a numbered one (from the private requests, which the receipts redact). Which version each attempt received is not recorded. docs/methodology.md, Stage 1.",
       "id": "unpinned-credential-version"
     },
     {
@@ -142,7 +152,7 @@
     },
     {
       "affects": "every row",
-      "detail": "Rows ran on one box per tool class (serial chains on n4-highcpu-4 with a 2 GiB ceiling; the others on n4-highcpu-8 with an 8 GiB ceiling), not on one common allocation. Each row carries its machine. The rung plans' headers.",
+      "detail": "Rows ran on one box per tool class, not on one common allocation: the serial chains and DataChain's range_listing off cells on n4-highcpu-4 (subject 2 vCPU, 2 GiB ceiling; server 1 vCPU), the others on n4-highcpu-8 (subject 2 vCPU, 8 GiB ceiling; server 4 vCPU). Each row carries its machine and allocation. The rung plans' headers.",
       "id": "per-class-cohorts"
     },
     {
@@ -154,6 +164,16 @@
       "affects": "datachain",
       "detail": "DataChain's child processes follow the subject's vCPUs, min(8, usable CPUs); every DataChain row had two subject vCPUs, so at most two. Its list-storage-tsv mode streams text and its read-storage-snapshot mode writes a SQLite catalog: different products, never pooled. tools/datachain/docs/running.md; the DataChain FourCast addendum's header.",
       "id": "datachain-allocation-and-products"
+    },
+    {
+      "affects": "daft",
+      "detail": "Daft's request permits are its width times min(8, visible CPUs); on the two subject vCPUs every Daft row had, that is 16 at width 8 and 64 at width 32. tools/daft/docs/running.md, claim max-connections-per-io-thread.",
+      "id": "daft-allocation"
+    },
+    {
+      "affects": "every row with state.evidence RESULT_BOUND",
+      "detail": "A row's evidence[] result-json digest is the SHA-256 of the result re-serialised with sorted keys and ASCII escapes; the receipts' result_sha256 is the SHA-256 of the file's stored bytes. They differ for every bound row. benchmark/docs/publishing.md, \"Two digests of one result.json\".",
+      "id": "result-digest-conventions"
     },
     {
       "affects": "obstore, daft, datachain",
@@ -189,9 +209,9 @@
   ],
   "files": [
     {
-      "bytes": 37048,
+      "bytes": 46475,
       "path": "REPORT.md",
-      "sha256": "eff31bbd5466b3de1f340223eec3bd6af80a281ff687c687ef95cf62cea15245"
+      "sha256": "b63f2db8fd4e3144fd02c41c2394d778766cda6f004bc7fbce23004c85f60d7a"
     },
     {
       "bytes": 252488,
@@ -204,9 +224,9 @@
       "sha256": "ac913b89f0604766c79307089c9e6254b15eb504c232b819fe67011b21f2a91e"
     },
     {
-      "bytes": 34357,
+      "bytes": 34935,
       "path": "charts/peak-rss.svg",
-      "sha256": "ae4316170a5707499df85241ad077d6abe95bbe60c470e395eca4d4c74fceef2"
+      "sha256": "ec254dea610a7c99607233de625ac8aff8fff7a730f5e32058b66bbaa481b5d3"
     },
     {
       "bytes": 12860,
@@ -214,9 +234,9 @@
       "sha256": "dc494c9bd1d37e4b80d34914e95ca1ad1a77aec079a1f7ab768a15dad80e9586"
     },
     {
-      "bytes": 33221,
+      "bytes": 33906,
       "path": "charts/requests-answered.svg",
-      "sha256": "556c8591ecbaf1feab647b2c362c93e5fa2e0fa2f0865cdf35d49f04ecdb14fa"
+      "sha256": "76ffb27504b2aaa315a4db3a866957d1bf0b1804cb39c284aef1b3444043e8ef"
     },
     {
       "bytes": 6120,

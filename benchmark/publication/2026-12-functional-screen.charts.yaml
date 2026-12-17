@@ -118,13 +118,13 @@ charts:
       ps3.34539fc09381.s1: "ps3 prefix-count 500 · NARA"
       ps3.9f9017fe3119.s1: "ps3 prefix-count 500 · flat"
       ps3.0b5e4e28d5ae.s1: "ps3 prefix-count 5000 · FourCast"
-      ps3.0b5e4e28d5ae.s2: "ps3 prefix-count 5000, attempt 2 · FourCast"
+      ps3.0b5e4e28d5ae.s2: "ps3 prefix-count 5000 #2 · FourCast (partial)"
       rclone.31f17338721a.s1: "rclone fastlist · FourCast"
       rclone.83e61925433d.s1: "rclone walk c8 · FourCast"
-      rclone.4c5873f81674.s1: "rclone walk c8 · NARA"
+      rclone.4c5873f81674.s1: "rclone walk c8 · NARA (partial: timed out)"
       rclone.8c9f50840322.s1: "rclone walk c64 · FourCast"
       rclone.be6a4c234f71.s1: "rclone walk c64 · NARA"
-      rclone.e730bce12faf.s1: "rclone walk c64 · flat"
+      rclone.e730bce12faf.s1: "rclone walk c64 · flat (partial: killed)"
       s3-fast-list.a0096d44a5ba.s1: "s3-fast-list list · FourCast"
       s3-fast-list.330a0615f9a1.s1: "s3-fast-list hinted c16 (assisted) · FourCast"
       s3-fast-list.be461f30ca65.s1: "s3-fast-list hinted c100 (assisted) · FourCast"
@@ -162,15 +162,19 @@ charts:
       fixture), not ordered by any value. A fixture's minimum page count is one page per
       1,000 keys of its row total: FourCast 4,082, NARA 13,541, flat 13,869, blockchain
       143,009. A count follows each tool's listing mechanism; it is not a cost or a speed.
+      Three attempts did not complete and are labelled partial: their bars are the requests
+      answered before a timeout or a kill, not a full listing's count.
       Colour encodes the fixture's bucket (legend under the title) and nothing else. An
       attempt with no bound evidence has no bar. Setup, disclosed wherever these rows
       appear: Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a
       constant tuned on the FourCast bucket (docs/methodology.md); every s7cmd row passed an
-      inherited 15,000 ms connect timeout (tools/s7cmd/docs/running.md); the s5cmd fanout
+      inherited 15,000 ms connect timeout and a descriptor limit no other subject gets
+      (tools/s7cmd/docs/running.md); the s5cmd fanout
       and s3-fast-list hinted rows are assisted, with shards or cut points the harness
       supplied; obstore, Daft and DataChain each run through a study-authored launcher, so
       each result is the tool plus that launcher (tools/<tool>/docs/running.md); DataChain's
-      child processes follow the subject's two vCPUs, at most two, and its tsv and snapshot
+      child processes follow the subject's two vCPUs, at most two, Daft's request permits
+      follow them too, and DataChain's tsv and snapshot
       modes are different products, never pooled. REPORT.md in this release has the rest.
     csv_columns:
       - attempt_id
@@ -293,13 +297,13 @@ charts:
       ps3.34539fc09381.s1: "ps3 prefix-count 500 · NARA"
       ps3.9f9017fe3119.s1: "ps3 prefix-count 500 · flat"
       ps3.0b5e4e28d5ae.s1: "ps3 prefix-count 5000 · FourCast"
-      ps3.0b5e4e28d5ae.s2: "ps3 prefix-count 5000, attempt 2 · FourCast"
+      ps3.0b5e4e28d5ae.s2: "ps3 prefix-count 5000 #2 · FourCast (partial)"
       rclone.31f17338721a.s1: "rclone fastlist · FourCast"
       rclone.83e61925433d.s1: "rclone walk c8 · FourCast"
-      rclone.4c5873f81674.s1: "rclone walk c8 · NARA"
+      rclone.4c5873f81674.s1: "rclone walk c8 · NARA (partial: timed out)"
       rclone.8c9f50840322.s1: "rclone walk c64 · FourCast"
       rclone.be6a4c234f71.s1: "rclone walk c64 · NARA"
-      rclone.e730bce12faf.s1: "rclone walk c64 · flat"
+      rclone.e730bce12faf.s1: "rclone walk c64 · flat (partial: killed)"
       s3-fast-list.a0096d44a5ba.s1: "s3-fast-list list · FourCast"
       s3-fast-list.330a0615f9a1.s1: "s3-fast-list hinted c16 (assisted) · FourCast"
       s3-fast-list.be461f30ca65.s1: "s3-fast-list hinted c100 (assisted) · FourCast"
@@ -338,20 +342,22 @@ charts:
       recorded floor (outcome.max_rss_floor_kb, in the CSV), which is sampled and
       approximate: nine plotted peaks fall slightly below it, as benchmark/docs/model.md
       allows, so a peak near the floor does not isolate the subject's own footprint.
-      Container ceilings differ by tool class: 2 GiB for the serial chains, 8 GiB for the
-      rest. Peak RSS is not a container's memory charge: on the blockchain fixture each
+      Container ceilings differ by tool class: 2 GiB for the serial chains and DataChain's
+      range_listing off cells, 8 GiB for the rest. Peak RSS is not a container's memory charge: on the blockchain fixture each
       subject's cgroup reached its 8 GiB ceiling with small RSS (the post-selection
-      diagnostic's record). rclone's walk at c64 on the flat fixture was killed (exit -9)
-      with a recorded peak of 99.8 % of its ceiling (the flat rung's record). An attempt
+      diagnostic's record). Three attempts did not complete and are labelled partial; rclone's
+      walk at c64 on the flat fixture was killed (exit -9) with a recorded peak of 99.8 % of
+      its ceiling (the flat rung's record). An attempt
       with no bound evidence has no bar. Setup, disclosed wherever these rows appear: Swath
       v0.6.0 caps a bounded range's structure probe at two folder levels, a constant tuned
       on the FourCast bucket (docs/methodology.md); every s7cmd row passed an inherited
-      15,000 ms connect timeout (tools/s7cmd/docs/running.md); the s5cmd fanout and
+      15,000 ms connect timeout and a descriptor limit no other subject gets
+      (tools/s7cmd/docs/running.md); the s5cmd fanout and
       s3-fast-list hinted rows are assisted, with shards or cut points the harness supplied;
       obstore, Daft and DataChain each run through a study-authored launcher, so each result
       is the tool plus that launcher (tools/<tool>/docs/running.md); DataChain's child
-      processes follow the subject's two vCPUs, at most two, and its tsv and snapshot modes
-      are different products, never pooled. REPORT.md in this release has the rest.
+      processes follow the subject's two vCPUs, at most two, Daft's request permits follow
+      them too, and DataChain's tsv and snapshot modes are different products, never pooled. REPORT.md in this release has the rest.
     csv_columns:
       - attempt_id
       - group_id
