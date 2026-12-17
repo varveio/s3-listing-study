@@ -10,13 +10,14 @@
 # under rule 1, and rules 2 and 3 do not apply. The selection
 # (receipts/2026-12-screen-selection.md) is frozen whatever these rows show.
 # One attempt per cell, purpose diagnostic under capacity_status
-# uncalibrated, on Spot, inside the campaign's ceilings. Outcomes, in order: an
-# attempt without bound evidence is inconclusive; a provider-confirmed Spot
-# preemption gets one identical replacement, and a second preemption leaves
-# the cell inconclusive; an instrument refusal is reported on its own for a
-# reviewed decision and is not the tool's; only a bound attempt that remains
-# is read as completed (rule 1's conditions) or as a timeout or failure, with
-# its grade. Nothing else is re-run. No row here is compared by wall time with
+# uncalibrated, on Spot, inside the campaign's ceilings. Outcomes, in order: a
+# provider-confirmed Spot preemption, whether or not a bound result survives
+# it, gets one identical replacement, and a second confirmed preemption leaves
+# the cell inconclusive; otherwise an attempt without bound evidence (or with
+# mismatched evidence) is inconclusive; an instrument refusal is reported on
+# its own for a reviewed decision and is not the tool's; only a bound attempt
+# that remains is read as completed (rule 1's conditions) or as a timeout or
+# failure, with its grade. Nothing else is re-run. No row here is compared by wall time with
 # any other row.
 #
 # Replay server: the build from Swath main at
@@ -46,15 +47,15 @@
 # its prefix discovery runs separately, without a cap
 # (tools/ps3/docs/mechanism.md). The receipt establishes neither how full the
 # pager was nor how many requests this setting needs, and no attempt at 5000
-# has finished on any fixture (at 500 it needed 18,372 here,
-# ps3.10584f53708d.s1). As a hypothetical only: a pager holding 256 requests
+# has finished on any fixture (at 500 its attempt here recorded 18,371 2xx
+# responses and one 4xx, ps3.10584f53708d.s1). As a hypothetical only: a pager holding 256 requests
 # for 1,800 s at the 85 ms deadline would be answered about 5.42 million
 # pages. Limit 7,200 s, a stated allowance, not an estimate of need. Reported:
 # whether it completed, its row count, grade and requests by shape. A timeout
 # is reported as not completing within 7,200 s, with its grade (passing the
-# server-pressure gate or not), and nothing is said about a longer limit. No
-# further attempt in this stage; the screen's record of the cell stays
-# unresolved in every case.
+# server-pressure gate or not), and nothing is said about a longer limit.
+# Apart from a replacement for a confirmed preemption, no further attempt in
+# this stage; the screen's record of the cell stays unresolved in every case.
 #
 # PRESSURE CONTROLS, each against its original attempt (grade; overruns per
 # shape from that attempt's grading extract):
@@ -71,7 +72,7 @@
 # Not repeated: s5cmd fanout-fixture-with-dirs at c64 and c256
 # (PRESSURE_DEGRADED) and s3-fast-list list-hinted-fixture at c100
 # (INSUFFICIENT_EVIDENCE, 149 worker_page overruns): assisted modes, in
-# neither selection category, whose rows decided nothing.
+# neither selection category and filling no place.
 #
 # One reading for every control, Swath included: whether it completed, its
 # row count, its grade and per-shape overruns, and both attempts' requests by

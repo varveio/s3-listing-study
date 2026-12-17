@@ -10,13 +10,14 @@
 # under rule 1, and rules 2 and 3 do not apply. The selection
 # (receipts/2026-12-screen-selection.md) is frozen whatever these rows show.
 # One attempt per cell, purpose diagnostic under capacity_status
-# uncalibrated, on Spot, inside the campaign's ceilings. Outcomes, in order: an
-# attempt without bound evidence is inconclusive; a provider-confirmed Spot
-# preemption gets one identical replacement, and a second preemption leaves
-# the cell inconclusive; an instrument refusal is reported on its own for a
-# reviewed decision and is not the tool's; only a bound attempt that remains
-# is read as completed (rule 1's conditions) or as a timeout or failure, with
-# its grade. Nothing else is re-run. No row here is compared by wall time with
+# uncalibrated, on Spot, inside the campaign's ceilings. Outcomes, in order: a
+# provider-confirmed Spot preemption, whether or not a bound result survives
+# it, gets one identical replacement, and a second confirmed preemption leaves
+# the cell inconclusive; otherwise an attempt without bound evidence (or with
+# mismatched evidence) is inconclusive; an instrument refusal is reported on
+# its own for a reviewed decision and is not the tool's; only a bound attempt
+# that remains is read as completed (rule 1's conditions) or as a timeout or
+# failure, with its grade. Nothing else is re-run. No row here is compared by wall time with
 # any other row.
 #
 # Replay server: the build from Swath main at

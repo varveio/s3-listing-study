@@ -973,11 +973,12 @@ qualification showed. No row is compared by wall time.
 
 Every attempt's outcome is read in this order:
 
-1. An attempt whose evidence is not bound to its result (`MISSING_EVIDENCE`,
-   `RESULT_UNAVAILABLE`, `IDENTITY_MISMATCH` or `RESULT_MISMATCH`) is
-   inconclusive.
-2. A provider-confirmed Spot preemption gets one identical replacement; if
-   the replacement is preempted too, the cell is inconclusive.
+1. A provider-confirmed Spot preemption, whether or not a bound result
+   survives it, gets one identical replacement; if the replacement is
+   preempted too, the cell is inconclusive.
+2. Otherwise, an attempt whose evidence is not bound to its result
+   (`MISSING_EVIDENCE`, `RESULT_UNAVAILABLE`, `IDENTITY_MISMATCH` or
+   `RESULT_MISMATCH`) is inconclusive.
 3. An instrument refusal (replay evidence `REFUSED`, or a failure before the
    subject started: staging, fixture check or server readiness) is reported
    on its own for a reviewed decision and is not the tool's.
@@ -988,8 +989,7 @@ Every attempt's outcome is read in this order:
 
 Nothing else is re-run.
 
-*Revisits.* Two cells whose screen outcome turned on the experiment's own
-settings.
+*Revisits.* Two cells that timed out under their original limits.
 
 - **rclone's walk at width 8 on NARA** (`rclone.4c5873f81674.s1`, timed out
   at 1,800 s while passing the server-pressure gate). The walk sends one
@@ -1022,7 +1022,8 @@ settings.
   revisit's limit is 7,200 s, an allowance, not an estimate of need. Reported:
   whether it completed, its row count, grade and requests by shape; a timeout
   is reported as not completing within 7,200 s, with its grade, and nothing
-  is said about a longer limit. No further attempt is made in this stage, and
+  is said about a longer limit. Apart from a replacement for a confirmed
+  preemption, no further attempt is made in this stage, and
   the screen's record of the cell stays unresolved in every case.
 
 *Pressure controls.* One control for each cell of a selection-category
@@ -1033,7 +1034,7 @@ and c64 at depth 2 and at c64 at depth 4 (2,228 of 3,305 structure probes
 overran in that ungraded 25 s attempt), rclone's walk at c64, Daft at c32 and
 Swath at c64; on NARA, s7cmd at c64 at depth 4 and Daft at c32. NARA's s7cmd
 at c64 at depth 2 already has its repeat on the build, the qualification's
-new-a attempt. The assisted modes' pressure-graded rows decided nothing and
+new-a attempt. The assisted modes' pressure-graded rows, in neither selection category,
 are not repeated. Every control is reported beside its original in the same
 way: whether it completed, its row count, its grade and per-shape overruns,
 and both attempts' requests by shape with their differences. For s7cmd,
@@ -1067,7 +1068,7 @@ reviewed decision before a later stage relies on that configuration.
    `no-further-spend` band (`campaign.py rules project-memory`) is read as a
    flag. Rule 3 still withholds a serial projection from the first size rule
    2 projects above the ceiling; that withholds a figure of report prose and
-   sets nothing aside. The 2026-12 selection, recorded before this date, is
+   sets nothing aside. The 2026-12 selection, already recorded (2026-12-17 00:37 UTC), is
    unchanged. Rule 2 set one mode aside before it: s3-fast-list's serial
    `list`, projected from FourCast to NARA at 2,638,356 KiB, 125.8 % of the
    serial cohort's 2 GiB ceiling (31.5 % of the other cohort's 8 GiB), a mode
