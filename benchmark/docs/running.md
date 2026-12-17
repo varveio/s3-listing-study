@@ -309,6 +309,112 @@ rather than trusting the provider's view. `submit` also prints
 `campaign: group <id>` on the way out — the handle `retry`, `cancel`, `status`,
 `verify` and `prune` all take as their scope.
 
+## The effective-access check
+
+`VERIFIED: no` — no check has run on Batch.
+
+A live plan whose cells sign is not dispatched until this check has passed for
+its bucket, prefix and signing role
+([`docs/methodology.md`](../../docs/methodology.md), "Live-only subjects —
+2026-12-16"). It is a harness job, not a tool case: no ledger row, no case
+identity, nothing in a report or release. `benchmark/src/benchmark/live_access_check.py`
+is the whole of it.
+
+**Running it.** Dry-run first, read the request, then submit the same command
+without `--dry-run`:
+
+```sh
+uv run python -m benchmark.live_access_check submit \
+  --plan benchmark/plans/campaigns/<live stage>/<bucket>.yaml \
+  --suite <suite> --image-set /secure/images.json \
+  --project <project> --location <region> --zone <zone> --results-bucket <results bucket> \
+  --authenticated-worker-sa <authenticated worker service account> \
+  --secret-resource projects/<p>/secrets/<s>/versions/<v> \
+  --network <network> --subnetwork <subnetwork> --dry-run
+```
+
+It prints the job name, where its record will land
+(`gs://<results bucket>/<suite>/access-checks/<job>/access-check-record.json`)
+and the request. Check that the request has one runnable on the image set's
+toolbox, one secret variable, `S3_STUDY_AWS_CREDENTIAL`, naming the secret
+version, the authenticated worker identity, Spot, and no retry. The plan gives
+the bucket and region and the one role its signed cases resolve to; a plan
+with no signed case, with cases under two roles, or with a replay backend is
+refused, and so is a launch without `--authenticated-worker-sa` or a
+well-formed `--secret-resource`. `--provisioning` defaults to `SPOT`;
+`--anonymous-worker-sa` is accepted, so the campaign's provider flags pass
+through, and not used. Follow the job with
+`gcloud batch jobs describe <job> --location <region>`; nothing polls it.
+
+The job runs this module from the toolbox. The image set's toolbox must have
+been built at a revision whose `live_access_check.py` has the same bytes as the
+submitting checkout's: the rendered request carries the module's digest, and
+the job refuses, with a record saying so, when the toolbox carries other code.
+It need not be the toolbox the live cells run on.
+
+**How the credential reaches it.** Only as a signed case's does: the job's
+`environment.secretVariables` maps `S3_STUDY_AWS_CREDENTIAL` to the secret
+version, Batch resolves it as the authenticated worker identity (the only one
+that can read it), and the process parses it with the worker's own parser.
+Nobody fetches or handles it. The process keeps it in memory, signs with it,
+and never prints, logs, hashes or stores it; a request's headers and
+signature, and any response body, are never kept. Without the variable the
+check refuses before sending anything.
+
+**What it sends.** At most six requests, serially, over one connection, with no
+retries, under the User-Agent
+`s3-listing-study-access-check/1 (+https://github.com/varveio/s3-listing-study)`:
+
+1. an unsigned `ListObjectsV2` first page (up to 1,000 keys) of the prefix:
+   passes on 200 with at least one key;
+2. the same page signed: passes on 200 with the same (key, size, ETag) rows in
+   the same order;
+3. a signed `HeadObject` on the page's first key: passes on 200 with the
+   listing's size and ETag;
+4. a signed `HeadObject` on a key absent from the bucket: passes on 404. The
+   key is the first key plus `!s3-listing-study-absent-` and 16 hex digits of
+   its SHA-256, so it sorts right after the first key; it is used only if the
+   page itself proves it absent (it sorts between the page's first and last
+   keys and is not on the page, or the page is the whole listing), and the
+   check fails without sending it otherwise;
+5. and 6. the same two `HeadObject` requests unsigned, recorded whatever they
+   answer: some tools send `HeadObject` unsigned.
+
+The check passes only if 1 to 4 pass. A failed request is an outcome with its
+status code, never an exception: the job exits 1 and the record says which
+check failed and why.
+
+**The record.** `access-check-record.json`
+(`s3-listing-study/live-access-check-record/1`), written create-only for every
+outcome, refused runs included: the job name, the plan and its digest, bucket,
+prefix, region, the signing role's name, the toolbox digest and harness
+revision, the client (Python's `http.client` and version, the module's digest,
+the User-Agent), each request (check, method, signed or not, key and query,
+status, timestamps; for a listing its key count, truncation, first and last
+keys and a SHA-256 over its (key, size, ETag) rows; for a HEAD its
+`Content-Length` and `ETag`; for a refused listing S3's error code token), the
+absent key and why it is absent, a verdict per check, and `outcome`: `pass`,
+`fail` or `refused`. It names the credential only as "the job's secret
+variable". Before it is written it is searched for the credential's values and
+for the worker's credential-shaped patterns, and on a match its content is
+withheld (`outcome: withheld`).
+
+**What a pass means.** The signing role could list the prefix and HEAD an
+existing and an absent key in it when the job ran, and unsigned and signed
+requests saw the same first page. It does not mean any tool will succeed, that
+the whole listing agrees (only the first page is compared), that the role can
+read object contents, or anything about request rates or throttling. A failed
+check is a setup problem, not a result about any tool.
+
+**Showing that it passed.** Commit every check's record, failed ones too,
+unchanged (it carries no estate identifier), with a short README naming the
+plan, the job and the toolbox, under
+`receipts/<bucket>-access-check-<YYYYMMDD>/`. A live plan's signed cells are
+dispatched only while the latest committed record for that plan's bucket,
+prefix and role reads `pass` and finished within 24 hours before the first of
+them is submitted; otherwise run the check again. The harness does not enforce
+this; the runbook's live-dispatch step does.
+
 ## Watch it
 
 `VERIFIED: yes` — `replay-canary-current-20260826`, through `poll --watch` and
