@@ -838,8 +838,7 @@ def test_no_refusal_carries_a_caller_string_however_credential_shaped(
     for forbidden in SAFE_FORMS:
         assert forbidden not in text and forbidden.lower() not in text
     assert "gfs/" not in text and "fourcast-live-only" not in text
-    assert record["bucket"] in {None, "example-bucket"}
-    assert record["region"] in {None, "us-east-1"}
+    assert record["bucket"] is None and record["region"] is None
     assert fake.sent == []
 
 
@@ -1231,3 +1230,89 @@ def test_the_row_digest_separates_distinct_rows() -> None:
     assert live_access_check.rows_sha256([("ab", 1, "c")]) != live_access_check.rows_sha256(
         [("a", 1, "bc")]
     )
+
+
+# Every refusal cause the worker can reach, as (argument changes, environment,
+# toolbox metadata, the reason it records).
+CALLER_BUCKET = "callerwritten-bucket-0656c31"
+REFUSAL_CAUSES: list[tuple[list[tuple[str, str]], dict[str, str], dict[str, str] | None, str]] = [
+    ([("--job-name", "Bad Name")], WITH_SAFE, None, "invalid_argument:job_name"),
+    ([("--plan", "not/a/plan.txt")], WITH_SAFE, None, "invalid_argument:plan"),
+    ([("--plan-sha256", "x")], WITH_SAFE, None, "invalid_argument:plan_sha256"),
+    ([("--prefix", "gfs/%")], WITH_SAFE, None, "invalid_argument:prefix"),
+    ([("--region", "zz-fictional-9")], WITH_SAFE, None, "invalid_argument:region"),
+    ([("--auth-role", "Role")], WITH_SAFE, None, "invalid_argument:auth_role"),
+    ([("--toolbox-digest", "latest")], WITH_SAFE, None, "invalid_argument:toolbox_digest"),
+    (
+        [("--expect-harness-revision", "x")],
+        WITH_SAFE,
+        None,
+        "invalid_argument:expect_harness_revision",
+    ),
+    (
+        [("--expect-toolbox-manifest-sha256", "x")],
+        WITH_SAFE,
+        None,
+        "invalid_argument:expect_toolbox_manifest_sha256",
+    ),
+    (
+        [("--expect-source-sha256", "x")],
+        WITH_SAFE,
+        None,
+        "invalid_argument:expect_source_sha256",
+    ),
+    ([("--expect-source-sha256", "0" * 64)], WITH_SAFE, None, "other_check_code"),
+    (
+        [],
+        WITH_SAFE,
+        {"harness_revision": "e" * 40, "toolbox_manifest_sha256": "9" * 64},
+        "other_toolbox",
+    ),
+    ([], WITH_SAFE, {"unexpected": "shape"}, "other_toolbox"),
+    ([], {}, None, "no_secret_variable"),
+    ([], {CREDENTIAL_ENV_VAR: "not a payload"}, None, "credential_unparseable"),
+]
+
+
+@pytest.mark.parametrize(
+    ("changes", "environ", "metadata", "reason"),
+    REFUSAL_CAUSES,
+    ids=[cause[3] + ("" if cause[2] is None else ":metadata") for cause in REFUSAL_CAUSES],
+)
+def test_every_refusal_records_no_caller_written_bucket(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    changes: list[tuple[str, str]],
+    environ: dict[str, str],
+    metadata: dict[str, str] | None,
+    reason: str,
+) -> None:
+    """A refusal is fixed tokens, timestamps, the schema and the job's own
+    constants: a caller-written bucket, valid in shape, appears nowhere."""
+    argv = run_args(tmp_path, metadata=metadata)
+    argv[argv.index("--bucket") + 1] = CALLER_BUCKET
+    for flag, value in changes:
+        argv[argv.index(flag) + 1] = value
+    fake = FakeS3()
+    code = live_access_check.run(
+        live_access_check.parse_args(argv), environ=environ, transport=fake
+    )
+    captured = capsys.readouterr()
+    text = record_bytes(tmp_path).decode()
+    record = json.loads(text)
+    assert code == 1 and record["outcome"] == "refused" and record["reasons"] == [reason]
+    assert set(record) == REFUSAL_RECORD_KEYS
+    assert record["bucket"] is None and record["region"] is None
+    for stream in (text, captured.out, captured.err):
+        assert CALLER_BUCKET not in stream
+    assert fake.sent == []
+
+
+def test_an_unreadable_toolbox_metadata_is_a_refusal_with_no_target(tmp_path: Path) -> None:
+    argv = run_args(tmp_path)
+    argv[argv.index("--bucket") + 1] = CALLER_BUCKET
+    Path(live_access_check.IMAGE_METADATA).write_text("not json")
+    live_access_check.run(live_access_check.parse_args(argv), environ=WITH_SAFE, transport=FakeS3())
+    text = record_bytes(tmp_path).decode()
+    assert json.loads(text)["reasons"] == ["toolbox_metadata_unreadable"]
+    assert CALLER_BUCKET not in text

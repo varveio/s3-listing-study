@@ -405,10 +405,11 @@ check failed and why.
 **The record.** `access-check-record.json`
 (`s3-listing-study/live-access-check-record/1`), written create-only for every
 outcome, refused runs included. A refusal records no string its caller wrote:
-its reasons are fixed tokens (`no_secret_variable`, `credential_unparseable`,
-`invalid_argument:<name>`, `target_refused`, `other_check_code`,
-`other_toolbox`, `toolbox_metadata_unreadable`), and its target only the
-bucket and region that each passed validation. A run that was not refused
+it is the schema, the job's own constants, timestamps and fixed reason tokens
+(`no_secret_variable`, `credential_unparseable`, `invalid_argument:<name>`,
+`target_refused`, `other_check_code`, `other_toolbox`,
+`toolbox_metadata_unreadable`), and its bucket and region are null whatever
+the cause. A run that was not refused
 records, in fields of closed shape: the validated arguments (job name, plan and
 its digest, bucket, prefix, region, the signing role's name, the toolbox digest
 and harness revision), the client (Python's `http.client` and version, the
@@ -426,17 +427,20 @@ credential is named only as "the job's secret variable". As defence in depth,
 the serialized record is searched for the credential's values and the
 signatures the job generated, in these forms and no others: as is and
 JSON-escaped; percent-encoded, with escapes in either case; hex in any case;
-base64, standard or URL-safe, at any alignment; and for the worker's
+base64, standard or URL-safe, at any alignment, matched by the run of at
+least eight encoded characters that the value alone determines (a value too
+short to give eight is not searched for in base64); and for the worker's
 credential-shaped patterns. On a match only the constants and the validated
 bucket and region are written (`outcome: withheld`), and if even those match, a
 fixed marker. Keys are decoded strictly: a malformed percent-escape or bytes
 that are not UTF-8 make the page malformed, and the row digest is taken over
-the exact decoded bytes. A refusal reached without the credential's values
-(no secret variable, or one that does not parse) records no bucket or region.
+the exact decoded bytes.
 
 **The scan's boundary.** The record's safety rests first on its closed shape,
 with no free text derived from a response, and on refusals that carry no string
-their caller wrote. The credential scan is defence in depth against a response
+their caller wrote: a refusal record is fixed tokens, timestamps, the schema
+and the job's own constants, with a null bucket and region, and nothing else.
+The credential scan is defence in depth against a response
 reflecting the credential and against an operator's mistake, and covers only
 the forms listed above. The plan's own strings, its bucket and prefix, are
 public by definition because the plan is committed, so the scan is not a

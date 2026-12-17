@@ -919,9 +919,9 @@ def run(
 
     The credential is parsed first, so the final scan always has its values. A
     refusal records no caller-supplied string: its reasons are tokens from
-    ``REFUSALS`` and its target is the bucket and region only if each passed
-    validation. Only a run that passed every check of its arguments, its image
-    and its credential records the validated arguments.
+    ``REFUSALS``, and its bucket and region are null whatever the cause. Only a
+    run that passed every check of its arguments, its image and its credential
+    records the validated arguments.
 
     ``transport`` exists for tests, which reach a stub through it; it cannot be
     chosen from the command line, the environment or a plan. Without it the
@@ -982,11 +982,10 @@ def run(
     reasons[:] = [reason if reason in REFUSALS else "refused" for reason in reasons]
     checker: Checker | None = None
     if reasons:
-        # Only what passed its own validation, and only when the credential's
-        # values are there for the final scan to look for; otherwise nothing.
-        known = credential is not None
-        record["bucket"] = validated.get("bucket") if known else None
-        record["region"] = validated.get("region") if known else None
+        # A refusal is fixed tokens, timestamps and the job's own constants:
+        # no target, whatever the cause and whether or not the credential parsed.
+        record["bucket"] = None
+        record["region"] = None
     else:
         assert credential is not None
         record.update(validated)
