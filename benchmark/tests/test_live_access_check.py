@@ -113,11 +113,12 @@ class FakeS3:
         self.truncated = truncated
         self.overrides = dict(overrides or {})
         self.sent: list[tuple[str, str, dict[str, str]]] = []
+        self.connection_attempts = 0
         self.connections_opened = 0
         self.closed = False
 
     def send(self, method: str, target: str, headers: Mapping[str, str]) -> Response:
-        self.connections_opened = 1
+        self.connection_attempts = self.connections_opened = 1
         self.sent.append((method, target, dict(headers)))
         signed = "authorization" in headers
         kind = "list"
@@ -463,6 +464,31 @@ def test_unsigned_heads_are_recorded_whatever_they_answer() -> None:
         listing_body([*OBJECTS, ("other/x", 1, ETAG_A)]),
         listing_body([(OBJECTS[0][0], 10, ETAG_A), (OBJECTS[0][0], 10, ETAG_A)]),
         listing_body([]).replace(b"ListBucketResult", b"ListAllMyBucketsResult"),
+        # Two flags, the second contradicting the first.
+        listing_body(OBJECTS[:1]).replace(
+            b"<IsTruncated>false</IsTruncated>",
+            b"<IsTruncated>false</IsTruncated><IsTruncated>true</IsTruncated>",
+        ),
+        # A flag with content nested inside it.
+        listing_body(OBJECTS[:1]).replace(
+            b"<IsTruncated>false</IsTruncated>",
+            b"<IsTruncated>false<IsTruncated>true</IsTruncated></IsTruncated>",
+        ),
+        # The flag only inside a Contents, not on the result.
+        listing_body(OBJECTS[:1], truncated=None).replace(
+            b"</Contents>", b"<IsTruncated>false</IsTruncated></Contents>"
+        ),
+        # Two keys, or a nested key, or two sizes, in one Contents.
+        listing_body(OBJECTS[:1]).replace(b"</Key>", b"</Key><Key>gfs/zzz</Key>"),
+        listing_body(OBJECTS[:1]).replace(b"</Key>", b"<Key>gfs/zzz</Key></Key>"),
+        listing_body(OBJECTS[:1]).replace(b"</Size>", b"</Size><Size>11</Size>"),
+        listing_body(OBJECTS[:1]).replace(b"<ETag>", b"<ETag><x/>"),
+        # Keys not URL-encoded as asked, or the encoding stated twice.
+        listing_body(OBJECTS).replace(b"<EncodingType>url</EncodingType>", b""),
+        listing_body(OBJECTS).replace(
+            b"<EncodingType>url</EncodingType>",
+            b"<EncodingType>url</EncodingType><EncodingType>url</EncodingType>",
+        ),
     ],
     ids=[
         "no flag",
@@ -472,6 +498,15 @@ def test_unsigned_heads_are_recorded_whatever_they_answer() -> None:
         "outside prefix",
         "duplicate key",
         "not a listing",
+        "two flags",
+        "nested flag",
+        "flag not on the result",
+        "two keys",
+        "nested key",
+        "two sizes",
+        "nested etag",
+        "no encoding",
+        "two encodings",
     ],
 )
 def test_a_malformed_page_is_rejected_before_any_absence_is_derived(body: bytes) -> None:
@@ -658,7 +693,7 @@ def test_a_withheld_record_keeps_only_constants_and_the_validated_target() -> No
         ("--bucket", "evil.example.com"),
         ("--region", "us-east-1.evil.test"),
         ("--prefix", f"gfs/{SECRET_KEY}%"),
-        ("--plan", "/etc/passwd"),
+        ("--plan", "not/a/plan.txt"),
         ("--job-name", "Bad Name"),
     ],
 )
@@ -670,7 +705,7 @@ def test_an_invalid_argument_is_a_refusal_that_records_no_value(
     fake = FakeS3()
     record = run_with(tmp_path, fake, argv)
     assert record["outcome"] == "refused"
-    assert f"invalid argument: {flag}" in record["reasons"]
+    assert record["reasons"] == [f"invalid_argument:{flag[2:].replace('-', '_')}"]
     assert value not in record_bytes(tmp_path).decode()
     assert fake.sent == [] and "requests" not in record
 
@@ -703,15 +738,15 @@ def test_a_run_writes_a_record_and_prints_nothing_credential_like(
 @pytest.mark.parametrize(
     ("environ", "metadata", "source", "reason"),
     [
-        ({}, None, None, CREDENTIAL_ENV_VAR),
-        ({CREDENTIAL_ENV_VAR: "not a payload"}, None, None, "not a credential payload"),
+        ({}, None, None, "no_secret_variable"),
+        ({CREDENTIAL_ENV_VAR: "not a payload"}, None, None, "credential_unparseable"),
         (
             {CREDENTIAL_ENV_VAR: PAYLOAD},
             {"harness_revision": "e" * 40, "toolbox_manifest_sha256": "9" * 64},
             None,
-            "another toolbox",
+            "other_toolbox",
         ),
-        ({CREDENTIAL_ENV_VAR: PAYLOAD}, None, "0" * 64, "other check code"),
+        ({CREDENTIAL_ENV_VAR: PAYLOAD}, None, "0" * 64, "other_check_code"),
     ],
     ids=["no secret variable", "bad payload", "other toolbox", "other code"],
 )
@@ -731,9 +766,81 @@ def test_a_run_refuses_before_any_request(
     )
     record = json.loads(record_bytes(tmp_path))
     assert code == 1 and record["outcome"] == "refused"
-    assert any(reason in text for text in record["reasons"])
+    assert record["reasons"] == [reason]
     assert fake.sent == [] and "requests" not in record
     assert "not a payload" not in json.dumps(record)
+
+
+# A credential whose values are made only of S3's safe key characters, so a
+# prefix can carry them, or their hex or unpadded url-safe base64, unchanged.
+SAFE_KEY_ID = "AKIDSAFECHARSONLY000"
+SAFE_SECRET = "SafeCharsSecretValue0123456789abcdefGHIJ"
+SAFE_PAYLOAD = f"AWS_ACCESS_KEY_ID={SAFE_KEY_ID}\nAWS_SECRET_ACCESS_KEY={SAFE_SECRET}\n"
+SAFE_FORMS = [
+    form
+    for value in (SAFE_KEY_ID, SAFE_SECRET)
+    for form in (
+        value,
+        value.encode().hex(),
+        base64.urlsafe_b64encode(value.encode()).decode().rstrip("="),
+    )
+]
+REFUSAL_RECORD_KEYS = {
+    "schema",
+    "record_type",
+    "measurement",
+    "about",
+    "outcome",
+    "reasons",
+    "started_at",
+    "finished_at",
+    "credential_source",
+    "client",
+    "bucket",
+    "region",
+}
+WITH_SAFE = {CREDENTIAL_ENV_VAR: SAFE_PAYLOAD}
+
+
+@pytest.mark.parametrize("form", SAFE_FORMS)
+@pytest.mark.parametrize(
+    ("change", "environ", "reasons"),
+    [
+        (("--bucket", "evil.example.com"), WITH_SAFE, ["invalid_argument:bucket"]),
+        (("--region", "zz-fictional-9"), WITH_SAFE, ["invalid_argument:region"]),
+        (("--plan", "not/a/plan.txt"), WITH_SAFE, ["invalid_argument:plan"]),
+        (("--expect-source-sha256", "0" * 64), WITH_SAFE, ["other_check_code"]),
+        (None, {}, ["no_secret_variable"]),
+        (None, {CREDENTIAL_ENV_VAR: f"garbage {SAFE_SECRET}"}, ["credential_unparseable"]),
+    ],
+    ids=["bucket", "region", "plan", "source", "no secret", "bad payload"],
+)
+def test_no_refusal_carries_a_caller_string_however_credential_shaped(
+    tmp_path: Path,
+    change: tuple[str, str] | None,
+    environ: dict[str, str],
+    reasons: list[str],
+    form: str,
+) -> None:
+    """The reviewer's case: a refusal before the credential was parsed let a
+    credential-shaped prefix through. A refusal records no caller string."""
+    argv = run_args(tmp_path)
+    argv[argv.index("--prefix") + 1] = f"gfs/{form}/"
+    argv[argv.index("--job-name") + 1] = "a" + form.lower()[:40]
+    if change is not None:
+        argv[argv.index(change[0]) + 1] = change[1]
+    fake = FakeS3()
+    live_access_check.run(live_access_check.parse_args(argv), environ=environ, transport=fake)
+    text = record_bytes(tmp_path).decode()
+    record = json.loads(text)
+    assert record["outcome"] == "refused" and record["reasons"] == reasons
+    assert set(record) == REFUSAL_RECORD_KEYS
+    for forbidden in SAFE_FORMS:
+        assert forbidden not in text and forbidden.lower() not in text
+    assert "gfs/" not in text and "fourcast-live-only" not in text
+    assert record["bucket"] in {None, "example-bucket"}
+    assert record["region"] in {None, "us-east-1"}
+    assert fake.sent == []
 
 
 # ---------------------------------------------------------------------------
@@ -964,3 +1071,50 @@ def test_a_submission_creates_the_rendered_job(
     assert request["taskGroups"][0]["taskSpec"]["environment"]["secretVariables"] == {
         CREDENTIAL_ENV_VAR: AUTH_SECRET
     }
+
+
+def test_an_error_code_is_one_leaf_or_other() -> None:
+    assert live_access_check.error_code(b"<Error><Code>AccessDenied</Code></Error>") == (
+        "AccessDenied"
+    )
+    assert (
+        live_access_check.error_code(b"<Error><Code>AccessDenied</Code><Code>X</Code></Error>")
+        == "other"
+    )
+    assert live_access_check.error_code(b"<Error><Code>Access<b/>Denied</Code></Error>") == "other"
+    assert live_access_check.error_code(b"<Error><Message>m</Message></Error>") is None
+
+
+@pytest.mark.parametrize(
+    ("region", "valid"),
+    [
+        ("us-east-1", True),
+        ("ap-southeast-4", True),
+        ("us-gov-west-1", True),
+        ("eusc-de-east-1", True),
+        ("me-central-1", True),
+        ("zz-fictional-9", False),
+        ("us-east-01", False),
+        ("us-east-1.evil", False),
+        ("us-" + "a" * 70 + "-east-1", False),
+    ],
+)
+def test_a_region_is_checked_by_the_shape_of_aws_region_names(region: str, valid: bool) -> None:
+    reason = live_access_check.valid_target("example-bucket", region, "")
+    assert (reason is None) is valid
+
+
+def test_a_refused_connection_counts_an_attempt_and_no_connection(tmp_path: Path) -> None:
+    import socket
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    # Nothing listens on the port now: the one attempt is refused.
+    args = live_access_check.parse_args(run_args(tmp_path))
+    transport = loopback(port)
+    code = live_access_check.run(args, environ={CREDENTIAL_ENV_VAR: PAYLOAD}, transport=transport)
+    record = json.loads(record_bytes(tmp_path))
+    assert code == 1
+    assert record["connection_attempts"] == 1 and record["connections_opened"] == 0
+    assert [r["error"] for r in record["requests"]] == ["connection_lost", "connection_lost"]

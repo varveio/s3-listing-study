@@ -147,8 +147,17 @@ TRANSPORT_ERRORS = (
 _ETAG_RE = re.compile(r'"[0-9a-f]{32}(-[0-9]{1,5})?"')
 _DECIMAL_RE = re.compile(r"[0-9]{1,19}")
 # Validated in both the controller and the worker.
+# A bucket is one DNS label of 3 to 63 characters.
 _BUCKET_RE = re.compile(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]")
-_REGION_RE = re.compile(r"[a-z]{2}(-[a-z]+)+-[0-9]")
+# An AWS region by its shape, not from a list that would go stale: an area code
+# of two to four letters, an optional qualifier (gov, iso, isob, de, ...), a
+# compass direction, and a number: us-east-1, us-gov-west-1, eusc-de-east-1.
+# At most 23 characters, so the host's labels stay within DNS limits.
+_REGION_RE = re.compile(
+    r"[a-z]{2,4}(-[a-z]{2,4})?"
+    r"-(north|south|east|west|central|northeast|northwest|southeast|southwest)"
+    r"-[1-9][0-9]?"
+)
 # S3's "safe characters" for key names, and "/": a prefix outside them is refused.
 _PREFIX_RE = re.compile(r"[A-Za-z0-9!_.*'()/-]{0,1024}")
 _JOB_NAME_RE = re.compile(r"[a-z]([a-z0-9-]{0,61}[a-z0-9])?")
@@ -304,6 +313,7 @@ class Response:
 
 
 class Transport(Protocol):
+    connection_attempts: int
     connections_opened: int
 
     def send(self, method: str, target: str, headers: Mapping[str, str]) -> Response: ...
@@ -324,6 +334,9 @@ class HTTPTransport:
     def __init__(self, connection: http.client.HTTPConnection) -> None:
         connection.auto_open = 0
         self.connection = connection
+        # At most one attempt; opened counts it only once it is established,
+        # TLS handshake included on the production path.
+        self.connection_attempts = 0
         self.connections_opened = 0
 
     @classmethod
@@ -336,13 +349,14 @@ class HTTPTransport:
         )
 
     def send(self, method: str, target: str, headers: Mapping[str, str]) -> Response:
-        if self.connections_opened == 0:
-            self.connections_opened = 1
+        if self.connection_attempts == 0:
+            self.connection_attempts = 1
             try:
                 self.connection.connect()
             except OSError:
                 self.connection.close()
                 raise
+            self.connections_opened = 1
         elif self.connection.sock is None:
             raise ConnectionLost
         try:
@@ -420,12 +434,23 @@ def rows_sha256(rows: Sequence[Row]) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def _leaf(parent: ElementTree.Element, name: str) -> str:
+    """The text of the one direct child ``name`` of ``parent``, which has no children."""
+    found = [child for child in parent if child.tag == name]
+    if len(found) != 1 or len(found[0]) != 0:
+        raise AccessCheckError(f"not exactly one leaf {name}")
+    return found[0].text or ""
+
+
 def parse_listing(body: bytes, prefix: str) -> Page:
     """A well-formed ``ListObjectsV2`` page, or ``AccessCheckError``.
 
-    Well-formed: an explicit ``IsTruncated`` of ``true`` or ``false``; every
-    object with a key under the prefix, a decimal size and an ETag; and keys in
-    strictly increasing UTF-8 byte order, as S3 lists them.
+    Well-formed: exactly one ``IsTruncated``, a direct child of the result with
+    no children and the text ``true`` or ``false``; exactly one
+    ``EncodingType`` reading ``url``, as asked; in every ``Contents``, exactly
+    one ``Key``, ``Size`` (decimal) and ``ETag``, each without children; every
+    key under the prefix; and keys in strictly increasing UTF-8 byte order, as
+    S3 lists them. Nothing else on the page is read.
     """
     try:
         root = ElementTree.fromstring(body)
@@ -433,18 +458,21 @@ def parse_listing(body: bytes, prefix: str) -> Page:
         raise AccessCheckError("not XML") from None
     if root.tag != f"{S3_NAMESPACE}ListBucketResult":
         raise AccessCheckError("not a ListBucketResult")
-    flag = root.findtext(f"{S3_NAMESPACE}IsTruncated")
+    flag = _leaf(root, f"{S3_NAMESPACE}IsTruncated")
     if flag not in {"true", "false"}:
         raise AccessCheckError("no valid IsTruncated")
-    url_encoded = root.findtext(f"{S3_NAMESPACE}EncodingType") == "url"
+    if _leaf(root, f"{S3_NAMESPACE}EncodingType") != "url":
+        raise AccessCheckError("keys not URL-encoded as asked")
     rows: list[Row] = []
-    for item in root.findall(f"{S3_NAMESPACE}Contents"):
-        key = item.findtext(f"{S3_NAMESPACE}Key")
-        size = item.findtext(f"{S3_NAMESPACE}Size")
-        etag = item.findtext(f"{S3_NAMESPACE}ETag")
-        if key is None or size is None or etag is None or _DECIMAL_RE.fullmatch(size) is None:
-            raise AccessCheckError("an object without a key, a decimal size or an ETag")
-        rows.append((urllib.parse.unquote_plus(key) if url_encoded else key, int(size), etag))
+    for item in root:
+        if item.tag != f"{S3_NAMESPACE}Contents":
+            continue
+        key = _leaf(item, f"{S3_NAMESPACE}Key")
+        size = _leaf(item, f"{S3_NAMESPACE}Size")
+        etag = _leaf(item, f"{S3_NAMESPACE}ETag")
+        if not key or _DECIMAL_RE.fullmatch(size) is None:
+            raise AccessCheckError("an object without a key or a decimal size")
+        rows.append((urllib.parse.unquote_plus(key), int(size), etag))
     keys = [row[0].encode() for row in rows]
     if any(not row[0].startswith(prefix) for row in rows):
         raise AccessCheckError("a key outside the prefix")
@@ -456,11 +484,15 @@ def parse_listing(body: bytes, prefix: str) -> Page:
 def error_code(body: bytes) -> str | None:
     """S3's ``<Code>``, if it is one of ``S3_ERROR_CODES``; ``"other"`` if not."""
     try:
-        code = ElementTree.fromstring(body).findtext("Code")
+        root = ElementTree.fromstring(body)
     except ElementTree.ParseError:
         return None
-    if code is None:
+    if not any(child.tag == "Code" for child in root):
         return None
+    try:
+        code = _leaf(root, "Code")
+    except AccessCheckError:
+        return "other"
     return code if code in S3_ERROR_CODES else "other"
 
 
@@ -775,14 +807,14 @@ def check_image(metadata_path: Path, harness_revision: str, manifest_sha256: str
     try:
         metadata = json.loads(metadata_path.read_text())
     except (OSError, ValueError):
-        raise AccessCheckError("the image's toolbox metadata is unreadable") from None
+        raise AccessCheckError("toolbox_metadata_unreadable") from None
     found = (
         (metadata.get("harness_revision"), metadata.get("toolbox_manifest_sha256"))
         if isinstance(metadata, dict)
         else None
     )
     if found != (harness_revision, manifest_sha256):
-        raise AccessCheckError("this image carries another toolbox than the job was rendered for")
+        raise AccessCheckError("other_toolbox")
 
 
 def publish(data: bytes, destination: str) -> None:
@@ -822,6 +854,20 @@ _RUN_FIELDS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     ("expect_source_sha256", "expected_source_sha256", _HEX64_RE),
 )
 
+# What a refusal may say: nothing else, and nothing the caller wrote.
+REFUSALS = frozenset(
+    {
+        "no_secret_variable",
+        "credential_unparseable",
+        "target_refused",
+        "other_check_code",
+        "other_toolbox",
+        "toolbox_metadata_unreadable",
+        "refused",
+        *(f"invalid_argument:{name}" for name, _recorded, _shape in _RUN_FIELDS),
+    }
+)
+
 
 def run(
     args: argparse.Namespace,
@@ -830,6 +876,12 @@ def run(
     transport: Transport | None = None,
 ) -> int:
     """Refuse, fail or pass, and in every case write and publish the record.
+
+    The credential is parsed first, so the final scan always has its values. A
+    refusal records no caller-supplied string: its reasons are tokens from
+    ``REFUSALS`` and its target is the bucket and region only if each passed
+    validation. Only a run that passed every check of its arguments, its image
+    and its credential records the validated arguments.
 
     ``transport`` exists for tests, which reach a stub through it; it cannot be
     chosen from the command line, the environment or a plan. Without it the
@@ -857,33 +909,45 @@ def run(
         },
     }
     reasons: list[str] = record["reasons"]
+    credential: Credential | None = None
+    try:
+        credential = credential_from_environment(environment)
+    except AccessCheckError:  # its text is not recorded
+        reasons.append(
+            "no_secret_variable"
+            if not environment.get(CREDENTIAL_ENV_VAR)
+            else "credential_unparseable"
+        )
+    validated: dict[str, str] = {}
     for name, recorded, shape in _RUN_FIELDS:
         value = getattr(args, name)
-        valid = isinstance(value, str) and shape.fullmatch(value) is not None
-        record[recorded] = value if valid else None
-        if not valid:
-            reasons.append(f"invalid argument: --{name.replace('_', '-')}")
-    if not reasons:
-        target_reason = valid_target(args.bucket, args.region, args.prefix)
-        if target_reason is not None:
-            reasons.append(target_reason)
-    credential: Credential | None = None
-    checker: Checker | None = None
+        if isinstance(value, str) and shape.fullmatch(value) is not None:
+            validated[recorded] = value
+        else:
+            reasons.append(f"invalid_argument:{name}")
+    if not reasons and valid_target(args.bucket, args.region, args.prefix) is not None:
+        reasons.append("target_refused")
+    if not reasons and args.expect_source_sha256 != record["client"]["source_sha256"]:
+        reasons.append("other_check_code")
     if not reasons:
         try:
-            if args.expect_source_sha256 != record["client"]["source_sha256"]:
-                raise AccessCheckError(
-                    "this image carries other check code than the job was rendered from"
-                )
             check_image(
                 Path(IMAGE_METADATA),
                 args.expect_harness_revision,
                 args.expect_toolbox_manifest_sha256,
             )
-            credential = credential_from_environment(environment)
         except AccessCheckError as exc:
             reasons.append(str(exc))
-    if credential is not None:
+    # Tokens only, whatever raised them.
+    reasons[:] = [reason if reason in REFUSALS else "refused" for reason in reasons]
+    checker: Checker | None = None
+    if reasons:
+        # Only what passed its own validation, and nothing the caller wrote freely.
+        record["bucket"] = validated.get("bucket")
+        record["region"] = validated.get("region")
+    else:
+        assert credential is not None
+        record.update(validated)
         target = Target(args.bucket, args.region)
         record["endpoint_host"] = target.host
         sender = transport if transport is not None else HTTPTransport.to_s3(target.host)
@@ -892,10 +956,11 @@ def run(
             record.update(run_checks(checker))
         except Exception:  # the record still says the check stopped; no text from it
             record["outcome"] = "fail"
-            reasons.append("the check stopped on an unexpected error")
+            reasons.append("check_stopped")
             record["requests"] = checker.requests
             record["request_count"] = len(checker.requests)
         finally:
+            record["connection_attempts"] = sender.connection_attempts
             record["connections_opened"] = sender.connections_opened
             sender.close()
     record["finished_at"] = datetime.now(UTC).isoformat()
