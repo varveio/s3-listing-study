@@ -31,9 +31,13 @@
 #   0. the effective-access check (benchmark.live_access_check, prefix "" =
 #      the whole bucket, role public-read). s3p signs, so the check is
 #      required; its record must read pass, match this plan's plan_sha256,
-#      bucket, prefix, region and role, have finished within 24 hours before
-#      step 2 is submitted, and name the same numbered secret version as the
-#      signed cell (runbook, "Before a live-S3 dispatch"). A failed or refused
+#      bucket, prefix, region and role, and have finished within 24 hours
+#      before step 1 is submitted and still within 24 hours when step 3, the
+#      signed cell, is submitted; if it has expired by then, stop and run the
+#      check again before step 3. The record does not carry the secret
+#      version by design: that the check and the signed cell took the same
+#      numbered version is verified from the private launch settings (runbook,
+#      "Before a live-S3 dispatch"). A failed or refused
 #      check stops every later step, the unsigned ones included: its first
 #      request is the unsigned listing every cell depends on, and the bracket
 #      and the cells between its ends are one unit.
@@ -81,11 +85,19 @@
 #   beside result.json (benchmark/src/benchmark/measure.py: the worker gzips
 #   the subject's stderr and uploads it before the marker):
 #     P="gs://$RESULTS_BUCKET/$SUITE/noaa-nws-fourcastnetgfs-pds/<attempt id>"
+#     set -euo pipefail
 #     gcloud storage cat "$P/result.json" \
-#       | jq '{exit_code, worker_exit_code, timed_out, row_count, row_count_error}'
-#     gcloud storage cat "$P/stderr.log.gz" | gunzip \
-#       | grep -n -i -E 'SlowDown|503|ServiceUnavailable|Service Unavailable|reduce your request rate|throttl' \
-#       || echo "no throttling text in stderr"
+#       | jq '{exit_code, worker_exit_code, timed_out, row_count, row_count_error, product_error}'
+#     gcloud storage cp "$P/stderr.log.gz" "$ST/<attempt id>.stderr.log.gz"
+#     gunzip -t "$ST/<attempt id>.stderr.log.gz"
+#     gunzip -c "$ST/<attempt id>.stderr.log.gz" > "$ST/<attempt id>.stderr.log"
+#     rc=0
+#     grep -n -i -E 'SlowDown|ServiceUnavailable|Service Unavailable|reduce your request rate|throttl|(status|code|http)[^0-9]{0,12}503' \
+#       "$ST/<attempt id>.stderr.log" || rc=$?
+#     test "$rc" -le 1   # 0: matches printed, a stop; 1: no match; anything else is an error, also a stop
+#   The download, the gzip test and the decompression must each succeed before
+#   the search means anything; only grep's exit 1 is "no throttling text".
+#   `product_error` must be null with the rest (the usability rule).
 #   Per tool:
 #   - aws-cli: botocore's standard retry mode allows 3 attempts for an S3
 #     request (claim timeout-and-retry-defaults); the adapter passes no
@@ -107,14 +119,19 @@
 #     claim request-counter-is-logical-not-http) go to stderr, and on a failed
 #     run it prints the fatal error to stdout (tools/s3p/docs/mechanism.md).
 #     stdout is its product, which is not uploaded by default; submitting this
-#     cell with --retain-products keeps it, and its tail is read too:
-#       gcloud storage ls "$P/native/"
-#       gcloud storage cat "$P/native/<product>" | tail -n 20
+#     cell with --retain-products keeps it, gzipped, under the name
+#     result.json records in `product.name`; its tail is read too, after a
+#     successful download and decompression:
+#       NAME=$(gcloud storage cat "$P/result.json" | jq -er '.product.name')
+#       gcloud storage cp "$P/$NAME" "$ST/<attempt id>.product.gz"
+#       gunzip -t "$ST/<attempt id>.product.gz"
+#       gunzip -c "$ST/<attempt id>.product.gz" | tail -n 20
 #   Throttling that an SDK absorbs without a record is not observable for any
 #   of these tools: no live attempt carries a request counter (there is no
 #   replay server), and the methodology accepts that limit ("one absorbed by
 #   an SDK's own retries leaves no record the stage can act on"). An attempt
-#   whose result.json or stderr.log.gz cannot be read is a stop for review.
+#   whose result.json, stderr.log.gz or (for s3p) retained product cannot be
+#   downloaded and decompressed is a stop for review.
 #
 # Comparison with the reference (the live-only rule): a live bucket has no
 # staged count, and `verify` compares only measurement attempts, so only counts
