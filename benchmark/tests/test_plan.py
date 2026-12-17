@@ -1786,6 +1786,73 @@ def test_the_instrument_qualification_arms_differ_only_as_declared() -> None:
         assert minted == recorded[case.tool]
 
 
+_CAMPAIGNS = ROOT / "benchmark/plans/campaigns"
+# Each screen-controls plan, and the plans whose cells it repeats.
+_SCREEN_CONTROLS = {
+    "fourcast-replay/screen-controls-20261217/noaa-nws-fourcastnetgfs-pds.yaml": (
+        "fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml",
+        "fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml",
+        "fourcast-replay/go-screen-addendum-daft/noaa-nws-fourcastnetgfs-pds.yaml",
+    ),
+    "nara-replay/screen-controls-20261217/nara-1950-census.yaml": (
+        "nara-replay/go-screen/nara-1950-census.yaml",
+        "nara-replay/go-screen-addendum-daft/nara-1950-census.yaml",
+    ),
+}
+# The two revisits, the only cells whose limit moves: (tool, mode, width or prefix count).
+_REVISIT_TIMEOUTS: dict[tuple[str, str, object], int] = {
+    ("ps3", "list", 5000): 7200,
+    ("rclone", "recursive-walk", 8): 5400,
+}
+
+
+@pytest.mark.parametrize("relative", sorted(_SCREEN_CONTROLS))
+def test_a_screen_control_repeats_its_original_cell_on_the_qualified_build(relative: str) -> None:
+    """A drift guard on the screen-controls plans: each cell resolves to exactly
+    one original cell, with the same mode, config, resources, role, purpose and
+    repetitions, and the same replay document except the server image, which is
+    the build in its qualified configuration; the limit moves only for the two
+    revisits."""
+    build = (
+        "us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay"
+        "@sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0"
+    )
+    originals = [
+        case
+        for path in _SCREEN_CONTROLS[relative]
+        for case in bench.Plan.load(_CAMPAIGNS / path).cases
+    ]
+
+    def key(case: bench.Case) -> tuple[str, str, str]:
+        return case.tool, case.mode, json.dumps(dict(case.config), sort_keys=True)
+
+    controls = bench.Plan.load(_CAMPAIGNS / relative).cases
+    assert controls
+    for control in controls:
+        (original,) = [case for case in originals if key(case) == key(control)]
+        assert control.replay is not None and original.replay is not None
+        expected = json.loads(original.replay.canonical_json())
+        expected["backend"]["server_image_uri"] = build
+        assert json.loads(control.replay.canonical_json()) == expected
+        assert (
+            control.resources,
+            control.auth_role,
+            control.purpose,
+            control.reps,
+            control.heap_percent,
+        ) == (
+            original.resources,
+            original.auth_role,
+            original.purpose,
+            original.reps,
+            original.heap_percent,
+        )
+        assert original.timeout_s == 1800
+        config = dict(control.config)
+        knob = config.get("prefix_count", config.get("concurrency"))
+        assert control.timeout_s == _REVISIT_TIMEOUTS.get((control.tool, control.mode, knob), 1800)
+
+
 QUALIFICATION_STAGE = (
     ROOT / "benchmark/plans/campaigns/nara-replay/instrument-qualification-8506a81af0be"
 )

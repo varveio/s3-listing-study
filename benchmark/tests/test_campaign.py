@@ -2723,6 +2723,57 @@ def test_a_later_go_screen_rung_declares_its_cells_and_renders_each(
         assert (policy["provisioningModel"], policy["machineType"]) == ("SPOT", "n4-highcpu-8")
 
 
+# The screen-controls stage: each plan's cells, keyed (tool, mode, width or
+# prefix count, discovery depth), and the maxRunDuration each renders, the
+# figure the reserve prices.
+_TSV = "recursive-tsv-nosort"
+SCREEN_CONTROLS: dict[str, dict[tuple[str, str, object, object], int]] = {
+    "fourcast-replay/screen-controls-20261217/noaa-nws-fourcastnetgfs-pds.yaml": {
+        ("ps3", "list", 5000, None): 8405,
+        ("s7cmd", _TSV, 16, 2): 3005,
+        ("s7cmd", _TSV, 64, 2): 3005,
+        ("s7cmd", _TSV, 64, 4): 3005,
+        ("rclone", "recursive-walk", 64, None): 3005,
+        ("daft", "glob-jsonl", 32, None): 3005,
+        ("swath", "list-tsv", 64, None): 3005,
+    },
+    "nara-replay/screen-controls-20261217/nara-1950-census.yaml": {
+        ("rclone", "recursive-walk", 8, None): 6605,
+        ("s7cmd", _TSV, 64, 4): 3005,
+        ("daft", "glob-jsonl", 32, None): 3005,
+    },
+}
+
+
+@pytest.mark.parametrize("relative", sorted(SCREEN_CONTROLS))
+def test_the_screen_controls_render_on_spot_with_their_stated_limits(
+    relative: str, tmp_path: Path
+) -> None:
+    """Both plans load on the qualified build outside its qualification stage,
+    and every cell renders as one Spot n4-highcpu-8 job whose maxRunDuration is
+    the one the plan header states."""
+    plan = Plan.load(ROOT / "benchmark/plans/campaigns" / relative)
+    images = image_set(tmp_path)
+    rendered: list[tuple[tuple[str, str, object, object], int]] = []
+    for case in plan.cases:
+        assert (case.purpose, case.reps) == ("diagnostic", 1)
+        assert case.replay is not None and case.replay.capacity_status == "uncalibrated"
+        launch = context(plan, case, images)
+        attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+        request = gcp_batch.render_batch_job(
+            attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
+        )
+        policy = request["allocationPolicy"]["instances"][0]["policy"]
+        assert (policy["provisioningModel"], policy["machineType"]) == ("SPOT", "n4-highcpu-8")
+        config = dict(case.config)
+        knob = config.get("prefix_count", config.get("concurrency"))
+        cell = (case.tool, case.mode, knob, config.get("parallel_depth"))
+        duration = request["taskGroups"][0]["taskSpec"]["maxRunDuration"]
+        rendered.append((cell, int(duration.removesuffix("s"))))
+    assert len(rendered) == len(SCREEN_CONTROLS[relative])
+    assert dict(rendered) == SCREEN_CONTROLS[relative]
+
+
 GO_SCREEN_DAFT = GO_SCREEN.parent.parent / "go-screen-addendum-daft" / GO_SCREEN.name
 
 
