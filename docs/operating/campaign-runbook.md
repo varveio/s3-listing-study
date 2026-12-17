@@ -18,7 +18,8 @@ dispatched before its plan is reviewed and merged.
 - It is a procedure, not a program. Follow it top to bottom and keep each
   step's output in the state directory. A sitting is usually one dispatch;
   once a ledger exists it may hold several, each with its own render, reserve
-  and checklist (step 3, *Several dispatches in one sitting*).
+  and checklist (step 3, *Several dispatches in one sitting*). A ledger has
+  one sitting at a time (step 3, *One sitting at a time in a ledger*).
 - **Stop** at the first command that exits non-zero, and at the first
   checklist line that does not hold. A calculator answer of `undetermined`
   is a stop too: it names the missing input. The one exception is
@@ -159,14 +160,25 @@ name it has, never renamed or copied.
    latency cross-check).
 3. The fixture hashes to the plan's `fixture_sha256`, and companions to the
    rows' companion digests. For a SeekParquet dataset, keep the manifest for
-   the calculators:
+   the calculators, once per fixture: `<rung>` is the rung the fixture serves,
+   and a later stage on the same fixture (an addendum, a control) keeps the
+   manifest already saved and only hashes it:
 
    ```bash
    set -euo pipefail
    ST="<state-directory>"
-   gcloud storage cp "<directory of the plan's fixture_uri>/manifest.json" "$ST/manifests/<rung>.json"
-   sha256sum "$ST/manifests/<rung>.json"
+   M="$ST/manifests/<rung>.json"
+   if [ -e "$M" ]; then
+     echo "kept from an earlier stage: $M"
+   else
+     gcloud storage cp "<directory of the plan's fixture_uri>/manifest.json" "$M.part"
+     mv "$M.part" "$M"
+   fi
+   sha256sum "$M"
    ```
+
+   Read: the digest is the plan's `fixture_sha256` (a SeekParquet fixture's
+   digest is its manifest's bytes'); a kept manifest that differs is a stop.
 
    A Java-era parts fixture has no manifest: download its parts and let the
    harness recompute the digest (the command fails unless it is the plan's).
@@ -205,27 +217,30 @@ name it has, never renamed or copied.
    evidence the credential works, each signing tool's latest passing attempt
    that ran signed. An attempt ran signed when its case's request carried
    `"secretVariables"` in its group's render; this lists one group's signed
-   passes, and is run for each classified group, newest first, until every
-   tool that signs here has one:
+   passes, writes no file, and is run for each earlier group, newest first,
+   until every tool that signs here has one:
 
    ```bash
    set -euo pipefail
    ST="<state-directory>"
-   GROUP="<classified group>"
-   awk '/"secretVariables"/ { id = $1; sub(/\.s[0-9]+$/, "", id); print id }' \
-     "$ST/dryrun-$GROUP.txt" | sort -u > "$ST/signed-cases-$GROUP.txt"
+   GROUP="<earlier group>"
    jq -r '.result.attempts[] | select(.class == "pass") | .facts.attempt_id' \
      "$ST/classify-$GROUP.json" \
-     | awk 'FILENAME == ARGV[1] { signed[$0] = 1; next }
+     | awk 'FILENAME == ARGV[1] {
+              if (/"secretVariables"/) { id = $1; sub(/\.s[0-9]+$/, "", id); signed[id] = 1 }
+              next }
             { id = $1; sub(/\.s[0-9]+$/, "", id); if (id in signed) print $1 }' \
-         "$ST/signed-cases-$GROUP.txt" -
+         "$ST/dryrun-$GROUP.txt" -
    ```
 
-   Attempts are listed oldest first, so the record is, per signing tool, the
-   **last** line beginning with the tool's name in the newest group that has
-   one, with that group. When no classified group has one (a first
-   launch, or a tool that has not signed before), record that, and ask the
-   owner whether a signed canary runs before this dispatch.
+   A group with no classify output (*Stages that are not rungs*) has no
+   classes: in its place, the `jq` line becomes `printf '%s\n' "<attempt id>"
+   ...`, listing the attempts its stage's record judges passing. Attempts are
+   listed oldest first, so the record is, per signing tool, the **last** line
+   beginning with the tool's name in the newest group that has one, with that
+   group. When no earlier group has one (a first launch, or a tool that has
+   not signed before), record that, and ask the owner whether a signed canary
+   runs before this dispatch.
 
 ## 3. Reserve
 
@@ -241,7 +256,7 @@ uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" stat
 awk '$1 != "slot"' "$ST/status-<group>-<stage>.txt" | wc -l                     # attempts used
 awk '$1 != "slot" && $2 != "NOT_CREATED"' "$ST/status-<group>-<stage>.txt" | wc -l  # before adjustment
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
-EXPORT="$ST/jobs-$STAMP.json"
+EXPORT="$ST/jobs-$STAMP-<group>-<stage>.json"
 test ! -e "$EXPORT"
 gcloud batch jobs list --project "$PROJECT" --location "$REGION" \
   --filter "labels.suite=$SUITE" --format json > "$EXPORT.part"
@@ -253,6 +268,11 @@ chmod a-w "$EXPORT"
 ahead of a dispatch, `replace` ahead of replacements, and `settled-1`,
 `settled-2`, ... after each settlement of the group, numbered in order (step 5
 after the first dispatch is `settled-1`, after a retry `settled-2`).
+`<group>` is the group the reading is taken for; a reading that serves
+several groups (a sitting's `before` under *Several dispatches in one
+sitting*, or the settlement of groups dispatched together) is named for the
+first of them, and the launch record lists the groups it covers. The status
+file and the export of one run share `<group>-<stage>`.
 `status` has no JSON form: each attempt is one line, slots begin with `slot`.
 The first count is **attempts used**. **Jobs created** is the second count
 less every `ACCEPTED` attempt whose job was never created: `status` shows it
@@ -313,8 +333,11 @@ Then run **exactly one** of:
 
 Read: `fits` is `true`, both comparisons hold, and (3A) `spent_basis` prices
 as many jobs as the jobs created. A job still running in an export stops the
-reserve until it settles; another launch's outstanding job is added as
-`--outstanding MACHINE=MAX_RUN_SECONDS`. If `fits` is false, nothing is
+reserve until it settles: `reserve` prices settled jobs only, so wait, and
+take the reading again with the next stage. `--outstanding
+MACHINE=MAX_RUN_SECONDS` is only for this sitting's own jobs, in the one
+place this page uses it: the earlier dispatches of *Several dispatches in one
+sitting*, priced from a reading taken before them. If `fits` is false, nothing is
 dispatched; the owner decides what the ceiling sets aside.
 
 ### Several dispatches in one sitting
@@ -394,6 +417,42 @@ Read as for 3A, against the `before` reading's jobs created, and
 needs a ledger: a campaign's first launch (3B) is one dispatch. After
 the last dispatch, step 5's settled reading is the sitting's next fresh one.
 
+### One sitting at a time in a ledger
+
+A ledger has one sitting at a time, whatever the stage. A second sitting
+starts only when every job of the campaign's suite has settled, as the
+provider reports it, and the ledger shows no unsettled attempt. Overlap is
+unsafe for three reasons in the code:
+
+- `poll` writes the provider's state through for every unsettled row of the
+  ledger, whatever its group, and when an attempt settles it resolves the
+  slots its group owes, which can submit their jobs.
+- `reserve` prices settled jobs only and refuses a job with no terminal
+  record in the exports it is passed, so another sitting's running job stops
+  every reserve.
+- `reserve` and `status` are readings taken apart from `submit`, which checks
+  no ceiling: nothing makes a reading and the submit it allows one step.
+
+The new sitting's first reading (step 3's first block, stage `before`) shows
+whether it may start:
+
+```bash
+set -euo pipefail
+ST="<state-directory>"
+jq -r '.[] | select(.status.state | IN("SUCCEEDED", "FAILED", "CANCELLED") | not)
+  | [.name, .status.state] | @tsv' "$ST/jobs-<stamp>-<group>-before.json"
+awk '$1 != "slot" && $2 !~ /^(SUCCEEDED|FAILED|NOT_CREATED|CANCELLED|ACCEPTED)$/' \
+  "$ST/status-<group>-before.txt"
+```
+
+Read: both print nothing. Anything printed means the earlier sitting is still
+at work: nothing is dispatched; wait, and take the reading again with the next
+stage (`before-2`, ...). The export counts access-check jobs too, which have
+no ledger row. A slot still `BLOCKED` in a group whose attempts have all
+settled is not dispatched by `poll`, which resolves a group's slots only when
+one of that group's attempts settles; a retry of that group pays it, and that
+retry is a dispatch of its own sitting.
+
 ## 4. Submit
 
 Before this block, check that:
@@ -405,7 +464,8 @@ Before this block, check that:
   jobs created; for a later dispatch of the sitting, all of that holds of
   the `before` reading, no earlier job of the sitting has outlasted its
   reservation, the attempts dispatched since are added to its attempts used,
-  and each of their jobs is outstanding; for 3B: there is no
+  and each of their jobs is outstanding; the reading showed no other
+  sitting at work (*One sitting at a time in a ledger*); for 3B: there is no
   ledger, and the reserve states zero
   attempts used and zero spend (`--attempts-used 0`, `--spent-usd 0`);
 - `reserve` ran on this render with those inputs and says `fits: true`, with
@@ -429,10 +489,21 @@ uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" subm
 set -euo pipefail
 ST="<state-directory>"
 uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" poll --watch --interval 600
+uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" status --group "<group>" \
+  | awk '($1 != "slot" && $2 !~ /^(SUCCEEDED|FAILED|NOT_CREATED|CANCELLED|ACCEPTED)$/) || ($1 == "slot" && $3 == "BLOCKED")'
 ```
 
 A rung whose cells run for tens of minutes is polled every ten minutes or less
-often. When every row is settled, run step 3's first block again with the
+often. `poll --watch` stops once every attempt that was unsettled when a pass
+began has settled; an attempt that a slot submitted during that pass is not
+among them. So, for every stage, the group is settled only when the `status`
+after the poll prints no attempt line; if it prints one, run the block again.
+A `BLOCKED` slot printed once every attempt has settled is owed, and step 6
+accounts for it (a retry pays it; `accept-failure` declares it absent). A
+slot `status` marks `OWED, nothing can pay it`, with no failed producer to
+accept, is declared absent with `accept-failure --slot <group>/<n>`; check
+that `status` then shows it `ABANDONED`. With
+several groups, the block runs for each. When every row is settled, run step 3's first block again with the
 next `settled-<n>` stage, for a new, read-only `jobs-*.json` export: the only
 record of a Spot preemption, and spend's basis.
 
@@ -507,10 +578,11 @@ replacement does not render, none of the proposal is dispatched.
    the job name, destination and attempt id, and the group id, which must be
    exactly the new group, `<group>-r1`.
 
-3. Reserve the whole proposal: one `--propose MACHINE=MAX_RUN_SECONDS` per
-   retried attempt (its first attempt's frozen machine type and
-   `maxRunDuration`), the re-submissions' render when there is one, and an
-   `--outstanding` for any job still running. First run step 3's first block
+3. Wait until every job of the suite has settled: a fresh export holding a
+   running job stops the reserve. Then reserve the whole proposal: one
+   `--propose MACHINE=MAX_RUN_SECONDS` per retried attempt (its first
+   attempt's frozen machine type and `maxRunDuration`) and the
+   re-submissions' render when there is one. First run step 3's first block
    again, in this sitting, with stage `replace`, for the attempts used, the
    jobs created and a fresh export:
 
@@ -531,7 +603,7 @@ replacement does not render, none of the proposal is dispatched.
    a first attempt owed its replacement; every listed re-submission rendered
    in item 2 of this sitting and its requests were compared; the reserve in
    item 3 covers the whole proposal (one `--propose` per swept attempt, the
-   re-submissions' render) and every outstanding job; its attempts used came
+   re-submissions' render); its attempts used came
    from step 3's `status` run in this sitting; every provider export,
    including this sitting's, is present, and the jobs it priced equal the
    jobs created; and it says `fits: true` with both comparisons within their
@@ -748,7 +820,8 @@ a reviewed decision instead. The judgement, with attempt ids, goes in the
 record page beside the stage's receipt. `report.py`'s exit 1 is read as in
 step 7, with that judgement in place of classify's class.
 
-Two of the steps read classify outputs, which these groups do not have. Step
+Steps 2, 3 and 7 read classify outputs, which these groups do not have. Step
+2's signed passes come from the stage's record, as step 2 says. Step
 3's jobs-created adjustment takes, for each such group, its accepted
 never-created attempts from the ledger, where `accept-failure` records them
 (state `ACCEPTED`, detail `accepted NOT_CREATED`), read-only:
@@ -791,6 +864,40 @@ Read: `evidence.txt` has one line per attempt of the group (`status --group
 and its evidence state; a failed copy of a bound result is a stop. Then
 extract as in step 7.
 
+Nor does `classify` read these groups' preemptions: it needs a rules file.
+A confirmed Spot preemption, the one replacement a diagnostic or control
+allows, is read from the exports with the harness's own reader, as `classify`
+reads it:
+
+```bash
+set -euo pipefail
+ST="<state-directory>"
+EXPORTS=("$ST"/jobs-*.json)
+uv run python -c 'import sys; from pathlib import Path
+from benchmark.ledger import attempt_rows, ledger
+from benchmark.rules import PROVIDER_TERMINAL, load_jobs, provider_name
+jobs = load_jobs([Path(p) for p in sys.argv[3:]])
+undetermined = 0
+with ledger(sys.argv[1], readonly=True) as con:
+    for r in attempt_rows(con, group_id=sys.argv[2]):
+        if r["state"] == "NOT_CREATED" or str(r["state_detail"] or "").startswith("accepted NOT_CREATED"):
+            print(r["attempt_id"], "never-created")
+            continue
+        job = jobs.get(provider_name(r)) or {"state": "no record"}
+        if job["state"] not in PROVIDER_TERMINAL:
+            undetermined += 1
+            print(r["attempt_id"], "undetermined:", job["state"])
+            continue
+        print(r["attempt_id"], job["state"], "preempted" if job["preempted"] else "not-preempted")
+sys.exit(1 if undetermined else 0)' "$ST/campaign.db" "<group>" "${EXPORTS[@]}"
+```
+
+Read: one line per attempt of the group; `preempted` is a provider-confirmed
+preemption, and an attempt never created has no job. The block exits 1 when
+an attempt has no settled record in any export, or its exports' terminal
+records disagree (`conflict`): the reading is undetermined, and the stage
+stops for a person. The judgement cites the exports read.
+
 ## Before a live-S3 dispatch: the effective-access check
 
 A live plan whose cells sign is dispatched only after the effective-access
@@ -804,10 +911,22 @@ authenticated worker, Spot):
 ```bash
 set -euo pipefail
 ST="<state-directory>"; source "<playbook-settings.sh>"
+OUT=$(mktemp "$ST/access-check-render.XXXXXX")
 uv run python -m benchmark.live_access_check submit --plan "<live plan.yaml>" \
   --suite "$SUITE" --image-set "$ST/images-<revision>.json" "${PROVIDER[@]}" \
-  --dry-run > "$ST/access-check-render.txt"
+  --dry-run > "$OUT"
+J=$(awk '$1 == "job" { print $2; exit }' "$OUT")
+test -n "$J"
+test ! -e "$ST/access-check-render-$J.txt"
+mv "$OUT" "$ST/access-check-render-$J.txt"
+echo "$ST/access-check-render-$J.txt"
 ```
+
+Each output is kept under the job name it prints first
+(`<suite>-access-<YYYYMMDD-HHMMSS>`, from the UTC time it ran), so a second
+check never overwrites the first's files. The name is minted at each run, so
+the submitted job's name may differ from the render's: the job is the one
+the submit printed.
 
 Then reserve it, before it is submitted. The job carries the campaign's suite label,
 so it is in every provider export the reserve prices, but it has no ledger
@@ -827,10 +946,19 @@ With a reserve that fits, submit it, in a block of its own:
 ```bash
 set -euo pipefail
 ST="<state-directory>"; source "<playbook-settings.sh>"
+OUT=$(mktemp "$ST/access-check-submit.XXXXXX")
+echo "output: $OUT"
 uv run python -m benchmark.live_access_check submit --plan "<live plan.yaml>" \
   --suite "$SUITE" --image-set "$ST/images-<revision>.json" "${PROVIDER[@]}" \
-  | tee "$ST/access-check-submit.txt"
+  | tee "$OUT"
+J=$(awk '$1 == "job" { print $2; exit }' "$OUT")
+test -n "$J"
+test ! -e "$ST/access-check-submit-$J.txt"
+mv "$OUT" "$ST/access-check-submit-$J.txt"
 ```
+
+If this block stops after the submit, its output, the job's name on its first
+line, stays in the file it named first.
 
 The job has no ledger row and no `result.json`, so `poll` cannot settle it.
 It has settled when the provider shows it terminal and its record object
@@ -853,16 +981,33 @@ The toolbox in that image set must carry this revision's
 `live_access_check.py`; the job refuses otherwise. When the job has settled,
 copy its record from the path the submit printed into
 `receipts/<bucket>-access-check-<YYYYMMDD>/`, unchanged, with a README, and
-commit it whatever it says. Read it from the commit:
+commit it whatever it says. `<YYYYMMDD>` is the date in the job's name; a
+later check of the same bucket on that date takes
+`<bucket>-access-check-<YYYYMMDD>-<HHMMSS>/`, the time in its job's name, and
+the first keeps its name. The README names the plan and the job, as the
+submit printed it. The gate below reads the latest committed record, so the
+commit is made before the first cell is submitted (a local commit is enough
+for the gate). Read it from the commit:
 
 ```bash
 set -euo pipefail
-jq '{outcome, plan_sha256, bucket, prefix, region, auth_role, finished_at,
-     checks: (.checks // {} | map_values(.outcome)),
-     requests: [.requests[]? | {check, status, error_code}]}' \
-  "receipts/<bucket>-access-check-<YYYYMMDD>/access-check-record.json"
+R="receipts/<record directory>/access-check-record.json"
+git cat-file -e "HEAD:$R"
+git diff --quiet HEAD -- "$R"
+git show "HEAD:$R" | jq '{outcome, job_name, plan_sha256, bucket, prefix, region, auth_role,
+     finished_at, checks: (.checks // {} | map_values(.outcome)),
+     requests: [.requests[]? | {check, status, error_code}]}'
 sha256sum "<live plan.yaml>"
 ```
+
+The block stops unless the record is committed and the working tree holds
+the same bytes. A record that is withheld carries no plan, job or time, so
+checks are ordered by the job each README names, whose name carries the time
+its submit ran, and tied to a plan by the plan each README names; where the
+record carries `job_name`, it must be that job. The latest committed record
+for a plan is the one whose job is latest among the checks whose README names
+the plan. If a check of the bucket has no README naming its plan and job, it
+cannot be ordered: stop.
 
 Before the first live submission, and on every refreshed check, check that:
 
@@ -940,7 +1085,10 @@ doubt, and ends the stage.
 The stage may run again only as a whole, from the access check, in a later
 sitting, in fresh groups, with `--repeat` on every cell (the ledger refuses a
 case that already has a successful attempt without it). Every sitting's rows
-are kept.
+are kept. A dry run reads no ledger and renders each case at the ordinal a
+first launch would give it, so a repeat's render shows `.s1` while its submit
+takes the case's next ordinal in the ledger (`.s2`, ...), and the job name and
+result prefix differ from the render's in that ordinal alone.
 
 ## What is asked of the owner
 
