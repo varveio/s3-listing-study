@@ -1490,18 +1490,47 @@ def render_launch(
 
 
 def qualified_launch_options(options: BatchOptions, plan: Plan, path: Path) -> BatchOptions:
-    """``options`` carrying the grant to launch an unqualified replay image, if any.
+    """``options`` with the grant derived afresh from the plan being launched.
 
-    Granted only to a plan loaded from that image's own qualification stage
-    (``replay.qualification_grant``); every other launch carries none, and the
-    render boundary refuses an unqualified image without it.
+    Any grant the incoming options carry is dropped: only a plan loaded from an
+    unqualified image's own qualification stage earns one
+    (``replay.qualification_grant``), and it names that stage.
     """
-    if plan.replay is None:
-        return options
-    grant = replay_contract.qualification_grant(
-        plan.replay.backend, path, bench.bench_dir() / "campaigns"
+    grant = (
+        None
+        if plan.replay is None
+        else replay_contract.qualification_grant(
+            plan.replay.backend, path, bench.bench_dir() / "campaigns"
+        )
     )
-    return replace(options, replay_qualification=grant) if grant is not None else options
+    return replace(options, replay_qualification=grant)
+
+
+def stage_defines_case(stage: str, attempt: Attempt) -> bool:
+    """Whether a plan in the qualification ``stage`` defines ``attempt``'s case.
+
+    The stage's plans are loaded afresh from the campaign tree, so a grant
+    carried on options or read back from a frozen request is checked against
+    the plans, not trusted: the attempt's tool, config and replay document must
+    be one of their resolved cases.
+    """
+    campaigns = (bench.bench_dir() / "campaigns").resolve()
+    directory = (campaigns / stage).resolve()
+    if directory.parent.parent != campaigns or not directory.is_dir():
+        return False
+    config = json.loads(attempt.config)
+    for path in sorted(directory.rglob("*.yaml")):
+        if path.name.endswith(".rules.yaml"):
+            continue
+        for case in bench.Plan.load(path).cases:
+            if (
+                case.tool == attempt.tool
+                and case.replay is not None
+                and case.replay.canonical_json() == attempt.replay
+                and dict(case.config) == config
+            ):
+                return True
+    return False
 
 
 def cmd_submit(args: argparse.Namespace) -> int:

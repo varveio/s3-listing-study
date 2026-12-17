@@ -1717,10 +1717,10 @@ def test_the_instrument_qualification_arms_differ_only_as_declared() -> None:
     image, and new-b only in the image and the two declared index fields.
 
     It compares resolved settings (replay document, mode, config, resources,
-    timeout, role, purpose, repetitions), not case ids: an attempt's case id
-    also hashes the toolbox's tool and platform slices, so the old arm's ids
-    match the rung's recorded ones only under the toolbox the rung ran on, and
-    a rebuilt toolbox gives both arms new ids."""
+    timeout, role, purpose, repetitions), and then recomputes the old arm's
+    case ids with the tool and platform slices the NARA receipt records for
+    the rung's two cells: they are the rung's recorded ids. Under a rebuilt
+    toolbox both arms get new ids."""
     nara = ROOT / "benchmark/plans/campaigns/nara-replay"
     stage = nara / "instrument-qualification-8506a81af0be"
 
@@ -1763,6 +1763,25 @@ def test_the_instrument_qualification_arms_differ_only_as_declared() -> None:
             replay_list_index_max_bytes=268435456,
         )
         assert new_b[key]["replay"] == expected_b and new_b[key]["rest"] == cell["rest"]
+
+    from benchmark import campaign
+
+    receipt = json.loads((ROOT / "receipts/nara-go-screen-20261216/receipt.json").read_text())
+    resolved = receipt["resolved_cases"]
+    plan = bench.Plan.load(stage / "old/nara-1950-census.yaml")
+    recorded = {"s7cmd": "s7cmd.13d9eeb44e9a", "s3p": "s3p.f65153832eb5"}
+    for case in plan.cases:
+        inputs = resolved[recorded[case.tool]]
+        minted, _ = campaign.case_identity(
+            case,
+            auth_role=case.auth_role,
+            target_bucket=plan.bucket,
+            target_region=plan.region,
+            location=inputs["environment"]["location"],
+            tool_slice=inputs["tool_slice_sha256"],
+            platform=inputs["platform_sha256"],
+        )
+        assert minted == recorded[case.tool]
 
 
 QUALIFICATION_STAGE = (

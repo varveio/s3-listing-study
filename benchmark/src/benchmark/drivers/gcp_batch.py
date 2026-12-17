@@ -29,6 +29,7 @@ from benchmark.campaign import (
     load_image_set,
     result_prefix_for,
     settle_dependents,
+    stage_defines_case,
     worker_argument_pairs,
 )
 from benchmark.contract import CREDENTIAL_ENV_VAR, canonical_json
@@ -514,10 +515,22 @@ def render_batch_job(
             )
         # Stating Go is a claim about the image; only an approved digest backs it.
         try:
-            replay_contract.require_launchable_image(backend, options.replay_qualification)
+            image_entry = replay_contract.require_launchable_image(
+                backend, options.replay_qualification
+            )
             replay_contract.require_image_supports(replay)
         except replay_contract.ReplayError as exc:
             raise CampaignError(str(exc)) from None
+        if not image_entry.qualified and not stage_defines_case(
+            str(options.replay_qualification), attempt
+        ):
+            # The grant names a stage; only a case that stage's plans define may
+            # use it, whatever plan or retry it arrived with.
+            raise CampaignError(
+                f"{attempt.attempt_id} is not a case of the qualification stage "
+                f"{options.replay_qualification}: "
+                + replay_contract.unqualified_refusal(image_entry)
+            )
         # The Go contract refuses a case without a staged fixture.
         assert backend.fixture_uri is not None
         allocation = replay.allocation
@@ -640,9 +653,8 @@ def render_batch_job(
                     **_server_environment(allocation),
                     # Only a launch of an unqualified image carries it.
                     **(
-                        {REPLAY_QUALIFICATION_ENV: options.replay_qualification}
-                        if options.replay_qualification
-                        == backend.server_image_uri.rpartition("@")[2]
+                        {REPLAY_QUALIFICATION_ENV: str(options.replay_qualification)}
+                        if not image_entry.qualified
                         else {}
                     ),
                 }

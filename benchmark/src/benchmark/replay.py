@@ -208,17 +208,20 @@ def in_qualification_stage(image: ReplayImage, plan_path: Path, campaigns_root: 
 def qualification_grant(
     backend: ReplayBackend, plan_path: Path, campaigns_root: Path
 ) -> str | None:
-    """The unqualified image digest this plan may launch, or ``None``.
+    """The qualification stage this plan earns, or ``None``.
 
-    Verified once, when the plan is loaded for submission, and carried to the
-    render boundary (``BatchOptions.replay_qualification``) and from a frozen
-    request into its retry.
+    The stage is the plan's ``<fixture stage>/instrument-qualification-<commit>``
+    directory relative to the campaign tree, granted only when the plan names an
+    unqualified image and lies in that image's own stage. The render boundary
+    accepts the image only for a case one of that stage's plans defines.
     """
     entry = _image_entry(backend)
     if entry is None or entry[1].qualified:
         return None
-    digest, image = entry
-    return digest if in_qualification_stage(image, plan_path, campaigns_root) else None
+    if not in_qualification_stage(entry[1], plan_path, campaigns_root):
+        return None
+    parts = plan_path.resolve().relative_to(campaigns_root.resolve()).parts
+    return f"{parts[0]}/{parts[1]}"
 
 
 def unqualified_refusal(image: ReplayImage) -> str:
@@ -243,10 +246,15 @@ def unqualified_image_refusal(
 
 
 def require_launchable_image(backend: ReplayBackend, granted: str | None) -> ReplayImage:
-    """The render boundary's check: approved, and qualified or granted for this launch."""
+    """The render boundary's first check: approved, and qualified or granted a stage.
+
+    A granted stage must be this image's own; whether the case is one that
+    stage's plans define is checked beside it, where the plans can be loaded.
+    """
     image = require_approved_go_image(backend.server_image_uri)
-    digest = backend.server_image_uri.rpartition("@")[2]
-    if not image.qualified and granted != digest:
+    if image.qualified:
+        return image
+    if granted is None or granted.split("/")[-1] != qualification_stage(image):
         raise ReplayError(unqualified_refusal(image))
     return image
 
