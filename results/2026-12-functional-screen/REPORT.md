@@ -1,6 +1,6 @@
 # A functional screen of S3 listing tools on the Go replay server
 
-Release `2026-12-functional-screen` · data as of 2026-12-17 · 64 settled attempts
+Release `2026-12-functional-screen` · data as of 2026-12-17 · 74 settled attempts
 
 This is the written companion to the data in this directory. Every number is
 quoted from `attempts.jsonl`, `summary.csv`, `fixtures.json` or `manifest.json`
@@ -19,7 +19,8 @@ change — 2026-12-16" and the dated changes after it). Each row records whether
 a configuration completed against a fixture, the row count it returned
 against the fixture's staged count, the requests the server answered, the
 subject's peak memory and CPU seconds, and the grade of the instrument's
-server-pressure gate.
+server-pressure gate. The release also carries the screen's ten controls and
+revisits, which are not rungs and change no outcome of it.
 
 It is a **functional screen**. It settles what ran and what each run returned.
 It does not settle speed, and nothing in it orders tools. The
@@ -56,9 +57,9 @@ What one attempt per cell can say. Rule 1's classes record operational
 outcomes, not causes, and the attribution they imply is asymmetric: a pressure
 grade turns a timeout into unresolved infrastructure, while an attempt with no
 bound evidence, which says nothing about the tool, used up the one replacement
-of the ps3 prefix-count 5000 cell. Each cell ran once, on Spot, so no row
-establishes reliability, repeatability, scaling with width or size, or a best
-width.
+of the ps3 prefix-count 5000 cell. Each cell ran once on Spot, and ten were
+repeated once by the controls and revisits; no row establishes reliability,
+repeatability, scaling with width or size, or a best width.
 
 ## Who is behind this
 
@@ -69,7 +70,8 @@ the step at which each of its configurations left.
 
 ## The funnel
 
-Three selection rungs, a selection, and one post-selection diagnostic:
+Three selection rungs, a selection, one post-selection diagnostic, and the
+screen's controls and revisits:
 
 | stage | fixture | staged rows | record |
 | --- | --- | ---: | --- |
@@ -78,6 +80,7 @@ Three selection rungs, a selection, and one post-selection diagnostic:
 | rung 3 | `real-changesets/current-2908fdf` (flat) | 13,868,442 | [record](../../receipts/real-changesets-go-screen-20261216/RUNG.md); [addenda](../../receipts/real-changesets-go-screen-addendum-daft-20261216/RUNG.md) |
 | selection | — | — | [selection record](../../receipts/2026-12-screen-selection.md) |
 | post-selection diagnostic | `aws-public-blockchain/seekparquet-c4a42eb4e7fb` (blockchain) | 143,008,674 | [record](../../receipts/aws-public-blockchain-post-selection-diagnostic-20261217/RECORD.md) |
+| controls and revisits | FourCast and NARA, as above | as above | [FourCast record](../../receipts/fourcast-screen-controls-20261217/RECORD.md); [NARA record](../../receipts/nara-screen-controls-20261217/RECORD.md) |
 
 The staged counts are `fixtures.json`'s `object_count`: from each verified
 SeekParquet manifest, and for flat from its staged bundle summary. On NARA,
@@ -89,36 +92,36 @@ through an addendum on the same fixture, box and rules.
 
 ## Outcome matrix
 
-| configuration | FourCast | NARA | flat | blockchain |
-| --- | --- | --- | --- | --- |
-| aws-cli s3api-v2-text (serial) | passed | not run: serial (rule 3) | not run: serial (rule 3) | not run |
-| daft glob-jsonl c8 | passed | passed | passed | not run |
-| daft glob-jsonl c32 | passed | passed | passed | not run |
-| datachain list-storage-tsv, range_listing off | passed | not run: diagnostic of the knob | not run: diagnostic of the knob | not run |
-| datachain list-storage-tsv, range_listing on | passed | passed | passed | not run |
-| datachain read-storage-snapshot, range_listing off | passed | not run: diagnostic of the knob | not run: diagnostic of the knob | not run |
-| datachain read-storage-snapshot, range_listing on | passed | passed | passed | not run |
-| minio-mc recursive-json (serial) | passed | not run: serial (rule 3) | not run: serial (rule 3) | not run |
-| obstore stream-jsonl (serial) | passed | not run: serial (rule 3) | not run: serial (rule 3) | not run |
-| ps3 list, prefix-count 500 | passed | passed | passed | not run |
-| ps3 list, prefix-count 5000 | unresolved | not run: did not pass | not run | not run |
-| rclone recursive-fastlist (serial) | passed | not run: serial (rule 3) | not run: serial (rule 3) | not run |
-| rclone recursive-walk c8 | passed | the tool's result (timeout below the walk's floor; see NARA) | not run: did not pass | not run |
-| rclone recursive-walk c64 | passed | passed | the tool's result | not run |
-| s3-fast-list list (serial) | passed | not run: rules 2 and 3 | not run | not run |
-| s3-fast-list list-hinted-fixture c16 (assisted) | passed | not run: assisted | not run: assisted | not run |
-| s3-fast-list list-hinted-fixture c100 (assisted) | passed | not run: assisted | not run: assisted | not run |
-| s3kor list (serial) | passed | not run: serial (rule 3) | not run: serial (rule 3) | not run |
-| s3p ls-raw c16 | passed | passed | passed | not run |
-| s3p ls-raw c100 | passed | passed | passed | completed |
-| s5cmd fanout-fixture-with-dirs c64 (assisted) | passed | not run: assisted | not run: assisted | not run |
-| s5cmd fanout-fixture-with-dirs c256 (assisted) | passed | not run: assisted | not run: assisted | not run |
-| s5cmd recursive-with-dirs (serial) | passed | not run: serial (rule 3) | not run: serial (rule 3) | not run |
-| s7cmd recursive-tsv-nosort c16, depth 2 | passed | passed | passed | not run |
-| s7cmd recursive-tsv-nosort c64, depth 2 | passed | passed | passed | completed |
-| s7cmd recursive-tsv-nosort c64, depth 4 | passed | passed | passed | not run |
-| swath list-tsv c16 | passed | passed | passed | not run |
-| swath list-tsv c64 | passed | passed | passed | not run |
+| configuration | FourCast | NARA | flat | blockchain | control or revisit |
+| --- | --- | --- | --- | --- | --- |
+| aws-cli s3api-v2-text (serial) | passed | not run: serial (rule 3) | not run: serial (rule 3) | not run | — |
+| daft glob-jsonl c8 | passed | passed | passed | not run | — |
+| daft glob-jsonl c32 | passed | passed | passed | not run | FourCast and NARA controls: completed |
+| datachain list-storage-tsv, range_listing off | passed | not run: diagnostic of the knob | not run: diagnostic of the knob | not run | — |
+| datachain list-storage-tsv, range_listing on | passed | passed | passed | not run | — |
+| datachain read-storage-snapshot, range_listing off | passed | not run: diagnostic of the knob | not run: diagnostic of the knob | not run | — |
+| datachain read-storage-snapshot, range_listing on | passed | passed | passed | not run | — |
+| minio-mc recursive-json (serial) | passed | not run: serial (rule 3) | not run: serial (rule 3) | not run | — |
+| obstore stream-jsonl (serial) | passed | not run: serial (rule 3) | not run: serial (rule 3) | not run | — |
+| ps3 list, prefix-count 500 | passed | passed | passed | not run | — |
+| ps3 list, prefix-count 5000 | unresolved | not run: did not pass | not run | not run | FourCast revisit: completed; cell stays unresolved |
+| rclone recursive-fastlist (serial) | passed | not run: serial (rule 3) | not run: serial (rule 3) | not run | — |
+| rclone recursive-walk c8 | passed | the tool's result (timeout below the walk's floor; see NARA) | not run: did not pass | not run | NARA revisit: completed; class unchanged |
+| rclone recursive-walk c64 | passed | passed | the tool's result | not run | FourCast control: completed |
+| s3-fast-list list (serial) | passed | not run: rules 2 and 3 | not run | not run | — |
+| s3-fast-list list-hinted-fixture c16 (assisted) | passed | not run: assisted | not run: assisted | not run | — |
+| s3-fast-list list-hinted-fixture c100 (assisted) | passed | not run: assisted | not run: assisted | not run | — |
+| s3kor list (serial) | passed | not run: serial (rule 3) | not run: serial (rule 3) | not run | — |
+| s3p ls-raw c16 | passed | passed | passed | not run | — |
+| s3p ls-raw c100 | passed | passed | passed | completed | — |
+| s5cmd fanout-fixture-with-dirs c64 (assisted) | passed | not run: assisted | not run: assisted | not run | — |
+| s5cmd fanout-fixture-with-dirs c256 (assisted) | passed | not run: assisted | not run: assisted | not run | — |
+| s5cmd recursive-with-dirs (serial) | passed | not run: serial (rule 3) | not run: serial (rule 3) | not run | — |
+| s7cmd recursive-tsv-nosort c16, depth 2 | passed | passed | passed | not run | FourCast control: completed |
+| s7cmd recursive-tsv-nosort c64, depth 2 | passed | passed | passed | completed | FourCast control: completed |
+| s7cmd recursive-tsv-nosort c64, depth 4 | passed | passed | passed | not run | FourCast and NARA controls: completed |
+| swath list-tsv c16 | passed | passed | passed | not run | — |
+| swath list-tsv c64 | passed | passed | passed | not run | FourCast control: completed |
 
 | status | cells |
 | --- | ---: |
@@ -127,6 +130,10 @@ through an addendum on the same fixture, box and rules.
 | the tool's result | 2 |
 | unresolved | 1 |
 | not run | 55 |
+
+The status tally counts the four fixture columns. The last column's ten
+attempts all completed; they are read in "Controls and revisits" and change
+no class above.
 
 Each cell is checked against the rows below and the rung records. "Serial
 (rule 3)": rule 3 runs a single continuation chain on the first rung only, and
@@ -209,7 +216,9 @@ every outcome field is `null`, and both figures draw it with no bar, labelled
 "no bound evidence", not zero (`evidence-not-bound` in the manifest). Rule 1 treats such an attempt
 as inconclusive, so the cell had its one replacement. The replacement timed
 out on a `PRESSURE_DEGRADED` attempt, which rule 1 counts as unresolved
-infrastructure, so the cell is unresolved (the NARA plan's header).
+infrastructure, so the cell is unresolved (the NARA plan's header). Its
+revisit, under a longer limit, completed on a `PRESSURE_DEGRADED` attempt;
+as registered, the cell stays unresolved ("Controls and revisits").
 
 ### NARA (minimum 13,541 pages)
 
@@ -247,7 +256,10 @@ least time the walk could take at this width on this fixture
 | requests the server answered | 279,263 | `rclone.4c5873f81674.s1` |
 
 The flat plan made the same check for its single-chain cells and raised its
-timeout to 5,400 s; the NARA plan made none. The instrument's own
+timeout to 5,400 s; the NARA plan made none. The walk's revisit at that limit
+completed with 482,313 structure probes and nothing else, which is consistent
+with the premise above; the original class stands ("Controls and revisits").
+The instrument's own
 qualification attempts on this fixture are in the instrument section.
 
 ### Flat (minimum 13,869 pages)
@@ -287,10 +299,11 @@ Both Daft peaks exceeded their projections and stayed below the ceiling.
 
 ### Request counts the rows do not explain
 
-Two observations about the passing ps3 attempts, whose relation this report
-leaves open. In the rows, each one's request total is one above its page-shape
-count. Separately, each receipt's grading extract records one 4xx answer for
-each of them (the FourCast, NARA and flat receipts' `grading.json`). In the
+Two observations about the ps3 attempts that completed, the revisit included,
+whose relation this report leaves open. In the rows, each one's request total
+is one above its page-shape count. Separately, each receipt's grading extract
+records one 4xx answer for each of them (the FourCast, NARA, flat and FourCast
+controls receipts' `grading.json`). In the
 attempts that timed out, the per-shape count exceeds the total:
 
 | attempt | total answered | per-shape sum |
@@ -303,8 +316,10 @@ not explain the difference.
 
 ### The figures
 
-Both figures list the same 58 attempts in the tables' order, with a literal
-label per attempt (tool, distinguishing settings, fixture). A bar's colour
+Both figures list the same 68 attempts in the tables' order, each control or
+revisit after its original, with a literal label per attempt (tool,
+distinguishing settings, fixture, and "control" or "revisit" where it is
+one). A bar's colour
 encodes its fixture's bucket, named in a legend under the title, and nothing
 else. The attempt with no bound evidence is drawn with no bar, and the three
 attempts that did not complete are labelled "partial". Each caption carries
@@ -404,6 +419,56 @@ diagnostics — 2026-12-17" counts it as the first of the three.
 | 3 | 94.5 ms | 0.5 % |
 | median | 96.8 ms | 3.0 %, within it |
 
+## Controls and revisits
+
+Ten attempts declared after the selection and before their data, under the
+methodology's "Screen controls and revisits — 2026-12-17"
+(`screen-controls-not-rungs`). They are descriptive: not rungs, no
+eligibility, no original reclassified, the selection unchanged, and nothing
+inferred about cause. Each ran once on the build from Swath `main` at
+`8506a81af0be`, otherwise as its original cell; none is a cell that build was
+qualified on. All ten completed with the staged count, none was
+preempted, and every answer was 2xx except the ps3 revisit's one 4xx
+([FourCast record](../../receipts/fourcast-screen-controls-20261217/RECORD.md),
+[NARA record](../../receipts/nara-screen-controls-20261217/RECORD.md)).
+
+**The revisits.** Two cells that timed out under their original limits:
+
+| cell | original | revisit | limit | rows / staged | requests: page / delimiter / pivot | grade | registered reading |
+| --- | --- | --- | ---: | --- | --- | --- | --- |
+| rclone recursive-walk c8, NARA | `rclone.4c5873f81674.s1` | `rclone.25c8b8362867.s1` | 5,400 s | 13,540,306 / 13,540,306 | 0 / 482,313 / 0 | TIMING_VALID | consistent with the premise; the original class is unchanged |
+| ps3 list prefix-count 5000, FourCast | `ps3.0b5e4e28d5ae.s2` | `ps3.e6de221da23e.s1` | 7,200 s | 4,081,170 / 4,081,170 | 666,666 / 0 / 0 | PRESSURE_DEGRADED | completed within 7,200 s on a pressure-graded attempt; the cell stays unresolved |
+
+The ps3 revisit's request total is 666,667. The plan stated no expected count
+for it, and none is read from it.
+
+**The pressure controls.** One per selection-category cell whose original was
+pressure-graded, or ungraded with recorded overruns. Requests are page /
+delimiter / pivot; overruns are the gate's, per shape, from each receipt's
+`grading.json`.
+
+| cell | original → control | requests, original → control | expected count held | original grade, overruns | control grade, overruns |
+| --- | --- | --- | --- | --- | --- |
+| s7cmd c16 depth 2, FourCast | `s7cmd.8e506aee29f3.s1` → `s7cmd.1fea6144ab80.s1` | 3,870 / 3,293 / 0, the same | yes | PRESSURE_DEGRADED; 33 of 3,293 delimiter | TIMING_VALID; 9 of 3,293 delimiter |
+| s7cmd c64 depth 2, FourCast (selected) | `s7cmd.f47bf138c161.s1` → `s7cmd.260b333d7336.s1` | 3,870 / 3,293 / 0, the same | yes | CAPACITY_FAILED; 2,328 of 3,293 delimiter, 2 of 3,870 page | CAPACITY_FAILED; 2,125 of 3,293 delimiter |
+| s7cmd c64 depth 4, FourCast | `s7cmd.7737a126156f.s1` → `s7cmd.733971b3a877.s1` | 3,915 / 3,305 / 0, the same | yes | INSUFFICIENT_EVIDENCE; 2,228 of 3,305 delimiter, 81 of 3,915 page | INSUFFICIENT_EVIDENCE; 2,143 of 3,305 delimiter, 43 of 3,915 page |
+| rclone walk c64, FourCast | `rclone.8c9f50840322.s1` → `rclone.50d9c15c3d2c.s1` | 0 / 7,684 / 0, the same | yes | CAPACITY_FAILED; 2,121 of 7,684 delimiter | CAPACITY_FAILED; 2,216 of 7,684 delimiter |
+| daft c32, FourCast | `daft.43c7f5bcbb73.s1` → `daft.8cd9a8cf1645.s1` | 4,536 / 673 / 0, the same | yes | PRESSURE_DEGRADED; 153 of 4,536 page | PRESSURE_DEGRADED; 118 of 4,536 page |
+| swath c64, FourCast | `swath.2acf57b2d50a.s1` → `swath.2ae65a2761c5.s1` | 4,894 / 617 / 1 → 4,930 / 643 / 1 | none stated; reported only | INSUFFICIENT_EVIDENCE; 109 of 4,894 page, 1 of 617 delimiter | INSUFFICIENT_EVIDENCE; 75 of 4,930 page |
+| s7cmd c64 depth 4, NARA | `s7cmd.89d899bd1301.s1` → `s7cmd.308133dc986b.s1` | 0 / 482,313 / 0, the same | yes | PRESSURE_DEGRADED; 7,632 of 482,313 delimiter | PRESSURE_DEGRADED; 8,146 of 482,313 delimiter |
+| daft c32, NARA | `daft.0027edd13866.s1` → `daft.cf8aa18d47b9.s1` | 13,456 / 596 / 0, the same | yes | PRESSURE_DEGRADED; 31 of 596 delimiter | PRESSURE_DEGRADED; 10 of 596 delimiter |
+
+Completion repeated in all eight controls, and the request counts repeated
+exactly in the seven whose plan stated an expectation. Of the eight, one
+passed the server-pressure gate, five did not, and two were not graded.
+
+What this does and does not establish. Between each original and its control
+the image, the harness revision and the instance all changed, and one repeat
+separates none of them from pressure or ordinary variation. The controls show
+whether completion and the aggregate counts repeated and whether each control
+passed the gate; why any grade or overrun count moved is left unresolved, no
+original is reclassified, and the build is qualified for none of these cells.
+
 ## The instrument in this release
 
 Two Go `swath-replay` images served these rows (`instrument-two-images`;
@@ -412,10 +477,15 @@ Two Go `swath-replay` images served these rows (`instrument-two-images`;
 | image | rows |
 | --- | --- |
 | `sha256:47009ce38b4e…`, Swath v0.6.0's release | the three rungs, their addenda and the qualification's old arm |
-| `sha256:0ab7ef2227fe…`, a build from Swath `main` at `8506a81af0be` | the qualification's two new arms and the post-selection diagnostic |
+| `sha256:0ab7ef2227fe…`, a build from Swath `main` at `8506a81af0be` | the qualification's two new arms, the post-selection diagnostic, and the controls and revisits |
 
-The build was qualified against the release before any row relied on it
+The build was qualified against the release, for two configurations on NARA,
+before any row relied on it
 ([the qualification record](../../receipts/nara-instrument-qualification-8506a81af0be/RECORD.md)).
+The post-selection diagnostic and the ten controls and revisits ran it beyond
+that qualification, as registered diagnostics. On it, three of the six
+FourCast controls and both NARA controls were again pressure-graded, as their
+originals were, and the ps3 revisit was pressure-graded too.
 Both new arms qualified, and the pre-registered precedence selected `new-a`:
 the release's allocation, with the build's own options at their defaults and
 `HeadObject` off. The old arm's s7cmd attempt is `CAPACITY_FAILED`; the rule
@@ -431,14 +501,14 @@ configurations on the NARA fixture, at one box size, one attempt per side:
 | qual-old | s3p | `s3p.099244649241.s1` | `sha256:47009ce38b4e…` | 13,540,310 | 26,216 | TIMING_VALID |
 | qual-old | s7cmd | `s7cmd.d7b231ca3105.s1` | `sha256:47009ce38b4e…` | 13,540,310 | 252,575 | CAPACITY_FAILED |
 
-Grades across all 64 rows (`manifest.json`):
+Grades across all 74 replay rows (`manifest.json`):
 
 | grade | rows |
 | --- | ---: |
-| `TIMING_VALID` | 45 |
-| `PRESSURE_DEGRADED` | 7 |
-| `INSUFFICIENT_EVIDENCE` | 7 |
-| `CAPACITY_FAILED` | 4 |
+| `TIMING_VALID` | 47 |
+| `PRESSURE_DEGRADED` | 11 |
+| `INSUFFICIENT_EVIDENCE` | 9 |
+| `CAPACITY_FAILED` | 6 |
 | none (no evidence) | 1 |
 
 A grade says whether the server's own work, as the server timed it, stayed
@@ -447,9 +517,10 @@ succeeded (`timing-grades-are-instrument-evidence`;
 [`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment)).
 Its timers miss admission queues, sleep overshoot, the response write and the
 client's side, so no grade shows that a client saw the deadlines. No row shows
-that its count would be the same without server pressure; the qualification's
-paired attempts above are the only evidence on that, for two configurations on
-one fixture. In this screen a grade decided two things only: whether a timeout
+that its count would be the same without server pressure. The qualification's
+paired attempts and the controls repeated the counts of the cells they
+repeated, but neither separates pressure from the image, the harness revision
+and the instance. In this screen a grade decided two things only: whether a timeout
 was unresolved infrastructure, and whether a serial chain could be projected.
 It never bought a larger box.
 
@@ -474,7 +545,7 @@ The boxes (`per-class-cohorts`), from each row's `machine` and
 | cohort | machine | subject | server | rows |
 | --- | --- | --- | --- | ---: |
 | the serial chains and DataChain's `range_listing` off cells | `n4-highcpu-4` | 2 vCPU, 2 GiB ceiling | 1 vCPU, 4 GiB | 9 |
-| every other row | `n4-highcpu-8` | 2 vCPU, 8 GiB ceiling | 4 vCPU, 4 GiB | 55 |
+| every other replay row | `n4-highcpu-8` | 2 vCPU, 8 GiB ceiling | 4 vCPU, 4 GiB | 65 |
 
 Two subject vCPUs bound DataChain's child processes to two and Daft's request
 permits to 16 at width 8 and 64 at width 32 (`datachain-allocation-and-products`,
@@ -495,7 +566,8 @@ Each is in `manifest.json.disclosures` with its pointer.
 | `configurations-chosen-by-the-study` | The study chose every configuration; equivalent exploration was not done for every tool. | "Configurations and setup" |
 | `nara-walk-c8-timeout-below-floor` | rclone's width-8 walk on NARA had a timeout below its least possible time. | the NARA section |
 | `timing-grades-are-instrument-evidence` | A grade reads the server's own work, not the tool and not what a client saw; short runs are not graded. | above |
-| `instrument-two-images` | Two server images; the build was qualified before use. | above |
+| `instrument-two-images` | Two server images; the build was qualified for two NARA configurations before use and ran beyond them. | above |
+| `screen-controls-not-rungs` | The ten controls and revisits are descriptive and change no outcome of the screen. | "Controls and revisits" |
 | `rule-2-limit` | Rule 2's projection does not bound a walk whose memory follows its largest directory. | the flat record |
 | `serial-chains-projected-not-run` | Serial chains ran on FourCast only; no later-rung projection is published. | the outcome matrix |
 | `roster-subjects-not-run` | disky and s4cmd have no replay row; both are live-only. | below |
@@ -522,7 +594,7 @@ Each is in `manifest.json.disclosures` with its pointer.
 | what | why | where |
 | --- | --- | --- |
 | the live-S3 stage | planned, not yet dispatched | [the live plan](../../benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml) |
-| disky on replay | its adaptive mode sends `HeadObject`, which the server configurations used here do not answer; the newer build has an opt-in implementation that this release does not enable or qualify. Its live cells wait for an observable request ceiling. | [`tools/disky/docs/running.md`](../../tools/disky/docs/running.md); "Live-only subjects — 2026-12-16" |
+| disky | on replay, its adaptive mode sends `HeadObject`, which the server configurations used here do not answer; the newer build has an opt-in implementation that this release does not enable or qualify. It is not in the live stage: it lists only signed, and the access check had the signing role's `HeadObject` of an existing key answered 403. | [`tools/disky/docs/running.md`](../../tools/disky/docs/running.md); [the live plan](../../benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml) |
 | s4cmd on replay | it lists with `ListObjects` v1, which the server does not serve; it stays under the shared exclusion | the same paragraph |
 | later rungs for the serial chains | rule 3 runs a single chain on the first rung only | the outcome matrix |
 | the NBM s7cmd revisit | it runs after the selection is frozen | [its plan](../../benchmark/plans/campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml) |
@@ -565,20 +637,19 @@ Each is in `manifest.json.disclosures` with its pointer.
 
 ## What was registered before data
 
-The rules and the first rung's plan were merged before the first dispatch;
-much of what followed was written after data existed. From the merge commits
-on `main` (times UTC; the first attempt was recorded at 17:16 on 2026-12-16):
-
-| what | commit | merged | relative to data |
-| --- | --- | --- | --- |
-| rules 1 to 3, the selection preferences and the draw's seed; the FourCast plan | `b179d11` | 12-16 17:13 | before the first dispatch |
-| the NARA, flat and NBM plans; the s7cmd depth arm; the addenda route; the raised ceiling; "documented default" read across every knob | `faeb2f0` | 12-16 19:41 | after FourCast data |
-| obstore, Daft and DataChain registered | `8dd8e98`, `5001885`, `3b819c7` | 12-16 21:39 to 22:37 | after FourCast and NARA data |
-| eight clarifications, among them how a timeout graded `INSUFFICIENT_EVIDENCE` and a capsule's setup failure are classed, and that a preference narrows only when it can | `c6f9261` | 12-16 21:50 | after NARA data, before flat's |
-| rule 2's limit recorded | `ac4e2f3` | 12-16 22:40 | after flat data |
-| live-only subjects | `9d40992` | 12-16 23:00 | after flat data |
-| the selection record | `b51f5de` | 12-17 00:37 | after every rung |
-| the post-selection diagnostic and its three-control cross-check | `80e5290` | 12-17 02:53 | after the selection and the first control |
+Rules 1 to 3, eligibility, the selection order with its draw seed, the first
+spend ceiling and the FourCast plan were committed before the first
+submission. The rest followed data: the addenda path, the s7cmd depth-4
+configuration, the reading of "documented default width" as every stated knob
+(which decided the prefix-discovery place), the raised ceiling and the later
+rungs' plans after the FourCast rung; the late registrations and the eight
+clarifications after the NARA rung; the selection after every rung; and the
+blockchain fixture's three-control rule after its controls. The controls and
+revisits were declared after the selection and before their data. The
+methodology gives each time
+([`docs/methodology.md`](../../docs/methodology.md), "Limits of the screen's
+rules, recorded — 2026-12-17", item 3, and "Screen controls and revisits —
+2026-12-17").
 
 ## Audit, and the reproduction boundary
 
@@ -604,8 +675,9 @@ gives each rule.
 ## Publication decisions
 
 - Published before the live-S3 stage, which has not run.
-- The two post-selection diagnostic rows and the six qualification rows are
-  included: the release takes every terminal attempt in the campaign's ledger.
+- The two post-selection diagnostic rows, the six qualification rows and the
+  ten controls and revisits are included: the release takes every terminal
+  attempt in the campaign's ledger.
 - `wall_time_comparison: false`: no rate field is exported, and
   `outcome.wall_seconds` stays in every row as a recorded property.
 - Failed and evidence-less attempts stay in the rows.

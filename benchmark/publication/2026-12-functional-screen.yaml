@@ -27,9 +27,9 @@ claim_ceiling:
   wall_time_comparison: false
 
 # Every terminal attempt in the source ledger. The 2026-12 campaign's ledger
-# holds only this campaign's groups (the fifteen below), the six instrument-
-# qualification attempts and the two post-selection diagnostic attempts
-# included; nothing is selected out.
+# holds only this campaign's groups, each mapped to its plan below: the rungs
+# and their addenda, the instrument qualification, the post-selection
+# diagnostic, and the screen controls and revisits; nothing is selected out.
 include: all-terminal
 
 exclusions:
@@ -103,9 +103,10 @@ disclosures:
     detail: >-
       Two Go replay images served these rows: Swath v0.6.0's released image (the three
       rungs, their addenda and the qualification's old arm) and a build from Swath main at
-      8506a81af0be (the qualification's two new arms and the post-selection diagnostic),
-      qualified in its image-only configuration before any row relied on it. Each row
-      carries its server image digest. docs/instrument.md, "A Go server built from Swath
+      8506a81af0be (the qualification's two new arms, the post-selection diagnostic, and the
+      screen controls and revisits). Its qualification covered two configurations on NARA;
+      the controls and revisits ran it on cells beyond that, as registered diagnostics. Each
+      row carries its server image digest. docs/instrument.md, "A Go server built from Swath
       main"; receipts/nara-instrument-qualification-8506a81af0be/RECORD.md.
     affects: every row with replay != null
   - id: rule-2-limit
@@ -139,6 +140,15 @@ disclosures:
       is within it. benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/README.md,
       "Deadlines"; docs/instrument.md.
     affects: group psd-blockchain
+  - id: screen-controls-not-rungs
+    detail: >-
+      The ten rows of groups fc-controls and nara-controls are the screen's controls and
+      revisits: not rungs, they enter no eligibility, reclassify no original attempt under
+      rule 1 and leave the selection as recorded, and nothing is inferred from them about
+      cause. docs/methodology.md, "Screen controls and revisits - 2026-12-17";
+      receipts/fourcast-screen-controls-20261217/RECORD.md,
+      receipts/nara-screen-controls-20261217/RECORD.md.
+    affects: groups fc-controls, nara-controls
   - id: post-selection-diagnostic-not-a-rung
     detail: >-
       The two rows on the blockchain fixture are a post-selection diagnostic, not a rung: they
@@ -241,3 +251,5 @@ plans:
   qual-new-a: benchmark/plans/campaigns/nara-replay/instrument-qualification-8506a81af0be/new-a/nara-1950-census.yaml
   qual-new-b: benchmark/plans/campaigns/nara-replay/instrument-qualification-8506a81af0be/new-b/nara-1950-census.yaml
   psd-blockchain: benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/aws-public-blockchain.yaml
+  fc-controls: benchmark/plans/campaigns/fourcast-replay/screen-controls-20261217/noaa-nws-fourcastnetgfs-pds.yaml
+  nara-controls: benchmark/plans/campaigns/nara-replay/screen-controls-20261217/nara-1950-census.yaml

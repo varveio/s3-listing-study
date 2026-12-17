@@ -112,7 +112,7 @@
     },
     {
       "affects": "every row with replay != null",
-      "detail": "Two Go replay images served these rows: Swath v0.6.0's released image (the three rungs, their addenda and the qualification's old arm) and a build from Swath main at 8506a81af0be (the qualification's two new arms and the post-selection diagnostic), qualified in its image-only configuration before any row relied on it. Each row carries its server image digest. docs/instrument.md, \"A Go server built from Swath main\"; receipts/nara-instrument-qualification-8506a81af0be/RECORD.md.",
+      "detail": "Two Go replay images served these rows: Swath v0.6.0's released image (the three rungs, their addenda and the qualification's old arm) and a build from Swath main at 8506a81af0be (the qualification's two new arms, the post-selection diagnostic, and the screen controls and revisits). Its qualification covered two configurations on NARA; the controls and revisits ran it on cells beyond that, as registered diagnostics. Each row carries its server image digest. docs/instrument.md, \"A Go server built from Swath main\"; receipts/nara-instrument-qualification-8506a81af0be/RECORD.md.",
       "id": "instrument-two-images"
     },
     {
@@ -134,6 +134,11 @@
       "affects": "group psd-blockchain",
       "detail": "Only the blockchain fixture's worker-page deadline (94 ms) was cross-checked against the live bucket, by three counted serial controls of plain 1,000-key pages; no structure or pivot probe was checked. The first control's p50, 113.0 ms, missed the tolerance; the rule that compares the median of three was adopted after it, and the median, 96.8 ms, is within it. benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/README.md, \"Deadlines\"; docs/instrument.md.",
       "id": "large-fixture-latency-cross-check"
+    },
+    {
+      "affects": "groups fc-controls, nara-controls",
+      "detail": "The ten rows of groups fc-controls and nara-controls are the screen's controls and revisits: not rungs, they enter no eligibility, reclassify no original attempt under rule 1 and leave the selection as recorded, and nothing is inferred from them about cause. docs/methodology.md, \"Screen controls and revisits - 2026-12-17\"; receipts/fourcast-screen-controls-20261217/RECORD.md, receipts/nara-screen-controls-20261217/RECORD.md.",
+      "id": "screen-controls-not-rungs"
     },
     {
       "affects": "group psd-blockchain",
@@ -209,9 +214,9 @@
   ],
   "files": [
     {
-      "bytes": 46475,
+      "bytes": 52729,
       "path": "REPORT.md",
-      "sha256": "b63f2db8fd4e3144fd02c41c2394d778766cda6f004bc7fbce23004c85f60d7a"
+      "sha256": "228771df636549276c6ae74379023c29c84d6017a7e8853a3b896c4e89767e74"
     },
     {
       "bytes": 252488,

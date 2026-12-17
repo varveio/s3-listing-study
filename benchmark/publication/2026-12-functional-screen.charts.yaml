@@ -379,3 +379,20 @@ charts:
       - outcome.row_count
       - outcome.max_rss_kb
       - outcome.max_rss_floor_kb
+
+# The ten control and revisit attempts (groups fc-controls, nara-controls) join
+# both figures once the export carries their rows; until then the renderer
+# would refuse their ids. Each goes in both charts' select.attempt_ids directly
+# after the original named, with this literal label in row_labels:
+#   after ps3.0b5e4e28d5ae.s2:    ps3.e6de221da23e.s1:    "ps3 prefix-count 5000 · FourCast (revisit)"
+#   after rclone.4c5873f81674.s1: rclone.25c8b8362867.s1: "rclone walk c8 · NARA (revisit)"
+#   after rclone.8c9f50840322.s1: rclone.50d9c15c3d2c.s1: "rclone walk c64 · FourCast (control)"
+#   after daft.43c7f5bcbb73.s1:   daft.8cd9a8cf1645.s1:   "daft c32 · FourCast (control)"
+#   after daft.0027edd13866.s1:   daft.cf8aa18d47b9.s1:   "daft c32 · NARA (control)"
+#   after s7cmd.8e506aee29f3.s1:  s7cmd.1fea6144ab80.s1:  "s7cmd c16 depth 2 · FourCast (control)"
+#   after s7cmd.f47bf138c161.s1:  s7cmd.260b333d7336.s1:  "s7cmd c64 depth 2 · FourCast (control)"
+#   after s7cmd.7737a126156f.s1:  s7cmd.733971b3a877.s1:  "s7cmd c64 depth 4 · FourCast (control)"
+#   after s7cmd.89d899bd1301.s1:  s7cmd.308133dc986b.s1:  "s7cmd c64 depth 4 · NARA (control)"
+#   after swath.2acf57b2d50a.s1:  swath.2ae65a2761c5.s1:  "swath c64 · FourCast (control)"
+# The header's order sentence then reads "each control or revisit directly
+# after its original", and the count becomes 68.
