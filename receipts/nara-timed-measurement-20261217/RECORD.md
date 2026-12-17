@@ -47,7 +47,7 @@ registered order, without waiting for the previous launch's job to finish;
 blocks 2 and 3 with `--repeat`. Each block started after the previous block
 and its default-width candidate had settled.
 
-| sitting | launches, in order | first submit (UTC) | last attempt settled (UTC) |
+| sitting | launches, in order | first submit (UTC), operator's log | last attempt settled (UTC), operator's log |
 | --- | --- | --- | --- |
 | block 1 (seed 2026121701) | swath, daft, s7cmd, s3p, ps3, datachain | 15:50:31 | 16:05:10 |
 | default-width candidate 1 | swath c64 | 16:07:20 | 16:13:21 |
@@ -55,6 +55,15 @@ and its default-width candidate had settled.
 | default-width candidate 2 | swath c64, `--repeat` | 16:29:18 | 16:35:43 |
 | block 3 (seed 2026121703) | ps3, datachain, s7cmd, daft, s3p, swath | 16:37:38 | 16:51:58 |
 | default-width candidate 3, then control | swath c64 `--repeat`; then the control plan's swath c64 | 16:52:43, 16:52:59 | 16:59:20 |
+
+The times in this table are the operator's reading of the stage ledger's
+log, not fields of a committed record: a receipt's `recorded_at` is the
+committed time of each launch, and it reads up to one second later than the
+log's submit time (block 1 `15:50:32`, default-width candidate 1 `16:07:21`,
+candidate 3 `16:52:44`). Settled spend for the stage, USD 8.91 over its 41
+attempts against the stage's USD 21.78 and 52, is likewise the operator's
+reading of the ledger and is in no committed file here. Varve maintains this
+study and builds Swath.
 
 The addendum's control "runs in the same sitting as the third, after it": it
 was launched after the third candidate's launch returned, reserved with that
