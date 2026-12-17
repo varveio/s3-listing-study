@@ -17,16 +17,16 @@
 # else is re-run. Rows are diagnostic and uncalibrated and are never compared
 # by wall time, with each other or with any other row.
 #
-# PRECONDITION, NOT MET: the latency cross-check the methodology requires of a
-# capture's deadlines ("Latency-treatment provenance, 2026-09-02"): a
-# same-bucket serial sample of about 100 unsigned 1,000-key pages over one
-# keep-alive connection from the runner's zone, whose p50 must be within about
-# 15 % of the 94 ms worker-page deadline. The 2026-12-17 control
-# (serial-control-20261217-counted/observation.md beside this file; the row in
-# docs/instrument.md's serial-control table) measured a p50 of 113.0 ms over
-# 100 pages, two connections, 99 pages reusing one: the deadline is 16.8 % below
-# it (20.2 % of the deadline), outside the tolerance. Nothing here is dispatched
-# until a reviewed decision resolves that.
+# PRECONDITION, MET: the latency cross-check for this stage, as the
+# post-selection paragraph sets it: three counted serial controls (about 100
+# unsigned 1,000-key pages over one keep-alive connection from the runner's
+# zone), each started at least 30 minutes after the previous one ended, the
+# median of their p50s within 15 % of the 94 ms worker-page deadline. On
+# 2026-12-17 (serial-control-20261217-counted/, -2-counted/ and -3-counted/
+# beside this file; README.md's Deadlines section; the rows in
+# docs/instrument.md) the p50s were 113.0 ms (01:27Z), 96.8 ms (02:00Z) and
+# 94.5 ms (02:32Z), each control on two connections: median 96.8 ms, so the
+# deadline is 3.0 % of itself below it, within the tolerance.
 #
 # Replay server: the build from Swath main at
 # 8506a81af0beb4adbf9ab357fa06c025df5827fa, in the configuration its
@@ -34,11 +34,12 @@
 # image-only arm, with the released image's resolved allocation and every
 # control both images take, and the options only the build takes left at their
 # defaults (no listing-index density cap or raised budget, HeadObject off).
-# Record: receipts/nara-instrument-qualification-8506a81af0be/ (linked from the
-# build's row in docs/instrument.md). What it covers: these two configurations,
-# on the NARA fixture, at this box and split, one attempt per side. What it
+# Record: receipts/nara-instrument-qualification-8506a81af0be/RECORD.md (linked
+# from the build's row in docs/instrument.md). What it covers: these two
+# configurations, on the NARA fixture, at this box and split, one attempt per
+# side. What it
 # does not: this fixture, which is ten times NARA's rows, served from 3.18 GB of
-# parts, for runs expected to last over an hour. This plan is that dataset's
+# parts, under timeouts of two to three hours. This plan is that dataset's
 # first record on any Go server; nothing committed has served it there.
 #
 # Fixture: the release's blockchain fixture as a SeekParquet dataset (adopted
@@ -89,12 +90,13 @@
 # s7cmd at depth 2 runs nearly serially here. Two depth-3 prefixes hold 99.1 %
 # of the keys (v1.1/stellar/ledgers/ 71,019,189, v1.1/stellar/parquet/
 # 70,715,376); each is one serial scan (71,020 and 70,716 pages), and no other
-# leaf exceeds 436 pages, so after about the first minute two requests are
-# expected in flight whatever the width: beyond the fan-out depth the walk
+# leaf exceeds 436 pages, so once the smaller leaves are drained two requests
+# are expected in flight whatever the width: beyond the fan-out depth the walk
 # scans each leaf prefix serially, one task per leaf (claim
 # parallel-path-algorithm). That is this bucket's shape, not a setting.
 #
-# Timeouts, from arithmetic (Batch adds its own margin to maxRunDuration):
+# Timeouts, from arithmetic with this fixture's deadlines (a timeout is a
+# limit, not an expected result; Batch adds its own margin to maxRunDuration):
 # - s7cmd 10,800 s. Its wall is the longest scan: 71,020 pages x (94 ms + h),
 #   plus three 55 ms delimiter pages before that scan starts (about 0.2 s). h,
 #   the per-page overhead, is wall / pages - deadline from its screen runs: on

@@ -148,11 +148,24 @@ release, s3p 3.7.2 counted 143,008,674 on this key set
 94 / 46 / 55 ms are the release's blockchain deadlines, from the capture
 run's per-shape round trips
 ([`docs/instrument.md`](../../../../../docs/instrument.md#where-the-deadlines-come-from)).
-The conversion carries no latency profile of its own. The serial cross-check
-the methodology requires before the plan dispatches ran on 2026-12-17 and
-does **not** meet its tolerance: a p50 of 113.0 ms against the 94 ms
-worker-page deadline
-([`serial-control-20261217-counted/`](serial-control-20261217-counted/observation.md)).
+The conversion carries no latency profile of its own. The cross-check the
+methodology requires before this stage dispatches ("Post-selection
+diagnostics — 2026-12-17") is three counted serial controls, each started at
+least 30 minutes after the previous one ended, compared with the 94 ms
+worker-page deadline by the median of their p50s. All three ran on
+2026-12-17 from zone `us-east1-b`, each with two connections opened and 99 of
+its 100 timed pages on a reused connection:
+
+| control | window (UTC) | serial p50 | mean | p90 | p99 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [1](serial-control-20261217-counted/observation.md) | 01:27:34.839 to 01:27:47.272 | 113.0 | 115.3 | 129.3 | 295.4 |
+| [2](serial-control-20261217-2-counted/observation.md) | 02:00:00.768 to 02:00:11.996 | 96.8 | 104.1 | 115.7 | 400.8 |
+| [3](serial-control-20261217-3-counted/observation.md) | 02:32:00.997 to 02:32:12.272 | 94.5 | 105.4 | 114.7 | 433.2 |
+
+The median of the three p50s is 96.8 ms. The deadline is 2.8 ms below it,
+3.0 % of the deadline, within the tolerance of at most 15 %: the
+precondition is met. The first control alone was outside it (its page says
+so and is kept as recorded); the rule compares the median.
 
 ## What does not transfer
 
