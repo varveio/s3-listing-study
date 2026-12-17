@@ -357,13 +357,13 @@ reserve output made:
 set -euo pipefail
 ST="<state-directory>"
 GROUP="<group dispatched earlier in this sitting>"
-uv run python -c 'import sys; from datetime import datetime, timezone
+uv run python -c 'import math, sys; from datetime import datetime, timezone
 from benchmark.ledger import attempt_rows, ledger
 now = datetime.now(timezone.utc)
 with ledger(sys.argv[1], readonly=True) as con:
     for r in attempt_rows(con, group_id=sys.argv[2]):
         end = datetime.fromisoformat(r["settled_at"]) if r["settled_at"] else now
-        print(r["attempt_id"], r["state"], int((end - datetime.fromisoformat(r["recorded_at"])).total_seconds()))' \
+        print(r["attempt_id"], r["state"], math.ceil((end - datetime.fromisoformat(r["recorded_at"])).total_seconds()))' \
   "$ST/campaign.db" "$GROUP"
 jq '[.result.reserve[] | select(.kind == "proposed") | .reserved_s] | min' "$ST/reserve-$GROUP.json"
 ```
