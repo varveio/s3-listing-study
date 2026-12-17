@@ -176,6 +176,16 @@ as unavailable and publishes `outcome.user_cpu_seconds`,
 `outcome.system_cpu_seconds` and `outcome.max_rss_kb` as `null`. A measured
 zero CPU time beside a non-zero RSS stays a zero. The worker is unchanged.
 
+**Two digests of one `result.json`.** A row's `evidence[]` entry of kind
+`result-json` carries the SHA-256 of the result re-serialised by the exporter,
+`json.dumps(result, sort_keys=True, ensure_ascii=True).encode()` with Python's
+default separators (`public_export._evidence_entries`). A receipt's
+`result_sha256`, and a grading extract's, is the SHA-256 of the file's bytes
+as stored (`receipt.py`), the digest the exporter binds against before it
+projects. The two agree only if the stored bytes happen to be that exact
+serialisation; in the 2026-12 release they differ for every bound row. Anyone
+holding the file reproduces each by its own rule.
+
 Two existing fields are rates: `derived.wall_keys_per_second` (also the
 `wall_keys_per_second` column of `summary.csv`) and
 `native_summary.keys_per_sec`. A release whose ceiling sets
@@ -218,7 +228,7 @@ release's ceiling sets it false:
   labels (`{...}` placeholders), selection (`where` keys) and CSV columns. Its
   keys are a closed set (`id`, `status`, `kind`, `title`, `caption`,
   `axis_label`, `x_label`, `y_label`, `metric`, `x`, `y`, `csv_columns`,
-  `series_label`, `bar_label`, `select`), its selection takes only
+  `series_label`, `bar_label`, `select`, `row_labels`, `layout`, `colour_by`), its selection takes only
   `attempt_ids`, `where` and `pick: all`, and any other reference, a parent
   mapping such as `outcome` included, refuses the chart spec before anything
   is written. Export, reseal, renderer and validator share the one check
@@ -583,6 +593,23 @@ between releases. Prefer explicit attempt ids where the figure exists to
 compare specific configurations — a "best per tool" rule quietly changes the
 comparison the next time the release is cut, which is fine for a survey and
 wrong for a head-to-head.
+
+A bar chart may also carry three optional keys. `layout` sets the label
+column's and the annotation column's widths in px (`label_width`,
+`annotation_width`) and wraps the caption at `caption_chars` characters; with
+it the values and axis ticks print with thousands separators. `row_labels` maps
+an explicitly selected attempt id to a literal label that replaces
+`series_label` for that row: prose, not a template, so braces are refused and
+it references no field. `colour_by` names one field, checked like any other
+reference; each distinct value of it gets one colour, named in a legend under
+the title, so colour encodes that field and nothing else. Without these keys a
+chart keeps its geometry, its labels and its colours cycling by row.
+
+One change applies to every bar chart, with or without these keys: a bar whose
+value is missing is drawn as no bar at all, where it used to be a 2 px stub,
+labelled `no bound evidence` when the row's evidence is not `RESULT_BOUND` and
+`no value` otherwise. No bar chart of the 2026-09 release has a missing value,
+and its figures re-render byte-identically.
 
 `best-successful-wall-per-tool` reads success from the row's outcome, not its
 provider state: the subject exited 0 inside its deadline and the worker's

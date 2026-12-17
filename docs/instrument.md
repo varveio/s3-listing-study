@@ -215,7 +215,11 @@ and any new allocation are identity inputs, so nothing published is re-filed
 or changed. The deadlines, shape classes and grading rules below are the same
 on both servers; whether the Go server keeps its own work inside them on a
 given fixture and allocation is what its qualification has to show first, and
-what that grade does not establish is listed below.
+what that grade does not establish is listed below. On 2026-12-17 the screen's
+controls and revisits ran the build from `8506a81af0be` on ten FourCast and
+NARA cells outside its qualification, as diagnostics the methodology registers
+as beyond it ([`methodology.md`](methodology.md), "Screen controls and
+revisits — 2026-12-17"), and they qualify it for none of them.
 
 ### A Go server built from Swath `main`
 

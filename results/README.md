@@ -49,8 +49,9 @@ together. They are not a signature. Anyone editing a release can regenerate
 them, so the authentic boundary is the Git commit or tag, not the checksum
 file.
 
-`results/latest.json` points at the most recent release. Durable claims should
-cite a release path, not `latest`.
+`results/latest.json` points at the release exported most recently; the list
+under [Releases](#releases) holds every release, newest first by its
+`published_at`. Durable claims should cite a release path, not `latest`.
 
 ## Schema versions
 
@@ -67,14 +68,20 @@ reinterpret it.
 An unavailable metric is `null` — never `0`, never `"-"`, never an empty
 string. Failed, cancelled and evidence-less attempts are rows, not omissions.
 `classification.publication_status` never says `measurement` unless the
-campaign's own gate says the row is a publishable measurement: `purpose ==
-measurement`, `capacity_status == CALIBRATED`, and `replay_timing ==
-TIMING_VALID`.
+campaign's own gate says the row is a publishable measurement: a replay row
+with `purpose == measurement`, `capacity_status == CALIBRATED`, `replay_timing
+== TIMING_VALID` and `replay.evidence_state == COMPLETE`. A live-S3 row is not
+yet publishable as a measurement. A measurement-purpose row that fails the gate
+stays in the data as `measurement_refused`: the run is recorded, its timing is
+not a measurement, and no figure draws it.
 
-A fixture's `object_count` is the staged bundle's count or `null`. It is never
-inferred from what a tool returned; `observed_row_counts` carries that
-separately, and "count matched the fixture" is only ever said against a staged
-count.
+A fixture's `object_count` is the staged count or `null`, and
+`object_count_source` says which record it came from: `staged-bundle-summary`
+(the bundle's staged `fixture.json`) or `seekparquet-manifest` (the sum of the
+part row counts in a SeekParquet manifest whose SHA-256 is the fixture digest).
+It is never inferred from what a tool returned; `observed_row_counts` carries
+that separately, and "count matched the fixture" is only ever said against a
+staged count.
 
 ## Correction policy
 
@@ -89,9 +96,9 @@ count.
 ```
 uv run python -m benchmark.public_export \
     --state <campaign.db> \
-    --release benchmark/publication/2026-09-scale-diagnostics.yaml \
+    --release benchmark/publication/2026-12-functional-screen.yaml \
     --output results
-uv run python -m benchmark.public_validate --release-dir results/2026-09-scale-diagnostics
+uv run python -m benchmark.public_validate --release-dir results/2026-12-functional-screen
 ```
 
 The exporter needs the private ledger and the private evidence store. The
@@ -106,5 +113,7 @@ by hand for that.
 
 ## Releases
 
+- [`2026-12-functional-screen/`](2026-12-functional-screen/) — 2026-12 functional screen on the Go replay server
+  (`diagnostic`, published 2026-12-17)
 - [`2026-09-scale-diagnostics/`](2026-09-scale-diagnostics/) — Scale-study replay diagnostics
-  (`diagnostic`)
+  (`diagnostic`, published 2026-09-03)
