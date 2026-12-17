@@ -31,7 +31,7 @@ from benchmark.live_access_check import (
 from tests.test_campaign import AUTH_SECRET, REPLAY_CANARY, SUITE, image_set_document
 
 ROOT = Path(__file__).resolve().parents[2]
-LIVE_PLAN = ROOT / "benchmark/plans/campaigns/fourcast-live-only/noaa-nws-fourcastnetgfs-pds.yaml"
+LIVE_PLAN = ROOT / "benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml"
 NOW = datetime(2026, 12, 17, 12, 34, 56, tzinfo=UTC)
 # Made-up values: nothing here is, or is shaped like, a real credential.
 ACCESS_KEY = "AKIDMADEUPFORTEST"
@@ -591,7 +591,7 @@ def run_args(tmp_path: Path, *, metadata: Mapping[str, str] | None = None) -> li
     return [
         "run",
         *("--job-name", "s3-listing-study-access-20261217-123456"),
-        *("--plan", "benchmark/plans/campaigns/fourcast-live-only/x.yaml"),
+        *("--plan", "benchmark/plans/campaigns/fourcast-live/x.yaml"),
         *("--plan-sha256", "5" * 64),
         *("--bucket", "example-bucket"),
         *("--prefix", "gfs/"),
@@ -837,7 +837,7 @@ def test_no_refusal_carries_a_caller_string_however_credential_shaped(
     assert set(record) == REFUSAL_RECORD_KEYS
     for forbidden in SAFE_FORMS:
         assert forbidden not in text and forbidden.lower() not in text
-    assert "gfs/" not in text and "fourcast-live-only" not in text
+    assert "gfs/" not in text and "fourcast-live" not in text
     assert record["bucket"] is None and record["region"] is None
     assert fake.sent == []
 

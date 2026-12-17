@@ -1,0 +1,189 @@
+# The live-S3 stage of the 2026-12 campaign, on the first rung's real bucket,
+# noaa-nws-fourcastnetgfs-pds (us-east-1). NOT YET RUN. One plan for the whole
+# stage, so that it has one ordered procedure.
+#
+# What runs, and under which rule (docs/methodology.md):
+# - "Live diagnostics of the selected configurations - 2026-12-17": the two
+#   configurations the selection sends forward (receipts/2026-12-screen-
+#   selection.md), s7cmd recursive-tsv-nosort at width 64, depth 2, and s3p
+#   ls-raw at width 100, once each. Not the Stage 2 validation, which still
+#   follows calibration and the replay measurements.
+# - "Live-only subjects - 2026-12-16": disky's adaptive mode, which the replay
+#   server cannot serve (it answers the HeadObject disky sends on a split key
+#   with 405; tools/disky/receipts/observations-1e0b516/replay/), at its two
+#   declared settings. That is a limit of the instrument, not of the tool.
+# - The same rule's reference bracket: aws-cli s3api-v2-text, one serial
+#   ListObjectsV2 chain, unsigned, immediately before the first subject and
+#   immediately after the last.
+# Every row is purpose diagnostic, one attempt per cell, on Spot, inside the
+# campaign's ceilings (USD 25 or 100 attempts). Swath is not here: the
+# selection's draw chose s3p over it for range splitting, and nothing else
+# brings it into this stage. s4cmd is not here either; see the exclusions.
+#
+# ORDER, one dispatch at a time. Each waits until the previous has SETTLED:
+# its Batch job is in a terminal state in `campaign.py poll` (the subject
+# process is gone and no longer drives the bucket), and its result.json has
+# been read or its absence recorded. Nothing runs concurrently against this
+# bucket, from this stage or any other group, campaign or check, from the first
+# step to the last.
+#   0. the effective-access check (benchmark.live_access_check, prefix "" =
+#      the whole bucket, the role below); its record committed reading pass,
+#      matching this plan's plan_sha256, bucket, prefix, region and role,
+#      finished within 24 hours before step 3 is submitted, with the same
+#      numbered secret version as the signed cells (runbook, "Before a live-S3
+#      dispatch"). It sends at most six requests.
+#   1. aws-cli:s3api-v2-text.purpose-diagnostic              (opening reference)
+#   2. s7cmd, recursive-tsv-nosort, width 64, depth 2         (unsigned)
+#   3. s3p, ls-raw, width 100                                 (signed)
+#   4. disky, adaptive, -P 8                                  (signed)
+#   5. disky, adaptive, -P 2                                  (signed)
+#   6. aws-cli:s3api-v2-text.purpose-diagnostic, --repeat    (closing reference)
+# The plan cannot enforce this. Take each case's label from
+#   uv run python -m benchmark.plan_cli --path PLAN --json
+# then, one at a time: dry-run `campaign.py submit ... --case TOOL:LABEL`,
+# submit it, and wait for it to settle before the next. A provider-confirmed
+# Spot preemption gets one identical replacement, dispatched next, before any
+# later step ("Live diagnostics of the selected configurations - 2026-12-17");
+# nothing else is re-run.
+#
+# Comparison with the reference (the live-only rule): a live bucket has no
+# staged count, and `verify` compares only measurement attempts, so only counts
+# are compared; no documented procedure compares a diagnostic row's content.
+# The two references play the staged count's part. A reference or a row is
+# usable only if it settled, is RESULT_BOUND, its subject and worker both
+# exited 0, and the worker recorded a row count with no row-count or product
+# error. A usable row agrees when its count equals both usable reference
+# counts. If either reference is missing or unusable, or the two disagree,
+# every row between them is unresolved: a disagreement may mean the bucket
+# changed during the window, or that one reference listed wrongly, and the
+# bracket cannot tell which; it is not a finding about any tool. If both agree
+# and a usable row's count differs, that is an unexplained count mismatch. A
+# subject that failed is recorded as its failure whatever the references show.
+# Agreement is cardinality, not key-by-key verification, and the reference is
+# another tool's listing, not ground truth. Per-mode exclusions: none. No
+# entry of the four tools documents leaving a listed object out, and s7cmd's
+# and s3p's NARA rows counted that fixture's zero-byte markers
+# (receipts/nara-go-screen-20261216/RUNG.md).
+#
+# STOP CONDITIONS (methodology, verbatim): "any SlowDown, an unexplained count
+# mismatch, drift, or a budget breach". "A SlowDown stops the stage when the
+# attempt's records show one (a subject that failed on it, or one its retained
+# logs name); one absorbed by an SDK's own retries leaves no record the stage
+# can act on." What the operator does:
+# - a SlowDown in an attempt's records: dispatch nothing further, the closing
+#   reference included, so every row of the bracket is unresolved; report it.
+# - an unexplained count mismatch, known once the closing reference has
+#   settled: record it; no further live dispatch on any bucket until a reviewed
+#   decision.
+# - drift (read here as the two references disagreeing): every row is
+#   unresolved; record it, and no live dispatch repeats the stage until a
+#   reviewed decision.
+# - a budget breach: the reserve check before each dispatch (runbook, step 3)
+#   refuses it; dispatch nothing further.
+# A subject that fails for another reason is that subject's result: record it
+# and go on to the next step. A failed access check is a setup problem for the
+# owner: no signed cell is dispatched.
+#
+# Expected requests against the bucket (expectations, not checks; the live
+# bucket may have changed since the fixture's capture, so counts will move with
+# it). From the FourCast rung's grading extract
+# (receipts/fourcast-go-screen-20261216/grading.json):
+# - access check: at most 6;
+# - each aws-cli reference: 4,082 ListObjectsV2 pages (aws-cli.33f3194f1d58.s1),
+#   8,164 for the two;
+# - s7cmd: 7,163, 3,293 with delimiter "/" and 3,870 without
+#   (s7cmd.f47bf138c161.s1);
+# - s3p: 6,708 (s3p.eb6e7222bc60.s1);
+# - disky: no screen row (live-only); at least the 4,082 pages a single chain
+#   needs per cell, plus one HeadObject for every range it splits off and any
+#   pages its split ranges repeat, a number no record bounds; at least 8,164
+#   for the two.
+# Total: at least 30,205 requests over the stage, plus disky's HEADs and extra
+# pages, one subject at a time. A preemption replacement adds at most one
+# cell's again.
+#
+# Politeness: one subject at a time; one attempt per cell; no retries beyond a
+# tool's own (the harness sets maxRetryCount 0); unsigned wherever a tool can
+# list unsigned (aws-cli --no-sign-request, s7cmd --target-no-sign-request);
+# signed only where the tool has no unsigned path (s3p: claims
+# no-anonymous-access-path; disky: claim no-anonymous-mode). No cell sets a
+# User-Agent: no adapter offers one, and adding one is a tools/ change; each
+# tool sends its own. Widths are the configurations' own (s7cmd at most 64
+# requests in flight, s3p 100, disky's -P), and aws-cli is serial.
+#
+# Boxes: every cell on n4-highcpu-8 on Spot with an 8 GiB container ceiling,
+# and no replay server, so no cpuset split: the subject sees the whole VM,
+# unlike the screen's 2-vCPU subject. For s7cmd and s3p this is their screen
+# cohort's box (FourCast peaks 53,608 and 269,496 KiB). The aws-cli reference
+# keeps the box its earlier reviewed cell declared (and so its case id); its
+# serial chain needs little (peak 86,380 KiB on FourCast). disky's box is the
+# one its cells were declared on: its documented -P default is
+# os.cpu_count() (claim widths-default), 8 on this box, and the first cell
+# states 8 (the argv records the stated value, not the run's own count); the
+# second states 2; -w stays at its documented default, 3, which the adapter
+# renders when nothing is stated.
+#
+# Timeouts are limits, computed from records, not expected results. 1,800 s
+# for every cell: aws-cli's serial chain took 767.4 s on the FourCast replay
+# rung at an 85 ms page deadline (aws-cli.33f3194f1d58.s1), and the instrument
+# page records its live August pass at 177 to 182 ms a page, about 743 s for
+# 4,082 pages; s7cmd's and s3p's FourCast rows took at most 251.1 s and
+# 151.1 s across their widths (replay walls, used only to size a limit); disky
+# has no record at this size, and 1,800 s is the limit its earlier reviewed
+# cells carried.
+#
+# Disclosures: every s7cmd adapter mode passes --connect-timeout-milliseconds
+# 15000, inherited study setup whose reason no committed record states (the
+# SDK default is 3.1 s; tools/s7cmd/docs/mechanism.md). disky's HEAD-built rows
+# can code a STANDARD object's storage class 0 (claims storage-class-lossy,
+# head-row-storage-class-differs); only counts are compared here.
+#
+# What a row of this stage may claim: that the configuration completed (or how
+# it failed) against the live bucket at that time, its count and whether it
+# agreed with both references, its exits and peak memory. It may not claim a
+# timing or rate: a live-S3 row is never a measurement
+# (benchmark/docs/publishing.md), its wall is a property of one attempt on a
+# bucket the study does not control, and it is never compared by wall time
+# with a replay row or another live row. It is a single observation.
+#
+# Submit from us-east1 (the campaign's runner region).
+spec_version: 2
+
+bucket: noaa-nws-fourcastnetgfs-pds
+region: us-east-1
+auth_role: public-read
+
+defaults:
+  reps: 1
+  timeout_s: 1800
+  vcpus: 8
+  memory_gb: 16
+  container_memory_gb: 8
+
+tools:
+  aws-cli:
+    cases:
+      - {mode: s3api-v2-text, purpose: diagnostic}
+  s7cmd:
+    cases:
+      - {mode: recursive-tsv-nosort, concurrency: 64, config: {parallel_depth: 2}, purpose: diagnostic}
+  s3p:
+    cases:
+      - {mode: ls-raw, concurrency: 100, purpose: diagnostic}
+  disky:
+    cases:
+      - {mode: adaptive, concurrency: 8, purpose: diagnostic}
+      - {mode: adaptive, concurrency: 2, purpose: diagnostic}
+
+exclude:
+  - {tool: daft, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: datachain, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: minio-mc, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: obstore, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: ps3, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: rclone, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: s3-fast-list, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: s3kor, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: s5cmd, reason: "not selected (receipts/2026-12-screen-selection.md) and not a live-only subject"}
+  - {tool: swath, reason: "not selected: left at the selection's draw (receipts/2026-12-screen-selection.md)"}
+  - {tool: s4cmd, reason: "live-only by the methodology, but the shared exclusion (benchmark/plans/tools.yaml, an owner decision) keeps it out, and the harness admits it only as one canary-purpose real-S3 row behind its own flag; an owner decision"}

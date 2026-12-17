@@ -236,15 +236,17 @@ disky has no replay screen cell. The policy is the methodology's live-only
 rule: the replay server does not serve `HeadObject`, so the adaptive mode runs
 on live S3 only, and `serial` is not screened.
 
-[`fourcast-live-only/`](../../../benchmark/plans/campaigns/fourcast-live-only/noaa-nws-fourcastnetgfs-pds.yaml)
+The campaign's live stage,
+[`fourcast-live/`](../../../benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml),
 runs `adaptive` on the live FourCast bucket, `noaa-nws-fourcastnetgfs-pds`,
 signed, on an 8-vCPU Spot box with an 8 GiB container ceiling: once at `-P 8`,
 which is what `os.cpu_count()`, disky's documented default, returns on a host
 reporting eight processors, and once at `-P 2`, both at `-w 3`. The stated 8
 is recorded in the argv; the run's own `os.cpu_count()` is not. Each cell is a
 diagnostic, serialized with every other live subject. One aws-cli
-`s3api-v2-text` reference bracket surrounds both arms: reference, `-P 8`,
-`-P 2`, reference. The plan cannot enforce that order: the operator submits
+`s3api-v2-text` reference bracket surrounds both arms and the stage's other
+subjects: reference, s7cmd, s3p, `-P 8`, `-P 2`, reference. The plan cannot
+enforce that order: the operator submits
 one case at a time with `--case`, waits for each to settle before the next,
 and submits the final reference with `--repeat`; the plan's header gives the
 commands. The correctness rule is the methodology's: both references and each
