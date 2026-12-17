@@ -1,0 +1,423 @@
+{
+  "kind": "campaign-grading-extract-bundle",
+  "groups": [
+    "dw1-swath",
+    "dw2-swath",
+    "dw3-swath",
+    "dwc-swath"
+  ],
+  "extracts": [
+    {
+      "attempts": [
+        {
+          "attempt_id": "swath.824f0d8c3ba3.s1",
+          "evidence_state": "RESULT_BOUND",
+          "exit": 0,
+          "http_errors": [
+            {
+              "delta": 0.0,
+              "tags": {}
+            }
+          ],
+          "http_requests": [
+            {
+              "delta": 14439.0,
+              "tags": {}
+            }
+          ],
+          "http_status_classes": [
+            {
+              "delta": 14439.0,
+              "tags": {
+                "protocol": "s3",
+                "status_class": "2xx"
+              }
+            }
+          ],
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 1,
+              "bytes": 2104768,
+              "entries": 15956,
+              "groups_failed": 0,
+              "groups_indexed": 40,
+              "groups_skipped": 0,
+              "max_bytes": 67108864,
+              "max_changes_per_page": 8,
+              "pages": 13234,
+              "seconds": 0.348119
+            },
+            "outcome": "index_in_use",
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": true
+            }
+          },
+          "max_rss_kb": 2230016,
+          "mode": "list-tsv",
+          "replay_state": "COMPLETE",
+          "replay_timing": "INSUFFICIENT_EVIDENCE",
+          "replay_timing_detail": {
+            "gate_version": 1,
+            "reasons": [
+              "replay has fewer than 5 resource samples"
+            ],
+            "resource": {
+              "high_cpu_fraction": 0.0,
+              "high_cpu_samples": 0,
+              "high_cpu_threshold": 0.9,
+              "samples": 2
+            },
+            "shapes": {
+              "pivot_probe": {
+                "mean_ratio": 0.00267648106060606,
+                "overrun_fraction": 0.0,
+                "overruns": 0.0,
+                "request_mean_ms": 0.11776516666666666,
+                "requested_ms": 44.0,
+                "requests": 18.0
+              },
+              "structure_probe": {
+                "mean_ratio": 0.01346373103448276,
+                "overrun_fraction": 0.0,
+                "overruns": 0.0,
+                "request_mean_ms": 0.673186551724138,
+                "requested_ms": 50.0,
+                "requests": 58.0
+              },
+              "worker_page": {
+                "mean_ratio": 0.003914038723528964,
+                "overrun_fraction": 0.0,
+                "overruns": 0.0,
+                "request_mean_ms": 0.33660733022349093,
+                "requested_ms": 86.0,
+                "requests": 14363.0
+              }
+            },
+            "state": "INSUFFICIENT_EVIDENCE"
+          },
+          "result_sha256": "e3a65fe3fe4b99b7df67aeaabac28f95f123087306f7381194fc86a82ea3e0ed",
+          "row_count": 13540310,
+          "state": "SUCCEEDED",
+          "tool": "swath",
+          "wall_seconds": 26.988971,
+          "worker_exit": 0
+        }
+      ],
+      "group_id": "dw1-swath",
+      "kind": "campaign-grading-extract",
+      "timing_gate_version": 1
+    },
+    {
+      "attempts": [
+        {
+          "attempt_id": "swath.824f0d8c3ba3.s2",
+          "evidence_state": "RESULT_BOUND",
+          "exit": 0,
+          "http_errors": [
+            {
+              "delta": 0.0,
+              "tags": {}
+            }
+          ],
+          "http_requests": [
+            {
+              "delta": 14408.0,
+              "tags": {}
+            }
+          ],
+          "http_status_classes": [
+            {
+              "delta": 14408.0,
+              "tags": {
+                "protocol": "s3",
+                "status_class": "2xx"
+              }
+            }
+          ],
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 1,
+              "bytes": 2104768,
+              "entries": 15956,
+              "groups_failed": 0,
+              "groups_indexed": 40,
+              "groups_skipped": 0,
+              "max_bytes": 67108864,
+              "max_changes_per_page": 8,
+              "pages": 13234,
+              "seconds": 0.347291
+            },
+            "outcome": "index_in_use",
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": true
+            }
+          },
+          "max_rss_kb": 2271740,
+          "mode": "list-tsv",
+          "replay_state": "COMPLETE",
+          "replay_timing": "INSUFFICIENT_EVIDENCE",
+          "replay_timing_detail": {
+            "gate_version": 1,
+            "reasons": [
+              "replay has fewer than 5 resource samples"
+            ],
+            "resource": {
+              "high_cpu_fraction": 0.0,
+              "high_cpu_samples": 0,
+              "high_cpu_threshold": 0.9,
+              "samples": 2
+            },
+            "shapes": {
+              "pivot_probe": {
+                "mean_ratio": 0.0032966641414141416,
+                "overrun_fraction": 0.0,
+                "overruns": 0.0,
+                "request_mean_ms": 0.14505322222222222,
+                "requested_ms": 44.0,
+                "requests": 18.0
+              },
+              "structure_probe": {
+                "mean_ratio": 0.01310348103448276,
+                "overrun_fraction": 0.0,
+                "overruns": 0.0,
+                "request_mean_ms": 0.655174051724138,
+                "requested_ms": 50.0,
+                "requests": 58.0
+              },
+              "worker_page": {
+                "mean_ratio": 0.0043604349041663154,
+                "overrun_fraction": 0.0,
+                "overruns": 0.0,
+                "request_mean_ms": 0.3749974017583031,
+                "requested_ms": 86.0,
+                "requests": 14332.0
+              }
+            },
+            "state": "INSUFFICIENT_EVIDENCE"
+          },
+          "result_sha256": "1753dbd2a9fdf4066d4dc816f6e49b7a4d2754d574f68e4f36bd818dd28293c2",
+          "row_count": 13540310,
+          "state": "SUCCEEDED",
+          "tool": "swath",
+          "wall_seconds": 26.521081,
+          "worker_exit": 0
+        }
+      ],
+      "group_id": "dw2-swath",
+      "kind": "campaign-grading-extract",
+      "timing_gate_version": 1
+    },
+    {
+      "attempts": [
+        {
+          "attempt_id": "swath.824f0d8c3ba3.s3",
+          "evidence_state": "RESULT_BOUND",
+          "exit": 0,
+          "http_errors": [
+            {
+              "delta": 0.0,
+              "tags": {}
+            }
+          ],
+          "http_requests": [
+            {
+              "delta": 14421.0,
+              "tags": {}
+            }
+          ],
+          "http_status_classes": [
+            {
+              "delta": 14421.0,
+              "tags": {
+                "protocol": "s3",
+                "status_class": "2xx"
+              }
+            }
+          ],
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 1,
+              "bytes": 2104768,
+              "entries": 15956,
+              "groups_failed": 0,
+              "groups_indexed": 40,
+              "groups_skipped": 0,
+              "max_bytes": 67108864,
+              "max_changes_per_page": 8,
+              "pages": 13234,
+              "seconds": 0.334859
+            },
+            "outcome": "index_in_use",
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": true
+            }
+          },
+          "max_rss_kb": 2270720,
+          "mode": "list-tsv",
+          "replay_state": "COMPLETE",
+          "replay_timing": "INSUFFICIENT_EVIDENCE",
+          "replay_timing_detail": {
+            "gate_version": 1,
+            "reasons": [
+              "replay has fewer than 5 resource samples"
+            ],
+            "resource": {
+              "high_cpu_fraction": 0.0,
+              "high_cpu_samples": 0,
+              "high_cpu_threshold": 0.9,
+              "samples": 2
+            },
+            "shapes": {
+              "pivot_probe": {
+                "mean_ratio": 0.002834469696969697,
+                "overrun_fraction": 0.0,
+                "overruns": 0.0,
+                "request_mean_ms": 0.12471666666666666,
+                "requested_ms": 44.0,
+                "requests": 18.0
+              },
+              "structure_probe": {
+                "mean_ratio": 0.010679277878787878,
+                "overrun_fraction": 0.0,
+                "overruns": 0.0,
+                "request_mean_ms": 0.5339638939393939,
+                "requested_ms": 50.0,
+                "requests": 66.0
+              },
+              "worker_page": {
+                "mean_ratio": 0.004229508734109663,
+                "overrun_fraction": 0.0,
+                "overruns": 0.0,
+                "request_mean_ms": 0.363737751133431,
+                "requested_ms": 86.0,
+                "requests": 14337.0
+              }
+            },
+            "state": "INSUFFICIENT_EVIDENCE"
+          },
+          "result_sha256": "64ef7b572fa7ecfb54cf003952fd57b3b3731b66f8d9e9401be5ce0e3cd45ce8",
+          "row_count": 13540310,
+          "state": "SUCCEEDED",
+          "tool": "swath",
+          "wall_seconds": 26.785582,
+          "worker_exit": 0
+        }
+      ],
+      "group_id": "dw3-swath",
+      "kind": "campaign-grading-extract",
+      "timing_gate_version": 1
+    },
+    {
+      "attempts": [
+        {
+          "attempt_id": "swath.6f1734f3b26d.s1",
+          "evidence_state": "RESULT_BOUND",
+          "exit": 0,
+          "http_errors": [
+            {
+              "delta": 0.0,
+              "tags": {}
+            }
+          ],
+          "http_requests": [
+            {
+              "delta": 14404.0,
+              "tags": {}
+            }
+          ],
+          "http_status_classes": [
+            {
+              "delta": 14404.0,
+              "tags": {
+                "protocol": "s3",
+                "status_class": "2xx"
+              }
+            }
+          ],
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 1,
+              "bytes": 2104768,
+              "entries": 15956,
+              "groups_failed": 0,
+              "groups_indexed": 40,
+              "groups_skipped": 0,
+              "max_bytes": 67108864,
+              "max_changes_per_page": 8,
+              "pages": 13234,
+              "seconds": 0.313147
+            },
+            "outcome": "index_in_use",
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": true
+            }
+          },
+          "max_rss_kb": 2277376,
+          "mode": "list-tsv",
+          "replay_state": "COMPLETE",
+          "replay_timing": "INSUFFICIENT_EVIDENCE",
+          "replay_timing_detail": {
+            "gate_version": 1,
+            "reasons": [
+              "replay has fewer than 5 resource samples"
+            ],
+            "resource": {
+              "high_cpu_fraction": 0.0,
+              "high_cpu_samples": 0,
+              "high_cpu_threshold": 0.9,
+              "samples": 2
+            },
+            "shapes": {
+              "pivot_probe": {
+                "mean_ratio": 0.002568205808080808,
+                "overrun_fraction": 0.0,
+                "overruns": 0.0,
+                "request_mean_ms": 0.11300105555555555,
+                "requested_ms": 44.0,
+                "requests": 18.0
+              },
+              "structure_probe": {
+                "mean_ratio": 0.008895290810810811,
+                "overrun_fraction": 0.0,
+                "overruns": 0.0,
+                "request_mean_ms": 0.44476454054054054,
+                "requested_ms": 50.0,
+                "requests": 74.0
+              },
+              "worker_page": {
+                "mean_ratio": 0.0038644164158877898,
+                "overrun_fraction": 0.0,
+                "overruns": 0.0,
+                "request_mean_ms": 0.3323398117663499,
+                "requested_ms": 86.0,
+                "requests": 14312.0
+              }
+            },
+            "state": "INSUFFICIENT_EVIDENCE"
+          },
+          "result_sha256": "de2a4fd0b72fd4e305276958f67e5def1b1b02197add28bae9258215b83cebbd",
+          "row_count": 13540310,
+          "state": "SUCCEEDED",
+          "tool": "swath",
+          "wall_seconds": 26.977763,
+          "worker_exit": 0
+        }
+      ],
+      "group_id": "dwc-swath",
+      "kind": "campaign-grading-extract",
+      "timing_gate_version": 1
+    }
+  ]
+}
