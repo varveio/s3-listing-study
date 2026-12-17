@@ -69,14 +69,20 @@ seconds are `outcome.user_cpu_seconds` plus `outcome.system_cpu_seconds`;
 requests are `replay.requests_by_shape` as `worker_page` / `pivot_probe` /
 `structure_probe`.
 
-| tool | arm | server vCPU / GiB | attempt | purpose → publication status | capacity status | grade | rows | subject CPU s | peak RSS KiB | requests by shape |
-| --- | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | --- |
-| DataChain | calibration candidate | 16 / 32 | `datachain.741c9dbedbd5.s1` | diagnostic → diagnostic | `UNCALIBRATED` | `TIMING_VALID` | 143,008,665 | 1,815.94 | 136,452 | 146,227 / 8 / 1 |
-| DataChain | calibration control | 48 / 96 | `datachain.10812c7a2aee.s1` | diagnostic → diagnostic | `UNCALIBRATED` | `TIMING_VALID` | 143,008,665 | 1,931.00 | 134,204 | 146,466 / 8 / 1 |
-| DataChain | block 1 | 16 / 32 | `datachain.0b8ab8d7ebf6.s1` | measurement → measurement | `CALIBRATED` | `TIMING_VALID` | 143,008,665 | 1,954.88 | 135,936 | 146,441 / 8 / 1 |
-| Swath | calibration candidate | 16 / 32 | `swath.2e2c8875337c.s1` | diagnostic → diagnostic | `UNCALIBRATED` | `TIMING_VALID` | 143,008,674 | 456.08 | 2,248,720 | 145,323 / 10 / 1,117 |
-| Swath | calibration control | 48 / 96 | `swath.624889baeab3.s1` | diagnostic → diagnostic | `UNCALIBRATED` | `TIMING_VALID` | 143,008,674 | 410.19 | 2,243,868 | 145,369 / 17 / 1,071 |
-| Swath | block 1 | 16 / 32 | `swath.0e3c76073a6c.s1` | measurement → measurement | `CALIBRATED` | `TIMING_VALID` | 143,008,674 | 447.56 | 2,228,160 | 145,284 / 17 / 1,137 |
+`wall_seconds` below is a raw field of each attempt: its recorded subject
+wall time against the blockchain fixture under the named server allocation.
+The release's ceiling permits no comparison of elapsed times between tools
+and derives no rates from it. Under the stage's rule no elapsed-time result
+or median is published for either tool, because one of three blocks ran.
+
+| tool | arm | server vCPU / GiB | attempt | purpose → publication status | capacity status | grade | rows | `wall_seconds` | subject CPU s | peak RSS KiB | requests by shape |
+| --- | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| DataChain | calibration candidate | 16 / 32 | `datachain.741c9dbedbd5.s1` | diagnostic → diagnostic | `UNCALIBRATED` | `TIMING_VALID` | 143,008,665 | 598.580887 | 1,815.94 | 136,452 | 146,227 / 8 / 1 |
+| DataChain | calibration control | 48 / 96 | `datachain.10812c7a2aee.s1` | diagnostic → diagnostic | `UNCALIBRATED` | `TIMING_VALID` | 143,008,665 | 645.199479 | 1,931.00 | 134,204 | 146,466 / 8 / 1 |
+| DataChain | block 1 | 16 / 32 | `datachain.0b8ab8d7ebf6.s1` | measurement → measurement | `CALIBRATED` | `TIMING_VALID` | 143,008,665 | 648.144011 | 1,954.88 | 135,936 | 146,441 / 8 / 1 |
+| Swath | calibration candidate | 16 / 32 | `swath.2e2c8875337c.s1` | diagnostic → diagnostic | `UNCALIBRATED` | `TIMING_VALID` | 143,008,674 | 263.836345 | 456.08 | 2,248,720 | 145,323 / 10 / 1,117 |
+| Swath | calibration control | 48 / 96 | `swath.624889baeab3.s1` | diagnostic → diagnostic | `UNCALIBRATED` | `TIMING_VALID` | 143,008,674 | 244.406451 | 410.19 | 2,243,868 | 145,369 / 17 / 1,071 |
+| Swath | block 1 | 16 / 32 | `swath.0e3c76073a6c.s1` | measurement → measurement | `CALIBRATED` | `TIMING_VALID` | 143,008,674 | 248.884097 | 447.56 | 2,228,160 | 145,284 / 17 / 1,137 |
 
 **The calibration arms are diagnostics.** Within each tool's pair only the
 server's allocation differs. Both pairs passed; the verdicts and their
@@ -88,8 +94,8 @@ The 48 vCPU control is a diagnostic arm, not a qualified allocation.
 reads the instrument (`CALIBRATED`, `TIMING_VALID`, `COMPLETE`), and both
 pass it. The stage's own rule asks more: three valid measurements per tool.
 Each tool has one of three, so neither row is an elapsed-time result, a
-median or a point in a comparison. Their wall seconds stay in the rows as a
-recorded property of each run, and this report quotes none.
+median or a point in a comparison. Their wall seconds above are raw fields
+of single runs.
 
 ## What this release does not establish
 

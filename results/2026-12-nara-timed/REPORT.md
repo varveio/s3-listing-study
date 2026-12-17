@@ -86,31 +86,53 @@ The tools' settings that no other tool gets (s7cmd's connect timeout and file
 limit, s3p's heap ceiling, the launchers around Daft and DataChain) are in
 `manifest.json`'s disclosures.
 
+## Reading the attempt tables
+
+In every attempt table below, `wall_seconds` is a raw field of the attempt:
+its recorded subject wall time against the NARA fixture under the named
+image, deadlines and server allocation. The release's ceiling permits no
+comparison of elapsed times between tools and derives no rates from it.
+Subject CPU seconds are `outcome.user_cpu_seconds` plus
+`outcome.system_cpu_seconds`, and peak RSS is `outcome.max_rss_kb`. Tools are
+listed in the stage's canonical order, which is not an order by time.
+
 ## Qualification and calibration
 
 All six qualification pairs passed and all six calibration pairs passed. The
 verdicts, each condition's reading and the band arithmetic are in the
 [qualification record](../../receipts/nara-timed-qualification-20261217/RECORD.md)
 and the [calibration record](../../receipts/nara-timed-calibration-20261217/RECORD.md);
-this release repeats only the attempts.
+this release repeats the attempts and their raw fields. Each row is a
+diagnostic (the canary a canary), not a measurement.
 
-| tool | canary | v0.6.0 side | build side, calibration candidate | control (48 vCPU server) | rows, each attempt |
-| --- | --- | --- | --- | --- | ---: |
-| Daft | | `daft.73b32c7b5afc.s1` | `daft.5c7a4eed8e64.s1` | `daft.5699d89d3f5d.s1` | 13,540,306 |
-| DataChain | `datachain.2e5114becfc9.s1` | `datachain.2e5114becfc9.s2` | `datachain.c2cebc5b6ac1.s1` | `datachain.6a295c4cbc3a.s1` | 13,540,306 |
-| ps3 | | `ps3.a6a08b689b38.s1` | `ps3.2aa24f457863.s1` | `ps3.841e3c620f3c.s1` | 13,540,310 |
-| s3p | | `s3p.ffb42eb6cf9a.s1` | `s3p.865e822d0000.s1` | `s3p.828617678b71.s1` | 13,540,310 |
-| s7cmd | | `s7cmd.5a442971ff05.s1` | `s7cmd.35b21be560f2.s1` | `s7cmd.a0f16f86a477.s1` | 13,540,310 |
-| Swath | | `swath.2f486c8a6f0b.s1` | `swath.cd6388a969f8.s1` | `swath.4ffb1c0cf633.s1` | 13,540,310 |
+| tool | role | attempt | image | server vCPU | rows | `wall_seconds` | subject CPU s | peak RSS KiB |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Daft | qualification, v0.6.0 side | `daft.73b32c7b5afc.s1` | v0.6.0 | 16 | 13,540,306 | 613.243940 | 134.53 | 2,248,804 |
+| Daft | qualification, build side; calibration candidate | `daft.5c7a4eed8e64.s1` | build | 16 | 13,540,306 | 621.096804 | 154.21 | 2,247,396 |
+| Daft | calibration control | `daft.5699d89d3f5d.s1` | build | 48 | 13,540,306 | 612.281825 | 132.20 | 2,238,144 |
+| DataChain | canary | `datachain.2e5114becfc9.s1` | v0.6.0 | 16 | 13,540,306 | 65.013655 | 180.36 | 152,832 |
+| DataChain | qualification, v0.6.0 side | `datachain.2e5114becfc9.s2` | v0.6.0 | 16 | 13,540,306 | 63.431557 | 177.56 | 148,736 |
+| DataChain | qualification, build side; calibration candidate | `datachain.c2cebc5b6ac1.s1` | build | 16 | 13,540,306 | 63.946459 | 178.49 | 149,252 |
+| DataChain | calibration control | `datachain.6a295c4cbc3a.s1` | build | 48 | 13,540,306 | 63.517795 | 177.36 | 151,964 |
+| ps3 | qualification, v0.6.0 side | `ps3.a6a08b689b38.s1` | v0.6.0 | 16 | 13,540,310 | 642.562295 | 453.53 | 1,339,448 |
+| ps3 | qualification, build side; calibration candidate | `ps3.2aa24f457863.s1` | build | 16 | 13,540,310 | 691.305819 | 464.42 | 1,397,336 |
+| ps3 | calibration control | `ps3.841e3c620f3c.s1` | build | 48 | 13,540,310 | 663.526725 | 459.51 | 1,573,456 |
+| s3p | qualification, v0.6.0 side | `s3p.ffb42eb6cf9a.s1` | v0.6.0 | 16 | 13,540,310 | 361.807137 | 429.26 | 244,660 |
+| s3p | qualification, build side; calibration candidate | `s3p.865e822d0000.s1` | build | 16 | 13,540,310 | 354.762518 | 420.28 | 243,920 |
+| s3p | calibration control | `s3p.828617678b71.s1` | build | 48 | 13,540,310 | 343.295211 | 407.73 | 244,164 |
+| s7cmd | qualification, v0.6.0 side | `s7cmd.5a442971ff05.s1` | v0.6.0 | 16 | 13,540,310 | 345.553305 | 155.29 | 281,544 |
+| s7cmd | qualification, build side; calibration candidate | `s7cmd.35b21be560f2.s1` | build | 16 | 13,540,310 | 346.110067 | 173.78 | 291,424 |
+| s7cmd | calibration control | `s7cmd.a0f16f86a477.s1` | build | 48 | 13,540,310 | 346.473152 | 183.29 | 253,812 |
+| Swath | qualification, v0.6.0 side | `swath.2f486c8a6f0b.s1` | v0.6.0 | 16 | 13,540,310 | 78.063253 | 29.87 | 2,133,104 |
+| Swath | qualification, build side; calibration candidate | `swath.cd6388a969f8.s1` | build | 16 | 13,540,310 | 79.180360 | 34.03 | 2,134,376 |
+| Swath | calibration control | `swath.4ffb1c0cf633.s1` | build | 48 | 13,540,310 | 78.481813 | 31.09 | 2,140,888 |
 
 ## The 18 measurements
 
 Each row below passed the stage's measurement gate: settled without
 preemption, both exits 0, count matched the staged count, `RESULT_BOUND`,
 `COMPLETE`, `TIMING_VALID` and `CALIBRATED`. Its publication status is
-`measurement`. CPU seconds are `outcome.user_cpu_seconds` plus
-`outcome.system_cpu_seconds`. The table lists tools in the stage's canonical
-order, which is not an order by time.
+`measurement`. The columns read as in "Reading the attempt tables" above.
 
 | tool | block | attempt | rows | `wall_seconds` | subject CPU s | peak RSS KiB |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
