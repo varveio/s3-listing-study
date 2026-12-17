@@ -862,9 +862,11 @@ Before the first live submission, check that:
   `checks` and passes neither gate);
 - its `plan_sha256`, `bucket`, `prefix`, `region` and `auth_role` equal the
   plan's (`plan_sha256` is the SHA-256 of the plan file's bytes);
-- its `finished_at` is less than 24 hours before this submission, and this
-  is checked again before every later live submission of the sequence, the
-  signed ones in particular: if it has expired, stop and run the check again;
+- its `finished_at` is fresh. Freshness: the record finished less than 24
+  hours before every live submission of the stage, each replacement
+  included, and is checked again before each one; if it has expired, stop
+  and run the check again. The 24 hours bound submission times, not when a
+  job runs or when Batch resolves its credential;
 - the check and the live cells take the secret version from the same entry of
   the private settings (`PROVIDER` carries it for both). The entry may name
   `latest`: the submitting identity cannot read the secret's metadata, by
@@ -877,9 +879,24 @@ owner, not a result about a tool.
 
 Submit every cell of a live stage with `--retain-products`. Once the stage's
 last dispatch has settled, compare each retained listing with the opening
-reference's (`benchmark.live_compare`,
-[`running.md`](../../benchmark/docs/running.md#comparing-a-live-stages-listings))
-and commit its report with the stage's receipt, whatever it says.
+reference's
+([`running.md`](../../benchmark/docs/running.md#comparing-a-live-stages-listings)),
+outside `set -e`, because its outcomes are exit codes:
+
+```bash
+set -uo pipefail
+ST="<state-directory>"
+uv run python -m benchmark.live_compare --state "$ST/campaign.db" \
+  --reference "<opening reference attempt>" --subject "<attempt>" ... \
+  --detail "$ST/live-compare-detail.json" > "$ST/live-compare.json"
+echo "exit $?"
+```
+
+Exits `0`, `1`, `2` and `9` are outcomes, not stops: copy `live-compare.json`
+into the stage's receipt and commit it whatever it says; the detail file holds
+sample keys and error text and stays in the state directory. Any other exit is
+an operator error: fix it and run again. A stage that stopped before any
+subject has nothing to compare, and its receipt says so.
 
 ## What is asked of the owner
 

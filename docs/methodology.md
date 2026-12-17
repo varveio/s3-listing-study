@@ -810,10 +810,14 @@ the signed `HeadObject` of an existing key
    `HeadObject` verdicts are recorded and disclosed with the rows, not
    required. A plan with a cell that sends `HeadObject` still needs the whole
    check to pass.
-2. **A tool that cannot run the live test is not in the live stage**, for now:
-   one whose requests the study's access does not cover, or whose requests
-   nothing observable bounds. Its plan records the exclusion and its reason;
-   it is not a result about the tool.
+2. **A tool is in the live stage only if it can run the live listing** with
+   what the check showed the signing role can do, under stated limits the
+   tool enforces: its width (requests in flight) and timeout, which the plan
+   states for each cell, and its own retry behaviour, from its entry, the
+   harness adding none. None of these is a request ceiling, and nothing
+   counts a live tool's requests; the plan says so. A tool that cannot is not
+   in the stage, for now: its plan records the exclusion and its reason, and it
+   is not a result about the tool.
 3. **A usable opening reference comes first.** No subject is dispatched until
    the opening reference is usable as defined above and its listing product
    was retained; if it is not, after the one replacement a confirmed
@@ -828,9 +832,11 @@ the signed `HeadObject` of an existing key
    the closing reference are compared with the opening reference
    ([`running.md`](../benchmark/docs/running.md#comparing-a-live-stages-listings)):
    keys, duplicate keys, and size, ETag, mtime and storage class where both
-   sides emit them. A difference is reported with its samples and is not
-   attributed to a tool without review: the bucket may have changed between
-   the listings, and the reference is another tool's listing, not ground truth.
+   sides emit them. A difference is reported by its counts, its sample keys
+   kept private, and is not attributed to a tool without review: the bucket
+   may have changed between the listings, either listing or its normalization
+   may be wrong, and the reference is another tool's listing, not ground
+   truth.
 
 Such a stage shows whether each configuration completed against the live
 service and whether its listing agreed with the bracket. It shows nothing about

@@ -466,25 +466,27 @@ check is a setup problem, not a result about any tool.
 **Showing that it passed.** Commit every check's record, failed ones too,
 unchanged (it carries no estate identifier), with a short README naming the
 plan, the job and the toolbox, under
-`receipts/<bucket>-access-check-<YYYYMMDD>/`. A live plan's signed cells are
-dispatched only while the latest committed record for that plan matches the
-plan's `plan_sha256`, bucket, prefix, region and role, finished within 24
-hours before the first of them is submitted, and passes the plan's gate: it
-reads `outcome: pass` if any cell of the plan sends `HeadObject`; for a plan
-none of whose cells does (its header says so, from each mode's entry),
-`checks.unsigned_listing.outcome` and `checks.signed_listing.outcome` both
-read `pass`, whatever `outcome` and the `HeadObject` verdicts read, and those
-verdicts are disclosed with the plan's rows. A refused or withheld record has
-no verdicts and passes no gate. The check and the cells take the secret
-version from the same entry of the private settings. That entry may name
-`latest`: the submitting identity cannot read the secret's metadata, by
-design, so no numbered version can be resolved for it, and the record does not
-carry the version either. Which version each launch received is then not
-recorded, and every signed row of the plan discloses it
-(`unpinned-credential-version`, as the signed replay rows do); the 24-hour
-window bounds how far apart the two launches are. Otherwise run the check
-again. The harness does not enforce this; the runbook's live-dispatch step
-does.
+`receipts/<bucket>-access-check-<YYYYMMDD>/`. A live plan whose cells sign
+has any of its cells dispatched only while the latest committed record for that plan matches the
+plan's `plan_sha256`, bucket, prefix, region and role, is fresh, and passes
+the plan's gate: it reads `outcome: pass` if any cell of the plan sends
+`HeadObject`; for a plan none of whose cells does (its header says so, from
+each mode's entry), `checks.unsigned_listing.outcome` and
+`checks.signed_listing.outcome` both read `pass`, whatever `outcome` and the
+`HeadObject` verdicts read, and those verdicts are disclosed with the plan's
+rows. A refused or withheld record has no verdicts and passes no gate. The
+check and the cells take the secret version from the same entry of the private
+settings. That entry may name `latest`: the submitting identity cannot read
+the secret's metadata, by design, so no numbered version can be resolved for
+it, and the record does not carry the version either. Which version each
+launch received is then not recorded, and every signed row of the plan
+discloses it (`unpinned-credential-version`, as the signed replay rows do).
+Freshness: the record finished less than 24 hours before every live submission
+of the stage, each replacement included, and is checked again before each one;
+if it has expired, stop and run the check again. The 24 hours bound submission
+times, not when a job runs or when Batch resolves its credential. Otherwise
+run the check again. The harness does not enforce this; the runbook's
+live-dispatch step does.
 
 ### Comparing a live stage's listings
 
@@ -501,18 +503,36 @@ uv run python -m benchmark.live_compare --state campaign.db \
   --subject <attempt> --subject <attempt> --subject <closing reference attempt>
 ```
 
-It binds and normalizes each side as `verify` does (the result marker and its
-identity, a clean subject and worker record, the capsule's normalizer over the
-retained product, so every attempt must have been submitted with
-`--retain-products`), and compares them with `verify`'s comparison: keys
-missing or extra, duplicate keys on either side, then size, ETag, mtime and
-storage class wherever both sides emit a value. It prints a JSON report, with
-counts and up to five sample keys per kind of difference, and writes nothing
-back to the result store; the report is committed with the stage's receipt.
-Exit codes are `verify`'s: `0` agreement, `1` a difference beyond mtime, `2`
-mtime only, `9` a side that could not be compared (it names why: not settled,
-failed, another bucket or prefix, no retained product). Agreement is between
-two listings of a bucket the study does not control, not ground truth.
+Each side is accepted only if its `result.json` binds to its ledger row as
+`report` requires (`verify.result_binding_errors`, on the bytes it then
+normalizes), its subject and worker are clean, it was submitted with
+`--retain-products` and its product is there, it holds no U+FEFF (DuckDB drops
+a byte-order mark at the start of a file, so such a key could compare equal to
+one without it), and its normalized rows number its recorded `row_count`. It
+is normalized by its capsule and compared with `verify`'s comparison: keys on
+one side only, duplicate keys on either side, then size, ETag, mtime and
+storage class wherever both sides emit a value.
+
+The report it prints is meant for a public receipt and has a closed shape:
+attempt ids, tools, row counts, the counts of each kind of difference, the
+fields compared, digests of each `result.json` and normalized listing, and for
+a side that could not be compared one fixed token (`not-settled`,
+`replay-attempt`, `other-target`, `no-marker`, `marker-unreadable`,
+`binding-mismatch`, `failed-subject`, `failed-worker`, `product-not-retained`,
+`normalize-failed`, `evidence-unreadable`, `bom-in-listing`,
+`row-count-mismatch`, `malformed-rows`). It carries no key, path, result-store
+prefix or error text. `--detail <file>` writes the sample keys and each gap's
+error text to a private file, which it refuses to write inside the repository;
+keep it with the private state. Nothing is written to the result store.
+
+Exit codes: `0` every comparison agrees, `1` a difference beyond mtime, `2`
+mtime differences only, `9` a side that could not be compared (the others are
+still compared and reported). These four are outcomes, to be committed as they
+are. `64` is a usage or setup error (an unknown attempt id, an unreadable ledger) and
+`6` a missing adapter root: fix the invocation
+and run it again. It needs at least one subject; a stage that stopped before
+any subject has nothing to compare. Agreement is between two listings of a
+bucket the study does not control, not ground truth.
 
 ## Watch it
 
