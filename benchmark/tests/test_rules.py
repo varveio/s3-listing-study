@@ -643,6 +643,8 @@ def test_the_timed_nara_expected_spend_is_the_screens_durations_at_the_rate() ->
     assert f"USD {cents(canary)} for the canary" in change
     assert f"USD {cents(one_set)} for each set of six" in change
     assert f"USD {cents(stage)} for the stage" in change
+    campaign = stage + Fraction("3.214477770898")
+    assert f"about USD {cents(campaign)} for the campaign" in change
 
 
 def test_a_quoted_rate_keeps_every_digit(tmp_path: Path) -> None:
