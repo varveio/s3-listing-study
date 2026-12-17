@@ -38,8 +38,11 @@ that name was taken, so this directory adds the job's time.
 | `unsigned_head_absent` | 404 | recorded |
 
 **Outcome: `fail`**, because the check as written requires the signed
-`HeadObject` of an existing key to answer 200; the job exited 1, as it does
-whenever a check fails. The plan's gate is listing (no cell of the plan sends
+`HeadObject` of an existing key to answer 200. The job exited 1, as it does
+whenever a check fails; that exit is not a field of the record but the
+provider's, from the operator's reading of the job's settlement
+([`../noaa-nws-fourcastnetgfs-pds-live-20261217/operator-readings.json`](../noaa-nws-fourcastnetgfs-pds-live-20261217/operator-readings.json),
+`provider.task_exit_code`). The plan's gate is listing (no cell of the plan sends
 `HeadObject`): `checks.unsigned_listing` and `checks.signed_listing` both read
 `pass`, and the record's `plan_sha256`, bucket, prefix, region and role equal
 the plan's. No request was answered 503 or `SlowDown`. The `HeadObject`

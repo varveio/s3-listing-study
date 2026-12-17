@@ -1,0 +1,444 @@
+{
+  "kind": "live-stage-spend-readings",
+  "about": "The reserve reading taken before each dispatch of the live stage, the access check included, and the spend reading after it, as `campaign.py rules reserve` printed them, with the operator's file paths reduced to descriptions. Ceilings: the campaign terms (benchmark/plans/campaigns/screen-2026-12.terms.yaml), USD 25 and 100 attempts; each comparison_usd and comparison_attempts line is the calculator's comparison against them. Before the first three dispatches another sitting's replay jobs (not this stage's, and not against the bucket) were created after the latest export and some were still running, and the calculator refuses to price a running job; so spend was priced from the exports taken before them, and every job created since (theirs, and this stage's earlier ones) was added as outstanding at its maxRunDuration plus the allowance, which over-reserves. From the s3p dispatch on, nothing was running and a fresh export was priced. spent_basis counts the ledger's jobs plus the access-check jobs (runbook, 'Before a live-S3 dispatch').",
+  "ceilings": {
+    "usd": "25",
+    "attempts": 100
+  },
+  "before_each_dispatch": [
+    {
+      "dispatch": "access check",
+      "job_or_attempt": "campaign-2026-12-access-20261217-105518",
+      "inputs": {
+        "attempts_used": 74,
+        "outstanding": [
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=8405",
+          "n4-highcpu-8=6605"
+        ],
+        "propose": [
+          "n4-highcpu-4=900"
+        ],
+        "render": null,
+        "spent_from": "15 provider job exports of the campaign's suite",
+        "spot_rates": "benchmark/plans/spot-rates.yaml",
+        "terms": "benchmark/plans/campaigns/screen-2026-12.terms.yaml"
+      },
+      "result": {
+        "comparison_attempts": "74 + 1 = 75 <= 100",
+        "comparison_usd": "34674792694909579/7031250000000000 <= 25 (exact)",
+        "display_usd": "4.9315",
+        "fits": true,
+        "rates": "spot-rates.yaml: us-east1, USD/h, as of 2026-12-16; estimates; operator-supplied estimates used for the 2026-12 first-rung reserve; not verified against a price list",
+        "reserve": [
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 9005,
+            "usd": "0.451970955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 7205,
+            "usd": "0.361626955556"
+          },
+          {
+            "kind": "proposed",
+            "machine": "n4-highcpu-4",
+            "reserved_s": 1500,
+            "usd": "0.037643333333"
+          }
+        ],
+        "reserve_usd": "2.298752888889",
+        "spent_basis": "65 provider job record(s), creation to terminal transition",
+        "spent_plus_reserve_usd": "4.931526072165",
+        "spent_usd": "2.632773183276",
+        "terms": "screen-2026-12"
+      }
+    },
+    {
+      "dispatch": "opening reference",
+      "job_or_attempt": "aws-cli.c1e164fa98c1.s1",
+      "inputs": {
+        "attempts_used": 74,
+        "outstanding": [
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=8405",
+          "n4-highcpu-8=6605",
+          "n4-highcpu-4=900"
+        ],
+        "propose": [],
+        "render": "the dry-run render of group live-fc-ref-open",
+        "spent_from": "15 provider job exports of the campaign's suite",
+        "spot_rates": "benchmark/plans/spot-rates.yaml",
+        "terms": "benchmark/plans/campaigns/screen-2026-12.terms.yaml"
+      },
+      "result": {
+        "comparison_attempts": "74 + 1 = 75 <= 100",
+        "comparison_usd": "35735275976159579/7031250000000000 <= 25 (exact)",
+        "display_usd": "5.0824",
+        "fits": true,
+        "rates": "spot-rates.yaml: us-east1, USD/h, as of 2026-12-16; estimates; operator-supplied estimates used for the 2026-12 first-rung reserve; not verified against a price list",
+        "reserve": [
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 9005,
+            "usd": "0.451970955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 7205,
+            "usd": "0.361626955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-4",
+            "reserved_s": 1500,
+            "usd": "0.037643333333"
+          },
+          {
+            "kind": "proposed",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3005,
+            "usd": "0.150824288889"
+          }
+        ],
+        "reserve_usd": "2.449577177778",
+        "spent_basis": "65 provider job record(s), creation to terminal transition",
+        "spent_plus_reserve_usd": "5.082350361054",
+        "spent_usd": "2.632773183276",
+        "terms": "screen-2026-12"
+      }
+    },
+    {
+      "dispatch": "s7cmd",
+      "job_or_attempt": "s7cmd.d5f1ebeb2873.s1",
+      "inputs": {
+        "attempts_used": 75,
+        "outstanding": [
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=3005",
+          "n4-highcpu-8=8405",
+          "n4-highcpu-8=6605",
+          "n4-highcpu-4=900",
+          "n4-highcpu-8=2405"
+        ],
+        "propose": [],
+        "render": "the dry-run render of group live-fc-s7cmd",
+        "spent_from": "15 provider job exports of the campaign's suite",
+        "spot_rates": "benchmark/plans/spot-rates.yaml",
+        "terms": "benchmark/plans/campaigns/screen-2026-12.terms.yaml"
+      },
+      "result": {
+        "comparison_attempts": "75 + 1 = 76 <= 100",
+        "comparison_usd": "4088417695267731/781250000000000 <= 25 (exact)",
+        "display_usd": "5.2332",
+        "fits": true,
+        "rates": "spot-rates.yaml: us-east1, USD/h, as of 2026-12-16; estimates; operator-supplied estimates used for the 2026-12 first-rung reserve; not verified against a price list",
+        "reserve": [
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3605,
+            "usd": "0.180938955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 9005,
+            "usd": "0.451970955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 7205,
+            "usd": "0.361626955556"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-4",
+            "reserved_s": 1500,
+            "usd": "0.037643333333"
+          },
+          {
+            "kind": "outstanding",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3005,
+            "usd": "0.150824288889"
+          },
+          {
+            "kind": "proposed",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3005,
+            "usd": "0.150824288889"
+          }
+        ],
+        "reserve_usd": "2.600401466667",
+        "spent_basis": "65 provider job record(s), creation to terminal transition",
+        "spent_plus_reserve_usd": "5.233174649943",
+        "spent_usd": "2.632773183276",
+        "terms": "screen-2026-12"
+      }
+    },
+    {
+      "dispatch": "s3p",
+      "job_or_attempt": "s3p.62877bf517c9.s1",
+      "inputs": {
+        "attempts_used": 76,
+        "outstanding": [],
+        "propose": [],
+        "render": "the dry-run render of group live-fc-s3p",
+        "spent_from": "17 provider job exports of the campaign's suite",
+        "spot_rates": "benchmark/plans/spot-rates.yaml",
+        "terms": "benchmark/plans/campaigns/screen-2026-12.terms.yaml"
+      },
+      "result": {
+        "comparison_attempts": "76 + 1 = 77 <= 100",
+        "comparison_usd": "1489605841326025967/450000000000000000 <= 25 (exact)",
+        "display_usd": "3.3102",
+        "fits": true,
+        "rates": "spot-rates.yaml: us-east1, USD/h, as of 2026-12-16; estimates; operator-supplied estimates used for the 2026-12 first-rung reserve; not verified against a price list",
+        "reserve": [
+          {
+            "kind": "proposed",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3005,
+            "usd": "0.150824288889"
+          }
+        ],
+        "reserve_usd": "0.150824288889",
+        "spent_basis": "78 provider job record(s), creation to terminal transition",
+        "spent_plus_reserve_usd": "3.310235202947",
+        "spent_usd": "3.159410914058",
+        "terms": "screen-2026-12"
+      }
+    },
+    {
+      "dispatch": "closing reference",
+      "job_or_attempt": "aws-cli.c1e164fa98c1.s2",
+      "inputs": {
+        "attempts_used": 77,
+        "outstanding": [],
+        "propose": [],
+        "render": "the dry-run render of group live-fc-ref-close",
+        "spent_from": "18 provider job exports of the campaign's suite",
+        "spot_rates": "benchmark/plans/spot-rates.yaml",
+        "terms": "benchmark/plans/campaigns/screen-2026-12.terms.yaml"
+      },
+      "result": {
+        "comparison_attempts": "77 + 1 = 78 <= 100",
+        "comparison_usd": "166173429311051611/50000000000000000 <= 25 (exact)",
+        "display_usd": "3.3235",
+        "fits": true,
+        "rates": "spot-rates.yaml: us-east1, USD/h, as of 2026-12-16; estimates; operator-supplied estimates used for the 2026-12 first-rung reserve; not verified against a price list",
+        "reserve": [
+          {
+            "kind": "proposed",
+            "machine": "n4-highcpu-8",
+            "reserved_s": 3005,
+            "usd": "0.150824288889"
+          }
+        ],
+        "reserve_usd": "0.150824288889",
+        "spent_basis": "79 provider job record(s), creation to terminal transition",
+        "spent_plus_reserve_usd": "3.323468586221",
+        "spent_usd": "3.172644297332",
+        "terms": "screen-2026-12"
+      }
+    }
+  ],
+  "after_the_stage": {
+    "inputs": {
+      "attempts_used": 78,
+      "outstanding": [],
+      "propose": [
+        "n4-highcpu-8=0"
+      ],
+      "render": null,
+      "spent_from": "19 provider job exports of the campaign's suite",
+      "spot_rates": "benchmark/plans/spot-rates.yaml",
+      "terms": "benchmark/plans/campaigns/screen-2026-12.terms.yaml"
+    },
+    "result": {
+      "comparison_attempts": "78 + 1 = 79 <= 100",
+      "comparison_usd": "1460066596904218873/450000000000000000 <= 25 (exact)",
+      "display_usd": "3.2446",
+      "fits": true,
+      "rates": "spot-rates.yaml: us-east1, USD/h, as of 2026-12-16; estimates; operator-supplied estimates used for the 2026-12 first-rung reserve; not verified against a price list",
+      "reserve": [
+        {
+          "kind": "proposed",
+          "machine": "n4-highcpu-8",
+          "reserved_s": 600,
+          "usd": "0.030114666667"
+        }
+      ],
+      "reserve_usd": "0.030114666667",
+      "spent_basis": "80 provider job record(s), creation to terminal transition",
+      "spent_plus_reserve_usd": "3.244592437565",
+      "spent_usd": "3.214477770898",
+      "terms": "screen-2026-12"
+    }
+  }
+}

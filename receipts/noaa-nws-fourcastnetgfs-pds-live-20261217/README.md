@@ -11,6 +11,26 @@
 | `live-fc-s3p` | s3p.62877bf517c9.s1 | s3p | tools/s3p/ | ls-raw | diagnostic | SUCCEEDED | BOUND | 0 | 0 | 4081170 |
 | `live-fc-ref-close` | aws-cli.c1e164fa98c1.s2 | aws-cli | tools/aws-cli/ | s3api-v2-text | diagnostic | SUCCEEDED | BOUND | 0 | 0 | 4081170 |
 
+Disclosures the plan requires wherever these rows appear:
+
+- **Subject allocation.** Every cell ran on `n4-highcpu-8` on Spot with an
+  8 GiB container ceiling and no replay server, so the subject saw all 8
+  vCPUs. The FourCast screen's cells for these configurations ran on the
+  same machine type with the subject given 2 of its 8 vCPUs.
+- **s7cmd's connect timeout.** Every s7cmd adapter mode passes
+  `--connect-timeout-milliseconds 15000`, inherited study setup whose reason
+  no committed record states (the SDK default is 3.1 s;
+  [`tools/s7cmd/docs/mechanism.md`](../../tools/s7cmd/docs/mechanism.md)).
+- **Gated on listing.** The stage was dispatched on the access check's two
+  listing verdicts, both `pass`. Its `HeadObject` verdicts, as its record
+  gives them: signed, existing key 403 (fail), absent key 404 (pass);
+  unsigned, existing key 200, absent key 404 (recorded, not judged). Its
+  `outcome` is `fail`
+  ([`../noaa-nws-fourcastnetgfs-pds-access-check-20261217-105518/`](../noaa-nws-fourcastnetgfs-pds-access-check-20261217-105518/README.md)).
+- **s3p, `unpinned-credential-version`.** The check and the signed s3p cell
+  named the credential secret's latest version, not a numbered one, and
+  which version each received is not recorded.
+
 > Draft only: this is a factual export of recorded state and bound evidence. It does not promote a claim or turn diagnostics into measurements.
 
 ## Public projection
@@ -52,4 +72,28 @@ group's `result.json`. With no replay server, its replay, timing-grade,
 HTTP-counter and list-index fields are empty (`-` or `null`); it carries the
 attempt id, the sha256 of its `result.json` (equal to the receipt's
 `result_sha256`), evidence state, exits, row count, wall seconds and peak RSS.
+
+Two extracts carry the operator's readings that the receipts do not, reduced
+to closed fields with no account identifier and no provider free text; the
+raw readings stay private:
+
+- [`operator-readings.json`](operator-readings.json): for the access check's
+  job and each cell's job, the provider's terminal state, its status events
+  as (time, type, state transition), whether any event named a preemption,
+  and the exit code the terminal event quotes; for each cell, the plan's
+  inspection of each artifact (present, copied, decompressed, searched,
+  matching lines, the copy's sha256, when the search finished) and the
+  inspected `result.json`'s exits, row count, errors and
+  `product_retained`, with its sha256, which equals `result_sha256` in the
+  grading extract.
+- [`spend-readings.json`](spend-readings.json): the reserve reading before
+  each dispatch, the access check included, and the spend reading after the
+  stage, as `campaign.py rules reserve` printed them, against the campaign's
+  two ceilings.
+
+| file | sha256 |
+| --- | --- |
+| [`operator-readings.json`](operator-readings.json) | `165e6a1320c4c4ed82a2ad19c6b5c6e2b6439b538ca920cbf095f7cd63912daf` |
+| [`spend-readings.json`](spend-readings.json) | `2c04065d4652a7e957406e3f6d4910d8eb656170fcb5aab8412122d7012b1046` |
+
 What the stage recorded is in [`RECORD.md`](RECORD.md).
