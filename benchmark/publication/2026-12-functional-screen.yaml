@@ -10,6 +10,12 @@ title: 2026-12 functional screen on the Go replay server
 # One of: diagnostic | benchmark | erratum.
 status: diagnostic
 
+# Where this release is reproduced. With this set, every plan under `plans:` is
+# refused at HEAD (benchmark.plan.frozen_binding) and the exporter, resealer and
+# renderer refuse this spec: reproduce, re-export or reseal it from a checkout of
+# the tag.
+frozen_at_tag: release/2026-12-functional-screen
+
 # The machine-readable ceiling on what this release may be used to claim
 # (benchmark/docs/publishing.md, "The claim ceiling"). Every row is a
 # functional diagnostic. A replay row, on an uncalibrated instrument, records

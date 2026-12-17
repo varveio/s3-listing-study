@@ -506,6 +506,15 @@ message that does not name the tag; the tag is still where it runs. Both
 messages name the same tag; `benchmark.drivers.gcp_batch.JAVA_REPLAY_RELEASE_TAG`
 and the spec's `frozen_at_tag` are held equal by a test.
 
+**Where the 2026-12 functional screen's runs are reproduced.**
+`release/2026-12-functional-screen` holds the 18 plans its release binds
+(three rungs and their addenda, the instrument qualification, the
+post-selection diagnostic, the controls and revisits, and the live stage),
+with the capsules, harness and Go replay launch path that ran them. At HEAD
+each is refused when it is loaded, naming the tag, and the release's spec is
+refused by export and reseal. Running one of those stages again against
+today's capsules starts from a new plan.
+
 ### What the write guard does and does not do
 
 The protection of record for a frozen release is the committed tree, its

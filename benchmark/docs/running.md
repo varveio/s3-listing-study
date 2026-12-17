@@ -81,7 +81,10 @@ tool enforces for you; a missing item surfaces as a provider error mid-campaign.
    current roster and adapters, is refused at render (or, if the 2026-09
    release binds it, already at load), naming the
    `release/2026-09-scale-diagnostics` tag to run it from. An older plan may
-   fail earlier on roster or capsule checks without naming the tag. A Go case always stages its
+   fail earlier on roster or capsule checks without naming the tag. A Go plan
+   the 2026-12 release binds is refused at load too, naming
+   `release/2026-12-functional-screen`, the tag to run it from
+   ([`publishing.md`](publishing.md#freezing-a-release-at-its-tag)). A Go case always stages its
    fixture. The image must be one listed in `APPROVED_GO_REPLAY_IMAGES`
    (`replay.py`): the released v0.6.0 image, or a build from a Swath commit once
    its digest and build record are added
@@ -316,8 +319,12 @@ rather than trusting the provider's view. `submit` also prints
 ([its record](../../receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217/)):
 submitted, given the credential through its secret reference, sent its six
 requests and wrote its record on Batch. Its outcome was `fail`, on the signed
-`HeadObject` of an existing key. No live cell has yet been dispatched through
-the gate below.
+`HeadObject` of an existing key. The 2026-12 live stage's four cells were
+dispatched through the gate below after a second check of the amended plan
+([its record](../../receipts/noaa-nws-fourcastnetgfs-pds-access-check-20261217-105518/README.md);
+[the stage record](../../receipts/noaa-nws-fourcastnetgfs-pds-live-20261217/RECORD.md)).
+That plan is bound to the `2026-12-functional-screen` release and refused at
+load at HEAD; a later live sitting runs, and is checked against, a new plan.
 
 A live plan whose cells sign is not dispatched until this check's gate holds
 for its bucket, prefix and signing role

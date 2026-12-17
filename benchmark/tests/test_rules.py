@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 import yaml
 
+from benchmark import plan as bench
 from benchmark import rules
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -433,12 +434,20 @@ def test_a_rate_for_another_region_is_refused() -> None:
 
 
 def test_the_committed_rules_files_bind_their_screen_plans() -> None:
-    """A drift guard: every rules file loads against the plan bytes it transcribes."""
+    """A drift guard: every rules file loads against the plan bytes it transcribes.
+
+    A plan bound to a frozen release is refused at load, naming its tag: its
+    rules are read at that tag, where it still loads."""
     paths = sorted((ROOT / "benchmark/plans/campaigns").rglob("*.rules.yaml"))
     assert len(paths) >= 5
     for path in paths:
         plan = path.with_name(path.name.removesuffix(".rules.yaml") + ".yaml")
-        rules.load_plan_rules(plan)
+        frozen = bench.frozen_binding(plan)
+        if frozen is None:
+            rules.load_plan_rules(plan)
+            continue
+        with pytest.raises(bench.PlanError, match=f"frozen at tag {re.escape(frozen.tag)}"):
+            rules.load_plan_rules(plan)
 
 
 def test_every_screen_plan_has_its_rules_file() -> None:

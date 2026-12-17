@@ -32,7 +32,7 @@ from benchmark.live_access_check import (
 from tests.test_campaign import AUTH_SECRET, REPLAY_CANARY, SUITE, image_set_document
 
 ROOT = Path(__file__).resolve().parents[2]
-LIVE_PLAN = ROOT / "benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml"
+LIVE_PLAN = "benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml"
 NOW = datetime(2026, 12, 17, 12, 34, 56, tzinfo=UTC)
 # Made-up values: nothing here is, or is shaped like, a real credential.
 ACCESS_KEY = "AKIDMADEUPFORTEST"
@@ -954,7 +954,26 @@ def test_a_server_that_closes_the_connection_is_not_reconnected_to(
 # Rendering and submission
 
 
-def submit_argv(tmp_path: Path, *extra: str, plan: Path = LIVE_PLAN) -> list[str]:
+@pytest.fixture
+def live_plan(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The FourCast live plan with one comment line added, in a stand-in repository.
+
+    The committed plan is bound to a frozen release and refused at load; a copy
+    whose bytes differ is a new plan, which is what a later live stage would
+    bring. The check renders only a plan of the repository, so the copy's
+    repository is the one it is read from.
+    """
+    repository = tmp_path / "repo"
+    copy = repository / LIVE_PLAN
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes(
+        (ROOT / LIVE_PLAN).read_bytes() + b"\n# A test copy: not the bytes any release cites.\n"
+    )
+    monkeypatch.setattr(live_access_check, "REPOSITORY_ROOT", repository)
+    return copy
+
+
+def submit_argv(tmp_path: Path, *extra: str, plan: Path) -> list[str]:
     images = tmp_path / "images.json"
     images.write_text(json.dumps(image_set_document()))
     return [
@@ -972,8 +991,10 @@ def submit_argv(tmp_path: Path, *extra: str, plan: Path = LIVE_PLAN) -> list[str
 SIGNING = ("--authenticated-worker-sa", "auth@example.test", "--secret-resource", AUTH_SECRET)
 
 
-def test_the_job_carries_the_credential_only_as_a_signed_case_does(tmp_path: Path) -> None:
-    args = live_access_check.parse_args(submit_argv(tmp_path, *SIGNING))
+def test_the_job_carries_the_credential_only_as_a_signed_case_does(
+    tmp_path: Path, live_plan: Path
+) -> None:
+    args = live_access_check.parse_args(submit_argv(tmp_path, *SIGNING, plan=live_plan))
     job = live_access_check.render(args, now=NOW)
     assert job.job_name == f"{SUITE}-access-20261217-123456"
     assert job.destination == f"gs://results/{SUITE}/access-checks/{job.job_name}/"
@@ -993,7 +1014,7 @@ def test_the_job_carries_the_credential_only_as_a_signed_case_does(tmp_path: Pat
     assert arguments["--region"] == "us-east-1"
     assert arguments["--prefix"] == ""
     assert arguments["--auth-role"] == "public-read"
-    assert arguments["--plan"] == LIVE_PLAN.relative_to(ROOT).as_posix()
+    assert arguments["--plan"] == LIVE_PLAN
     assert arguments["--expect-source-sha256"] == live_access_check.source_sha256()
     assert runnable["container"]["imageUri"] == image_set_document()["image_uri"]
     assert request["labels"] == {"suite": SUITE, "role": "live-access-check"}
@@ -1003,12 +1024,12 @@ def test_the_job_carries_the_credential_only_as_a_signed_case_does(tmp_path: Pat
         assert shape.fullmatch(getattr(rendered, name)), name
 
 
-def test_the_job_runs_on_a_machine_the_reserve_can_price(tmp_path: Path) -> None:
+def test_the_job_runs_on_a_machine_the_reserve_can_price(tmp_path: Path, live_plan: Path) -> None:
     """The job carries the campaign's suite label, so the provider export the
     reserve prices includes it: its machine type must be one the rates file
     prices, or the export cannot be priced."""
     job = live_access_check.render(
-        live_access_check.parse_args(submit_argv(tmp_path, *SIGNING)), now=NOW
+        live_access_check.parse_args(submit_argv(tmp_path, *SIGNING, plan=live_plan)), now=NOW
     )
     policy = job.request["allocationPolicy"]["instances"][0]["policy"]
     rates = yaml.safe_load((ROOT / "benchmark/plans/spot-rates.yaml").read_text())
@@ -1028,10 +1049,12 @@ def test_the_job_runs_on_a_machine_the_reserve_can_price(tmp_path: Path) -> None
     ],
 )
 def test_a_signed_check_is_not_rendered_without_the_secret_reference(
-    tmp_path: Path, extra: tuple[str, ...], reason: str
+    tmp_path: Path, live_plan: Path, extra: tuple[str, ...], reason: str
 ) -> None:
     with pytest.raises(AccessCheckError, match=reason):
-        live_access_check.render(live_access_check.parse_args(submit_argv(tmp_path, *extra)))
+        live_access_check.render(
+            live_access_check.parse_args(submit_argv(tmp_path, *extra, plan=live_plan))
+        )
 
 
 def test_a_replay_plan_has_no_live_bucket_to_check(tmp_path: Path) -> None:
@@ -1056,20 +1079,23 @@ def test_the_role_is_the_one_the_plans_signed_cases_resolve_to() -> None:
 
 
 def test_a_dry_run_creates_nothing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    live_plan: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     def refuse(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("a dry run called the provider")
 
     monkeypatch.setattr(batch_client, "ensure_job", refuse)
-    argv = submit_argv(tmp_path, *SIGNING, "--dry-run")
+    argv = submit_argv(tmp_path, *SIGNING, "--dry-run", plan=live_plan)
     assert live_access_check.main(argv) == 0
     out = capsys.readouterr().out
     assert "dry run: nothing created" in out and CREDENTIAL_ENV_VAR in out
 
 
 def test_a_submission_creates_the_rendered_job(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, live_plan: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     created: list[tuple[str, str, str, dict[str, Any]]] = []
 
@@ -1078,7 +1104,7 @@ def test_a_submission_creates_the_rendered_job(
         return "SUBMITTED", None
 
     monkeypatch.setattr(batch_client, "ensure_job", ensure)
-    assert live_access_check.main(submit_argv(tmp_path, *SIGNING)) == 0
+    assert live_access_check.main(submit_argv(tmp_path, *SIGNING, plan=live_plan)) == 0
     ((project, location, name, request),) = created
     assert (project, location) == ("p", "us-east1") and name.startswith(f"{SUITE}-access-")
     assert request["taskGroups"][0]["taskSpec"]["environment"]["secretVariables"] == {
