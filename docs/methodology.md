@@ -1626,9 +1626,9 @@ allowance.
 *Spend, labelled — 2026-12-17.* Every spend figure for the 2026-12 campaign
 and its stages, settled or expected, is estimated compute spend: provider job
 durations priced at the operator-supplied rates in
-[`spot-rates.yaml`](../benchmark/plans/spot-rates.yaml), which were not
-confirmed against provider billing, before this stage's first dispatch or
-since.
+[`spot-rates.yaml`](../benchmark/plans/spot-rates.yaml), which that file
+records as estimates not verified against a price list; no committed record
+confirms them against provider billing.
 
 **The timed NARA stage: the documented default where the exception
 substituted — 2026-12-17.** An addendum to the stage above, registered before
@@ -1648,7 +1648,7 @@ stay as registered above.
 
 *Correction, 2026-12-17.* The paragraph above says this addendum was added
 before any measurement. It was not. The stage's measurement block 1 was
-launched from 15:50:32 UTC and had settled by 16:05 UTC; the addendum landed
+launched from 15:50:32 UTC and had settled by 16:05:10 UTC; the addendum landed
 on `main` at 16:06:34 UTC (commit `cca605c`); its own first attempt, the first
 default-width candidate, was launched at 16:07:21 UTC (the
 [measurement record](../receipts/nara-timed-measurement-20261217/RECORD.md),
