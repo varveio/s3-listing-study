@@ -134,6 +134,10 @@ preemption, both exits 0, count matched the staged count, `RESULT_BOUND`,
 `COMPLETE`, `TIMING_VALID` and `CALIBRATED`. Its publication status is
 `measurement`. The columns read as in "Reading the attempt tables" above.
 
+Products are unequal: s3p, s7cmd and Swath return all five fields, DataChain
+omits storage class, ps3 omits ETag and storage class, and Daft returns key
+and size; each tool's time includes its own output work.
+
 | tool | block | attempt | rows | `wall_seconds` | subject CPU s | peak RSS KiB |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
 | Daft | 1 | `daft.2517619b61a1.s1` | 13,540,306 | 614.017506 | 143.73 | 2,249,656 |
@@ -159,6 +163,10 @@ Each configuration's three runs, described by their median and range as the
 stage registered. These are synthetic elapsed times against the NARA fixture
 under this treatment and allocation, never speed against the bucket. Each line
 describes one configuration; no line is compared with another here.
+
+Products are unequal: s3p, s7cmd and Swath return all five fields, DataChain
+omits storage class, ps3 omits ETag and storage class, and Daft returns key
+and size; each tool's time includes its own output work.
 
 | tool | configuration | valid measurements | median `wall_seconds` | range |
 | --- | --- | --- | ---: | --- |
@@ -205,8 +213,10 @@ for it, as the addendum registers.
 - **One fixture, one treatment, one allocation.** NARA, its fixed deadlines
   (`fixtures.json`) and the allocation in the table of steps. Nothing carries
   to another fixture, width, box or to S3.
-- **One configuration per tool.** Nothing is said about any tool at a setting
-  it did not run, Swath's default included, whose rows are ungraded.
+- **One measured configuration per tool.** Nothing is said about any tool at
+  a setting it did not run. Swath's default, width 64, ran four times and
+  completed with the staged count, but its rows are ungraded, so nothing is
+  said about its timing either.
 - **Replay, not S3.** Fixed deadlines with no tail, no throttling and no rise
   under load ([`docs/instrument.md`](../../docs/instrument.md#known-skews)).
 - **The grade reads the server's own work.** A calibrated row does not show

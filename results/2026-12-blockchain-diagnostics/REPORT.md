@@ -127,9 +127,9 @@ fixture.
 ## Disclosures
 
 `manifest.json` lists every disclosure with a pointer to its record. The
-records list one procedural deviation: the calibration record and the
-measurement plan were committed together, but not yet reviewed, when block 1
-was dispatched.
+records list two procedural deviations: one of the three registered
+measurement blocks ran, and the calibration record and the measurement plan
+were committed together, but not yet reviewed, when block 1 was dispatched.
 
 ## Audit and reproduction
 
