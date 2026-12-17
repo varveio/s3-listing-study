@@ -797,6 +797,36 @@ CHECK=(uv run python -m benchmark.live_access_check submit --plan "<live plan.ya
 "${CHECK[@]}" | tee "$ST/access-check-submit.txt"
 ```
 
+Before submitting it, reserve it. The job carries the campaign's suite label,
+so it is in every provider export the reserve prices, but it has no ledger
+attempt: it runs on `n4-highcpu-4` with a 900 s `maxRunDuration`
+(`benchmark/src/benchmark/live_access_check.py`), so step 3's reading is
+taken as usual and the reserve is run with `--propose n4-highcpu-4=900` in
+place of `--render` (the reserve adds the allowance, and counts the job as one
+proposed attempt, which only makes the comparison stricter). In every later
+spend reading, `spent_basis` prices the ledger's jobs created plus the
+access-check jobs created: list them with
+`jq -r '.[] | select(.labels.role == "live-access-check") | .name' "$ST"/jobs-*.json | sort -u`,
+and read step 3's agreement check with that difference. Their cost is spend;
+they are not attempts.
+
+The job has no ledger row and no `result.json`, so `poll` cannot settle it.
+It has settled when the provider shows it terminal and its record object
+exists:
+
+```bash
+set -euo pipefail
+source "<playbook-settings.sh>"
+gcloud batch jobs describe "<job>" --project "$PROJECT" --location "$REGION" \
+  --format 'value(status.state)'
+gcloud storage ls "gs://$RESULTS_BUCKET/$SUITE/access-checks/<job>/access-check-record.json"
+```
+
+The same provider confirmation (terminal, or not found once deleted) is what
+settles a live attempt that was cancelled: `campaign.py cancel` records
+`CANCELLED` at once while deletion runs on, so nothing further is dispatched
+against the bucket until `describe` shows the job gone or terminal.
+
 The toolbox in that image set must carry this revision's
 `live_access_check.py`; the job refuses otherwise. When the job has settled,
 copy its record from the path the submit printed into

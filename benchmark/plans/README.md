@@ -36,9 +36,10 @@ and DataChain in
 The live-S3 stage runs on the first rung's real bucket, one subject at a time,
 in
 [`fourcast-live/`](campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml):
-the two selected configurations as live diagnostics, and disky's adaptive
-mode, which the replay instrument cannot serve (the methodology's live-only
-change), all inside one aws-cli reference bracket.
+the two selected configurations as live diagnostics inside one aws-cli
+reference bracket. disky's adaptive mode, which the replay instrument cannot
+serve (the methodology's live-only change), is not in it yet: its live cells
+wait for an observable request ceiling.
 After the selection, the two selected configurations run once on the
 blockchain fixture, a stage that is not a rung (the methodology's
 post-selection diagnostics), in
