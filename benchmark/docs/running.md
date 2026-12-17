@@ -725,6 +725,81 @@ legitimately omit directory markers or add common prefixes), it is not content
 verification, and it shows `unavailable` for a Java-era fixture or where the
 report cannot read the manifest within a few seconds.
 
+## Comparing a live stage's listings
+
+`VERIFIED: no`
+
+A live stage's record establishes completion and row counts, not key-level
+agreement. `benchmark.live_compare` (`benchmark/src/benchmark/live_compare.py`)
+compares the stage's retained listing products key by key. Its trust boundary:
+the inputs are local files the operator copied from the stage's results
+prefix, each checked against the sha256 the operator passes from the stage's
+committed record, and the tool trusts nothing else. Where the files came from,
+and anything about the ledger, the provider or the bucket, are outside its
+scope.
+
+Each `--input` is a label, a format, the local path of the product as uploaded
+(`native/listing.*.gz`), its sha256 and its row count. Formats:
+`aws-cli/s3api-v2-text`, `s7cmd/recursive-tsv-nosort` and `s3p/ls-raw`. Take
+the sha256 and the count from the stage's committed receipts, not by hand; for
+the stage of 2026-12-17:
+
+```sh
+R=receipts/noaa-nws-fourcastnetgfs-pds-live-20261217
+P="<directory holding the four product copies>"
+pin() { jq -r '.attempts[0].evidence.result | "\(.product.sha256) \(.row_count)"' "$R/receipt-live-fc-$1.json"; }
+uv run python -m benchmark.live_compare \
+  --input ref-open aws-cli/s3api-v2-text "$P/ref-open/listing.txt.gz" $(pin ref-open) \
+  --input s7cmd s7cmd/recursive-tsv-nosort "$P/s7cmd/listing.tsv.gz" $(pin s7cmd) \
+  --input s3p s3p/ls-raw "$P/s3p/listing.txt.gz" $(pin s3p) \
+  --input ref-close aws-cli/s3api-v2-text "$P/ref-close/listing.txt.gz" $(pin ref-close) \
+  > "$R/live-compare.json"
+```
+
+It compares every pair of inputs and prints one JSON record: each input's
+label, format, sha256, expected and counted rows, or the reason it was
+refused; and for each pair the keys only in one side, in both, and whose
+sizes differ, with at most five sample keys of each (the bucket's own object
+names, shown as text and as hex). It never prints a path. Its temporary
+database holds every key of every input on disk, with its page cache bounded
+at 256 MiB; pass `--workdir` to put it somewhere other than `TMPDIR`.
+
+| Exit | Verdict | Meaning |
+| --- | --- | --- |
+| `0` | `agree` | Every pair has the same keys with the same sizes. |
+| `1` | `differ` | Every input was accepted, and some pair differs. |
+| `2` | `undetermined` | An input was refused; every pair it is in was not compared. |
+| `64` | `undetermined` | The arguments were refused; nothing was read. |
+
+Compared: the key, as the exact bytes the tool printed (for s3p, the UTF-8
+encoding of the decoded JSON string), with no Unicode normalisation, case
+folding or trimming; and the size, as an integer. Not compared: ETag, mtime
+and storage class, which the three formats spell differently.
+
+An input is refused when its file cannot be read, its sha256 is not the one
+passed, it is not a complete gzip stream, it holds no rows, it does not end
+with a newline, it holds an empty line, a line does not parse in its format, a
+key occurs twice, or its row count is not the one passed. The s7cmd format is
+parsed by the s7cmd capsule's own `text_records`, and a `PRE` row (a common
+prefix) is refused. The aws-cli and s3p capsule normalizers read through
+DuckDB, which strips a leading byte-order mark, skips blank lines and coerces
+a numeric `Key` or fractional `Size`, so this tool reads those two formats
+itself: aws-cli as exactly five TAB-separated fields, key first and size
+second; s3p as one UTF-8 JSON object per line with no repeated member, a
+non-empty string `Key` and a non-negative integer `Size`. Every key and size
+then passes contract v2's checks, so a key holding TAB, LF or CR is refused in
+every format.
+
+What the formats cannot show the same way: aws-cli prints a key raw, so a key
+holding TAB, LF or CR breaks its line and is refused; s7cmd prints a control
+character as `\xNN`, which its capsule refuses as ambiguous with the same
+literal text; s3p's JSON escapes decode, so such a key is readable there
+alone. A key ending in `/` is an ordinary object key in all three.
+
+Commit the record, whatever its verdict, beside the stage record in the same
+`receipts/` directory; exit `1` and `2` are outcomes to record, not failures of
+the step. Exit `64` means the command is wrong: fix it and run again.
+
 ## Export a receipt draft
 
 `VERIFIED: yes` — `replay-canary-current-20260826`; the committed draft is

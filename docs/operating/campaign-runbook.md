@@ -1040,7 +1040,11 @@ owner, not a result about a tool.
 Submit every cell of a live stage with `--retain-products`, so that its
 listing product is kept beside `result.json`. The stage's record claims
 observed completion and count agreement with the bracket only; a key-level
-comparison of the retained products is not part of it.
+comparison of the retained products is not part of it. After the stage, that
+comparison is `benchmark.live_compare`, run on copies of the retained products
+against the digests and counts in the committed stage record; its record is
+committed beside the stage record, whatever its verdict
+([`running.md`](../../benchmark/docs/running.md#comparing-a-live-stages-listings)).
 
 The live stage has no replacements. After the access check, the stage
 continues only if its job settled and was not preempted, its record matches
