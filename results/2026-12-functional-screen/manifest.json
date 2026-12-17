@@ -117,7 +117,7 @@
     },
     {
       "affects": "disky, s4cmd",
-      "detail": "disky and s4cmd have no row. The replay server cannot serve either (disky's adaptive mode needs HeadObject, s4cmd lists with ListObjects v1), so both are live-only; disky's live cells wait for an observable request ceiling, and s4cmd stays under the shared exclusion. docs/methodology.md, \"Live-only subjects - 2026-12-16\"; tools/disky/docs/running.md; benchmark/plans/campaigns/fourcast-live/.",
+      "detail": "disky and s4cmd have no row, and both are live-only. disky's adaptive mode needs HeadObject, which the server configurations this release used do not answer (the newer build has an opt-in HeadObject, not enabled or qualified here); its live cells wait for an observable request ceiling. s4cmd lists with ListObjects v1, which the server does not serve, and stays under the shared exclusion. docs/methodology.md, \"Live-only subjects - 2026-12-16\"; tools/disky/docs/running.md; benchmark/plans/campaigns/fourcast-live/.",
       "id": "roster-subjects-not-run"
     },
     {
@@ -147,6 +147,16 @@
     },
     {
       "affects": "obstore, daft, datachain",
+      "detail": "obstore, Daft and DataChain are libraries; each runs through a study-authored launcher inside the timed boundary, so each of their results is the tool plus that launcher. tools/obstore/docs/running.md, tools/daft/docs/running.md, tools/datachain/docs/running.md.",
+      "id": "study-authored-launchers"
+    },
+    {
+      "affects": "datachain",
+      "detail": "DataChain's child processes follow the subject's vCPUs, min(8, usable CPUs); every DataChain row had two subject vCPUs, so at most two. Its list-storage-tsv mode streams text and its read-storage-snapshot mode writes a SQLite catalog: different products, never pooled. tools/datachain/docs/running.md; the DataChain FourCast addendum's header.",
+      "id": "datachain-allocation-and-products"
+    },
+    {
+      "affects": "obstore, daft, datachain",
       "detail": "Tools registered after a rung was written (obstore, Daft, DataChain) entered it through an addendum plan on the same fixture, box, settings and rules. docs/methodology.md, \"Screening addenda and ceiling - 2026-12-16\".",
       "id": "late-registrations-via-addenda"
     },
@@ -167,7 +177,7 @@
     },
     {
       "affects": "REPORT.md",
-      "detail": "Some statements in REPORT.md rest on a record that is not a release field (a provider's preemption record, the campaign's spend ledger); the report labels each with its source.",
+      "detail": "One statement in REPORT.md rests on a record that is neither a release field nor a committed file: that signed rows named the credential secret's latest version, from the private launch requests (unpinned-credential-version). Every other statement that is not a release field cites a committed page under receipts/ or a plan.",
       "id": "prose-cites-private-evidence"
     }
   ],
@@ -179,9 +189,9 @@
   ],
   "files": [
     {
-      "bytes": 31556,
+      "bytes": 36930,
       "path": "REPORT.md",
-      "sha256": "7e9dc078b63e3476456fa8b009c2491dd9fbcb9dce30a62f3b6a0b73cff9cfae"
+      "sha256": "28a5bf9de1b25e5ee43f5ec95dcc9fd4106ca653cce7c4fd976ca32526aa1e4c"
     },
     {
       "bytes": 252488,
@@ -194,9 +204,9 @@
       "sha256": "ac913b89f0604766c79307089c9e6254b15eb504c232b819fe67011b21f2a91e"
     },
     {
-      "bytes": 32247,
+      "bytes": 33087,
       "path": "charts/peak-rss.svg",
-      "sha256": "2034486cac110240b59a20d8b538c4979e7ea93bed9a178bfe6afbf6a05ec9c2"
+      "sha256": "708cb7cbc015dac9743d49a4a9caaed9adf241d9b78a531bf9ef53a5a7d919bf"
     },
     {
       "bytes": 12860,
@@ -204,9 +214,9 @@
       "sha256": "dc494c9bd1d37e4b80d34914e95ca1ad1a77aec079a1f7ab768a15dad80e9586"
     },
     {
-      "bytes": 31910,
+      "bytes": 31951,
       "path": "charts/requests-answered.svg",
-      "sha256": "88fcdab90a704d52c6fe10848e4262d360e03baca30b7466846df529fb09b13c"
+      "sha256": "8a947710fa7995c83b6ade306cb02ed9ced0c41477323111520514c2b7527944"
     },
     {
       "bytes": 6120,

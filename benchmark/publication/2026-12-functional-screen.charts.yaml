@@ -14,7 +14,9 @@
 # through their record. Failed and unbound attempts are listed in their place
 # and drawn without a bar where their value is null.
 #
-# Requests relative to the fixture's minimum page count would need a ratio of
+# Each figure's labels are literal `row_labels`, one per attempt, generated from
+# the exported rows: tool, the settings that tell its configurations apart, and
+# the fixture. Requests relative to the fixture's minimum page count would need a ratio of
 # two fields, which the chart tooling does not draw and a derived field would
 # add to the rows; the first figure therefore plots the raw count and states
 # each fixture's minimum in its caption.
@@ -88,13 +90,86 @@ charts:
     metric: replay.requests.after
     axis_label: requests the server answered (its request counter when the run ended)
     series_label: "{tool.name} {tool.mode} c{tool.concurrency} | {fixture.id}"
-    bar_label: "{case_id} [{classification.replay_timing}]"
+    bar_label: "{attempt_id} [{classification.replay_timing}]"
+    layout:
+      label_width: 330
+      annotation_width: 330
+      caption_chars: 190
+    row_labels:
+      aws-cli.33f3194f1d58.s1: "aws-cli · FourCast"
+      daft.b27d791aa664.s1: "daft c8 · FourCast"
+      daft.0f81b7ab0de8.s1: "daft c8 · NARA"
+      daft.f92a0a6ac942.s1: "daft c8 · flat"
+      daft.43c7f5bcbb73.s1: "daft c32 · FourCast"
+      daft.0027edd13866.s1: "daft c32 · NARA"
+      daft.6d8ed0a5ba35.s1: "daft c32 · flat"
+      datachain.8a6158b9732b.s1: "datachain tsv, range_listing off · FourCast"
+      datachain.74de785c6be6.s1: "datachain tsv, range_listing on · FourCast"
+      datachain.6ea4a3a203a0.s1: "datachain tsv, range_listing on · NARA"
+      datachain.d2bece0e8879.s1: "datachain tsv, range_listing on · flat"
+      datachain.88763da0ac6b.s1: "datachain snapshot, range_listing off · FourCast"
+      datachain.c1e2e04545e5.s1: "datachain snapshot, range_listing on · FourCast"
+      datachain.bb91f1c3ef51.s1: "datachain snapshot, range_listing on · NARA"
+      datachain.176b440bae8c.s1: "datachain snapshot, range_listing on · flat"
+      minio-mc.188f3ca76fb1.s1: "minio-mc · FourCast"
+      obstore.98f710ec3615.s1: "obstore · FourCast"
+      ps3.10584f53708d.s1: "ps3 prefix-count 500 · FourCast"
+      ps3.34539fc09381.s1: "ps3 prefix-count 500 · NARA"
+      ps3.9f9017fe3119.s1: "ps3 prefix-count 500 · flat"
+      ps3.0b5e4e28d5ae.s1: "ps3 prefix-count 5000 · FourCast"
+      ps3.0b5e4e28d5ae.s2: "ps3 prefix-count 5000, attempt 2 · FourCast"
+      rclone.31f17338721a.s1: "rclone fastlist · FourCast"
+      rclone.83e61925433d.s1: "rclone walk c8 · FourCast"
+      rclone.4c5873f81674.s1: "rclone walk c8 · NARA"
+      rclone.8c9f50840322.s1: "rclone walk c64 · FourCast"
+      rclone.be6a4c234f71.s1: "rclone walk c64 · NARA"
+      rclone.e730bce12faf.s1: "rclone walk c64 · flat"
+      s3-fast-list.a0096d44a5ba.s1: "s3-fast-list list · FourCast"
+      s3-fast-list.330a0615f9a1.s1: "s3-fast-list hinted c16 (assisted) · FourCast"
+      s3-fast-list.be461f30ca65.s1: "s3-fast-list hinted c100 (assisted) · FourCast"
+      s3kor.e51a39b221c9.s1: "s3kor · FourCast"
+      s3p.e932cd6e2002.s1: "s3p c16 · FourCast"
+      s3p.8f4c619f29ab.s1: "s3p c16 · NARA"
+      s3p.378ecfcaee33.s1: "s3p c16 · flat"
+      s3p.eb6e7222bc60.s1: "s3p c100 · FourCast"
+      s3p.f65153832eb5.s1: "s3p c100 · NARA"
+      s3p.43e7d667dda5.s1: "s3p c100 · flat"
+      s3p.38cc6330df3c.s1: "s3p c100 · blockchain"
+      s5cmd.aa2e95836603.s1: "s5cmd fanout c64 (assisted) · FourCast"
+      s5cmd.8d2cb472a090.s1: "s5cmd fanout c256 (assisted) · FourCast"
+      s5cmd.0e182c90f9cf.s1: "s5cmd recursive · FourCast"
+      s7cmd.8e506aee29f3.s1: "s7cmd c16 depth 2 · FourCast"
+      s7cmd.cc80ceb60bce.s1: "s7cmd c16 depth 2 · NARA"
+      s7cmd.4f01a872d32f.s1: "s7cmd c16 depth 2 · flat"
+      s7cmd.f47bf138c161.s1: "s7cmd c64 depth 2 · FourCast"
+      s7cmd.13d9eeb44e9a.s1: "s7cmd c64 depth 2 · NARA"
+      s7cmd.f0e29f24ea95.s1: "s7cmd c64 depth 2 · flat"
+      s7cmd.66ceb4eaabe2.s1: "s7cmd c64 depth 2 · blockchain"
+      s7cmd.7737a126156f.s1: "s7cmd c64 depth 4 · FourCast"
+      s7cmd.89d899bd1301.s1: "s7cmd c64 depth 4 · NARA"
+      s7cmd.e8bc3a595ffb.s1: "s7cmd c64 depth 4 · flat"
+      swath.f7bfce5dfec9.s1: "swath c16 · FourCast"
+      swath.f73a59bbbafe.s1: "swath c16 · NARA"
+      swath.e930e4ed97f4.s1: "swath c16 · flat"
+      swath.2acf57b2d50a.s1: "swath c64 · FourCast"
+      swath.8e11eb1e0c13.s1: "swath c64 · NARA"
+      swath.089535cb4e74.s1: "swath c64 · flat"
     caption: >-
-      Diagnostic rows of an uncalibrated replay instrument: this figure supports no timing, rate, ranking or live-S3 claim. The minimum page count of a fixture is one page per 1,000 keys of its row
-      total: FourCast 4,082, NARA 13,541, flat 13,869, blockchain 143,009. Bars follow a
-      fixed order (tool alphabetically, then configuration, then fixture), not any measured
-      value. A count follows each tool's listing mechanism; it is not a cost or a speed.
-      The CSV carries the counter at the run's start and the count per request shape.
+      Diagnostic rows of an uncalibrated replay instrument: this figure supports no timing,
+      rate, ranking or live-S3 claim. Bars are the requests the replay server answered in
+      each attempt, in a fixed order (tool alphabetically, then configuration, then
+      fixture), not ordered by any value. A fixture's minimum page count is one page per
+      1,000 keys of its row total: FourCast 4,082, NARA 13,541, flat 13,869, blockchain
+      143,009. A count follows each tool's listing mechanism; it is not a cost or a speed.
+      An attempt with no bound evidence has no bar. Setup, disclosed wherever these rows
+      appear: Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a
+      constant tuned on the FourCast bucket (docs/methodology.md); every s7cmd row passed an
+      inherited 15,000 ms connect timeout (tools/s7cmd/docs/running.md); the s5cmd fanout
+      and s3-fast-list hinted rows are assisted, with shards or cut points the harness
+      supplied; obstore, Daft and DataChain each run through a study-authored launcher, so
+      each result is the tool plus that launcher (tools/<tool>/docs/running.md); DataChain's
+      child processes follow the subject's two vCPUs, at most two, and its tsv and snapshot
+      modes are different products, never pooled. REPORT.md in this release has the rest.
     csv_columns:
       - attempt_id
       - group_id
@@ -188,15 +263,91 @@ charts:
     metric: outcome.max_rss_kb
     axis_label: peak resident memory of the subject (KiB)
     series_label: "{tool.name} {tool.mode} c{tool.concurrency} | {fixture.id}"
-    bar_label: "{case_id} [{machine.container_memory_gb} GiB ceiling]"
+    bar_label: "{attempt_id} [{machine.container_memory_gb} GiB ceiling]"
+    layout:
+      label_width: 330
+      annotation_width: 330
+      caption_chars: 190
+    row_labels:
+      aws-cli.33f3194f1d58.s1: "aws-cli · FourCast"
+      daft.b27d791aa664.s1: "daft c8 · FourCast"
+      daft.0f81b7ab0de8.s1: "daft c8 · NARA"
+      daft.f92a0a6ac942.s1: "daft c8 · flat"
+      daft.43c7f5bcbb73.s1: "daft c32 · FourCast"
+      daft.0027edd13866.s1: "daft c32 · NARA"
+      daft.6d8ed0a5ba35.s1: "daft c32 · flat"
+      datachain.8a6158b9732b.s1: "datachain tsv, range_listing off · FourCast"
+      datachain.74de785c6be6.s1: "datachain tsv, range_listing on · FourCast"
+      datachain.6ea4a3a203a0.s1: "datachain tsv, range_listing on · NARA"
+      datachain.d2bece0e8879.s1: "datachain tsv, range_listing on · flat"
+      datachain.88763da0ac6b.s1: "datachain snapshot, range_listing off · FourCast"
+      datachain.c1e2e04545e5.s1: "datachain snapshot, range_listing on · FourCast"
+      datachain.bb91f1c3ef51.s1: "datachain snapshot, range_listing on · NARA"
+      datachain.176b440bae8c.s1: "datachain snapshot, range_listing on · flat"
+      minio-mc.188f3ca76fb1.s1: "minio-mc · FourCast"
+      obstore.98f710ec3615.s1: "obstore · FourCast"
+      ps3.10584f53708d.s1: "ps3 prefix-count 500 · FourCast"
+      ps3.34539fc09381.s1: "ps3 prefix-count 500 · NARA"
+      ps3.9f9017fe3119.s1: "ps3 prefix-count 500 · flat"
+      ps3.0b5e4e28d5ae.s1: "ps3 prefix-count 5000 · FourCast"
+      ps3.0b5e4e28d5ae.s2: "ps3 prefix-count 5000, attempt 2 · FourCast"
+      rclone.31f17338721a.s1: "rclone fastlist · FourCast"
+      rclone.83e61925433d.s1: "rclone walk c8 · FourCast"
+      rclone.4c5873f81674.s1: "rclone walk c8 · NARA"
+      rclone.8c9f50840322.s1: "rclone walk c64 · FourCast"
+      rclone.be6a4c234f71.s1: "rclone walk c64 · NARA"
+      rclone.e730bce12faf.s1: "rclone walk c64 · flat"
+      s3-fast-list.a0096d44a5ba.s1: "s3-fast-list list · FourCast"
+      s3-fast-list.330a0615f9a1.s1: "s3-fast-list hinted c16 (assisted) · FourCast"
+      s3-fast-list.be461f30ca65.s1: "s3-fast-list hinted c100 (assisted) · FourCast"
+      s3kor.e51a39b221c9.s1: "s3kor · FourCast"
+      s3p.e932cd6e2002.s1: "s3p c16 · FourCast"
+      s3p.8f4c619f29ab.s1: "s3p c16 · NARA"
+      s3p.378ecfcaee33.s1: "s3p c16 · flat"
+      s3p.eb6e7222bc60.s1: "s3p c100 · FourCast"
+      s3p.f65153832eb5.s1: "s3p c100 · NARA"
+      s3p.43e7d667dda5.s1: "s3p c100 · flat"
+      s3p.38cc6330df3c.s1: "s3p c100 · blockchain"
+      s5cmd.aa2e95836603.s1: "s5cmd fanout c64 (assisted) · FourCast"
+      s5cmd.8d2cb472a090.s1: "s5cmd fanout c256 (assisted) · FourCast"
+      s5cmd.0e182c90f9cf.s1: "s5cmd recursive · FourCast"
+      s7cmd.8e506aee29f3.s1: "s7cmd c16 depth 2 · FourCast"
+      s7cmd.cc80ceb60bce.s1: "s7cmd c16 depth 2 · NARA"
+      s7cmd.4f01a872d32f.s1: "s7cmd c16 depth 2 · flat"
+      s7cmd.f47bf138c161.s1: "s7cmd c64 depth 2 · FourCast"
+      s7cmd.13d9eeb44e9a.s1: "s7cmd c64 depth 2 · NARA"
+      s7cmd.f0e29f24ea95.s1: "s7cmd c64 depth 2 · flat"
+      s7cmd.66ceb4eaabe2.s1: "s7cmd c64 depth 2 · blockchain"
+      s7cmd.7737a126156f.s1: "s7cmd c64 depth 4 · FourCast"
+      s7cmd.89d899bd1301.s1: "s7cmd c64 depth 4 · NARA"
+      s7cmd.e8bc3a595ffb.s1: "s7cmd c64 depth 4 · flat"
+      swath.f7bfce5dfec9.s1: "swath c16 · FourCast"
+      swath.f73a59bbbafe.s1: "swath c16 · NARA"
+      swath.e930e4ed97f4.s1: "swath c16 · flat"
+      swath.2acf57b2d50a.s1: "swath c64 · FourCast"
+      swath.8e11eb1e0c13.s1: "swath c64 · NARA"
+      swath.089535cb4e74.s1: "swath c64 · flat"
     caption: >-
-      Diagnostic rows of an uncalibrated replay instrument: this figure supports no timing, rate, ranking or live-S3 claim. Bars follow a fixed order (tool alphabetically, then configuration, then
-      fixture), not any measured value. Peak RSS includes the worker's recorded floor
-      (outcome.max_rss_floor_kb, in the CSV). Container ceilings differ by tool class: 2 GiB
-      for the serial chains, 8 GiB for the rest. Peak RSS is not a container's charge: on
-      the blockchain fixture each subject's cgroup reached its 8 GiB ceiling with small RSS
-      (the post-selection diagnostic's record), and rclone's walk on the flat fixture was
-      killed at its ceiling (the flat rung's record).
+      Diagnostic rows of an uncalibrated replay instrument: this figure supports no timing,
+      rate, ranking or live-S3 claim. Bars follow a fixed order (tool alphabetically, then
+      configuration, then fixture), not any measured value. Peak RSS includes the worker's
+      recorded floor (outcome.max_rss_floor_kb, in the CSV), which is sampled and
+      approximate: nine plotted peaks fall slightly below it, as benchmark/docs/model.md
+      allows, so a peak near the floor does not isolate the subject's own footprint.
+      Container ceilings differ by tool class: 2 GiB for the serial chains, 8 GiB for the
+      rest. Peak RSS is not a container's memory charge: on the blockchain fixture each
+      subject's cgroup reached its 8 GiB ceiling with small RSS (the post-selection
+      diagnostic's record). rclone's walk at c64 on the flat fixture was killed (exit -9)
+      with a recorded peak of 99.8 % of its ceiling (the flat rung's record). An attempt
+      with no bound evidence has no bar. Setup, disclosed wherever these rows appear: Swath
+      v0.6.0 caps a bounded range's structure probe at two folder levels, a constant tuned
+      on the FourCast bucket (docs/methodology.md); every s7cmd row passed an inherited
+      15,000 ms connect timeout (tools/s7cmd/docs/running.md); the s5cmd fanout and
+      s3-fast-list hinted rows are assisted, with shards or cut points the harness supplied;
+      obstore, Daft and DataChain each run through a study-authored launcher, so each result
+      is the tool plus that launcher (tools/<tool>/docs/running.md); DataChain's child
+      processes follow the subject's two vCPUs, at most two, and its tsv and snapshot modes
+      are different products, never pooled. REPORT.md in this release has the rest.
     csv_columns:
       - attempt_id
       - group_id

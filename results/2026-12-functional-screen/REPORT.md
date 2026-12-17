@@ -119,15 +119,28 @@ through an addendum on the same fixture, box and rules.
 | not run | 55 |
 
 Each cell is checked against the rows below and the rung records. "Serial
-(rule 3)": a single continuation chain runs on the first rung only; obstore's
-later-rung figures are a labelled projection in the FourCast addenda record,
-never a row, and the other five chains were not projected. "Assisted" modes,
-whose shards or cut points the harness supplied, fill no selection place and
-were not carried. s3-fast-list's `list` was also stopped by rule 2. The
-DataChain `range_listing off` rows were declared a first-rung diagnostic of
-that knob. The reasons are in the NARA plan's header and the addenda records.
+(rule 3)": rule 3 runs a single continuation chain on the first rung only, and
+it applied to seven modes, the first rung's six and obstore's. Of these, only
+obstore's later-rung projections are published, as labelled prose in the
+[FourCast addenda record](../../receipts/fourcast-go-screen-addendum-daft-20261216/RUNG.md),
+never as rows. s3-fast-list's `list` was also not carried further (study
+decision) under rule 2, which projected it above its memory ceiling (the NARA
+plan's header). "Assisted" modes, whose shards or cut points the harness
+supplied, fill no selection place and were not carried further. The DataChain
+`range_listing off` rows were declared a first-rung diagnostic of that knob
+(its FourCast addendum's header).
 
 ## The rows, by fixture
+
+Setup that travels with every row below:
+
+| rows | disclosure | where |
+| --- | --- | --- |
+| swath | Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a constant its source attributes to the FourCast bucket; no cell compensates. | [`docs/methodology.md`](../../docs/methodology.md), "Screening addenda and ceiling — 2026-12-16" |
+| s7cmd | Every row passed an inherited 15,000 ms connect timeout, whose reason no committed record states. | [`tools/s7cmd/docs/running.md`](../../tools/s7cmd/docs/running.md) |
+| obstore, daft, datachain | Each is a library run through a study-authored launcher inside the timed boundary: each result is the tool plus that launcher. | [obstore](../../tools/obstore/docs/running.md#the-launcher), [Daft](../../tools/daft/docs/running.md#the-launcher), [DataChain](../../tools/datachain/docs/running.md#why-a-launcher) |
+| datachain | Its child processes follow the subject's vCPUs; every DataChain row had two, so at most two child processes. Its tsv mode streams text and its snapshot mode writes a SQLite catalog: different products, never pooled. | [`tools/datachain/docs/running.md`](../../tools/datachain/docs/running.md); the DataChain FourCast addendum's header |
+| s5cmd fanout, s3-fast-list hinted | Assisted: the harness supplied the shards or cut points. | the FourCast plan's header |
 
 ### FourCast (minimum 4,082 pages)
 
@@ -211,18 +224,29 @@ attempts on this fixture are in the instrument section.
 | swath | list-tsv c16 | `swath.e930e4ed97f4.s1` | passed | 13,868,442 / 13,868,442 | 13,957 / 1 / 1 | 13,959, ×1.01 | 1,123,840 | 34.3 / 3.4 | TIMING_VALID |
 | swath | list-tsv c64 | `swath.089535cb4e74.s1` | passed | 13,868,442 / 13,868,442 | 14,088 / 1 / 1 | 14,090, ×1.02 | 1,264,444 | 34.6 / 3.5 | INSUFFICIENT_EVIDENCE |
 
-rclone's wider walk was killed at its memory ceiling, which rule 1 counts as
-the tool's result; the flat record gives its peak as a share of the ceiling.
-Rule 2's projection from NARA had admitted it, because rule 2 scales by a
-fixture's row total while this walk's memory follows its largest directory
-(`rule-2-limit`; [`docs/methodology.md`](../../docs/methodology.md), "Rule 2's
-limit, recorded — 2026-12-16").
+rclone's wider walk on this fixture was killed: subject exit −9, worker exit
+1, no row count. Its recorded peak RSS is in the table. The flat record puts
+that peak at 99.8 % of the configured 8 GiB ceiling; it attributes no cause,
+and neither does this report. Rule 1 counts the attempt as the tool's result.
+
+Rule 2 projects a later rung's memory by the fixture's row total, and two
+records show its limit (`rule-2-limit`; [`docs/methodology.md`](../../docs/methodology.md),
+"Rule 2's limit, recorded — 2026-12-16"):
+
+| attempt | projected from NARA, of the 8 GiB ceiling | recorded peak, of the ceiling | record |
+| --- | ---: | ---: | --- |
+| `rclone.e730bce12faf.s1` | 2.3 % | 99.8 % | [flat record](../../receipts/real-changesets-go-screen-20261216/RUNG.md) |
+| `daft.f92a0a6ac942.s1` | 27.1 % | 34.7 % | [flat addenda record](../../receipts/real-changesets-go-screen-addendum-daft-20261216/RUNG.md) |
+| `daft.6d8ed0a5ba35.s1` | 27.4 % | 34.9 % | the same |
+
+Both Daft peaks exceeded their projections and stayed below the ceiling.
 
 ### Request counts the rows do not explain
 
-Each passing ps3 attempt was answered one request more than its page-shape
-count. Each receipt's grading extract records that request as the attempt's
-one 4xx answer (the FourCast, NARA and flat receipts' `grading.json`). In the
+Two observations about the passing ps3 attempts, whose relation this report
+leaves open. In the rows, each one's request total is one above its page-shape
+count. Separately, each receipt's grading extract records one 4xx answer for
+each of them (the FourCast, NARA and flat receipts' `grading.json`). In the
 attempts that timed out, the per-shape count exceeds the total:
 
 | attempt | total answered | per-shape sum |
@@ -233,28 +257,66 @@ attempts that timed out, the per-shape count exceeds the total:
 The rows record both counters as the server reported them. This report does
 not explain the difference.
 
+### The figures
+
+Both figures list the same 58 attempts in the tables' order, with a literal
+label per attempt (tool, distinguishing settings, fixture). The attempt with
+no bound evidence is drawn with no bar. Each caption carries the setup
+disclosures above.
+
+![Requests the replay server answered, per configuration and fixture](charts/requests-answered.svg)
+
+![Peak resident memory of the subject, per configuration and fixture](charts/peak-rss.svg)
+
+Peak RSS includes the worker's recorded floor, which is sampled and
+approximate: some plotted peaks fall slightly below it, as
+[`benchmark/docs/model.md`](../../benchmark/docs/model.md) allows, so a peak
+near the floor does not isolate the subject's own footprint.
+
 ## The selection
 
 The selection is the output of the methodology's pre-registered rule, applied
 sentence by sentence in [`receipts/2026-12-screen-selection.md`](../../receipts/2026-12-screen-selection.md)
 (`selection-is-a-rule-output`). It is not a finding that any tool is better.
 
-| category | selected | how |
-| --- | --- | --- |
-| automatic prefix discovery | s7cmd recursive-tsv-nosort, c64, depth 2 | the only configuration left after the five-field and documented-default preferences |
-| automatic range splitting | s3p ls-raw, c100 | the seeded draw between s3p c100 and Swath c64 |
+Eligible: completed at least one rung, passed rule 1 on every rung entered,
+and not set aside by rule 2, rule 3 or the spend ceiling. The rule's preferences
+then apply in order: all five contract fields (key, size, ETag, mtime, storage
+class), then every stated setting at its documented default, then a draw. Each
+narrows only if some remaining configuration satisfies it. The record quotes
+each sentence of the rule.
 
-The draw is `random.Random(20261216).choice` over the sorted first-rung case
-ids; the record gives the command and its output. Varve, which maintains this
-study, builds Swath; the selection has no discretionary step, and Swath was
-not selected:
+| category | configuration | left at | why |
+| --- | --- | --- | --- |
+| prefix discovery | ps3 list, prefix-count 500 | five contract fields | lacks ETag and storage class |
+| prefix discovery | daft glob-jsonl c8 | five contract fields | key and size only |
+| prefix discovery | daft glob-jsonl c32 | five contract fields | key and size only |
+| prefix discovery | s7cmd c16, depth 2 | documented default | width moved off its default |
+| prefix discovery | s7cmd c64, depth 4 | documented default | depth moved off its default |
+| prefix discovery | **s7cmd c64, depth 2** | **selected** | the only configuration left |
+| range splitting | datachain tsv, range_listing on | five contract fields | lacks storage class |
+| range splitting | datachain snapshot, range_listing on | five contract fields | lacks storage class |
+| range splitting | s3p ls-raw c16 | documented default | width moved off its default |
+| range splitting | swath list-tsv c16 | documented default | width moved off its default |
+| range splitting | swath list-tsv c64 | the seeded draw | not drawn |
+| range splitting | **s3p ls-raw c100** | **selected** | the seeded draw |
 
-| configuration | left at |
+Not eligible: rclone's walk at both widths and ps3 at prefix-count 5000, for
+the rule-1 outcomes above. In neither category: the serial chains, the assisted
+modes and the DataChain `range_listing off` rows.
+
+The draw's inputs are the two remaining configurations' first-rung case ids,
+sorted, and the seed in the campaign's terms file:
+
+| input | value |
 | --- | --- |
-| swath list-tsv c16 | the documented-default preference (width moved) |
-| swath list-tsv c64 | the seeded draw |
+| sorted case ids | `s3p.eb6e7222bc60`, `swath.2acf57b2d50a` |
+| rule | `random.Random(20261216).choice` |
+| chosen | `s3p.eb6e7222bc60` |
 
-Every other configuration's step is in the selection record.
+The record gives the command and its full output. Varve, which maintains this
+study, builds Swath; the selection has no discretionary step, and neither Swath
+configuration was selected.
 
 ## The post-selection diagnostic
 
@@ -287,9 +349,13 @@ Two Go `swath-replay` images served these rows (`instrument-two-images`;
 | `sha256:47009ce38b4e…`, Swath v0.6.0's release | the three rungs, their addenda and the qualification's old arm |
 | `sha256:0ab7ef2227fe…`, a build from Swath `main` at `8506a81af0be` | the qualification's two new arms and the post-selection diagnostic |
 
-The build was qualified against the release before any row relied on it, in
-its image-only configuration
-([the qualification record](../../receipts/nara-instrument-qualification-8506a81af0be/RECORD.md)):
+The build was qualified against the release before any row relied on it
+([the qualification record](../../receipts/nara-instrument-qualification-8506a81af0be/RECORD.md)).
+Both new arms qualified, and the pre-registered precedence selected `new-a`:
+the release's allocation, with the build's own options at their defaults and
+`HeadObject` off. The old arm's s7cmd attempt is `CAPACITY_FAILED`; the rule
+required the grade of the build's side only. The qualification covers two
+configurations on the NARA fixture, at one box size, one attempt per side:
 
 | arm | tool | attempt | image | rows | answered | grade |
 | --- | --- | --- | --- | ---: | ---: | --- |
@@ -335,7 +401,7 @@ Each is in `manifest.json.disclosures` with its pointer.
 | `instrument-two-images` | Two server images; the build was qualified before use. | above |
 | `rule-2-limit` | Rule 2's projection does not bound a walk whose memory follows its largest directory. | the flat record |
 | `serial-chains-projected-not-run` | Serial chains ran on FourCast only. | the outcome matrix |
-| `roster-subjects-not-run` | disky and s4cmd have no replay row. | below |
+| `roster-subjects-not-run` | disky and s4cmd have no replay row; both are live-only. | below |
 | `large-fixture-latency-cross-check` | Three serial controls checked the blockchain deadlines. | the fixture audit |
 | `post-selection-diagnostic-not-a-rung` | The blockchain rows are a post-selection diagnostic. | its record |
 | `unpinned-credential-version` | Signed rows (ps3, s3kor, s3p) named the credential secret's latest version, from the private requests; the replay server validates no signature, so no result depends on it. | [`docs/methodology.md`](../../docs/methodology.md#stage-1--controlled-replay-screening) |
@@ -345,7 +411,9 @@ Each is in `manifest.json.disclosures` with its pointer.
 | `latency-model-is-not-s3` | Fixed deadlines, no tail, no throttling. | [`docs/instrument.md`](../../docs/instrument.md) |
 | `shared-host-disk` | Server fixture and subject output share one disk. | [`docs/instrument.md`](../../docs/instrument.md) |
 | `fixtures-not-published` | Fixtures are published as digests and counts only. | the fixture audits beside each plan |
-| `prose-cites-private-evidence` | A statement resting on a non-release record is labelled with it. | this report |
+| `study-authored-launchers` | obstore, Daft and DataChain each run through a study-authored launcher. | the tools' running pages |
+| `datachain-allocation-and-products` | DataChain's child processes follow two subject vCPUs; its two modes are different products. | [`tools/datachain/docs/running.md`](../../tools/datachain/docs/running.md) |
+| `prose-cites-private-evidence` | One statement, the credential version, rests on the private launch requests; every other non-field statement cites a committed page. | this report |
 | `no-measurement-rows` | No row is a measurement. | the exporter |
 | `evidence-not-bound` | One row has no bound evidence. | the FourCast table |
 | `fixture-metadata-not-staged` | The SeekParquet fixtures have no bundle summary; their counts come from their verified manifests. | `fixtures.json` |
@@ -355,7 +423,7 @@ Each is in `manifest.json.disclosures` with its pointer.
 | what | why | where |
 | --- | --- | --- |
 | the live-S3 stage | planned, not yet dispatched | [the live plan](../../benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml) |
-| disky on replay | the server cannot serve the `HeadObject` its adaptive mode sends; its live cells wait for an observable request ceiling | [`tools/disky/docs/running.md`](../../tools/disky/docs/running.md); "Live-only subjects — 2026-12-16" |
+| disky on replay | its adaptive mode sends `HeadObject`, which the server configurations used here do not answer; the newer build has an opt-in implementation that this release does not enable or qualify. Its live cells wait for an observable request ceiling. | [`tools/disky/docs/running.md`](../../tools/disky/docs/running.md); "Live-only subjects — 2026-12-16" |
 | s4cmd on replay | it lists with `ListObjects` v1, which the server does not serve; it stays under the shared exclusion | the same paragraph |
 | later rungs for the serial chains | rule 3 runs a single chain on the first rung only | the outcome matrix |
 | the NBM s7cmd revisit | it runs after the selection is frozen | [its plan](../../benchmark/plans/campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml) |
