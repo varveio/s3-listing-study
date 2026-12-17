@@ -14,6 +14,7 @@ from urllib.parse import parse_qsl, quote, quote_plus, unquote, urlsplit
 from xml.sax.saxutils import escape as xml_escape
 
 import pytest
+import yaml
 
 from benchmark import batch_client, live_access_check
 from benchmark.contract import CREDENTIAL_ENV_VAR
@@ -1000,6 +1001,19 @@ def test_the_job_carries_the_credential_only_as_a_signed_case_does(tmp_path: Pat
     rendered = live_access_check.parse_args(["run", *commands[3:]])
     for name, _recorded, shape in live_access_check._RUN_FIELDS:
         assert shape.fullmatch(getattr(rendered, name)), name
+
+
+def test_the_job_runs_on_a_machine_the_reserve_can_price(tmp_path: Path) -> None:
+    """The job carries the campaign's suite label, so the provider export the
+    reserve prices includes it: its machine type must be one the rates file
+    prices, or the export cannot be priced."""
+    job = live_access_check.render(
+        live_access_check.parse_args(submit_argv(tmp_path, *SIGNING)), now=NOW
+    )
+    policy = job.request["allocationPolicy"]["instances"][0]["policy"]
+    rates = yaml.safe_load((ROOT / "benchmark/plans/spot-rates.yaml").read_text())
+    assert policy["machineType"] in rates["per_hour"]
+    assert job.request["taskGroups"][0]["taskSpec"]["maxRunDuration"] == "900s"
 
 
 @pytest.mark.parametrize(
