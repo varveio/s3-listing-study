@@ -1,0 +1,2215 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "daft.73b32c7b5afc.s1",
+      "case_id": "daft.73b32c7b5afc",
+      "evidence": {
+        "argv": [
+          "/opt/daft-venv/bin/python",
+          "-I",
+          "/opt/daft/daft_list.py",
+          "--bucket=nara-1950-census",
+          "--region=us-east-2",
+          "--prefix=",
+          "--output=/tmp/attempt/native/listing.jsonl",
+          "--max-connections",
+          "8",
+          "--endpoint-url=http://127.0.0.1:19090"
+        ],
+        "binding_errors": [],
+        "replay": {
+          "errors": {
+            "after": 0.0,
+            "before": 0.0
+          },
+          "fixture_rows": {
+            "note": "manifest parts[].rows; the manifest hashes to fixture_sha256",
+            "row_count_difference": -4,
+            "rows": 13540310,
+            "source": "seekparquet-manifest",
+            "verified": true
+          },
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 1,
+              "bytes": 2104768,
+              "entries": 15956,
+              "groups_failed": 0,
+              "groups_indexed": 40,
+              "groups_skipped": 0,
+              "max_bytes": 67108864,
+              "pages": 13234,
+              "seconds": 0.341087
+            },
+            "interval": {
+              "declines": {
+                "dense_page": 60840.0,
+                "missing_group": 0.0,
+                "unsafe_run": 0.0
+              },
+              "skips": 154.0
+            },
+            "outcome": "index_in_use",
+            "outcome_detail": "the build over the SeekParquet dataset succeeded: the server retains a non-empty index or skipped through it, which a failed build (whose retained gauges are cleared) cannot show",
+            "provenance": "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; whether a build that ran succeeded is on the server's list_index line in the job's Cloud Logging",
+            "reasons": [],
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": true
+            }
+          },
+          "readiness": "ready",
+          "refusals": [],
+          "requests": {
+            "after": 14052.0,
+            "before": 0.0
+          },
+          "resource_sample_count": 61,
+          "sample_count": 61,
+          "state": "COMPLETE"
+        },
+        "result": {
+          "artifacts_size_bytes": 398,
+          "exit_code": 0,
+          "finished_at": "2026-12-17T15:00:47.359742+00:00",
+          "max_rss_kb": 2248804,
+          "product": {
+            "artifact": "listing",
+            "channel": "file",
+            "name": "native/listing.jsonl.gz",
+            "sha256": null,
+            "size_bytes": 106792365
+          },
+          "product_error": null,
+          "row_count": 13540306,
+          "row_count_error": null,
+          "started_at": "2026-12-17T14:50:34.114351+00:00",
+          "stderr": {
+            "name": "stderr.log.gz",
+            "sha256": null,
+            "size_bytes": 367
+          },
+          "stdout": {
+            "name": "stdout.log.gz",
+            "sha256": null,
+            "size_bytes": 31
+          },
+          "timed_out": false,
+          "wall_seconds": 613.24394,
+          "worker_exit_code": 0
+        },
+        "result_sha256": "af4c4586388a829d3621c161f519db0c4d4c3c89d95074786aec908ef26cef07",
+        "result_uri": "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/daft.73b32c7b5afc.s1/result.json",
+        "state": "BOUND",
+        "verification": null
+      },
+      "group_id": "qual-v060",
+      "implementation": "tools/daft/",
+      "mode": "glob-jsonl",
+      "origin": "planned",
+      "purpose": "diagnostic",
+      "recorded_at": "2026-12-17T14:49:05.038287+00:00",
+      "request": {
+        "allocationPolicy": {
+          "instances": [
+            {
+              "policy": {
+                "bootDisk": {
+                  "image": "batch-cos",
+                  "sizeGb": "100",
+                  "type": "hyperdisk-balanced"
+                },
+                "machineType": "n4-highcpu-64",
+                "provisioningModel": "SPOT"
+              }
+            }
+          ],
+          "location": {
+            "allowedLocations": [
+              "zones/us-east1-b"
+            ]
+          },
+          "network": {
+            "networkInterfaces": [
+              {
+                "network": "<network>",
+                "subnetwork": "<subnetwork>"
+              }
+            ]
+          },
+          "serviceAccount": {
+            "email": "<anonymous-worker-sa>"
+          }
+        },
+        "labels": {
+          "suite": "timed-nara-2026-12"
+        },
+        "logsPolicy": {
+          "destination": "CLOUD_LOGGING"
+        },
+        "taskGroups": [
+          {
+            "parallelism": "1",
+            "taskCount": "1",
+            "taskSpec": {
+              "computeResource": {
+                "cpuMilli": "64000",
+                "memoryMib": "131072"
+              },
+              "maxRetryCount": 0,
+              "maxRunDuration": "3005s",
+              "runnables": [
+                {
+                  "container": {
+                    "commands": [
+                      "-ceu",
+                      "set -o pipefail\nmkdir -p /fixtures/source\nmkdir -p /fixtures/source/data\ngcloud storage cp gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json /fixtures/source/manifest.json\nactual=\"$(sha256sum /fixtures/source/manifest.json)\"; actual=\"${actual%% *}\"\n[[ \"$actual\" == 6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0 ]] || { echo \"fixture manifest digest mismatch: $actual\" >&2; exit 1; }\n\"${CLOUDSDK_PYTHON:-python3}\" -c '\"\"\"Check a staged SeekParquet dataset against its own manifest.\n\nOne check, run in two places: ``replay_fixture`` calls it before printing a\ndataset'\"'\"'s ``fixture_sha256``, and job staging runs this file'\"'\"'s source, as is,\nunder the staging image'\"'\"'s bundled interpreter (it imports nothing outside the\nstandard library for that reason). A dataset that passes here passes there.\n\nAccepting only a listing'\"'\"'s whole first snapshot is a restriction of this\nharness, not the server'\"'\"'s: the Go replay store opens a dataset with\nSeekParquet'\"'\"'s ``OpenDataset`` (swath v0.6.0 ``internal/replay/store/seek.go``)\nand does not apply Swath'\"'\"'s own ``checkInitial`` (``reader/snapshot.go``). The\nharness refuses refresh lineage (``extensions.swath.initial_manifest_sha256``\nor ``refreshed_ranges``, under any letter case, since Swath decodes them with\nGo'\"'\"'s case-insensitive JSON matching, ``reader/metadata.go``) and sliced parts\n(``first_row``/``file_rows``). Such layouts can select rows other than every row\nof every listed file (a sliced entry may also select every row); refusing them\nkeeps a staged dataset'\"'\"'s identity equal to the rows its whole files hold.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\nimport json\nimport os\nimport re\nimport sys\n\nMANIFEST_NAME = \"manifest.json\"\nPART_PATH = re.compile(r\"data/[A-Za-z0-9._-]+\\.parquet\")\nLINEAGE_KEYS = (\"initial_manifest_sha256\", \"refreshed_ranges\")\nSLICE_KEYS = (\"first_row\", \"file_rows\")\n_HEX64 = re.compile(r\"[0-9a-f]{64}\")\n\n\nclass ManifestError(ValueError):\n    \"\"\"The dataset is not one whole, first-snapshot SeekParquet dataset.\"\"\"\n\n\ndef _folded(key: object) -> str:\n    \"\"\"A JSON member name as Go'\"'\"'s case-insensitive matching compares it.\"\"\"\n    return key.casefold() if isinstance(key, str) else \"\"\n\n\ndef manifest_parts(manifest: object) -> list[dict[str, object]]:\n    \"\"\"The manifest'\"'\"'s parts, refused unless each is a whole ``data/`` file with a digest.\"\"\"\n    if not isinstance(manifest, dict) or manifest.get(\"format\") != \"seekparquet\":\n        raise ManifestError(\"fixture manifest is not a SeekParquet manifest\")\n    extensions = manifest.get(\"extensions\")\n    swath = extensions.get(\"swath\") if isinstance(extensions, dict) else None\n    if isinstance(swath, dict) and any(_folded(key) in LINEAGE_KEYS for key in swath):\n        raise ManifestError(\"fixture manifest is a refreshed snapshot, not a first one\")\n    parts = manifest.get(\"parts\")\n    if not isinstance(parts, list) or not parts:\n        raise ManifestError(\"fixture manifest names no parts\")\n    names: set[str] = set()\n    for part in parts:\n        if not isinstance(part, dict):\n            raise ManifestError(\"fixture manifest part is not an object\")\n        path = part.get(\"path\")\n        if not isinstance(path, str) or PART_PATH.fullmatch(path) is None:\n            raise ManifestError(f\"fixture manifest part path is not data/<name>.parquet: {path!r}\")\n        if any(_folded(key) in SLICE_KEYS for key in part):\n            raise ManifestError(f\"fixture manifest part {path} is sliced\")\n        size, digest = part.get(\"bytes\"), part.get(\"sha256\")\n        if isinstance(size, bool) or not isinstance(size, int) or size < 0:\n            raise ManifestError(f\"fixture manifest part {path} has no byte count\")\n        if not isinstance(digest, str) or _HEX64.fullmatch(digest) is None:\n            raise ManifestError(f\"fixture manifest part {path} has no sha256\")\n        if path in names:\n            raise ManifestError(f\"fixture manifest names {path} twice\")\n        names.add(path)\n    return parts\n\n\ndef _regular(path: str) -> None:\n    if os.path.islink(path) or not os.path.isfile(path):\n        raise ManifestError(f\"{path} is not a regular file\")\n\n\ndef _read_manifest(root: str) -> bytes:\n    \"\"\"The manifest'\"'\"'s bytes, read once, from a dataset root that is a real directory.\"\"\"\n    if os.path.islink(root.rstrip(os.sep) or root) or not os.path.isdir(root):\n        raise ManifestError(f\"{root} is not a directory\")\n    manifest_path = os.path.join(root, MANIFEST_NAME)\n    _regular(manifest_path)\n    with open(manifest_path, \"rb\") as source:\n        return source.read()\n\n\ndef _parse(raw: bytes) -> list[dict[str, object]]:\n    try:\n        manifest = json.loads(raw)\n    except (json.JSONDecodeError, UnicodeDecodeError) as exc:\n        raise ManifestError(f\"fixture manifest is not JSON: {exc}\") from None\n    return manifest_parts(manifest)\n\n\ndef verify_dataset(root: str) -> tuple[str, list[dict[str, object]]]:\n    \"\"\"Check ``root``'\"'\"'s manifest and every part it names.\n\n    Returns the SHA-256 of the exact manifest bytes that were checked, and the\n    parts, so a caller'\"'\"'s digest can never belong to a different manifest.\n    \"\"\"\n    raw = _read_manifest(root)\n    parts = _parse(raw)\n    data = os.path.join(root, \"data\")\n    if os.path.islink(data) or not os.path.isdir(data):\n        raise ManifestError(f\"{data} is not a directory\")\n    staged = sorted(\"data/\" + name for name in os.listdir(data) if name.endswith(\".parquet\"))\n    if staged != sorted(str(part[\"path\"]) for part in parts):\n        raise ManifestError(f\"staged data/ parts differ from the manifest: {staged!r}\")\n    for part in parts:\n        path = os.path.join(root, str(part[\"path\"]))\n        _regular(path)\n        digest = hashlib.sha256()\n        with open(path, \"rb\") as source:\n            for chunk in iter(lambda: source.read(1 << 20), b\"\"):\n                digest.update(chunk)\n        if os.path.getsize(path) != part[\"bytes\"] or digest.hexdigest() != part[\"sha256\"]:\n            raise ManifestError(f\"fixture part {part['\"'\"'path'\"'\"']} does not match its manifest entry\")\n    return hashlib.sha256(raw).hexdigest(), parts\n\n\ndef main(argv: list[str]) -> int:\n    \"\"\"``list ROOT_URI DIR`` prints each part'\"'\"'s URI; ``verify DIR`` checks the staged dataset.\"\"\"\n    try:\n        if argv[0] == \"list\":\n            root_uri, directory = argv[1], argv[2]\n            parts = _parse(_read_manifest(directory))\n            print(\"\\n\".join(root_uri + str(part[\"path\"]) for part in parts))\n            return 0\n        if argv[0] == \"verify\":\n            _digest, parts = verify_dataset(argv[1])\n            print(f\"seekparquet fixture verified: {len(parts)} part(s)\")\n            return 0\n    except (ManifestError, OSError, ValueError) as exc:\n        print(f\"seekparquet fixture refused: {exc}\", file=sys.stderr)\n        return 1\n    print(\"usage: list ROOT_URI DIR | verify DIR\", file=sys.stderr)\n    return 2\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv[1:]))\n' list gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/ /fixtures/source | gcloud storage cp --read-paths-from-stdin /fixtures/source/data/\n\"${CLOUDSDK_PYTHON:-python3}\" -c '\"\"\"Check a staged SeekParquet dataset against its own manifest.\n\nOne check, run in two places: ``replay_fixture`` calls it before printing a\ndataset'\"'\"'s ``fixture_sha256``, and job staging runs this file'\"'\"'s source, as is,\nunder the staging image'\"'\"'s bundled interpreter (it imports nothing outside the\nstandard library for that reason). A dataset that passes here passes there.\n\nAccepting only a listing'\"'\"'s whole first snapshot is a restriction of this\nharness, not the server'\"'\"'s: the Go replay store opens a dataset with\nSeekParquet'\"'\"'s ``OpenDataset`` (swath v0.6.0 ``internal/replay/store/seek.go``)\nand does not apply Swath'\"'\"'s own ``checkInitial`` (``reader/snapshot.go``). The\nharness refuses refresh lineage (``extensions.swath.initial_manifest_sha256``\nor ``refreshed_ranges``, under any letter case, since Swath decodes them with\nGo'\"'\"'s case-insensitive JSON matching, ``reader/metadata.go``) and sliced parts\n(``first_row``/``file_rows``). Such layouts can select rows other than every row\nof every listed file (a sliced entry may also select every row); refusing them\nkeeps a staged dataset'\"'\"'s identity equal to the rows its whole files hold.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\nimport json\nimport os\nimport re\nimport sys\n\nMANIFEST_NAME = \"manifest.json\"\nPART_PATH = re.compile(r\"data/[A-Za-z0-9._-]+\\.parquet\")\nLINEAGE_KEYS = (\"initial_manifest_sha256\", \"refreshed_ranges\")\nSLICE_KEYS = (\"first_row\", \"file_rows\")\n_HEX64 = re.compile(r\"[0-9a-f]{64}\")\n\n\nclass ManifestError(ValueError):\n    \"\"\"The dataset is not one whole, first-snapshot SeekParquet dataset.\"\"\"\n\n\ndef _folded(key: object) -> str:\n    \"\"\"A JSON member name as Go'\"'\"'s case-insensitive matching compares it.\"\"\"\n    return key.casefold() if isinstance(key, str) else \"\"\n\n\ndef manifest_parts(manifest: object) -> list[dict[str, object]]:\n    \"\"\"The manifest'\"'\"'s parts, refused unless each is a whole ``data/`` file with a digest.\"\"\"\n    if not isinstance(manifest, dict) or manifest.get(\"format\") != \"seekparquet\":\n        raise ManifestError(\"fixture manifest is not a SeekParquet manifest\")\n    extensions = manifest.get(\"extensions\")\n    swath = extensions.get(\"swath\") if isinstance(extensions, dict) else None\n    if isinstance(swath, dict) and any(_folded(key) in LINEAGE_KEYS for key in swath):\n        raise ManifestError(\"fixture manifest is a refreshed snapshot, not a first one\")\n    parts = manifest.get(\"parts\")\n    if not isinstance(parts, list) or not parts:\n        raise ManifestError(\"fixture manifest names no parts\")\n    names: set[str] = set()\n    for part in parts:\n        if not isinstance(part, dict):\n            raise ManifestError(\"fixture manifest part is not an object\")\n        path = part.get(\"path\")\n        if not isinstance(path, str) or PART_PATH.fullmatch(path) is None:\n            raise ManifestError(f\"fixture manifest part path is not data/<name>.parquet: {path!r}\")\n        if any(_folded(key) in SLICE_KEYS for key in part):\n            raise ManifestError(f\"fixture manifest part {path} is sliced\")\n        size, digest = part.get(\"bytes\"), part.get(\"sha256\")\n        if isinstance(size, bool) or not isinstance(size, int) or size < 0:\n            raise ManifestError(f\"fixture manifest part {path} has no byte count\")\n        if not isinstance(digest, str) or _HEX64.fullmatch(digest) is None:\n            raise ManifestError(f\"fixture manifest part {path} has no sha256\")\n        if path in names:\n            raise ManifestError(f\"fixture manifest names {path} twice\")\n        names.add(path)\n    return parts\n\n\ndef _regular(path: str) -> None:\n    if os.path.islink(path) or not os.path.isfile(path):\n        raise ManifestError(f\"{path} is not a regular file\")\n\n\ndef _read_manifest(root: str) -> bytes:\n    \"\"\"The manifest'\"'\"'s bytes, read once, from a dataset root that is a real directory.\"\"\"\n    if os.path.islink(root.rstrip(os.sep) or root) or not os.path.isdir(root):\n        raise ManifestError(f\"{root} is not a directory\")\n    manifest_path = os.path.join(root, MANIFEST_NAME)\n    _regular(manifest_path)\n    with open(manifest_path, \"rb\") as source:\n        return source.read()\n\n\ndef _parse(raw: bytes) -> list[dict[str, object]]:\n    try:\n        manifest = json.loads(raw)\n    except (json.JSONDecodeError, UnicodeDecodeError) as exc:\n        raise ManifestError(f\"fixture manifest is not JSON: {exc}\") from None\n    return manifest_parts(manifest)\n\n\ndef verify_dataset(root: str) -> tuple[str, list[dict[str, object]]]:\n    \"\"\"Check ``root``'\"'\"'s manifest and every part it names.\n\n    Returns the SHA-256 of the exact manifest bytes that were checked, and the\n    parts, so a caller'\"'\"'s digest can never belong to a different manifest.\n    \"\"\"\n    raw = _read_manifest(root)\n    parts = _parse(raw)\n    data = os.path.join(root, \"data\")\n    if os.path.islink(data) or not os.path.isdir(data):\n        raise ManifestError(f\"{data} is not a directory\")\n    staged = sorted(\"data/\" + name for name in os.listdir(data) if name.endswith(\".parquet\"))\n    if staged != sorted(str(part[\"path\"]) for part in parts):\n        raise ManifestError(f\"staged data/ parts differ from the manifest: {staged!r}\")\n    for part in parts:\n        path = os.path.join(root, str(part[\"path\"]))\n        _regular(path)\n        digest = hashlib.sha256()\n        with open(path, \"rb\") as source:\n            for chunk in iter(lambda: source.read(1 << 20), b\"\"):\n                digest.update(chunk)\n        if os.path.getsize(path) != part[\"bytes\"] or digest.hexdigest() != part[\"sha256\"]:\n            raise ManifestError(f\"fixture part {part['\"'\"'path'\"'\"']} does not match its manifest entry\")\n    return hashlib.sha256(raw).hexdigest(), parts\n\n\ndef main(argv: list[str]) -> int:\n    \"\"\"``list ROOT_URI DIR`` prints each part'\"'\"'s URI; ``verify DIR`` checks the staged dataset.\"\"\"\n    try:\n        if argv[0] == \"list\":\n            root_uri, directory = argv[1], argv[2]\n            parts = _parse(_read_manifest(directory))\n            print(\"\\n\".join(root_uri + str(part[\"path\"]) for part in parts))\n            return 0\n        if argv[0] == \"verify\":\n            _digest, parts = verify_dataset(argv[1])\n            print(f\"seekparquet fixture verified: {len(parts)} part(s)\")\n            return 0\n    except (ManifestError, OSError, ValueError) as exc:\n        print(f\"seekparquet fixture refused: {exc}\", file=sys.stderr)\n        return 1\n    print(\"usage: list ROOT_URI DIR | verify DIR\", file=sys.stderr)\n    return 2\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv[1:]))\n' verify /fixtures/source"
+                    ],
+                    "imageUri": "gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:cf72dd63b7643c117ef53378a41bef6db6a01fa3d561f2b456d7abd8bbeb9ba6",
+                    "options": "--entrypoint /bin/bash --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "CLOUDSDK_PYTHON": "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "10001:10001",
+                      "/tmp/attempt"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                    "options": "--user 0:0 --entrypoint /bin/chown --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                },
+                {
+                  "background": true,
+                  "container": {
+                    "commands": [
+                      "serve",
+                      "--fixture",
+                      "/fixtures/source",
+                      "--bucket",
+                      "nara-1950-census",
+                      "--host",
+                      "127.0.0.1",
+                      "--port",
+                      "19090",
+                      "--metrics-port",
+                      "19192",
+                      "--serving-mode",
+                      "sorted",
+                      "--parquet-connections",
+                      "64",
+                      "--max-concurrent-requests",
+                      "4096",
+                      "--prefetch-window-rows",
+                      "12500",
+                      "--prefetch-max-windows",
+                      "192",
+                      "--list-index=true",
+                      "--inject-latency",
+                      "worker_page=86ms,pivot_probe=44ms,structure_probe=50ms",
+                      "--latency-scale",
+                      "1.0"
+                    ],
+                    "imageUri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+                    "options": "--network host --cpuset-cpus=0-7,32-39 --memory=32g --memory-swap=32g --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "GOMAXPROCS": "16",
+                      "GOMEMLIMIT": "25769803776"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "--tool",
+                      "daft",
+                      "--mode",
+                      "glob-jsonl",
+                      "--purpose",
+                      "diagnostic",
+                      "--bucket",
+                      "nara-1950-census",
+                      "--region",
+                      "us-east-2",
+                      "--prefix",
+                      "",
+                      "--output",
+                      "/tmp/attempt",
+                      "--destination",
+                      "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/daft.73b32c7b5afc.s1/",
+                      "--timeout",
+                      "1800",
+                      "--term-grace",
+                      "5.0",
+                      "--retain-products",
+                      "false",
+                      "--image",
+                      "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                      "--toolbox-manifest-sha256",
+                      "bd6b798fd3f672442aebb85604582d79eb8a1beeca78b367058d66cbee0a861b",
+                      "--toolbox-recipe-sha256",
+                      "882d6d483244280151255b124373f7b5931e3d4589413646e73933c04e60eb42",
+                      "--tool-recipe-sha256",
+                      "74cd36d50ada95716e805a2ca6570c66b47308dbfeaf15633e57719d8953f0ae",
+                      "--tool-build-inputs-sha256",
+                      "118f8218cc81055383a2f329d5080b745507bad372ab569f67637881412eed52",
+                      "--tool-version",
+                      "0.7.26",
+                      "--tool-build-sha256",
+                      "8c9a97e0b8d138d4bf2eb33a73d407a5e3ed386d2159625269a3010438902caf",
+                      "--adapter-bundle-sha256",
+                      "bffbd4afc38c562a68492aa4186719cd18744c4d41545e9d33d61ed7455e2b6a",
+                      "--harness-revision",
+                      "32f129b6a631a860083e33174a3c591611ccb692",
+                      "--subject-workdir",
+                      "/opt/daft",
+                      "--image-set-sha256",
+                      "dd253ef119b57c1a9e54b8ea7787bf4f3a12058daf600c95f3701c022e4b3d0a",
+                      "--group-id",
+                      "qual-v060",
+                      "--job-name",
+                      "timed-nara-2026-12-daft-73b32c7b5afc-s1",
+                      "--case-id",
+                      "daft.73b32c7b5afc",
+                      "--attempt-id",
+                      "daft.73b32c7b5afc.s1",
+                      "--machine-type",
+                      "n4-highcpu-64",
+                      "--vcpus",
+                      "64",
+                      "--memory-gb",
+                      "128",
+                      "--container-memory-gb",
+                      "16",
+                      "--config",
+                      "{\"concurrency\":8,\"mode\":\"glob-jsonl\"}",
+                      "--endpoint-url",
+                      "http://127.0.0.1:19090",
+                      "--replay-config",
+                      "{\"allocation\":{\"replay_heap_percent\":75,\"replay_list_index\":true,\"replay_max_concurrent_requests\":4096,\"replay_memory_gb\":32,\"replay_parquet_connections\":64,\"replay_prefetch\":true,\"replay_prefetch_max_windows\":192,\"replay_vcpus\":16,\"subject_vcpus\":8},\"backend\":{\"fixture_sha256\":\"6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0\",\"fixture_uri\":\"gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json\",\"latency_model\":{\"deadlines_ms\":{\"pivot_probe\":44,\"structure_probe\":50,\"worker_page\":86},\"jitter\":\"none\",\"scale\":1.0},\"server_image_uri\":\"ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d\",\"server_implementation\":\"go\",\"serving_mode\":\"sorted\"},\"capacity_status\":\"uncalibrated\"}"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                    "options": "--network host --cpuset-cpus=8-11,40-43 --memory=16g --memory-swap=16g --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result_prefix": "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/daft.73b32c7b5afc.s1/",
+      "settled_at": "2026-12-17T15:03:18.560423+00:00",
+      "state": "SUCCEEDED",
+      "state_detail": null,
+      "statistic": "timing",
+      "tool": "daft"
+    },
+    {
+      "attempt_id": "datachain.2e5114becfc9.s2",
+      "case_id": "datachain.2e5114becfc9",
+      "evidence": {
+        "argv": [
+          "/opt/datachain/bin/datachain-list",
+          "list-storage-tsv",
+          "s3://nara-1950-census/",
+          "--region",
+          "us-east-2",
+          "--anonymous",
+          "--endpoint-url",
+          "http://127.0.0.1:19090"
+        ],
+        "binding_errors": [],
+        "replay": {
+          "errors": {
+            "after": 0.0,
+            "before": 0.0
+          },
+          "fixture_rows": {
+            "note": "manifest parts[].rows; the manifest hashes to fixture_sha256",
+            "row_count_difference": -4,
+            "rows": 13540310,
+            "source": "seekparquet-manifest",
+            "verified": true
+          },
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 1,
+              "bytes": 2104768,
+              "entries": 15956,
+              "groups_failed": 0,
+              "groups_indexed": 40,
+              "groups_skipped": 0,
+              "max_bytes": 67108864,
+              "pages": 13234,
+              "seconds": 0.362457
+            },
+            "interval": {
+              "declines": {
+                "dense_page": 9.0,
+                "missing_group": 0.0,
+                "unsafe_run": 0.0
+              },
+              "skips": 0.0
+            },
+            "outcome": "index_in_use",
+            "outcome_detail": "the build over the SeekParquet dataset succeeded: the server retains a non-empty index or skipped through it, which a failed build (whose retained gauges are cleared) cannot show",
+            "provenance": "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; whether a build that ran succeeded is on the server's list_index line in the job's Cloud Logging",
+            "reasons": [],
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": true
+            }
+          },
+          "readiness": "ready",
+          "refusals": [],
+          "requests": {
+            "after": 15609.0,
+            "before": 0.0
+          },
+          "resource_sample_count": 6,
+          "sample_count": 6,
+          "state": "COMPLETE"
+        },
+        "result": {
+          "artifacts_size_bytes": 6422,
+          "exit_code": 0,
+          "finished_at": "2026-12-17T14:51:41.472631+00:00",
+          "max_rss_kb": 148736,
+          "product": {
+            "artifact": "listing",
+            "channel": "stdout",
+            "name": "native/listing.tsv.gz",
+            "sha256": null,
+            "size_bytes": 418844519
+          },
+          "product_error": null,
+          "row_count": 13540306,
+          "row_count_error": null,
+          "started_at": "2026-12-17T14:50:38.039458+00:00",
+          "stderr": {
+            "name": "stderr.log.gz",
+            "sha256": null,
+            "size_bytes": 6422
+          },
+          "stdout": null,
+          "timed_out": false,
+          "wall_seconds": 63.431557,
+          "worker_exit_code": 0
+        },
+        "result_sha256": "3bf2b764fc80f88e2b853fedebd4e5fdedd636b19dd425befd6e03b35bbcb7c7",
+        "result_uri": "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/datachain.2e5114becfc9.s2/result.json",
+        "state": "BOUND",
+        "verification": null
+      },
+      "group_id": "qual-v060",
+      "implementation": "tools/datachain/",
+      "mode": "list-storage-tsv",
+      "origin": "planned",
+      "purpose": "diagnostic",
+      "recorded_at": "2026-12-17T14:49:05.551512+00:00",
+      "request": {
+        "allocationPolicy": {
+          "instances": [
+            {
+              "policy": {
+                "bootDisk": {
+                  "image": "batch-cos",
+                  "sizeGb": "100",
+                  "type": "hyperdisk-balanced"
+                },
+                "machineType": "n4-highcpu-64",
+                "provisioningModel": "SPOT"
+              }
+            }
+          ],
+          "location": {
+            "allowedLocations": [
+              "zones/us-east1-b"
+            ]
+          },
+          "network": {
+            "networkInterfaces": [
+              {
+                "network": "<network>",
+                "subnetwork": "<subnetwork>"
+              }
+            ]
+          },
+          "serviceAccount": {
+            "email": "<anonymous-worker-sa>"
+          }
+        },
+        "labels": {
+          "suite": "timed-nara-2026-12"
+        },
+        "logsPolicy": {
+          "destination": "CLOUD_LOGGING"
+        },
+        "taskGroups": [
+          {
+            "parallelism": "1",
+            "taskCount": "1",
+            "taskSpec": {
+              "computeResource": {
+                "cpuMilli": "64000",
+                "memoryMib": "131072"
+              },
+              "maxRetryCount": 0,
+              "maxRunDuration": "3005s",
+              "runnables": [
+                {
+                  "container": {
+                    "commands": [
+                      "-ceu",
+                      "set -o pipefail\nmkdir -p /fixtures/source\nmkdir -p /fixtures/source/data\ngcloud storage cp gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json /fixtures/source/manifest.json\nactual=\"$(sha256sum /fixtures/source/manifest.json)\"; actual=\"${actual%% *}\"\n[[ \"$actual\" == 6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0 ]] || { echo \"fixture manifest digest mismatch: $actual\" >&2; exit 1; }\n\"${CLOUDSDK_PYTHON:-python3}\" -c '\"\"\"Check a staged SeekParquet dataset against its own manifest.\n\nOne check, run in two places: ``replay_fixture`` calls it before printing a\ndataset'\"'\"'s ``fixture_sha256``, and job staging runs this file'\"'\"'s source, as is,\nunder the staging image'\"'\"'s bundled interpreter (it imports nothing outside the\nstandard library for that reason). A dataset that passes here passes there.\n\nAccepting only a listing'\"'\"'s whole first snapshot is a restriction of this\nharness, not the server'\"'\"'s: the Go replay store opens a dataset with\nSeekParquet'\"'\"'s ``OpenDataset`` (swath v0.6.0 ``internal/replay/store/seek.go``)\nand does not apply Swath'\"'\"'s own ``checkInitial`` (``reader/snapshot.go``). The\nharness refuses refresh lineage (``extensions.swath.initial_manifest_sha256``\nor ``refreshed_ranges``, under any letter case, since Swath decodes them with\nGo'\"'\"'s case-insensitive JSON matching, ``reader/metadata.go``) and sliced parts\n(``first_row``/``file_rows``). Such layouts can select rows other than every row\nof every listed file (a sliced entry may also select every row); refusing them\nkeeps a staged dataset'\"'\"'s identity equal to the rows its whole files hold.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\nimport json\nimport os\nimport re\nimport sys\n\nMANIFEST_NAME = \"manifest.json\"\nPART_PATH = re.compile(r\"data/[A-Za-z0-9._-]+\\.parquet\")\nLINEAGE_KEYS = (\"initial_manifest_sha256\", \"refreshed_ranges\")\nSLICE_KEYS = (\"first_row\", \"file_rows\")\n_HEX64 = re.compile(r\"[0-9a-f]{64}\")\n\n\nclass ManifestError(ValueError):\n    \"\"\"The dataset is not one whole, first-snapshot SeekParquet dataset.\"\"\"\n\n\ndef _folded(key: object) -> str:\n    \"\"\"A JSON member name as Go'\"'\"'s case-insensitive matching compares it.\"\"\"\n    return key.casefold() if isinstance(key, str) else \"\"\n\n\ndef manifest_parts(manifest: object) -> list[dict[str, object]]:\n    \"\"\"The manifest'\"'\"'s parts, refused unless each is a whole ``data/`` file with a digest.\"\"\"\n    if not isinstance(manifest, dict) or manifest.get(\"format\") != \"seekparquet\":\n        raise ManifestError(\"fixture manifest is not a SeekParquet manifest\")\n    extensions = manifest.get(\"extensions\")\n    swath = extensions.get(\"swath\") if isinstance(extensions, dict) else None\n    if isinstance(swath, dict) and any(_folded(key) in LINEAGE_KEYS for key in swath):\n        raise ManifestError(\"fixture manifest is a refreshed snapshot, not a first one\")\n    parts = manifest.get(\"parts\")\n    if not isinstance(parts, list) or not parts:\n        raise ManifestError(\"fixture manifest names no parts\")\n    names: set[str] = set()\n    for part in parts:\n        if not isinstance(part, dict):\n            raise ManifestError(\"fixture manifest part is not an object\")\n        path = part.get(\"path\")\n        if not isinstance(path, str) or PART_PATH.fullmatch(path) is None:\n            raise ManifestError(f\"fixture manifest part path is not data/<name>.parquet: {path!r}\")\n        if any(_folded(key) in SLICE_KEYS for key in part):\n            raise ManifestError(f\"fixture manifest part {path} is sliced\")\n        size, digest = part.get(\"bytes\"), part.get(\"sha256\")\n        if isinstance(size, bool) or not isinstance(size, int) or size < 0:\n            raise ManifestError(f\"fixture manifest part {path} has no byte count\")\n        if not isinstance(digest, str) or _HEX64.fullmatch(digest) is None:\n            raise ManifestError(f\"fixture manifest part {path} has no sha256\")\n        if path in names:\n            raise ManifestError(f\"fixture manifest names {path} twice\")\n        names.add(path)\n    return parts\n\n\ndef _regular(path: str) -> None:\n    if os.path.islink(path) or not os.path.isfile(path):\n        raise ManifestError(f\"{path} is not a regular file\")\n\n\ndef _read_manifest(root: str) -> bytes:\n    \"\"\"The manifest'\"'\"'s bytes, read once, from a dataset root that is a real directory.\"\"\"\n    if os.path.islink(root.rstrip(os.sep) or root) or not os.path.isdir(root):\n        raise ManifestError(f\"{root} is not a directory\")\n    manifest_path = os.path.join(root, MANIFEST_NAME)\n    _regular(manifest_path)\n    with open(manifest_path, \"rb\") as source:\n        return source.read()\n\n\ndef _parse(raw: bytes) -> list[dict[str, object]]:\n    try:\n        manifest = json.loads(raw)\n    except (json.JSONDecodeError, UnicodeDecodeError) as exc:\n        raise ManifestError(f\"fixture manifest is not JSON: {exc}\") from None\n    return manifest_parts(manifest)\n\n\ndef verify_dataset(root: str) -> tuple[str, list[dict[str, object]]]:\n    \"\"\"Check ``root``'\"'\"'s manifest and every part it names.\n\n    Returns the SHA-256 of the exact manifest bytes that were checked, and the\n    parts, so a caller'\"'\"'s digest can never belong to a different manifest.\n    \"\"\"\n    raw = _read_manifest(root)\n    parts = _parse(raw)\n    data = os.path.join(root, \"data\")\n    if os.path.islink(data) or not os.path.isdir(data):\n        raise ManifestError(f\"{data} is not a directory\")\n    staged = sorted(\"data/\" + name for name in os.listdir(data) if name.endswith(\".parquet\"))\n    if staged != sorted(str(part[\"path\"]) for part in parts):\n        raise ManifestError(f\"staged data/ parts differ from the manifest: {staged!r}\")\n    for part in parts:\n        path = os.path.join(root, str(part[\"path\"]))\n        _regular(path)\n        digest = hashlib.sha256()\n        with open(path, \"rb\") as source:\n            for chunk in iter(lambda: source.read(1 << 20), b\"\"):\n                digest.update(chunk)\n        if os.path.getsize(path) != part[\"bytes\"] or digest.hexdigest() != part[\"sha256\"]:\n            raise ManifestError(f\"fixture part {part['\"'\"'path'\"'\"']} does not match its manifest entry\")\n    return hashlib.sha256(raw).hexdigest(), parts\n\n\ndef main(argv: list[str]) -> int:\n    \"\"\"``list ROOT_URI DIR`` prints each part'\"'\"'s URI; ``verify DIR`` checks the staged dataset.\"\"\"\n    try:\n        if argv[0] == \"list\":\n            root_uri, directory = argv[1], argv[2]\n            parts = _parse(_read_manifest(directory))\n            print(\"\\n\".join(root_uri + str(part[\"path\"]) for part in parts))\n            return 0\n        if argv[0] == \"verify\":\n            _digest, parts = verify_dataset(argv[1])\n            print(f\"seekparquet fixture verified: {len(parts)} part(s)\")\n            return 0\n    except (ManifestError, OSError, ValueError) as exc:\n        print(f\"seekparquet fixture refused: {exc}\", file=sys.stderr)\n        return 1\n    print(\"usage: list ROOT_URI DIR | verify DIR\", file=sys.stderr)\n    return 2\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv[1:]))\n' list gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/ /fixtures/source | gcloud storage cp --read-paths-from-stdin /fixtures/source/data/\n\"${CLOUDSDK_PYTHON:-python3}\" -c '\"\"\"Check a staged SeekParquet dataset against its own manifest.\n\nOne check, run in two places: ``replay_fixture`` calls it before printing a\ndataset'\"'\"'s ``fixture_sha256``, and job staging runs this file'\"'\"'s source, as is,\nunder the staging image'\"'\"'s bundled interpreter (it imports nothing outside the\nstandard library for that reason). A dataset that passes here passes there.\n\nAccepting only a listing'\"'\"'s whole first snapshot is a restriction of this\nharness, not the server'\"'\"'s: the Go replay store opens a dataset with\nSeekParquet'\"'\"'s ``OpenDataset`` (swath v0.6.0 ``internal/replay/store/seek.go``)\nand does not apply Swath'\"'\"'s own ``checkInitial`` (``reader/snapshot.go``). The\nharness refuses refresh lineage (``extensions.swath.initial_manifest_sha256``\nor ``refreshed_ranges``, under any letter case, since Swath decodes them with\nGo'\"'\"'s case-insensitive JSON matching, ``reader/metadata.go``) and sliced parts\n(``first_row``/``file_rows``). Such layouts can select rows other than every row\nof every listed file (a sliced entry may also select every row); refusing them\nkeeps a staged dataset'\"'\"'s identity equal to the rows its whole files hold.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\nimport json\nimport os\nimport re\nimport sys\n\nMANIFEST_NAME = \"manifest.json\"\nPART_PATH = re.compile(r\"data/[A-Za-z0-9._-]+\\.parquet\")\nLINEAGE_KEYS = (\"initial_manifest_sha256\", \"refreshed_ranges\")\nSLICE_KEYS = (\"first_row\", \"file_rows\")\n_HEX64 = re.compile(r\"[0-9a-f]{64}\")\n\n\nclass ManifestError(ValueError):\n    \"\"\"The dataset is not one whole, first-snapshot SeekParquet dataset.\"\"\"\n\n\ndef _folded(key: object) -> str:\n    \"\"\"A JSON member name as Go'\"'\"'s case-insensitive matching compares it.\"\"\"\n    return key.casefold() if isinstance(key, str) else \"\"\n\n\ndef manifest_parts(manifest: object) -> list[dict[str, object]]:\n    \"\"\"The manifest'\"'\"'s parts, refused unless each is a whole ``data/`` file with a digest.\"\"\"\n    if not isinstance(manifest, dict) or manifest.get(\"format\") != \"seekparquet\":\n        raise ManifestError(\"fixture manifest is not a SeekParquet manifest\")\n    extensions = manifest.get(\"extensions\")\n    swath = extensions.get(\"swath\") if isinstance(extensions, dict) else None\n    if isinstance(swath, dict) and any(_folded(key) in LINEAGE_KEYS for key in swath):\n        raise ManifestError(\"fixture manifest is a refreshed snapshot, not a first one\")\n    parts = manifest.get(\"parts\")\n    if not isinstance(parts, list) or not parts:\n        raise ManifestError(\"fixture manifest names no parts\")\n    names: set[str] = set()\n    for part in parts:\n        if not isinstance(part, dict):\n            raise ManifestError(\"fixture manifest part is not an object\")\n        path = part.get(\"path\")\n        if not isinstance(path, str) or PART_PATH.fullmatch(path) is None:\n            raise ManifestError(f\"fixture manifest part path is not data/<name>.parquet: {path!r}\")\n        if any(_folded(key) in SLICE_KEYS for key in part):\n            raise ManifestError(f\"fixture manifest part {path} is sliced\")\n        size, digest = part.get(\"bytes\"), part.get(\"sha256\")\n        if isinstance(size, bool) or not isinstance(size, int) or size < 0:\n            raise ManifestError(f\"fixture manifest part {path} has no byte count\")\n        if not isinstance(digest, str) or _HEX64.fullmatch(digest) is None:\n            raise ManifestError(f\"fixture manifest part {path} has no sha256\")\n        if path in names:\n            raise ManifestError(f\"fixture manifest names {path} twice\")\n        names.add(path)\n    return parts\n\n\ndef _regular(path: str) -> None:\n    if os.path.islink(path) or not os.path.isfile(path):\n        raise ManifestError(f\"{path} is not a regular file\")\n\n\ndef _read_manifest(root: str) -> bytes:\n    \"\"\"The manifest'\"'\"'s bytes, read once, from a dataset root that is a real directory.\"\"\"\n    if os.path.islink(root.rstrip(os.sep) or root) or not os.path.isdir(root):\n        raise ManifestError(f\"{root} is not a directory\")\n    manifest_path = os.path.join(root, MANIFEST_NAME)\n    _regular(manifest_path)\n    with open(manifest_path, \"rb\") as source:\n        return source.read()\n\n\ndef _parse(raw: bytes) -> list[dict[str, object]]:\n    try:\n        manifest = json.loads(raw)\n    except (json.JSONDecodeError, UnicodeDecodeError) as exc:\n        raise ManifestError(f\"fixture manifest is not JSON: {exc}\") from None\n    return manifest_parts(manifest)\n\n\ndef verify_dataset(root: str) -> tuple[str, list[dict[str, object]]]:\n    \"\"\"Check ``root``'\"'\"'s manifest and every part it names.\n\n    Returns the SHA-256 of the exact manifest bytes that were checked, and the\n    parts, so a caller'\"'\"'s digest can never belong to a different manifest.\n    \"\"\"\n    raw = _read_manifest(root)\n    parts = _parse(raw)\n    data = os.path.join(root, \"data\")\n    if os.path.islink(data) or not os.path.isdir(data):\n        raise ManifestError(f\"{data} is not a directory\")\n    staged = sorted(\"data/\" + name for name in os.listdir(data) if name.endswith(\".parquet\"))\n    if staged != sorted(str(part[\"path\"]) for part in parts):\n        raise ManifestError(f\"staged data/ parts differ from the manifest: {staged!r}\")\n    for part in parts:\n        path = os.path.join(root, str(part[\"path\"]))\n        _regular(path)\n        digest = hashlib.sha256()\n        with open(path, \"rb\") as source:\n            for chunk in iter(lambda: source.read(1 << 20), b\"\"):\n                digest.update(chunk)\n        if os.path.getsize(path) != part[\"bytes\"] or digest.hexdigest() != part[\"sha256\"]:\n            raise ManifestError(f\"fixture part {part['\"'\"'path'\"'\"']} does not match its manifest entry\")\n    return hashlib.sha256(raw).hexdigest(), parts\n\n\ndef main(argv: list[str]) -> int:\n    \"\"\"``list ROOT_URI DIR`` prints each part'\"'\"'s URI; ``verify DIR`` checks the staged dataset.\"\"\"\n    try:\n        if argv[0] == \"list\":\n            root_uri, directory = argv[1], argv[2]\n            parts = _parse(_read_manifest(directory))\n            print(\"\\n\".join(root_uri + str(part[\"path\"]) for part in parts))\n            return 0\n        if argv[0] == \"verify\":\n            _digest, parts = verify_dataset(argv[1])\n            print(f\"seekparquet fixture verified: {len(parts)} part(s)\")\n            return 0\n    except (ManifestError, OSError, ValueError) as exc:\n        print(f\"seekparquet fixture refused: {exc}\", file=sys.stderr)\n        return 1\n    print(\"usage: list ROOT_URI DIR | verify DIR\", file=sys.stderr)\n    return 2\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv[1:]))\n' verify /fixtures/source"
+                    ],
+                    "imageUri": "gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:cf72dd63b7643c117ef53378a41bef6db6a01fa3d561f2b456d7abd8bbeb9ba6",
+                    "options": "--entrypoint /bin/bash --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "CLOUDSDK_PYTHON": "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "10001:10001",
+                      "/tmp/attempt"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                    "options": "--user 0:0 --entrypoint /bin/chown --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                },
+                {
+                  "background": true,
+                  "container": {
+                    "commands": [
+                      "serve",
+                      "--fixture",
+                      "/fixtures/source",
+                      "--bucket",
+                      "nara-1950-census",
+                      "--host",
+                      "127.0.0.1",
+                      "--port",
+                      "19090",
+                      "--metrics-port",
+                      "19192",
+                      "--serving-mode",
+                      "sorted",
+                      "--parquet-connections",
+                      "64",
+                      "--max-concurrent-requests",
+                      "4096",
+                      "--prefetch-window-rows",
+                      "12500",
+                      "--prefetch-max-windows",
+                      "192",
+                      "--list-index=true",
+                      "--inject-latency",
+                      "worker_page=86ms,pivot_probe=44ms,structure_probe=50ms",
+                      "--latency-scale",
+                      "1.0"
+                    ],
+                    "imageUri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+                    "options": "--network host --cpuset-cpus=0-7,32-39 --memory=32g --memory-swap=32g --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "GOMAXPROCS": "16",
+                      "GOMEMLIMIT": "25769803776"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "--tool",
+                      "datachain",
+                      "--mode",
+                      "list-storage-tsv",
+                      "--purpose",
+                      "diagnostic",
+                      "--bucket",
+                      "nara-1950-census",
+                      "--region",
+                      "us-east-2",
+                      "--prefix",
+                      "",
+                      "--output",
+                      "/tmp/attempt",
+                      "--destination",
+                      "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/datachain.2e5114becfc9.s2/",
+                      "--timeout",
+                      "1800",
+                      "--term-grace",
+                      "5.0",
+                      "--retain-products",
+                      "false",
+                      "--image",
+                      "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                      "--toolbox-manifest-sha256",
+                      "bd6b798fd3f672442aebb85604582d79eb8a1beeca78b367058d66cbee0a861b",
+                      "--toolbox-recipe-sha256",
+                      "882d6d483244280151255b124373f7b5931e3d4589413646e73933c04e60eb42",
+                      "--tool-recipe-sha256",
+                      "033aa6594ff87821bc373a46f0596999b0cfd3f028122bebe5f01d6184482645",
+                      "--tool-build-inputs-sha256",
+                      "f2dbbf26b822664e2747b086590a52a144f60ff00ea7fa6365ebab15acd181e5",
+                      "--tool-version",
+                      "0.63.4",
+                      "--tool-build-sha256",
+                      "bf8d1e90917d6a7b7106326b6e5fa08ac80ea6acd14a7768d93ef89b3a5f2951",
+                      "--adapter-bundle-sha256",
+                      "c5b5fbe9f1bb3a91646aa06ab49969472727bb8b71914d490b4de8277fe4ae14",
+                      "--harness-revision",
+                      "32f129b6a631a860083e33174a3c591611ccb692",
+                      "--subject-workdir",
+                      "/opt/datachain",
+                      "--image-set-sha256",
+                      "dd253ef119b57c1a9e54b8ea7787bf4f3a12058daf600c95f3701c022e4b3d0a",
+                      "--group-id",
+                      "qual-v060",
+                      "--job-name",
+                      "timed-nara-2026-12-datachain-2e5114becfc9-s2",
+                      "--case-id",
+                      "datachain.2e5114becfc9",
+                      "--attempt-id",
+                      "datachain.2e5114becfc9.s2",
+                      "--machine-type",
+                      "n4-highcpu-64",
+                      "--vcpus",
+                      "64",
+                      "--memory-gb",
+                      "128",
+                      "--container-memory-gb",
+                      "16",
+                      "--config",
+                      "{\"mode\":\"list-storage-tsv\",\"range_listing\":\"on\"}",
+                      "--endpoint-url",
+                      "http://127.0.0.1:19090",
+                      "--replay-config",
+                      "{\"allocation\":{\"replay_heap_percent\":75,\"replay_list_index\":true,\"replay_max_concurrent_requests\":4096,\"replay_memory_gb\":32,\"replay_parquet_connections\":64,\"replay_prefetch\":true,\"replay_prefetch_max_windows\":192,\"replay_vcpus\":16,\"subject_vcpus\":8},\"backend\":{\"fixture_sha256\":\"6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0\",\"fixture_uri\":\"gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json\",\"latency_model\":{\"deadlines_ms\":{\"pivot_probe\":44,\"structure_probe\":50,\"worker_page\":86},\"jitter\":\"none\",\"scale\":1.0},\"server_image_uri\":\"ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d\",\"server_implementation\":\"go\",\"serving_mode\":\"sorted\"},\"capacity_status\":\"uncalibrated\"}"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                    "options": "--network host --cpuset-cpus=8-11,40-43 --memory=16g --memory-swap=16g --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result_prefix": "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/datachain.2e5114becfc9.s2/",
+      "settled_at": "2026-12-17T14:55:18.790658+00:00",
+      "state": "SUCCEEDED",
+      "state_detail": null,
+      "statistic": "timing",
+      "tool": "datachain"
+    },
+    {
+      "attempt_id": "ps3.a6a08b689b38.s1",
+      "case_id": "ps3.a6a08b689b38",
+      "evidence": {
+        "argv": [
+          "/usr/local/bin/pS3",
+          "list-objects-v2",
+          "--bucket",
+          "nara-1950-census",
+          "--region",
+          "us-east-2",
+          "--prefix-count",
+          "500",
+          "--endpoint-url",
+          "http://127.0.0.1:19090"
+        ],
+        "binding_errors": [],
+        "replay": {
+          "errors": {
+            "after": 0.0,
+            "before": 0.0
+          },
+          "fixture_rows": {
+            "note": "manifest parts[].rows; the manifest hashes to fixture_sha256",
+            "row_count_difference": 0,
+            "rows": 13540310,
+            "source": "seekparquet-manifest",
+            "verified": true
+          },
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 1,
+              "bytes": 2104768,
+              "entries": 15956,
+              "groups_failed": 0,
+              "groups_indexed": 40,
+              "groups_skipped": 0,
+              "max_bytes": 67108864,
+              "pages": 13234,
+              "seconds": 0.32311
+            },
+            "interval": {
+              "declines": {
+                "dense_page": 0.0,
+                "missing_group": 0.0,
+                "unsafe_run": 0.0
+              },
+              "skips": 0.0
+            },
+            "outcome": "index_in_use",
+            "outcome_detail": "the build over the SeekParquet dataset succeeded: the server retains a non-empty index or skipped through it, which a failed build (whose retained gauges are cleared) cannot show",
+            "provenance": "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; whether a build that ran succeeded is on the server's list_index line in the job's Cloud Logging",
+            "reasons": [],
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": true
+            }
+          },
+          "readiness": "ready",
+          "refusals": [],
+          "requests": {
+            "after": 97404.0,
+            "before": 0.0
+          },
+          "resource_sample_count": 64,
+          "sample_count": 64,
+          "state": "COMPLETE"
+        },
+        "result": {
+          "artifacts_size_bytes": 31,
+          "exit_code": 0,
+          "finished_at": "2026-12-17T15:01:15.162857+00:00",
+          "max_rss_kb": 1339448,
+          "product": {
+            "artifact": "listing",
+            "channel": "stdout",
+            "name": "native/listing.txt.gz",
+            "sha256": null,
+            "size_bytes": 147036068
+          },
+          "product_error": null,
+          "row_count": 13540310,
+          "row_count_error": null,
+          "started_at": "2026-12-17T14:50:32.599120+00:00",
+          "stderr": {
+            "name": "stderr.log.gz",
+            "sha256": null,
+            "size_bytes": 31
+          },
+          "stdout": null,
+          "timed_out": false,
+          "wall_seconds": 642.562295,
+          "worker_exit_code": 0
+        },
+        "result_sha256": "858155a2d9a55bf2df645bdc8a2bc9808a33e26b277afcee03792b1573636e4a",
+        "result_uri": "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/ps3.a6a08b689b38.s1/result.json",
+        "state": "BOUND",
+        "verification": null
+      },
+      "group_id": "qual-v060",
+      "implementation": "tools/ps3/",
+      "mode": "list",
+      "origin": "planned",
+      "purpose": "diagnostic",
+      "recorded_at": "2026-12-17T14:49:05.811425+00:00",
+      "request": {
+        "allocationPolicy": {
+          "instances": [
+            {
+              "policy": {
+                "bootDisk": {
+                  "image": "batch-cos",
+                  "sizeGb": "100",
+                  "type": "hyperdisk-balanced"
+                },
+                "machineType": "n4-highcpu-64",
+                "provisioningModel": "SPOT"
+              }
+            }
+          ],
+          "location": {
+            "allowedLocations": [
+              "zones/us-east1-b"
+            ]
+          },
+          "network": {
+            "networkInterfaces": [
+              {
+                "network": "<network>",
+                "subnetwork": "<subnetwork>"
+              }
+            ]
+          },
+          "serviceAccount": {
+            "email": "<authenticated-worker-sa>"
+          }
+        },
+        "labels": {
+          "suite": "timed-nara-2026-12"
+        },
+        "logsPolicy": {
+          "destination": "CLOUD_LOGGING"
+        },
+        "taskGroups": [
+          {
+            "parallelism": "1",
+            "taskCount": "1",
+            "taskSpec": {
+              "computeResource": {
+                "cpuMilli": "64000",
+                "memoryMib": "131072"
+              },
+              "maxRetryCount": 0,
+              "maxRunDuration": "3005s",
+              "runnables": [
+                {
+                  "container": {
+                    "commands": [
+                      "-ceu",
+                      "set -o pipefail\nmkdir -p /fixtures/source\nmkdir -p /fixtures/source/data\ngcloud storage cp gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json /fixtures/source/manifest.json\nactual=\"$(sha256sum /fixtures/source/manifest.json)\"; actual=\"${actual%% *}\"\n[[ \"$actual\" == 6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0 ]] || { echo \"fixture manifest digest mismatch: $actual\" >&2; exit 1; }\n\"${CLOUDSDK_PYTHON:-python3}\" -c '\"\"\"Check a staged SeekParquet dataset against its own manifest.\n\nOne check, run in two places: ``replay_fixture`` calls it before printing a\ndataset'\"'\"'s ``fixture_sha256``, and job staging runs this file'\"'\"'s source, as is,\nunder the staging image'\"'\"'s bundled interpreter (it imports nothing outside the\nstandard library for that reason). A dataset that passes here passes there.\n\nAccepting only a listing'\"'\"'s whole first snapshot is a restriction of this\nharness, not the server'\"'\"'s: the Go replay store opens a dataset with\nSeekParquet'\"'\"'s ``OpenDataset`` (swath v0.6.0 ``internal/replay/store/seek.go``)\nand does not apply Swath'\"'\"'s own ``checkInitial`` (``reader/snapshot.go``). The\nharness refuses refresh lineage (``extensions.swath.initial_manifest_sha256``\nor ``refreshed_ranges``, under any letter case, since Swath decodes them with\nGo'\"'\"'s case-insensitive JSON matching, ``reader/metadata.go``) and sliced parts\n(``first_row``/``file_rows``). Such layouts can select rows other than every row\nof every listed file (a sliced entry may also select every row); refusing them\nkeeps a staged dataset'\"'\"'s identity equal to the rows its whole files hold.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\nimport json\nimport os\nimport re\nimport sys\n\nMANIFEST_NAME = \"manifest.json\"\nPART_PATH = re.compile(r\"data/[A-Za-z0-9._-]+\\.parquet\")\nLINEAGE_KEYS = (\"initial_manifest_sha256\", \"refreshed_ranges\")\nSLICE_KEYS = (\"first_row\", \"file_rows\")\n_HEX64 = re.compile(r\"[0-9a-f]{64}\")\n\n\nclass ManifestError(ValueError):\n    \"\"\"The dataset is not one whole, first-snapshot SeekParquet dataset.\"\"\"\n\n\ndef _folded(key: object) -> str:\n    \"\"\"A JSON member name as Go'\"'\"'s case-insensitive matching compares it.\"\"\"\n    return key.casefold() if isinstance(key, str) else \"\"\n\n\ndef manifest_parts(manifest: object) -> list[dict[str, object]]:\n    \"\"\"The manifest'\"'\"'s parts, refused unless each is a whole ``data/`` file with a digest.\"\"\"\n    if not isinstance(manifest, dict) or manifest.get(\"format\") != \"seekparquet\":\n        raise ManifestError(\"fixture manifest is not a SeekParquet manifest\")\n    extensions = manifest.get(\"extensions\")\n    swath = extensions.get(\"swath\") if isinstance(extensions, dict) else None\n    if isinstance(swath, dict) and any(_folded(key) in LINEAGE_KEYS for key in swath):\n        raise ManifestError(\"fixture manifest is a refreshed snapshot, not a first one\")\n    parts = manifest.get(\"parts\")\n    if not isinstance(parts, list) or not parts:\n        raise ManifestError(\"fixture manifest names no parts\")\n    names: set[str] = set()\n    for part in parts:\n        if not isinstance(part, dict):\n            raise ManifestError(\"fixture manifest part is not an object\")\n        path = part.get(\"path\")\n        if not isinstance(path, str) or PART_PATH.fullmatch(path) is None:\n            raise ManifestError(f\"fixture manifest part path is not data/<name>.parquet: {path!r}\")\n        if any(_folded(key) in SLICE_KEYS for key in part):\n            raise ManifestError(f\"fixture manifest part {path} is sliced\")\n        size, digest = part.get(\"bytes\"), part.get(\"sha256\")\n        if isinstance(size, bool) or not isinstance(size, int) or size < 0:\n            raise ManifestError(f\"fixture manifest part {path} has no byte count\")\n        if not isinstance(digest, str) or _HEX64.fullmatch(digest) is None:\n            raise ManifestError(f\"fixture manifest part {path} has no sha256\")\n        if path in names:\n            raise ManifestError(f\"fixture manifest names {path} twice\")\n        names.add(path)\n    return parts\n\n\ndef _regular(path: str) -> None:\n    if os.path.islink(path) or not os.path.isfile(path):\n        raise ManifestError(f\"{path} is not a regular file\")\n\n\ndef _read_manifest(root: str) -> bytes:\n    \"\"\"The manifest'\"'\"'s bytes, read once, from a dataset root that is a real directory.\"\"\"\n    if os.path.islink(root.rstrip(os.sep) or root) or not os.path.isdir(root):\n        raise ManifestError(f\"{root} is not a directory\")\n    manifest_path = os.path.join(root, MANIFEST_NAME)\n    _regular(manifest_path)\n    with open(manifest_path, \"rb\") as source:\n        return source.read()\n\n\ndef _parse(raw: bytes) -> list[dict[str, object]]:\n    try:\n        manifest = json.loads(raw)\n    except (json.JSONDecodeError, UnicodeDecodeError) as exc:\n        raise ManifestError(f\"fixture manifest is not JSON: {exc}\") from None\n    return manifest_parts(manifest)\n\n\ndef verify_dataset(root: str) -> tuple[str, list[dict[str, object]]]:\n    \"\"\"Check ``root``'\"'\"'s manifest and every part it names.\n\n    Returns the SHA-256 of the exact manifest bytes that were checked, and the\n    parts, so a caller'\"'\"'s digest can never belong to a different manifest.\n    \"\"\"\n    raw = _read_manifest(root)\n    parts = _parse(raw)\n    data = os.path.join(root, \"data\")\n    if os.path.islink(data) or not os.path.isdir(data):\n        raise ManifestError(f\"{data} is not a directory\")\n    staged = sorted(\"data/\" + name for name in os.listdir(data) if name.endswith(\".parquet\"))\n    if staged != sorted(str(part[\"path\"]) for part in parts):\n        raise ManifestError(f\"staged data/ parts differ from the manifest: {staged!r}\")\n    for part in parts:\n        path = os.path.join(root, str(part[\"path\"]))\n        _regular(path)\n        digest = hashlib.sha256()\n        with open(path, \"rb\") as source:\n            for chunk in iter(lambda: source.read(1 << 20), b\"\"):\n                digest.update(chunk)\n        if os.path.getsize(path) != part[\"bytes\"] or digest.hexdigest() != part[\"sha256\"]:\n            raise ManifestError(f\"fixture part {part['\"'\"'path'\"'\"']} does not match its manifest entry\")\n    return hashlib.sha256(raw).hexdigest(), parts\n\n\ndef main(argv: list[str]) -> int:\n    \"\"\"``list ROOT_URI DIR`` prints each part'\"'\"'s URI; ``verify DIR`` checks the staged dataset.\"\"\"\n    try:\n        if argv[0] == \"list\":\n            root_uri, directory = argv[1], argv[2]\n            parts = _parse(_read_manifest(directory))\n            print(\"\\n\".join(root_uri + str(part[\"path\"]) for part in parts))\n            return 0\n        if argv[0] == \"verify\":\n            _digest, parts = verify_dataset(argv[1])\n            print(f\"seekparquet fixture verified: {len(parts)} part(s)\")\n            return 0\n    except (ManifestError, OSError, ValueError) as exc:\n        print(f\"seekparquet fixture refused: {exc}\", file=sys.stderr)\n        return 1\n    print(\"usage: list ROOT_URI DIR | verify DIR\", file=sys.stderr)\n    return 2\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv[1:]))\n' list gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/ /fixtures/source | gcloud storage cp --read-paths-from-stdin /fixtures/source/data/\n\"${CLOUDSDK_PYTHON:-python3}\" -c '\"\"\"Check a staged SeekParquet dataset against its own manifest.\n\nOne check, run in two places: ``replay_fixture`` calls it before printing a\ndataset'\"'\"'s ``fixture_sha256``, and job staging runs this file'\"'\"'s source, as is,\nunder the staging image'\"'\"'s bundled interpreter (it imports nothing outside the\nstandard library for that reason). A dataset that passes here passes there.\n\nAccepting only a listing'\"'\"'s whole first snapshot is a restriction of this\nharness, not the server'\"'\"'s: the Go replay store opens a dataset with\nSeekParquet'\"'\"'s ``OpenDataset`` (swath v0.6.0 ``internal/replay/store/seek.go``)\nand does not apply Swath'\"'\"'s own ``checkInitial`` (``reader/snapshot.go``). The\nharness refuses refresh lineage (``extensions.swath.initial_manifest_sha256``\nor ``refreshed_ranges``, under any letter case, since Swath decodes them with\nGo'\"'\"'s case-insensitive JSON matching, ``reader/metadata.go``) and sliced parts\n(``first_row``/``file_rows``). Such layouts can select rows other than every row\nof every listed file (a sliced entry may also select every row); refusing them\nkeeps a staged dataset'\"'\"'s identity equal to the rows its whole files hold.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\nimport json\nimport os\nimport re\nimport sys\n\nMANIFEST_NAME = \"manifest.json\"\nPART_PATH = re.compile(r\"data/[A-Za-z0-9._-]+\\.parquet\")\nLINEAGE_KEYS = (\"initial_manifest_sha256\", \"refreshed_ranges\")\nSLICE_KEYS = (\"first_row\", \"file_rows\")\n_HEX64 = re.compile(r\"[0-9a-f]{64}\")\n\n\nclass ManifestError(ValueError):\n    \"\"\"The dataset is not one whole, first-snapshot SeekParquet dataset.\"\"\"\n\n\ndef _folded(key: object) -> str:\n    \"\"\"A JSON member name as Go'\"'\"'s case-insensitive matching compares it.\"\"\"\n    return key.casefold() if isinstance(key, str) else \"\"\n\n\ndef manifest_parts(manifest: object) -> list[dict[str, object]]:\n    \"\"\"The manifest'\"'\"'s parts, refused unless each is a whole ``data/`` file with a digest.\"\"\"\n    if not isinstance(manifest, dict) or manifest.get(\"format\") != \"seekparquet\":\n        raise ManifestError(\"fixture manifest is not a SeekParquet manifest\")\n    extensions = manifest.get(\"extensions\")\n    swath = extensions.get(\"swath\") if isinstance(extensions, dict) else None\n    if isinstance(swath, dict) and any(_folded(key) in LINEAGE_KEYS for key in swath):\n        raise ManifestError(\"fixture manifest is a refreshed snapshot, not a first one\")\n    parts = manifest.get(\"parts\")\n    if not isinstance(parts, list) or not parts:\n        raise ManifestError(\"fixture manifest names no parts\")\n    names: set[str] = set()\n    for part in parts:\n        if not isinstance(part, dict):\n            raise ManifestError(\"fixture manifest part is not an object\")\n        path = part.get(\"path\")\n        if not isinstance(path, str) or PART_PATH.fullmatch(path) is None:\n            raise ManifestError(f\"fixture manifest part path is not data/<name>.parquet: {path!r}\")\n        if any(_folded(key) in SLICE_KEYS for key in part):\n            raise ManifestError(f\"fixture manifest part {path} is sliced\")\n        size, digest = part.get(\"bytes\"), part.get(\"sha256\")\n        if isinstance(size, bool) or not isinstance(size, int) or size < 0:\n            raise ManifestError(f\"fixture manifest part {path} has no byte count\")\n        if not isinstance(digest, str) or _HEX64.fullmatch(digest) is None:\n            raise ManifestError(f\"fixture manifest part {path} has no sha256\")\n        if path in names:\n            raise ManifestError(f\"fixture manifest names {path} twice\")\n        names.add(path)\n    return parts\n\n\ndef _regular(path: str) -> None:\n    if os.path.islink(path) or not os.path.isfile(path):\n        raise ManifestError(f\"{path} is not a regular file\")\n\n\ndef _read_manifest(root: str) -> bytes:\n    \"\"\"The manifest'\"'\"'s bytes, read once, from a dataset root that is a real directory.\"\"\"\n    if os.path.islink(root.rstrip(os.sep) or root) or not os.path.isdir(root):\n        raise ManifestError(f\"{root} is not a directory\")\n    manifest_path = os.path.join(root, MANIFEST_NAME)\n    _regular(manifest_path)\n    with open(manifest_path, \"rb\") as source:\n        return source.read()\n\n\ndef _parse(raw: bytes) -> list[dict[str, object]]:\n    try:\n        manifest = json.loads(raw)\n    except (json.JSONDecodeError, UnicodeDecodeError) as exc:\n        raise ManifestError(f\"fixture manifest is not JSON: {exc}\") from None\n    return manifest_parts(manifest)\n\n\ndef verify_dataset(root: str) -> tuple[str, list[dict[str, object]]]:\n    \"\"\"Check ``root``'\"'\"'s manifest and every part it names.\n\n    Returns the SHA-256 of the exact manifest bytes that were checked, and the\n    parts, so a caller'\"'\"'s digest can never belong to a different manifest.\n    \"\"\"\n    raw = _read_manifest(root)\n    parts = _parse(raw)\n    data = os.path.join(root, \"data\")\n    if os.path.islink(data) or not os.path.isdir(data):\n        raise ManifestError(f\"{data} is not a directory\")\n    staged = sorted(\"data/\" + name for name in os.listdir(data) if name.endswith(\".parquet\"))\n    if staged != sorted(str(part[\"path\"]) for part in parts):\n        raise ManifestError(f\"staged data/ parts differ from the manifest: {staged!r}\")\n    for part in parts:\n        path = os.path.join(root, str(part[\"path\"]))\n        _regular(path)\n        digest = hashlib.sha256()\n        with open(path, \"rb\") as source:\n            for chunk in iter(lambda: source.read(1 << 20), b\"\"):\n                digest.update(chunk)\n        if os.path.getsize(path) != part[\"bytes\"] or digest.hexdigest() != part[\"sha256\"]:\n            raise ManifestError(f\"fixture part {part['\"'\"'path'\"'\"']} does not match its manifest entry\")\n    return hashlib.sha256(raw).hexdigest(), parts\n\n\ndef main(argv: list[str]) -> int:\n    \"\"\"``list ROOT_URI DIR`` prints each part'\"'\"'s URI; ``verify DIR`` checks the staged dataset.\"\"\"\n    try:\n        if argv[0] == \"list\":\n            root_uri, directory = argv[1], argv[2]\n            parts = _parse(_read_manifest(directory))\n            print(\"\\n\".join(root_uri + str(part[\"path\"]) for part in parts))\n            return 0\n        if argv[0] == \"verify\":\n            _digest, parts = verify_dataset(argv[1])\n            print(f\"seekparquet fixture verified: {len(parts)} part(s)\")\n            return 0\n    except (ManifestError, OSError, ValueError) as exc:\n        print(f\"seekparquet fixture refused: {exc}\", file=sys.stderr)\n        return 1\n    print(\"usage: list ROOT_URI DIR | verify DIR\", file=sys.stderr)\n    return 2\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv[1:]))\n' verify /fixtures/source"
+                    ],
+                    "imageUri": "gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:cf72dd63b7643c117ef53378a41bef6db6a01fa3d561f2b456d7abd8bbeb9ba6",
+                    "options": "--entrypoint /bin/bash --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "CLOUDSDK_PYTHON": "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "10001:10001",
+                      "/tmp/attempt"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                    "options": "--user 0:0 --entrypoint /bin/chown --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                },
+                {
+                  "background": true,
+                  "container": {
+                    "commands": [
+                      "serve",
+                      "--fixture",
+                      "/fixtures/source",
+                      "--bucket",
+                      "nara-1950-census",
+                      "--host",
+                      "127.0.0.1",
+                      "--port",
+                      "19090",
+                      "--metrics-port",
+                      "19192",
+                      "--serving-mode",
+                      "sorted",
+                      "--parquet-connections",
+                      "64",
+                      "--max-concurrent-requests",
+                      "4096",
+                      "--prefetch-window-rows",
+                      "12500",
+                      "--prefetch-max-windows",
+                      "192",
+                      "--list-index=true",
+                      "--inject-latency",
+                      "worker_page=86ms,pivot_probe=44ms,structure_probe=50ms",
+                      "--latency-scale",
+                      "1.0"
+                    ],
+                    "imageUri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+                    "options": "--network host --cpuset-cpus=0-7,32-39 --memory=32g --memory-swap=32g --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "GOMAXPROCS": "16",
+                      "GOMEMLIMIT": "25769803776"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "--tool",
+                      "ps3",
+                      "--mode",
+                      "list",
+                      "--purpose",
+                      "diagnostic",
+                      "--bucket",
+                      "nara-1950-census",
+                      "--region",
+                      "us-east-2",
+                      "--auth-role",
+                      "public-read",
+                      "--prefix",
+                      "",
+                      "--output",
+                      "/tmp/attempt",
+                      "--destination",
+                      "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/ps3.a6a08b689b38.s1/",
+                      "--timeout",
+                      "1800",
+                      "--term-grace",
+                      "5.0",
+                      "--retain-products",
+                      "false",
+                      "--image",
+                      "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                      "--toolbox-manifest-sha256",
+                      "bd6b798fd3f672442aebb85604582d79eb8a1beeca78b367058d66cbee0a861b",
+                      "--toolbox-recipe-sha256",
+                      "882d6d483244280151255b124373f7b5931e3d4589413646e73933c04e60eb42",
+                      "--tool-recipe-sha256",
+                      "af07a158f4bcf7c23e0bb07f40a8d77ff9d6b588502f808592e8773f99f30089",
+                      "--tool-build-inputs-sha256",
+                      "a68d503921f6789fe5bcddcee1cf3c4ff103f8a360514c0b941c6a5243e64ea0",
+                      "--tool-version",
+                      "0.1.16",
+                      "--tool-build-sha256",
+                      "3f0e3a697abf37089aed33b62e4f91e45a42372092af5ff84043c4af13b64e94",
+                      "--adapter-bundle-sha256",
+                      "ff2fb18eb08a04bef3b8efa453ad6f0d8f250d0675bedb5b2c168dba169fd8ae",
+                      "--harness-revision",
+                      "32f129b6a631a860083e33174a3c591611ccb692",
+                      "--subject-workdir",
+                      "/",
+                      "--image-set-sha256",
+                      "dd253ef119b57c1a9e54b8ea7787bf4f3a12058daf600c95f3701c022e4b3d0a",
+                      "--group-id",
+                      "qual-v060",
+                      "--job-name",
+                      "timed-nara-2026-12-ps3-a6a08b689b38-s1",
+                      "--case-id",
+                      "ps3.a6a08b689b38",
+                      "--attempt-id",
+                      "ps3.a6a08b689b38.s1",
+                      "--machine-type",
+                      "n4-highcpu-64",
+                      "--vcpus",
+                      "64",
+                      "--memory-gb",
+                      "128",
+                      "--container-memory-gb",
+                      "16",
+                      "--config",
+                      "{\"concurrency\":256,\"mode\":\"list\",\"prefix_count\":500}",
+                      "--endpoint-url",
+                      "http://127.0.0.1:19090",
+                      "--replay-config",
+                      "{\"allocation\":{\"replay_heap_percent\":75,\"replay_list_index\":true,\"replay_max_concurrent_requests\":4096,\"replay_memory_gb\":32,\"replay_parquet_connections\":64,\"replay_prefetch\":true,\"replay_prefetch_max_windows\":192,\"replay_vcpus\":16,\"subject_vcpus\":8},\"backend\":{\"fixture_sha256\":\"6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0\",\"fixture_uri\":\"gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json\",\"latency_model\":{\"deadlines_ms\":{\"pivot_probe\":44,\"structure_probe\":50,\"worker_page\":86},\"jitter\":\"none\",\"scale\":1.0},\"server_image_uri\":\"ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d\",\"server_implementation\":\"go\",\"serving_mode\":\"sorted\"},\"capacity_status\":\"uncalibrated\"}"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                    "options": "--network host --cpuset-cpus=8-11,40-43 --memory=16g --memory-swap=16g --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  },
+                  "environment": {
+                    "secretVariables": {
+                      "S3_STUDY_AWS_CREDENTIAL": "<secret-resource>"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result_prefix": "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/ps3.a6a08b689b38.s1/",
+      "settled_at": "2026-12-17T15:03:18.563203+00:00",
+      "state": "SUCCEEDED",
+      "state_detail": null,
+      "statistic": "timing",
+      "tool": "ps3"
+    },
+    {
+      "attempt_id": "s3p.ffb42eb6cf9a.s1",
+      "case_id": "s3p.ffb42eb6cf9a",
+      "evidence": {
+        "argv": [
+          "/usr/local/bin/s3p",
+          "ls",
+          "--raw",
+          "--bucket",
+          "nara-1950-census",
+          "--region",
+          "us-east-2",
+          "--list-concurrency",
+          "100"
+        ],
+        "binding_errors": [],
+        "replay": {
+          "errors": {
+            "after": 0.0,
+            "before": 0.0
+          },
+          "fixture_rows": {
+            "note": "manifest parts[].rows; the manifest hashes to fixture_sha256",
+            "row_count_difference": 0,
+            "rows": 13540310,
+            "source": "seekparquet-manifest",
+            "verified": true
+          },
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 1,
+              "bytes": 2104768,
+              "entries": 15956,
+              "groups_failed": 0,
+              "groups_indexed": 40,
+              "groups_skipped": 0,
+              "max_bytes": 67108864,
+              "pages": 13234,
+              "seconds": 0.369462
+            },
+            "interval": {
+              "declines": {
+                "dense_page": 0.0,
+                "missing_group": 0.0,
+                "unsafe_run": 0.0
+              },
+              "skips": 0.0
+            },
+            "outcome": "index_in_use",
+            "outcome_detail": "the build over the SeekParquet dataset succeeded: the server retains a non-empty index or skipped through it, which a failed build (whose retained gauges are cleared) cannot show",
+            "provenance": "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; whether a build that ran succeeded is on the server's list_index line in the job's Cloud Logging",
+            "reasons": [],
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": true
+            }
+          },
+          "readiness": "ready",
+          "refusals": [],
+          "requests": {
+            "after": 26216.0,
+            "before": 0.0
+          },
+          "resource_sample_count": 36,
+          "sample_count": 36,
+          "state": "COMPLETE"
+        },
+        "result": {
+          "artifacts_size_bytes": 323,
+          "exit_code": 0,
+          "finished_at": "2026-12-17T14:56:53.117815+00:00",
+          "max_rss_kb": 244660,
+          "product": {
+            "artifact": "listing",
+            "channel": "stdout",
+            "name": "native/listing.txt.gz",
+            "sha256": null,
+            "size_bytes": 428267309
+          },
+          "product_error": null,
+          "row_count": 13540310,
+          "row_count_error": null,
+          "started_at": "2026-12-17T14:50:51.309177+00:00",
+          "stderr": {
+            "name": "stderr.log.gz",
+            "sha256": null,
+            "size_bytes": 323
+          },
+          "stdout": null,
+          "timed_out": false,
+          "wall_seconds": 361.807137,
+          "worker_exit_code": 0
+        },
+        "result_sha256": "94988a8f259a3731bc403021077486906236d3a5af53b81c46f027b6c0b5b02f",
+        "result_uri": "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/s3p.ffb42eb6cf9a.s1/result.json",
+        "state": "BOUND",
+        "verification": null
+      },
+      "group_id": "qual-v060",
+      "implementation": "tools/s3p/",
+      "mode": "ls-raw",
+      "origin": "planned",
+      "purpose": "diagnostic",
+      "recorded_at": "2026-12-17T14:49:06.083659+00:00",
+      "request": {
+        "allocationPolicy": {
+          "instances": [
+            {
+              "policy": {
+                "bootDisk": {
+                  "image": "batch-cos",
+                  "sizeGb": "100",
+                  "type": "hyperdisk-balanced"
+                },
+                "machineType": "n4-highcpu-64",
+                "provisioningModel": "SPOT"
+              }
+            }
+          ],
+          "location": {
+            "allowedLocations": [
+              "zones/us-east1-b"
+            ]
+          },
+          "network": {
+            "networkInterfaces": [
+              {
+                "network": "<network>",
+                "subnetwork": "<subnetwork>"
+              }
+            ]
+          },
+          "serviceAccount": {
+            "email": "<authenticated-worker-sa>"
+          }
+        },
+        "labels": {
+          "suite": "timed-nara-2026-12"
+        },
+        "logsPolicy": {
+          "destination": "CLOUD_LOGGING"
+        },
+        "taskGroups": [
+          {
+            "parallelism": "1",
+            "taskCount": "1",
+            "taskSpec": {
+              "computeResource": {
+                "cpuMilli": "64000",
+                "memoryMib": "131072"
+              },
+              "maxRetryCount": 0,
+              "maxRunDuration": "3005s",
+              "runnables": [
+                {
+                  "container": {
+                    "commands": [
+                      "-ceu",
+                      "set -o pipefail\nmkdir -p /fixtures/source\nmkdir -p /fixtures/source/data\ngcloud storage cp gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json /fixtures/source/manifest.json\nactual=\"$(sha256sum /fixtures/source/manifest.json)\"; actual=\"${actual%% *}\"\n[[ \"$actual\" == 6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0 ]] || { echo \"fixture manifest digest mismatch: $actual\" >&2; exit 1; }\n\"${CLOUDSDK_PYTHON:-python3}\" -c '\"\"\"Check a staged SeekParquet dataset against its own manifest.\n\nOne check, run in two places: ``replay_fixture`` calls it before printing a\ndataset'\"'\"'s ``fixture_sha256``, and job staging runs this file'\"'\"'s source, as is,\nunder the staging image'\"'\"'s bundled interpreter (it imports nothing outside the\nstandard library for that reason). A dataset that passes here passes there.\n\nAccepting only a listing'\"'\"'s whole first snapshot is a restriction of this\nharness, not the server'\"'\"'s: the Go replay store opens a dataset with\nSeekParquet'\"'\"'s ``OpenDataset`` (swath v0.6.0 ``internal/replay/store/seek.go``)\nand does not apply Swath'\"'\"'s own ``checkInitial`` (``reader/snapshot.go``). The\nharness refuses refresh lineage (``extensions.swath.initial_manifest_sha256``\nor ``refreshed_ranges``, under any letter case, since Swath decodes them with\nGo'\"'\"'s case-insensitive JSON matching, ``reader/metadata.go``) and sliced parts\n(``first_row``/``file_rows``). Such layouts can select rows other than every row\nof every listed file (a sliced entry may also select every row); refusing them\nkeeps a staged dataset'\"'\"'s identity equal to the rows its whole files hold.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\nimport json\nimport os\nimport re\nimport sys\n\nMANIFEST_NAME = \"manifest.json\"\nPART_PATH = re.compile(r\"data/[A-Za-z0-9._-]+\\.parquet\")\nLINEAGE_KEYS = (\"initial_manifest_sha256\", \"refreshed_ranges\")\nSLICE_KEYS = (\"first_row\", \"file_rows\")\n_HEX64 = re.compile(r\"[0-9a-f]{64}\")\n\n\nclass ManifestError(ValueError):\n    \"\"\"The dataset is not one whole, first-snapshot SeekParquet dataset.\"\"\"\n\n\ndef _folded(key: object) -> str:\n    \"\"\"A JSON member name as Go'\"'\"'s case-insensitive matching compares it.\"\"\"\n    return key.casefold() if isinstance(key, str) else \"\"\n\n\ndef manifest_parts(manifest: object) -> list[dict[str, object]]:\n    \"\"\"The manifest'\"'\"'s parts, refused unless each is a whole ``data/`` file with a digest.\"\"\"\n    if not isinstance(manifest, dict) or manifest.get(\"format\") != \"seekparquet\":\n        raise ManifestError(\"fixture manifest is not a SeekParquet manifest\")\n    extensions = manifest.get(\"extensions\")\n    swath = extensions.get(\"swath\") if isinstance(extensions, dict) else None\n    if isinstance(swath, dict) and any(_folded(key) in LINEAGE_KEYS for key in swath):\n        raise ManifestError(\"fixture manifest is a refreshed snapshot, not a first one\")\n    parts = manifest.get(\"parts\")\n    if not isinstance(parts, list) or not parts:\n        raise ManifestError(\"fixture manifest names no parts\")\n    names: set[str] = set()\n    for part in parts:\n        if not isinstance(part, dict):\n            raise ManifestError(\"fixture manifest part is not an object\")\n        path = part.get(\"path\")\n        if not isinstance(path, str) or PART_PATH.fullmatch(path) is None:\n            raise ManifestError(f\"fixture manifest part path is not data/<name>.parquet: {path!r}\")\n        if any(_folded(key) in SLICE_KEYS for key in part):\n            raise ManifestError(f\"fixture manifest part {path} is sliced\")\n        size, digest = part.get(\"bytes\"), part.get(\"sha256\")\n        if isinstance(size, bool) or not isinstance(size, int) or size < 0:\n            raise ManifestError(f\"fixture manifest part {path} has no byte count\")\n        if not isinstance(digest, str) or _HEX64.fullmatch(digest) is None:\n            raise ManifestError(f\"fixture manifest part {path} has no sha256\")\n        if path in names:\n            raise ManifestError(f\"fixture manifest names {path} twice\")\n        names.add(path)\n    return parts\n\n\ndef _regular(path: str) -> None:\n    if os.path.islink(path) or not os.path.isfile(path):\n        raise ManifestError(f\"{path} is not a regular file\")\n\n\ndef _read_manifest(root: str) -> bytes:\n    \"\"\"The manifest'\"'\"'s bytes, read once, from a dataset root that is a real directory.\"\"\"\n    if os.path.islink(root.rstrip(os.sep) or root) or not os.path.isdir(root):\n        raise ManifestError(f\"{root} is not a directory\")\n    manifest_path = os.path.join(root, MANIFEST_NAME)\n    _regular(manifest_path)\n    with open(manifest_path, \"rb\") as source:\n        return source.read()\n\n\ndef _parse(raw: bytes) -> list[dict[str, object]]:\n    try:\n        manifest = json.loads(raw)\n    except (json.JSONDecodeError, UnicodeDecodeError) as exc:\n        raise ManifestError(f\"fixture manifest is not JSON: {exc}\") from None\n    return manifest_parts(manifest)\n\n\ndef verify_dataset(root: str) -> tuple[str, list[dict[str, object]]]:\n    \"\"\"Check ``root``'\"'\"'s manifest and every part it names.\n\n    Returns the SHA-256 of the exact manifest bytes that were checked, and the\n    parts, so a caller'\"'\"'s digest can never belong to a different manifest.\n    \"\"\"\n    raw = _read_manifest(root)\n    parts = _parse(raw)\n    data = os.path.join(root, \"data\")\n    if os.path.islink(data) or not os.path.isdir(data):\n        raise ManifestError(f\"{data} is not a directory\")\n    staged = sorted(\"data/\" + name for name in os.listdir(data) if name.endswith(\".parquet\"))\n    if staged != sorted(str(part[\"path\"]) for part in parts):\n        raise ManifestError(f\"staged data/ parts differ from the manifest: {staged!r}\")\n    for part in parts:\n        path = os.path.join(root, str(part[\"path\"]))\n        _regular(path)\n        digest = hashlib.sha256()\n        with open(path, \"rb\") as source:\n            for chunk in iter(lambda: source.read(1 << 20), b\"\"):\n                digest.update(chunk)\n        if os.path.getsize(path) != part[\"bytes\"] or digest.hexdigest() != part[\"sha256\"]:\n            raise ManifestError(f\"fixture part {part['\"'\"'path'\"'\"']} does not match its manifest entry\")\n    return hashlib.sha256(raw).hexdigest(), parts\n\n\ndef main(argv: list[str]) -> int:\n    \"\"\"``list ROOT_URI DIR`` prints each part'\"'\"'s URI; ``verify DIR`` checks the staged dataset.\"\"\"\n    try:\n        if argv[0] == \"list\":\n            root_uri, directory = argv[1], argv[2]\n            parts = _parse(_read_manifest(directory))\n            print(\"\\n\".join(root_uri + str(part[\"path\"]) for part in parts))\n            return 0\n        if argv[0] == \"verify\":\n            _digest, parts = verify_dataset(argv[1])\n            print(f\"seekparquet fixture verified: {len(parts)} part(s)\")\n            return 0\n    except (ManifestError, OSError, ValueError) as exc:\n        print(f\"seekparquet fixture refused: {exc}\", file=sys.stderr)\n        return 1\n    print(\"usage: list ROOT_URI DIR | verify DIR\", file=sys.stderr)\n    return 2\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv[1:]))\n' list gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/ /fixtures/source | gcloud storage cp --read-paths-from-stdin /fixtures/source/data/\n\"${CLOUDSDK_PYTHON:-python3}\" -c '\"\"\"Check a staged SeekParquet dataset against its own manifest.\n\nOne check, run in two places: ``replay_fixture`` calls it before printing a\ndataset'\"'\"'s ``fixture_sha256``, and job staging runs this file'\"'\"'s source, as is,\nunder the staging image'\"'\"'s bundled interpreter (it imports nothing outside the\nstandard library for that reason). A dataset that passes here passes there.\n\nAccepting only a listing'\"'\"'s whole first snapshot is a restriction of this\nharness, not the server'\"'\"'s: the Go replay store opens a dataset with\nSeekParquet'\"'\"'s ``OpenDataset`` (swath v0.6.0 ``internal/replay/store/seek.go``)\nand does not apply Swath'\"'\"'s own ``checkInitial`` (``reader/snapshot.go``). The\nharness refuses refresh lineage (``extensions.swath.initial_manifest_sha256``\nor ``refreshed_ranges``, under any letter case, since Swath decodes them with\nGo'\"'\"'s case-insensitive JSON matching, ``reader/metadata.go``) and sliced parts\n(``first_row``/``file_rows``). Such layouts can select rows other than every row\nof every listed file (a sliced entry may also select every row); refusing them\nkeeps a staged dataset'\"'\"'s identity equal to the rows its whole files hold.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\nimport json\nimport os\nimport re\nimport sys\n\nMANIFEST_NAME = \"manifest.json\"\nPART_PATH = re.compile(r\"data/[A-Za-z0-9._-]+\\.parquet\")\nLINEAGE_KEYS = (\"initial_manifest_sha256\", \"refreshed_ranges\")\nSLICE_KEYS = (\"first_row\", \"file_rows\")\n_HEX64 = re.compile(r\"[0-9a-f]{64}\")\n\n\nclass ManifestError(ValueError):\n    \"\"\"The dataset is not one whole, first-snapshot SeekParquet dataset.\"\"\"\n\n\ndef _folded(key: object) -> str:\n    \"\"\"A JSON member name as Go'\"'\"'s case-insensitive matching compares it.\"\"\"\n    return key.casefold() if isinstance(key, str) else \"\"\n\n\ndef manifest_parts(manifest: object) -> list[dict[str, object]]:\n    \"\"\"The manifest'\"'\"'s parts, refused unless each is a whole ``data/`` file with a digest.\"\"\"\n    if not isinstance(manifest, dict) or manifest.get(\"format\") != \"seekparquet\":\n        raise ManifestError(\"fixture manifest is not a SeekParquet manifest\")\n    extensions = manifest.get(\"extensions\")\n    swath = extensions.get(\"swath\") if isinstance(extensions, dict) else None\n    if isinstance(swath, dict) and any(_folded(key) in LINEAGE_KEYS for key in swath):\n        raise ManifestError(\"fixture manifest is a refreshed snapshot, not a first one\")\n    parts = manifest.get(\"parts\")\n    if not isinstance(parts, list) or not parts:\n        raise ManifestError(\"fixture manifest names no parts\")\n    names: set[str] = set()\n    for part in parts:\n        if not isinstance(part, dict):\n            raise ManifestError(\"fixture manifest part is not an object\")\n        path = part.get(\"path\")\n        if not isinstance(path, str) or PART_PATH.fullmatch(path) is None:\n            raise ManifestError(f\"fixture manifest part path is not data/<name>.parquet: {path!r}\")\n        if any(_folded(key) in SLICE_KEYS for key in part):\n            raise ManifestError(f\"fixture manifest part {path} is sliced\")\n        size, digest = part.get(\"bytes\"), part.get(\"sha256\")\n        if isinstance(size, bool) or not isinstance(size, int) or size < 0:\n            raise ManifestError(f\"fixture manifest part {path} has no byte count\")\n        if not isinstance(digest, str) or _HEX64.fullmatch(digest) is None:\n            raise ManifestError(f\"fixture manifest part {path} has no sha256\")\n        if path in names:\n            raise ManifestError(f\"fixture manifest names {path} twice\")\n        names.add(path)\n    return parts\n\n\ndef _regular(path: str) -> None:\n    if os.path.islink(path) or not os.path.isfile(path):\n        raise ManifestError(f\"{path} is not a regular file\")\n\n\ndef _read_manifest(root: str) -> bytes:\n    \"\"\"The manifest'\"'\"'s bytes, read once, from a dataset root that is a real directory.\"\"\"\n    if os.path.islink(root.rstrip(os.sep) or root) or not os.path.isdir(root):\n        raise ManifestError(f\"{root} is not a directory\")\n    manifest_path = os.path.join(root, MANIFEST_NAME)\n    _regular(manifest_path)\n    with open(manifest_path, \"rb\") as source:\n        return source.read()\n\n\ndef _parse(raw: bytes) -> list[dict[str, object]]:\n    try:\n        manifest = json.loads(raw)\n    except (json.JSONDecodeError, UnicodeDecodeError) as exc:\n        raise ManifestError(f\"fixture manifest is not JSON: {exc}\") from None\n    return manifest_parts(manifest)\n\n\ndef verify_dataset(root: str) -> tuple[str, list[dict[str, object]]]:\n    \"\"\"Check ``root``'\"'\"'s manifest and every part it names.\n\n    Returns the SHA-256 of the exact manifest bytes that were checked, and the\n    parts, so a caller'\"'\"'s digest can never belong to a different manifest.\n    \"\"\"\n    raw = _read_manifest(root)\n    parts = _parse(raw)\n    data = os.path.join(root, \"data\")\n    if os.path.islink(data) or not os.path.isdir(data):\n        raise ManifestError(f\"{data} is not a directory\")\n    staged = sorted(\"data/\" + name for name in os.listdir(data) if name.endswith(\".parquet\"))\n    if staged != sorted(str(part[\"path\"]) for part in parts):\n        raise ManifestError(f\"staged data/ parts differ from the manifest: {staged!r}\")\n    for part in parts:\n        path = os.path.join(root, str(part[\"path\"]))\n        _regular(path)\n        digest = hashlib.sha256()\n        with open(path, \"rb\") as source:\n            for chunk in iter(lambda: source.read(1 << 20), b\"\"):\n                digest.update(chunk)\n        if os.path.getsize(path) != part[\"bytes\"] or digest.hexdigest() != part[\"sha256\"]:\n            raise ManifestError(f\"fixture part {part['\"'\"'path'\"'\"']} does not match its manifest entry\")\n    return hashlib.sha256(raw).hexdigest(), parts\n\n\ndef main(argv: list[str]) -> int:\n    \"\"\"``list ROOT_URI DIR`` prints each part'\"'\"'s URI; ``verify DIR`` checks the staged dataset.\"\"\"\n    try:\n        if argv[0] == \"list\":\n            root_uri, directory = argv[1], argv[2]\n            parts = _parse(_read_manifest(directory))\n            print(\"\\n\".join(root_uri + str(part[\"path\"]) for part in parts))\n            return 0\n        if argv[0] == \"verify\":\n            _digest, parts = verify_dataset(argv[1])\n            print(f\"seekparquet fixture verified: {len(parts)} part(s)\")\n            return 0\n    except (ManifestError, OSError, ValueError) as exc:\n        print(f\"seekparquet fixture refused: {exc}\", file=sys.stderr)\n        return 1\n    print(\"usage: list ROOT_URI DIR | verify DIR\", file=sys.stderr)\n    return 2\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv[1:]))\n' verify /fixtures/source"
+                    ],
+                    "imageUri": "gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:cf72dd63b7643c117ef53378a41bef6db6a01fa3d561f2b456d7abd8bbeb9ba6",
+                    "options": "--entrypoint /bin/bash --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "CLOUDSDK_PYTHON": "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "10001:10001",
+                      "/tmp/attempt"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                    "options": "--user 0:0 --entrypoint /bin/chown --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                },
+                {
+                  "background": true,
+                  "container": {
+                    "commands": [
+                      "serve",
+                      "--fixture",
+                      "/fixtures/source",
+                      "--bucket",
+                      "nara-1950-census",
+                      "--host",
+                      "127.0.0.1",
+                      "--port",
+                      "19090",
+                      "--metrics-port",
+                      "19192",
+                      "--serving-mode",
+                      "sorted",
+                      "--parquet-connections",
+                      "64",
+                      "--max-concurrent-requests",
+                      "4096",
+                      "--prefetch-window-rows",
+                      "12500",
+                      "--prefetch-max-windows",
+                      "192",
+                      "--list-index=true",
+                      "--inject-latency",
+                      "worker_page=86ms,pivot_probe=44ms,structure_probe=50ms",
+                      "--latency-scale",
+                      "1.0"
+                    ],
+                    "imageUri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+                    "options": "--network host --cpuset-cpus=0-7,32-39 --memory=32g --memory-swap=32g --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "GOMAXPROCS": "16",
+                      "GOMEMLIMIT": "25769803776"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "--tool",
+                      "s3p",
+                      "--mode",
+                      "ls-raw",
+                      "--purpose",
+                      "diagnostic",
+                      "--bucket",
+                      "nara-1950-census",
+                      "--region",
+                      "us-east-2",
+                      "--auth-role",
+                      "public-read",
+                      "--prefix",
+                      "",
+                      "--output",
+                      "/tmp/attempt",
+                      "--destination",
+                      "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/s3p.ffb42eb6cf9a.s1/",
+                      "--timeout",
+                      "1800",
+                      "--term-grace",
+                      "5.0",
+                      "--retain-products",
+                      "false",
+                      "--image",
+                      "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                      "--toolbox-manifest-sha256",
+                      "bd6b798fd3f672442aebb85604582d79eb8a1beeca78b367058d66cbee0a861b",
+                      "--toolbox-recipe-sha256",
+                      "882d6d483244280151255b124373f7b5931e3d4589413646e73933c04e60eb42",
+                      "--tool-recipe-sha256",
+                      "850161233fb9d25946c667168f62f46b52807808f40a167f2a8ed558bb929093",
+                      "--tool-build-inputs-sha256",
+                      "25c05c02ad8d59400cce366ecc74c56c018ff6cfbdc452b2ba628ae8e2405d7d",
+                      "--tool-version",
+                      "3.7.2",
+                      "--tool-build-sha256",
+                      "53b6055d27f1b9577df8e741874bddb5d5f4df9a2386a4cf7a2e6553fd9078ce",
+                      "--adapter-bundle-sha256",
+                      "3bc0bc712862106556261fd7965ea055b17ea8965dfca326b95b48d0be0dd070",
+                      "--harness-revision",
+                      "32f129b6a631a860083e33174a3c591611ccb692",
+                      "--subject-workdir",
+                      "/",
+                      "--image-set-sha256",
+                      "dd253ef119b57c1a9e54b8ea7787bf4f3a12058daf600c95f3701c022e4b3d0a",
+                      "--group-id",
+                      "qual-v060",
+                      "--job-name",
+                      "timed-nara-2026-12-s3p-ffb42eb6cf9a-s1",
+                      "--case-id",
+                      "s3p.ffb42eb6cf9a",
+                      "--attempt-id",
+                      "s3p.ffb42eb6cf9a.s1",
+                      "--machine-type",
+                      "n4-highcpu-64",
+                      "--vcpus",
+                      "64",
+                      "--memory-gb",
+                      "128",
+                      "--container-memory-gb",
+                      "16",
+                      "--config",
+                      "{\"concurrency\":100,\"heap_percent\":75,\"mode\":\"ls-raw\"}",
+                      "--endpoint-url",
+                      "http://127.0.0.1:19090",
+                      "--replay-config",
+                      "{\"allocation\":{\"replay_heap_percent\":75,\"replay_list_index\":true,\"replay_max_concurrent_requests\":4096,\"replay_memory_gb\":32,\"replay_parquet_connections\":64,\"replay_prefetch\":true,\"replay_prefetch_max_windows\":192,\"replay_vcpus\":16,\"subject_vcpus\":8},\"backend\":{\"fixture_sha256\":\"6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0\",\"fixture_uri\":\"gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json\",\"latency_model\":{\"deadlines_ms\":{\"pivot_probe\":44,\"structure_probe\":50,\"worker_page\":86},\"jitter\":\"none\",\"scale\":1.0},\"server_image_uri\":\"ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d\",\"server_implementation\":\"go\",\"serving_mode\":\"sorted\"},\"capacity_status\":\"uncalibrated\"}"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                    "options": "--network host --cpuset-cpus=8-11,40-43 --memory=16g --memory-swap=16g --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  },
+                  "environment": {
+                    "secretVariables": {
+                      "S3_STUDY_AWS_CREDENTIAL": "<secret-resource>"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result_prefix": "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/s3p.ffb42eb6cf9a.s1/",
+      "settled_at": "2026-12-17T14:58:20.009236+00:00",
+      "state": "SUCCEEDED",
+      "state_detail": null,
+      "statistic": "timing",
+      "tool": "s3p"
+    },
+    {
+      "attempt_id": "s7cmd.5a442971ff05.s1",
+      "case_id": "s7cmd.5a442971ff05",
+      "evidence": {
+        "argv": [
+          "/usr/local/bin/s7cmd",
+          "ls",
+          "-r",
+          "-vv",
+          "--disable-color-tracing",
+          "--no-sort",
+          "--tsv",
+          "--show-storage-class",
+          "--show-etag",
+          "--max-parallel-listings",
+          "64",
+          "--max-parallel-listing-max-depth",
+          "2",
+          "--target-no-sign-request",
+          "--target-region",
+          "us-east-2",
+          "--target-endpoint-url",
+          "http://127.0.0.1:19090",
+          "--target-force-path-style",
+          "--connect-timeout-milliseconds",
+          "15000",
+          "s3://nara-1950-census/"
+        ],
+        "binding_errors": [],
+        "replay": {
+          "errors": {
+            "after": 0.0,
+            "before": 0.0
+          },
+          "fixture_rows": {
+            "note": "manifest parts[].rows; the manifest hashes to fixture_sha256",
+            "row_count_difference": 0,
+            "rows": 13540310,
+            "source": "seekparquet-manifest",
+            "verified": true
+          },
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 1,
+              "bytes": 2104768,
+              "entries": 15956,
+              "groups_failed": 0,
+              "groups_indexed": 40,
+              "groups_skipped": 0,
+              "max_bytes": 67108864,
+              "pages": 13234,
+              "seconds": 0.324619
+            },
+            "interval": {
+              "declines": {
+                "dense_page": 243793.0,
+                "missing_group": 0.0,
+                "unsafe_run": 0.0
+              },
+              "skips": 1790.0
+            },
+            "outcome": "index_in_use",
+            "outcome_detail": "the build over the SeekParquet dataset succeeded: the server retains a non-empty index or skipped through it, which a failed build (whose retained gauges are cleared) cannot show",
+            "provenance": "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; whether a build that ran succeeded is on the server's list_index line in the job's Cloud Logging",
+            "reasons": [],
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": true
+            }
+          },
+          "readiness": "ready",
+          "refusals": [],
+          "requests": {
+            "after": 252575.0,
+            "before": 0.0
+          },
+          "resource_sample_count": 34,
+          "sample_count": 34,
+          "state": "COMPLETE"
+        },
+        "result": {
+          "artifacts_size_bytes": 329,
+          "exit_code": 0,
+          "finished_at": "2026-12-17T14:56:22.080667+00:00",
+          "max_rss_kb": 281544,
+          "product": {
+            "artifact": "listing",
+            "channel": "stdout",
+            "name": "native/listing.tsv.gz",
+            "sha256": null,
+            "size_bytes": 428068602
+          },
+          "product_error": null,
+          "row_count": 13540310,
+          "row_count_error": null,
+          "started_at": "2026-12-17T14:50:36.526002+00:00",
+          "stderr": {
+            "name": "stderr.log.gz",
+            "sha256": null,
+            "size_bytes": 329
+          },
+          "stdout": null,
+          "timed_out": false,
+          "wall_seconds": 345.553305,
+          "worker_exit_code": 0
+        },
+        "result_sha256": "da6a251b4b8712c140e043a1db180c75b5de2dcd9ad144b11d7f81ec01d02fb8",
+        "result_uri": "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/s7cmd.5a442971ff05.s1/result.json",
+        "state": "BOUND",
+        "verification": null
+      },
+      "group_id": "qual-v060",
+      "implementation": "tools/s7cmd/",
+      "mode": "recursive-tsv-nosort",
+      "origin": "planned",
+      "purpose": "diagnostic",
+      "recorded_at": "2026-12-17T14:49:06.342828+00:00",
+      "request": {
+        "allocationPolicy": {
+          "instances": [
+            {
+              "policy": {
+                "bootDisk": {
+                  "image": "batch-cos",
+                  "sizeGb": "100",
+                  "type": "hyperdisk-balanced"
+                },
+                "machineType": "n4-highcpu-64",
+                "provisioningModel": "SPOT"
+              }
+            }
+          ],
+          "location": {
+            "allowedLocations": [
+              "zones/us-east1-b"
+            ]
+          },
+          "network": {
+            "networkInterfaces": [
+              {
+                "network": "<network>",
+                "subnetwork": "<subnetwork>"
+              }
+            ]
+          },
+          "serviceAccount": {
+            "email": "<anonymous-worker-sa>"
+          }
+        },
+        "labels": {
+          "suite": "timed-nara-2026-12"
+        },
+        "logsPolicy": {
+          "destination": "CLOUD_LOGGING"
+        },
+        "taskGroups": [
+          {
+            "parallelism": "1",
+            "taskCount": "1",
+            "taskSpec": {
+              "computeResource": {
+                "cpuMilli": "64000",
+                "memoryMib": "131072"
+              },
+              "maxRetryCount": 0,
+              "maxRunDuration": "3005s",
+              "runnables": [
+                {
+                  "container": {
+                    "commands": [
+                      "-ceu",
+                      "set -o pipefail\nmkdir -p /fixtures/source\nmkdir -p /fixtures/source/data\ngcloud storage cp gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json /fixtures/source/manifest.json\nactual=\"$(sha256sum /fixtures/source/manifest.json)\"; actual=\"${actual%% *}\"\n[[ \"$actual\" == 6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0 ]] || { echo \"fixture manifest digest mismatch: $actual\" >&2; exit 1; }\n\"${CLOUDSDK_PYTHON:-python3}\" -c '\"\"\"Check a staged SeekParquet dataset against its own manifest.\n\nOne check, run in two places: ``replay_fixture`` calls it before printing a\ndataset'\"'\"'s ``fixture_sha256``, and job staging runs this file'\"'\"'s source, as is,\nunder the staging image'\"'\"'s bundled interpreter (it imports nothing outside the\nstandard library for that reason). A dataset that passes here passes there.\n\nAccepting only a listing'\"'\"'s whole first snapshot is a restriction of this\nharness, not the server'\"'\"'s: the Go replay store opens a dataset with\nSeekParquet'\"'\"'s ``OpenDataset`` (swath v0.6.0 ``internal/replay/store/seek.go``)\nand does not apply Swath'\"'\"'s own ``checkInitial`` (``reader/snapshot.go``). The\nharness refuses refresh lineage (``extensions.swath.initial_manifest_sha256``\nor ``refreshed_ranges``, under any letter case, since Swath decodes them with\nGo'\"'\"'s case-insensitive JSON matching, ``reader/metadata.go``) and sliced parts\n(``first_row``/``file_rows``). Such layouts can select rows other than every row\nof every listed file (a sliced entry may also select every row); refusing them\nkeeps a staged dataset'\"'\"'s identity equal to the rows its whole files hold.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\nimport json\nimport os\nimport re\nimport sys\n\nMANIFEST_NAME = \"manifest.json\"\nPART_PATH = re.compile(r\"data/[A-Za-z0-9._-]+\\.parquet\")\nLINEAGE_KEYS = (\"initial_manifest_sha256\", \"refreshed_ranges\")\nSLICE_KEYS = (\"first_row\", \"file_rows\")\n_HEX64 = re.compile(r\"[0-9a-f]{64}\")\n\n\nclass ManifestError(ValueError):\n    \"\"\"The dataset is not one whole, first-snapshot SeekParquet dataset.\"\"\"\n\n\ndef _folded(key: object) -> str:\n    \"\"\"A JSON member name as Go'\"'\"'s case-insensitive matching compares it.\"\"\"\n    return key.casefold() if isinstance(key, str) else \"\"\n\n\ndef manifest_parts(manifest: object) -> list[dict[str, object]]:\n    \"\"\"The manifest'\"'\"'s parts, refused unless each is a whole ``data/`` file with a digest.\"\"\"\n    if not isinstance(manifest, dict) or manifest.get(\"format\") != \"seekparquet\":\n        raise ManifestError(\"fixture manifest is not a SeekParquet manifest\")\n    extensions = manifest.get(\"extensions\")\n    swath = extensions.get(\"swath\") if isinstance(extensions, dict) else None\n    if isinstance(swath, dict) and any(_folded(key) in LINEAGE_KEYS for key in swath):\n        raise ManifestError(\"fixture manifest is a refreshed snapshot, not a first one\")\n    parts = manifest.get(\"parts\")\n    if not isinstance(parts, list) or not parts:\n        raise ManifestError(\"fixture manifest names no parts\")\n    names: set[str] = set()\n    for part in parts:\n        if not isinstance(part, dict):\n            raise ManifestError(\"fixture manifest part is not an object\")\n        path = part.get(\"path\")\n        if not isinstance(path, str) or PART_PATH.fullmatch(path) is None:\n            raise ManifestError(f\"fixture manifest part path is not data/<name>.parquet: {path!r}\")\n        if any(_folded(key) in SLICE_KEYS for key in part):\n            raise ManifestError(f\"fixture manifest part {path} is sliced\")\n        size, digest = part.get(\"bytes\"), part.get(\"sha256\")\n        if isinstance(size, bool) or not isinstance(size, int) or size < 0:\n            raise ManifestError(f\"fixture manifest part {path} has no byte count\")\n        if not isinstance(digest, str) or _HEX64.fullmatch(digest) is None:\n            raise ManifestError(f\"fixture manifest part {path} has no sha256\")\n        if path in names:\n            raise ManifestError(f\"fixture manifest names {path} twice\")\n        names.add(path)\n    return parts\n\n\ndef _regular(path: str) -> None:\n    if os.path.islink(path) or not os.path.isfile(path):\n        raise ManifestError(f\"{path} is not a regular file\")\n\n\ndef _read_manifest(root: str) -> bytes:\n    \"\"\"The manifest'\"'\"'s bytes, read once, from a dataset root that is a real directory.\"\"\"\n    if os.path.islink(root.rstrip(os.sep) or root) or not os.path.isdir(root):\n        raise ManifestError(f\"{root} is not a directory\")\n    manifest_path = os.path.join(root, MANIFEST_NAME)\n    _regular(manifest_path)\n    with open(manifest_path, \"rb\") as source:\n        return source.read()\n\n\ndef _parse(raw: bytes) -> list[dict[str, object]]:\n    try:\n        manifest = json.loads(raw)\n    except (json.JSONDecodeError, UnicodeDecodeError) as exc:\n        raise ManifestError(f\"fixture manifest is not JSON: {exc}\") from None\n    return manifest_parts(manifest)\n\n\ndef verify_dataset(root: str) -> tuple[str, list[dict[str, object]]]:\n    \"\"\"Check ``root``'\"'\"'s manifest and every part it names.\n\n    Returns the SHA-256 of the exact manifest bytes that were checked, and the\n    parts, so a caller'\"'\"'s digest can never belong to a different manifest.\n    \"\"\"\n    raw = _read_manifest(root)\n    parts = _parse(raw)\n    data = os.path.join(root, \"data\")\n    if os.path.islink(data) or not os.path.isdir(data):\n        raise ManifestError(f\"{data} is not a directory\")\n    staged = sorted(\"data/\" + name for name in os.listdir(data) if name.endswith(\".parquet\"))\n    if staged != sorted(str(part[\"path\"]) for part in parts):\n        raise ManifestError(f\"staged data/ parts differ from the manifest: {staged!r}\")\n    for part in parts:\n        path = os.path.join(root, str(part[\"path\"]))\n        _regular(path)\n        digest = hashlib.sha256()\n        with open(path, \"rb\") as source:\n            for chunk in iter(lambda: source.read(1 << 20), b\"\"):\n                digest.update(chunk)\n        if os.path.getsize(path) != part[\"bytes\"] or digest.hexdigest() != part[\"sha256\"]:\n            raise ManifestError(f\"fixture part {part['\"'\"'path'\"'\"']} does not match its manifest entry\")\n    return hashlib.sha256(raw).hexdigest(), parts\n\n\ndef main(argv: list[str]) -> int:\n    \"\"\"``list ROOT_URI DIR`` prints each part'\"'\"'s URI; ``verify DIR`` checks the staged dataset.\"\"\"\n    try:\n        if argv[0] == \"list\":\n            root_uri, directory = argv[1], argv[2]\n            parts = _parse(_read_manifest(directory))\n            print(\"\\n\".join(root_uri + str(part[\"path\"]) for part in parts))\n            return 0\n        if argv[0] == \"verify\":\n            _digest, parts = verify_dataset(argv[1])\n            print(f\"seekparquet fixture verified: {len(parts)} part(s)\")\n            return 0\n    except (ManifestError, OSError, ValueError) as exc:\n        print(f\"seekparquet fixture refused: {exc}\", file=sys.stderr)\n        return 1\n    print(\"usage: list ROOT_URI DIR | verify DIR\", file=sys.stderr)\n    return 2\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv[1:]))\n' list gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/ /fixtures/source | gcloud storage cp --read-paths-from-stdin /fixtures/source/data/\n\"${CLOUDSDK_PYTHON:-python3}\" -c '\"\"\"Check a staged SeekParquet dataset against its own manifest.\n\nOne check, run in two places: ``replay_fixture`` calls it before printing a\ndataset'\"'\"'s ``fixture_sha256``, and job staging runs this file'\"'\"'s source, as is,\nunder the staging image'\"'\"'s bundled interpreter (it imports nothing outside the\nstandard library for that reason). A dataset that passes here passes there.\n\nAccepting only a listing'\"'\"'s whole first snapshot is a restriction of this\nharness, not the server'\"'\"'s: the Go replay store opens a dataset with\nSeekParquet'\"'\"'s ``OpenDataset`` (swath v0.6.0 ``internal/replay/store/seek.go``)\nand does not apply Swath'\"'\"'s own ``checkInitial`` (``reader/snapshot.go``). The\nharness refuses refresh lineage (``extensions.swath.initial_manifest_sha256``\nor ``refreshed_ranges``, under any letter case, since Swath decodes them with\nGo'\"'\"'s case-insensitive JSON matching, ``reader/metadata.go``) and sliced parts\n(``first_row``/``file_rows``). Such layouts can select rows other than every row\nof every listed file (a sliced entry may also select every row); refusing them\nkeeps a staged dataset'\"'\"'s identity equal to the rows its whole files hold.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\nimport json\nimport os\nimport re\nimport sys\n\nMANIFEST_NAME = \"manifest.json\"\nPART_PATH = re.compile(r\"data/[A-Za-z0-9._-]+\\.parquet\")\nLINEAGE_KEYS = (\"initial_manifest_sha256\", \"refreshed_ranges\")\nSLICE_KEYS = (\"first_row\", \"file_rows\")\n_HEX64 = re.compile(r\"[0-9a-f]{64}\")\n\n\nclass ManifestError(ValueError):\n    \"\"\"The dataset is not one whole, first-snapshot SeekParquet dataset.\"\"\"\n\n\ndef _folded(key: object) -> str:\n    \"\"\"A JSON member name as Go'\"'\"'s case-insensitive matching compares it.\"\"\"\n    return key.casefold() if isinstance(key, str) else \"\"\n\n\ndef manifest_parts(manifest: object) -> list[dict[str, object]]:\n    \"\"\"The manifest'\"'\"'s parts, refused unless each is a whole ``data/`` file with a digest.\"\"\"\n    if not isinstance(manifest, dict) or manifest.get(\"format\") != \"seekparquet\":\n        raise ManifestError(\"fixture manifest is not a SeekParquet manifest\")\n    extensions = manifest.get(\"extensions\")\n    swath = extensions.get(\"swath\") if isinstance(extensions, dict) else None\n    if isinstance(swath, dict) and any(_folded(key) in LINEAGE_KEYS for key in swath):\n        raise ManifestError(\"fixture manifest is a refreshed snapshot, not a first one\")\n    parts = manifest.get(\"parts\")\n    if not isinstance(parts, list) or not parts:\n        raise ManifestError(\"fixture manifest names no parts\")\n    names: set[str] = set()\n    for part in parts:\n        if not isinstance(part, dict):\n            raise ManifestError(\"fixture manifest part is not an object\")\n        path = part.get(\"path\")\n        if not isinstance(path, str) or PART_PATH.fullmatch(path) is None:\n            raise ManifestError(f\"fixture manifest part path is not data/<name>.parquet: {path!r}\")\n        if any(_folded(key) in SLICE_KEYS for key in part):\n            raise ManifestError(f\"fixture manifest part {path} is sliced\")\n        size, digest = part.get(\"bytes\"), part.get(\"sha256\")\n        if isinstance(size, bool) or not isinstance(size, int) or size < 0:\n            raise ManifestError(f\"fixture manifest part {path} has no byte count\")\n        if not isinstance(digest, str) or _HEX64.fullmatch(digest) is None:\n            raise ManifestError(f\"fixture manifest part {path} has no sha256\")\n        if path in names:\n            raise ManifestError(f\"fixture manifest names {path} twice\")\n        names.add(path)\n    return parts\n\n\ndef _regular(path: str) -> None:\n    if os.path.islink(path) or not os.path.isfile(path):\n        raise ManifestError(f\"{path} is not a regular file\")\n\n\ndef _read_manifest(root: str) -> bytes:\n    \"\"\"The manifest'\"'\"'s bytes, read once, from a dataset root that is a real directory.\"\"\"\n    if os.path.islink(root.rstrip(os.sep) or root) or not os.path.isdir(root):\n        raise ManifestError(f\"{root} is not a directory\")\n    manifest_path = os.path.join(root, MANIFEST_NAME)\n    _regular(manifest_path)\n    with open(manifest_path, \"rb\") as source:\n        return source.read()\n\n\ndef _parse(raw: bytes) -> list[dict[str, object]]:\n    try:\n        manifest = json.loads(raw)\n    except (json.JSONDecodeError, UnicodeDecodeError) as exc:\n        raise ManifestError(f\"fixture manifest is not JSON: {exc}\") from None\n    return manifest_parts(manifest)\n\n\ndef verify_dataset(root: str) -> tuple[str, list[dict[str, object]]]:\n    \"\"\"Check ``root``'\"'\"'s manifest and every part it names.\n\n    Returns the SHA-256 of the exact manifest bytes that were checked, and the\n    parts, so a caller'\"'\"'s digest can never belong to a different manifest.\n    \"\"\"\n    raw = _read_manifest(root)\n    parts = _parse(raw)\n    data = os.path.join(root, \"data\")\n    if os.path.islink(data) or not os.path.isdir(data):\n        raise ManifestError(f\"{data} is not a directory\")\n    staged = sorted(\"data/\" + name for name in os.listdir(data) if name.endswith(\".parquet\"))\n    if staged != sorted(str(part[\"path\"]) for part in parts):\n        raise ManifestError(f\"staged data/ parts differ from the manifest: {staged!r}\")\n    for part in parts:\n        path = os.path.join(root, str(part[\"path\"]))\n        _regular(path)\n        digest = hashlib.sha256()\n        with open(path, \"rb\") as source:\n            for chunk in iter(lambda: source.read(1 << 20), b\"\"):\n                digest.update(chunk)\n        if os.path.getsize(path) != part[\"bytes\"] or digest.hexdigest() != part[\"sha256\"]:\n            raise ManifestError(f\"fixture part {part['\"'\"'path'\"'\"']} does not match its manifest entry\")\n    return hashlib.sha256(raw).hexdigest(), parts\n\n\ndef main(argv: list[str]) -> int:\n    \"\"\"``list ROOT_URI DIR`` prints each part'\"'\"'s URI; ``verify DIR`` checks the staged dataset.\"\"\"\n    try:\n        if argv[0] == \"list\":\n            root_uri, directory = argv[1], argv[2]\n            parts = _parse(_read_manifest(directory))\n            print(\"\\n\".join(root_uri + str(part[\"path\"]) for part in parts))\n            return 0\n        if argv[0] == \"verify\":\n            _digest, parts = verify_dataset(argv[1])\n            print(f\"seekparquet fixture verified: {len(parts)} part(s)\")\n            return 0\n    except (ManifestError, OSError, ValueError) as exc:\n        print(f\"seekparquet fixture refused: {exc}\", file=sys.stderr)\n        return 1\n    print(\"usage: list ROOT_URI DIR | verify DIR\", file=sys.stderr)\n    return 2\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv[1:]))\n' verify /fixtures/source"
+                    ],
+                    "imageUri": "gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:cf72dd63b7643c117ef53378a41bef6db6a01fa3d561f2b456d7abd8bbeb9ba6",
+                    "options": "--entrypoint /bin/bash --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "CLOUDSDK_PYTHON": "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "10001:10001",
+                      "/tmp/attempt"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                    "options": "--user 0:0 --entrypoint /bin/chown --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                },
+                {
+                  "background": true,
+                  "container": {
+                    "commands": [
+                      "serve",
+                      "--fixture",
+                      "/fixtures/source",
+                      "--bucket",
+                      "nara-1950-census",
+                      "--host",
+                      "127.0.0.1",
+                      "--port",
+                      "19090",
+                      "--metrics-port",
+                      "19192",
+                      "--serving-mode",
+                      "sorted",
+                      "--parquet-connections",
+                      "64",
+                      "--max-concurrent-requests",
+                      "4096",
+                      "--prefetch-window-rows",
+                      "12500",
+                      "--prefetch-max-windows",
+                      "192",
+                      "--list-index=true",
+                      "--inject-latency",
+                      "worker_page=86ms,pivot_probe=44ms,structure_probe=50ms",
+                      "--latency-scale",
+                      "1.0"
+                    ],
+                    "imageUri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+                    "options": "--network host --cpuset-cpus=0-7,32-39 --memory=32g --memory-swap=32g --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "GOMAXPROCS": "16",
+                      "GOMEMLIMIT": "25769803776"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "--tool",
+                      "s7cmd",
+                      "--mode",
+                      "recursive-tsv-nosort",
+                      "--purpose",
+                      "diagnostic",
+                      "--bucket",
+                      "nara-1950-census",
+                      "--region",
+                      "us-east-2",
+                      "--prefix",
+                      "",
+                      "--output",
+                      "/tmp/attempt",
+                      "--destination",
+                      "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/s7cmd.5a442971ff05.s1/",
+                      "--timeout",
+                      "1800",
+                      "--term-grace",
+                      "5.0",
+                      "--retain-products",
+                      "false",
+                      "--image",
+                      "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                      "--toolbox-manifest-sha256",
+                      "bd6b798fd3f672442aebb85604582d79eb8a1beeca78b367058d66cbee0a861b",
+                      "--toolbox-recipe-sha256",
+                      "882d6d483244280151255b124373f7b5931e3d4589413646e73933c04e60eb42",
+                      "--tool-recipe-sha256",
+                      "cf5f80afa921b5ac711a6cac78d6b65a7ee6c24b2be74738ed9d655469833837",
+                      "--tool-build-inputs-sha256",
+                      "472b6b71a688b15c21fc6c90711f2c06ec21bcb7060f31621591b4c704e27b61",
+                      "--tool-version",
+                      "1.11.0",
+                      "--tool-build-sha256",
+                      "bdfba047cd5588baf8c390934d0c26792e8dff2e40032f515e8b562947a8cd76",
+                      "--adapter-bundle-sha256",
+                      "f87b52c7c1b6d97caa4656bb033ae24d00a69646f4b107e2717b139426141477",
+                      "--harness-revision",
+                      "32f129b6a631a860083e33174a3c591611ccb692",
+                      "--subject-workdir",
+                      "/home/s7cmd",
+                      "--image-set-sha256",
+                      "dd253ef119b57c1a9e54b8ea7787bf4f3a12058daf600c95f3701c022e4b3d0a",
+                      "--group-id",
+                      "qual-v060",
+                      "--job-name",
+                      "timed-nara-2026-12-s7cmd-5a442971ff05-s1",
+                      "--case-id",
+                      "s7cmd.5a442971ff05",
+                      "--attempt-id",
+                      "s7cmd.5a442971ff05.s1",
+                      "--machine-type",
+                      "n4-highcpu-64",
+                      "--vcpus",
+                      "64",
+                      "--memory-gb",
+                      "128",
+                      "--container-memory-gb",
+                      "16",
+                      "--config",
+                      "{\"concurrency\":64,\"mode\":\"recursive-tsv-nosort\",\"parallel_depth\":2}",
+                      "--endpoint-url",
+                      "http://127.0.0.1:19090",
+                      "--replay-config",
+                      "{\"allocation\":{\"replay_heap_percent\":75,\"replay_list_index\":true,\"replay_max_concurrent_requests\":4096,\"replay_memory_gb\":32,\"replay_parquet_connections\":64,\"replay_prefetch\":true,\"replay_prefetch_max_windows\":192,\"replay_vcpus\":16,\"subject_vcpus\":8},\"backend\":{\"fixture_sha256\":\"6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0\",\"fixture_uri\":\"gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json\",\"latency_model\":{\"deadlines_ms\":{\"pivot_probe\":44,\"structure_probe\":50,\"worker_page\":86},\"jitter\":\"none\",\"scale\":1.0},\"server_image_uri\":\"ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d\",\"server_implementation\":\"go\",\"serving_mode\":\"sorted\"},\"capacity_status\":\"uncalibrated\"}"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                    "options": "--network host --cpuset-cpus=8-11,40-43 --memory=16g --memory-swap=16g --volume=/mnt/stateful_partition/attempt:/tmp/attempt --ulimit nofile=1048576:1048576"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result_prefix": "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/s7cmd.5a442971ff05.s1/",
+      "settled_at": "2026-12-17T14:59:16.617498+00:00",
+      "state": "SUCCEEDED",
+      "state_detail": null,
+      "statistic": "timing",
+      "tool": "s7cmd"
+    },
+    {
+      "attempt_id": "swath.2f486c8a6f0b.s1",
+      "case_id": "swath.2f486c8a6f0b",
+      "evidence": {
+        "argv": [
+          "/opt/swath/swath",
+          "list",
+          "s3://nara-1950-census",
+          "--format",
+          "tsv",
+          "-o",
+          "-",
+          "--s3-region",
+          "us-east-2",
+          "--anonymous",
+          "--workers",
+          "16",
+          "--endpoint-url",
+          "http://127.0.0.1:19090",
+          "--report",
+          "/tmp/attempt/native/swath-report.json",
+          "--no-progress",
+          "--color",
+          "never"
+        ],
+        "binding_errors": [],
+        "replay": {
+          "errors": {
+            "after": 0.0,
+            "before": 0.0
+          },
+          "fixture_rows": {
+            "note": "manifest parts[].rows; the manifest hashes to fixture_sha256",
+            "row_count_difference": 0,
+            "rows": 13540310,
+            "source": "seekparquet-manifest",
+            "verified": true
+          },
+          "list_index": {
+            "build": {
+              "budget_exhausted": 0,
+              "builds_recorded": 1,
+              "bytes": 2104768,
+              "entries": 15956,
+              "groups_failed": 0,
+              "groups_indexed": 40,
+              "groups_skipped": 0,
+              "max_bytes": 67108864,
+              "pages": 13234,
+              "seconds": 0.30896
+            },
+            "interval": {
+              "declines": {
+                "dense_page": 261.0,
+                "missing_group": 2.0,
+                "unsafe_run": 0.0
+              },
+              "skips": 4.0
+            },
+            "outcome": "index_in_use",
+            "outcome_detail": "the build over the SeekParquet dataset succeeded: the server retains a non-empty index or skipped through it, which a failed build (whose retained gauges are cleared) cannot show",
+            "provenance": "replay /metrics swath.replay.delimiter.index.* meters in replay_evidence; whether a build that ran succeeded is on the server's list_index line in the job's Cloud Logging",
+            "reasons": [],
+            "requested": {
+              "enabled": true,
+              "max_bytes": null,
+              "seekparquet": true
+            }
+          },
+          "readiness": "ready",
+          "refusals": [],
+          "requests": {
+            "after": 13781.0,
+            "before": 0.0
+          },
+          "resource_sample_count": 7,
+          "sample_count": 7,
+          "state": "COMPLETE"
+        },
+        "result": {
+          "artifacts_size_bytes": 42497,
+          "exit_code": 0,
+          "finished_at": "2026-12-17T14:51:53.627091+00:00",
+          "max_rss_kb": 2133104,
+          "product": {
+            "artifact": "listing",
+            "channel": "stdout",
+            "name": "native/listing.tsv.gz",
+            "sha256": null,
+            "size_bytes": 423541804
+          },
+          "product_error": null,
+          "row_count": 13540310,
+          "row_count_error": null,
+          "started_at": "2026-12-17T14:50:35.562150+00:00",
+          "stderr": {
+            "name": "stderr.log.gz",
+            "sha256": null,
+            "size_bytes": 97
+          },
+          "stdout": null,
+          "timed_out": false,
+          "wall_seconds": 78.063253,
+          "worker_exit_code": 0
+        },
+        "result_sha256": "49933b47b565231babf457d5084d9809bc3cb7a4709f5470644580aad96202e5",
+        "result_uri": "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/swath.2f486c8a6f0b.s1/result.json",
+        "state": "BOUND",
+        "verification": null
+      },
+      "group_id": "qual-v060",
+      "implementation": "tools/swath/",
+      "mode": "list-tsv",
+      "origin": "planned",
+      "purpose": "diagnostic",
+      "recorded_at": "2026-12-17T14:49:06.647402+00:00",
+      "request": {
+        "allocationPolicy": {
+          "instances": [
+            {
+              "policy": {
+                "bootDisk": {
+                  "image": "batch-cos",
+                  "sizeGb": "100",
+                  "type": "hyperdisk-balanced"
+                },
+                "machineType": "n4-highcpu-64",
+                "provisioningModel": "SPOT"
+              }
+            }
+          ],
+          "location": {
+            "allowedLocations": [
+              "zones/us-east1-b"
+            ]
+          },
+          "network": {
+            "networkInterfaces": [
+              {
+                "network": "<network>",
+                "subnetwork": "<subnetwork>"
+              }
+            ]
+          },
+          "serviceAccount": {
+            "email": "<anonymous-worker-sa>"
+          }
+        },
+        "labels": {
+          "suite": "timed-nara-2026-12"
+        },
+        "logsPolicy": {
+          "destination": "CLOUD_LOGGING"
+        },
+        "taskGroups": [
+          {
+            "parallelism": "1",
+            "taskCount": "1",
+            "taskSpec": {
+              "computeResource": {
+                "cpuMilli": "64000",
+                "memoryMib": "131072"
+              },
+              "maxRetryCount": 0,
+              "maxRunDuration": "3005s",
+              "runnables": [
+                {
+                  "container": {
+                    "commands": [
+                      "-ceu",
+                      "set -o pipefail\nmkdir -p /fixtures/source\nmkdir -p /fixtures/source/data\ngcloud storage cp gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json /fixtures/source/manifest.json\nactual=\"$(sha256sum /fixtures/source/manifest.json)\"; actual=\"${actual%% *}\"\n[[ \"$actual\" == 6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0 ]] || { echo \"fixture manifest digest mismatch: $actual\" >&2; exit 1; }\n\"${CLOUDSDK_PYTHON:-python3}\" -c '\"\"\"Check a staged SeekParquet dataset against its own manifest.\n\nOne check, run in two places: ``replay_fixture`` calls it before printing a\ndataset'\"'\"'s ``fixture_sha256``, and job staging runs this file'\"'\"'s source, as is,\nunder the staging image'\"'\"'s bundled interpreter (it imports nothing outside the\nstandard library for that reason). A dataset that passes here passes there.\n\nAccepting only a listing'\"'\"'s whole first snapshot is a restriction of this\nharness, not the server'\"'\"'s: the Go replay store opens a dataset with\nSeekParquet'\"'\"'s ``OpenDataset`` (swath v0.6.0 ``internal/replay/store/seek.go``)\nand does not apply Swath'\"'\"'s own ``checkInitial`` (``reader/snapshot.go``). The\nharness refuses refresh lineage (``extensions.swath.initial_manifest_sha256``\nor ``refreshed_ranges``, under any letter case, since Swath decodes them with\nGo'\"'\"'s case-insensitive JSON matching, ``reader/metadata.go``) and sliced parts\n(``first_row``/``file_rows``). Such layouts can select rows other than every row\nof every listed file (a sliced entry may also select every row); refusing them\nkeeps a staged dataset'\"'\"'s identity equal to the rows its whole files hold.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\nimport json\nimport os\nimport re\nimport sys\n\nMANIFEST_NAME = \"manifest.json\"\nPART_PATH = re.compile(r\"data/[A-Za-z0-9._-]+\\.parquet\")\nLINEAGE_KEYS = (\"initial_manifest_sha256\", \"refreshed_ranges\")\nSLICE_KEYS = (\"first_row\", \"file_rows\")\n_HEX64 = re.compile(r\"[0-9a-f]{64}\")\n\n\nclass ManifestError(ValueError):\n    \"\"\"The dataset is not one whole, first-snapshot SeekParquet dataset.\"\"\"\n\n\ndef _folded(key: object) -> str:\n    \"\"\"A JSON member name as Go'\"'\"'s case-insensitive matching compares it.\"\"\"\n    return key.casefold() if isinstance(key, str) else \"\"\n\n\ndef manifest_parts(manifest: object) -> list[dict[str, object]]:\n    \"\"\"The manifest'\"'\"'s parts, refused unless each is a whole ``data/`` file with a digest.\"\"\"\n    if not isinstance(manifest, dict) or manifest.get(\"format\") != \"seekparquet\":\n        raise ManifestError(\"fixture manifest is not a SeekParquet manifest\")\n    extensions = manifest.get(\"extensions\")\n    swath = extensions.get(\"swath\") if isinstance(extensions, dict) else None\n    if isinstance(swath, dict) and any(_folded(key) in LINEAGE_KEYS for key in swath):\n        raise ManifestError(\"fixture manifest is a refreshed snapshot, not a first one\")\n    parts = manifest.get(\"parts\")\n    if not isinstance(parts, list) or not parts:\n        raise ManifestError(\"fixture manifest names no parts\")\n    names: set[str] = set()\n    for part in parts:\n        if not isinstance(part, dict):\n            raise ManifestError(\"fixture manifest part is not an object\")\n        path = part.get(\"path\")\n        if not isinstance(path, str) or PART_PATH.fullmatch(path) is None:\n            raise ManifestError(f\"fixture manifest part path is not data/<name>.parquet: {path!r}\")\n        if any(_folded(key) in SLICE_KEYS for key in part):\n            raise ManifestError(f\"fixture manifest part {path} is sliced\")\n        size, digest = part.get(\"bytes\"), part.get(\"sha256\")\n        if isinstance(size, bool) or not isinstance(size, int) or size < 0:\n            raise ManifestError(f\"fixture manifest part {path} has no byte count\")\n        if not isinstance(digest, str) or _HEX64.fullmatch(digest) is None:\n            raise ManifestError(f\"fixture manifest part {path} has no sha256\")\n        if path in names:\n            raise ManifestError(f\"fixture manifest names {path} twice\")\n        names.add(path)\n    return parts\n\n\ndef _regular(path: str) -> None:\n    if os.path.islink(path) or not os.path.isfile(path):\n        raise ManifestError(f\"{path} is not a regular file\")\n\n\ndef _read_manifest(root: str) -> bytes:\n    \"\"\"The manifest'\"'\"'s bytes, read once, from a dataset root that is a real directory.\"\"\"\n    if os.path.islink(root.rstrip(os.sep) or root) or not os.path.isdir(root):\n        raise ManifestError(f\"{root} is not a directory\")\n    manifest_path = os.path.join(root, MANIFEST_NAME)\n    _regular(manifest_path)\n    with open(manifest_path, \"rb\") as source:\n        return source.read()\n\n\ndef _parse(raw: bytes) -> list[dict[str, object]]:\n    try:\n        manifest = json.loads(raw)\n    except (json.JSONDecodeError, UnicodeDecodeError) as exc:\n        raise ManifestError(f\"fixture manifest is not JSON: {exc}\") from None\n    return manifest_parts(manifest)\n\n\ndef verify_dataset(root: str) -> tuple[str, list[dict[str, object]]]:\n    \"\"\"Check ``root``'\"'\"'s manifest and every part it names.\n\n    Returns the SHA-256 of the exact manifest bytes that were checked, and the\n    parts, so a caller'\"'\"'s digest can never belong to a different manifest.\n    \"\"\"\n    raw = _read_manifest(root)\n    parts = _parse(raw)\n    data = os.path.join(root, \"data\")\n    if os.path.islink(data) or not os.path.isdir(data):\n        raise ManifestError(f\"{data} is not a directory\")\n    staged = sorted(\"data/\" + name for name in os.listdir(data) if name.endswith(\".parquet\"))\n    if staged != sorted(str(part[\"path\"]) for part in parts):\n        raise ManifestError(f\"staged data/ parts differ from the manifest: {staged!r}\")\n    for part in parts:\n        path = os.path.join(root, str(part[\"path\"]))\n        _regular(path)\n        digest = hashlib.sha256()\n        with open(path, \"rb\") as source:\n            for chunk in iter(lambda: source.read(1 << 20), b\"\"):\n                digest.update(chunk)\n        if os.path.getsize(path) != part[\"bytes\"] or digest.hexdigest() != part[\"sha256\"]:\n            raise ManifestError(f\"fixture part {part['\"'\"'path'\"'\"']} does not match its manifest entry\")\n    return hashlib.sha256(raw).hexdigest(), parts\n\n\ndef main(argv: list[str]) -> int:\n    \"\"\"``list ROOT_URI DIR`` prints each part'\"'\"'s URI; ``verify DIR`` checks the staged dataset.\"\"\"\n    try:\n        if argv[0] == \"list\":\n            root_uri, directory = argv[1], argv[2]\n            parts = _parse(_read_manifest(directory))\n            print(\"\\n\".join(root_uri + str(part[\"path\"]) for part in parts))\n            return 0\n        if argv[0] == \"verify\":\n            _digest, parts = verify_dataset(argv[1])\n            print(f\"seekparquet fixture verified: {len(parts)} part(s)\")\n            return 0\n    except (ManifestError, OSError, ValueError) as exc:\n        print(f\"seekparquet fixture refused: {exc}\", file=sys.stderr)\n        return 1\n    print(\"usage: list ROOT_URI DIR | verify DIR\", file=sys.stderr)\n    return 2\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv[1:]))\n' list gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/ /fixtures/source | gcloud storage cp --read-paths-from-stdin /fixtures/source/data/\n\"${CLOUDSDK_PYTHON:-python3}\" -c '\"\"\"Check a staged SeekParquet dataset against its own manifest.\n\nOne check, run in two places: ``replay_fixture`` calls it before printing a\ndataset'\"'\"'s ``fixture_sha256``, and job staging runs this file'\"'\"'s source, as is,\nunder the staging image'\"'\"'s bundled interpreter (it imports nothing outside the\nstandard library for that reason). A dataset that passes here passes there.\n\nAccepting only a listing'\"'\"'s whole first snapshot is a restriction of this\nharness, not the server'\"'\"'s: the Go replay store opens a dataset with\nSeekParquet'\"'\"'s ``OpenDataset`` (swath v0.6.0 ``internal/replay/store/seek.go``)\nand does not apply Swath'\"'\"'s own ``checkInitial`` (``reader/snapshot.go``). The\nharness refuses refresh lineage (``extensions.swath.initial_manifest_sha256``\nor ``refreshed_ranges``, under any letter case, since Swath decodes them with\nGo'\"'\"'s case-insensitive JSON matching, ``reader/metadata.go``) and sliced parts\n(``first_row``/``file_rows``). Such layouts can select rows other than every row\nof every listed file (a sliced entry may also select every row); refusing them\nkeeps a staged dataset'\"'\"'s identity equal to the rows its whole files hold.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\nimport json\nimport os\nimport re\nimport sys\n\nMANIFEST_NAME = \"manifest.json\"\nPART_PATH = re.compile(r\"data/[A-Za-z0-9._-]+\\.parquet\")\nLINEAGE_KEYS = (\"initial_manifest_sha256\", \"refreshed_ranges\")\nSLICE_KEYS = (\"first_row\", \"file_rows\")\n_HEX64 = re.compile(r\"[0-9a-f]{64}\")\n\n\nclass ManifestError(ValueError):\n    \"\"\"The dataset is not one whole, first-snapshot SeekParquet dataset.\"\"\"\n\n\ndef _folded(key: object) -> str:\n    \"\"\"A JSON member name as Go'\"'\"'s case-insensitive matching compares it.\"\"\"\n    return key.casefold() if isinstance(key, str) else \"\"\n\n\ndef manifest_parts(manifest: object) -> list[dict[str, object]]:\n    \"\"\"The manifest'\"'\"'s parts, refused unless each is a whole ``data/`` file with a digest.\"\"\"\n    if not isinstance(manifest, dict) or manifest.get(\"format\") != \"seekparquet\":\n        raise ManifestError(\"fixture manifest is not a SeekParquet manifest\")\n    extensions = manifest.get(\"extensions\")\n    swath = extensions.get(\"swath\") if isinstance(extensions, dict) else None\n    if isinstance(swath, dict) and any(_folded(key) in LINEAGE_KEYS for key in swath):\n        raise ManifestError(\"fixture manifest is a refreshed snapshot, not a first one\")\n    parts = manifest.get(\"parts\")\n    if not isinstance(parts, list) or not parts:\n        raise ManifestError(\"fixture manifest names no parts\")\n    names: set[str] = set()\n    for part in parts:\n        if not isinstance(part, dict):\n            raise ManifestError(\"fixture manifest part is not an object\")\n        path = part.get(\"path\")\n        if not isinstance(path, str) or PART_PATH.fullmatch(path) is None:\n            raise ManifestError(f\"fixture manifest part path is not data/<name>.parquet: {path!r}\")\n        if any(_folded(key) in SLICE_KEYS for key in part):\n            raise ManifestError(f\"fixture manifest part {path} is sliced\")\n        size, digest = part.get(\"bytes\"), part.get(\"sha256\")\n        if isinstance(size, bool) or not isinstance(size, int) or size < 0:\n            raise ManifestError(f\"fixture manifest part {path} has no byte count\")\n        if not isinstance(digest, str) or _HEX64.fullmatch(digest) is None:\n            raise ManifestError(f\"fixture manifest part {path} has no sha256\")\n        if path in names:\n            raise ManifestError(f\"fixture manifest names {path} twice\")\n        names.add(path)\n    return parts\n\n\ndef _regular(path: str) -> None:\n    if os.path.islink(path) or not os.path.isfile(path):\n        raise ManifestError(f\"{path} is not a regular file\")\n\n\ndef _read_manifest(root: str) -> bytes:\n    \"\"\"The manifest'\"'\"'s bytes, read once, from a dataset root that is a real directory.\"\"\"\n    if os.path.islink(root.rstrip(os.sep) or root) or not os.path.isdir(root):\n        raise ManifestError(f\"{root} is not a directory\")\n    manifest_path = os.path.join(root, MANIFEST_NAME)\n    _regular(manifest_path)\n    with open(manifest_path, \"rb\") as source:\n        return source.read()\n\n\ndef _parse(raw: bytes) -> list[dict[str, object]]:\n    try:\n        manifest = json.loads(raw)\n    except (json.JSONDecodeError, UnicodeDecodeError) as exc:\n        raise ManifestError(f\"fixture manifest is not JSON: {exc}\") from None\n    return manifest_parts(manifest)\n\n\ndef verify_dataset(root: str) -> tuple[str, list[dict[str, object]]]:\n    \"\"\"Check ``root``'\"'\"'s manifest and every part it names.\n\n    Returns the SHA-256 of the exact manifest bytes that were checked, and the\n    parts, so a caller'\"'\"'s digest can never belong to a different manifest.\n    \"\"\"\n    raw = _read_manifest(root)\n    parts = _parse(raw)\n    data = os.path.join(root, \"data\")\n    if os.path.islink(data) or not os.path.isdir(data):\n        raise ManifestError(f\"{data} is not a directory\")\n    staged = sorted(\"data/\" + name for name in os.listdir(data) if name.endswith(\".parquet\"))\n    if staged != sorted(str(part[\"path\"]) for part in parts):\n        raise ManifestError(f\"staged data/ parts differ from the manifest: {staged!r}\")\n    for part in parts:\n        path = os.path.join(root, str(part[\"path\"]))\n        _regular(path)\n        digest = hashlib.sha256()\n        with open(path, \"rb\") as source:\n            for chunk in iter(lambda: source.read(1 << 20), b\"\"):\n                digest.update(chunk)\n        if os.path.getsize(path) != part[\"bytes\"] or digest.hexdigest() != part[\"sha256\"]:\n            raise ManifestError(f\"fixture part {part['\"'\"'path'\"'\"']} does not match its manifest entry\")\n    return hashlib.sha256(raw).hexdigest(), parts\n\n\ndef main(argv: list[str]) -> int:\n    \"\"\"``list ROOT_URI DIR`` prints each part'\"'\"'s URI; ``verify DIR`` checks the staged dataset.\"\"\"\n    try:\n        if argv[0] == \"list\":\n            root_uri, directory = argv[1], argv[2]\n            parts = _parse(_read_manifest(directory))\n            print(\"\\n\".join(root_uri + str(part[\"path\"]) for part in parts))\n            return 0\n        if argv[0] == \"verify\":\n            _digest, parts = verify_dataset(argv[1])\n            print(f\"seekparquet fixture verified: {len(parts)} part(s)\")\n            return 0\n    except (ManifestError, OSError, ValueError) as exc:\n        print(f\"seekparquet fixture refused: {exc}\", file=sys.stderr)\n        return 1\n    print(\"usage: list ROOT_URI DIR | verify DIR\", file=sys.stderr)\n    return 2\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv[1:]))\n' verify /fixtures/source"
+                    ],
+                    "imageUri": "gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:cf72dd63b7643c117ef53378a41bef6db6a01fa3d561f2b456d7abd8bbeb9ba6",
+                    "options": "--entrypoint /bin/bash --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "CLOUDSDK_PYTHON": "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "10001:10001",
+                      "/tmp/attempt"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                    "options": "--user 0:0 --entrypoint /bin/chown --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                },
+                {
+                  "background": true,
+                  "container": {
+                    "commands": [
+                      "serve",
+                      "--fixture",
+                      "/fixtures/source",
+                      "--bucket",
+                      "nara-1950-census",
+                      "--host",
+                      "127.0.0.1",
+                      "--port",
+                      "19090",
+                      "--metrics-port",
+                      "19192",
+                      "--serving-mode",
+                      "sorted",
+                      "--parquet-connections",
+                      "64",
+                      "--max-concurrent-requests",
+                      "4096",
+                      "--prefetch-window-rows",
+                      "12500",
+                      "--prefetch-max-windows",
+                      "192",
+                      "--list-index=true",
+                      "--inject-latency",
+                      "worker_page=86ms,pivot_probe=44ms,structure_probe=50ms",
+                      "--latency-scale",
+                      "1.0"
+                    ],
+                    "imageUri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+                    "options": "--network host --cpuset-cpus=0-7,32-39 --memory=32g --memory-swap=32g --volume=/mnt/stateful_partition/replay-fixture:/fixtures/source"
+                  },
+                  "environment": {
+                    "variables": {
+                      "GOMAXPROCS": "16",
+                      "GOMEMLIMIT": "25769803776"
+                    }
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "--tool",
+                      "swath",
+                      "--mode",
+                      "list-tsv",
+                      "--purpose",
+                      "diagnostic",
+                      "--bucket",
+                      "nara-1950-census",
+                      "--region",
+                      "us-east-2",
+                      "--prefix",
+                      "",
+                      "--output",
+                      "/tmp/attempt",
+                      "--destination",
+                      "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/swath.2f486c8a6f0b.s1/",
+                      "--timeout",
+                      "1800",
+                      "--term-grace",
+                      "5.0",
+                      "--retain-products",
+                      "false",
+                      "--image",
+                      "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                      "--toolbox-manifest-sha256",
+                      "bd6b798fd3f672442aebb85604582d79eb8a1beeca78b367058d66cbee0a861b",
+                      "--toolbox-recipe-sha256",
+                      "882d6d483244280151255b124373f7b5931e3d4589413646e73933c04e60eb42",
+                      "--tool-recipe-sha256",
+                      "a7ea4586f03ed90372117c0d62f562bd1a47305594571eab45b23ee700995809",
+                      "--tool-build-inputs-sha256",
+                      "abaf0cff389d3a59e8be2af20d7e2bd87886cf8f940cb25b2e1724b50bb3b5de",
+                      "--tool-version",
+                      "0.6.0",
+                      "--tool-build-sha256",
+                      "7a438d0dbfc44fcb4f08e04abda412f028b022b112d61ef4917d372734de7903",
+                      "--adapter-bundle-sha256",
+                      "e7448d145375ec8defe92321243553172b7721c243f8a2fd3e2064ce411e0f11",
+                      "--harness-revision",
+                      "32f129b6a631a860083e33174a3c591611ccb692",
+                      "--subject-workdir",
+                      "/opt/swath",
+                      "--image-set-sha256",
+                      "dd253ef119b57c1a9e54b8ea7787bf4f3a12058daf600c95f3701c022e4b3d0a",
+                      "--group-id",
+                      "qual-v060",
+                      "--job-name",
+                      "timed-nara-2026-12-swath-2f486c8a6f0b-s1",
+                      "--case-id",
+                      "swath.2f486c8a6f0b",
+                      "--attempt-id",
+                      "swath.2f486c8a6f0b.s1",
+                      "--machine-type",
+                      "n4-highcpu-64",
+                      "--vcpus",
+                      "64",
+                      "--memory-gb",
+                      "128",
+                      "--container-memory-gb",
+                      "16",
+                      "--config",
+                      "{\"concurrency\":16,\"mode\":\"list-tsv\"}",
+                      "--endpoint-url",
+                      "http://127.0.0.1:19090",
+                      "--replay-config",
+                      "{\"allocation\":{\"replay_heap_percent\":75,\"replay_list_index\":true,\"replay_max_concurrent_requests\":4096,\"replay_memory_gb\":32,\"replay_parquet_connections\":64,\"replay_prefetch\":true,\"replay_prefetch_max_windows\":192,\"replay_vcpus\":16,\"subject_vcpus\":8},\"backend\":{\"fixture_sha256\":\"6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0\",\"fixture_uri\":\"gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json\",\"latency_model\":{\"deadlines_ms\":{\"pivot_probe\":44,\"structure_probe\":50,\"worker_page\":86},\"jitter\":\"none\",\"scale\":1.0},\"server_image_uri\":\"ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d\",\"server_implementation\":\"go\",\"serving_mode\":\"sorted\"},\"capacity_status\":\"uncalibrated\"}"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192",
+                    "options": "--network host --cpuset-cpus=8-11,40-43 --memory=16g --memory-swap=16g --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result_prefix": "gs://s3-listing-study-results-29c02004/timed-nara-2026-12/nara-1950-census/swath.2f486c8a6f0b.s1/",
+      "settled_at": "2026-12-17T14:56:19.191628+00:00",
+      "state": "SUCCEEDED",
+      "state_detail": null,
+      "statistic": "timing",
+      "tool": "swath"
+    }
+  ],
+  "group_id": "qual-v060",
+  "kind": "campaign-receipt-draft",
+  "ledger_created_at": "2026-12-17T14:40:33.973983+00:00",
+  "ledger_schema_version": 3,
+  "purposes": [
+    "diagnostic"
+  ],
+  "resolved_cases": {
+    "daft.73b32c7b5afc": {
+      "config": {
+        "concurrency": 8,
+        "mode": "glob-jsonl"
+      },
+      "environment": {
+        "auth_role": null,
+        "container_memory_gb": 16,
+        "location": "us-east1",
+        "machine_type": "n4-highcpu-64",
+        "memory_gb": 128,
+        "output_target": "file",
+        "target_bucket": "nara-1950-census",
+        "target_prefix": "",
+        "target_region": "us-east-2",
+        "timeout_s": 1800,
+        "vcpus": 64
+      },
+      "platform_sha256": "c4002554163cc057197702d11f1c8f149df6e4a35fb19db13d914492d3e73a99",
+      "replay": {
+        "allocation": {
+          "replay_heap_percent": 75,
+          "replay_list_index": true,
+          "replay_max_concurrent_requests": 4096,
+          "replay_memory_gb": 32,
+          "replay_parquet_connections": 64,
+          "replay_prefetch": true,
+          "replay_prefetch_max_windows": 192,
+          "replay_vcpus": 16,
+          "subject_vcpus": 8
+        },
+        "backend": {
+          "fixture_sha256": "6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0",
+          "fixture_uri": "gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json",
+          "latency_model": {
+            "deadlines_ms": {
+              "pivot_probe": 44,
+              "structure_probe": 50,
+              "worker_page": 86
+            },
+            "jitter": "none",
+            "scale": 1.0
+          },
+          "server_image_uri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+          "server_implementation": "go",
+          "serving_mode": "sorted"
+        },
+        "capacity_status": "uncalibrated"
+      },
+      "tool_slice_sha256": "adf56d5597bc65a272d1ed119fb7d682c0c1b94b0ed023cf4255d133c51ed348"
+    },
+    "datachain.2e5114becfc9": {
+      "config": {
+        "mode": "list-storage-tsv",
+        "range_listing": "on"
+      },
+      "environment": {
+        "auth_role": null,
+        "container_memory_gb": 16,
+        "location": "us-east1",
+        "machine_type": "n4-highcpu-64",
+        "memory_gb": 128,
+        "output_target": "file",
+        "target_bucket": "nara-1950-census",
+        "target_prefix": "",
+        "target_region": "us-east-2",
+        "timeout_s": 1800,
+        "vcpus": 64
+      },
+      "platform_sha256": "c4002554163cc057197702d11f1c8f149df6e4a35fb19db13d914492d3e73a99",
+      "replay": {
+        "allocation": {
+          "replay_heap_percent": 75,
+          "replay_list_index": true,
+          "replay_max_concurrent_requests": 4096,
+          "replay_memory_gb": 32,
+          "replay_parquet_connections": 64,
+          "replay_prefetch": true,
+          "replay_prefetch_max_windows": 192,
+          "replay_vcpus": 16,
+          "subject_vcpus": 8
+        },
+        "backend": {
+          "fixture_sha256": "6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0",
+          "fixture_uri": "gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json",
+          "latency_model": {
+            "deadlines_ms": {
+              "pivot_probe": 44,
+              "structure_probe": 50,
+              "worker_page": 86
+            },
+            "jitter": "none",
+            "scale": 1.0
+          },
+          "server_image_uri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+          "server_implementation": "go",
+          "serving_mode": "sorted"
+        },
+        "capacity_status": "uncalibrated"
+      },
+      "tool_slice_sha256": "f163358612fb0d723f3d73cf4220b76d3cdfca79262a29c408485872e375dff7"
+    },
+    "ps3.a6a08b689b38": {
+      "config": {
+        "concurrency": 256,
+        "mode": "list",
+        "prefix_count": 500
+      },
+      "environment": {
+        "auth_role": "public-read",
+        "container_memory_gb": 16,
+        "location": "us-east1",
+        "machine_type": "n4-highcpu-64",
+        "memory_gb": 128,
+        "output_target": "file",
+        "target_bucket": "nara-1950-census",
+        "target_prefix": "",
+        "target_region": "us-east-2",
+        "timeout_s": 1800,
+        "vcpus": 64
+      },
+      "platform_sha256": "c4002554163cc057197702d11f1c8f149df6e4a35fb19db13d914492d3e73a99",
+      "replay": {
+        "allocation": {
+          "replay_heap_percent": 75,
+          "replay_list_index": true,
+          "replay_max_concurrent_requests": 4096,
+          "replay_memory_gb": 32,
+          "replay_parquet_connections": 64,
+          "replay_prefetch": true,
+          "replay_prefetch_max_windows": 192,
+          "replay_vcpus": 16,
+          "subject_vcpus": 8
+        },
+        "backend": {
+          "fixture_sha256": "6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0",
+          "fixture_uri": "gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json",
+          "latency_model": {
+            "deadlines_ms": {
+              "pivot_probe": 44,
+              "structure_probe": 50,
+              "worker_page": 86
+            },
+            "jitter": "none",
+            "scale": 1.0
+          },
+          "server_image_uri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+          "server_implementation": "go",
+          "serving_mode": "sorted"
+        },
+        "capacity_status": "uncalibrated"
+      },
+      "tool_slice_sha256": "7b6d1f2c2046273425f4c1521cc7a6a47de46f9f0d19ff15f17ba20de0d69658"
+    },
+    "s3p.ffb42eb6cf9a": {
+      "config": {
+        "concurrency": 100,
+        "heap_percent": 75,
+        "mode": "ls-raw"
+      },
+      "environment": {
+        "auth_role": "public-read",
+        "container_memory_gb": 16,
+        "location": "us-east1",
+        "machine_type": "n4-highcpu-64",
+        "memory_gb": 128,
+        "output_target": "file",
+        "target_bucket": "nara-1950-census",
+        "target_prefix": "",
+        "target_region": "us-east-2",
+        "timeout_s": 1800,
+        "vcpus": 64
+      },
+      "platform_sha256": "c4002554163cc057197702d11f1c8f149df6e4a35fb19db13d914492d3e73a99",
+      "replay": {
+        "allocation": {
+          "replay_heap_percent": 75,
+          "replay_list_index": true,
+          "replay_max_concurrent_requests": 4096,
+          "replay_memory_gb": 32,
+          "replay_parquet_connections": 64,
+          "replay_prefetch": true,
+          "replay_prefetch_max_windows": 192,
+          "replay_vcpus": 16,
+          "subject_vcpus": 8
+        },
+        "backend": {
+          "fixture_sha256": "6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0",
+          "fixture_uri": "gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json",
+          "latency_model": {
+            "deadlines_ms": {
+              "pivot_probe": 44,
+              "structure_probe": 50,
+              "worker_page": 86
+            },
+            "jitter": "none",
+            "scale": 1.0
+          },
+          "server_image_uri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+          "server_implementation": "go",
+          "serving_mode": "sorted"
+        },
+        "capacity_status": "uncalibrated"
+      },
+      "tool_slice_sha256": "cc8eb73c94173df63ba7209994e4969b4c8b03eede222659d3f3e8350a1b1f09"
+    },
+    "s7cmd.5a442971ff05": {
+      "config": {
+        "concurrency": 64,
+        "mode": "recursive-tsv-nosort",
+        "parallel_depth": 2
+      },
+      "environment": {
+        "auth_role": null,
+        "container_memory_gb": 16,
+        "location": "us-east1",
+        "machine_type": "n4-highcpu-64",
+        "memory_gb": 128,
+        "output_target": "file",
+        "target_bucket": "nara-1950-census",
+        "target_prefix": "",
+        "target_region": "us-east-2",
+        "timeout_s": 1800,
+        "vcpus": 64
+      },
+      "platform_sha256": "c4002554163cc057197702d11f1c8f149df6e4a35fb19db13d914492d3e73a99",
+      "replay": {
+        "allocation": {
+          "replay_heap_percent": 75,
+          "replay_list_index": true,
+          "replay_max_concurrent_requests": 4096,
+          "replay_memory_gb": 32,
+          "replay_parquet_connections": 64,
+          "replay_prefetch": true,
+          "replay_prefetch_max_windows": 192,
+          "replay_vcpus": 16,
+          "subject_vcpus": 8
+        },
+        "backend": {
+          "fixture_sha256": "6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0",
+          "fixture_uri": "gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json",
+          "latency_model": {
+            "deadlines_ms": {
+              "pivot_probe": 44,
+              "structure_probe": 50,
+              "worker_page": 86
+            },
+            "jitter": "none",
+            "scale": 1.0
+          },
+          "server_image_uri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+          "server_implementation": "go",
+          "serving_mode": "sorted"
+        },
+        "capacity_status": "uncalibrated"
+      },
+      "tool_slice_sha256": "d0d1cf943010c6ff792cfcee9b5792a8f8579830ea42789897bbe723f258f0ec"
+    },
+    "swath.2f486c8a6f0b": {
+      "config": {
+        "concurrency": 16,
+        "mode": "list-tsv"
+      },
+      "environment": {
+        "auth_role": null,
+        "container_memory_gb": 16,
+        "location": "us-east1",
+        "machine_type": "n4-highcpu-64",
+        "memory_gb": 128,
+        "output_target": "file",
+        "target_bucket": "nara-1950-census",
+        "target_prefix": "",
+        "target_region": "us-east-2",
+        "timeout_s": 1800,
+        "vcpus": 64
+      },
+      "platform_sha256": "c4002554163cc057197702d11f1c8f149df6e4a35fb19db13d914492d3e73a99",
+      "replay": {
+        "allocation": {
+          "replay_heap_percent": 75,
+          "replay_list_index": true,
+          "replay_max_concurrent_requests": 4096,
+          "replay_memory_gb": 32,
+          "replay_parquet_connections": 64,
+          "replay_prefetch": true,
+          "replay_prefetch_max_windows": 192,
+          "replay_vcpus": 16,
+          "subject_vcpus": 8
+        },
+        "backend": {
+          "fixture_sha256": "6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0",
+          "fixture_uri": "gs://s3-listing-study-results-29c02004/fixtures/nara-1950-census/seekparquet-6ce6d7d12442/manifest.json",
+          "latency_model": {
+            "deadlines_ms": {
+              "pivot_probe": 44,
+              "structure_probe": 50,
+              "worker_page": 86
+            },
+            "jitter": "none",
+            "scale": 1.0
+          },
+          "server_image_uri": "ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d",
+          "server_implementation": "go",
+          "serving_mode": "sorted"
+        },
+        "capacity_status": "uncalibrated"
+      },
+      "tool_slice_sha256": "e4f57e612100b7647d336c51c105e56df59d36b334a7de8187f954c26fda6c69"
+    }
+  },
+  "schema_version": 1,
+  "slots": [],
+  "suite": "timed-nara-2026-12"
+}

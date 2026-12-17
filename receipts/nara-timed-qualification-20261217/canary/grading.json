@@ -1,0 +1,100 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "datachain.2e5114becfc9.s1",
+      "evidence_state": "RESULT_BOUND",
+      "exit": 0,
+      "http_errors": [
+        {
+          "delta": 0.0,
+          "tags": {}
+        }
+      ],
+      "http_requests": [
+        {
+          "delta": 15292.0,
+          "tags": {}
+        }
+      ],
+      "http_status_classes": [
+        {
+          "delta": 15292.0,
+          "tags": {
+            "protocol": "s3",
+            "status_class": "2xx"
+          }
+        }
+      ],
+      "list_index": {
+        "build": {
+          "budget_exhausted": 0,
+          "builds_recorded": 1,
+          "bytes": 2104768,
+          "entries": 15956,
+          "groups_failed": 0,
+          "groups_indexed": 40,
+          "groups_skipped": 0,
+          "max_bytes": 67108864,
+          "pages": 13234,
+          "seconds": 0.344671
+        },
+        "outcome": "index_in_use",
+        "requested": {
+          "enabled": true,
+          "max_bytes": null,
+          "seekparquet": true
+        }
+      },
+      "max_rss_kb": 152832,
+      "mode": "list-storage-tsv",
+      "replay_state": "COMPLETE",
+      "replay_timing": "TIMING_VALID",
+      "replay_timing_detail": {
+        "gate_version": 1,
+        "reasons": [],
+        "resource": {
+          "high_cpu_fraction": 0.0,
+          "high_cpu_samples": 0,
+          "high_cpu_threshold": 0.9,
+          "samples": 6
+        },
+        "shapes": {
+          "pivot_probe": {
+            "mean_ratio": 0.01845564488636364,
+            "overrun_fraction": 0.0,
+            "overruns": 0.0,
+            "request_mean_ms": 0.812048375,
+            "requested_ms": 44.0,
+            "requests": 8.0
+          },
+          "structure_probe": {
+            "mean_ratio": 0.03653428,
+            "overrun_fraction": 0.0,
+            "overruns": 0.0,
+            "request_mean_ms": 1.826714,
+            "requested_ms": 50.0,
+            "requests": 1.0
+          },
+          "worker_page": {
+            "mean_ratio": 0.0038451791943929186,
+            "overrun_fraction": 0.0,
+            "overruns": 0.0,
+            "request_mean_ms": 0.330685410717791,
+            "requested_ms": 86.0,
+            "requests": 15283.0
+          }
+        },
+        "state": "TIMING_VALID"
+      },
+      "result_sha256": "7b2feaa0914bd6eb01daa517b36ee2ab1c089d6d4b0437564638af7967c06098",
+      "row_count": 13540306,
+      "state": "SUCCEEDED",
+      "tool": "datachain",
+      "wall_seconds": 65.013655,
+      "worker_exit": 0
+    }
+  ],
+  "group_id": "canary",
+  "kind": "campaign-grading-extract",
+  "timing_gate_version": 1
+}

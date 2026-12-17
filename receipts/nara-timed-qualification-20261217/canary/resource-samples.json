@@ -1,0 +1,66 @@
+{
+  "group": "canary",
+  "attempts": [
+    {
+      "attempt_id": "datachain.2e5114becfc9.s1",
+      "result_sha256": "7b2feaa0914bd6eb01daa517b36ee2ab1c089d6d4b0437564638af7967c06098",
+      "source": "result.json replay_evidence.resource_samples[], these fields only, unchanged",
+      "samples": [
+        {
+          "observed_at": "2026-12-17T14:42:19.092274+00:00",
+          "elapsed_s": 10.001,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.030783,
+          "subject_cpuset_utilization": 0.406643
+        },
+        {
+          "observed_at": "2026-12-17T14:42:29.093641+00:00",
+          "elapsed_s": 20.002,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.022629,
+          "subject_cpuset_utilization": 0.33631
+        },
+        {
+          "observed_at": "2026-12-17T14:42:39.095448+00:00",
+          "elapsed_s": 30.004,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.021018,
+          "subject_cpuset_utilization": 0.337656
+        },
+        {
+          "observed_at": "2026-12-17T14:42:49.097269+00:00",
+          "elapsed_s": 40.006,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.018991,
+          "subject_cpuset_utilization": 0.341221
+        },
+        {
+          "observed_at": "2026-12-17T14:42:59.098871+00:00",
+          "elapsed_s": 50.008,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.026152,
+          "subject_cpuset_utilization": 0.33455
+        },
+        {
+          "observed_at": "2026-12-17T14:43:09.100237+00:00",
+          "elapsed_s": 60.009,
+          "box_vcpus": 64,
+          "server_cpuset": "0-7,32-39",
+          "subject_cpuset": "8-11,40-43",
+          "server_cpuset_utilization": 0.021551,
+          "subject_cpuset_utilization": 0.34978
+        }
+      ]
+    }
+  ]
+}
