@@ -47,6 +47,12 @@ blockchain fixture, a stage that is not a rung (the methodology's
 post-selection diagnostics), in
 [`aws-public-blockchain-replay/post-selection-diagnostic/`](campaigns/aws-public-blockchain-replay/post-selection-diagnostic/aws-public-blockchain.yaml),
 with its fixture audit and serial latency control beside it.
+The screen's controls and revisits, also not rungs (the methodology's
+"Screen controls and revisits"), repeat cells of the FourCast and NARA rungs
+on the qualified replay build in
+[`fourcast-replay/screen-controls-20261217/`](campaigns/fourcast-replay/screen-controls-20261217/noaa-nws-fourcastnetgfs-pds.yaml)
+and
+[`nara-replay/screen-controls-20261217/`](campaigns/nara-replay/screen-controls-20261217/nara-1950-census.yaml).
 Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.

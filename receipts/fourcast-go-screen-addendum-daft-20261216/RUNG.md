@@ -80,12 +80,10 @@ obstore's `stream-jsonl` is the one serial mode these plans declare (claim
 `list-is-one-serial-chain`). `campaign.py rules project-serial` on
 `obstore.98f710ec3615.s1` passes every check (latency injected; `TIMING_VALID`;
 4,082 worker pages, which is ceil(4,081,170 / 1,000); no other shape; every
-answer 2xx; the staged count) and gives a per-page overhead of 8.785 ms. Its
-projections, report prose only and never a row, assuming full pages and one
-unbroken chain as the entry documents from source and attributing start-up
-and exit to pages: NARA, 13,541 pages at 86 ms, 1,283.5 s; flat, 13,869 pages
-at 122 ms, 1,813.9 s. Under rule 3 the chain runs only on the first rung, so
-obstore does not go to NARA or flat.
+answer 2xx; the staged count). Under rule 3 the chain runs only on the first
+rung, so obstore does not go to NARA or flat. The methodology lets a projected
+later-rung figure appear only as separately labelled prose in a release
+report, so this record states none.
 
 ## DataChain with range_listing off
 
