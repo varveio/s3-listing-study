@@ -96,14 +96,17 @@ staged count.
 ```
 uv run python -m benchmark.public_export \
     --state <campaign.db> \
-    --release benchmark/publication/2026-12-functional-screen.yaml \
+    --release benchmark/publication/2026-12-blockchain-diagnostics.yaml \
     --output results
-uv run python -m benchmark.public_validate --release-dir results/2026-12-functional-screen
+uv run python -m benchmark.public_validate --release-dir results/2026-12-blockchain-diagnostics
 ```
 
-The exporter needs the private ledger and the private evidence store. The
-validator does not: it reads only the committed files, and CI runs it on every
-change. What it checks is integrity and structure: every file is checksummed
+The exporter needs the private ledger and the private evidence store, and it
+refuses a release whose spec sets `frozen_at_tag`: a tagged release is
+regenerated only from a checkout of its tag (`benchmark/docs/publishing.md`,
+"Freezing a release at its tag"). The validator needs neither: it reads only
+the committed files, and CI runs it on every change. What it checks is
+integrity and structure: every file is checksummed
 and the digests match, rows are unique and in stable order, `summary.csv` and
 the chart CSVs cite rows that exist, no row is relabelled a measurement, no
 fixture's count is inferred from subject output, and no file carries a private
@@ -113,6 +116,10 @@ by hand for that.
 
 ## Releases
 
+- [`2026-12-blockchain-diagnostics/`](2026-12-blockchain-diagnostics/) — 2026-12 timed stage on the blockchain fixture, closed after one block
+  (`diagnostic`, published 2026-12-17)
+- [`2026-12-nara-timed/`](2026-12-nara-timed/) — 2026-12 timed stage on the NARA fixture
+  (`diagnostic`, published 2026-12-17)
 - [`2026-12-functional-screen/`](2026-12-functional-screen/) — 2026-12 functional screen on the Go replay server
   (`diagnostic`, published 2026-12-17)
 - [`2026-09-scale-diagnostics/`](2026-09-scale-diagnostics/) — Scale-study replay diagnostics

@@ -1,0 +1,50 @@
+{
+  "aws-public-blockchain/seekparquet-c4a42eb4e7fb": {
+    "availability": "not-published",
+    "capture_attempt_id": null,
+    "capture_image_digest": null,
+    "capture_tool": null,
+    "capture_tool_version": null,
+    "captured_at": null,
+    "id": "aws-public-blockchain/seekparquet-c4a42eb4e7fb",
+    "latency_model": {
+      "deadlines_ms": {
+        "pivot_probe": 46,
+        "structure_probe": 55,
+        "worker_page": 94
+      },
+      "jitter": "none",
+      "scale": 1.0
+    },
+    "manifest_sha256": "c4a42eb4e7fb2a9627972cc1e457ed55d60ef3d3560813eff8e13e65ef182b29",
+    "metadata_staged": false,
+    "object_count": 143008674,
+    "object_count_source": "seekparquet-manifest",
+    "observed_row_counts": {
+      "distinct": [
+        143008665,
+        143008674
+      ],
+      "max": 143008674,
+      "min": 143008665
+    },
+    "recapture": "Re-list the source bucket with the pinned capture tool at the recorded version and sorted output; the manifest digest identifies the bundle.",
+    "serving_mode": "sorted",
+    "shape": {
+      "alphabet_positions_observed": null,
+      "bytes": null,
+      "delimiter_fanout_max": null,
+      "distinct_keys": null,
+      "distinct_prefixes_by_depth": null,
+      "divergence_depth_histogram": null,
+      "duplicate_keys": null,
+      "first_characters": null,
+      "mass_skew_gini": null
+    },
+    "source": {
+      "bucket": "aws-public-blockchain",
+      "prefix": null,
+      "region": "us-east-2"
+    }
+  }
+}

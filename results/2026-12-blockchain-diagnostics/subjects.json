@@ -1,0 +1,50 @@
+{
+  "datachain": {
+    "attempts": 3,
+    "capsule_path": "tools/datachain/",
+    "image_digests": [
+      "sha256:2ad1bf8e43f8db31f3df1870624a011cb6383fe926a538aaedef0cd3ad056d3e"
+    ],
+    "image_set_sha256": [
+      "b55ec0ba14cb2cb11e3477b1434411a114d7d1a45979276a60f429abacfea39a"
+    ],
+    "modes": [
+      "list-storage-tsv"
+    ],
+    "note": "Roles and dispositions are a later layer; this release states only what ran and how it settled.",
+    "platform_sha256": [
+      "95f4ea7a105cd45cf8053115a46fd201c6ce2fe1bc0cdb4fc651b855980b8bd7"
+    ],
+    "tool": "datachain",
+    "tool_slice_sha256": [
+      "f163358612fb0d723f3d73cf4220b76d3cdfca79262a29c408485872e375dff7"
+    ],
+    "versions": [
+      "0.63.4"
+    ]
+  },
+  "swath": {
+    "attempts": 3,
+    "capsule_path": "tools/swath/",
+    "image_digests": [
+      "sha256:2ad1bf8e43f8db31f3df1870624a011cb6383fe926a538aaedef0cd3ad056d3e"
+    ],
+    "image_set_sha256": [
+      "b55ec0ba14cb2cb11e3477b1434411a114d7d1a45979276a60f429abacfea39a"
+    ],
+    "modes": [
+      "list-tsv"
+    ],
+    "note": "Roles and dispositions are a later layer; this release states only what ran and how it settled.",
+    "platform_sha256": [
+      "95f4ea7a105cd45cf8053115a46fd201c6ce2fe1bc0cdb4fc651b855980b8bd7"
+    ],
+    "tool": "swath",
+    "tool_slice_sha256": [
+      "e4f57e612100b7647d336c51c105e56df59d36b334a7de8187f954c26fda6c69"
+    ],
+    "versions": [
+      "0.6.0"
+    ]
+  }
+}

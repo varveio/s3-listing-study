@@ -1,0 +1,417 @@
+{
+  "claim_ceiling": {
+    "calibrated_replay_benchmark": false,
+    "controlled_replay_diagnostics": true,
+    "live_s3_performance": false,
+    "universal_tool_ranking": false,
+    "wall_time_comparison": false
+  },
+  "counts": {
+    "attempts": 41,
+    "by_capacity_status": {
+      "CALIBRATED": 18,
+      "UNCALIBRATED": 23
+    },
+    "by_publication_status": {
+      "canary": 1,
+      "diagnostic": 22,
+      "measurement": 18
+    },
+    "by_purpose": {
+      "canary": 1,
+      "diagnostic": 22,
+      "measurement": 18
+    },
+    "by_replay_timing": {
+      "INSUFFICIENT_EVIDENCE": 4,
+      "TIMING_VALID": 37
+    },
+    "by_state": {
+      "SUCCEEDED": 41
+    },
+    "by_tool": {
+      "daft": 6,
+      "datachain": 7,
+      "ps3": 6,
+      "s3p": 6,
+      "s7cmd": 6,
+      "swath": 10
+    },
+    "by_workload": {
+      "nara-1950-census": 41
+    },
+    "skipped_non_terminal": 0,
+    "withheld_attempts": 0
+  },
+  "data_as_of": "2026-12-17T16:59:20.468679+00:00",
+  "disclosures": [
+    {
+      "affects": "see classification.publication_status",
+      "detail": "Some rows carry purpose=measurement. Only those published as measurement passed the campaign's publishable-measurement gate; a measurement_refused row did not.",
+      "id": "measurement-rows-present"
+    },
+    {
+      "affects": [
+        "nara-1950-census/seekparquet-6ce6d7d12442"
+      ],
+      "detail": "No staged fixture bundle summary was found for these fixtures, so their shape metrics are null, and so is their object_count unless object_count_source names another staged record (a SeekParquet manifest that hashes to the fixture digest). observed_row_counts records the distinct row counts successful attempts returned off the fixture; that is subject output, not fixture cardinality, and no count-match judgement rests on it.",
+      "id": "fixture-metadata-not-staged"
+    },
+    {
+      "affects": "every row",
+      "detail": "Varve maintains this study and builds Swath, one of the six tools in it. Who is behind the study: README.md. Swath was admitted and its configuration chosen by the same registered rules as every other tool. docs/methodology.md, \"A timed comparative stage on NARA - 2026-12-17\", Admission.",
+      "id": "maintainer-builds-swath"
+    },
+    {
+      "affects": "every row",
+      "detail": "The stage's registration permits an elapsed-time comparison between configurations with three valid measurements. This release publishes none: its ceiling sets wall_time_comparison false, no rate is derived for any row, and REPORT.md describes each configuration's three runs without comparing one configuration with another. outcome.wall_seconds stays in every row as a recorded property of the run.",
+      "id": "no-wall-time-comparison-published"
+    },
+    {
+      "affects": "every row",
+      "detail": "One configuration per tool, chosen mechanically by the stage's admission rule: each tool's documented default from the selection record, except where the NARA screen attempt of the default could not be graded for too few resource samples. No tool's maintainers nominated a configuration and no tool's knobs were explored in this stage. docs/methodology.md, \"A timed comparative stage on NARA - 2026-12-17\", Admission; receipts/2026-12-screen-selection.md.",
+      "id": "configurations-chosen-by-rule"
+    },
+    {
+      "affects": "swath",
+      "detail": "Swath's measured configuration is list-tsv at width 16, narrower than its documented default of 64, taken by the admission's too-few-samples exception; every other tool runs at its documented default. The measurements say nothing about Swath at its default. docs/methodology.md, \"A timed comparative stage on NARA - 2026-12-17\", Admission.",
+      "id": "swath-width-16-by-exception"
+    },
+    {
+      "affects": "groups dw1-swath, dw2-swath, dw3-swath, dwc-swath",
+      "detail": "Four rows (groups dw1-swath, dw2-swath, dw3-swath, dwc-swath) are Swath list-tsv at its default width 64, run under an addendum registered after the stage's calibration data and after its first measurement block had run (the addendum's dated correction), and prompted by the owner's objection to the exception. They are diagnostics under capacity_status uncalibrated, on the build beyond its qualification (no pair was run for this cell); each was graded INSUFFICIENT_EVIDENCE with two resource samples where the gate needs five; no grade is inferred and no elapsed-time difference is computed for them. docs/methodology.md, \"The timed NARA stage: the documented default where the exception substituted - 2026-12-17\"; receipts/nara-timed-measurement-20261217/RECORD.md.",
+      "id": "default-width-addendum"
+    },
+    {
+      "affects": "swath",
+      "detail": "Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a constant its source attributes to the FourCast bucket; it is not a setting and no cell compensates for it. docs/methodology.md, \"Screening addenda and ceiling - 2026-12-16\".",
+      "id": "swath-fourcast-tuned-constant"
+    },
+    {
+      "affects": "every row",
+      "detail": "The tools return unequal output fields: s3p, s7cmd and Swath return all five contract fields; DataChain four (no storage class); ps3 three (no ETag, no storage class); Daft two (key and size). Elapsed time includes each tool's own output work. docs/methodology.md, \"A timed comparative stage on NARA - 2026-12-17\", What will be published.",
+      "id": "unequal-products"
+    },
+    {
+      "affects": "daft, datachain",
+      "detail": "Daft's glob and DataChain omit the fixture's four directory markers, so their staged count is 13,540,306 of the manifest's 13,540,310 and their rows are checked against it. docs/methodology.md, \"A timed comparative stage on NARA - 2026-12-17\", Admission.",
+      "id": "directory-markers-omitted"
+    },
+    {
+      "affects": "ps3",
+      "detail": "Every completed ps3 attempt of this stage recorded one 4xx answer and a request total one above its page-shape count, as every completed ps3 attempt of the screen did; it is unexplained, and no investigation of it has been committed. docs/methodology.md, \"A timed comparative stage on NARA - 2026-12-17\", Exclusions; receipts/nara-timed-measurement-20261217/RECORD.md.",
+      "id": "ps3-unexplained-4xx"
+    },
+    {
+      "affects": "ps3, s3p",
+      "detail": "ps3 and s3p sign. Their rows named the credential secret's latest version rather than a numbered one (from the private launch requests, which the receipts redact); which version each attempt received is not recorded. Their first signed use in this ledger relied on the 2026-12 screen ledger's latest signed passes, with no signed canary first. receipts/nara-timed-qualification-20261217/RECORD.md, \"Deviations from the procedure\".",
+      "id": "unpinned-credential-version"
+    },
+    {
+      "affects": "s7cmd",
+      "detail": "Every s7cmd row ran with --connect-timeout-milliseconds 15000 (the SDK default is 3.1 s), and every s7cmd subject gets a nofile=1048576:1048576 container limit that no other subject gets. Neither was explored for the other tools. tools/s7cmd/docs/running.md.",
+      "id": "s7cmd-connect-timeout"
+    },
+    {
+      "affects": "s3p",
+      "detail": "s3p's Node heap ceiling is fixed at 75 % of the container by its adapter. docs/methodology.md, \"A timed comparative stage on NARA - 2026-12-17\", Disclosures that travel with the rows.",
+      "id": "s3p-heap-ceiling"
+    },
+    {
+      "affects": "daft, datachain",
+      "detail": "Daft and DataChain are libraries; each runs through a study-authored launcher inside the timed boundary, so each of their results is the tool plus that launcher. tools/daft/docs/running.md, tools/datachain/docs/running.md.",
+      "id": "study-authored-launchers"
+    },
+    {
+      "affects": "daft, datachain",
+      "detail": "On the 8 vCPU subject, Daft's request permits are its width times min(8, visible CPUs), 64 at width 8, and DataChain may run up to eight child processes. tools/daft/docs/running.md, tools/datachain/docs/running.md.",
+      "id": "library-allocation"
+    },
+    {
+      "affects": "every row",
+      "detail": "The canary and the qualification's v0.6.0 side (groups canary, qual-v060) ran on Swath v0.6.0's released replay image; every other row ran on a build from Swath main at 8506a81af0be in its image-only configuration, qualified for this stage cell by cell. The build is not the released image. Each row carries its server image digest. receipts/nara-timed-qualification-20261217/RECORD.md.",
+      "id": "instrument-two-images"
+    },
+    {
+      "affects": "every row",
+      "detail": "Every row ran on Spot n4-highcpu-64 with an 8 vCPU / 16 GiB subject. The server had 16 vCPU / 32 GiB (the candidate allocation: canary, qualification, calibration candidates, measurements, default-width candidates) or 48 vCPU / 96 GiB (groups control and dwc-swath). Each row carries its allocation. That server and subject cpusets are on disjoint physical cores assumes a sibling topology not observed on this machine type. receipts/nara-timed-qualification-20261217/RECORD.md, step 1.",
+      "id": "two-allocations"
+    },
+    {
+      "affects": "group qual-build",
+      "detail": "Each qual-build attempt is both the build's side of its cell's qualification pair and the candidate side of its calibration pair, as registered. receipts/nara-timed-calibration-20261217/RECORD.md.",
+      "id": "one-attempt-two-readings"
+    },
+    {
+      "affects": "every row",
+      "detail": "The qualification record was committed but not yet reviewed when the control arm was dispatched, against the runbook's \"committed through review\"; and the default-width addendum was registered after measurement block 1 had run. Each record lists its deviations. receipts/nara-timed-qualification-20261217/RECORD.md, receipts/nara-timed-calibration-20261217/RECORD.md, docs/methodology.md (the addendum's correction).",
+      "id": "procedure-deviations"
+    },
+    {
+      "affects": "every row",
+      "detail": "A row's grade says whether the replay server's own work, as the server timed it, stayed inside each shape's deadline; a calibrated row does not show that clients saw the deadlines, and the grade says nothing about whether the tool succeeded. The gate does not grade a run with fewer than five resource samples. docs/instrument.md, \"How a release grades the delivered treatment\".",
+      "id": "timing-grades-are-instrument-evidence"
+    },
+    {
+      "affects": "every row",
+      "detail": "Replay applies one fixed deadline per request shape (86 / 44 / 50 ms here), with no tail, no throttling and no rise under load, and prices a request by its syntax. docs/instrument.md.",
+      "id": "latency-model-is-not-s3"
+    },
+    {
+      "affects": "every row",
+      "detail": "The replay server's fixture and the subject's output live on the same boot disk of one VM; CPU sets are separated, disk bandwidth and page cache are not. docs/instrument.md.",
+      "id": "shared-host-disk"
+    },
+    {
+      "affects": "every row",
+      "detail": "The fixture is published as a digest and a count only; the fixture bytes and the evidence store are private, so the release is auditable, not independently reproducible.",
+      "id": "fixtures-not-published"
+    },
+    {
+      "affects": "every row",
+      "detail": "Counts are checked against the staged count; no listing was verified key by key.",
+      "id": "count-agreement-only"
+    },
+    {
+      "affects": "every row with state.evidence RESULT_BOUND",
+      "detail": "A row's evidence[] result-json digest is the SHA-256 of the result re-serialised with sorted keys and ASCII escapes; the receipts' result_sha256 is the SHA-256 of the file's stored bytes. benchmark/docs/publishing.md, \"Two digests of one result.json\".",
+      "id": "result-digest-conventions"
+    },
+    {
+      "affects": "every row",
+      "detail": "This release, 2026-12-blockchain-diagnostics, 2026-12-functional-screen and 2026-09-scale-diagnostics are on different instruments, fixtures, allocations or builds, and no row of one is compared with a row of another.",
+      "id": "not-compared-with-other-releases"
+    },
+    {
+      "affects": "REPORT.md",
+      "detail": "One statement in REPORT.md rests on a record that is neither a release field nor a committed file: that signed rows named the credential secret's latest version, from the private launch requests (unpinned-credential-version).",
+      "id": "prose-cites-private-evidence"
+    }
+  ],
+  "exclusions": [
+    {
+      "reason": "A running or queued attempt has no settled outcome. It is not hidden: the manifest records how many rows were skipped for this reason.",
+      "rule": "state not in the ledger's TERMINAL_STATES at export time"
+    }
+  ],
+  "files": [
+    {
+      "bytes": 13699,
+      "path": "REPORT.md",
+      "sha256": "5beeb8097b974ce54275dbda60fd8d670239173debeb3cf00f663efc02a4b34e"
+    },
+    {
+      "bytes": 163235,
+      "path": "attempts.jsonl",
+      "sha256": "846711bc96cbdeb6dd5ca2b4e23ddde6df3b74d23f2f7908f23f1ed51d185f06"
+    },
+    {
+      "bytes": 1462,
+      "path": "fixtures.json",
+      "sha256": "7ee125f4aee7b60bf77148134a0813f249fde9b0b5d2909441f7209894920d8f"
+    },
+    {
+      "bytes": 4281,
+      "path": "subjects.json",
+      "sha256": "32a8f3c3884d69d1f7592b307973bec73518558ee98d60b2edf97f8ce7fcb1fb"
+    },
+    {
+      "bytes": 12655,
+      "path": "summary.csv",
+      "sha256": "181241f4abf57be1c476190f1782ce42ad550ce15c728824bad8adde2a1c90c2"
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "nara-1950-census/seekparquet-6ce6d7d12442",
+      "object_count": 13540310,
+      "sha256": "6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0"
+    }
+  ],
+  "groups": [
+    {
+      "attempts": 1,
+      "group_id": "b1-daft",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b1-datachain",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b1-ps3",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b1-s3p",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b1-s7cmd",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b1-swath",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b2-daft",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b2-datachain",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b2-ps3",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b2-s3p",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b2-s7cmd",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b2-swath",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b3-daft",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b3-datachain",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b3-ps3",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b3-s3p",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b3-s7cmd",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b3-swath",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml",
+      "plan_sha256": "75af5dce373861f6d33cf99513f406ceb15351b0d9d30a5c31e419d953ac916c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "canary",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/canary/nara-1950-census.yaml",
+      "plan_sha256": "2134e3957346a8c1426bd72ad9d6cfed856b62d6a453b2dd7c6d4c17db464fe7"
+    },
+    {
+      "attempts": 6,
+      "group_id": "control",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/calibration-control/nara-1950-census.yaml",
+      "plan_sha256": "741a2a6e0d1d0e6f50ec9b292646c667ed0e10cc75eee2322a29dbd6e7615d9c"
+    },
+    {
+      "attempts": 1,
+      "group_id": "dw1-swath",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/default-width-candidate/nara-1950-census.yaml",
+      "plan_sha256": "421f24e50161a48ccabacc8b1c918359f4c9f62b6aed2dd1cb898400401e2539"
+    },
+    {
+      "attempts": 1,
+      "group_id": "dw2-swath",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/default-width-candidate/nara-1950-census.yaml",
+      "plan_sha256": "421f24e50161a48ccabacc8b1c918359f4c9f62b6aed2dd1cb898400401e2539"
+    },
+    {
+      "attempts": 1,
+      "group_id": "dw3-swath",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/default-width-candidate/nara-1950-census.yaml",
+      "plan_sha256": "421f24e50161a48ccabacc8b1c918359f4c9f62b6aed2dd1cb898400401e2539"
+    },
+    {
+      "attempts": 1,
+      "group_id": "dwc-swath",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/default-width-control/nara-1950-census.yaml",
+      "plan_sha256": "aa4ac19b18b17cb3e84a6e07a3c5418a3dae7b4fa867d5ffcf58e963c00c38f7"
+    },
+    {
+      "attempts": 6,
+      "group_id": "qual-build",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/calibration-candidate/nara-1950-census.yaml",
+      "plan_sha256": "34ef41ce32317372c3b00e78ec87857ea275e1539fbd09178f0dffa46bde2257"
+    },
+    {
+      "attempts": 6,
+      "group_id": "qual-v060",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/timed-20261217/qualification-v0.6.0/nara-1950-census.yaml",
+      "plan_sha256": "7799b84fc5ab6d78a4a047ca742c19b1bb73ca17ee2ffecb96cfbeb439a725e1"
+    }
+  ],
+  "images": {
+    "image_set_sha256": [
+      "dd253ef119b57c1a9e54b8ea7787bf4f3a12058daf600c95f3701c022e4b3d0a"
+    ],
+    "replay_server_image_digests": [
+      "sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0",
+      "sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d"
+    ],
+    "toolbox_image_digests": [
+      "sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192"
+    ]
+  },
+  "include": "all-terminal",
+  "published_at": "2026-12-17T16:59:20.468679+00:00",
+  "release_id": "2026-12-nara-timed",
+  "schema_version": 1,
+  "source": {
+    "exporter_version": 1,
+    "formula_version": 1,
+    "ledger_schema_version": 3,
+    "ledger_suite": "timed-nara-2026-12",
+    "reader_ledger_schema_version": 3,
+    "release_spec": "benchmark/publication/2026-12-nara-timed.yaml",
+    "repository_commit": "53233fe3f3f48df0ffc77fbd96f4802a41fb628c",
+    "row_schema_version": 1
+  },
+  "status": "diagnostic",
+  "title": "2026-12 timed stage on the NARA fixture"
+}

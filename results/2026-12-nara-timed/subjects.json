@@ -1,0 +1,146 @@
+{
+  "daft": {
+    "attempts": 6,
+    "capsule_path": "tools/daft/",
+    "image_digests": [
+      "sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192"
+    ],
+    "image_set_sha256": [
+      "dd253ef119b57c1a9e54b8ea7787bf4f3a12058daf600c95f3701c022e4b3d0a"
+    ],
+    "modes": [
+      "glob-jsonl"
+    ],
+    "note": "Roles and dispositions are a later layer; this release states only what ran and how it settled.",
+    "platform_sha256": [
+      "c4002554163cc057197702d11f1c8f149df6e4a35fb19db13d914492d3e73a99"
+    ],
+    "tool": "daft",
+    "tool_slice_sha256": [
+      "adf56d5597bc65a272d1ed119fb7d682c0c1b94b0ed023cf4255d133c51ed348"
+    ],
+    "versions": [
+      "0.7.26"
+    ]
+  },
+  "datachain": {
+    "attempts": 7,
+    "capsule_path": "tools/datachain/",
+    "image_digests": [
+      "sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192"
+    ],
+    "image_set_sha256": [
+      "dd253ef119b57c1a9e54b8ea7787bf4f3a12058daf600c95f3701c022e4b3d0a"
+    ],
+    "modes": [
+      "list-storage-tsv"
+    ],
+    "note": "Roles and dispositions are a later layer; this release states only what ran and how it settled.",
+    "platform_sha256": [
+      "c4002554163cc057197702d11f1c8f149df6e4a35fb19db13d914492d3e73a99"
+    ],
+    "tool": "datachain",
+    "tool_slice_sha256": [
+      "f163358612fb0d723f3d73cf4220b76d3cdfca79262a29c408485872e375dff7"
+    ],
+    "versions": [
+      "0.63.4"
+    ]
+  },
+  "ps3": {
+    "attempts": 6,
+    "capsule_path": "tools/ps3/",
+    "image_digests": [
+      "sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192"
+    ],
+    "image_set_sha256": [
+      "dd253ef119b57c1a9e54b8ea7787bf4f3a12058daf600c95f3701c022e4b3d0a"
+    ],
+    "modes": [
+      "list"
+    ],
+    "note": "Roles and dispositions are a later layer; this release states only what ran and how it settled.",
+    "platform_sha256": [
+      "c4002554163cc057197702d11f1c8f149df6e4a35fb19db13d914492d3e73a99"
+    ],
+    "tool": "ps3",
+    "tool_slice_sha256": [
+      "7b6d1f2c2046273425f4c1521cc7a6a47de46f9f0d19ff15f17ba20de0d69658"
+    ],
+    "versions": [
+      "0.1.16"
+    ]
+  },
+  "s3p": {
+    "attempts": 6,
+    "capsule_path": "tools/s3p/",
+    "image_digests": [
+      "sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192"
+    ],
+    "image_set_sha256": [
+      "dd253ef119b57c1a9e54b8ea7787bf4f3a12058daf600c95f3701c022e4b3d0a"
+    ],
+    "modes": [
+      "ls-raw"
+    ],
+    "note": "Roles and dispositions are a later layer; this release states only what ran and how it settled.",
+    "platform_sha256": [
+      "c4002554163cc057197702d11f1c8f149df6e4a35fb19db13d914492d3e73a99"
+    ],
+    "tool": "s3p",
+    "tool_slice_sha256": [
+      "cc8eb73c94173df63ba7209994e4969b4c8b03eede222659d3f3e8350a1b1f09"
+    ],
+    "versions": [
+      "3.7.2"
+    ]
+  },
+  "s7cmd": {
+    "attempts": 6,
+    "capsule_path": "tools/s7cmd/",
+    "image_digests": [
+      "sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192"
+    ],
+    "image_set_sha256": [
+      "dd253ef119b57c1a9e54b8ea7787bf4f3a12058daf600c95f3701c022e4b3d0a"
+    ],
+    "modes": [
+      "recursive-tsv-nosort"
+    ],
+    "note": "Roles and dispositions are a later layer; this release states only what ran and how it settled.",
+    "platform_sha256": [
+      "c4002554163cc057197702d11f1c8f149df6e4a35fb19db13d914492d3e73a99"
+    ],
+    "tool": "s7cmd",
+    "tool_slice_sha256": [
+      "d0d1cf943010c6ff792cfcee9b5792a8f8579830ea42789897bbe723f258f0ec"
+    ],
+    "versions": [
+      "1.11.0"
+    ]
+  },
+  "swath": {
+    "attempts": 10,
+    "capsule_path": "tools/swath/",
+    "image_digests": [
+      "sha256:ce58b56efbe153aea916f2d224df20580bfd89f12cb8247e412103f9e443f192"
+    ],
+    "image_set_sha256": [
+      "dd253ef119b57c1a9e54b8ea7787bf4f3a12058daf600c95f3701c022e4b3d0a"
+    ],
+    "modes": [
+      "list-tsv"
+    ],
+    "note": "Roles and dispositions are a later layer; this release states only what ran and how it settled.",
+    "platform_sha256": [
+      "c4002554163cc057197702d11f1c8f149df6e4a35fb19db13d914492d3e73a99"
+    ],
+    "tool": "swath",
+    "tool_slice_sha256": [
+      "e4f57e612100b7647d336c51c105e56df59d36b334a7de8187f954c26fda6c69"
+    ],
+    "versions": [
+      "0.6.0"
+    ]
+  }
+}

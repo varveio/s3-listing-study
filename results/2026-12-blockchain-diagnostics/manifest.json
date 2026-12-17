@@ -1,0 +1,247 @@
+{
+  "claim_ceiling": {
+    "calibrated_replay_benchmark": false,
+    "controlled_replay_diagnostics": true,
+    "live_s3_performance": false,
+    "universal_tool_ranking": false,
+    "wall_time_comparison": false
+  },
+  "counts": {
+    "attempts": 6,
+    "by_capacity_status": {
+      "CALIBRATED": 2,
+      "UNCALIBRATED": 4
+    },
+    "by_publication_status": {
+      "diagnostic": 4,
+      "measurement": 2
+    },
+    "by_purpose": {
+      "diagnostic": 4,
+      "measurement": 2
+    },
+    "by_replay_timing": {
+      "TIMING_VALID": 6
+    },
+    "by_state": {
+      "SUCCEEDED": 6
+    },
+    "by_tool": {
+      "datachain": 3,
+      "swath": 3
+    },
+    "by_workload": {
+      "aws-public-blockchain": 6
+    },
+    "skipped_non_terminal": 0,
+    "withheld_attempts": 0
+  },
+  "data_as_of": "2026-12-17T20:12:23.387629+00:00",
+  "disclosures": [
+    {
+      "affects": "see classification.publication_status",
+      "detail": "Some rows carry purpose=measurement. Only those published as measurement passed the campaign's publishable-measurement gate; a measurement_refused row did not.",
+      "id": "measurement-rows-present"
+    },
+    {
+      "affects": [
+        "aws-public-blockchain/seekparquet-c4a42eb4e7fb"
+      ],
+      "detail": "No staged fixture bundle summary was found for these fixtures, so their shape metrics are null, and so is their object_count unless object_count_source names another staged record (a SeekParquet manifest that hashes to the fixture digest). observed_row_counts records the distinct row counts successful attempts returned off the fixture; that is subject output, not fixture cardinality, and no count-match judgement rests on it.",
+      "id": "fixture-metadata-not-staged"
+    },
+    {
+      "affects": "every row",
+      "detail": "The stage registered three measurement blocks; one ran. Blocks 2 and 3 were not dispatched, by the owner's decision on 2026-12-17 and not for any failure. Each tool has one valid measurement of the three the stage requires, so under its rule no elapsed-time result and no median is published for either tool. docs/methodology.md, \"A timed stage on the blockchain fixture - 2026-12-17\", Closed; receipts/blockchain-timed-measurement-20261217/RECORD.md.",
+      "id": "stage-incomplete"
+    },
+    {
+      "affects": "every row",
+      "detail": "Varve maintains this study and builds Swath, one of the two tools in it. Who is behind the study: README.md.",
+      "id": "maintainer-builds-swath"
+    },
+    {
+      "affects": "every row",
+      "detail": "The two tools were chosen by a rule applied to the timed NARA stage's existing data, written with its outcome in view; it was prospective for this stage's attempts only, and one of the two tools it chose is Swath. docs/methodology.md, \"A timed stage on the blockchain fixture - 2026-12-17\", Who advances.",
+      "id": "who-advances-rule-written-with-outcome-known"
+    },
+    {
+      "affects": "every row",
+      "detail": "Each tool ran at its documented default from the selection record: DataChain list-storage-tsv with range_listing on, Swath list-tsv at width 64. No tool's maintainers nominated a configuration and no knobs were explored. docs/methodology.md, \"A timed stage on the blockchain fixture - 2026-12-17\", Configuration.",
+      "id": "configurations-at-documented-default"
+    },
+    {
+      "affects": "every row",
+      "detail": "Swath returns all five contract fields and DataChain four (no storage class). Elapsed time includes each tool's own output work.",
+      "id": "unequal-products"
+    },
+    {
+      "affects": "datachain",
+      "detail": "DataChain produces no row for a key ending in a slash; the fixture holds nine, so its staged count is 143,008,665 of the manifest's 143,008,674 and its rows are checked against it. docs/methodology.md, \"A timed stage on the blockchain fixture - 2026-12-17\", Staged counts.",
+      "id": "directory-markers-omitted"
+    },
+    {
+      "affects": "every row",
+      "detail": "The subject limit is 1,800 s for Swath and 3,000 s for DataChain, each sized from an estimate of its own run. docs/methodology.md, \"A timed stage on the blockchain fixture - 2026-12-17\", Limits.",
+      "id": "unequal-limits"
+    },
+    {
+      "affects": "datachain",
+      "detail": "DataChain is a library; it runs through a study-authored launcher inside the timed boundary, so its result is the tool plus that launcher. tools/datachain/docs/running.md.",
+      "id": "study-authored-launcher"
+    },
+    {
+      "affects": "swath",
+      "detail": "Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a constant its source attributes to the FourCast bucket; it is not a setting and no cell compensates for it. docs/methodology.md, \"Screening addenda and ceiling - 2026-12-16\".",
+      "id": "swath-fourcast-tuned-constant"
+    },
+    {
+      "affects": "every row",
+      "detail": "Every row ran on Swath v0.6.0's released replay image, with no qualification pair, for budget reasons; no v0.6.0 server had served this fixture before the stage. Each row carries its server image digest. docs/methodology.md, \"A timed stage on the blockchain fixture - 2026-12-17\", Instrument.",
+      "id": "released-image-no-qualification-pair"
+    },
+    {
+      "affects": "every row",
+      "detail": "Every row ran on Spot n4-highcpu-64 with an 8 vCPU / 16 GiB subject. The server had 16 vCPU / 32 GiB for the candidates and the block-1 measurements, and 48 vCPU / 96 GiB for the controls. Each row carries its allocation. That server and subject cpusets are on disjoint physical cores assumes a sibling topology not observed on this machine type. receipts/blockchain-timed-calibration-20261217/RECORD.md.",
+      "id": "two-allocations"
+    },
+    {
+      "affects": "every row",
+      "detail": "Of the fixture's deadlines (94 / 46 / 55 ms), only the worker page's was cross-checked against the live bucket, by the median of three serial controls; no structure or pivot probe was checked. docs/instrument.md, \"Where the deadlines come from\".",
+      "id": "deadlines-cross-checked-worker-page-only"
+    },
+    {
+      "affects": "groups b1-datachain, b1-swath",
+      "detail": "The calibration record and the measurement plan were committed together, but not yet reviewed, when block 1 was dispatched, against the section's \"committed together through review\". receipts/blockchain-timed-calibration-20261217/RECORD.md, receipts/blockchain-timed-measurement-20261217/RECORD.md.",
+      "id": "procedure-deviations"
+    },
+    {
+      "affects": "every row",
+      "detail": "A row's grade says whether the replay server's own work, as the server timed it, stayed inside each shape's deadline; a calibrated row does not show that clients saw the deadlines, and the grade says nothing about whether the tool succeeded. docs/instrument.md, \"How a release grades the delivered treatment\".",
+      "id": "timing-grades-are-instrument-evidence"
+    },
+    {
+      "affects": "every row",
+      "detail": "Replay applies one fixed deadline per request shape, with no tail, no throttling and no rise under load, and prices a request by its syntax. docs/instrument.md.",
+      "id": "latency-model-is-not-s3"
+    },
+    {
+      "affects": "every row",
+      "detail": "The replay server's fixture and the subject's output live on the same boot disk of one VM; CPU sets are separated, disk bandwidth and page cache are not. docs/instrument.md.",
+      "id": "shared-host-disk"
+    },
+    {
+      "affects": "every row",
+      "detail": "The fixture is published as a digest and a count only; the fixture bytes and the evidence store are private, so the release is auditable, not independently reproducible.",
+      "id": "fixtures-not-published"
+    },
+    {
+      "affects": "every row",
+      "detail": "Counts are checked against the staged count; no listing was verified key by key.",
+      "id": "count-agreement-only"
+    },
+    {
+      "affects": "every row with state.evidence RESULT_BOUND",
+      "detail": "A row's evidence[] result-json digest is the SHA-256 of the result re-serialised with sorted keys and ASCII escapes; the receipts' result_sha256 is the SHA-256 of the file's stored bytes. benchmark/docs/publishing.md, \"Two digests of one result.json\".",
+      "id": "result-digest-conventions"
+    },
+    {
+      "affects": "every row",
+      "detail": "This release, 2026-12-nara-timed, 2026-12-functional-screen and 2026-09-scale-diagnostics are on different instruments, fixtures, allocations or builds, and no row of one is compared with a row of another.",
+      "id": "not-compared-with-other-releases"
+    }
+  ],
+  "exclusions": [
+    {
+      "reason": "A running or queued attempt has no settled outcome. It is not hidden: the manifest records how many rows were skipped for this reason.",
+      "rule": "state not in the ledger's TERMINAL_STATES at export time"
+    }
+  ],
+  "files": [
+    {
+      "bytes": 7803,
+      "path": "REPORT.md",
+      "sha256": "5af80ebcc3d3ae1bc8549e0e4cbf60b92fcbfd4862426fe9bde988d6515b0d47"
+    },
+    {
+      "bytes": 24047,
+      "path": "attempts.jsonl",
+      "sha256": "6588048c3d119a087d5a9ef743a45861798aba18ae94a188679b657edc7a30f0"
+    },
+    {
+      "bytes": 1482,
+      "path": "fixtures.json",
+      "sha256": "fa178a8461b777dfd98ccef7b04cc5e003fb5179954e6a4712ac94a07e46fdb4"
+    },
+    {
+      "bytes": 1444,
+      "path": "subjects.json",
+      "sha256": "92dd29a3176927b189feab936ce3b1b9d18212ec7af7bf79c7532f184e858d98"
+    },
+    {
+      "bytes": 2334,
+      "path": "summary.csv",
+      "sha256": "0d41f38ca903d2bb6facfdc3a3636612f3112a66ee2a1fa6ec3ff800c319a64a"
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "aws-public-blockchain/seekparquet-c4a42eb4e7fb",
+      "object_count": 143008674,
+      "sha256": "c4a42eb4e7fb2a9627972cc1e457ed55d60ef3d3560813eff8e13e65ef182b29"
+    }
+  ],
+  "groups": [
+    {
+      "attempts": 1,
+      "group_id": "b1-datachain",
+      "plan_path": "benchmark/plans/campaigns/aws-public-blockchain-replay/timed-20261217/measurement/aws-public-blockchain.yaml",
+      "plan_sha256": "c2e4643dd73b389f18669dce63caa0c1320e4fbffcddc31657e39de6a04a0d0f"
+    },
+    {
+      "attempts": 1,
+      "group_id": "b1-swath",
+      "plan_path": "benchmark/plans/campaigns/aws-public-blockchain-replay/timed-20261217/measurement/aws-public-blockchain.yaml",
+      "plan_sha256": "c2e4643dd73b389f18669dce63caa0c1320e4fbffcddc31657e39de6a04a0d0f"
+    },
+    {
+      "attempts": 2,
+      "group_id": "cand",
+      "plan_path": "benchmark/plans/campaigns/aws-public-blockchain-replay/timed-20261217/calibration-candidate/aws-public-blockchain.yaml",
+      "plan_sha256": "927956f611482e358b59002ff3f70be9f5c9561e8048cc7f9275187d0302267b"
+    },
+    {
+      "attempts": 2,
+      "group_id": "ctrl",
+      "plan_path": "benchmark/plans/campaigns/aws-public-blockchain-replay/timed-20261217/calibration-control/aws-public-blockchain.yaml",
+      "plan_sha256": "d48642d2295c555f9fa5a6f81f09220ca0b1036ec7642be597794cf08b21bb5a"
+    }
+  ],
+  "images": {
+    "image_set_sha256": [
+      "b55ec0ba14cb2cb11e3477b1434411a114d7d1a45979276a60f429abacfea39a"
+    ],
+    "replay_server_image_digests": [
+      "sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d"
+    ],
+    "toolbox_image_digests": [
+      "sha256:2ad1bf8e43f8db31f3df1870624a011cb6383fe926a538aaedef0cd3ad056d3e"
+    ]
+  },
+  "include": "all-terminal",
+  "published_at": "2026-12-17T20:12:23.387629+00:00",
+  "release_id": "2026-12-blockchain-diagnostics",
+  "schema_version": 1,
+  "source": {
+    "exporter_version": 1,
+    "formula_version": 1,
+    "ledger_schema_version": 3,
+    "ledger_suite": "timed-blockchain-2026-12",
+    "reader_ledger_schema_version": 3,
+    "release_spec": "benchmark/publication/2026-12-blockchain-diagnostics.yaml",
+    "repository_commit": "53233fe3f3f48df0ffc77fbd96f4802a41fb628c",
+    "row_schema_version": 1
+  },
+  "status": "diagnostic",
+  "title": "2026-12 timed stage on the blockchain fixture, closed after one block"
+}
