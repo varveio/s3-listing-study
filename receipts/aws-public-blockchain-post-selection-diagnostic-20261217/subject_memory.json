@@ -1,0 +1,78 @@
+{
+ "attempts": [
+  {
+   "attempt_id": "s7cmd.66ceb4eaabe2.s1",
+   "execution_cgroup": {
+    "after": {
+     "memory_current_bytes": 8547201024,
+     "memory_events": {
+      "high": 0,
+      "low": 0,
+      "max": 300642,
+      "oom": 0,
+      "oom_group_kill": 0,
+      "oom_kill": 0
+     },
+     "memory_peak_bytes": 8590782464
+    },
+    "before": {
+     "memory_current_bytes": 39755776,
+     "memory_events": {
+      "high": 0,
+      "low": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_group_kill": 0,
+      "oom_kill": 0
+     },
+     "memory_peak_bytes": 39755776
+    },
+    "location": "/sys/fs/cgroup",
+    "memory_peak_reset": false,
+    "oom_delta": 0,
+    "oom_kill_delta": 0
+   },
+   "result_sha256": "2701f20daa83865f9d439c5bce27f48048b1cf6e8ca60189c2b29da8cd45041a",
+   "subject_anon_bytes_max": 124260352,
+   "subject_anon_samples": 730
+  },
+  {
+   "attempt_id": "s3p.38cc6330df3c.s1",
+   "execution_cgroup": {
+    "after": {
+     "memory_current_bytes": 8416980992,
+     "memory_events": {
+      "high": 0,
+      "low": 0,
+      "max": 590167,
+      "oom": 0,
+      "oom_group_kill": 0,
+      "oom_kill": 0
+     },
+     "memory_peak_bytes": 8605769728
+    },
+    "before": {
+     "memory_current_bytes": 39739392,
+     "memory_events": {
+      "high": 0,
+      "low": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_group_kill": 0,
+      "oom_kill": 0
+     },
+     "memory_peak_bytes": 39743488
+    },
+    "location": "/sys/fs/cgroup",
+    "memory_peak_reset": false,
+    "oom_delta": 0,
+    "oom_kill_delta": 0
+   },
+   "result_sha256": "ee5a4e8de19d8f88aa700e84fd07de2572aa8e808e6766b3585015c62f7c9892",
+   "subject_anon_bytes_max": 381341696,
+   "subject_anon_samples": 560
+  }
+ ],
+ "group_id": "psd-blockchain",
+ "kind": "campaign-subject-memory-extract"
+}
