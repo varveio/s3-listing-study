@@ -73,6 +73,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from benchmark import calibration
 from benchmark import replay as replay_contract
 
 if TYPE_CHECKING:
@@ -105,6 +106,7 @@ TOP_LEVEL = (
     "defaults",
     "tools",
     "exclude",
+    "calibration_record",
 )
 
 # What a box is, in the terms a plan states it: shape, not product name. The
@@ -242,6 +244,10 @@ TOOL_RE = re.compile(r"\A[a-z0-9][a-z0-9-]{0,40}\Z")
 
 class PlanError(Exception):
     """A plan is unreadable, malformed, or does not carry what was asked."""
+
+
+class CalibrationRefused(PlanError):
+    """A plan claiming ``calibrated`` that its calibration record does not admit."""
 
 
 @dataclass(frozen=True)
@@ -789,7 +795,9 @@ def late_registration_inventory(
     """The plans an entry for ``tool`` lists: every plan that loads here and does not state it.
 
     Returns ``(path, plan_sha256)`` pairs, and ``(path, reason)`` for each file
-    that does not load for a reason other than a frozen release. The shared
+    that does not load for a reason other than a frozen release or its
+    calibration record (a measurement plan registered before that record is
+    committed; its roster was fixed when it was registered). The shared
     exclusions are left out of the load because the one exception to them (the
     repeatability canary's s4cmd row) is still a plan that predates the tool. A
     plan that runs or excludes ``tool`` -- an addendum written for it -- is not
@@ -809,7 +817,12 @@ def late_registration_inventory(
         try:
             loaded = Plan.load(path, default_exclusions=())
         except PlanError as exc:
-            if frozen_binding(path) is None and not path.name.endswith(companions):
+            calibration_wait = isinstance(exc, CalibrationRefused)
+            if (
+                frozen_binding(path) is None
+                and not calibration_wait
+                and not path.name.endswith(companions)
+            ):
                 skipped.append((relative, str(exc)))
             continue
         if tool not in loaded.declared():
@@ -974,6 +987,15 @@ def _load(
         adapters=resolved_adapters,
     )
     _reject_overlap(plan, path)
+    # A calibrated case names the committed record that calibrated it.
+    refusal = calibration.refusal(
+        plan.cases,
+        doc.get("calibration_record"),
+        root=calibration.REPOSITORY_ROOT,
+        plan_path=path,
+    )
+    if refusal is not None:
+        raise CalibrationRefused(refusal)
     return plan
 
 

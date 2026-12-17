@@ -541,6 +541,75 @@ def test_the_terms_are_the_methodologys_dated_ceiling_change() -> None:
     assert terms_.allowance_s == 600 and "ten-minute provisioning" in methodology
 
 
+def _timed_nara_change() -> str:
+    methodology = (ROOT / "docs/methodology.md").read_text()
+    change = methodology[methodology.index("**A timed comparative stage on NARA — 2026-12-17.**") :]
+    # One space for every run of whitespace, so a sentence reads the same however it wraps.
+    return " ".join(change[: change.index("\n### Stage 2")].split())
+
+
+def test_the_timed_nara_terms_are_that_stages_dated_ceiling_change() -> None:
+    """The timed stage's terms carry the ceilings its methodology change
+    states, with the screen's allowance; the screen's terms are unchanged."""
+    change = _timed_nara_change()
+    terms_ = rules.load_terms(ROOT / "benchmark/plans/campaigns/timed-nara-2026-12.terms.yaml")
+    stated = re.search(r"ceiling stays at USD (\d+) and rises to (\d+) attempts", change)
+    assert stated is not None
+    assert (Decimal(stated.group(1)), int(stated.group(2))) == (
+        terms_.ceiling_usd,
+        terms_.ceiling_attempts,
+    )
+    assert terms_.allowance_s == rules.load_terms(TERMS).allowance_s == 600
+    assert (rules.load_terms(TERMS).ceiling_usd, rules.load_terms(TERMS).ceiling_attempts) == (
+        Decimal(25),
+        100,
+    )
+
+
+def test_the_timed_nara_budget_is_the_reserve_of_its_planned_jobs() -> None:
+    """The change's arithmetic, as `rules reserve` computes it, at USD 25 and
+    130 attempts, after the 78 attempts and the spend its registration states:
+    15 jobs of 3,005 s on n4-highcpu-64 fit at the start and 16 do not; the
+    qualification's 12 fit up to USD 7.62 of spend and a 6-job dispatch up to
+    USD 16.31; if the canary and the qualification ran to their limits
+    (USD 22.03), the control's six would not fit. The 37 planned attempts fit
+    the attempts ceiling. The rate is eight times n4-highcpu-8's."""
+    change = _timed_nara_change()
+    rates = rules.load_rates(ROOT / "benchmark/plans/spot-rates.yaml", [])
+    assert rates.per_hour["n4-highcpu-64"] == 8 * rates.per_hour["n4-highcpu-8"]
+    assert f"USD {rates.per_hour['n4-highcpu-64']} an hour" in change
+    terms_ = rules.load_terms(ROOT / "benchmark/plans/campaigns/timed-nara-2026-12.terms.yaml")
+    spent = Fraction("3.214477770898")
+
+    def reserve(jobs: int, spend: Fraction = spent, used: int = 78) -> dict[str, Any]:
+        result: dict[str, Any] = rules.reserve(
+            terms_,
+            rates,
+            spent=spend,
+            spent_basis="the live stage's record",
+            attempts_used=used,
+            outstanding=[],
+            proposed=[("n4-highcpu-64", "us-east1", 3005)] * jobs,
+        )
+        return result
+
+    assert reserve(15)["fits"] is True and reserve(16)["fits"] is False
+    assert "the largest dispatch that fits is 15 jobs" in change
+    each = Decimal(reserve(1)["reserve"][0]["usd"])
+    assert reserve(1)["reserve"][0]["reserved_s"] == 3605
+    assert f"USD {each:.4f} a job" in change
+    for jobs, limit in ((12, "7.62"), (6, "16.31")):
+        assert reserve(jobs, Fraction(limit))["fits"] is True
+        assert reserve(jobs, Fraction(limit) + Fraction(1, 100))["fits"] is False
+        assert f"USD {limit}" in change
+    worst = spent + 13 * Fraction(str(each))
+    assert f"USD {Decimal(worst.numerator) / Decimal(worst.denominator):.2f}" == "USD 22.03"
+    assert "USD 22.03" in change
+    assert reserve(6, worst, 91)["fits"] is False
+    assert reserve(37)["comparison_attempts"] == "78 + 37 = 115 <= 130"
+    assert "most 37 attempts (1 + 6 + 6 + 6 + 18), 115 in all" in change
+
+
 def test_a_quoted_rate_keeps_every_digit(tmp_path: Path) -> None:
     base = {
         "spot_rates_version": 1,
