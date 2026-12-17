@@ -187,7 +187,8 @@ disclosures:
       One statement in REPORT.md rests on a record that is neither a release field nor a
       committed file: that signed rows named the credential secret's latest version, from the
       private launch requests (unpinned-credential-version). Every other statement that is
-      not a release field cites a committed page under receipts/ or a plan.
+      not a release field cites a committed page: a record under receipts/, a plan, the
+      methodology, the instrument page or a tool's documentation.
     affects: REPORT.md
 
 # Group -> committed plan path, one per group of the 2026-12 ledger. Each path is

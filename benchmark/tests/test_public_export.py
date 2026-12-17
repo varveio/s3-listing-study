@@ -2558,3 +2558,24 @@ def test_layout_and_row_labels_are_permitted_under_the_no_wall_ceiling() -> None
         "row_labels": {"s3p.a.s1": "s3p c100"},
     }
     assert public_render.no_wall_chart_problems(chart) == []
+
+
+def test_colour_by_gives_each_value_one_colour_and_a_legend() -> None:
+    def row(attempt: str, bucket: str) -> dict[str, Any]:
+        return {**_bar_row(attempt, 10.0), "target": {"bucket": bucket}}
+
+    chart = {**BAR_CHART, "colour_by": "target.bucket"}
+    svg = public_render.render_bars(
+        chart, [row("s3p.a.s1", "one"), row("s3p.b.s1", "two"), row("s3p.c.s1", "one")], {}
+    )
+    first, second = public_render.PALETTE[0], public_render.PALETTE[1]
+    # Two legend swatches and three bars: "one" twice in the first colour.
+    assert svg.count(f'fill="{first}"') == 3
+    assert svg.count(f'fill="{second}"') == 2
+    assert ">one<" in svg and ">two<" in svg
+
+
+def test_colour_by_is_a_field_reference_checked_under_the_no_wall_ceiling() -> None:
+    chart = {**BAR_CHART, "status": "rendered", "csv_columns": ["attempt_id"]}
+    assert public_render.no_wall_chart_problems({**chart, "colour_by": "target.bucket"}) == []
+    assert public_render.no_wall_chart_problems({**chart, "colour_by": "outcome.wall_seconds"})

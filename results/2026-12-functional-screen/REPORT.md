@@ -177,8 +177,8 @@ Setup that travels with every row below:
 | swath | list-tsv c64 | `swath.2acf57b2d50a.s1` | passed | 4,081,170 / 4,081,170 | 4,894 / 617 / 1 | 5,512, ×1.35 | 1,126,144 | 12.0 / 1.9 | INSUFFICIENT_EVIDENCE |
 
 The prefix-count 5000 cell has two attempts. The first has no bound evidence:
-every outcome field is `null`, and the requests figure draws it as "no value",
-not zero (`evidence-not-bound` in the manifest). Rule 1 treats such an attempt
+every outcome field is `null`, and both figures draw it with no bar, labelled
+"no bound evidence", not zero (`evidence-not-bound` in the manifest). Rule 1 treats such an attempt
 as inconclusive, so the cell had its one replacement. The replacement timed
 out on a `PRESSURE_DEGRADED` attempt, which rule 1 counts as unresolved
 infrastructure, so the cell is unresolved (the NARA plan's header).
@@ -260,9 +260,10 @@ not explain the difference.
 ### The figures
 
 Both figures list the same 58 attempts in the tables' order, with a literal
-label per attempt (tool, distinguishing settings, fixture). The attempt with
-no bound evidence is drawn with no bar. Each caption carries the setup
-disclosures above.
+label per attempt (tool, distinguishing settings, fixture). A bar's colour
+encodes its fixture's bucket, named in a legend under the title, and nothing
+else. The attempt with no bound evidence is drawn with no bar. Each caption
+carries the setup disclosures above.
 
 ![Requests the replay server answered, per configuration and fixture](charts/requests-answered.svg)
 

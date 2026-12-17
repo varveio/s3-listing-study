@@ -177,7 +177,7 @@
     },
     {
       "affects": "REPORT.md",
-      "detail": "One statement in REPORT.md rests on a record that is neither a release field nor a committed file: that signed rows named the credential secret's latest version, from the private launch requests (unpinned-credential-version). Every other statement that is not a release field cites a committed page under receipts/ or a plan.",
+      "detail": "One statement in REPORT.md rests on a record that is neither a release field nor a committed file: that signed rows named the credential secret's latest version, from the private launch requests (unpinned-credential-version). Every other statement that is not a release field cites a committed page: a record under receipts/, a plan, the methodology, the instrument page or a tool's documentation.",
       "id": "prose-cites-private-evidence"
     }
   ],
@@ -189,9 +189,9 @@
   ],
   "files": [
     {
-      "bytes": 36930,
+      "bytes": 37048,
       "path": "REPORT.md",
-      "sha256": "28a5bf9de1b25e5ee43f5ec95dcc9fd4106ca653cce7c4fd976ca32526aa1e4c"
+      "sha256": "eff31bbd5466b3de1f340223eec3bd6af80a281ff687c687ef95cf62cea15245"
     },
     {
       "bytes": 252488,
@@ -204,9 +204,9 @@
       "sha256": "ac913b89f0604766c79307089c9e6254b15eb504c232b819fe67011b21f2a91e"
     },
     {
-      "bytes": 33087,
+      "bytes": 34357,
       "path": "charts/peak-rss.svg",
-      "sha256": "708cb7cbc015dac9743d49a4a9caaed9adf241d9b78a531bf9ef53a5a7d919bf"
+      "sha256": "ae4316170a5707499df85241ad077d6abe95bbe60c470e395eca4d4c74fceef2"
     },
     {
       "bytes": 12860,
@@ -214,9 +214,9 @@
       "sha256": "dc494c9bd1d37e4b80d34914e95ca1ad1a77aec079a1f7ab768a15dad80e9586"
     },
     {
-      "bytes": 31951,
+      "bytes": 33221,
       "path": "charts/requests-answered.svg",
-      "sha256": "8a947710fa7995c83b6ade306cb02ed9ced0c41477323111520514c2b7527944"
+      "sha256": "556c8591ecbaf1feab647b2c362c93e5fa2e0fa2f0865cdf35d49f04ecdb14fa"
     },
     {
       "bytes": 6120,

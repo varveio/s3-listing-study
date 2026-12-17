@@ -366,6 +366,28 @@ def render_bars(
     width = 900.0 if layout is None else left + 630.0 + right
     plot = width - left - right
     parts = []
+    # `colour_by`, when set, gives every bar the colour of its row's value of
+    # one field, with a legend under the title; without it the palette cycles
+    # by row, as it always has.
+    colour_of: dict[str, str] = {}
+    colour_by = chart.get("colour_by")
+    if colour_by is not None:
+        for row in selected:
+            key = str(value_at(row, str(colour_by), fixtures))
+            if key not in colour_of:
+                if len(colour_of) == len(PALETTE):
+                    raise RenderError(
+                        f"chart {chart['id']}: colour_by {colour_by!r} has more values than "
+                        f"the {len(PALETTE)} colours of the palette"
+                    )
+                colour_of[key] = PALETTE[len(colour_of)]
+        x = 24.0
+        for key, colour in colour_of.items():
+            parts.append(
+                f'<rect x="{x:.1f}" y="{head - 21:.1f}" width="10" height="10" fill="{colour}"/>'
+            )
+            parts.append(_text(x + 15, head - 12, key, size=11, fill=MUTED))
+            x += 15 + 7.0 * len(key) + 24
     for index in range(5):
         x = left + plot * index / 4
         parts.append(
@@ -387,12 +409,17 @@ def render_bars(
         y = head + index * (band + gap)
         failed = not isinstance(value, (int, float))
         length = 0.0 if failed else plot * float(value) / top
+        colour = (
+            colour_of[str(value_at(row, str(colour_by), fixtures))]
+            if colour_by is not None
+            else PALETTE[index % len(PALETTE)]
+        )
         # A missing value is drawn as no bar at all, never as a stub that reads
         # like a small measured one.
         if not failed:
             parts.append(
                 f'<rect x="{left:.1f}" y="{y:.1f}" width="{max(length, 2.0):.1f}" '
-                f'height="{band:.1f}" fill="{PALETTE[index % len(PALETTE)]}"/>'
+                f'height="{band:.1f}" fill="{colour}"/>'
             )
         attempt = str(row.get("attempt_id"))
         parts.append(
@@ -651,6 +678,8 @@ CHART_KEYS = frozenset(
         # Prose and geometry, never a row reference (row_labels refuses braces).
         "row_labels",
         "layout",
+        # A field reference, checked like every other.
+        "colour_by",
     }
 )
 SELECT_KEYS = frozenset({"attempt_ids", "pick", "where"})
@@ -677,7 +706,7 @@ def permitted_without_wall_time(path: object) -> bool:
 def chart_references(chart: Mapping[str, Any]) -> list[object]:
     """Every row field a chart entry plots, labels, selects by or lists."""
     references: list[object] = []
-    for key in ("metric", "y"):
+    for key in ("metric", "y", "colour_by"):
         if key in chart:
             references.append(chart[key])
     if "x" in chart:

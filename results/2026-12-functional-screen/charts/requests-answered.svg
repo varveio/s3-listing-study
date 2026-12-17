@@ -1,8 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 3126" width="1300" height="3126" role="img" aria-labelledby="chart-title chart-desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 3141" width="1300" height="3141" role="img" aria-labelledby="chart-title chart-desc">
 <title id="chart-title">Requests the replay server answered, per configuration and fixture</title>
-<desc id="chart-desc">Diagnostic rows of an uncalibrated replay instrument: this figure supports no timing, rate, ranking or live-S3 claim. Bars are the requests the replay server answered in each attempt, in a fixed order (tool alphabetically, then configuration, then fixture), not ordered by any value. A fixture's minimum page count is one page per 1,000 keys of its row total: FourCast 4,082, NARA 13,541, flat 13,869, blockchain 143,009. A count follows each tool's listing mechanism; it is not a cost or a speed. An attempt with no bound evidence has no bar. Setup, disclosed wherever these rows appear: Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a constant tuned on the FourCast bucket (docs/methodology.md); every s7cmd row passed an inherited 15,000 ms connect timeout (tools/s7cmd/docs/running.md); the s5cmd fanout and s3-fast-list hinted rows are assisted, with shards or cut points the harness supplied; obstore, Daft and DataChain each run through a study-authored launcher, so each result is the tool plus that launcher (tools/&lt;tool&gt;/docs/running.md); DataChain's child processes follow the subject's two vCPUs, at most two, and its tsv and snapshot modes are different products, never pooled. REPORT.md in this release has the rest.</desc>
-<rect width="1300" height="3126" fill="#ffffff"/>
+<desc id="chart-desc">Diagnostic rows of an uncalibrated replay instrument: this figure supports no timing, rate, ranking or live-S3 claim. Bars are the requests the replay server answered in each attempt, in a fixed order (tool alphabetically, then configuration, then fixture), not ordered by any value. A fixture's minimum page count is one page per 1,000 keys of its row total: FourCast 4,082, NARA 13,541, flat 13,869, blockchain 143,009. A count follows each tool's listing mechanism; it is not a cost or a speed. Colour encodes the fixture's bucket (legend under the title) and nothing else. An attempt with no bound evidence has no bar. Setup, disclosed wherever these rows appear: Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a constant tuned on the FourCast bucket (docs/methodology.md); every s7cmd row passed an inherited 15,000 ms connect timeout (tools/s7cmd/docs/running.md); the s5cmd fanout and s3-fast-list hinted rows are assisted, with shards or cut points the harness supplied; obstore, Daft and DataChain each run through a study-authored launcher, so each result is the tool plus that launcher (tools/&lt;tool&gt;/docs/running.md); DataChain's child processes follow the subject's two vCPUs, at most two, and its tsv and snapshot modes are different products, never pooled. REPORT.md in this release has the rest.</desc>
+<rect width="1300" height="3141" fill="#ffffff"/>
 <text x="24.0" y="34.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="16" fill="#1c1c1c" text-anchor="start">Requests the replay server answered, per configuration and fixture</text>
+<rect x="24.0" y="41.0" width="10" height="10" fill="#2f6f9f"/>
+<text x="39.0" y="50.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">noaa-nws-fourcastnetgfs-pds</text>
+<rect x="252.0" y="41.0" width="10" height="10" fill="#b4643c"/>
+<text x="267.0" y="50.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">nara-1950-census</text>
+<rect x="403.0" y="41.0" width="10" height="10" fill="#4f8a5b"/>
+<text x="418.0" y="50.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">real-changesets</text>
+<rect x="547.0" y="41.0" width="10" height="10" fill="#7a5ea8"/>
+<text x="562.0" y="50.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">aws-public-blockchain</text>
 <line x1="340.0" y1="62.0" x2="340.0" y2="2962.0" stroke="#d8d8d8" stroke-width="1"/>
 <text x="340.0" y="2978.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="10" fill="#5c5c5c" text-anchor="middle">0</text>
 <line x1="497.5" y1="62.0" x2="497.5" y2="2962.0" stroke="#d8d8d8" stroke-width="1"/>
@@ -16,37 +24,37 @@
 <rect x="340.0" y="62.0" width="4.3" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="83.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">aws-cli · FourCast</text>
 <text x="352.3" y="83.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4,082  aws-cli.33f3194f1d58.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="112.0" width="5.5" height="34.0" fill="#b4643c"/>
+<rect x="340.0" y="112.0" width="5.5" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="133.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">daft c8 · FourCast</text>
 <text x="353.5" y="133.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">5,209  daft.b27d791aa664.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="162.0" width="14.8" height="34.0" fill="#4f8a5b"/>
+<rect x="340.0" y="162.0" width="14.8" height="34.0" fill="#b4643c"/>
 <text x="330.0" y="183.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">daft c8 · NARA</text>
 <text x="362.8" y="183.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">14,052  daft.0f81b7ab0de8.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="212.0" width="14.6" height="34.0" fill="#7a5ea8"/>
+<rect x="340.0" y="212.0" width="14.6" height="34.0" fill="#4f8a5b"/>
 <text x="330.0" y="233.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">daft c8 · flat</text>
 <text x="362.6" y="233.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">13,869  daft.f92a0a6ac942.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="262.0" width="5.5" height="34.0" fill="#9a8232"/>
+<rect x="340.0" y="262.0" width="5.5" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="283.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">daft c32 · FourCast</text>
 <text x="353.5" y="283.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">5,209  daft.43c7f5bcbb73.s1 [PRESSURE_DEGRADED]</text>
-<rect x="340.0" y="312.0" width="14.8" height="34.0" fill="#8a5060"/>
+<rect x="340.0" y="312.0" width="14.8" height="34.0" fill="#b4643c"/>
 <text x="330.0" y="333.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">daft c32 · NARA</text>
 <text x="362.8" y="333.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">14,052  daft.0027edd13866.s1 [PRESSURE_DEGRADED]</text>
-<rect x="340.0" y="362.0" width="14.6" height="34.0" fill="#2f6f9f"/>
+<rect x="340.0" y="362.0" width="14.6" height="34.0" fill="#4f8a5b"/>
 <text x="330.0" y="383.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">daft c32 · flat</text>
 <text x="362.6" y="383.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">13,869  daft.6d8ed0a5ba35.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="412.0" width="4.3" height="34.0" fill="#b4643c"/>
+<rect x="340.0" y="412.0" width="4.3" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="433.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">datachain tsv, range_listing off · FourCast</text>
 <text x="352.3" y="433.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4,082  datachain.8a6158b9732b.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="462.0" width="5.5" height="34.0" fill="#4f8a5b"/>
+<rect x="340.0" y="462.0" width="5.5" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="483.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">datachain tsv, range_listing on · FourCast</text>
 <text x="353.5" y="483.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">5,273  datachain.74de785c6be6.s1 [INSUFFICIENT_EVIDENCE]</text>
-<rect x="340.0" y="512.0" width="16.5" height="34.0" fill="#7a5ea8"/>
+<rect x="340.0" y="512.0" width="16.5" height="34.0" fill="#b4643c"/>
 <text x="330.0" y="533.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">datachain tsv, range_listing on · NARA</text>
 <text x="364.5" y="533.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">15,699  datachain.6ea4a3a203a0.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="562.0" width="15.2" height="34.0" fill="#9a8232"/>
+<rect x="340.0" y="562.0" width="15.2" height="34.0" fill="#4f8a5b"/>
 <text x="330.0" y="583.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">datachain tsv, range_listing on · flat</text>
 <text x="363.2" y="583.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">14,429  datachain.d2bece0e8879.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="612.0" width="4.3" height="34.0" fill="#8a5060"/>
+<rect x="340.0" y="612.0" width="4.3" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="633.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">datachain snapshot, range_listing off · FourCast</text>
 <text x="352.3" y="633.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4,082  datachain.88763da0ac6b.s1 [TIMING_VALID]</text>
 <rect x="340.0" y="662.0" width="5.6" height="34.0" fill="#2f6f9f"/>
@@ -58,84 +66,84 @@
 <rect x="340.0" y="762.0" width="15.1" height="34.0" fill="#4f8a5b"/>
 <text x="330.0" y="783.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">datachain snapshot, range_listing on · flat</text>
 <text x="363.1" y="783.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">14,419  datachain.176b440bae8c.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="812.0" width="4.3" height="34.0" fill="#7a5ea8"/>
+<rect x="340.0" y="812.0" width="4.3" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="833.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">minio-mc · FourCast</text>
 <text x="352.3" y="833.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4,082  minio-mc.188f3ca76fb1.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="862.0" width="4.3" height="34.0" fill="#9a8232"/>
+<rect x="340.0" y="862.0" width="4.3" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="883.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">obstore · FourCast</text>
 <text x="352.3" y="883.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4,082  obstore.98f710ec3615.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="912.0" width="19.3" height="34.0" fill="#8a5060"/>
+<rect x="340.0" y="912.0" width="19.3" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="933.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">ps3 prefix-count 500 · FourCast</text>
 <text x="367.3" y="933.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">18,372  ps3.10584f53708d.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="962.0" width="101.2" height="34.0" fill="#2f6f9f"/>
+<rect x="340.0" y="962.0" width="101.2" height="34.0" fill="#b4643c"/>
 <text x="330.0" y="983.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">ps3 prefix-count 500 · NARA</text>
 <text x="449.2" y="983.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">96,370  ps3.34539fc09381.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="1012.0" width="53.2" height="34.0" fill="#b4643c"/>
+<rect x="340.0" y="1012.0" width="53.2" height="34.0" fill="#4f8a5b"/>
 <text x="330.0" y="1033.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">ps3 prefix-count 500 · flat</text>
 <text x="401.2" y="1033.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">50,620  ps3.9f9017fe3119.s1 [TIMING_VALID]</text>
 <text x="330.0" y="1083.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">ps3 prefix-count 5000 · FourCast</text>
 <text x="350.0" y="1083.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">no bound evidence  ps3.0b5e4e28d5ae.s1 [-]</text>
-<rect x="340.0" y="1112.0" width="527.6" height="34.0" fill="#7a5ea8"/>
+<rect x="340.0" y="1112.0" width="527.6" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="1133.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">ps3 prefix-count 5000, attempt 2 · FourCast</text>
 <text x="875.6" y="1133.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">502,469  ps3.0b5e4e28d5ae.s2 [PRESSURE_DEGRADED]</text>
-<rect x="340.0" y="1162.0" width="4.3" height="34.0" fill="#9a8232"/>
+<rect x="340.0" y="1162.0" width="4.3" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="1183.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">rclone fastlist · FourCast</text>
 <text x="352.3" y="1183.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4,082  rclone.31f17338721a.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="1212.0" width="8.1" height="34.0" fill="#8a5060"/>
+<rect x="340.0" y="1212.0" width="8.1" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="1233.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">rclone walk c8 · FourCast</text>
 <text x="356.1" y="1233.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">7,684  rclone.83e61925433d.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="1262.0" width="293.2" height="34.0" fill="#2f6f9f"/>
+<rect x="340.0" y="1262.0" width="293.2" height="34.0" fill="#b4643c"/>
 <text x="330.0" y="1283.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">rclone walk c8 · NARA</text>
 <text x="641.2" y="1283.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">279,263  rclone.4c5873f81674.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="1312.0" width="8.1" height="34.0" fill="#b4643c"/>
+<rect x="340.0" y="1312.0" width="8.1" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="1333.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">rclone walk c64 · FourCast</text>
 <text x="356.1" y="1333.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">7,684  rclone.8c9f50840322.s1 [CAPACITY_FAILED]</text>
-<rect x="340.0" y="1362.0" width="506.4" height="34.0" fill="#4f8a5b"/>
+<rect x="340.0" y="1362.0" width="506.4" height="34.0" fill="#b4643c"/>
 <text x="330.0" y="1383.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">rclone walk c64 · NARA</text>
 <text x="854.4" y="1383.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">482,313  rclone.be6a4c234f71.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="1412.0" width="14.6" height="34.0" fill="#7a5ea8"/>
+<rect x="340.0" y="1412.0" width="14.6" height="34.0" fill="#4f8a5b"/>
 <text x="330.0" y="1433.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">rclone walk c64 · flat</text>
 <text x="362.6" y="1433.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">13,869  rclone.e730bce12faf.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="1462.0" width="4.3" height="34.0" fill="#9a8232"/>
+<rect x="340.0" y="1462.0" width="4.3" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="1483.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3-fast-list list · FourCast</text>
 <text x="352.3" y="1483.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4,082  s3-fast-list.a0096d44a5ba.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="1512.0" width="4.5" height="34.0" fill="#8a5060"/>
+<rect x="340.0" y="1512.0" width="4.5" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="1533.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3-fast-list hinted c16 (assisted) · FourCast</text>
 <text x="352.5" y="1533.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4,288  s3-fast-list.330a0615f9a1.s1 [TIMING_VALID]</text>
 <rect x="340.0" y="1562.0" width="4.5" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="1583.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3-fast-list hinted c100 (assisted) · FourCast</text>
 <text x="352.5" y="1583.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4,288  s3-fast-list.be461f30ca65.s1 [INSUFFICIENT_EVIDENCE]</text>
-<rect x="340.0" y="1612.0" width="4.3" height="34.0" fill="#b4643c"/>
+<rect x="340.0" y="1612.0" width="4.3" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="1633.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3kor · FourCast</text>
 <text x="352.3" y="1633.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4,082  s3kor.e51a39b221c9.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="1662.0" width="7.0" height="34.0" fill="#4f8a5b"/>
+<rect x="340.0" y="1662.0" width="7.0" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="1683.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3p c16 · FourCast</text>
 <text x="355.0" y="1683.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">6,708  s3p.e932cd6e2002.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="1712.0" width="27.5" height="34.0" fill="#7a5ea8"/>
+<rect x="340.0" y="1712.0" width="27.5" height="34.0" fill="#b4643c"/>
 <text x="330.0" y="1733.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3p c16 · NARA</text>
 <text x="375.5" y="1733.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">26,216  s3p.8f4c619f29ab.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="1762.0" width="20.9" height="34.0" fill="#9a8232"/>
+<rect x="340.0" y="1762.0" width="20.9" height="34.0" fill="#4f8a5b"/>
 <text x="330.0" y="1783.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3p c16 · flat</text>
 <text x="368.9" y="1783.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">19,940  s3p.378ecfcaee33.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="1812.0" width="7.0" height="34.0" fill="#8a5060"/>
+<rect x="340.0" y="1812.0" width="7.0" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="1833.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3p c100 · FourCast</text>
 <text x="355.0" y="1833.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">6,708  s3p.eb6e7222bc60.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="1862.0" width="27.5" height="34.0" fill="#2f6f9f"/>
+<rect x="340.0" y="1862.0" width="27.5" height="34.0" fill="#b4643c"/>
 <text x="330.0" y="1883.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3p c100 · NARA</text>
 <text x="375.5" y="1883.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">26,216  s3p.f65153832eb5.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="1912.0" width="20.9" height="34.0" fill="#b4643c"/>
+<rect x="340.0" y="1912.0" width="20.9" height="34.0" fill="#4f8a5b"/>
 <text x="330.0" y="1933.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3p c100 · flat</text>
 <text x="368.9" y="1933.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">19,940  s3p.43e7d667dda5.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="1962.0" width="285.5" height="34.0" fill="#4f8a5b"/>
+<rect x="340.0" y="1962.0" width="285.5" height="34.0" fill="#7a5ea8"/>
 <text x="330.0" y="1983.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3p c100 · blockchain</text>
 <text x="633.5" y="1983.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">271,952  s3p.38cc6330df3c.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="2012.0" width="4.8" height="34.0" fill="#7a5ea8"/>
+<rect x="340.0" y="2012.0" width="4.8" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="2033.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s5cmd fanout c64 (assisted) · FourCast</text>
 <text x="352.8" y="2033.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4,539  s5cmd.aa2e95836603.s1 [PRESSURE_DEGRADED]</text>
-<rect x="340.0" y="2062.0" width="4.8" height="34.0" fill="#9a8232"/>
+<rect x="340.0" y="2062.0" width="4.8" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="2083.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s5cmd fanout c256 (assisted) · FourCast</text>
 <text x="352.8" y="2083.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4,539  s5cmd.8d2cb472a090.s1 [PRESSURE_DEGRADED]</text>
-<rect x="340.0" y="2112.0" width="4.3" height="34.0" fill="#8a5060"/>
+<rect x="340.0" y="2112.0" width="4.3" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="2133.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s5cmd recursive · FourCast</text>
 <text x="352.3" y="2133.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4,082  s5cmd.0e182c90f9cf.s1 [TIMING_VALID]</text>
 <rect x="340.0" y="2162.0" width="7.5" height="34.0" fill="#2f6f9f"/>
@@ -147,51 +155,52 @@
 <rect x="340.0" y="2262.0" width="14.6" height="34.0" fill="#4f8a5b"/>
 <text x="330.0" y="2283.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd c16 depth 2 · flat</text>
 <text x="362.6" y="2283.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">13,869  s7cmd.4f01a872d32f.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="2312.0" width="7.5" height="34.0" fill="#7a5ea8"/>
+<rect x="340.0" y="2312.0" width="7.5" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="2333.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd c64 depth 2 · FourCast</text>
 <text x="355.5" y="2333.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">7,163  s7cmd.f47bf138c161.s1 [CAPACITY_FAILED]</text>
-<rect x="340.0" y="2362.0" width="265.2" height="34.0" fill="#9a8232"/>
+<rect x="340.0" y="2362.0" width="265.2" height="34.0" fill="#b4643c"/>
 <text x="330.0" y="2383.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd c64 depth 2 · NARA</text>
 <text x="613.2" y="2383.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">252,575  s7cmd.13d9eeb44e9a.s1 [CAPACITY_FAILED]</text>
-<rect x="340.0" y="2412.0" width="14.6" height="34.0" fill="#8a5060"/>
+<rect x="340.0" y="2412.0" width="14.6" height="34.0" fill="#4f8a5b"/>
 <text x="330.0" y="2433.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd c64 depth 2 · flat</text>
 <text x="362.6" y="2433.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">13,869  s7cmd.f0e29f24ea95.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="2462.0" width="150.2" height="34.0" fill="#2f6f9f"/>
+<rect x="340.0" y="2462.0" width="150.2" height="34.0" fill="#7a5ea8"/>
 <text x="330.0" y="2483.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd c64 depth 2 · blockchain</text>
 <text x="498.2" y="2483.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">143,040  s7cmd.66ceb4eaabe2.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="2512.0" width="7.6" height="34.0" fill="#b4643c"/>
+<rect x="340.0" y="2512.0" width="7.6" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="2533.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd c64 depth 4 · FourCast</text>
 <text x="355.6" y="2533.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">7,220  s7cmd.7737a126156f.s1 [INSUFFICIENT_EVIDENCE]</text>
-<rect x="340.0" y="2562.0" width="506.4" height="34.0" fill="#4f8a5b"/>
+<rect x="340.0" y="2562.0" width="506.4" height="34.0" fill="#b4643c"/>
 <text x="330.0" y="2583.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd c64 depth 4 · NARA</text>
 <text x="854.4" y="2583.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">482,313  s7cmd.89d899bd1301.s1 [PRESSURE_DEGRADED]</text>
-<rect x="340.0" y="2612.0" width="14.6" height="34.0" fill="#7a5ea8"/>
+<rect x="340.0" y="2612.0" width="14.6" height="34.0" fill="#4f8a5b"/>
 <text x="330.0" y="2633.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd c64 depth 4 · flat</text>
 <text x="362.6" y="2633.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">13,869  s7cmd.e8bc3a595ffb.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="2662.0" width="4.7" height="34.0" fill="#9a8232"/>
+<rect x="340.0" y="2662.0" width="4.7" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="2683.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">swath c16 · FourCast</text>
 <text x="352.7" y="2683.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4,493  swath.f7bfce5dfec9.s1 [INSUFFICIENT_EVIDENCE]</text>
-<rect x="340.0" y="2712.0" width="14.5" height="34.0" fill="#8a5060"/>
+<rect x="340.0" y="2712.0" width="14.5" height="34.0" fill="#b4643c"/>
 <text x="330.0" y="2733.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">swath c16 · NARA</text>
 <text x="362.5" y="2733.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">13,842  swath.f73a59bbbafe.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="2762.0" width="14.7" height="34.0" fill="#2f6f9f"/>
+<rect x="340.0" y="2762.0" width="14.7" height="34.0" fill="#4f8a5b"/>
 <text x="330.0" y="2783.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">swath c16 · flat</text>
 <text x="362.7" y="2783.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">13,959  swath.e930e4ed97f4.s1 [TIMING_VALID]</text>
-<rect x="340.0" y="2812.0" width="5.8" height="34.0" fill="#b4643c"/>
+<rect x="340.0" y="2812.0" width="5.8" height="34.0" fill="#2f6f9f"/>
 <text x="330.0" y="2833.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">swath c64 · FourCast</text>
 <text x="353.8" y="2833.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">5,512  swath.2acf57b2d50a.s1 [INSUFFICIENT_EVIDENCE]</text>
-<rect x="340.0" y="2862.0" width="15.1" height="34.0" fill="#4f8a5b"/>
+<rect x="340.0" y="2862.0" width="15.1" height="34.0" fill="#b4643c"/>
 <text x="330.0" y="2883.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">swath c64 · NARA</text>
 <text x="363.1" y="2883.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">14,404  swath.8e11eb1e0c13.s1 [INSUFFICIENT_EVIDENCE]</text>
-<rect x="340.0" y="2912.0" width="14.8" height="34.0" fill="#7a5ea8"/>
+<rect x="340.0" y="2912.0" width="14.8" height="34.0" fill="#4f8a5b"/>
 <text x="330.0" y="2933.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">swath c64 · flat</text>
 <text x="362.8" y="2933.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">14,090  swath.089535cb4e74.s1 [INSUFFICIENT_EVIDENCE]</text>
 <text x="655.0" y="2996.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="middle">requests the server answered (its request counter when the run ended)</text>
 <text x="24.0" y="3020.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">Diagnostic rows of an uncalibrated replay instrument: this figure supports no timing, rate, ranking or live-S3 claim. Bars are the requests the replay server answered in each attempt, in a</text>
 <text x="24.0" y="3035.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">fixed order (tool alphabetically, then configuration, then fixture), not ordered by any value. A fixture's minimum page count is one page per 1,000 keys of its row total: FourCast 4,082,</text>
-<text x="24.0" y="3050.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">NARA 13,541, flat 13,869, blockchain 143,009. A count follows each tool's listing mechanism; it is not a cost or a speed. An attempt with no bound evidence has no bar. Setup, disclosed</text>
-<text x="24.0" y="3065.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">wherever these rows appear: Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a constant tuned on the FourCast bucket (docs/methodology.md); every s7cmd row passed an</text>
-<text x="24.0" y="3080.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">inherited 15,000 ms connect timeout (tools/s7cmd/docs/running.md); the s5cmd fanout and s3-fast-list hinted rows are assisted, with shards or cut points the harness supplied; obstore, Daft</text>
-<text x="24.0" y="3095.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">and DataChain each run through a study-authored launcher, so each result is the tool plus that launcher (tools/&lt;tool&gt;/docs/running.md); DataChain's child processes follow the subject's two</text>
-<text x="24.0" y="3110.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">vCPUs, at most two, and its tsv and snapshot modes are different products, never pooled. REPORT.md in this release has the rest.</text>
+<text x="24.0" y="3050.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">NARA 13,541, flat 13,869, blockchain 143,009. A count follows each tool's listing mechanism; it is not a cost or a speed. Colour encodes the fixture's bucket (legend under the title) and</text>
+<text x="24.0" y="3065.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">nothing else. An attempt with no bound evidence has no bar. Setup, disclosed wherever these rows appear: Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a constant</text>
+<text x="24.0" y="3080.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">tuned on the FourCast bucket (docs/methodology.md); every s7cmd row passed an inherited 15,000 ms connect timeout (tools/s7cmd/docs/running.md); the s5cmd fanout and s3-fast-list hinted rows</text>
+<text x="24.0" y="3095.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">are assisted, with shards or cut points the harness supplied; obstore, Daft and DataChain each run through a study-authored launcher, so each result is the tool plus that launcher</text>
+<text x="24.0" y="3110.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">(tools/&lt;tool&gt;/docs/running.md); DataChain's child processes follow the subject's two vCPUs, at most two, and its tsv and snapshot modes are different products, never pooled. REPORT.md in</text>
+<text x="24.0" y="3125.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">this release has the rest.</text>
 </svg>

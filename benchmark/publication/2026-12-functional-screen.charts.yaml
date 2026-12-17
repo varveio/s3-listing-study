@@ -88,6 +88,7 @@ charts:
         - swath.8e11eb1e0c13.s1  # swath list-tsv c64 | nara-1950-census | nara-screen
         - swath.089535cb4e74.s1  # swath list-tsv c64 | real-changesets | flat-screen
     metric: replay.requests.after
+    colour_by: target.bucket
     axis_label: requests the server answered (its request counter when the run ended)
     series_label: "{tool.name} {tool.mode} c{tool.concurrency} | {fixture.id}"
     bar_label: "{attempt_id} [{classification.replay_timing}]"
@@ -161,7 +162,8 @@ charts:
       fixture), not ordered by any value. A fixture's minimum page count is one page per
       1,000 keys of its row total: FourCast 4,082, NARA 13,541, flat 13,869, blockchain
       143,009. A count follows each tool's listing mechanism; it is not a cost or a speed.
-      An attempt with no bound evidence has no bar. Setup, disclosed wherever these rows
+      Colour encodes the fixture's bucket (legend under the title) and nothing else. An
+      attempt with no bound evidence has no bar. Setup, disclosed wherever these rows
       appear: Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a
       constant tuned on the FourCast bucket (docs/methodology.md); every s7cmd row passed an
       inherited 15,000 ms connect timeout (tools/s7cmd/docs/running.md); the s5cmd fanout
@@ -261,6 +263,7 @@ charts:
         - swath.8e11eb1e0c13.s1  # swath list-tsv c64 | nara-1950-census | nara-screen
         - swath.089535cb4e74.s1  # swath list-tsv c64 | real-changesets | flat-screen
     metric: outcome.max_rss_kb
+    colour_by: target.bucket
     axis_label: peak resident memory of the subject (KiB)
     series_label: "{tool.name} {tool.mode} c{tool.concurrency} | {fixture.id}"
     bar_label: "{attempt_id} [{machine.container_memory_gb} GiB ceiling]"
@@ -330,7 +333,8 @@ charts:
     caption: >-
       Diagnostic rows of an uncalibrated replay instrument: this figure supports no timing,
       rate, ranking or live-S3 claim. Bars follow a fixed order (tool alphabetically, then
-      configuration, then fixture), not any measured value. Peak RSS includes the worker's
+      configuration, then fixture), not any measured value. Colour encodes the fixture's bucket (legend under the title)
+      and nothing else. Peak RSS includes the worker's
       recorded floor (outcome.max_rss_floor_kb, in the CSV), which is sampled and
       approximate: nine plotted peaks fall slightly below it, as benchmark/docs/model.md
       allows, so a peak near the floor does not isolate the subject's own footprint.

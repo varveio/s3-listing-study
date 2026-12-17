@@ -584,16 +584,22 @@ compare specific configurations — a "best per tool" rule quietly changes the
 comparison the next time the release is cut, which is fine for a survey and
 wrong for a head-to-head.
 
-A bar chart may also carry two optional keys. `layout` sets the label
+A bar chart may also carry three optional keys. `layout` sets the label
 column's and the annotation column's widths in px (`label_width`,
 `annotation_width`) and wraps the caption at `caption_chars` characters; with
-it the values and axis ticks print with thousands separators. A chart without
-it is drawn exactly as before the key existed. `row_labels` maps an explicitly
-selected attempt id to a literal label that replaces `series_label` for that
-row: prose, not a template, so braces are refused and it references no field.
-A bar whose value is missing is drawn as no bar at all, labelled `no bound
-evidence` when the row's evidence is not `RESULT_BOUND` and `no value`
-otherwise.
+it the values and axis ticks print with thousands separators. `row_labels` maps
+an explicitly selected attempt id to a literal label that replaces
+`series_label` for that row: prose, not a template, so braces are refused and
+it references no field. `colour_by` names one field, checked like any other
+reference; each distinct value of it gets one colour, named in a legend under
+the title, so colour encodes that field and nothing else. Without these keys a
+chart keeps its geometry, its labels and its colours cycling by row.
+
+One change applies to every bar chart, with or without these keys: a bar whose
+value is missing is drawn as no bar at all, where it used to be a 2 px stub,
+labelled `no bound evidence` when the row's evidence is not `RESULT_BOUND` and
+`no value` otherwise. No bar chart of the 2026-09 release has a missing value,
+and its figures re-render byte-identically.
 
 `best-successful-wall-per-tool` reads success from the row's outcome, not its
 provider state: the subject exited 0 inside its deadline and the worker's
