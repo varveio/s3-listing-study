@@ -11,6 +11,15 @@
 
 > Draft only: this is a factual export of recorded state and bound evidence. It does not promote a claim or turn diagnostics into measurements.
 
+## Disclosure: s7cmd's inherited connect timeout
+
+The one s7cmd attempt here (`s7cmd.7737a126156f.s1`) ran with
+`--connect-timeout-milliseconds 15000`, as its recorded argv shows. That is inherited study setup, fixed in the adapter and
+outside the plan's width and depth settings; it replaces the AWS SDK's default
+of 3.1 s, no committed run record states why it was chosen, and it is a
+non-default setting most other tools do not get
+([`tools/s7cmd/docs/running.md`](../../tools/s7cmd/docs/running.md)).
+
 ## Public projection
 
 This is the record of the FourCast addendum cell of the 2026-12 functional screen (s7cmd recursive-tsv-nosort, c64, discovery depth 4), run from

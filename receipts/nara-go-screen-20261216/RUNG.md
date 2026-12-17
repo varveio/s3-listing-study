@@ -56,6 +56,16 @@ implementation constant, not a command-line setting, and no cell compensates
 for it ([`docs/methodology.md`](../../docs/methodology.md), the 2026-12-16 addenda change;
 the [NARA plan's header](../../benchmark/plans/campaigns/nara-replay/go-screen/nara-1950-census.yaml)).
 
+## Disclosure: s7cmd's inherited connect timeout
+
+Every s7cmd attempt on this rung (all three: `s7cmd.cc80ceb60bce.s1`,
+`s7cmd.13d9eeb44e9a.s1`, `s7cmd.89d899bd1301.s1`) ran with
+`--connect-timeout-milliseconds 15000`, as its recorded argv shows. That is inherited study setup, fixed in the adapter and
+outside the plan's width and depth settings; it replaces the AWS SDK's default
+of 3.1 s, no committed run record states why it was chosen, and it is a
+non-default setting most other tools do not get
+([`tools/s7cmd/docs/running.md`](../../tools/s7cmd/docs/running.md)).
+
 ## Rule 2, NARA to flat
 
 rclone's walk is the one mode the flat plan declares accumulating. For the
