@@ -436,8 +436,8 @@ methodology's "Screen controls and revisits — 2026-12-17"
 (`screen-controls-not-rungs`). They are descriptive: not rungs, no
 eligibility, no original reclassified, the selection unchanged, and nothing
 inferred about cause. Each ran once on the build from Swath `main` at
-`8506a81af0be`, otherwise as its original cell; none is a cell that build was
-qualified on. All ten completed with the staged count, none was
+`8506a81af0be`, otherwise as its original cell apart from the two revisits'
+longer limits, given below; none is a cell that build was qualified on. All ten completed with the staged count, none was
 preempted, and every answer was 2xx except the ps3 revisit's one 4xx
 ([FourCast record](../../receipts/fourcast-screen-controls-20261217/RECORD.md),
 [NARA record](../../receipts/nara-screen-controls-20261217/RECORD.md)).
@@ -567,7 +567,8 @@ originals were, and the ps3 revisit was pressure-graded too.
 Both new arms qualified, and the pre-registered precedence selected `new-a`:
 the release's allocation, with the build's own options at their defaults and
 `HeadObject` off. The old arm's s7cmd attempt is `CAPACITY_FAILED`; the rule
-required the grade of the build's side only. The qualification covers two
+required both sides to be gradable and only the build's side to be
+`TIMING_VALID`. The qualification covers two
 configurations on the NARA fixture, at one box size, one attempt per side:
 
 | arm | tool | attempt | image | rows | answered | grade |
@@ -596,9 +597,11 @@ succeeded (`timing-grades-are-instrument-evidence`;
 Its timers miss admission queues, sleep overshoot, the response write and the
 client's side, so no grade shows that a client saw the deadlines. No row shows
 that its count would be the same without server pressure. The qualification's
-paired attempts and the controls repeated the counts of the cells they
-repeated, but neither separates pressure from the image, the harness revision
-and the instance. In this screen a grade decided two things only: whether a timeout
+paired attempts and the controls repeated the row counts of the cells they
+repeated, and the request counts wherever an expectation was stated (Swath's
+control, with none, answered 5,574 requests against its original's 5,512),
+but neither separates pressure from the image, the harness revision and the
+instance. In this screen a grade decided two things only: whether a timeout
 was unresolved infrastructure, and whether a serial chain could be projected.
 It never bought a larger box.
 
