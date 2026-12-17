@@ -339,8 +339,9 @@ the same GCP zone the campaigns run in. The capture runs held 64 to 128
 requests in flight, so the number was then checked two ways, below, for
 client-side and S3-side load effects. The 2026-09 checks are internal
 controls recorded in the study's working notes; neither is a published receipt,
-and neither can be audited from this repository. The one later serial control,
-for real-changesets in 2026-12, is committed with its data (below).
+and neither can be audited from this repository. The two later serial
+controls, for real-changesets on 2026-12-16 and aws-public-blockchain on
+2026-12-17, are committed with their data (below).
 
 | fixture | region | worker / pivot / structure deadline (ms) | capture concurrency |
 | --- | --- | --- | --- |
@@ -369,7 +370,11 @@ connection it opened; that record, unlike the earlier ones, is committed
 It opened two connections: the client treated the 100th response on the first
 as closing it (`will_close`) and opened a second for the next page; 99 of the
 100 timed pages reused a connection. An earlier attempt the same day,
-which did not count connections, is kept beside it.
+which did not count connections, is kept beside it. On 2026-12-17 the same
+script ran once against aws-public-blockchain, before the post-selection
+diagnostic on that fixture
+([`serial-control-20261217-counted/`](../benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/serial-control-20261217-counted/observation.md)),
+with the same two-connection pattern.
 
 | fixture | deadline | serial p50 | serial mean | p90 | p99 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -377,11 +382,15 @@ which did not count connections, is kept beside it.
 | NBM | 87 | 78.0 | 81.0 | 93 | 190 |
 | NARA | 86 | 92.3 | 95.6 | 104 | 320 |
 | blockchain | 94 | 95.8 | 101.1 | 112 | 423 |
+| blockchain (2026-12-17, counted) | 94 | 113.0 | 115.3 | 129.3 | 295.4 |
 | real-changesets | 122 | 128.5 | 137.0 | 162 | 472 |
 
 Two deadlines sit 11–14% above the serial median (Virginia), two sit 2–7%
 below it (Ohio), and real-changesets' (Oregon, 2026-12-16) sits 5% below
-it. A deadline above the serial median is applied uniformly to
+it. Blockchain's (Ohio) sits 16.8% below the 2026-12-17 control's median, 20.2%
+of the deadline, outside the methodology's tolerance of about 15%; that control
+does not meet the cross-check its plan needs, and one sample cannot say whether
+it or the 2026-09-02 control is typical. A deadline above the serial median is applied uniformly to
 every request; how much wall time it adds depends on each tool's request
 count, shapes and concurrency. One below it is optimistic for everyone.
 Capture load did not push the Ohio deadlines above what a serial client sees.
