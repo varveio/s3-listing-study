@@ -12,13 +12,17 @@ check. This repo is an attempt to fix that: install each tool, read how it
 works, run it, and write down what happened, with enough detail that you can
 check us.
 
-> **Current release: `2026-09-scale-diagnostics`.** Ten tools, replay
-> fixtures from 4 million to 143 million objects, plus single runs of one
-> tool on live S3. The biggest of those: Swath 0.3.2 (the Java implementation,
-> since rewritten in Go) listed a billion objects
-> in under four minutes and ten billion in under twenty, on one VM, each once. It is a set of
-> findings about what each tool does at scale, not a benchmark and not a
-> ranking. **[Read what we found →](RESULTS.md)**
+> **Current release: `2026-12-functional-screen`.** Thirteen tools screened
+> on the Go replay server under pre-registered rules, with ten controls and a
+> four-cell live-S3 stage. It records what completed and what each run
+> returned, not a benchmark and not a ranking; Swath, which we build, was not
+> selected by the draw.
+>
+> **Earlier release: `2026-09-scale-diagnostics`**, not superseded: the
+> Java-era scale diagnostics, ten tools on replay fixtures from 4 million to
+> 143 million objects plus single live-S3 runs of Swath's Java implementation,
+> which listed a billion objects in under four minutes and ten billion in
+> under twenty, on one VM, each once. **[Read what we found →](RESULTS.md)**
 
 ## Who is behind this
 
@@ -79,16 +83,16 @@ with the runs behind each sentence, is on the [findings page](RESULTS.md).
 | You want | Go to |
 | --- | --- |
 | The short version | [`RESULTS.md`](RESULTS.md) |
-| Every number and attempt id | [the release report](results/2026-09-scale-diagnostics/REPORT.md) |
-| The raw rows, one JSON object per run | [`results/2026-09-scale-diagnostics/`](results/2026-09-scale-diagnostics/) and the [release contract](results/README.md) |
+| Every number and attempt id | the release reports: [2026-12](results/2026-12-functional-screen/REPORT.md), [2026-09](results/2026-09-scale-diagnostics/REPORT.md) |
+| The raw rows, one JSON object per run | [`results/2026-12-functional-screen/`](results/2026-12-functional-screen/), [`results/2026-09-scale-diagnostics/`](results/2026-09-scale-diagnostics/) and the [release contract](results/README.md) |
 | How one tool lists, and how it did here | [`tools/`](tools/README.md), one page per tool |
 | How the replay instrument works and where it is wrong | [`docs/instrument.md`](docs/instrument.md) |
 | The plan we wrote before running anything | [`docs/methodology.md`](docs/methodology.md) |
 | The harness itself | [`benchmark/`](benchmark/README.md) |
 
 Every tool page has the same shape: what the tool is, how its listing works
-under the hood (with links into its source), what we saw in the current
-release, what we saw in the earlier groundwork runs, and what is still open.
+under the hood (with links into its source), what we saw in the
+`2026-09-scale-diagnostics` release, what we saw in the earlier groundwork runs, and what is still open.
 
 ## How we work
 
@@ -118,6 +122,7 @@ need no bucket, no credentials and no network.
 ```sh
 uv sync            # or: python3 -m venv .venv && .venv/bin/pip install -e .
 uv run pytest      # the whole suite
+uv run python -m benchmark.public_validate --release-dir results/2026-12-functional-screen
 uv run python -m benchmark.public_validate --release-dir results/2026-09-scale-diagnostics
 ```
 

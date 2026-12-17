@@ -8,10 +8,13 @@ everyone, and this page only says where things live and what not to do.
 
 A community study of how S3 listing tools behave at scale: install each tool,
 read its docs and source, run it, publish the run. The current release is
-`results/2026-09-scale-diagnostics/`, a **diagnostic** release: its
+`results/2026-12-functional-screen/`, a functional screen of thirteen tools on
+the Go replay server with a four-cell live-S3 stage; the earlier
+`results/2026-09-scale-diagnostics/` is not superseded and remains the record
+of the Java-era scale diagnostics. Both are **diagnostic** releases: each
 `manifest.json.claim_ceiling` says it is not a calibrated benchmark and not a
-ranking, and no page in this repository may claim more than that ceiling
-permits. The vocabulary for that is in
+ranking, and no page in this repository may claim more than the ceiling of
+the release it cites permits. The vocabulary for that is in
 [`benchmark/docs/publishing.md`](benchmark/docs/publishing.md).
 
 Varve maintains this repository and builds one of the tools ([Swath](https://github.com/varveio/swath)).

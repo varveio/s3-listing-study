@@ -158,7 +158,7 @@ so they cannot say whether the server or the subject stalled or wrote, and
 nothing here is exported in a release row.
 
 The server itself is pinned per attempt by image digest
-(`replay.server_image_digest` in each row). The current release used several
+(`replay.server_image_digest` in each row). The 2026-09 release used several
 server builds across its campaigns, up to five on one fixture; the digests are
 in the rows and in `manifest.json.images.replay_server_image_digests`.
 
