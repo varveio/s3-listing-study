@@ -46,11 +46,12 @@ the same, verified, with a difference of 0).
 | HTTP status classes | 143,040 2xx, nothing else; 5xx counter 0 | 271,952 2xx, nothing else; 5xx counter 0 |
 | peak RSS (KiB) | 57,464 | 349,100 |
 
-s7cmd returned the full count. It includes the fixture's nine zero-byte keys
-ending in `/`, two of which, `v1.0/` and `v1.1/`, come back as objects of
-their own prefix's delimiter listing, the case the plan header said no
-committed run had exercised. A matching total is what listing every one of
-them gives; on its own it does not show each was listed.
+The staged count includes the fixture's nine zero-byte keys ending in `/`.
+The plan expected two of them, `v1.0/` and `v1.1/`, to come back as objects of
+their own prefix's delimiter listing, a mechanism for which its header cites
+NARA's depth-4 attempt (`s7cmd.89d899bd1301.s1`) as aggregate evidence. s7cmd
+returned the full count, which is consistent with that expectation; a matching
+total does not by itself show that each marker was listed.
 
 ## Requests against the plan header's expectations
 
@@ -109,10 +110,12 @@ largest sampled anonymous memory was 124,260,352 bytes (730 samples) and
 nearly all of each charge was not the process's own memory. Each subject wrote
 its listing as text to the container's disk during the run, and pages written
 are charged to the writer's cgroup, so page cache is the likely remainder; the
-records do not break the charge down further. The published products, gzipped
-after the run, are 4,296,877,995 bytes (`native/listing.tsv.gz`) and
+records do not break the charge down further. The listing products, gzipped
+locally after the run, were 4,296,877,995 bytes (`native/listing.tsv.gz`) and
 4,300,447,714 bytes (`native/listing.txt.gz`)
-(`attempts[].evidence.result.product.size_bytes` in `receipt.json`). Host
+(`attempts[].evidence.result.product.size_bytes` in `receipt.json`); their
+sizes are recorded, and the listings themselves were not retained (both
+requests set product retention off). Host
 memory pressure stayed low: `some_avg10_max` 0.08 and 0.0
 (`host_resources.pressure.memory`, host-wide). Host IO pressure reached
 `some_avg10_max` 39.23 and 31.92 (`host_resources.pressure.io`, host-wide, so

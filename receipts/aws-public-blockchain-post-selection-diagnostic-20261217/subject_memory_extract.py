@@ -6,8 +6,8 @@ each `result.json`: `execution.cgroup` (memory.current, memory.peak and
 memory.events read before and after the run) and, with the replay host evidence
 opted in, the subject's anonymous memory in every host sample
 (`replay_evidence.host.samples[].subject_anon_bytes`). This copies those
-fields, unchanged, and the largest sampled anonymous figure; nothing is
-derived beyond that maximum. Each copy's sha256 is recorded so it can be
+fields, unchanged, with two derived figures: the largest sampled anonymous
+figure and the number of samples it was taken over. Each copy's sha256 is recorded so it can be
 checked against the grading extract's `result_sha256` for the same attempt.
 
 Usage (from the repository root):
