@@ -151,6 +151,12 @@ ALLOWLIST: Mapping[str, Any] = {
         "server_image_digest": LEAF,
         # Present only on a row whose server answered HEAD; absent otherwise.
         "head_object": LEAF,
+        # Present only where the replay document states the implementation
+        # (every Go row); absent on rows recorded before it did.
+        "server_implementation": LEAF,
+        # Go rows only: the timing gate's request count per shape, from the
+        # server's own per-shape request meters in the bound evidence.
+        "requests_by_shape": CONFIG_MAP,
         "latency_model": {
             "deadlines_ms": CONFIG_MAP,
             "scale": LEAF,
@@ -188,6 +194,8 @@ ALLOWLIST: Mapping[str, Any] = {
         "listing_seconds": LEAF,
         "max_rss_kb": LEAF,
         "max_rss_floor_kb": LEAF,
+        "user_cpu_seconds": LEAF,
+        "system_cpu_seconds": LEAF,
         "started_at": LEAF,
         "finished_at": LEAF,
     },
@@ -697,6 +705,7 @@ def public_row(
     )
     row_count = unset(bound["row_count"])
     wall_seconds = unset(bound["wall_seconds"])
+    execution = as_mapping(result.get("execution"))
     plan_path = spec.plans.get(str(db_row["group_id"]))
     row: dict[str, Any] = {
         "schema_version": ROW_SCHEMA_VERSION,
@@ -792,6 +801,10 @@ def public_row(
             "listing_seconds": listing_seconds,
             "max_rss_kb": unset(bound["max_rss_kb"]),
             "max_rss_floor_kb": unset(bound["max_rss_floor_kb"]),
+            # The subject's own CPU time, as the worker's rusage recorded it in
+            # the bound result; null where the subject never ran.
+            "user_cpu_seconds": _seconds(execution.get("user_cpu_seconds")),
+            "system_cpu_seconds": _seconds(execution.get("system_cpu_seconds")),
             "started_at": result.get("started_at"),
             "finished_at": result.get("finished_at"),
         },
@@ -867,7 +880,39 @@ def _replay_block(
         # The digest names the binary, not this setting. A row that never set it
         # keeps exactly the keys it always had.
         block["head_object"] = True
+    implementation = backend.get("server_implementation")
+    if isinstance(implementation, str) and implementation:
+        # A row recorded before the document stated it keeps its keys.
+        block["server_implementation"] = implementation
+        if implementation == "go":
+            block["requests_by_shape"] = _requests_by_shape(detail)
     return block
+
+
+def _seconds(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def _requests_by_shape(detail: object) -> dict[str, float] | None:
+    """The timing gate's per-shape request counts, or ``None`` where it has none.
+
+    Read from the assessment `report.report_rows` bound to the row, which takes
+    them from the server's own per-shape request meters. A shape the gate saw no
+    request of is absent; no figure is computed here.
+    """
+    shapes = detail.get("shapes") if isinstance(detail, Mapping) else None
+    if not isinstance(shapes, Mapping):
+        return None
+    counts = {
+        str(shape): float(figures["requests"])
+        for shape, figures in sorted(shapes.items())
+        if isinstance(figures, Mapping)
+        and isinstance(figures.get("requests"), (int, float))
+        and not isinstance(figures.get("requests"), bool)
+    }
+    return counts or None
 
 
 WITHHELD = "private result store; the public fields are projected into this row"

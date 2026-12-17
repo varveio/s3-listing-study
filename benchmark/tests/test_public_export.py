@@ -1527,3 +1527,99 @@ def test_render_draws_nothing_for_a_release_that_declares_no_charts(
     (tmp_path / "publication").mkdir()
     (tmp_path / "publication" / "test-release.charts.yaml").write_text(CHARTS)
     assert public_render.main(["--release-dir", str(release)]) == 0
+
+
+# ── additive row fields ───────────────────────────────────────────────────────
+
+
+def test_a_go_row_states_its_server_and_its_requests_by_shape_and_older_rows_do_not() -> None:
+    backend = {
+        "server_image_uri": "registry.example/swath-replay@sha256:" + "c" * 64,
+        "serving_mode": "sorted",
+        "latency_model": "none",
+    }
+    bound = {"capacity_status": "uncalibrated", "replay_state": "COMPLETE", "replay_timing": "-"}
+    detail = {
+        "state": "TIMING_VALID",
+        "shapes": {
+            "worker_page": {"requests": 252100.0, "overruns": 0.0},
+            "structure_probe": {"requests": 475.0, "overruns": 2.0},
+        },
+        "reasons": [],
+    }
+
+    def block(detail: object, **extra: object) -> dict[str, Any]:
+        document = {"backend": {**backend, **extra}, "allocation": {}}
+        projected = public_export._replay_block(document, bound, detail, None)
+        assert projected is not None
+        public_export.check_allowlist(projected, public_export.ALLOWLIST["replay"], "replay")
+        return projected
+
+    go = block(detail, server_implementation="go")
+    assert go["server_implementation"] == "go"
+    assert go["requests_by_shape"] == {"structure_probe": 475.0, "worker_page": 252100.0}
+    # A Go row the gate could not read has no per-shape counts, never zeros.
+    assert block(None, server_implementation="go")["requests_by_shape"] is None
+    assert block({"shapes": {}}, server_implementation="go")["requests_by_shape"] is None
+    # A row whose document predates the field keeps exactly the keys it had.
+    older = block(detail)
+    assert "server_implementation" not in older and "requests_by_shape" not in older
+
+
+def test_the_subjects_cpu_seconds_come_from_the_bound_result_or_are_null(tmp_path: Path) -> None:
+    def campaign(directory: Path) -> tuple[sqlite3.Connection, str]:
+        con = fixture_ledger(directory)
+        execution = {
+            "timed_out": False,
+            "subreaper_enabled": True,
+            "process_tree_clean": True,
+            "process_group_empty": True,
+            "descendants_empty": True,
+            "max_rss_kb": 1024,
+            "elapsed_ns": 2_500_000_000,
+            "cgroup": {"oom_delta": 0, "oom_kill_delta": 0},
+            "user_cpu_seconds": 1.25,
+            "system_cpu_seconds": 0.5,
+        }
+        write_evidence(
+            record(con, directory, tool="alpha", digest="aaaa", purpose="diagnostic"),
+            wall_seconds=2.5,
+            execution=execution,
+        )
+        record(con, directory, tool="alpha", digest="cccc", purpose="diagnostic", state="FAILED")
+        return con, adapter_root(directory, "alpha")
+
+    release = export(tmp_path, tmp_path / "out", campaign=campaign)
+    by_id = {row["attempt_id"]: row["outcome"] for row in release.rows}
+    assert (
+        by_id["alpha.aaaa.s1"]["user_cpu_seconds"],
+        by_id["alpha.aaaa.s1"]["system_cpu_seconds"],
+    ) == (
+        1.25,
+        0.5,
+    )
+    assert by_id["alpha.cccc.s1"]["user_cpu_seconds"] is None
+    assert public_validate.validate(tmp_path / "out" / "test-release") == []
+    assert public_export._seconds(True) is None and public_export._seconds("1") is None
+
+
+def test_no_new_field_is_a_rate() -> None:
+    """The fields added after 2026-09 are counts and seconds; the rates the row
+    schema already carries are named so a release spec can decide about them."""
+    added = {
+        ("replay", "server_implementation"),
+        ("replay", "requests_by_shape"),
+        ("outcome", "user_cpu_seconds"),
+        ("outcome", "system_cpu_seconds"),
+    }
+    for block, field in added:
+        assert field in public_export.ALLOWLIST[block]
+        assert "per_second" not in field and "per_sec" not in field
+    rates = {
+        f"{block}.{field}"
+        for block, spec in public_export.ALLOWLIST.items()
+        if isinstance(spec, dict)
+        for field in spec
+        if "per_sec" in field
+    }
+    assert rates == {"derived.wall_keys_per_second", "native_summary.keys_per_sec"}
