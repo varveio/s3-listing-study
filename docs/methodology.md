@@ -884,16 +884,37 @@ the selected configurations may run on a replay fixture outside the selection
 rungs before calibration, to see whether they complete there. Such a stage is
 not a rung: it enters no eligibility and changes no selection, and rules 2 and
 3 do not apply to it. Its reviewed plan names, before its data, the staged
-count and any per-mode exclusion, and the latency cross-check above for its
-deadlines. One attempt per configuration, `purpose: diagnostic` under
-`capacity_status: uncalibrated`, on Spot. An attempt completes when it meets
-rule 1's conditions: subject and worker exit zero, a recorded row count with
-no row-count error, evidence `RESULT_BOUND`, replay evidence `COMPLETE`, and
-the staged count. A provider-confirmed Spot preemption gets one identical
-replacement; nothing else is re-run, and every attempt stays in the data. Its
-rows are diagnostic and uncalibrated: they say whether a configuration
-completed, with its count and memory, and they are never compared by wall
-time, with each other or with any other row.
+count and any per-mode exclusion. One attempt per configuration, `purpose:
+diagnostic` under `capacity_status: uncalibrated`, on Spot. An attempt
+completes when it meets rule 1's conditions: subject and worker exit zero, a
+recorded row count with no row-count error, evidence `RESULT_BOUND`, replay
+evidence `COMPLETE`, and the staged count. A provider-confirmed Spot
+preemption gets one identical replacement; an instrument refusal (the server
+not starting, or evidence incomplete for an infrastructure reason) is recorded
+and reported for a reviewed decision rather than replaced automatically;
+nothing else is re-run, and every attempt stays in the data. Its rows are
+diagnostic and uncalibrated: they say whether a configuration completed, with
+its count and memory, and they are never compared by wall time, with each
+other or with any other row.
+
+The latency cross-check above is taken for such a stage as three serial
+controls by the counted method of
+[`instrument.md`](instrument.md#where-the-deadlines-come-from): same bucket,
+unsigned, from the runner's zone, each started at least 30 minutes after the
+previous one ended, and all three committed whatever they show. The figure
+compared with the worker-page deadline is the median of the three p50s, and
+the tolerance is the one above, read as at most 15 % of the deadline. Within
+it, the precondition is met. Outside it, the stage may still run, because its
+rows carry no timing statement of any kind: the deadlines stay the declared
+treatment, but the cross-check that would let them stand for the live bucket
+has failed. Every page where such rows appear then states the miss, with the
+three p50s and the deadline; the rows' wall seconds are recorded as a
+property of the attempt only; and nothing about elapsed time on that fixture
+is said from them, in prose either, with no estimate of duration and no
+projection. A stage that is to support a timing statement on that fixture
+needs deadlines re-derived from a fresh capture first. For the 2026-12
+blockchain stage, the control already taken on 2026-12-17 (01:27Z) counts as
+the first of the three.
 
 ### Stage 2 — focused real-S3 validation
 
