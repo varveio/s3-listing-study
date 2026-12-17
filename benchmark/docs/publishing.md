@@ -65,8 +65,9 @@ uv run python -m benchmark.public_validate \
 ```
 
 `--cache-dir` is a content-addressed read-through cache over the evidence store.
-The evidence is immutable, so the cache buys a cheap re-run and one less way for
-a transient read failure to change a release.
+The evidence is immutable, so the cache buys a cheap re-run. Only a successful
+read is cached: a failed one is tried again on the next read, never remembered
+as a missing object.
 
 To redraw only the figures after a chart-spec edit:
 
@@ -159,9 +160,13 @@ to.
 | `replay.requests_by_shape` | Go replay rows | the timing gate's per-shape request counts (`replay_timing_assessment`, over the server's own per-shape request meters in the bound `result.json`); `null` where the gate read none, and a shape with no request is absent |
 | `outcome.user_cpu_seconds`, `outcome.system_cpu_seconds` | every row; `null` where the subject never ran, where the evidence is not `RESULT_BOUND`, or where the worker had no resource usage (below) | the worker's rusage of the subject, in the `result.json` binding accepted (`execution`) |
 
-They are not in `summary.csv`, and no rate was added. A field taken from the
-result is projected only from the result binding accepted: an attempt whose
-evidence is `IDENTITY_MISMATCH` or `RESULT_MISMATCH` has null CPU figures.
+They are not in `summary.csv`, and no rate was added. Every field taken from
+`result.json` (the CPU figures, and also the argv, tool version, timeout flag,
+start and finish times, replay counters and evidence entries) is projected
+only from the result binding accepted, and only if the bytes read for the
+projection hash to the bytes binding read: an attempt whose evidence is
+`IDENTITY_MISMATCH` or `RESULT_MISMATCH` carries none of them, and a result
+that changed between the two reads refuses the export.
 
 **When the worker had no resource usage.** The worker records 0.0 for both CPU
 times and 0 for peak RSS when it could not read the subject's resource usage,
@@ -199,22 +204,45 @@ uses it.
 2026-09, which does not state it and is held to nothing below. When a
 release's ceiling sets it false:
 
-- the rows carry no rate: `derived` holds only `formula_version`, and
-  `native_summary` has no `keys_per_sec`;
-- `summary.csv` has no `wall_keys_per_second` column;
-- a chart spec is refused, before anything is written, if any of its entries
-  (pending ones included) plots, labels, selects, orders or lists in its CSV a
-  wall-time or rate field (`public_render.WALL_TIME_FIELDS`: wall and listing
-  seconds, the derived and native rates, the native durations, preparation
-  seconds) or picks `best-successful-wall-per-tool`; only its prose keys
-  (title, caption, axis labels) are not read. The export, the reseal and the
-  renderer all apply this;
+- every row fits the public allowlist, `derived` holds exactly
+  `{formula_version}` (formula version 1 defines `wall_keys_per_second` and
+  `formula_version`; the rate is left out), and `native_summary`, when present,
+  holds only keys of `{objects, listing_duration_ms, duration_ms,
+  peak_in_flight, api_calls, probe_latency}`: the exporter's own fixed
+  projection without `keys_per_sec`, closed because the projection is,
+  whatever a tool's native file holds (`public_export.NO_WALL_DERIVED_KEYS`,
+  `NO_WALL_NATIVE_KEYS`);
+- `summary.csv`'s header is exactly the summary columns without
+  `wall_keys_per_second`;
+- a chart may reference only the leaf fields below, in its metric, axes,
+  labels (`{...}` placeholders), selection (`where` keys) and CSV columns. Its
+  keys are a closed set (`id`, `status`, `kind`, `title`, `caption`,
+  `axis_label`, `x_label`, `y_label`, `metric`, `x`, `y`, `csv_columns`,
+  `series_label`, `bar_label`, `select`), its selection takes only
+  `attempt_ids`, `where` and `pick: all`, and any other reference, a parent
+  mapping such as `outcome` included, refuses the chart spec before anything
+  is written. Export, reseal, renderer and validator share the one check
+  (`public_render.permitted_without_wall_time`), and the reseal and the
+  renderer check the committed rows' shape before using them;
 - `outcome.wall_seconds` stays in every row: it is a recorded property of the
   run, which every run record carries, and the ceiling forbids comparing by it,
-  not recording it;
-- the validator checks the same things from the committed files: no rate key
-  in a row, no rate column in `summary.csv`, no chart CSV column over a
-  wall-time or rate field.
+  not recording it.
+
+The fields a chart may reference under this ceiling
+(`public_render.NO_WALL_CHART_FIELDS`, with two free maps), and nothing else:
+
+| Kind | Fields |
+| --- | --- |
+| identity and labels | `attempt_id`, `case_id`, `group_id`, `attempt`, `tool.name`, `tool.version`, `tool.mode`, `tool.product`, `tool.concurrency`, `tool.config.<knob>`, `target.bucket`, `target.region`, `target.prefix`, `target.auth_role`, `fixture.id`, `machine.type`, `machine.vcpus`, `machine.memory_gb`, `machine.container_memory_gb`, `machine.subject_vcpus` |
+| counts | `outcome.row_count`, `fixture.object_count` |
+| request counts | `replay.requests.before`, `replay.requests.after`, `replay.errors.before`, `replay.errors.after`, `replay.requests_by_shape.<shape>` |
+| memory | `outcome.max_rss_kb`, `outcome.max_rss_floor_kb` |
+| CPU seconds | `outcome.user_cpu_seconds`, `outcome.system_cpu_seconds` |
+| grades and statuses | `classification.purpose`, `classification.publication_status`, `classification.capacity_status`, `classification.replay_timing`, `state.provider`, `state.evidence`, `outcome.subject_exit_code`, `outcome.worker_exit_code`, `outcome.timed_out`, `replay.evidence_state`, `replay.timing_state`, `replay.server_implementation`, `replay.serving_mode` |
+
+A field the row schema gains later is refused under this ceiling until it is
+judged and added here. The validator checks the row shape, the summary header
+and every chart CSV column against the same rules.
 
 ## What the validator checks
 
@@ -254,8 +282,9 @@ It checks exactly these:
   `fixtures.json`; and every row's fixture digest is the one `fixtures.json`
   records for that fixture.
 - **The claim ceiling.** It is a non-empty map of booleans, and under
-  `wall_time_comparison: false` the rows, `summary.csv` and chart CSVs carry no
-  rate or wall-time figure (above).
+  `wall_time_comparison: false` every row fits its closed shape, the
+  `summary.csv` header is exactly the permitted one, and every chart CSV column
+  is a permitted leaf field (above).
 
 ### Where a fixture's count comes from
 
@@ -278,9 +307,12 @@ three it is: the manifest is missing from the store, it cannot be read (or is
 not a SeekParquet manifest with a row count per part), or its bytes do not
 hash to the fixture digest. A release does not ship a count it could not
 verify; a fixture removed from the store after its campaign would block the
-release until it is restored. One fixture id referenced with two digests is
-refused before any row is projected, so a count verified against one digest is
-never published beside the other. A parts fixture keeps the staged summary.
+release until it is restored. Before any row is projected, the export also
+refuses a staged SeekParquet fixture with no public fixture identity (a
+fixture URI outside `/fixtures/`, whose count could be neither verified nor
+published), and one fixture id referenced with two digests or two layouts, so
+a count verified against one is never published beside the other. A parts
+fixture keeps the staged summary.
 
 Otherwise `object_count` is `null` and the `fixture-metadata-not-staged`
 disclosure names the fixture. A parts fixture whose store holds no
@@ -472,12 +504,16 @@ refused, and directories are created along the resolved path that was
 checked. The guard follows symlinks; it does not detect hard links to frozen
 files, and it knows nothing of writes by other tools.
 
-**Writes stay inside the release being written.** Before its first write,
-an export or reseal refuses if the release directory, an index file or any
-destination is a symbolic link or resolves outside the release directory (the
-index files: outside the results root), and it writes each file by atomic
-replacement in its own directory, so a link left at a destination is replaced
-rather than written through. The guard prevents an export from writing outside
+**Writes stay inside the release being written.** The output root (for a
+reseal, the release directory's parent) is resolved once, first; every later
+check and write is anchored to it, with final components left unresolved so a
+link there is seen, and the frozen-release guard also sees the paths as
+written. Before its first write, an export or reseal refuses if the release
+directory, an index file or any destination is a symbolic link or resolves
+outside the release directory (the index files: outside the results root), and
+it writes each file through an exclusively created temporary file renamed into
+place, so a link left at a destination is replaced rather than written
+through. The guard prevents an export from writing outside
 its own release directory by mistake (stale paths, symlinks left in a tree); it
 is not a defence against someone who deliberately hard-links files between
 release directories in a working tree, which review of the release PR covers.
