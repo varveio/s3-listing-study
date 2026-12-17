@@ -50,14 +50,22 @@ against today's capsules means writing a new plan. The campaign plan that
 renders at HEAD is the separate diagnostic revisit on
 [NBM](campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml), which runs
 after the selection. The timed comparative stage on NARA (the methodology's
-"A timed comparative stage on NARA — 2026-12-17"), not yet run, is in
+"A timed comparative stage on NARA — 2026-12-17") is in
 [`nara-replay/timed-20261217/`](campaigns/nara-replay/timed-20261217/calibration-candidate/nara-1950-census.yaml):
 a canary, the old side of the replay build's qualification for the stage
 (`qualification-v0.6.0/`, which differs from `calibration-candidate/` only in
 the replay image), and the two calibration arms (`calibration-candidate/` and
-`calibration-control/`, which differ only in the server's allocation). Its
-measurement plan is written from the methodology, and committed with the
-calibration record it depends on, only after calibration has run.
+`calibration-control/`, which differ only in the server's allocation). Those
+have run: the records are
+[qualification](../../receipts/nara-timed-qualification-20261217/RECORD.md)
+and [calibration](../../receipts/nara-timed-calibration-20261217/RECORD.md).
+Its [measurement plan](campaigns/nara-replay/timed-20261217/measurement/nara-1950-census.yaml),
+written from the methodology and committed with the calibration record it
+depends on, has not run.
+Beside them, `default-width-candidate/` and `default-width-control/` hold
+the stage's addendum (the methodology's "The timed NARA stage: the
+documented default where the exception substituted"): Swath at its default
+width, 64, as diagnostic rows reported apart from the stage's comparison.
 Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.

@@ -1981,16 +1981,18 @@ _TIMED_ALLOCATIONS = {
     "qualification-v0.6.0": ("diagnostic", "uncalibrated", 16, 32),
     "calibration-candidate": ("diagnostic", "uncalibrated", 16, 32),
     "calibration-control": ("diagnostic", "uncalibrated", 48, 96),
+    "default-width-candidate": ("diagnostic", "uncalibrated", 16, 32),
+    "default-width-control": ("diagnostic", "uncalibrated", 48, 96),
 }
 
 
-@pytest.mark.parametrize("arm", _TIMED_ARMS)
+@pytest.mark.parametrize("arm", sorted(_TIMED_ALLOCATIONS))
 def test_the_timed_nara_arms_differ_only_as_registered(arm: str) -> None:
     """Every arm: n4-highcpu-64, subject 8 vCPU / 16 GiB, the screen's 1,800 s,
     the rung's fixture, deadlines and server settings; the build, except
     v0.6.0 for the canary and the qualification's old side; the server 16 vCPU
     / 32 GiB except in the control's 48 / 96; purpose and capacity status as
-    registered."""
+    registered. The default-width addendum's two arms are held to the same."""
     purpose, status, replay_vcpus, replay_memory = _TIMED_ALLOCATIONS[arm]
     for case in _timed_plan(arm).cases:
         assert case.replay is not None
@@ -2014,6 +2016,98 @@ def test_the_timed_nara_arms_differ_only_as_registered(arm: str) -> None:
         )
         assert resources.container_memory_gb == 16
         assert (case.timeout_s, case.purpose, case.reps) == (1800, purpose, 1)
+
+
+def _default_width_addendum() -> str:
+    methodology = (ROOT / "docs/methodology.md").read_text()
+    start = methodology.index(
+        "**The timed NARA stage: the documented default where the exception\nsubstituted"
+    )
+    return " ".join(methodology[start : methodology.index("\n### Stage 2", start)].split())
+
+
+def test_the_timed_nara_default_width_rule_adds_each_substituted_tools_default() -> None:
+    """The addendum's rule, applied to the stage's roster: a tool whose stage
+    cell is not its documented default (the exception substituted it) runs that
+    default in both default-width plans, and no other tool does. Today that is
+    Swath list-tsv at width 64 alone, the configuration of its NARA screen row
+    the addendum cites; each plan is its stage arm with only the width
+    changed."""
+    addendum = _default_width_addendum()
+    assert (
+        "Any tool whose configuration in the timed stage was substituted by the "
+        "too-few-samples exception also runs its documented-default configuration, "
+        "at the stage's allocation, image set and fixture, as diagnostic rows "
+        "reported separately: three attempts at the candidate allocation, one per "
+        "measurement block, each on a fresh VM, and one attempt against the "
+        "calibration's 48 vCPU control server."
+    ) in addendum
+    substituted = {}
+    for case in _timed_plan("calibration-candidate").cases:
+        defaults, _ = _TIMED_DEFAULTS[case.tool]
+        if not defaults.items() <= dict(case.config).items():
+            substituted[case.tool] = defaults
+    assert substituted == {"swath": {"concurrency": 64}}
+    rows = _nara_screen_rows()
+    width64 = rows["swath.8e11eb1e0c13.s1"]
+    assert width64["tool"]["concurrency"] == 64
+    assert width64["replay"]["timing_state"] == "INSUFFICIENT_EVIDENCE"
+    assert "`swath.8e11eb1e0c13.s1`" in addendum
+    for arm, stage_arm in (
+        ("default-width-candidate", "calibration-candidate"),
+        ("default-width-control", "calibration-control"),
+    ):
+        (case,) = _timed_plan(arm).cases
+        (stage,) = [c for c in _timed_plan(stage_arm).cases if c.tool == "swath"]
+        assert (case.tool, case.mode) == ("swath", "list-tsv")
+        assert dict(case.config) == {**dict(stage.config), "concurrency": 64}
+        assert case.replay is not None and stage.replay is not None
+        assert case.replay.canonical_json() == stage.replay.canonical_json()
+        assert (case.resources, case.timeout_s, case.purpose, case.auth_role) == (
+            stage.resources,
+            stage.timeout_s,
+            "diagnostic",
+            stage.auth_role,
+        )
+        assert dict(stage.config)["concurrency"] == 16
+        assert f"[`{arm}/`]" in addendum
+
+
+def test_the_timed_nara_default_width_figures_are_what_the_gate_keeps_ungraded() -> None:
+    """The per-shape and resource figures the addendum records for an attempt
+    refused only for too few resource samples are the ones the gate returns for
+    such an attempt, with its state INSUFFICIENT_EVIDENCE."""
+    from benchmark import replay as replay_contract
+    from tests.test_replay import timing_config, timing_evidence
+
+    assessment = replay_contract.replay_timing_assessment(
+        timing_config(), timing_evidence(mean_ratio=1.05, overruns=0, cpu=(0.5,) * 4)
+    )
+    assert assessment["state"] == replay_contract.INSUFFICIENT_EVIDENCE
+    assert assessment["reasons"] == ["replay has fewer than 5 resource samples"]
+    shapes = assessment["shapes"]
+    assert isinstance(shapes, dict) and shapes
+    named = (
+        "requested_ms",
+        "requests",
+        "request_mean_ms",
+        "mean_ratio",
+        "overruns",
+        "overrun_fraction",
+    )
+    assert all(set(shape) == set(named) for shape in shapes.values())
+    addendum = _default_width_addendum()
+    for field in named:
+        assert f"`{field}`" in addendum
+    resource = assessment["resource"]
+    assert isinstance(resource, dict)
+    assert set(resource) == {
+        "samples",
+        "high_cpu_samples",
+        "high_cpu_fraction",
+        "high_cpu_threshold",
+    }
+    assert "`replay_timing_detail`" in addendum and "`replay_timing_assessment`" in addendum
 
 
 def test_each_timed_nara_qualification_pair_differs_only_in_the_replay_image() -> None:

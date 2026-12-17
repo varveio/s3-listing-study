@@ -903,6 +903,10 @@ own launch in the block's registered order, with `--repeat` from block 2.
 One launch per cell is a procedure, not a harness check: the Batch path keeps
 plan order and does not shuffle. A block's replacements are dispatched after
 it settles and before the next block starts.
+The stage's default-width addendum adds one launch after each block and its
+replacements have settled, before the next block: `default-width-candidate/`
+(with `--repeat` from block 2), and after block 3 `default-width-control/`
+too, each with the stage's terms and image set.
 
 Nor does `classify` read these groups' preemptions: it needs a rules file.
 A confirmed Spot preemption, the one replacement a diagnostic or control
