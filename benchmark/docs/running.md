@@ -352,6 +352,13 @@ submitting checkout's: the rendered request carries the module's digest, and
 the job refuses, with a record saying so, when the toolbox carries other code.
 It need not be the toolbox the live cells run on.
 
+**Where it sends.** Only to `<bucket>.s3.<region>.amazonaws.com` on port 443
+over TLS, with the bucket, region and prefix validated again in the job (a
+bucket of lowercase letters, digits and hyphens, an AWS region name, a prefix of
+S3's safe key characters); there is no endpoint option. An argument that fails
+its shape is a recorded refusal that records no value of it. Redirects are not
+followed: a 3xx is a status like any other.
+
 **How the credential reaches it.** Only as a signed case's does: the job's
 `environment.secretVariables` maps `S3_STUDY_AWS_CREDENTIAL` to the secret
 version, Batch resolves it as the authenticated worker identity (the only one
@@ -361,22 +368,27 @@ and never prints, logs, hashes or stores it; a request's headers and
 signature, and any response body, are never kept. Without the variable the
 check refuses before sending anything.
 
-**What it sends.** At most six requests, serially, over one connection, with no
-retries, under the User-Agent
+**What it sends.** At most six requests, serially, over one connection that is
+opened once and never reopened (if the server closes it, every later request
+is recorded as `connection_lost`, and the record counts the connections it
+opened), with no retries, under the User-Agent
 `s3-listing-study-access-check/1 (+https://github.com/varveio/s3-listing-study)`:
 
 1. an unsigned `ListObjectsV2` first page (up to 1,000 keys) of the prefix:
-   passes on 200 with at least one key;
+   passes on 200 with a well-formed page of at least one key (an explicit
+   `IsTruncated` of `true` or `false`, every key under the prefix, keys in
+   increasing UTF-8 byte order, decimal sizes);
 2. the same page signed: passes on 200 with the same (key, size, ETag) rows in
-   the same order;
+   the same order and the same truncation flag;
 3. a signed `HeadObject` on the page's first key: passes on 200 with the
    listing's size and ETag;
 4. a signed `HeadObject` on a key absent from the bucket: passes on 404. The
    key is the first key plus `!s3-listing-study-absent-` and 16 hex digits of
    its SHA-256, so it sorts right after the first key; it is used only if the
-   page itself proves it absent (it sorts between the page's first and last
-   keys and is not on the page, or the page is the whole listing), and the
-   check fails without sending it otherwise;
+   page itself proves it absent: it sorts inside the page's key range and is
+   not among its keys, the range ending at the last key of a truncated page
+   and at the end of the prefix for a complete one. Otherwise the check fails
+   without sending it;
 5. and 6. the same two `HeadObject` requests unsigned, recorded whatever they
    answer: some tools send `HeadObject` unsigned.
 
@@ -386,18 +398,25 @@ check failed and why.
 
 **The record.** `access-check-record.json`
 (`s3-listing-study/live-access-check-record/1`), written create-only for every
-outcome, refused runs included: the job name, the plan and its digest, bucket,
-prefix, region, the signing role's name, the toolbox digest and harness
-revision, the client (Python's `http.client` and version, the module's digest,
-the User-Agent), each request (check, method, signed or not, key and query,
-status, timestamps; for a listing its key count, truncation, first and last
-keys and a SHA-256 over its (key, size, ETag) rows; for a HEAD its
-`Content-Length` and `ETag`; for a refused listing S3's error code token), the
-absent key and why it is absent, a verdict per check, and `outcome`: `pass`,
-`fail` or `refused`. It names the credential only as "the job's secret
-variable". Before it is written it is searched for the credential's values and
-for the worker's credential-shaped patterns, and on a match its content is
-withheld (`outcome: withheld`).
+outcome, refused runs included. Every field has a closed shape: the validated
+arguments (job name, plan and its digest, bucket, prefix, region, the signing
+role's name, the toolbox digest and harness revision), the client (Python's
+`http.client` and version, the module's digest, the User-Agent), the
+connections opened, and per request its check, method, signed or not, status,
+timestamps and, without a response, one of a fixed set of error tokens; for a
+listing whether the page was well formed, its key count, truncation flag and a
+SHA-256 over its (key, size, ETag) rows; for a HEAD its `Content-Length` as an
+integer and its `ETag` only if it has S3's ETag grammar (otherwise
+`unparseable`); for a refused listing S3's error code only if it is a known
+code (otherwise `other`). Then whether the constructed key was shown absent and
+the proof as a token, a verdict per check, and `outcome`: `pass`, `fail` or
+`refused`. No key, query, header, signature or body is recorded, and the
+credential is named only as "the job's secret variable". As defence in depth,
+the serialized record is searched for the credential's values (raw,
+URL-encoded, base64 and hex), for the signatures the job generated and for the
+worker's credential-shaped patterns; on a match only the constants and the
+validated bucket and region are written (`outcome: withheld`), and if even
+those match, a fixed marker.
 
 **What a pass means.** The signing role could list the prefix and HEAD an
 existing and an absent key in it when the job ran, and unsigned and signed
@@ -410,10 +429,14 @@ check is a setup problem, not a result about any tool.
 unchanged (it carries no estate identifier), with a short README naming the
 plan, the job and the toolbox, under
 `receipts/<bucket>-access-check-<YYYYMMDD>/`. A live plan's signed cells are
-dispatched only while the latest committed record for that plan's bucket,
-prefix and role reads `pass` and finished within 24 hours before the first of
-them is submitted; otherwise run the check again. The harness does not enforce
-this; the runbook's live-dispatch step does.
+dispatched only while the latest committed record for that plan reads `pass`,
+matches the plan's `plan_sha256`, bucket, prefix, region and role, and
+finished within 24 hours before the first of them is submitted; and only if
+the check and the cells name the same numbered secret version, not `latest`
+(a fact of the private settings, which both launches take from the same
+entry). Otherwise run the
+check again. The harness does not enforce this; the runbook's live-dispatch
+step does.
 
 ## Watch it
 
