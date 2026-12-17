@@ -44,6 +44,16 @@ implementation constant, not a command-line setting, and no cell compensates
 for it ([`docs/methodology.md`](../../docs/methodology.md), the 2026-12-16 addenda change;
 the [NARA plan's header](../../benchmark/plans/campaigns/nara-replay/go-screen/nara-1950-census.yaml)).
 
+## Disclosure: s7cmd's inherited connect timeout
+
+Every s7cmd attempt here (both: `s7cmd.8e506aee29f3.s1`,
+`s7cmd.f47bf138c161.s1`) ran with `--connect-timeout-milliseconds 15000`, as
+its recorded argv shows. That is inherited study setup, fixed in the adapter and
+outside the plan's width and depth settings; it replaces the AWS SDK's default
+of 3.1 s, no committed run record states why it was chosen, and it is a
+non-default setting most other tools do not get
+([`tools/s7cmd/docs/running.md`](../../tools/s7cmd/docs/running.md)).
+
 ## Public projection
 
 This is the first rung of the 2026-12 functional screen, run from
