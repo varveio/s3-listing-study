@@ -276,13 +276,16 @@ different case from the same case on v0.6.0, and no recorded case or row
 changes. The two option fields enter a case's identity only when a plan states
 them.
 
-**Listed is not qualified.** An entry makes a build launchable, nothing more.
-No new row relies on a build until its qualification, as the methodology
-states it ([`methodology.md`](methodology.md), *Instrument builds from Swath
-`main`, 2026-12-16*), has a committed receipt. The harness does not enforce
-this: a plan that names a listed build loads and renders, and the review of
-that plan is the gate. The plans that run a qualification name their build and
-say so in their headers.
+**Listed is not qualified.** No new row relies on a build until its
+qualification, as the methodology states it ([`methodology.md`](methodology.md),
+*Instrument builds from Swath `main`, 2026-12-16*), has a committed receipt.
+The harness enforces where such a build may be named: its entry carries
+`qualified=False`, and a plan that names it is refused at load unless the plan
+sits in an `instrument-qualification-*` stage directory, the plans that run
+its qualification. The refusal names the image and points at the methodology's
+rule. Setting `qualified=True` on the entry is the one-line change that lands
+with the qualification receipt; from then on any plan may name the build. The
+released v0.6.0 entry is qualified.
 
 **Who can pull it.** A build is pushed to the study's registry, which an
 outside reader cannot pull from. The recipe above, at the recorded commit, is

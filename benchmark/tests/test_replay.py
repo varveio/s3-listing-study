@@ -1241,7 +1241,10 @@ def test_the_recorded_build_is_listed_as_built_and_takes_both_options() -> None:
     entry = replay.APPROVED_GO_REPLAY_IMAGES[
         "sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0"
     ]
-    assert not entry.released
+    assert not entry.released and not entry.qualified
+    assert all(
+        image.qualified for image in replay.APPROVED_GO_REPLAY_IMAGES.values() if image.released
+    )
     assert entry.swath == "8506a81af0beb4adbf9ab357fa06c025df5827fa"
     assert entry.options == frozenset(replay.GO_REPLAY_OPTIONS)
     assert entry.build_command == (

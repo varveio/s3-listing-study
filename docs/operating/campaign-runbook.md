@@ -651,8 +651,11 @@ entry will claim. Then, in one reviewed change: add the entry to
 `"sha256:<digest>": built_from_swath("<registry>/swath-replay:main-<first 12>", "<full commit>")`,
 and its row to the build table in [`instrument.md`](../instrument.md#a-go-server-built-from-swath-main)
 (digest, commit, options, the build time and the `docker buildx version`
-printed above). No plan relies on the image until the paired qualification in
-[`methodology.md`](../methodology.md) has a committed receipt.
+printed above). A new entry is unqualified (`qualified` defaults to false): plan
+loading refuses it in any plan outside an `instrument-qualification-*` stage
+directory. When the paired qualification in [`methodology.md`](../methodology.md)
+passes, its receipt lands in the same change as `qualified=True` on the entry,
+the one line that lets other plans name the image.
 
 ## When tools release new versions
 

@@ -9,6 +9,7 @@ import math
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 from benchmark.contract import canonical_json
 
@@ -107,13 +108,16 @@ class ReplayImage:
     false). A build's command is not stated, it is derived: the one canonical
     ``SWATH_REPLAY_BUILD_COMMAND`` formatted with the entry's commit and
     reference, so the record cannot name another commit or target. ``options``
-    are the newer server options the image accepts.
+    are the newer server options the image accepts. ``qualified`` is false for an
+    image whose qualification (docs/methodology.md) has no committed receipt:
+    only a plan in an ``instrument-qualification-*`` stage directory may name it.
     """
 
     reference: str
     swath: str
     released: bool
     options: frozenset[str] = frozenset()
+    qualified: bool = False
 
     def __post_init__(self) -> None:
         unknown = sorted(self.options - set(GO_REPLAY_OPTIONS))
@@ -153,11 +157,39 @@ SWATH_REPLAY_BUILD_COMMAND = (
 
 
 def built_from_swath(
-    reference: str, commit: str, options: Iterable[str] = GO_REPLAY_OPTIONS
+    reference: str,
+    commit: str,
+    options: Iterable[str] = GO_REPLAY_OPTIONS,
+    *,
+    qualified: bool = False,
 ) -> ReplayImage:
     """The entry for an image built with SWATH_REPLAY_BUILD_COMMAND at ``commit``."""
     return ReplayImage(
-        reference=reference, swath=commit, released=False, options=frozenset(options)
+        reference=reference,
+        swath=commit,
+        released=False,
+        options=frozenset(options),
+        qualified=qualified,
+    )
+
+
+# The stage directories whose plans may name a listed but unqualified image:
+# the plans that run its qualification.
+QUALIFICATION_STAGE_PREFIX = "instrument-qualification-"
+
+
+def unqualified_image_refusal(backend: ReplayBackend, plan_path: Path) -> str | None:
+    """Why a plan may not name its replay image yet, or ``None`` if it may."""
+    image = APPROVED_GO_REPLAY_IMAGES.get(backend.server_image_uri.rpartition("@")[2])
+    if image is None or image.qualified:
+        return None
+    if any(part.startswith(QUALIFICATION_STAGE_PREFIX) for part in plan_path.resolve().parts):
+        return None
+    return (
+        f"replay server {image.describe()} is listed but not qualified: until its "
+        'qualification receipt is committed (docs/methodology.md, "Instrument builds from '
+        'Swath main"), only a plan in an instrument-qualification-* stage directory may '
+        "name it"
     )
 
 
@@ -168,10 +200,15 @@ def built_from_swath(
 # a recorded attempt names them.
 APPROVED_GO_REPLAY_IMAGES: dict[str, ReplayImage] = {
     "sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d": ReplayImage(
-        reference="ghcr.io/varveio/swath-replay:0.6.0", swath="v0.6.0", released=True
+        reference="ghcr.io/varveio/swath-replay:0.6.0",
+        swath="v0.6.0",
+        released=True,
+        qualified=True,
     ),
-    # Built 2026-12-17 from Swath main; its record is in docs/instrument.md. Listed
-    # is not qualified: no new row relies on it before its qualification receipt.
+    # Built 2026-12-17 from Swath main; its record is in docs/instrument.md. Listed,
+    # not qualified: plans outside an instrument-qualification-* stage cannot name
+    # it. Adding qualified=True here is the one-line change that lands with its
+    # qualification receipt.
     "sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0": built_from_swath(
         "us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay:main-8506a81af0be",
         "8506a81af0beb4adbf9ab357fa06c025df5827fa",

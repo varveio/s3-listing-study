@@ -1038,6 +1038,7 @@ def test_every_key_a_row_may_state_changes_the_case_it_resolves_to(
             swath="v0.0.0",
             released=True,
             options=frozenset(replay_contract.GO_REPLAY_OPTIONS),
+            qualified=True,
         ),
     )
     assert set(pairs) == set(bench.ROW_FIELDS), "a row key with no coverage here"
@@ -1756,3 +1757,30 @@ def test_the_instrument_qualification_arms_differ_only_as_declared() -> None:
             replay_list_index_max_bytes=268435456,
         )
         assert new_b[key]["replay"] == expected_b and new_b[key]["rest"] == cell["rest"]
+
+
+def test_a_listed_but_unqualified_image_loads_only_in_its_qualification_stage(
+    tmp_path: Path,
+) -> None:
+    """The build is launchable for its own qualification and nowhere else; the
+    released image it is qualified against is unaffected."""
+    qualification = ROOT / "benchmark/plans/campaigns/nara-replay"
+    source = qualification / "instrument-qualification-8506a81af0be/new-a/nara-1950-census.yaml"
+    screen = tmp_path / "nara-replay/go-screen-next/nara-1950-census.yaml"
+    screen.parent.mkdir(parents=True)
+    screen.write_bytes(source.read_bytes())
+    with pytest.raises(bench.PlanError) as refused:
+        bench.Plan.load(screen)
+    message = str(refused.value)
+    assert "is listed but not qualified" in message
+    assert "swath-replay:main-8506a81af0be" in message
+    assert "docs/methodology.md" in message
+    staged = tmp_path / "nara-replay/instrument-qualification-elsewhere/nara-1950-census.yaml"
+    staged.parent.mkdir(parents=True)
+    staged.write_bytes(source.read_bytes())
+    assert len(bench.Plan.load(staged).cases) == 2
+    # The released image is qualified: its plans load wherever they sit.
+    released = tmp_path / "nara-replay/go-screen-v060/nara-1950-census.yaml"
+    released.parent.mkdir(parents=True)
+    released.write_bytes((qualification / "go-screen/nara-1950-census.yaml").read_bytes())
+    assert bench.Plan.load(released).cases
