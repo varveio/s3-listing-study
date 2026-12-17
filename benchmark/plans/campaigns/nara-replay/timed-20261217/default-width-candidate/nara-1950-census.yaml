@@ -1,9 +1,9 @@
 # The timed comparative stage on NARA: Swath at its documented default,
 # list-tsv c64, at the candidate allocation. Server 16 vCPU / 32 GiB (cpus
 # 0-7,32-39); subject cpus 8-11,40-43. Three attempts, one in each of the
-# stage's three measurement blocks, each on a fresh VM: launched with
-# `submit --case` after the block's last measurement launch has returned,
-# with --repeat in blocks 2 and 3.
+# stage's three measurement blocks, each on a fresh VM: its own launch
+# after the measurement block and its replacements have settled, before the
+# next block starts, with --repeat after the first.
 #
 # Registered by docs/methodology.md, "The timed NARA stage: the documented
 # default where the exception substituted — 2026-12-17", after the stage's
@@ -19,8 +19,9 @@
 # attempt, swath.8e11eb1e0c13.s1, had fewer than five). They are not
 # measurements, take no place in the stage's elapsed-time comparison, and no
 # rate or ranking is derived from them. The build is used here beyond its
-# qualification: this cell's pair could not pass, as neither side can be
-# graded.
+# qualification: no pair is run for this cell, as too few resource samples
+# are expected on both sides, and every attempt stays diagnostic whatever
+# grade the gate assigns it.
 #
 # Everything else is as ../calibration-candidate/ states it: the build from
 # Swath main at 8506a81af0be in its image-only configuration, the NARA rung's
@@ -28,7 +29,7 @@
 # settings, Spot n4-highcpu-64, a subject of 8 vCPU with a 16 GiB container
 # ceiling, the 1,800 s limit (rendered maxRunDuration 3,005 s), the stage's
 # one toolbox image set, its ledger and its terms
-# (../../timed-nara-2026-12.terms.yaml). Staged count 13,540,310. Varve, which
+# (../../../timed-nara-2026-12.terms.yaml). Staged count 13,540,310. Varve, which
 # maintains this study, builds Swath.
 spec_version: 3
 

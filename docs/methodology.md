@@ -1652,10 +1652,10 @@ samples: the NARA screen's width-64 attempt (`swath.8e11eb1e0c13.s1`) ran
 30.1 s with fewer than five. They are not measurement rows, take no place in
 the stage's elapsed-time comparison, and no rate or ranking is derived from
 them. The build is used here beyond its qualification: no qualification pair
-is run for this cell, and none could pass, as rule 3 asks the build's side
-to be graded `TIMING_VALID` and neither side of this cell can be graded; the
-screen controls (above) ran the build beyond its qualification for
-diagnostics in the same way.
+is run for this cell. Too few resource samples are expected on both sides, so
+the pair is deliberately omitted, and every one of these attempts stays
+diagnostic whatever grade the gate assigns it; the screen controls (above)
+ran the build beyond its qualification for diagnostics in the same way.
 
 *What is recorded for each attempt.* Completion: provider state, subject and
 worker exits, evidence binding and replay evidence state. The row count,
@@ -1675,9 +1675,12 @@ inferred from the figures. A public row carries the requests by shape
 (`replay.requests_by_shape`) but not the other per-shape figures, which the
 stage's receipt records. Subject CPU seconds (user plus system), peak RSS
 (`max_rss_kb`), and `wall_seconds` as a property of the attempt, which every
-run record carries. And, descriptively, the difference between the three
-candidate attempts and the control attempt in each of these figures, with no
-band applied and no verdict.
+run record carries. And, descriptively, for each of the three candidate
+attempts, its figure less the control attempt's: the row count, the requests
+by shape, the per-shape figures, subject CPU seconds and peak RSS, with no
+band applied and no verdict. `wall_seconds` is excluded from these
+differences: it stays a raw field of each attempt, and no elapsed-time
+difference is computed for this configuration.
 
 *How they run.* Plans
 [`default-width-candidate/`](../benchmark/plans/campaigns/nara-replay/timed-20261217/default-width-candidate/nara-1950-census.yaml)
