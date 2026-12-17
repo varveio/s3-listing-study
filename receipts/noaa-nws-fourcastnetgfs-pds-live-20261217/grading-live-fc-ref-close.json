@@ -1,0 +1,27 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "aws-cli.c1e164fa98c1.s2",
+      "evidence_state": "RESULT_BOUND",
+      "exit": 0,
+      "http_errors": null,
+      "http_requests": null,
+      "http_status_classes": null,
+      "list_index": null,
+      "max_rss_kb": 88104,
+      "mode": "s3api-v2-text",
+      "replay_state": "-",
+      "replay_timing": "-",
+      "replay_timing_detail": null,
+      "result_sha256": "e8585504f6340f2e7fae4062d1dc182d5a611bad78b0e6641434ad8579d2a89a",
+      "row_count": 4081170,
+      "state": "SUCCEEDED",
+      "tool": "aws-cli",
+      "wall_seconds": 725.996762,
+      "worker_exit": 0
+    }
+  ],
+  "group_id": "live-fc-ref-close",
+  "kind": "campaign-grading-extract",
+  "timing_gate_version": 1
+}

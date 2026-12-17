@@ -1,0 +1,27 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "s3p.62877bf517c9.s1",
+      "evidence_state": "RESULT_BOUND",
+      "exit": 0,
+      "http_errors": null,
+      "http_requests": null,
+      "http_status_classes": null,
+      "list_index": null,
+      "max_rss_kb": 286184,
+      "mode": "ls-raw",
+      "replay_state": "-",
+      "replay_timing": "-",
+      "replay_timing_detail": null,
+      "result_sha256": "dd0d2926285abb7c57e5da7cef6cab5dd6517f15fb32ad0a20544758a98af71f",
+      "row_count": 4081170,
+      "state": "SUCCEEDED",
+      "tool": "s3p",
+      "wall_seconds": 124.114252,
+      "worker_exit": 0
+    }
+  ],
+  "group_id": "live-fc-s3p",
+  "kind": "campaign-grading-extract",
+  "timing_gate_version": 1
+}
