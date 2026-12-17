@@ -191,10 +191,16 @@ staged fixtures of two kinds, the Java-era sorted parts the 2026-09 release
 staged (read by the server's legacy reader) and SeekParquet datasets (needed
 for the server's `/` listing index, which Java-era parts do not get).
 
-**No run qualifies the Go server on this harness yet.** Its runner canary
-(`benchmark/plans/canaries/go-replay/`) has not been submitted, and no timing
-gate has graded it. The rendered argv has been checked only locally against
-the v0.6.0 binary, which is not a qualification. Qualification work done in
+**What is and is not qualified on this harness.** One qualification has run
+(below, *Builds recorded*): it qualified the build from Swath `8506a81af0be`
+against v0.6.0 for exactly two configurations, s7cmd recursive-tsv-nosort at
+width 64, depth 2, and s3p ls-raw at width 100, on the NARA fixture at one box
+size (`n4-highcpu-8`, replay 4 vCPU / 4 GiB), one attempt per side. No run
+establishes either server on any other fixture, configuration or allocation,
+including the larger blockchain fixture; the released v0.6.0 entry is marked
+qualified as the image the study relied on, not by a run. The Go runner canary
+(`benchmark/plans/canaries/go-replay/`) has not been submitted, and no
+capacity calibration has run. Qualification work done in
 November 2026 on a pre-release Go build (Swath commit `43ffab2f`, before
 v0.6.0, serving SeekParquet conversions made by a converter that was never
 released) does not transfer: v0.6.0 reads SeekParquet through a later reader
@@ -295,7 +301,12 @@ mistake; it does not defend against a contributor writing code that constructs
 launch options to forge a grant, which review of code changes covers. When the
 receipt lands, the same change sets `qualified=True` on the entry and updates
 the expectation of the entry's drift-guard test, which pins the recorded
-state; from then on any plan may name the build. The entry also records, as
+state; from then on any plan may name the build. From then on, too, a fresh
+render of the build's own qualification plans earns no grant (a qualified
+image needs none), so their rendered requests no longer carry the
+qualification marker and differ from the frozen requests in that stage's
+receipt in that one variable; the receipt's requests are the record of what
+ran. The entry also records, as
 `qualified_options`, which of the options only the build takes its qualified
 configuration sets, as the qualification record states it; outside the
 build's own stage a plan that asks it for any other is refused when it loads.
@@ -343,8 +354,8 @@ the same GCP zone the campaigns run in. The capture runs held 64 to 128
 requests in flight, so the number was then checked two ways, below, for
 client-side and S3-side load effects. The 2026-09 checks are internal
 controls recorded in the study's working notes; neither is a published receipt,
-and neither can be audited from this repository. The two later serial
-controls, for real-changesets on 2026-12-16 and aws-public-blockchain on
+and neither can be audited from this repository. The later serial controls,
+one for real-changesets on 2026-12-16 and three for aws-public-blockchain on
 2026-12-17, are committed with their data (below).
 
 | fixture | region | worker / pivot / structure deadline (ms) | capture concurrency |
@@ -375,10 +386,13 @@ It opened two connections: the client treated the 100th response on the first
 as closing it (`will_close`) and opened a second for the next page; 99 of the
 100 timed pages reused a connection. An earlier attempt the same day,
 which did not count connections, is kept beside it. On 2026-12-17 the same
-script ran once against aws-public-blockchain, before the post-selection
-diagnostic on that fixture
-([`serial-control-20261217-counted/`](../benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/serial-control-20261217-counted/observation.md)),
-with the same two-connection pattern.
+script ran three times against aws-public-blockchain, at least 30 minutes
+apart, before the post-selection diagnostic on that fixture, as the
+methodology's rule for such a stage requires
+([1](../benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/serial-control-20261217-counted/observation.md),
+[2](../benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/serial-control-20261217-2-counted/observation.md),
+[3](../benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/serial-control-20261217-3-counted/observation.md)),
+each with the same two-connection pattern.
 
 | fixture | deadline | serial p50 | serial mean | p90 | p99 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -386,15 +400,18 @@ with the same two-connection pattern.
 | NBM | 87 | 78.0 | 81.0 | 93 | 190 |
 | NARA | 86 | 92.3 | 95.6 | 104 | 320 |
 | blockchain | 94 | 95.8 | 101.1 | 112 | 423 |
-| blockchain (2026-12-17, counted) | 94 | 113.0 | 115.3 | 129.3 | 295.4 |
+| blockchain (2026-12-17 01:27Z, counted) | 94 | 113.0 | 115.3 | 129.3 | 295.4 |
+| blockchain (2026-12-17 02:00Z, counted) | 94 | 96.8 | 104.1 | 115.7 | 400.8 |
+| blockchain (2026-12-17 02:32Z, counted) | 94 | 94.5 | 105.4 | 114.7 | 433.2 |
 | real-changesets | 122 | 128.5 | 137.0 | 162 | 472 |
 
 Two deadlines sit 11–14% above the serial median (Virginia), two sit 2–7%
 below it (Ohio), and real-changesets' (Oregon, 2026-12-16) sits 5% below
-it. Blockchain's (Ohio) sits 16.8% below the 2026-12-17 control's median, 20.2%
-of the deadline, outside the methodology's tolerance of about 15%; that control
-does not meet the cross-check its plan needs, and one sample cannot say whether
-it or the 2026-09-02 control is typical. A deadline above the serial median is applied uniformly to
+it. Blockchain's three 2026-12-17 controls had p50s of 113.0, 96.8 and 94.5
+ms, 32 minutes apart: the first alone would put the deadline 20.2% of itself
+below the median, outside the tolerance; the median of the three, 96.8 ms,
+which the rule for a post-selection stage compares, puts it 3.0% below,
+within it. A deadline above the serial median is applied uniformly to
 every request; how much wall time it adds depends on each tool's request
 count, shapes and concurrency. One below it is optimistic for everyone.
 Capture load did not push the Ohio deadlines above what a serial client sees.
