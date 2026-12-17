@@ -804,6 +804,48 @@ directory, and the flat fixture is one directory
 ([`receipts/real-changesets-go-screen-20261216/RUNG.md`](../receipts/real-changesets-go-screen-20261216/RUNG.md)).
 This records a limit of rule 2 as written; the rule is unchanged.
 
+**Instrument builds from Swath `main` — 2026-12-16.** The replay instrument
+may be a `swath-replay` built from an unreleased commit on Swath's `main`
+rather than a Swath release: built from a recorded full commit with Swath's
+own `Dockerfile`, listed by image digest beside the released images, and
+recorded as [`instrument.md`](instrument.md#a-go-server-built-from-swath-main)
+describes. Rows record which image they ran on, and a case on a build is a
+different case from the same case on a release.
+
+Before any new row relies on a build, the build is qualified. The rule:
+
+1. **Declared before dispatch.** A reviewed qualification plan names the
+   cells, chosen from cells already recorded on the image the study relies on.
+   Each cell is a pair of plans that differ only in the replay image URI and in
+   nothing else that enters case identity: the same fixture, boxes,
+   allocation, deadlines and tool build, and only server options both images
+   take. The cells include every configuration that will next rely on the
+   build, and at least one cell that sends delimiter requests at the highest
+   width in use. For each tool the plan declares whether its request counts by
+   shape are deterministic, and for one that is not, the band within which the
+   two sides must agree. Each cell runs long enough for the timing gate to
+   grade it.
+2. **One attempt per side**, submitted together. A confirmed Spot preemption
+   or an instrument refusal gets one identical replacement, as in the
+   screening rules; nothing else is re-run.
+3. **A pair passes** only if both sides exit clean with bound, complete
+   evidence; both list the same row count, matching the fixture's staged count
+   as rule 1 requires; the server answered the same HTTP status classes on
+   both; request counts by shape (`worker_page`, `pivot_probe`,
+   `structure_probe`, from the server's own request meters) are equal where
+   the plan declared them deterministic and within its declared band where it
+   did not; and the build's side is graded `TIMING_VALID`. A side the gate
+   cannot grade (`INSUFFICIENT_EVIDENCE`) does not pass.
+4. **The build qualifies only if every declared pair passes.** Otherwise it is
+   not used for new rows, and the record names each pair that failed and
+   which condition it failed. There is no other path to qualification.
+5. **Recorded before use.** The pairs, their attempts and the verdict are
+   committed as a receipt with a record page before any row relies on the
+   build. Rows recorded on the earlier image are never restated.
+
+A later build, from another commit or a rebuild of the same one, is a new
+image and is qualified the same way against the image then relied on.
+
 ### Stage 2 — focused real-S3 validation
 
 After replay identifies the strongest configuration or small candidate set for

@@ -82,7 +82,13 @@ tool enforces for you; a missing item surfaces as a provider error mid-campaign.
    release binds it, already at load), naming the
    `release/2026-09-scale-diagnostics` tag to run it from. An older plan may
    fail earlier on roster or capsule checks without naming the tag. A Go case always stages its
-   fixture. With `submit --replay-host-cgroup-mount` (off by default; `VERIFIED:
+   fixture. The image must be one listed in `APPROVED_GO_REPLAY_IMAGES`
+   (`replay.py`): the released v0.6.0 image, or a build from a Swath commit once
+   its digest and build record are added
+   ([`docs/instrument.md`](../../docs/instrument.md#a-go-server-built-from-swath-main)).
+   `replay_list_index_max_changes_per_page` and `head_object` resolve only on
+   an image whose entry lists them; a build is relied on only after the paired
+   qualification in [`docs/methodology.md`](../../docs/methodology.md). With `submit --replay-host-cgroup-mount` (off by default; `VERIFIED:
    no` until a Batch canary runs with it), each replay subject container
    carries one extra mount: the host's cgroup tree, read-only, at
    `/run/s3ls-host-cgroup`, so the worker can read the server container's

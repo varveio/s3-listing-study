@@ -612,6 +612,48 @@ jq '.result | {spent_usd, spent_basis}' "$ST/spend-<label>.json"
   dispatched, stopping on any `SlowDown`, an unexplained count mismatch, drift
   or a budget breach.
 
+## Building a replay image from a Swath commit
+
+When the instrument is to be a `swath-replay` built from an unreleased Swath
+commit ([`instrument.md`](../instrument.md#a-go-server-built-from-swath-main)),
+build it once, from the public repository, with Swath's own `Dockerfile`:
+
+```bash
+set -euo pipefail
+source "<playbook-settings.sh>"
+COMMIT="<full 40-character Swath commit>"
+WORK=$(mktemp -d)
+git clone --quiet https://github.com/varveio/swath "$WORK/swath"
+git -C "$WORK/swath" checkout --quiet --detach "$COMMIT"
+test "$(git -C "$WORK/swath" rev-parse HEAD)" = "$COMMIT"
+REF="$REGISTRY/swath-replay:main-${COMMIT:0:12}"
+cd "$WORK/swath"
+docker buildx build --platform linux/amd64 --target swath-replay \
+  --build-arg SWATH_REVISION="$COMMIT" --tag "$REF" --push .
+docker buildx imagetools inspect "$REF"
+docker buildx version
+date -u +%Y-%m-%dT%H:%M:%SZ
+```
+
+The `Digest:` line is the image's digest. Check what was pushed before listing
+it:
+
+```bash
+set -euo pipefail
+IMAGE="<registry>/swath-replay@sha256:<digest>"
+docker run --rm "$IMAGE" --version
+docker run --rm "$IMAGE" serve --help 2>&1 | grep -E -- '-head-object|-list-index-max-changes-per-page'
+```
+
+`--version` prints `devel` and the commit; the `grep` lists each option the
+entry will claim. Then, in one reviewed change: add the entry to
+`APPROVED_GO_REPLAY_IMAGES` in `benchmark/src/benchmark/replay.py`,
+`"sha256:<digest>": built_from_swath("<registry>/swath-replay:main-<first 12>", "<full commit>")`,
+and its row to the build table in [`instrument.md`](../instrument.md#a-go-server-built-from-swath-main)
+(digest, commit, options, the build time and the `docker buildx version`
+printed above). No plan relies on the image until the paired qualification in
+[`methodology.md`](../methodology.md) has a committed receipt.
+
 ## When tools release new versions
 
 One variable at a time:

@@ -211,6 +211,82 @@ on both servers; whether the Go server keeps its own work inside them on a
 given fixture and allocation is what its qualification has to show first, and
 what that grade does not establish is listed below.
 
+### A Go server built from Swath `main`
+
+Besides released images, the harness can launch a `swath-replay` built from
+an unreleased commit on Swath's `main`. Swath publishes images only from
+release tags, so such an image is built by the study's operator from the
+public repository with Swath's own `Dockerfile`, target `swath-replay`, and
+pushed to the study's registry. It is not a Swath release: Swath has not
+signed or published it, and its `--version` prints `devel` and the commit.
+
+**Why.** A commit on `main` can carry server changes the study needs before a
+release does. The options the harness knows how to ask for are two: a listing
+index cap on directory changes per key page
+(`--list-index-max-changes-per-page`, for trees of many small directories)
+and `--head-object` (the server answers `HEAD` on the S3 route, which a
+subject that sends `HeadObject` needs). Which image takes which option is
+stated per image, below; a plan cannot ask an image for an option its entry
+does not list. With latency injected, `--head-object` needs a `head_object`
+deadline in the profile (`0` for none), which the plan states; there is no
+default. HEAD is not one of the three graded listing shapes: the timing grade
+does not cover it.
+
+**How it is declared.** Each launchable Go image is one entry in
+`APPROVED_GO_REPLAY_IMAGES` (`benchmark/src/benchmark/replay.py`), keyed by
+image digest. A released image names its release tag. A build names its
+image reference, the full Swath commit and the options it takes; its build
+command is not written down but derived, the one command below with that
+commit and reference, so an entry cannot record a command for another commit
+or target. The entry refuses a build without a full commit id, or a reference
+that carries a digest or anything besides one registry path and tag. A build
+is one line, `"sha256:<digest>": built_from_swath("<reference>", "<full commit>")`.
+Adding one is that line plus its record in the table below, made by the
+procedure in the
+[campaign runbook](operating/campaign-runbook.md#building-a-replay-image-from-a-swath-commit).
+
+**Rebuilding.** From a checkout of `https://github.com/varveio/swath` at the
+recorded commit (`SWATH_REPLAY_BUILD_COMMAND` in `replay.py`, on one line
+there):
+
+```sh
+docker buildx build --platform linux/amd64 --target swath-replay \
+  --build-arg SWATH_REVISION=<full commit> \
+  --tag <registry>/swath-replay:main-<first 12 of the commit> --push .
+docker buildx imagetools inspect <registry>/swath-replay:main-<first 12 of the commit>
+```
+
+The build the study is preparing is from `main` at
+`8506a81af0beb4adbf9ab357fa06c025df5827fa`, which takes both options above. It
+is not launchable until its digest is recorded.
+
+**What is and is not reproducible.** The commit fixes the source; Swath's
+`Dockerfile` pins its Go toolchain image by digest and `go.sum` verifies every
+module, so a rebuild compiles the same source with the same toolchain. The
+image digest is not reproducible: a rebuild records its own build time and
+build environment and gets a different digest. The digest in the allow-list
+therefore identifies the image that ran, not the recipe; a rebuild is a new
+image, with its own entry and record, and rows on it are new cases.
+
+**Which instrument a row ran on.** Every replay row records its server image
+digest (`replay.server_image_digest`), and the allow-list entry for that
+digest says whether it is a release or a build and from which commit. The
+image URI is part of the replay document every replay case is hashed over
+([`identity.md`](../benchmark/docs/identity.md)), so a case on a build is a
+different case from the same case on v0.6.0, and no recorded case or row
+changes. The two option fields enter a case's identity only when a plan states
+them.
+
+**Before a row relies on a build**, the build is qualified as the methodology
+states ([`methodology.md`](methodology.md), *Instrument builds from Swath
+`main`, 2026-12-16*).
+
+Builds recorded:
+
+| image digest | Swath commit | options | built (UTC) | builder |
+| --- | --- | --- | --- | --- |
+| none yet | | | | |
+
 ## What a deadline is
 
 Each shape has a **deadline** in milliseconds, declared in the plan. The

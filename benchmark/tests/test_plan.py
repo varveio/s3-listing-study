@@ -990,7 +990,9 @@ def test_an_inline_setup_the_capsule_cannot_build_is_refused_at_resolution(
 # ── what a row resolves to ───────────────────────────────────────────────────
 
 
-def test_every_key_a_row_may_state_changes_the_case_it_resolves_to(tmp_path: Path) -> None:
+def test_every_key_a_row_may_state_changes_the_case_it_resolves_to(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The law that makes the row vocabulary checkable rather than remembered.
 
     A row key that reaches neither the label nor the resolved case is a key two
@@ -1024,7 +1026,20 @@ def test_every_key_a_row_may_state_changes_the_case_it_resolves_to(tmp_path: Pat
         "replay_response_buffer_budget_bytes": (268435456, 1073741824),
         "replay_list_index": (False, True),
         "replay_list_index_max_bytes": (33554432, 67108864),
+        "replay_list_index_max_changes_per_page": (8, 64),
     }
+    # An option newer than v0.6.0 resolves only on an image that takes it: the
+    # fixture backend's digest stands for a build that takes every one.
+    monkeypatch.setitem(
+        replay_contract.APPROVED_GO_REPLAY_IMAGES,
+        "sha256:" + "b" * 64,
+        replay_contract.ReplayImage(
+            reference="example/replay-server:fixture",
+            swath="v0.0.0",
+            released=True,
+            options=frozenset(replay_contract.GO_REPLAY_OPTIONS),
+        ),
+    )
     assert set(pairs) == set(bench.ROW_FIELDS), "a row key with no coverage here"
 
     # Only this test sweeps the row axes, so only here does swath need to

@@ -1229,3 +1229,24 @@ def test_the_registered_swath_build_is_the_current_implementation(tmp_path: Path
     assert public_render.select(chart, [current], {}) == [current]
     with pytest.raises(public_render.RenderError, match="more than one implementation"):
         public_render.select(chart, [chart_row("swath.java.s1", JAVA_SLICE), current], {})
+
+
+def test_a_head_object_server_is_disclosed_and_other_rows_keep_their_keys() -> None:
+    """The image digest names the binary, not whether it answered HEAD; with no
+    latency injected nothing else in the block would show the setting."""
+    backend = {
+        "server_image_uri": "registry.example/swath-replay@sha256:" + "c" * 64,
+        "serving_mode": "sorted",
+        "latency_model": "none",
+    }
+    bound = {"capacity_status": "uncalibrated", "replay_state": "COMPLETE", "replay_timing": "-"}
+
+    def block(**extra: object) -> dict[str, Any]:
+        document = {"backend": {**backend, **extra}, "allocation": {}}
+        projected = public_export._replay_block(document, bound, None, None)
+        assert projected is not None
+        public_export.check_allowlist(projected, public_export.ALLOWLIST["replay"], "replay")
+        return projected
+
+    assert "head_object" not in block()
+    assert block(head_object=True)["head_object"] is True
