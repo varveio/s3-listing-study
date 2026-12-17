@@ -914,10 +914,13 @@ unsigned, from the runner's zone, each started at least 30 minutes after the
 previous one ended, and all three committed whatever they show. The figure
 compared with the worker-page deadline is the median of the three p50s, and
 the tolerance is the one above, read as at most 15 % of the deadline. Within
-it, the precondition is met. Outside it, the stage may still run, because its
-rows carry no timing statement of any kind: the deadlines stay the declared
-treatment, but the cross-check that would let them stand for the live bucket
-has failed. Every page where such rows appear then states the miss, with the
+it, the precondition is met. Outside it, the stage may still run. That amends,
+for a post-selection functional diagnostic only, the rule above that a capture
+must pass both the phase test and the cross-check before it supplies
+deadlines; for every other use that rule stands unchanged. The amendment rests
+on such a stage's rows carrying no timing statement of any kind: the deadlines
+stay the declared treatment, but the cross-check that would let them stand for
+the live bucket has failed. Every page where such rows appear then states the miss, with the
 three p50s and the deadline; the rows' wall seconds are recorded as a
 property of the attempt only; and nothing about elapsed time on that fixture
 is said from them, in prose either, with no estimate of duration and no

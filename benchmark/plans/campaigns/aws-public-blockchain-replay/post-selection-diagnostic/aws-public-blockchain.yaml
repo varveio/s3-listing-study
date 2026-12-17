@@ -33,7 +33,8 @@
 # qualification selected under its pre-registered precedence: new-a, the
 # image-only arm, with the released image's resolved allocation and every
 # control both images take, and the options only the build takes left at their
-# defaults (no listing-index density cap or raised budget, HeadObject off).
+# defaults (the listing index's density cap at its default of 8, no raised
+# budget, HeadObject off).
 # Record: receipts/nara-instrument-qualification-8506a81af0be/RECORD.md (linked
 # from the build's row in docs/instrument.md). What it covers: these two
 # configurations, on the NARA fixture, at this box and split, one attempt per
@@ -63,9 +64,13 @@
 #   parallel-path-algorithm). The nine zero-byte keys ending in "/" are
 #   objects to it: on NARA its depth-2 rows counted 13,540,310, the total with
 #   that fixture's four such keys (receipts/nara-go-screen-20261216/RUNG.md).
-#   Seven of the nine sit inside leaf scans, as NARA's did; two, v1.0/ and
-#   v1.1/, come back as objects of the depth-1 delimiter listings of their own
-#   prefixes, a case no committed run has exercised. The three keys with no
+#   Seven of the nine sit inside leaf scans, as NARA's did at depth 2; two,
+#   v1.0/ and v1.1/, come back as objects of the depth-1 delimiter listings of
+#   their own prefixes. The mechanism has run before: NARA's four markers are
+#   depth-3 prefixes, and its depth-4 attempt (s7cmd.89d899bd1301.s1) listed
+#   them through delimiter listings alone (482,313 structure probes, no worker
+#   page) and counted the full 13,540,310. That is aggregate evidence for the
+#   mechanism, not a check of these two keys on this fixture. The three keys with no
 #   "/" are objects of the root listing, as every flat-rung key was (13,868,442
 #   counted, receipts/real-changesets-go-screen-20261216/RUNG.md).
 # - s3p: it lists without a delimiter and returns every key; on NARA it
@@ -97,7 +102,8 @@
 #
 # Timeouts, from arithmetic with this fixture's deadlines (a timeout is a
 # limit, not an expected result; Batch adds its own margin to maxRunDuration):
-# - s7cmd 10,800 s. Its wall is the longest scan: 71,020 pages x (94 ms + h),
+# - s7cmd 10,800 s. For sizing the timeout only, its wall is taken to be the
+#   longest scan: 71,020 pages x (94 ms + h),
 #   plus three 55 ms delimiter pages before that scan starts (about 0.2 s). h,
 #   the per-page overhead, is wall / pages - deadline from its screen runs: on
 #   the flat rung, one serial chain of 13,869 pages at 88 ms
@@ -105,16 +111,18 @@
 #   1,296.2, 1,293.9, 1,292.6 s), h = 5.2 to 5.5 ms, so 7,045 to 7,064 s; on
 #   FourCast, charging the whole wall to its longest scan, 2,590 pages at 85 ms
 #   (s7cmd.f47bf138c161.s1 244.7 s, s7cmd.8e506aee29f3.s1 251.1 s), h at most
-#   9.5 to 12.0 ms, so at most 7,349 to 7,525 s. The floor with h = 0 is 6,676
+#   9.5 to 12.0 ms, so at most 7,349 to 7,525 s (both FourCast attempts carry
+#   a pressure grade other than valid, so their h is an upper allowance, not a
+#   measurement). The floor with h = 0 is 6,676
 #   s. 10,800 s is 1.44 times the highest estimate and holds h up to 58 ms.
 #   The 2026-09 release's 7,200 s timeout on this fixture would sit below that
 #   estimate; its s7cmd row (v1.5.0, depth 1, s7cmd.a9b999169187.s1) reached it
 #   with exit 124.
-# - s3p 7,200 s. s3p is bound by its own processing, not latency (271,952 x
-#   94 ms / 100 in flight is 256 s). Its width-100 screen rates, rows / wall,
+# - s3p 7,200 s. A sizing assumption, not a finding about what limits s3p:
+#   its timeout is scaled from its width-100 screen rates, rows / wall, which
 #   were 32,962 keys/s on FourCast (s3p.eb6e7222bc60.s1), 34,038 on NARA
 #   (s3p.f65153832eb5.s1) and 49,480 on flat (s3p.43e7d667dda5.s1); at those
-#   rates 143,008,674 keys take 4,339, 4,202 and 2,890 s. 7,200 s is 1.66 times
+#   rates 143,008,674 keys take 4,339, 4,201 and 2,890 s. 7,200 s is 1.66 times
 #   the highest. (The 2026-09 width-16 row took 4,238.8 s on 8 subject vCPU.)
 # They render maxRunDuration 12,005 s and 8,405 s. Under the campaign's
 # ceilings each job is reserved that plus the 600 s allowance at the n4-highcpu-8
