@@ -37,9 +37,9 @@ None of the following is a finding about any tool's quality; each bounds what
 the outcome below can be read to say.
 
 - **The study chose the configurations.** Which modes, widths and depths of
-  each tool entered the screen was set by the study in the plan headers, not
-  nominated by the tools' maintainers. A configuration outside that grid could
-  not be selected.
+  each tool entered the screen was set by the study in the plan headers; no
+  nomination by a tool's maintainers is recorded. A configuration outside that
+  grid could not be selected.
 - **Two subject vCPUs.** Every configuration in either category ran with two
   subject vCPUs. DataChain's child processes are `min(8, usable CPUs)`, so at
   most two here ([its running page](../tools/datachain/docs/running.md), claim
