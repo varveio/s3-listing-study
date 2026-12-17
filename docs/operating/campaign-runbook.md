@@ -15,8 +15,10 @@ dispatched before its plan is reviewed and merged.
 
 ## How to follow this page
 
-- It is a procedure, not a program. Follow it top to bottom, one sitting per
-  dispatch, and keep each step's output in the state directory.
+- It is a procedure, not a program. Follow it top to bottom and keep each
+  step's output in the state directory. A sitting is usually one dispatch;
+  once a ledger exists it may hold several, each with its own render, reserve
+  and checklist (step 3, *Several dispatches in one sitting*).
 - **Stop** at the first command that exits non-zero, and at the first
   checklist line that does not hold. A calculator answer of `undetermined`
   is a stop too: it names the missing input. The one exception is
@@ -113,7 +115,9 @@ docker buildx imagetools inspect "$REGISTRY/benchmark-toolbox:campaign-$REV"
 ```
 
 The last command reads the pushed image back from the registry: its `Digest:`
-line is `<digest>`, and it must equal the digest the push printed. The
+line, `sha256:` and 64 hexadecimal characters, must equal the digest the push
+printed. `<digest>`, here and in the replay-image section below, is the 64
+hexadecimal characters alone: the templates supply `sha256:`. The
 provider's own describe command for the image
 (`<registry describe command> "<registry>/benchmark-toolbox:campaign-<revision>"`)
 reads back the same digest. A local `docker inspect` is not a read-back: its
@@ -252,7 +256,8 @@ The first count is **attempts used**. **Jobs created** is the second count
 less every `ACCEPTED` attempt whose job was never created: `status` shows it
 as `ACCEPTED`, and its `rules classify` facts carry a `ledger_state_detail`
 beginning `accepted NOT_CREATED`. List them from the classify outputs of
-every group (step 6):
+every group (step 6), and from the ledger for each group that has none
+(*Stages that are not rungs*):
 
 ```bash
 set -euo pipefail
@@ -340,7 +345,33 @@ reserves from that `before` reading:
     '"\(.allocationPolicy.instances[0].policy.machineType)=\(.taskGroups[0].taskSpec.maxRunDuration | rtrimstr("s"))"'
   ```
 
-Then, in place of 3A:
+The `before` reading holds only while every earlier job of the sitting is
+within its reservation: a job may run past it (Batch's own margin), and one
+that settles past it costs more than was reserved. So before each later
+dispatch, read each earlier group's attempts with their seconds from submit
+to settlement, or to now while unsettled (the ledger's `recorded_at` and
+`settled_at`; `status` prints no times), and the shortest reservation its
+reserve output made:
+
+```bash
+set -euo pipefail
+ST="<state-directory>"
+GROUP="<group dispatched earlier in this sitting>"
+uv run python -c 'import sys; from datetime import datetime, timezone
+from benchmark.ledger import attempt_rows, ledger
+now = datetime.now(timezone.utc)
+with ledger(sys.argv[1], readonly=True) as con:
+    for r in attempt_rows(con, group_id=sys.argv[2]):
+        end = datetime.fromisoformat(r["settled_at"]) if r["settled_at"] else now
+        print(r["attempt_id"], r["state"], int((end - datetime.fromisoformat(r["recorded_at"])).total_seconds()))' \
+  "$ST/campaign.db" "$GROUP"
+jq '[.result.reserve[] | select(.kind == "proposed") | .reserved_s] | min' "$ST/reserve-$GROUP.json"
+```
+
+If any attempt's seconds exceed that reservation, **stop** the frozen
+reading: wait (step 5) until every earlier dispatch of the sitting has
+settled, take step 3's first block again with the next stage (`before-2`,
+...), and reserve as 3A, with nothing outstanding. Otherwise, in place of 3A:
 
 ```bash
 set -euo pipefail
@@ -357,7 +388,8 @@ jq '.result | {fits, comparison_usd, comparison_attempts, spent_basis,
 ```
 
 Read as for 3A, against the `before` reading's jobs created, and
-`outstanding` is the number of jobs dispatched since in this sitting. After
+`outstanding` is the number of jobs dispatched since in this sitting. This
+needs a ledger: a campaign's first launch (3B) is one dispatch. After
 the last dispatch, step 5's settled reading is the sitting's next fresh one.
 
 ## 4. Submit
@@ -369,8 +401,9 @@ Before this block, check that:
 - for 3A: the attempts used came from the `status` run in step 3 of this
   sitting, every provider export is present, and the jobs priced equal the
   jobs created; for a later dispatch of the sitting, all of that holds of
-  the `before` reading, the attempts dispatched since are added to its
-  attempts used, and each of their jobs is outstanding; for 3B: there is no
+  the `before` reading, no earlier job of the sitting has outlasted its
+  reservation, the attempts dispatched since are added to its attempts used,
+  and each of their jobs is outstanding; for 3B: there is no
   ledger, and the reserve states zero
   attempts used and zero spend (`--attempts-used 0`, `--spent-usd 0`);
 - `reserve` ran on this render with those inputs and says `fits: true`, with
@@ -704,25 +737,48 @@ a reviewed decision instead. The judgement, with attempt ids, goes in the
 record page beside the stage's receipt. `report.py`'s exit 1 is read as in
 step 7, with that judgement in place of classify's class.
 
-The extractor's mirror takes the group's attempts from the `status` listing
-instead of a classify output, every `SUCCEEDED` attempt of the group:
+Two of the steps read classify outputs, which these groups do not have. Step
+3's jobs-created adjustment takes, for each such group, its accepted
+never-created attempts from the ledger, where `accept-failure` records them
+(state `ACCEPTED`, detail `accepted NOT_CREATED`), read-only:
+
+```bash
+set -euo pipefail
+ST="<state-directory>"
+uv run python -c 'import sys; from benchmark.ledger import attempt_rows, ledger
+with ledger(sys.argv[1], readonly=True) as con:
+    for r in attempt_rows(con, group_id=sys.argv[2]):
+        if r["state"] == "ACCEPTED" and str(r["state_detail"] or "").startswith("accepted NOT_CREATED"):
+            print(r["attempt_id"])' "$ST/campaign.db" "<group>"
+```
+
+Step 7's mirror takes the attempts from the group's report (step 7's
+`report-<group>.md`): every attempt whose `evidence_state` is `RESULT_BOUND`,
+whatever its provider state, its id rebuilt from the row's `case_id` and
+`attempt`:
 
 ```bash
 set -euo pipefail
 ST="<state-directory>"; source "<playbook-settings.sh>"
 mkdir -p "$ST/results/<group>"
-uv run python benchmark/src/benchmark/campaign.py --state "$ST/campaign.db" status --group "<group>" \
-  | awk '$1 != "slot" && $2 == "SUCCEEDED" { print $1 }' > "$ST/results/<group>/bound.txt"
+awk -F' *[|] *' '
+  /^[|]/ && /[|] case_id [|]/ { delete col; for (i = 2; i < NF; i++) col[$i] = i; next }
+  /^[|] *---/ { next }
+  /^[|]/ && ("evidence_state" in col) {
+    print $(col["case_id"]) ".s" $(col["attempt"]), $(col["state"]), $(col["evidence_state"]) }
+  !/^[|]/ { delete col }' "$ST/report-<group>.md" > "$ST/results/<group>/evidence.txt"
+awk '$3 == "RESULT_BOUND" { print $1 }' "$ST/results/<group>/evidence.txt" > "$ST/results/<group>/bound.txt"
+echo "not bound:"; awk '$3 != "RESULT_BOUND"' "$ST/results/<group>/evidence.txt"
 while read -r id; do
   gcloud storage cp "gs://$RESULTS_BUCKET/$SUITE/<target bucket>/$id/result.json" \
     "$ST/results/<group>/$id.result.json"
 done < "$ST/results/<group>/bound.txt"
 ```
 
-It runs after the report, and each attempt it lists must show `RESULT_BOUND`
-in the report's `evidence_state` column. A copy that fails is a stop: an
-attempt without bound evidence has no `result.json` to copy; record it with
-the judgement, and copy the others by naming them. Then extract as in step 7.
+Read: `evidence.txt` has one line per attempt of the group (`status --group
+"<group>"`). Each attempt listed as not bound is recorded with the judgement
+and its evidence state; a failed copy of a bound result is a stop. Then
+extract as in step 7.
 
 ## What is asked of the owner
 
@@ -753,8 +809,10 @@ mkdir "$RECORD"
 WORK=$(mktemp -d)
 git clone --quiet https://github.com/varveio/swath "$WORK/swath"
 git -C "$WORK/swath" checkout --quiet --detach "$COMMIT"
-test "$(git -C "$WORK/swath" rev-parse HEAD)" = "$COMMIT"
-test -z "$(git -C "$WORK/swath" status --porcelain)"
+HEAD=$(git -C "$WORK/swath" rev-parse HEAD)
+test "$HEAD" = "$COMMIT"
+STATUS=$(git -C "$WORK/swath" status --porcelain)
+test -z "$STATUS"
 REF="$REGISTRY/swath-replay:main-${COMMIT:0:12}"
 cd "$WORK/swath"
 date -u +%Y-%m-%dT%H:%M:%SZ > "$RECORD/build-started.txt"
