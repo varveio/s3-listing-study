@@ -31,8 +31,8 @@
 #   s7cmd.13d9eeb44e9a.s1); also the widest delimiter cell in use;
 # - s3p ls-raw, width 100 (recorded as s3p.f65153832eb5.s1).
 # They are the two configurations the screen's selection sends to the next
-# stage. SELECTION RECORD PATH: <to be filled with the selection record's path
-# on main>.
+# stage, as the selection record, `receipts/2026-12-screen-selection.md`,
+# establishes.
 #
 # Determinism of request counts by shape on this fixture, declared now:
 # - s7cmd: deterministic. Its two depth-2 NARA attempts (widths 16 and 64,
