@@ -725,3 +725,65 @@ def test_the_timed_nara_default_width_addendum_fits_the_stages_terms() -> None:
 
     assert f"about USD {cents(each)} an attempt, USD {cents(4 * each)} for the four" in addendum
     assert f"the screen attempt's {float(wall):.1f} s plus 212 s" in addendum
+
+
+def _blockchain_timed_change() -> str:
+    methodology = (ROOT / "docs/methodology.md").read_text()
+    start = methodology.index("**A timed stage on the blockchain fixture — 2026-12-17.**")
+    return " ".join(methodology[start : methodology.index("\n### Stage 2", start)].split())
+
+
+def test_the_blockchain_timed_terms_are_what_the_campaign_has_left() -> None:
+    """USD 25 less the screen campaign's settled spend and the timed NARA
+    stage's, to the cent below; 130 less 78 and 41 attempts; as stated."""
+    change = _blockchain_timed_change()
+    terms_ = rules.load_terms(
+        ROOT / "benchmark/plans/campaigns/timed-blockchain-2026-12.terms.yaml"
+    )
+    remainder = Decimal(25) - Decimal("3.214477770898") - Decimal("8.91")
+    assert f"USD {remainder}" in change
+    assert terms_.ceiling_usd == remainder.quantize(Decimal("0.01"), rounding="ROUND_DOWN")
+    assert f"stated as USD {terms_.ceiling_usd}" in change
+    assert terms_.ceiling_attempts == 130 - 78 - 41 == 11
+    assert "130 less 78 and 41 is 11" in change
+    assert terms_.allowance_s == 600
+
+
+def test_the_blockchain_timed_reserves_are_the_calculators() -> None:
+    """Swath's job (3,005 s) and DataChain's (4,205 s) as `rules reserve`
+    prices them under the stage's terms in its own ledger; a two-job dispatch
+    fits up to USD 9.49 of the stage's spend; the ten planned attempts fit the
+    attempts ceiling with one to spare; a runaway costs at most its
+    maxRunDuration at the rate."""
+    change = _blockchain_timed_change()
+    rates = rules.load_rates(ROOT / "benchmark/plans/spot-rates.yaml", [])
+    terms_ = rules.load_terms(
+        ROOT / "benchmark/plans/campaigns/timed-blockchain-2026-12.terms.yaml"
+    )
+
+    def reserve(durations: list[int], spend: Fraction = Fraction(0)) -> dict[str, Any]:
+        result: dict[str, Any] = rules.reserve(
+            terms_,
+            rates,
+            spent=spend,
+            spent_basis="the stage's ledger",
+            attempts_used=0,
+            outstanding=[],
+            proposed=[("n4-highcpu-64", "us-east1", seconds) for seconds in durations],
+        )
+        return result
+
+    swath, datachain = (reserve([s])["reserve"][0] for s in (3005, 4205))
+    assert (swath["reserved_s"], datachain["reserved_s"]) == (3605, 4805)
+    assert f"reserved 3,605 s (USD {Decimal(swath['usd']):.4f})" in change
+    assert f"4,805 s (USD {Decimal(datachain['usd']):.4f})" in change
+    assert reserve([3005, 4205], Fraction("9.49"))["fits"] is True
+    assert reserve([3005, 4205], Fraction("9.50"))["fits"] is False
+    assert "fits while the stage's spend is at or under USD 9.49" in change
+    assert reserve([3005] * 10)["comparison_attempts"] == "0 + 10 = 10 <= 11"
+    assert "The stage plans ten attempts (2 + 2 + 6)" in change
+    rate = Fraction(str(rates.per_hour["n4-highcpu-64"])) / 3600
+    for seconds, stated in ((3005, "1.21"), (4205, "1.69")):
+        cost = seconds * rate
+        assert f"{Decimal(cost.numerator) / Decimal(cost.denominator):.2f}" == stated
+        assert f"USD {stated}" in change

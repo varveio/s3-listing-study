@@ -66,6 +66,13 @@ Beside them, `default-width-candidate/` and `default-width-control/` hold
 the stage's addendum (the methodology's "The timed NARA stage: the
 documented default where the exception substituted"): Swath at its default
 width, 64, as diagnostic rows reported apart from the stage's comparison.
+The blockchain timed stage (the methodology's "A timed stage on the
+blockchain fixture — 2026-12-17"), not yet run, is in
+[`aws-public-blockchain-replay/timed-20261217/`](campaigns/aws-public-blockchain-replay/timed-20261217/calibration-candidate/aws-public-blockchain.yaml):
+its two calibration arms, on the released v0.6.0 image, which differ only in
+the server's allocation; its measurement plan is written with its
+calibration record, under
+[`campaigns/timed-blockchain-2026-12.terms.yaml`](campaigns/timed-blockchain-2026-12.terms.yaml).
 Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.

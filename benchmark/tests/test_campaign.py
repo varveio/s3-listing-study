@@ -2845,3 +2845,39 @@ def test_the_timed_nara_canary_cases_are_the_old_sides_and_the_arms_are_not(
         minted = set(ids(arm).values())
         assert len(minted) == len(TIMED_ARMS[arm][5]) and minted.isdisjoint(seen)
         seen |= minted
+
+
+BLOCKCHAIN_TIMED = ROOT / "benchmark/plans/campaigns/aws-public-blockchain-replay/timed-20261217"
+
+
+@pytest.mark.parametrize(
+    ("arm", "server_memory", "server_cpus", "subject_cpus"),
+    (
+        ("calibration-candidate", 32, "0-7,32-39", "8-11,40-43"),
+        ("calibration-control", 96, "0-23,32-55", "24-27,56-59"),
+    ),
+)
+def test_the_blockchain_timed_stage_renders_its_registered_allocation_on_spot(
+    arm: str, server_memory: int, server_cpus: str, subject_cpus: str, tmp_path: Path
+) -> None:
+    """Each cell renders as one Spot n4-highcpu-64 job on the NARA stage's
+    cpusets and memory ceilings, with Swath's 1,800 s limit rendering 3,005 s and
+    DataChain's 3,000 s rendering 4,205 s, and no credential reference."""
+    plan = Plan.load(BLOCKCHAIN_TIMED / arm / "aws-public-blockchain.yaml")
+    images = image_set(tmp_path)
+    durations = {}
+    for case in plan.cases:
+        launch = context(plan, case, images)
+        attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+        request = gcp_batch.render_batch_job(
+            attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
+        )
+        policy = request["allocationPolicy"]["instances"][0]["policy"]
+        assert (policy["provisioningModel"], policy["machineType"]) == ("SPOT", "n4-highcpu-64")
+        task = request["taskGroups"][0]["taskSpec"]
+        durations[case.tool] = task["maxRunDuration"]
+        server, subject = (task["runnables"][i]["container"]["options"] for i in (2, 3))
+        assert f"--cpuset-cpus={server_cpus} --memory={server_memory}g " in server
+        assert f"--cpuset-cpus={subject_cpus} --memory=16g " in subject
+        assert "secretVariables" not in json.dumps(request)
+    assert durations == {"datachain": "4205s", "swath": "3005s"}

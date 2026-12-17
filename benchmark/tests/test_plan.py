@@ -2293,3 +2293,147 @@ def test_a_qualified_configuration_sets_only_options_its_image_takes() -> None:
             qualified=True,
             qualified_options=frozenset({replay_contract.GO_REPLAY_OPTION_HEAD_OBJECT}),
         )
+
+
+_BLOCKCHAIN_TIMED = ROOT / "benchmark/plans/campaigns/aws-public-blockchain-replay/timed-20261217"
+_BLOCKCHAIN_BACKEND: dict[str, object] = {
+    "server_implementation": "go",
+    "server_image_uri": f"ghcr.io/varveio/swath-replay@{_TIMED_IMAGE}",
+    "fixture_uri": (
+        "gs://s3-listing-study-results-29c02004/fixtures/aws-public-blockchain/"
+        "seekparquet-c4a42eb4e7fb/manifest.json"
+    ),
+    "fixture_sha256": "c4a42eb4e7fb2a9627972cc1e457ed55d60ef3d3560813eff8e13e65ef182b29",
+    "serving_mode": "sorted",
+    "latency_model": {
+        "deadlines_ms": {"worker_page": 94, "pivot_probe": 46, "structure_probe": 55},
+        "scale": 1.0,
+        "jitter": "none",
+    },
+}
+
+
+def _blockchain_plan(arm: str) -> bench.Plan:
+    return bench.Plan.load(_BLOCKCHAIN_TIMED / arm / "aws-public-blockchain.yaml")
+
+
+def _blockchain_section() -> str:
+    methodology = (ROOT / "docs/methodology.md").read_text()
+    start = methodology.index("**A timed stage on the blockchain fixture — 2026-12-17.**")
+    return methodology[start : methodology.index("\n### Stage 2", start)]
+
+
+@pytest.mark.parametrize(
+    ("arm", "replay_vcpus", "replay_memory"),
+    (("calibration-candidate", 16, 32), ("calibration-control", 48, 96)),
+)
+def test_the_blockchain_timed_arms_are_the_advanced_tools_at_their_defaults(
+    arm: str, replay_vcpus: int, replay_memory: int
+) -> None:
+    """The two advanced tools, each at the documented default the selection
+    record names (Swath at width 64, not the NARA stage's 16), on the released
+    v0.6.0 image and the blockchain fixture and deadlines; the NARA stage's
+    server settings, box and subject; Swath's 1,800 s and DataChain's 3,000 s
+    limits; the arms differing only in the server's allocation; the NARA
+    stage's other four tools excluded as not advanced."""
+    section = " ".join(_blockchain_section().split())
+    plan = _blockchain_plan(arm)
+    assert sorted(case.tool for case in plan.cases) == ["datachain", "swath"]
+    limits = {"datachain": 3000, "swath": 1800}
+    for case in plan.cases:
+        defaults, _ = _TIMED_DEFAULTS[case.tool]
+        assert defaults.items() <= dict(case.config).items()
+        assert case.replay is not None
+        replay = json.loads(case.replay.canonical_json())
+        assert replay["backend"] == _BLOCKCHAIN_BACKEND
+        assert replay["allocation"] == {
+            **_TIMED_SERVER,
+            "replay_vcpus": replay_vcpus,
+            "replay_memory_gb": replay_memory,
+            "subject_vcpus": 8,
+        }
+        assert replay["capacity_status"] == "uncalibrated"
+        resources = case.resources
+        assert (resources.machine_type, resources.vcpus, resources.memory_gb) == (
+            "n4-highcpu-64",
+            64,
+            128,
+        )
+        assert resources.container_memory_gb == 16
+        assert (case.timeout_s, case.purpose, case.reps) == (limits[case.tool], "diagnostic", 1)
+    assert "Swath 1,800 s" in section and "DataChain 3,000 s" in section
+    (swath,) = [case for case in plan.cases if case.tool == "swath"]
+    assert dict(swath.config)["concurrency"] == 64
+    excluded = {
+        entry["tool"]
+        for entry in yaml.safe_load(
+            (_BLOCKCHAIN_TIMED / arm / "aws-public-blockchain.yaml").read_text()
+        )["exclude"]
+    }
+    assert {"daft", "ps3", "s3p", "s7cmd"} <= excluded
+    assert {case.tool for case in _timed_plan("calibration-candidate").cases} - {
+        "datachain",
+        "swath",
+    } == {"daft", "ps3", "s3p", "s7cmd"}
+
+
+def test_the_blockchain_timed_arms_differ_only_in_the_servers_allocation() -> None:
+    def cells(arm: str) -> dict[str, dict[str, Any]]:
+        out = {}
+        for case in _blockchain_plan(arm).cases:
+            assert case.replay is not None
+            replay = json.loads(case.replay.canonical_json())
+            for field in ("replay_vcpus", "replay_memory_gb"):
+                replay["allocation"].pop(field)
+            out[case.tool] = {
+                "replay": replay,
+                "resources": case.resources,
+                "config": case.config,
+                "mode": case.mode,
+                "timeout_s": case.timeout_s,
+                "purpose": case.purpose,
+            }
+        return out
+
+    assert cells("calibration-candidate") == cells("calibration-control")
+
+
+def test_the_blockchain_timed_block_orders_are_the_nara_call_over_its_roster() -> None:
+    """The NARA stage's call, run as written over this stage's two tools in
+    their canonical order, gives the orders this section's table states; and
+    Swath's sample estimate is the arithmetic the section shows."""
+    import random
+
+    section = _blockchain_section()
+    for block, seed in enumerate(_TIMED_SEEDS, start=1):
+        order = ["datachain", "swath"]
+        random.Random(seed).shuffle(order)
+        assert f"| {block} | {seed} | {', '.join(order)} |" in section
+    pages = -(-143_008_674 // 1000)
+    assert pages == 143_009
+    flat = " ".join(section.split())
+    times, over = "\N{MULTIPLICATION SIGN}", "\N{DIVISION SIGN}"
+    assert f"143,009 {times} 94 ms {over} 64 = {pages * 94 / 1000 / 64:.1f} s" in flat
+    assert "DataChain (median 59.630262 s)" in flat
+    assert "Swath `list-tsv` at width 16 (78.153866 s)" in flat
+
+
+def test_the_blockchain_timed_advancement_rule_reads_the_nara_measurement_record() -> None:
+    """The advancement rule, applied to the NARA measurement record's
+    per-configuration table: the tools of the two configurations with three
+    valid measurements and the lowest medians are the two this stage's plans
+    run, with the medians the section states."""
+    record = (ROOT / "receipts/nara-timed-measurement-20261217/RECORD.md").read_text()
+    medians = {}
+    for line in record.splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) == 6 and cells[2] == "3 of 3":
+            medians[cells[0]] = float(cells[4])
+    assert sorted(medians) == sorted(_TIMED_SCREEN)
+    advanced = sorted(medians, key=medians.__getitem__)[:2]
+    assert sorted(case.tool for case in _blockchain_plan("calibration-candidate").cases) == sorted(
+        advanced
+    )
+    flat = " ".join(_blockchain_section().split())
+    assert f"DataChain (median {medians['datachain']:.6f} s)" in flat
+    assert f"Swath `list-tsv` at width 16 ({medians['swath']:.6f} s)" in flat
