@@ -1623,3 +1623,35 @@ def test_no_new_field_is_a_rate() -> None:
         if "per_sec" in field
     }
     assert rates == {"derived.wall_keys_per_second", "native_summary.keys_per_sec"}
+
+
+# ── the claim ceiling ─────────────────────────────────────────────────────────
+
+
+def test_a_release_may_state_that_it_supports_no_wall_time_comparison(tmp_path: Path) -> None:
+    body = SPEC.replace(
+        "  calibrated_replay_benchmark: false\n",
+        "  calibrated_replay_benchmark: false\n  wall_time_comparison: false\n",
+    )
+    release = export(tmp_path, tmp_path / "out", body=body)
+    assert release.manifest["claim_ceiling"]["wall_time_comparison"] is False
+    assert public_validate.validate(tmp_path / "out" / "test-release") == []
+
+
+def test_the_validator_refuses_a_ceiling_flag_that_is_not_a_boolean() -> None:
+    def problems(ceiling: object) -> list[str]:
+        manifest = {"files": [], "counts": {"attempts": 0}, "claim_ceiling": ceiling}
+        return list(public_validate.check_manifest(manifest, Path("/nonexistent")))
+
+    assert problems({"wall_time_comparison": False, "a_later_key": True}) == []
+    assert any("not a boolean" in problem for problem in problems({"live_s3_performance": "false"}))
+    assert any("no machine-readable" in problem for problem in problems({}))
+    # The frozen release's four flags are booleans, so it still validates.
+    frozen = json.loads((REPO_ROOT / "results" / FROZEN / "manifest.json").read_text())
+    assert set(frozen["claim_ceiling"]) == {
+        "controlled_replay_diagnostics",
+        "calibrated_replay_benchmark",
+        "live_s3_performance",
+        "universal_tool_ranking",
+    }
+    assert problems(frozen["claim_ceiling"]) == []

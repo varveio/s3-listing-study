@@ -143,6 +143,45 @@ release's manifest and report, not by this pointer.
   writers check before writing is in § *What the write guard does and does
   not do*.
 
+## Row fields added after the first release
+
+The row schema stays at version 1: these fields are additive. A row of the
+2026-09 release has none of them and is not regenerated; a row exported now
+carries them as described. Each comes from something the row is already bound
+to.
+
+| Field | Present on | From |
+| --- | --- | --- |
+| `replay.server_implementation` | replay rows whose recorded replay document states it (every Go row) | the replay document in the ledger, which case identity hashes |
+| `replay.requests_by_shape` | Go replay rows | the timing gate's per-shape request counts (`replay_timing_assessment`, over the server's own per-shape request meters in the bound `result.json`); `null` where the gate read none, and a shape with no request is absent |
+| `outcome.user_cpu_seconds`, `outcome.system_cpu_seconds` | every row; `null` where the subject never ran | the worker's rusage of the subject, in the bound `result.json` (`execution`) |
+
+They are not in `summary.csv`. No rate was added. Two existing fields are
+rates, and a release whose claim ceiling forbids comparing tools by wall time
+(`wall_time_comparison: false`, below) should say in its spec and report how it
+treats them: `derived.wall_keys_per_second` (also the `wall_keys_per_second`
+column of `summary.csv`) and `native_summary.keys_per_sec`.
+
+## The claim ceiling
+
+`manifest.json.claim_ceiling` is copied from the release spec. Every value is a
+YAML boolean: the spec loader refuses a string, and the validator refuses a
+manifest whose ceiling is empty or holds a value that is not a boolean. The keys
+in use:
+
+| Key | `true` means the release may be read to support |
+| --- | --- |
+| `controlled_replay_diagnostics` | per-attempt diagnostics against the controlled replay instrument |
+| `calibrated_replay_benchmark` | timings on a calibrated replay instrument, as measurements |
+| `live_s3_performance` | performance on live S3 |
+| `universal_tool_ranking` | a ranking of tools |
+| `wall_time_comparison` | comparing attempts, within or across tools, by wall time or by a rate derived from it |
+
+A key a release does not state claims nothing. `wall_time_comparison` was added
+for releases after 2026-09, which does not state it; its report already
+bounds its timings in prose. Other keys are accepted, so a later release can
+add one, and the meaning of each belongs here before a release uses it.
+
 ## What the validator checks
 
 It runs on the committed files only, so it works in a fresh clone and in CI.

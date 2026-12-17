@@ -98,6 +98,13 @@ def check_manifest(manifest: Mapping[str, Any], directory: Path) -> Iterator[str
     ceiling = manifest.get("claim_ceiling") or {}
     if not isinstance(ceiling, Mapping) or not ceiling:
         yield "manifest carries no machine-readable claim ceiling"
+    else:
+        # A flag a reader acts on without the prose must be a real boolean, as
+        # the spec loader already requires; unknown keys are accepted, so a
+        # later release can state a new one (publishing.md, "The claim ceiling").
+        for key, value in ceiling.items():
+            if not isinstance(value, bool):
+                yield f"manifest claim_ceiling.{key} is {value!r}, not a boolean"
 
 
 def _classified(field: str, row: Mapping[str, Any]) -> str:
