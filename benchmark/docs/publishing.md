@@ -242,7 +242,24 @@ The fields a chart may reference under this ceiling
 
 A field the row schema gains later is refused under this ceiling until it is
 judged and added here. The validator checks the row shape, the summary header
-and every chart CSV column against the same rules.
+and every chart CSV column against the same rules. A label template is read by
+one parser, the one the renderer draws with: `{field}` pieces, and an unclosed
+or unopened brace, a brace inside a field, or an empty field name refuses the
+chart spec before anything is written, whatever the ceiling.
+
+**What the false ceiling does not police.** It holds the committed data and
+figures to the shapes above, and nothing more. Review of the release PR covers
+the rest:
+
+- prose: chart titles, captions and axis labels, `REPORT.md`, and the manifest's
+  disclosures;
+- the order in which a chart lists attempts it names explicitly
+  (`select.attempt_ids`), which an author could choose to follow wall time;
+- SVG content, beyond the check that no figure carries a script;
+- cell values under permitted headers in `summary.csv` and the chart CSVs,
+  which the validator does not re-derive from the rows;
+- `outcome.wall_seconds`, which stays in every row as a recorded property of
+  the run, and from which a reader can compute a rate.
 
 ## What the validator checks
 
@@ -252,6 +269,8 @@ It checks exactly these:
 - **Integrity and privacy.** JSON parses; `checksums.sha256` covers every file
   and every digest matches; the manifest's file digests match; no generated
   file matches a forbidden pattern.
+- **The file set.** The release directory holds only its closed file set
+  (below), for every release, 2026-09 included, which holds exactly that.
 - **Rows.** Attempt ids are unique; the JSONL is in the release's stable sort
   order; every row carries the release's schema version and release id; no
   outcome metric is a `-` or empty sentinel; every `fixture` reference
@@ -513,10 +532,24 @@ directory, an index file or any destination is a symbolic link or resolves
 outside the release directory (the index files: outside the results root), and
 it writes each file through an exclusively created temporary file renamed into
 place, so a link left at a destination is replaced rather than written
-through. The guard prevents an export from writing outside
-its own release directory by mistake (stale paths, symlinks left in a tree); it
-is not a defence against someone who deliberately hard-links files between
-release directories in a working tree, which review of the release PR covers.
+through. An export also refuses an output root that is, or lies inside, an
+existing release directory (any directory whose `manifest.json` names a
+release), and a release directory that already holds another release's
+manifest; the evidence cache refuses a directory inside a release before
+creating anything.
+
+**The closed file set.** A release directory holds `manifest.json`,
+`checksums.sha256`, `attempts.jsonl`, `summary.csv`, `fixtures.json`,
+`subjects.json`, `REPORT.md` (when written) and `charts/`, which holds only
+`<chart id>.svg` and `<chart id>.csv` pairs. Anything else (a stray CSV at the
+root, a subdirectory, a leftover temporary file) is refused by the export and
+the reseal before they seal, and flagged by the validator, for every release.
+
+The write guards prevent an export, a reseal or a cache write from landing
+outside its own release by mistake (a wrong path, a stale symlink); they are
+not a defence against a working tree deliberately arranged to defeat them,
+hard links between release directories included, which review of the release
+PR covers.
 
 ### Resealing without the ledger
 
