@@ -1,0 +1,376 @@
+{
+  "claim_ceiling": {
+    "calibrated_replay_benchmark": false,
+    "controlled_replay_diagnostics": true,
+    "live_s3_performance": false,
+    "universal_tool_ranking": false,
+    "wall_time_comparison": false
+  },
+  "counts": {
+    "attempts": 64,
+    "by_capacity_status": {
+      "UNCALIBRATED": 64
+    },
+    "by_publication_status": {
+      "diagnostic": 64
+    },
+    "by_purpose": {
+      "diagnostic": 64
+    },
+    "by_replay_timing": {
+      "CAPACITY_FAILED": 4,
+      "INSUFFICIENT_EVIDENCE": 7,
+      "PRESSURE_DEGRADED": 7,
+      "TIMING_VALID": 45,
+      "null": 1
+    },
+    "by_state": {
+      "FAILED": 2,
+      "SUCCEEDED": 62
+    },
+    "by_tool": {
+      "aws-cli": 1,
+      "daft": 6,
+      "datachain": 8,
+      "minio-mc": 1,
+      "obstore": 1,
+      "ps3": 5,
+      "rclone": 6,
+      "s3-fast-list": 3,
+      "s3kor": 1,
+      "s3p": 10,
+      "s5cmd": 3,
+      "s7cmd": 13,
+      "swath": 6
+    },
+    "by_workload": {
+      "aws-public-blockchain": 2,
+      "nara-1950-census": 20,
+      "noaa-nws-fourcastnetgfs-pds": 29,
+      "real-changesets": 13
+    },
+    "skipped_non_terminal": 0,
+    "withheld_attempts": 0
+  },
+  "data_as_of": "2026-12-17T05:25:13.150559+00:00",
+  "disclosures": [
+    {
+      "affects": "every row",
+      "detail": "No attempt in this release carries purpose=measurement. Every row is a diagnostic or a preparation, and no row may be read as a calibrated benchmark result.",
+      "id": "no-measurement-rows"
+    },
+    {
+      "affects": [
+        "ps3.0b5e4e28d5ae.s1"
+      ],
+      "detail": "These attempts have no result.json bound to them, so every outcome metric is null. The rows are kept: a settled attempt with no evidence is data.",
+      "id": "evidence-not-bound"
+    },
+    {
+      "affects": [
+        "aws-public-blockchain/seekparquet-c4a42eb4e7fb",
+        "nara-1950-census/seekparquet-6ce6d7d12442",
+        "noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2"
+      ],
+      "detail": "No staged fixture bundle summary was found for these fixtures, so their shape metrics are null, and so is their object_count unless object_count_source names another staged record (a SeekParquet manifest that hashes to the fixture digest). observed_row_counts records the distinct row counts successful attempts returned off the fixture; that is subject output, not fixture cardinality, and no count-match judgement rests on it.",
+      "id": "fixture-metadata-not-staged"
+    },
+    {
+      "affects": "every row",
+      "detail": "Varve maintains this study and builds Swath, one of the tools in it. Who is behind the study: README.md. The selection was the output of a rule with no discretionary step: receipts/2026-12-screen-selection.md.",
+      "id": "maintainer-builds-swath"
+    },
+    {
+      "affects": "every row",
+      "detail": "The two configurations sent forward were chosen by the methodology's pre-registered selection rule, step by step, ending for range splitting in a seeded draw between s3p and Swath that s3p drew; it is not a ranking. receipts/2026-12-screen-selection.md records every step, the draw's command and its output.",
+      "id": "selection-is-a-rule-output"
+    },
+    {
+      "affects": "swath",
+      "detail": "Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a constant its source attributes to the FourCast bucket; it is not a setting and no cell compensates for it. docs/methodology.md, \"Screening addenda and ceiling - 2026-12-16\".",
+      "id": "swath-fourcast-tuned-constant"
+    },
+    {
+      "affects": "s7cmd",
+      "detail": "Every s7cmd row ran with --connect-timeout-milliseconds 15000, inherited study setup whose reason no committed record states (the SDK default is 3.1 s). tools/s7cmd/docs/running.md.",
+      "id": "s7cmd-connect-timeout"
+    },
+    {
+      "affects": "every row with classification.replay_timing other than TIMING_VALID",
+      "detail": "A row graded PRESSURE_DEGRADED, CAPACITY_FAILED or INSUFFICIENT_EVIDENCE says how the replay server delivered its latency treatment, not whether the tool succeeded. In this functional screen a grade decided only whether a timeout was unresolved infrastructure and whether a serial chain could be projected, and never bought a larger box. docs/methodology.md, \"Material screening change - 2026-12-16\"; docs/instrument.md, \"How a release grades the delivered treatment\".",
+      "id": "timing-grades-are-instrument-evidence"
+    },
+    {
+      "affects": "every row with replay != null",
+      "detail": "Two Go replay images served these rows: Swath v0.6.0's released image (the three rungs, their addenda and the qualification's old arm) and a build from Swath main at 8506a81af0be (the qualification's two new arms and the post-selection diagnostic), qualified in its image-only configuration before any row relied on it. Each row carries its server image digest. docs/instrument.md, \"A Go server built from Swath main\"; receipts/nara-instrument-qualification-8506a81af0be/RECORD.md.",
+      "id": "instrument-two-images"
+    },
+    {
+      "affects": "rclone",
+      "detail": "Rule 2's memory projection scales by a fixture's row total; on the flat rung it admitted rclone's walk at 2.3 % of its ceiling and the walk was killed at 99.8 % of it. docs/methodology.md, \"Rule 2's limit, recorded - 2026-12-16\"; receipts/real-changesets-go-screen-20261216/RUNG.md.",
+      "id": "rule-2-limit"
+    },
+    {
+      "affects": "aws-cli, minio-mc, s3kor, rclone recursive-fastlist, s5cmd recursive-with-dirs, s3-fast-list list, obstore",
+      "detail": "The serial chains ran on the FourCast rung only, under rule 3; no later-rung row exists for them, and any later-rung figure for one is a labelled projection in the report, never a row. docs/methodology.md, rule 3; the NARA plan's header.",
+      "id": "serial-chains-projected-not-run"
+    },
+    {
+      "affects": "disky, s4cmd",
+      "detail": "disky and s4cmd have no row. The replay server cannot serve either (disky's adaptive mode needs HeadObject, s4cmd lists with ListObjects v1), so both are live-only; disky's live cells wait for an observable request ceiling, and s4cmd stays under the shared exclusion. docs/methodology.md, \"Live-only subjects - 2026-12-16\"; tools/disky/docs/running.md; benchmark/plans/campaigns/fourcast-live/.",
+      "id": "roster-subjects-not-run"
+    },
+    {
+      "affects": "group psd-blockchain",
+      "detail": "The blockchain fixture's deadlines were cross-checked by three counted serial controls against the live bucket, compared by the median of their p50s, which was within the tolerance. benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/README.md, \"Deadlines\"; docs/instrument.md.",
+      "id": "large-fixture-latency-cross-check"
+    },
+    {
+      "affects": "group psd-blockchain",
+      "detail": "The two rows on the blockchain fixture are a post-selection diagnostic, not a rung: they enter no eligibility and change no selection. docs/methodology.md, \"Post-selection diagnostics - 2026-12-17\"; receipts/aws-public-blockchain-post-selection-diagnostic-20261217/RECORD.md.",
+      "id": "post-selection-diagnostic-not-a-rung"
+    },
+    {
+      "affects": "ps3, s3kor, s3p",
+      "detail": "Signed rows (ps3, s3kor, s3p) named the credential secret's latest version rather than a numbered one (from the private requests, which the receipts redact). The replay server does not validate signatures, so no result depends on which version it was. docs/methodology.md, Stage 1.",
+      "id": "unpinned-credential-version"
+    },
+    {
+      "affects": "every row",
+      "detail": "The campaign's live-S3 stage has not run; this release holds no live row. benchmark/plans/campaigns/fourcast-live/noaa-nws-fourcastnetgfs-pds.yaml.",
+      "id": "live-stage-not-run"
+    },
+    {
+      "affects": "every row",
+      "detail": "Rows ran on one box per tool class (serial chains on n4-highcpu-4 with a 2 GiB ceiling; the others on n4-highcpu-8 with an 8 GiB ceiling), not on one common allocation. Each row carries its machine. The rung plans' headers.",
+      "id": "per-class-cohorts"
+    },
+    {
+      "affects": "obstore, daft, datachain",
+      "detail": "Tools registered after a rung was written (obstore, Daft, DataChain) entered it through an addendum plan on the same fixture, box, settings and rules. docs/methodology.md, \"Screening addenda and ceiling - 2026-12-16\".",
+      "id": "late-registrations-via-addenda"
+    },
+    {
+      "affects": "every row with replay != null",
+      "detail": "Replay applies one fixed deadline per request shape, with no tail, no throttling and no rise under load, and prices a request by its syntax. docs/instrument.md.",
+      "id": "latency-model-is-not-s3"
+    },
+    {
+      "affects": "every row with replay != null",
+      "detail": "The replay server's fixture and the subject's output live on the same boot disk of one VM; CPU sets are separated by physical core, disk bandwidth and page cache are not. docs/instrument.md.",
+      "id": "shared-host-disk"
+    },
+    {
+      "affects": "every row with fixture != null",
+      "detail": "Fixtures are published as digests and counts only; the fixture bytes and the evidence store are private, so the release is auditable, not independently reproducible. The fixture audits beside each rung's plan.",
+      "id": "fixtures-not-published"
+    },
+    {
+      "affects": "REPORT.md",
+      "detail": "Some statements in REPORT.md rest on a record that is not a release field (a provider's preemption record, the campaign's spend ledger); the report labels each with its source.",
+      "id": "prose-cites-private-evidence"
+    }
+  ],
+  "exclusions": [
+    {
+      "reason": "A running or queued attempt has no settled outcome. It is not hidden: the manifest records how many rows were skipped for this reason.",
+      "rule": "state not in the ledger's TERMINAL_STATES at export time"
+    }
+  ],
+  "files": [
+    {
+      "bytes": 252488,
+      "path": "attempts.jsonl",
+      "sha256": "26a87044261d499ed2dee0d181578fb9b2796e908d82200d4d01ad21f1d50dad"
+    },
+    {
+      "bytes": 11881,
+      "path": "charts/peak-rss.csv",
+      "sha256": "ac913b89f0604766c79307089c9e6254b15eb504c232b819fe67011b21f2a91e"
+    },
+    {
+      "bytes": 32247,
+      "path": "charts/peak-rss.svg",
+      "sha256": "2034486cac110240b59a20d8b538c4979e7ea93bed9a178bfe6afbf6a05ec9c2"
+    },
+    {
+      "bytes": 12860,
+      "path": "charts/requests-answered.csv",
+      "sha256": "dc494c9bd1d37e4b80d34914e95ca1ad1a77aec079a1f7ab768a15dad80e9586"
+    },
+    {
+      "bytes": 31910,
+      "path": "charts/requests-answered.svg",
+      "sha256": "88fcdab90a704d52c6fe10848e4262d360e03baca30b7466846df529fb09b13c"
+    },
+    {
+      "bytes": 6120,
+      "path": "fixtures.json",
+      "sha256": "3b015c05c9d0d7da81fe0f912bf5e5a2c163fc693c442342bf52563958182b12"
+    },
+    {
+      "bytes": 13135,
+      "path": "subjects.json",
+      "sha256": "f78901a0ab7d7794219554309dea262535490a12c365e772a929a8ab56e2c225"
+    },
+    {
+      "bytes": 20755,
+      "path": "summary.csv",
+      "sha256": "405cfbf52d56436853f956b80b716a1719c25572026103d6bcd3b43209dac3b1"
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "aws-public-blockchain/seekparquet-c4a42eb4e7fb",
+      "object_count": 143008674,
+      "sha256": "c4a42eb4e7fb2a9627972cc1e457ed55d60ef3d3560813eff8e13e65ef182b29"
+    },
+    {
+      "id": "nara-1950-census/seekparquet-6ce6d7d12442",
+      "object_count": 13540310,
+      "sha256": "6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0"
+    },
+    {
+      "id": "noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2",
+      "object_count": 4081170,
+      "sha256": "eb0e7f5af5a2dca9bf1b733572dcb3deef8b6573478021280c0627b6401f6684"
+    },
+    {
+      "id": "real-changesets/current-2908fdf",
+      "object_count": 13868442,
+      "sha256": "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd"
+    }
+  ],
+  "groups": [
+    {
+      "attempts": 2,
+      "group_id": "fc-add-daft",
+      "plan_path": "benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-daft/noaa-nws-fourcastnetgfs-pds.yaml",
+      "plan_sha256": "2b792518fccd6515347250a618be704fd66f25b29e8b72628fbdfadb1846b0ad"
+    },
+    {
+      "attempts": 4,
+      "group_id": "fc-add-datachain",
+      "plan_path": "benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-datachain/noaa-nws-fourcastnetgfs-pds.yaml",
+      "plan_sha256": "dcf529869174390c318919d4e28d703bb2972c7da7f9b00617d9407b45098faf"
+    },
+    {
+      "attempts": 1,
+      "group_id": "fc-add-obstore",
+      "plan_path": "benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-obstore/noaa-nws-fourcastnetgfs-pds.yaml",
+      "plan_sha256": "4612a84a30de5c39afa9b184b6e4535b9b08bb5dcf3ba682e04e201de7c96526"
+    },
+    {
+      "attempts": 1,
+      "group_id": "fc-addendum",
+      "plan_path": "benchmark/plans/campaigns/fourcast-replay/go-screen-addendum-s7cmd-depth/noaa-nws-fourcastnetgfs-pds.yaml",
+      "plan_sha256": "be9f8e4ace9f765ee4d37c23f563015e0750dfc90ee43ec7b8effa12a8af090d"
+    },
+    {
+      "attempts": 21,
+      "group_id": "fc-screen",
+      "plan_path": "benchmark/plans/campaigns/fourcast-replay/go-screen/noaa-nws-fourcastnetgfs-pds.yaml",
+      "plan_sha256": "6f01d6e891cab4396cb911d30d8ed299fb26eb7594a1c8a5192789cb531b9d5d"
+    },
+    {
+      "attempts": 2,
+      "group_id": "flat-add-daft",
+      "plan_path": "benchmark/plans/campaigns/real-changesets-replay/go-screen-addendum-daft/real-changesets.yaml",
+      "plan_sha256": "27c20642b432d288605eb7e0722f019ddc1047758e813cbf3a38ee4f84f398d6"
+    },
+    {
+      "attempts": 2,
+      "group_id": "flat-add-datachain",
+      "plan_path": "benchmark/plans/campaigns/real-changesets-replay/go-screen-addendum-datachain/real-changesets.yaml",
+      "plan_sha256": "f22a3fd69817ad26972aff788949de93bcba6f31a69eecd1ad2294cdcd645f69"
+    },
+    {
+      "attempts": 9,
+      "group_id": "flat-screen",
+      "plan_path": "benchmark/plans/campaigns/real-changesets-replay/go-screen/real-changesets.yaml",
+      "plan_sha256": "fc3f0e0da48de686d14d45717c71a68c35f54c19909eaa8701ccaa243d0cd7d2"
+    },
+    {
+      "attempts": 2,
+      "group_id": "nara-add-daft",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/go-screen-addendum-daft/nara-1950-census.yaml",
+      "plan_sha256": "327e451988992013557ca8d898a1cceb02620d55ce6ef66932b5a65fd9ebe6fd"
+    },
+    {
+      "attempts": 2,
+      "group_id": "nara-add-datachain",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/go-screen-addendum-datachain/nara-1950-census.yaml",
+      "plan_sha256": "ff945bd8f5f989999790ca4902311c1eb5a86a38ae76b681eebd94bca2205685"
+    },
+    {
+      "attempts": 10,
+      "group_id": "nara-screen",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/go-screen/nara-1950-census.yaml",
+      "plan_sha256": "7b1c7f5145e3151d62ffea2088fe131fde56dbd550fa968f430d8d0035ee5ce2"
+    },
+    {
+      "attempts": 2,
+      "group_id": "psd-blockchain",
+      "plan_path": "benchmark/plans/campaigns/aws-public-blockchain-replay/post-selection-diagnostic/aws-public-blockchain.yaml",
+      "plan_sha256": "23fe0434a074a61745b3c8cab140d3fd2285284c5a04a12f77421fabe10305e4"
+    },
+    {
+      "attempts": 2,
+      "group_id": "qual-new-a",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/instrument-qualification-8506a81af0be/new-a/nara-1950-census.yaml",
+      "plan_sha256": "f2c1af75162654de19033420c45dcbabd5b577096f54fa83379b845592db2d1d"
+    },
+    {
+      "attempts": 2,
+      "group_id": "qual-new-b",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/instrument-qualification-8506a81af0be/new-b/nara-1950-census.yaml",
+      "plan_sha256": "3454efcf5aa39cb49057f2109c206f77d5ff3ec688980ba2a10c43f12dd91d5e"
+    },
+    {
+      "attempts": 2,
+      "group_id": "qual-old",
+      "plan_path": "benchmark/plans/campaigns/nara-replay/instrument-qualification-8506a81af0be/old/nara-1950-census.yaml",
+      "plan_sha256": "3405b592571a7f55e467408a4e4681b4e7489806d28bbc1e36aeb83420b14287"
+    }
+  ],
+  "images": {
+    "image_set_sha256": [
+      "09703677361de27551b42a3176d53b69cd5c1328cfff2a2f1d7ff03478287ceb",
+      "0e662fa614e3f62757022093f361934a3374c035704962ec1e8059282dc58299",
+      "4c2759df3247ee28f425d3e6d6f91d3b6cc5f055b39b9ebe3cd13ce5e17183dd",
+      "4ecaea8d4f6bceeb401199de8df23d4a6e9aea9328a4210c16420bb4cf327aea",
+      "7313a52bd547e2f36a9dea6d93cb34839c353de847aa10d7ae5edd58bb7c7f89",
+      "7fbc3ddd003667806b919235cab36fa9dc48b181574776b7608c6d57329e7aef",
+      "fcac81bca9877ede6f4577df0e7782c2db4cba464b9d47670fd0e74dbb1a604b"
+    ],
+    "replay_server_image_digests": [
+      "sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0",
+      "sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d"
+    ],
+    "toolbox_image_digests": [
+      "sha256:4b98c3915d14a510804a8aa1790b546f8d7f9c3f99f770ba8a5c955ee0aecb52",
+      "sha256:89967e1fb4b94e3471e7c9141166bf4507cf35ee76e1f9d45d0caed0f60057bf",
+      "sha256:a16a2e15419cc30f030fca8bd189121cd1d8ee79abcb109d658e6948ae8951ce",
+      "sha256:bf664b195dec491037d1d1a5305f844a4c6f02f23ad85f80050eaacbbaba7d73",
+      "sha256:d89b0ab1f477033320d769b06455c1f7eeeb2a3aebd1c788628f35a29e680f3d",
+      "sha256:db6c925a5eacb66f3b0e5ab1147c4bf22a06f08cc102b518d12ac284fd3a8afb",
+      "sha256:dc5866dfe772fa40f01b5abb37aab006b2c8d0fdc24cc857dfda551632e773fa"
+    ]
+  },
+  "include": "all-terminal",
+  "published_at": "2026-12-17T05:25:13.150559+00:00",
+  "release_id": "2026-12-functional-screen",
+  "schema_version": 1,
+  "source": {
+    "exporter_version": 1,
+    "formula_version": 1,
+    "ledger_schema_version": 3,
+    "ledger_suite": "campaign-2026-12",
+    "reader_ledger_schema_version": 3,
+    "release_spec": "benchmark/publication/2026-12-functional-screen.yaml",
+    "repository_commit": "d7a481e195fe1e5fc4434a2be667de45b4684e6d",
+    "row_schema_version": 1
+  },
+  "status": "diagnostic",
+  "title": "2026-12 functional screen on the Go replay server"
+}

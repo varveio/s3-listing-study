@@ -1,8 +1,8 @@
 {
-  "path": "results/2026-09-scale-diagnostics/",
-  "published_at": "2026-09-03T10:04:44.589312+00:00",
-  "release_id": "2026-09-scale-diagnostics",
+  "path": "results/2026-12-functional-screen/",
+  "published_at": "2026-12-17T05:25:13.150559+00:00",
+  "release_id": "2026-12-functional-screen",
   "schema_version": 1,
-  "source_commit": "9c4f953f472525749601c99cef059379d6a32506",
+  "source_commit": "d7a481e195fe1e5fc4434a2be667de45b4684e6d",
   "status": "diagnostic"
 }

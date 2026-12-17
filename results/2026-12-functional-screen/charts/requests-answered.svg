@@ -1,0 +1,192 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 3036" width="900" height="3036" role="img" aria-labelledby="chart-title chart-desc">
+<title id="chart-title">Requests the replay server answered, per configuration and fixture</title>
+<desc id="chart-desc">Diagnostic rows of an uncalibrated replay instrument: this figure supports no timing, rate, ranking or live-S3 claim. The minimum page count of a fixture is one page per 1,000 keys of its row total: FourCast 4,082, NARA 13,541, flat 13,869, blockchain 143,009. Bars follow a fixed order (tool alphabetically, then configuration, then fixture), not any measured value. A count follows each tool's listing mechanism; it is not a cost or a speed. The CSV carries the counter at the run's start and the count per request shape.</desc>
+<rect width="900" height="3036" fill="#ffffff"/>
+<text x="24.0" y="34.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="16" fill="#1c1c1c" text-anchor="start">Requests the replay server answered, per configuration and fixture</text>
+<line x1="210.0" y1="62.0" x2="210.0" y2="2962.0" stroke="#d8d8d8" stroke-width="1"/>
+<text x="210.0" y="2978.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="10" fill="#5c5c5c" text-anchor="middle">0</text>
+<line x1="367.5" y1="62.0" x2="367.5" y2="2962.0" stroke="#d8d8d8" stroke-width="1"/>
+<text x="367.5" y="2978.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="10" fill="#5c5c5c" text-anchor="middle">150000</text>
+<line x1="525.0" y1="62.0" x2="525.0" y2="2962.0" stroke="#d8d8d8" stroke-width="1"/>
+<text x="525.0" y="2978.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="10" fill="#5c5c5c" text-anchor="middle">300000</text>
+<line x1="682.5" y1="62.0" x2="682.5" y2="2962.0" stroke="#d8d8d8" stroke-width="1"/>
+<text x="682.5" y="2978.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="10" fill="#5c5c5c" text-anchor="middle">450000</text>
+<line x1="840.0" y1="62.0" x2="840.0" y2="2962.0" stroke="#d8d8d8" stroke-width="1"/>
+<text x="840.0" y="2978.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="10" fill="#5c5c5c" text-anchor="middle">600000</text>
+<rect x="210.0" y="62.0" width="4.3" height="34.0" fill="#2f6f9f"/>
+<text x="200.0" y="83.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">aws-cli s3api-v2-text c- | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="222.3" y="83.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4082  aws-cli.33f3194f1d58 [TIMING_VALID]</text>
+<rect x="210.0" y="112.0" width="5.5" height="34.0" fill="#b4643c"/>
+<text x="200.0" y="133.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">daft glob-jsonl c8 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="223.5" y="133.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">5209  daft.b27d791aa664 [TIMING_VALID]</text>
+<rect x="210.0" y="162.0" width="14.8" height="34.0" fill="#4f8a5b"/>
+<text x="200.0" y="183.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">daft glob-jsonl c8 | nara-1950-census/seekparquet-6ce6d7d12442</text>
+<text x="232.8" y="183.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">14052  daft.0f81b7ab0de8 [TIMING_VALID]</text>
+<rect x="210.0" y="212.0" width="14.6" height="34.0" fill="#7a5ea8"/>
+<text x="200.0" y="233.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">daft glob-jsonl c8 | real-changesets/current-2908fdf</text>
+<text x="232.6" y="233.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">13869  daft.f92a0a6ac942 [TIMING_VALID]</text>
+<rect x="210.0" y="262.0" width="5.5" height="34.0" fill="#9a8232"/>
+<text x="200.0" y="283.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">daft glob-jsonl c32 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="223.5" y="283.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">5209  daft.43c7f5bcbb73 [PRESSURE_DEGRADED]</text>
+<rect x="210.0" y="312.0" width="14.8" height="34.0" fill="#8a5060"/>
+<text x="200.0" y="333.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">daft glob-jsonl c32 | nara-1950-census/seekparquet-6ce6d7d12442</text>
+<text x="232.8" y="333.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">14052  daft.0027edd13866 [PRESSURE_DEGRADED]</text>
+<rect x="210.0" y="362.0" width="14.6" height="34.0" fill="#2f6f9f"/>
+<text x="200.0" y="383.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">daft glob-jsonl c32 | real-changesets/current-2908fdf</text>
+<text x="232.6" y="383.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">13869  daft.6d8ed0a5ba35 [TIMING_VALID]</text>
+<rect x="210.0" y="412.0" width="4.3" height="34.0" fill="#b4643c"/>
+<text x="200.0" y="433.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">datachain list-storage-tsv c- | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="222.3" y="433.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4082  datachain.8a6158b9732b [TIMING_VALID]</text>
+<rect x="210.0" y="462.0" width="5.5" height="34.0" fill="#4f8a5b"/>
+<text x="200.0" y="483.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">datachain list-storage-tsv c- | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="223.5" y="483.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">5273  datachain.74de785c6be6 [INSUFFICIENT_EVIDENCE]</text>
+<rect x="210.0" y="512.0" width="16.5" height="34.0" fill="#7a5ea8"/>
+<text x="200.0" y="533.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">datachain list-storage-tsv c- | nara-1950-census/seekparquet-6ce6d7d12442</text>
+<text x="234.5" y="533.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">15699  datachain.6ea4a3a203a0 [TIMING_VALID]</text>
+<rect x="210.0" y="562.0" width="15.2" height="34.0" fill="#9a8232"/>
+<text x="200.0" y="583.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">datachain list-storage-tsv c- | real-changesets/current-2908fdf</text>
+<text x="233.2" y="583.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">14429  datachain.d2bece0e8879 [TIMING_VALID]</text>
+<rect x="210.0" y="612.0" width="4.3" height="34.0" fill="#8a5060"/>
+<text x="200.0" y="633.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">datachain read-storage-snapshot c- | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="222.3" y="633.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4082  datachain.88763da0ac6b [TIMING_VALID]</text>
+<rect x="210.0" y="662.0" width="5.6" height="34.0" fill="#2f6f9f"/>
+<text x="200.0" y="683.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">datachain read-storage-snapshot c- | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="223.6" y="683.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">5352  datachain.c1e2e04545e5 [TIMING_VALID]</text>
+<rect x="210.0" y="712.0" width="16.7" height="34.0" fill="#b4643c"/>
+<text x="200.0" y="733.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">datachain read-storage-snapshot c- | nara-1950-census/seekparquet-6ce6d7d12442</text>
+<text x="234.7" y="733.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">15929  datachain.bb91f1c3ef51 [TIMING_VALID]</text>
+<rect x="210.0" y="762.0" width="15.1" height="34.0" fill="#4f8a5b"/>
+<text x="200.0" y="783.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">datachain read-storage-snapshot c- | real-changesets/current-2908fdf</text>
+<text x="233.1" y="783.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">14419  datachain.176b440bae8c [TIMING_VALID]</text>
+<rect x="210.0" y="812.0" width="4.3" height="34.0" fill="#7a5ea8"/>
+<text x="200.0" y="833.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">minio-mc recursive-json c- | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="222.3" y="833.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4082  minio-mc.188f3ca76fb1 [TIMING_VALID]</text>
+<rect x="210.0" y="862.0" width="4.3" height="34.0" fill="#9a8232"/>
+<text x="200.0" y="883.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">obstore stream-jsonl c- | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="222.3" y="883.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4082  obstore.98f710ec3615 [TIMING_VALID]</text>
+<rect x="210.0" y="912.0" width="19.3" height="34.0" fill="#8a5060"/>
+<text x="200.0" y="933.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">ps3 list c256 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="237.3" y="933.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">18372  ps3.10584f53708d [TIMING_VALID]</text>
+<rect x="210.0" y="962.0" width="101.2" height="34.0" fill="#2f6f9f"/>
+<text x="200.0" y="983.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">ps3 list c256 | nara-1950-census/seekparquet-6ce6d7d12442</text>
+<text x="319.2" y="983.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">96370  ps3.34539fc09381 [TIMING_VALID]</text>
+<rect x="210.0" y="1012.0" width="53.2" height="34.0" fill="#b4643c"/>
+<text x="200.0" y="1033.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">ps3 list c256 | real-changesets/current-2908fdf</text>
+<text x="271.2" y="1033.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">50620  ps3.9f9017fe3119 [TIMING_VALID]</text>
+<rect x="210.0" y="1062.0" width="2.0" height="34.0" fill="#b03a3a"/>
+<text x="200.0" y="1083.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">ps3 list c256 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="220.0" y="1083.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">no value  ps3.0b5e4e28d5ae [-]</text>
+<rect x="210.0" y="1112.0" width="527.6" height="34.0" fill="#7a5ea8"/>
+<text x="200.0" y="1133.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">ps3 list c256 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="745.6" y="1133.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">502469  ps3.0b5e4e28d5ae [PRESSURE_DEGRADED]</text>
+<rect x="210.0" y="1162.0" width="4.3" height="34.0" fill="#9a8232"/>
+<text x="200.0" y="1183.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">rclone recursive-fastlist c- | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="222.3" y="1183.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4082  rclone.31f17338721a [TIMING_VALID]</text>
+<rect x="210.0" y="1212.0" width="8.1" height="34.0" fill="#8a5060"/>
+<text x="200.0" y="1233.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">rclone recursive-walk c8 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="226.1" y="1233.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">7684  rclone.83e61925433d [TIMING_VALID]</text>
+<rect x="210.0" y="1262.0" width="293.2" height="34.0" fill="#2f6f9f"/>
+<text x="200.0" y="1283.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">rclone recursive-walk c8 | nara-1950-census/seekparquet-6ce6d7d12442</text>
+<text x="511.2" y="1283.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">279263  rclone.4c5873f81674 [TIMING_VALID]</text>
+<rect x="210.0" y="1312.0" width="8.1" height="34.0" fill="#b4643c"/>
+<text x="200.0" y="1333.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">rclone recursive-walk c64 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="226.1" y="1333.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">7684  rclone.8c9f50840322 [CAPACITY_FAILED]</text>
+<rect x="210.0" y="1362.0" width="506.4" height="34.0" fill="#4f8a5b"/>
+<text x="200.0" y="1383.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">rclone recursive-walk c64 | nara-1950-census/seekparquet-6ce6d7d12442</text>
+<text x="724.4" y="1383.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">482313  rclone.be6a4c234f71 [TIMING_VALID]</text>
+<rect x="210.0" y="1412.0" width="14.6" height="34.0" fill="#7a5ea8"/>
+<text x="200.0" y="1433.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">rclone recursive-walk c64 | real-changesets/current-2908fdf</text>
+<text x="232.6" y="1433.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">13869  rclone.e730bce12faf [TIMING_VALID]</text>
+<rect x="210.0" y="1462.0" width="4.3" height="34.0" fill="#9a8232"/>
+<text x="200.0" y="1483.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3-fast-list list c- | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="222.3" y="1483.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4082  s3-fast-list.a0096d44a5ba [TIMING_VALID]</text>
+<rect x="210.0" y="1512.0" width="4.5" height="34.0" fill="#8a5060"/>
+<text x="200.0" y="1533.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3-fast-list list-hinted-fixture c16 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="222.5" y="1533.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4288  s3-fast-list.330a0615f9a1 [TIMING_VALID]</text>
+<rect x="210.0" y="1562.0" width="4.5" height="34.0" fill="#2f6f9f"/>
+<text x="200.0" y="1583.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3-fast-list list-hinted-fixture c100 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="222.5" y="1583.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4288  s3-fast-list.be461f30ca65 [INSUFFICIENT_EVIDENCE]</text>
+<rect x="210.0" y="1612.0" width="4.3" height="34.0" fill="#b4643c"/>
+<text x="200.0" y="1633.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3kor list c- | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="222.3" y="1633.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4082  s3kor.e51a39b221c9 [TIMING_VALID]</text>
+<rect x="210.0" y="1662.0" width="7.0" height="34.0" fill="#4f8a5b"/>
+<text x="200.0" y="1683.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3p ls-raw c16 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="225.0" y="1683.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">6708  s3p.e932cd6e2002 [TIMING_VALID]</text>
+<rect x="210.0" y="1712.0" width="27.5" height="34.0" fill="#7a5ea8"/>
+<text x="200.0" y="1733.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3p ls-raw c16 | nara-1950-census/seekparquet-6ce6d7d12442</text>
+<text x="245.5" y="1733.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">26216  s3p.8f4c619f29ab [TIMING_VALID]</text>
+<rect x="210.0" y="1762.0" width="20.9" height="34.0" fill="#9a8232"/>
+<text x="200.0" y="1783.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3p ls-raw c16 | real-changesets/current-2908fdf</text>
+<text x="238.9" y="1783.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">19940  s3p.378ecfcaee33 [TIMING_VALID]</text>
+<rect x="210.0" y="1812.0" width="7.0" height="34.0" fill="#8a5060"/>
+<text x="200.0" y="1833.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3p ls-raw c100 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="225.0" y="1833.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">6708  s3p.eb6e7222bc60 [TIMING_VALID]</text>
+<rect x="210.0" y="1862.0" width="27.5" height="34.0" fill="#2f6f9f"/>
+<text x="200.0" y="1883.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3p ls-raw c100 | nara-1950-census/seekparquet-6ce6d7d12442</text>
+<text x="245.5" y="1883.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">26216  s3p.f65153832eb5 [TIMING_VALID]</text>
+<rect x="210.0" y="1912.0" width="20.9" height="34.0" fill="#b4643c"/>
+<text x="200.0" y="1933.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3p ls-raw c100 | real-changesets/current-2908fdf</text>
+<text x="238.9" y="1933.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">19940  s3p.43e7d667dda5 [TIMING_VALID]</text>
+<rect x="210.0" y="1962.0" width="285.5" height="34.0" fill="#4f8a5b"/>
+<text x="200.0" y="1983.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s3p ls-raw c100 | aws-public-blockchain/seekparquet-c4a42eb4e7fb</text>
+<text x="503.5" y="1983.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">271952  s3p.38cc6330df3c [TIMING_VALID]</text>
+<rect x="210.0" y="2012.0" width="4.8" height="34.0" fill="#7a5ea8"/>
+<text x="200.0" y="2033.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s5cmd fanout-fixture-with-dirs c64 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="222.8" y="2033.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4539  s5cmd.aa2e95836603 [PRESSURE_DEGRADED]</text>
+<rect x="210.0" y="2062.0" width="4.8" height="34.0" fill="#9a8232"/>
+<text x="200.0" y="2083.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s5cmd fanout-fixture-with-dirs c256 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="222.8" y="2083.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4539  s5cmd.8d2cb472a090 [PRESSURE_DEGRADED]</text>
+<rect x="210.0" y="2112.0" width="4.3" height="34.0" fill="#8a5060"/>
+<text x="200.0" y="2133.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s5cmd recursive-with-dirs c- | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="222.3" y="2133.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4082  s5cmd.0e182c90f9cf [TIMING_VALID]</text>
+<rect x="210.0" y="2162.0" width="7.5" height="34.0" fill="#2f6f9f"/>
+<text x="200.0" y="2183.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd recursive-tsv-nosort c16 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="225.5" y="2183.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">7163  s7cmd.8e506aee29f3 [PRESSURE_DEGRADED]</text>
+<rect x="210.0" y="2212.0" width="265.2" height="34.0" fill="#b4643c"/>
+<text x="200.0" y="2233.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd recursive-tsv-nosort c16 | nara-1950-census/seekparquet-6ce6d7d12442</text>
+<text x="483.2" y="2233.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">252575  s7cmd.cc80ceb60bce [TIMING_VALID]</text>
+<rect x="210.0" y="2262.0" width="14.6" height="34.0" fill="#4f8a5b"/>
+<text x="200.0" y="2283.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd recursive-tsv-nosort c16 | real-changesets/current-2908fdf</text>
+<text x="232.6" y="2283.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">13869  s7cmd.4f01a872d32f [TIMING_VALID]</text>
+<rect x="210.0" y="2312.0" width="7.5" height="34.0" fill="#7a5ea8"/>
+<text x="200.0" y="2333.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd recursive-tsv-nosort c64 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="225.5" y="2333.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">7163  s7cmd.f47bf138c161 [CAPACITY_FAILED]</text>
+<rect x="210.0" y="2362.0" width="265.2" height="34.0" fill="#9a8232"/>
+<text x="200.0" y="2383.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd recursive-tsv-nosort c64 | nara-1950-census/seekparquet-6ce6d7d12442</text>
+<text x="483.2" y="2383.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">252575  s7cmd.13d9eeb44e9a [CAPACITY_FAILED]</text>
+<rect x="210.0" y="2412.0" width="14.6" height="34.0" fill="#8a5060"/>
+<text x="200.0" y="2433.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd recursive-tsv-nosort c64 | real-changesets/current-2908fdf</text>
+<text x="232.6" y="2433.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">13869  s7cmd.f0e29f24ea95 [TIMING_VALID]</text>
+<rect x="210.0" y="2462.0" width="150.2" height="34.0" fill="#2f6f9f"/>
+<text x="200.0" y="2483.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd recursive-tsv-nosort c64 | aws-public-blockchain/seekparquet-c4a42eb4e7fb</text>
+<text x="368.2" y="2483.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">143040  s7cmd.66ceb4eaabe2 [TIMING_VALID]</text>
+<rect x="210.0" y="2512.0" width="7.6" height="34.0" fill="#b4643c"/>
+<text x="200.0" y="2533.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd recursive-tsv-nosort c64 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="225.6" y="2533.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">7220  s7cmd.7737a126156f [INSUFFICIENT_EVIDENCE]</text>
+<rect x="210.0" y="2562.0" width="506.4" height="34.0" fill="#4f8a5b"/>
+<text x="200.0" y="2583.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd recursive-tsv-nosort c64 | nara-1950-census/seekparquet-6ce6d7d12442</text>
+<text x="724.4" y="2583.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">482313  s7cmd.89d899bd1301 [PRESSURE_DEGRADED]</text>
+<rect x="210.0" y="2612.0" width="14.6" height="34.0" fill="#7a5ea8"/>
+<text x="200.0" y="2633.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">s7cmd recursive-tsv-nosort c64 | real-changesets/current-2908fdf</text>
+<text x="232.6" y="2633.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">13869  s7cmd.e8bc3a595ffb [TIMING_VALID]</text>
+<rect x="210.0" y="2662.0" width="4.7" height="34.0" fill="#9a8232"/>
+<text x="200.0" y="2683.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">swath list-tsv c16 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="222.7" y="2683.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">4493  swath.f7bfce5dfec9 [INSUFFICIENT_EVIDENCE]</text>
+<rect x="210.0" y="2712.0" width="14.5" height="34.0" fill="#8a5060"/>
+<text x="200.0" y="2733.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">swath list-tsv c16 | nara-1950-census/seekparquet-6ce6d7d12442</text>
+<text x="232.5" y="2733.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">13842  swath.f73a59bbbafe [TIMING_VALID]</text>
+<rect x="210.0" y="2762.0" width="14.7" height="34.0" fill="#2f6f9f"/>
+<text x="200.0" y="2783.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">swath list-tsv c16 | real-changesets/current-2908fdf</text>
+<text x="232.7" y="2783.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">13959  swath.e930e4ed97f4 [TIMING_VALID]</text>
+<rect x="210.0" y="2812.0" width="5.8" height="34.0" fill="#b4643c"/>
+<text x="200.0" y="2833.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">swath list-tsv c64 | noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2</text>
+<text x="223.8" y="2833.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">5512  swath.2acf57b2d50a [INSUFFICIENT_EVIDENCE]</text>
+<rect x="210.0" y="2862.0" width="15.1" height="34.0" fill="#4f8a5b"/>
+<text x="200.0" y="2883.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">swath list-tsv c64 | nara-1950-census/seekparquet-6ce6d7d12442</text>
+<text x="233.1" y="2883.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">14404  swath.8e11eb1e0c13 [INSUFFICIENT_EVIDENCE]</text>
+<rect x="210.0" y="2912.0" width="14.8" height="34.0" fill="#7a5ea8"/>
+<text x="200.0" y="2933.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12" fill="#1c1c1c" text-anchor="end">swath list-tsv c64 | real-changesets/current-2908fdf</text>
+<text x="232.8" y="2933.1" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">14090  swath.089535cb4e74 [INSUFFICIENT_EVIDENCE]</text>
+<text x="525.0" y="2996.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="middle">requests the server answered (its request counter when the run ended)</text>
+<text x="24.0" y="3020.0" font-family="'DejaVu Sans','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" fill="#5c5c5c" text-anchor="start">Diagnostic rows of an uncalibrated replay instrument: this figure supports no timing, rate, ranking or live-S3 claim. The minimum page count of a fixture is one page per 1,000 keys of its row total: FourCast 4,082, NARA 13,541, flat 13,869, blockchain 143,009. Bars follow a fixed order (tool alphabetically, then configuration, then fixture), not any measured value. A count follows each tool's listing mechanism; it is not a cost or a speed. The CSV carries the counter at the run's start and the count per request shape.</text>
+</svg>

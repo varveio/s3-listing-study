@@ -1,0 +1,212 @@
+{
+  "aws-public-blockchain/seekparquet-c4a42eb4e7fb": {
+    "availability": "not-published",
+    "capture_attempt_id": null,
+    "capture_image_digest": null,
+    "capture_tool": null,
+    "capture_tool_version": null,
+    "captured_at": null,
+    "id": "aws-public-blockchain/seekparquet-c4a42eb4e7fb",
+    "latency_model": {
+      "deadlines_ms": {
+        "pivot_probe": 46,
+        "structure_probe": 55,
+        "worker_page": 94
+      },
+      "jitter": "none",
+      "scale": 1.0
+    },
+    "manifest_sha256": "c4a42eb4e7fb2a9627972cc1e457ed55d60ef3d3560813eff8e13e65ef182b29",
+    "metadata_staged": false,
+    "object_count": 143008674,
+    "object_count_source": "seekparquet-manifest",
+    "observed_row_counts": {
+      "distinct": [
+        143008674
+      ],
+      "max": 143008674,
+      "min": 143008674
+    },
+    "recapture": "Re-list the source bucket with the pinned capture tool at the recorded version and sorted output; the manifest digest identifies the bundle.",
+    "serving_mode": "sorted",
+    "shape": {
+      "alphabet_positions_observed": null,
+      "bytes": null,
+      "delimiter_fanout_max": null,
+      "distinct_keys": null,
+      "distinct_prefixes_by_depth": null,
+      "divergence_depth_histogram": null,
+      "duplicate_keys": null,
+      "first_characters": null,
+      "mass_skew_gini": null
+    },
+    "source": {
+      "bucket": "aws-public-blockchain",
+      "prefix": null,
+      "region": "us-east-2"
+    }
+  },
+  "nara-1950-census/seekparquet-6ce6d7d12442": {
+    "availability": "not-published",
+    "capture_attempt_id": null,
+    "capture_image_digest": null,
+    "capture_tool": null,
+    "capture_tool_version": null,
+    "captured_at": null,
+    "id": "nara-1950-census/seekparquet-6ce6d7d12442",
+    "latency_model": {
+      "deadlines_ms": {
+        "pivot_probe": 44,
+        "structure_probe": 50,
+        "worker_page": 86
+      },
+      "jitter": "none",
+      "scale": 1.0
+    },
+    "manifest_sha256": "6ce6d7d12442a6b6ab9524644666b95e3e8bf4ff800a12c040d3373269c2c5a0",
+    "metadata_staged": false,
+    "object_count": 13540310,
+    "object_count_source": "seekparquet-manifest",
+    "observed_row_counts": {
+      "distinct": [
+        13540306,
+        13540310
+      ],
+      "max": 13540310,
+      "min": 13540306
+    },
+    "recapture": "Re-list the source bucket with the pinned capture tool at the recorded version and sorted output; the manifest digest identifies the bundle.",
+    "serving_mode": "sorted",
+    "shape": {
+      "alphabet_positions_observed": null,
+      "bytes": null,
+      "delimiter_fanout_max": null,
+      "distinct_keys": null,
+      "distinct_prefixes_by_depth": null,
+      "divergence_depth_histogram": null,
+      "duplicate_keys": null,
+      "first_characters": null,
+      "mass_skew_gini": null
+    },
+    "source": {
+      "bucket": "nara-1950-census",
+      "prefix": null,
+      "region": "us-east-2"
+    }
+  },
+  "noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2": {
+    "availability": "not-published",
+    "capture_attempt_id": null,
+    "capture_image_digest": null,
+    "capture_tool": null,
+    "capture_tool_version": null,
+    "captured_at": null,
+    "id": "noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2",
+    "latency_model": {
+      "deadlines_ms": {
+        "pivot_probe": 35,
+        "structure_probe": 37,
+        "worker_page": 85
+      },
+      "jitter": "none",
+      "scale": 1.0
+    },
+    "manifest_sha256": "eb0e7f5af5a2dca9bf1b733572dcb3deef8b6573478021280c0627b6401f6684",
+    "metadata_staged": false,
+    "object_count": 4081170,
+    "object_count_source": "seekparquet-manifest",
+    "observed_row_counts": {
+      "distinct": [
+        4081170
+      ],
+      "max": 4081170,
+      "min": 4081170
+    },
+    "recapture": "Re-list the source bucket with the pinned capture tool at the recorded version and sorted output; the manifest digest identifies the bundle.",
+    "serving_mode": "sorted",
+    "shape": {
+      "alphabet_positions_observed": null,
+      "bytes": null,
+      "delimiter_fanout_max": null,
+      "distinct_keys": null,
+      "distinct_prefixes_by_depth": null,
+      "divergence_depth_histogram": null,
+      "duplicate_keys": null,
+      "first_characters": null,
+      "mass_skew_gini": null
+    },
+    "source": {
+      "bucket": "noaa-nws-fourcastnetgfs-pds",
+      "prefix": null,
+      "region": "us-east-1"
+    }
+  },
+  "real-changesets/current-2908fdf": {
+    "availability": "not-published",
+    "capture_attempt_id": null,
+    "capture_image_digest": null,
+    "capture_tool": "swath",
+    "capture_tool_version": "0.3.1",
+    "captured_at": "2026-09-01T19:50:23.416741+00:00",
+    "id": "real-changesets/current-2908fdf",
+    "latency_model": {
+      "deadlines_ms": {
+        "pivot_probe": 88,
+        "structure_probe": 88,
+        "worker_page": 122
+      },
+      "jitter": "none",
+      "scale": 1.0
+    },
+    "manifest_sha256": "295177c95d43a602f1bf54f9dab7f6c05bb9cff9f1822f734a8bcb190bc57edd",
+    "metadata_staged": true,
+    "object_count": 13868442,
+    "object_count_source": "staged-bundle-summary",
+    "observed_row_counts": {
+      "distinct": [
+        13868442
+      ],
+      "max": 13868442,
+      "min": 13868442
+    },
+    "recapture": "Re-list the source bucket with the pinned capture tool at the recorded version and sorted output; the manifest digest identifies the bundle.",
+    "serving_mode": "sorted",
+    "shape": {
+      "alphabet_positions_observed": 8,
+      "bytes": 317666726,
+      "delimiter_fanout_max": 0,
+      "distinct_keys": 13868442,
+      "distinct_prefixes_by_depth": {
+        "1": 13868442,
+        "2": 13868442,
+        "3": 13868442
+      },
+      "divergence_depth_histogram": [
+        0,
+        2,
+        9,
+        92,
+        458,
+        442,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        82,
+        0
+      ],
+      "duplicate_keys": 0,
+      "first_characters": "13",
+      "mass_skew_gini": 0.8249675422678907
+    },
+    "source": {
+      "bucket": "real-changesets",
+      "prefix": "",
+      "region": "us-west-2"
+    }
+  }
+}
