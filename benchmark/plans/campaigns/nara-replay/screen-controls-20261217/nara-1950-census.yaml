@@ -1,27 +1,35 @@
 # Screen controls and revisits on the 13,540,310-row NARA 1950 census
 # fixture, under the methodology's "Screen controls and revisits - 2026-12-17"
-# (docs/methodology.md, Stage 1). NOT YET RUN. Its FourCast companion, with
-# the stage's other cells, is
-# ../../fourcast-replay/screen-controls-20261217/.
+# (docs/methodology.md, Stage 1), which fixes the order in which every
+# attempt's outcome is read. NOT YET RUN. Its FourCast companion, with the
+# stage's other cells, is ../../fourcast-replay/screen-controls-20261217/.
 #
-# What this stage is. Not a rung of the screen: no rules file, no eligibility,
-# no original attempt reclassified under rule 1, and rules 2 and 3 do not
-# apply. The selection (receipts/2026-12-screen-selection.md) is frozen
-# whatever these rows show. One attempt per cell, purpose diagnostic under
-# capacity_status uncalibrated, on Spot, inside the campaign's ceilings. A
-# provider-confirmed Spot preemption gets one identical replacement; an
-# instrument refusal is reported for a reviewed decision; nothing else is
-# re-run. No row here is compared by wall time with any other row.
+# What this stage is. Descriptive: the header fixes what each attempt will
+# report, and nothing is inferred from it about cause. Not a rung of the
+# screen: no rules file, no eligibility, no original attempt reclassified
+# under rule 1, and rules 2 and 3 do not apply. The selection
+# (receipts/2026-12-screen-selection.md) is frozen whatever these rows show.
+# One attempt per cell, purpose diagnostic under capacity_status
+# uncalibrated, on Spot, inside the campaign's ceilings. Outcomes, in order: an
+# attempt without bound evidence is inconclusive; a provider-confirmed Spot
+# preemption gets one identical replacement, and a second preemption leaves
+# the cell inconclusive; an instrument refusal is reported on its own for a
+# reviewed decision and is not the tool's; only a bound attempt that remains
+# is read as completed (rule 1's conditions) or as a timeout or failure, with
+# its grade. Nothing else is re-run. No row here is compared by wall time with
+# any other row.
 #
 # Replay server: the build from Swath main at
 # 8506a81af0beb4adbf9ab357fa06c025df5827fa in its qualified configuration,
 # new-a (receipts/nara-instrument-qualification-8506a81af0be/RECORD.md), on
-# the fixture, box and split it was qualified on. Everything else in each cell
-# is the original cell's, as its plan resolved it: deadlines (86 / 44 / 50
-# ms), box and split (n4-highcpu-8, subject 2 vCPU / 8 GiB, replay 4 vCPU /
-# 4 GiB), replay settings, mode, width and config, and the 1,800 s limit
-# except for rclone's revisit. The record compares each attempt's tool slice
-# with its original's and reports any difference.
+# the fixture, box and split it was qualified on. That qualification covered
+# s7cmd recursive-tsv-nosort c64 depth 2 and s3p ls-raw c100; none of the
+# three cells here is one of them. Everything else in each cell is the
+# original cell's, as its plan resolved it: deadlines (86 / 44 / 50 ms), box
+# and split (n4-highcpu-8, subject 2 vCPU / 8 GiB, replay 4 vCPU / 4 GiB),
+# replay settings, mode, width and config, and the 1,800 s limit except for
+# rclone's revisit. The record compares each attempt's tool slice with its
+# original's and reports any difference.
 #
 # Staged count: 13,540,310, the manifest's total, less the four zero-byte
 # directory markers for rclone's walk (--files-only drops them) and for Daft's
@@ -30,32 +38,32 @@
 #
 # REVISIT. rclone recursive-walk, width 8 (original plan: ../go-screen/,
 # lines 101 and 118). rclone.4c5873f81674.s1 reached the 1,800 s limit (exit
-# 124, no row count) graded TIMING_VALID, so rule 1 made it the tool's result.
-# The arithmetic, from committed records:
-# - requests needed: 482,313, all structure_probe: the width-64 walk's
-#   completed count (rclone.be6a4c234f71.s1, 13,540,306 rows,
+# 124, no row count) while passing the server-pressure gate (TIMING_VALID), so
+# rule 1 made it the tool's result. The arithmetic, from committed records:
+# - requests: 482,313, all structure_probe: the width-64 walk's completed
+#   count (rclone.be6a4c234f71.s1, 13,540,306 rows,
 #   receipts/nara-go-screen-20261216/grading.json). The walk sends one
-#   delimiter listing per page of each directory, a count that does not move
-#   with width: on FourCast both widths sent 7,684. s7cmd's depth-4 walk here
-#   sent the same 482,313 (s7cmd.89d899bd1301.s1).
+#   delimiter listing per page of each directory (tools/rclone/docs/
+#   mechanism.md), and on FourCast both widths sent the same 7,684. s7cmd's
+#   depth-4 walk here sent the same 482,313 (s7cmd.89d899bd1301.s1). That
+#   width 8 needs the same count here is the premise.
 # - deadline: structure_probe 50 ms (../go-screen/nara-1950-census.yaml:95).
 # - width: --checkers 8, the walk's worker pool (recorded argv;
 #   tools/rclone/docs/mechanism.md, claim checkers-bounds-walk-fanout).
-# - floor with zero client cost: 482,313 x 0.050 / 8 = 3,014.5 s, above the
+# - minimum with zero client cost: 482,313 x 0.050 / 8 = 3,014.5 s, above the
 #   1,800 s limit, in which at most 8 x 1,800 / 0.050 = 288,000 requests can
 #   be answered. The attempt had 279,263 answered (http_requests delta; the
-#   gate's structure_probe count reads 279,271), 97.0 % of that bound.
-# The limit was below the configuration's arithmetic minimum. Limit here
-# 5,400 s: 1.79 times the floor, and 1.74 times the 3,109 s the walk needs at
-# the 155 requests per second the original kept; the same limit the flat rung
-# uses. Readings, fixed now: completes with 13,540,306 rows -> the 1,800 s
-# limit, not the walk, decided the screen's outcome for this cell; times out
-# on a TIMING_VALID attempt -> the walk did not finish within 1.79 times its
-# floor, the tool's result at this limit; times out on a PRESSURE_DEGRADED or
-# CAPACITY_FAILED attempt -> unresolved, no further attempt in this stage; any
-# other failure -> the tool's result. The configuration stays not eligible
-# either way; rclone's walk product carries no etag, so it would have left
-# the selection at the five-field preference.
+#   gate's structure_probe count reads 279,271).
+# Limit here 5,400 s: 1.79 times that minimum, and the flat rung's limit.
+# Reported: whether it completed, its row count, grade and requests by shape.
+# Completes with 482,313 structure_probe and nothing else -> consistent with
+# the premise. Completes with other counts -> the premise is reassessed
+# separately, and nothing is said from this row about the 1,800 s outcome
+# until it is. Does not complete -> reported as a timeout or failure at
+# 5,400 s, with its grade and the requests answered. In every case the
+# original attempt keeps its rule-1 classification and the configuration
+# stays ineligible; its product carries no etag, so the selection's
+# five-field preference would have set it aside.
 #
 # PRESSURE CONTROLS, each against its original attempt (grade; overruns per
 # shape from that attempt's grading extract):
@@ -64,30 +72,28 @@
 # (receipts/nara-go-screen-20261216/ and
 # nara-go-screen-addendum-daft-20261216/; plans ../go-screen/ and
 # ../go-screen-addendum-daft/). Not repeated: s7cmd c64 depth 2
-# (s7cmd.13d9eeb44e9a.s1, CAPACITY_FAILED, 127 of 475 structure probes), whose
-# control on this build and configuration is already recorded: the
-# qualification's new-a attempt s7cmd.24e2e5261d92.s1 (13,540,310 rows,
-# 252,100 / - / 475, TIMING_VALID).
+# (s7cmd.13d9eeb44e9a.s1, CAPACITY_FAILED, 127 of 475 structure probes),
+# which the qualification already repeated on this build and configuration:
+# its new-a attempt s7cmd.24e2e5261d92.s1 (13,540,310 rows, 252,100 / - / 475,
+# TIMING_VALID).
 #
-# Request counts by shape (worker_page / pivot_probe / structure_probe),
-# declared deterministic now, with the evidence:
-# - s7cmd at depth 4: - / - / 482,313; the walk's model reproduces every s7cmd
-#   count the screen recorded
+# One reading for every control: whether it completed, its row count, its
+# grade and per-shape overruns, and both attempts' requests by shape
+# (worker_page / pivot_probe / structure_probe) with their differences. Equal
+# counts are expected, and a difference is reported as a departure from that
+# expectation, where a request model justifies it, as it does for both:
+# - s7cmd at depth 4: - / - / 482,313. A walk model from the tool's documented
+#   mechanism reproduces every s7cmd count the screen recorded
 #   (../../aws-public-blockchain-replay/post-selection-diagnostic/README.md).
-# - rclone recursive-walk: - / - / 482,313 (above).
-# - Daft glob-jsonl: 13,456 / - / 596 at both widths (daft.0f81b7ab0de8.s1,
-#   daft.0027edd13866.s1), the entry's source model's figure.
-# The comparison for a control, fixed now: the row count; requests by shape,
-# exactly; and the control's own grade with its overruns. Equal rows and
-# equal requests -> on that cell the original's outcome and request pattern
-# did not depend on the pressure it ran under or on the image (if the control
-# is itself not TIMING_VALID, only that the counts repeated); nothing about
-# other cells, widths, fixtures, scales or elapsed time. Equal rows, different
-# requests -> that configuration's request pattern here moves with the
-# server's timing or with the image, which this stage cannot separate; the
-# original's per-shape counts are reported as that attempt's. A control that
-# fails rule 1's conditions is recorded beside its original, whose
-# classification stands.
+# - Daft glob-jsonl: 13,456 / - / 596. Its entry's source model of the walk
+#   gives that figure (claim walk-model-matches-replay), and both widths
+#   recorded it (daft.0f81b7ab0de8.s1, daft.0027edd13866.s1).
+# The image, the harness revision and the instance all change between an
+# original and its control, and one repeat separates none of them from
+# pressure or ordinary variation. The reading is whether completion and the
+# aggregate counts repeated and whether the control passed the server-pressure
+# gate; why is left unresolved. A control that does not complete is reported
+# beside its original, whose classification stands.
 #
 # Disclosed, as on the rung: every s7cmd adapter mode passes
 # --connect-timeout-milliseconds 15000, inherited study setup (the SDK default

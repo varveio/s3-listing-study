@@ -1,29 +1,37 @@
 # Screen controls and revisits on the 4,081,170-row FourCast fixture, under the
 # methodology's "Screen controls and revisits - 2026-12-17"
-# (docs/methodology.md, Stage 1). NOT YET RUN. Its NARA companion is
+# (docs/methodology.md, Stage 1), which fixes the order in which every
+# attempt's outcome is read. NOT YET RUN. Its NARA companion is
 # ../../nara-replay/screen-controls-20261217/.
 #
-# What this stage is. Not a rung of the screen: no rules file, no eligibility,
-# no original attempt reclassified under rule 1, and rules 2 and 3 do not
-# apply. The selection (receipts/2026-12-screen-selection.md) is frozen
-# whatever these rows show. One attempt per cell, purpose diagnostic under
-# capacity_status uncalibrated, on Spot, inside the campaign's ceilings. A
-# provider-confirmed Spot preemption gets one identical replacement; an
-# instrument refusal is reported for a reviewed decision; nothing else is
-# re-run. No row here is compared by wall time with any other row.
+# What this stage is. Descriptive: the header fixes what each attempt will
+# report, and nothing is inferred from it about cause. Not a rung of the
+# screen: no rules file, no eligibility, no original attempt reclassified
+# under rule 1, and rules 2 and 3 do not apply. The selection
+# (receipts/2026-12-screen-selection.md) is frozen whatever these rows show.
+# One attempt per cell, purpose diagnostic under capacity_status
+# uncalibrated, on Spot, inside the campaign's ceilings. Outcomes, in order: an
+# attempt without bound evidence is inconclusive; a provider-confirmed Spot
+# preemption gets one identical replacement, and a second preemption leaves
+# the cell inconclusive; an instrument refusal is reported on its own for a
+# reviewed decision and is not the tool's; only a bound attempt that remains
+# is read as completed (rule 1's conditions) or as a timeout or failure, with
+# its grade. Nothing else is re-run. No row here is compared by wall time with
+# any other row.
 #
 # Replay server: the build from Swath main at
 # 8506a81af0beb4adbf9ab357fa06c025df5827fa in its qualified configuration,
 # new-a (receipts/nara-instrument-qualification-8506a81af0be/RECORD.md): the
 # released image's allocation and every control both images take, and the
 # build's own options (the index density cap, HeadObject) at their defaults.
-# That qualification ran on NARA only; these are the build's first FourCast
-# rows. Everything else in each cell is the original cell's, as its plan
-# resolved it: fixture, deadlines (85 / 35 / 37 ms), box and split
-# (n4-highcpu-8, subject 2 vCPU / 8 GiB, replay 4 vCPU / 4 GiB), replay
-# settings, mode, width and config, and the 1,800 s limit except for ps3's
-# revisit. The record compares each attempt's tool slice with its original's
-# and reports any difference.
+# That qualification covered s7cmd recursive-tsv-nosort c64 depth 2 and s3p
+# ls-raw c100 on NARA only; these are the build's first FourCast rows, and no
+# cell here was qualified. Everything else in each cell is the original
+# cell's, as its plan resolved it: fixture, deadlines (85 / 35 / 37 ms), box
+# and split (n4-highcpu-8, subject 2 vCPU / 8 GiB, replay 4 vCPU / 4 GiB),
+# replay settings, mode, width and config, and the 1,800 s limit except for
+# ps3's revisit. The record compares each attempt's tool slice with its
+# original's and reports any difference.
 #
 # Staged count: 4,081,170 for every cell (the manifest's total; no key ends in
 # "/", no exclusion), as on the rung.
@@ -34,19 +42,19 @@
 # at 1,800 s (exit 124, no row count) graded PRESSURE_DEGRADED, after 502,469
 # answered requests (502,486 worker_page in the gate, 32,216 overruns; status
 # classes 502,468 2xx and 1 4xx) (receipts/fourcast-go-screen-20261216/
-# grading.json). Its pager holds 256 requests in flight, so the 85 ms
-# worker-page deadline alone would admit about 5.42 million in 1,800 s; the
-# deadline did not bound it. How many requests ps3 needs at 5000 is unknown:
-# no attempt at that setting has finished on any fixture (at 500 it needed
-# 18,372 here, ps3.10584f53708d.s1). Limit 7,200 s: about 2.0 million requests
-# at the replacement's 279 per second, a stated allowance, not an estimate of
-# need. Readings, fixed now: completes with 4,081,170 rows -> ps3 at 5000
-# lists FourCast on this instrument; times out on a TIMING_VALID attempt -> it
-# did not finish within 7,200 s with the server delivering its treatment, the
-# tool's result at this limit, and nothing is said about a longer one; times
-# out on a PRESSURE_DEGRADED or CAPACITY_FAILED attempt -> still unresolved,
-# no further attempt in this stage; any other failure -> the tool's result.
-# The screen's record of the cell stays unresolved in every case.
+# grading.json). ps3's cap of 256 applies to its paginating requests only;
+# its prefix discovery runs separately, without a cap
+# (tools/ps3/docs/mechanism.md). The receipt establishes neither how full the
+# pager was nor how many requests this setting needs, and no attempt at 5000
+# has finished on any fixture (at 500 it needed 18,372 here,
+# ps3.10584f53708d.s1). As a hypothetical only: a pager holding 256 requests
+# for 1,800 s at the 85 ms deadline would be answered about 5.42 million
+# pages. Limit 7,200 s, a stated allowance, not an estimate of need. Reported:
+# whether it completed, its row count, grade and requests by shape. A timeout
+# is reported as not completing within 7,200 s, with its grade (passing the
+# server-pressure gate or not), and nothing is said about a longer limit. No
+# further attempt in this stage; the screen's record of the cell stays
+# unresolved in every case.
 #
 # PRESSURE CONTROLS, each against its original attempt (grade; overruns per
 # shape from that attempt's grading extract):
@@ -65,32 +73,32 @@
 # (INSUFFICIENT_EVIDENCE, 149 worker_page overruns): assisted modes, in
 # neither selection category, whose rows decided nothing.
 #
-# Request counts by shape (worker_page / pivot_probe / structure_probe),
-# declared now, with the evidence:
-# - s7cmd deterministic: 3,870 / - / 3,293 at depth 2 (both widths recorded
-#   it) and 3,915 / - / 3,305 at depth 4; the walk's model reproduces every
-#   s7cmd count the screen recorded
+# One reading for every control, Swath included: whether it completed, its
+# row count, its grade and per-shape overruns, and both attempts' requests by
+# shape (worker_page / pivot_probe / structure_probe) with their differences.
+# Equal counts are expected, and a difference is reported as a departure from
+# that expectation, only where a request model justifies it:
+# - s7cmd: 3,870 / - / 3,293 at depth 2 and 3,915 / - / 3,305 at depth 4. A
+#   walk model from the tool's documented mechanism reproduces every s7cmd
+#   count the screen recorded, at every width
 #   (../../aws-public-blockchain-replay/post-selection-diagnostic/README.md).
-# - rclone recursive-walk deterministic: 7,684 structure_probe and nothing
-#   else at both widths (rclone.83e61925433d.s1, rclone.8c9f50840322.s1).
-# - Daft glob-jsonl deterministic: 4,536 / - / 673 at both widths
+# - rclone recursive-walk: 7,684 structure_probe and nothing else. One
+#   delimiter listing per page of each directory (tools/rclone/docs/
+#   mechanism.md), and both widths recorded that count
+#   (rclone.83e61925433d.s1, rclone.8c9f50840322.s1).
+# - Daft glob-jsonl: 4,536 / - / 673. Its entry's source model of the walk
+#   (claim walk-model-matches-replay) and both widths recorded it
 #   (daft.b27d791aa664.s1, daft.43c7f5bcbb73.s1).
-# - Swath not declared: its two widths made 4,373 / 1 / 119 and 4,894 / 1 /
-#   617, and no repeat at one width exists. Its counts are reported, not
-#   compared.
-# The comparison, fixed now: the row count; requests by shape, exactly, for a
-# tool declared deterministic; and the control's own grade with its overruns.
-# Equal rows and equal requests -> on that cell the original's outcome and
-# request pattern did not depend on the pressure it ran under or on the image
-# (if the control is itself not TIMING_VALID, only that the counts repeated);
-# nothing about other cells, widths, fixtures, scales or elapsed time. Equal
-# rows, different requests -> that configuration's request pattern here moves
-# with the server's timing or with the image, which this stage cannot
-# separate; the original's per-shape counts are reported as that attempt's.
-# A control that fails rule 1's conditions is recorded beside its original,
-# whose classification stands; for the selected configuration (s7cmd c64
-# depth 2) it is reported for a reviewed decision before a later stage relies
-# on it.
+# - Swath: no request model; its two widths made 4,373 / 1 / 119 and 4,894 /
+#   1 / 617, which says nothing about one width repeated. No expectation.
+# The image, the harness revision and the instance all change between an
+# original and its control, and one repeat separates none of them from
+# pressure or ordinary variation. The reading is whether completion and the
+# aggregate counts repeated and whether the control passed the server-pressure
+# gate; why is left unresolved. A control that does not complete is reported
+# beside its original, whose classification stands; for the selected
+# configuration (s7cmd c64 depth 2) it is reported for a reviewed decision
+# before a later stage relies on it.
 #
 # Disclosed, as on the rung: every s7cmd adapter mode passes
 # --connect-timeout-milliseconds 15000, inherited study setup (the SDK default

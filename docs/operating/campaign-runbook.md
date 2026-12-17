@@ -665,7 +665,11 @@ From these answers the operator assembles which configurations enter the
 next rung (passed rule 1 on every rung entered; not stopped by rule 2, rule 3
 or the spend ceiling), which assisted modes it carries and which rows wait on
 an addendum, and records each, with attempt ids and arithmetic, in the next
-plan's header, reviewed and merged before any of it is submitted.
+plan's header, reviewed and merged before any of it is submitted. For any rung
+after 2026-12-17, rule 2 stops nothing: `project-memory`'s
+`no-further-spend` band is a flag for sizing the next cell, not a reason to
+leave a configuration out ([`methodology.md`](../methodology.md), "Limits of
+the screen's rules, recorded — 2026-12-17").
 
 A row whose plan header declares it a diagnostic of one rung only (DataChain's
 `range_listing` "off" rows on FourCast, for one) does not enter the next rung,
