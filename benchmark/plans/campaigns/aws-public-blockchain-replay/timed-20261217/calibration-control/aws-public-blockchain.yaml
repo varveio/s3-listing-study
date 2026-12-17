@@ -1,0 +1,115 @@
+# A timed stage on the blockchain fixture: the calibration's control arm, a
+# diagnostic arm on a materially overprovisioned server, 48 vCPU / 96 GiB
+# (cpus 0-23,32-55), three times the candidate's, with the subject on cpus
+# 24-27,56-59; otherwise identical to ../calibration-candidate/. Dispatched
+# only for a tool whose candidate attempt met rule 1's conditions and was
+# graded TIMING_VALID. Nothing claims this allocation was qualified.
+# Diagnostic and uncalibrated.
+#
+# Registered by docs/methodology.md, "A timed stage on the blockchain fixture
+# — 2026-12-17", which governs every reading below; NOT YET RUN. The stage's
+# plans: ../calibration-candidate/ and ../calibration-control/, identical
+# except where each header says. There is no measurement plan: as in the NARA
+# stage, it is written from the methodology, for the cells whose calibration
+# pairs passed, in the change that commits the calibration record. The stage
+# runs in a ledger of its own, under its own terms
+# (../../timed-blockchain-2026-12.terms.yaml).
+#
+# Roster, by the section's advancement rule (the two tools whose NARA
+# timed-stage configurations had the lowest median elapsed time), each at its
+# documented default:
+#   datachain list-storage-tsv, range_listing on
+#   swath     list-tsv c64 (--workers 64); the NARA stage ran its width 16 by
+#             the too-few-samples exception, which has no NARA-screen trigger
+#             here and is not applied after this stage's data
+# Varve, which maintains this study, builds Swath; the rule, not a choice,
+# put it here, and the same rules can remove it.
+#
+# Staged counts: Swath 143,008,674 (the fixture manifest's row total);
+# DataChain 143,008,665, as it produces no row for a key ending in "/"
+# (tools/datachain/docs/mechanism.md, claim drops-slash-keys) and the fixture
+# holds nine such keys (../../post-selection-diagnostic/README.md, "Checks").
+#
+# Instrument: the released Swath v0.6.0 replay image, the image the study
+# relies on, needing no qualification pair; each cell's delivered treatment is
+# read from its own grade in calibration and in every measurement. Fixture
+# seekparquet-c4a42eb4e7fb, the release's blockchain deadlines (94 / 46 /
+# 55 ms, scale 1.0, no jitter), server settings as the NARA stage's.
+#
+# Box: Spot n4-highcpu-64 (64 vCPU, 128 GiB) for every attempt. Subject 8 vCPU
+# with a 16 GiB container ceiling. Server and subject on disjoint physical
+# cores; the subject takes the cores after the server's.
+#
+# Limits: Swath 1,800 s (rendered maxRunDuration 3,005 s), against an
+# arithmetic floor of about 210 s; DataChain 3,000 s (rendered 4,205 s),
+# against about 630 s scaled linearly from its NARA median. Engineering
+# estimates, compared with nothing.
+#
+# Disclosed with the rows: DataChain runs through a study-authored launcher;
+# Swath v0.6.0 caps a bounded range's
+# structure probe at two folder levels (structureLevels = 2), a constant its
+# source attributes to the FourCast bucket, and no cell compensates for it;
+# neither is an assisted mode; neither signs.
+spec_version: 3
+
+bucket: aws-public-blockchain
+region: us-east-2
+auth_role: public-read
+
+replay:
+  capacity_status: uncalibrated
+  server_implementation: go
+  # The released Swath v0.6.0 replay image (docs/instrument.md).
+  server_image_uri: ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d
+  fixture_uri: gs://s3-listing-study-results-29c02004/fixtures/aws-public-blockchain/seekparquet-c4a42eb4e7fb/manifest.json
+  fixture_sha256: c4a42eb4e7fb2a9627972cc1e457ed55d60ef3d3560813eff8e13e65ef182b29
+  serving_mode: sorted
+  latency_model:
+    deadlines_ms:
+      worker_page: 94
+      pivot_probe: 46
+      structure_probe: 55
+    scale: 1.0
+    jitter: none
+
+defaults:
+  reps: 1
+  timeout_s: 1800
+  vcpus: 64
+  memory_gb: 128
+  subject_vcpus: 8
+  container_memory_gb: 16
+  replay_vcpus: 48
+  replay_memory_gb: 96
+  replay_parquet_connections: 64
+  replay_max_concurrent_requests: 4096
+  replay_prefetch: true
+  replay_prefetch_max_windows: 192  # the Go server's own default, stated
+  replay_heap_percent: 75
+  replay_list_index: true
+
+tools:
+  datachain:
+    timeout_s: 3000
+    cases:
+      - {mode: list-storage-tsv, config: {range_listing: "on"}, purpose: diagnostic}
+  swath:
+    cases:
+      - {mode: list-tsv, concurrency: 64, purpose: diagnostic}
+
+# The NARA stage's four other tools were not advanced; every other registered
+# tool is outside the timed stages (the NARA stage's plans give each reason).
+exclude:
+  - {tool: daft, reason: "not advanced: its NARA timed-stage median was not among the two lowest (docs/methodology.md, the blockchain timed stage's advancement rule)"}
+  - {tool: ps3, reason: "not advanced: its NARA timed-stage median was not among the two lowest (docs/methodology.md, the blockchain timed stage's advancement rule)"}
+  - {tool: s3p, reason: "not advanced: its NARA timed-stage median was not among the two lowest (docs/methodology.md, the blockchain timed stage's advancement rule)"}
+  - {tool: s7cmd, reason: "not advanced: its NARA timed-stage median was not among the two lowest (docs/methodology.md, the blockchain timed stage's advancement rule)"}
+  - {tool: aws-cli, reason: "serial chain; rule 3 ran it on the FourCast rung only, so it passed no later rung"}
+  - {tool: disky, reason: "live-only subject, with no replay cell (docs/methodology.md, live-only subjects)"}
+  - {tool: minio-mc, reason: "serial chain; rule 3 ran it on the FourCast rung only, so it passed no later rung"}
+  - {tool: obstore, reason: "serial chain; rule 3 ran it on the FourCast rung only, so it passed no later rung"}
+  - {tool: rclone, reason: "no configuration passed all three rungs: the walk at width 8 failed rule 1 on NARA, at width 64 on flat; fastlist is a serial chain"}
+  - {tool: s3-fast-list, reason: "list is a serial chain retired by rule 3; list-hinted-fixture is assisted and ran the FourCast rung only"}
+  - {tool: s3kor, reason: "serial chain; rule 3 ran it on the FourCast rung only, so it passed no later rung"}
+  - {tool: s5cmd, reason: "recursive-with-dirs is a serial chain retired by rule 3; fanout-fixture-with-dirs is assisted and ran the FourCast rung only"}
+  - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}
