@@ -6,12 +6,14 @@ one measurement block that ran. The plan is
 [`measurement/aws-public-blockchain.yaml`](../../benchmark/plans/campaigns/aws-public-blockchain-replay/timed-20261217/measurement/aws-public-blockchain.yaml);
 the calibration that admitted both tools is
 [`../blockchain-timed-calibration-20261217/RECORD.md`](../blockchain-timed-calibration-20261217/RECORD.md).
-Every figure below is a field of a committed record, named by attempt id:
-the grading entries ([`block-1/grading.json`](block-1/grading.json) here,
-and the calibration record's `candidate/` and `control/`), the subject CPU
-seconds ([`cpu-seconds.json`](cpu-seconds.json) here and in the calibration
-record), and the provider exports (the job's `status.runDuration` against its
-rendered `maxRunDuration`; operator readings, not release-row fields).
+Every figure below is a field of a committed record, named by attempt id,
+with two exceptions that are the operator's readings and are not committed:
+each job's run time (the provider export's `status.runDuration`; its limit,
+the rendered `maxRunDuration`, is in the receipt) and the settled spend. The
+committed records are the grading entries
+([`block-1/grading.json`](block-1/grading.json) here, and the calibration
+record's `candidate/` and `control/`) and the subject CPU seconds
+([`cpu-seconds.json`](cpu-seconds.json) here and in the calibration record).
 
 ## Deviations from the procedure
 

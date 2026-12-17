@@ -5,7 +5,10 @@ stage on the blockchain fixture — 2026-12-17* (its *Order*, steps 1 to 3),
 and, where it says nothing, *A timed comparative stage on NARA — 2026-12-17*
 (the calibration rule and its ±10 % band), to the stage's two candidate
 attempts and two control attempts. Every figure below is a field of a
-committed record, named by attempt id:
+committed record, named by attempt id, except each job's run time, which is
+the operator's reading of the provider's job export (`status.runDuration`)
+and is not committed; its limit, the rendered `maxRunDuration`, is in the
+receipt. The committed records:
 
 - [`candidate/`](candidate/README.md) (group `cand`) and
   [`control/`](control/README.md) (group `ctrl`): each group's `receipt.json`
