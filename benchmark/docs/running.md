@@ -354,10 +354,11 @@ It need not be the toolbox the live cells run on.
 
 **Where it sends.** Only to `<bucket>.s3.<region>.amazonaws.com` on port 443
 over TLS, with the bucket, region and prefix validated again in the job (a
-bucket of lowercase letters, digits and hyphens, an AWS region name, a prefix of
-S3's safe key characters); there is no endpoint option. An argument that fails
-its shape is a recorded refusal that records no value of it. Redirects are not
-followed: a 3xx is a status like any other.
+bucket that is one DNS label of lowercase letters, digits and hyphens; a region
+with the shape of AWS region names, an area code, an optional qualifier, a
+compass direction and a number, checked by shape rather than against a list; a
+prefix of S3's safe key characters); there is no endpoint option. Redirects are
+not followed: a 3xx is a status like any other.
 
 **How the credential reaches it.** Only as a signed case's does: the job's
 `environment.secretVariables` maps `S3_STUDY_AWS_CREDENTIAL` to the secret
@@ -365,19 +366,24 @@ version, Batch resolves it as the authenticated worker identity (the only one
 that can read it), and the process parses it with the worker's own parser.
 Nobody fetches or handles it. The process keeps it in memory, signs with it,
 and never prints, logs, hashes or stores it; a request's headers and
-signature, and any response body, are never kept. Without the variable the
-check refuses before sending anything.
+signature, and any response body, are never kept. The credential is parsed
+before anything else, so the record's final scan always has its values.
+Without the variable, or with one that does not parse, the check refuses
+before sending anything.
 
 **What it sends.** At most six requests, serially, over one connection that is
 opened once and never reopened (if the server closes it, every later request
-is recorded as `connection_lost`, and the record counts the connections it
-opened), with no retries, under the User-Agent
+is recorded as `connection_lost`; the record counts the one attempt and,
+separately, a connection only once it is established, TLS handshake included),
+with no retries, under the User-Agent
 `s3-listing-study-access-check/1 (+https://github.com/varveio/s3-listing-study)`:
 
 1. an unsigned `ListObjectsV2` first page (up to 1,000 keys) of the prefix:
-   passes on 200 with a well-formed page of at least one key (an explicit
-   `IsTruncated` of `true` or `false`, every key under the prefix, keys in
-   increasing UTF-8 byte order, decimal sizes);
+   passes on 200 with a well-formed page of at least one key: exactly one
+   `IsTruncated`, a direct child of the result with no children, reading
+   `true` or `false`; exactly one `EncodingType` reading `url`; exactly one
+   `Key`, decimal `Size` and `ETag` in each `Contents`, none with children;
+   every key under the prefix, in increasing UTF-8 byte order;
 2. the same page signed: passes on 200 with the same (key, size, ETag) rows in
    the same order and the same truncation flag;
 3. a signed `HeadObject` on the page's first key: passes on 200 with the
@@ -398,11 +404,16 @@ check failed and why.
 
 **The record.** `access-check-record.json`
 (`s3-listing-study/live-access-check-record/1`), written create-only for every
-outcome, refused runs included. Every field has a closed shape: the validated
-arguments (job name, plan and its digest, bucket, prefix, region, the signing
-role's name, the toolbox digest and harness revision), the client (Python's
-`http.client` and version, the module's digest, the User-Agent), the
-connections opened, and per request its check, method, signed or not, status,
+outcome, refused runs included. A refusal records no string its caller wrote:
+its reasons are fixed tokens (`no_secret_variable`, `credential_unparseable`,
+`invalid_argument:<name>`, `target_refused`, `other_check_code`,
+`other_toolbox`, `toolbox_metadata_unreadable`), and its target only the
+bucket and region that each passed validation. A run that was not refused
+records, in fields of closed shape: the validated arguments (job name, plan and
+its digest, bucket, prefix, region, the signing role's name, the toolbox digest
+and harness revision), the client (Python's `http.client` and version, the
+module's digest, the User-Agent), the connection attempts and connections
+opened, and per request its check, method, signed or not, status,
 timestamps and, without a response, one of a fixed set of error tokens; for a
 listing whether the page was well formed, its key count, truncation flag and a
 SHA-256 over its (key, size, ETag) rows; for a HEAD its `Content-Length` as an
