@@ -1,0 +1,21 @@
+# The scale extension's terms, as `campaign.py rules reserve` reads them for
+# every reserve of the stage. They are docs/methodology.md's "A scale
+# extension: four single diagnostics — 2026-12-17". The stage runs in a
+# ledger and suite of its own, so its reserves count only its own attempts
+# and price only its own jobs; its ceilings are what the 2026-12 campaign has
+# left, so the campaign's totals stay USD 25 and 130 attempts:
+#   USD 25 - USD 3.214477770898 (the screen campaign's settled spend) -
+#   USD 8.91 (the timed NARA stage's) - USD 5.95 (the blockchain timed
+#   stage's, its measurement record) = USD 6.925522229102, stated to the cent
+#   below it;
+#   130 - 78 (the screen campaign's attempts) - 41 (the timed NARA stage's)
+#   - 6 (the blockchain timed stage's) = 5 attempts.
+# A refused reserve means that cell is not run. A change here needs a dated
+# methodology change first; benchmark/tests/test_rules.py checks the two
+# agree.
+terms_version: 1
+name: scale-extension-2026-12
+draw_seed: 20261216            # required by the format; this stage makes no draw
+ceiling_usd: "6.92"
+ceiling_attempts: 5
+provisioning_allowance_s: 600  # the reserve's ten-minute allowance

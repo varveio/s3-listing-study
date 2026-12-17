@@ -46,10 +46,10 @@ and the live-S3 stage in
 The layout is the one to follow: a cell added to a stage after it has run
 goes in an addendum plan in its own stage directory, so the plan that has
 data keeps its bytes and its case ids, and running any of these again
-against today's capsules means writing a new plan. The campaign plan that
-renders at HEAD is the separate diagnostic revisit on
-[NBM](campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml), which runs
-after the selection. The timed comparative stage on NARA (the methodology's
+against today's capsules means writing a new plan. The separate diagnostic
+revisit on [NBM](campaigns/nbm-replay/go-screen/noaa-nbm-grib2-pds.yaml)
+still renders at HEAD but was never dispatched: the scale extension's s7cmd
+cell (below) replaces it. The timed comparative stage on NARA (the methodology's
 "A timed comparative stage on NARA — 2026-12-17") is in
 [`nara-replay/timed-20261217/`](campaigns/nara-replay/timed-20261217/calibration-candidate/nara-1950-census.yaml):
 a canary, the old side of the replay build's qualification for the stage
@@ -79,6 +79,14 @@ It has run: the records are
 and [measurement](../../receipts/blockchain-timed-measurement-20261217/RECORD.md).
 Its measurement block 1 ran; blocks 2 and 3 were not dispatched, by the
 owner's decision.
+The scale extension (the methodology's "A scale extension: four single
+diagnostics — 2026-12-17"), four single diagnostic attempts under
+[`campaigns/scale-extension-2026-12.terms.yaml`](campaigns/scale-extension-2026-12.terms.yaml),
+is in
+[`nbm-replay/scale-extension-20261217/`](campaigns/nbm-replay/scale-extension-20261217/noaa-nbm-grib2-pds.yaml)
+(Swath, DataChain and s7cmd on NBM) and
+[`aws-public-blockchain-replay/scale-extension-20261217/`](campaigns/aws-public-blockchain-replay/scale-extension-20261217/aws-public-blockchain.yaml)
+(rclone's walk on the blockchain fixture); it has not run.
 Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.

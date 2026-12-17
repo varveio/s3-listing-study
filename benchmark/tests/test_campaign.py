@@ -2881,3 +2881,45 @@ def test_the_blockchain_timed_stage_renders_its_registered_allocation_on_spot(
         assert f"--cpuset-cpus={subject_cpus} --memory=16g " in subject
         assert "secretVariables" not in json.dumps(request)
     assert durations == {"datachain": "4205s", "swath": "3005s"}
+
+
+SCALE_EXTENSION = {
+    "nbm-replay/scale-extension-20261217/noaa-nbm-grib2-pds.yaml": {
+        "swath": "3005s",
+        "datachain": "3005s",
+        "s7cmd": "8405s",
+    },
+    "aws-public-blockchain-replay/scale-extension-20261217/aws-public-blockchain.yaml": {
+        "rclone": "4205s",
+    },
+}
+
+
+@pytest.mark.parametrize("relative", sorted(SCALE_EXTENSION))
+def test_the_scale_extension_renders_its_registered_allocation_on_spot(
+    relative: str, tmp_path: Path
+) -> None:
+    """Each of the stage's four cells renders as one Spot n4-highcpu-64 job
+    with no provider retry, on the blockchain timed stage's candidate cpusets
+    and memory ceilings, with no credential reference, and with the
+    maxRunDuration its limit renders (1,800 s to 3,005 s, 3,000 s to 4,205 s,
+    7,200 s to 8,405 s)."""
+    plan = Plan.load(ROOT / "benchmark/plans/campaigns" / relative)
+    images = image_set(tmp_path)
+    durations = {}
+    for case in plan.cases:
+        launch = context(plan, case, images)
+        attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+        request = gcp_batch.render_batch_job(
+            attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
+        )
+        policy = request["allocationPolicy"]["instances"][0]["policy"]
+        assert (policy["provisioningModel"], policy["machineType"]) == ("SPOT", "n4-highcpu-64")
+        task = request["taskGroups"][0]["taskSpec"]
+        assert task["maxRetryCount"] == 0
+        durations[case.tool] = task["maxRunDuration"]
+        server, subject = (task["runnables"][i]["container"]["options"] for i in (2, 3))
+        assert "--cpuset-cpus=0-7,32-39 --memory=32g " in server
+        assert "--cpuset-cpus=8-11,40-43 --memory=16g " in subject
+        assert "secretVariables" not in json.dumps(request)
+    assert durations == SCALE_EXTENSION[relative]

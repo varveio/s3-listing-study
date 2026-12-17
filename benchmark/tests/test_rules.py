@@ -787,3 +787,75 @@ def test_the_blockchain_timed_reserves_are_the_calculators() -> None:
         cost = seconds * rate
         assert f"{Decimal(cost.numerator) / Decimal(cost.denominator):.2f}" == stated
         assert f"USD {stated}" in change
+
+
+def _scale_extension_change() -> str:
+    methodology = (ROOT / "docs/methodology.md").read_text()
+    start = methodology.index("**A scale extension: four single diagnostics — 2026-12-17.**")
+    return " ".join(methodology[start : methodology.index("\n### Stage 2", start)].split())
+
+
+SCALE_EXTENSION_TERMS = ROOT / "benchmark/plans/campaigns/scale-extension-2026-12.terms.yaml"
+
+
+def test_the_scale_extension_terms_are_what_the_campaign_has_left() -> None:
+    """USD 25 less the screen's, the timed NARA stage's and the blockchain
+    timed stage's settled spend, to the cent below; 130 less their 78, 41 and
+    6 attempts; as the change and the blockchain stage's record state them."""
+    change = _scale_extension_change()
+    terms_ = rules.load_terms(SCALE_EXTENSION_TERMS)
+    remainder = Decimal(25) - Decimal("3.214477770898") - Decimal("8.91") - Decimal("5.95")
+    assert f"USD {remainder}" in change
+    assert terms_.ceiling_usd == remainder.quantize(Decimal("0.01"), rounding="ROUND_DOWN")
+    assert f"stated as USD {terms_.ceiling_usd}" in change
+    assert terms_.ceiling_attempts == 130 - 78 - 41 - 6 == 5
+    assert "130 less 78, 41 and 6 is 5 attempts" in change
+    assert terms_.allowance_s == 600
+    record = " ".join(
+        (ROOT / "receipts/blockchain-timed-measurement-20261217/RECORD.md").read_text().split()
+    )
+    assert "Six attempts of the terms' 11" in record
+    assert "settled spend USD 5.95 over six provider job records" in record
+    assert terms_.name not in {"screen-2026-12", "timed-nara-2026-12", "timed-blockchain-2026-12"}
+    assert len(terms_.name) <= 37
+    assert f"with the suite label `{terms_.name}`" in change
+
+
+def test_the_scale_extension_reserves_are_the_calculators() -> None:
+    """The NBM dispatch (Swath and DataChain at 3,005 s, s7cmd at 8,405 s, the
+    renders test_campaign.py checks) fits the stage's terms from nothing
+    spent; rclone's 4,205 s job, after those three, fits while the stage's
+    spend is at or under USD 4.99."""
+    change = _scale_extension_change()
+    rates = rules.load_rates(ROOT / "benchmark/plans/spot-rates.yaml", [])
+    terms_ = rules.load_terms(SCALE_EXTENSION_TERMS)
+
+    def reserve(durations: list[int], spend: Fraction, used: int) -> dict[str, Any]:
+        result: dict[str, Any] = rules.reserve(
+            terms_,
+            rates,
+            spent=spend,
+            spent_basis="the stage's ledger",
+            attempts_used=used,
+            outstanding=[],
+            proposed=[("n4-highcpu-64", "us-east1", seconds) for seconds in durations],
+        )
+        return result
+
+    nbm = reserve([3005, 3005, 8405], Fraction(0), 0)
+    assert nbm["fits"] is True and nbm["comparison_attempts"] == "0 + 3 = 3 <= 5"
+    swath, datachain, s7cmd = nbm["reserve"]
+    assert (swath["reserved_s"], datachain["reserved_s"], s7cmd["reserved_s"]) == (
+        3605,
+        3605,
+        9005,
+    )
+    assert f"3,605 s for Swath and for DataChain (USD {Decimal(swath['usd']):.4f} each)" in change
+    assert f"9,005 s for s7cmd (USD {Decimal(s7cmd['usd']):.4f})" in change
+    assert f"USD {Decimal(nbm['reserve_usd']):.4f} in all, which fits" in change
+    rclone = reserve([4205], Fraction("4.99"), 3)
+    assert rclone["fits"] is True and rclone["comparison_attempts"] == "3 + 1 = 4 <= 5"
+    assert reserve([4205], Fraction("5.00"), 3)["fits"] is False
+    assert rclone["reserve"][0]["reserved_s"] == 4805
+    assert f"reserved 4,805 s (USD {Decimal(rclone['reserve'][0]['usd']):.4f})" in change
+    assert "at or under USD 4.99" in change

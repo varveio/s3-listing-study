@@ -1,0 +1,101 @@
+# A scale extension on the 143,008,674-key blockchain fixture: one single
+# diagnostic attempt, rclone's walk, on the Go replay server. NOT YET RUN.
+# Registered by docs/methodology.md, "A scale extension: four single
+# diagnostics — 2026-12-17", which governs every reading below. The stage's
+# other three cells are on NBM (../../nbm-replay/scale-extension-20261217/)
+# and are dispatched first; this one is dispatched after they settle, only if
+# its reserve then fits the stage's terms
+# (../../scale-extension-2026-12.terms.yaml).
+#
+# Why this cell: rclone's walk completed this fixture in the 2026-09 release
+# (rclone.6319ec57665d.s1, width 64) and has no 2026-12 attempt on it.
+#
+# Cell, purpose diagnostic, one attempt:
+#   rclone recursive-walk c64 (--checkers 64)
+# Width 64 is not rclone's documented default, which is 8 (--checkers; the
+# capsule's tools/rclone/docs/mechanism.md, claim checkers-bounds-walk-fanout).
+# It is the width of the 2026-09 release's completed row here and one of the
+# two widths the 2026-12 screen ran (8 and 64). The stage changes no
+# eligibility: neither width passed every screen rung (width 8 failed rule 1
+# on NARA, width 64 on the flat rung).
+#
+# Staged count: 143,008,665, the manifest's 143,008,674 less the fixture's
+# nine keys ending in "/", all zero bytes
+# (../post-selection-diagnostic/README.md, "Checks"). rclone v1.76.1's S3
+# backend returns a zero-byte object whose key ends in "/" as a directory,
+# and lsjson --files-only, which recursive-walk runs, returns no directories
+# (source reading, ../../nara-replay/go-screen/nara-1950-census.yaml header);
+# on NARA the 2026-12 width-64 walk counted 13,540,306 of 13,540,310, the
+# fixture's four such keys left out (rclone.be6a4c234f71.s1,
+# receipts/nara-go-screen-20261216/). The 2026-09 row here returned the same
+# 143,008,665.
+#
+# Instrument: the released Swath v0.6.0 replay image; fixture
+# seekparquet-c4a42eb4e7fb and its deadlines (94 / 46 / 55 ms, scale 1.0, no
+# jitter), server settings as the blockchain timed stage's.
+#
+# Box: Spot n4-highcpu-64 (64 vCPU, 128 GiB), one fresh VM. Subject 8 vCPU
+# with a 16 GiB ceiling; server 16 vCPU / 32 GiB on cpus 0-7,32-39, subject
+# 8-11,40-43: the blockchain timed stage's candidate allocation.
+#
+# Limit: 3,000 s (rendered maxRunDuration 4,205 s), about 4.5 times the
+# 2026-09 row's 667.0 s, which ran on the Java-era server at another
+# allocation and is used only to size this allowance.
+spec_version: 3
+
+bucket: aws-public-blockchain
+region: us-east-2
+auth_role: public-read
+
+replay:
+  capacity_status: uncalibrated
+  server_implementation: go
+  # The released Swath v0.6.0 replay image (docs/instrument.md).
+  server_image_uri: ghcr.io/varveio/swath-replay@sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d
+  fixture_uri: gs://s3-listing-study-results-29c02004/fixtures/aws-public-blockchain/seekparquet-c4a42eb4e7fb/manifest.json
+  fixture_sha256: c4a42eb4e7fb2a9627972cc1e457ed55d60ef3d3560813eff8e13e65ef182b29
+  serving_mode: sorted
+  latency_model:
+    deadlines_ms:
+      worker_page: 94
+      pivot_probe: 46
+      structure_probe: 55
+    scale: 1.0
+    jitter: none
+
+defaults:
+  reps: 1
+  timeout_s: 3000
+  vcpus: 64
+  memory_gb: 128
+  subject_vcpus: 8
+  container_memory_gb: 16
+  replay_vcpus: 16
+  replay_memory_gb: 32
+  replay_parquet_connections: 64
+  replay_max_concurrent_requests: 4096
+  replay_prefetch: true
+  replay_prefetch_max_windows: 192  # the Go server's own default, stated
+  replay_heap_percent: 75
+  replay_list_index: true
+
+tools:
+  rclone:
+    cases:
+      - {mode: recursive-walk, concurrency: 64, purpose: diagnostic}
+
+exclude:
+  - {tool: swath, reason: "this stage's Swath cell is on NBM; Swath ran this fixture in the blockchain timed stage"}
+  - {tool: datachain, reason: "this stage's DataChain cell is on NBM; DataChain ran this fixture in the blockchain timed stage"}
+  - {tool: s7cmd, reason: "this stage's s7cmd cell is on NBM; s7cmd ran this fixture in the post-selection diagnostic"}
+  - {tool: s3p, reason: "not in this stage; s3p ran this fixture in the post-selection diagnostic"}
+  - {tool: daft, reason: "not in this stage (docs/methodology.md, the scale extension's cells)"}
+  - {tool: ps3, reason: "not in this stage (docs/methodology.md, the scale extension's cells)"}
+  - {tool: obstore, reason: "serial chain; rule 3 ran it on the FourCast rung only"}
+  - {tool: aws-cli, reason: "serial chain; rule 3 ran it on the FourCast rung only"}
+  - {tool: minio-mc, reason: "serial chain; rule 3 ran it on the FourCast rung only"}
+  - {tool: s3kor, reason: "serial chain; rule 3 ran it on the FourCast rung only"}
+  - {tool: disky, reason: "live-only subject, with no replay cell (docs/methodology.md, live-only subjects)"}
+  - {tool: s3-fast-list, reason: "list is a serial chain retired by rule 3; list-hinted-fixture is assisted and not in this stage"}
+  - {tool: s5cmd, reason: "recursive-with-dirs is a serial chain retired by rule 3; fanout-fixture-with-dirs is assisted and not in this stage"}
+  - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}

@@ -921,6 +921,28 @@ through review; then three blocks, one launch per cell, each block
 dispatched only after a preflight reserve of both its launches (the second
 with the first outstanding) fits.
 
+**The scale extension** (`nbm-replay/scale-extension-20261217/` and
+`aws-public-blockchain-replay/scale-extension-20261217/`, governed by the
+methodology's "A scale extension: four single diagnostics — 2026-12-17") is
+the leanest such stage: four single attempts. It has no rules files, no
+`classify`, no advancement or selection, no qualification or calibration
+pairs, no controls, no repeats, no canary and no replacements. It keeps:
+review of its plans before any dispatch; step 1 once, at the revision of its
+first dispatch, that image set reused for the second, with the digest read
+back and `git diff --quiet <that revision> HEAD -- tools benchmark/src`
+confirmed before it; step 2's digest preflight of each fixture (the NBM parts
+recomputed with `benchmark.replay_fixture --expect`, the blockchain manifest
+hashed) and its dry-render, read for Spot and `"maxRetryCount":0` on every
+request; step 3's reserve before each dispatch, in its own state directory
+and suite, with
+`--terms benchmark/plans/campaigns/scale-extension-2026-12.terms.yaml`; step
+5's settled export, which is also the preemption reading below; and step 7's
+report and receipt, with one reviewed record for the stage. Its sittings: the
+NBM plan's three cases in one dispatch; after they settle, a fresh reading
+and the blockchain plan's one case, only if its reserve fits. A refused
+reserve, a preempted attempt or one without bound evidence is recorded as
+such, and nothing is re-run.
+
 Nor does `classify` read these groups' preemptions: it needs a rules file.
 A confirmed Spot preemption, the one replacement a diagnostic or control
 allows, is read from the exports with the harness's own reader, as `classify`

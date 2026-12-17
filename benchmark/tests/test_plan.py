@@ -2464,3 +2464,94 @@ def test_the_blockchain_timed_staged_counts_are_per_tool() -> None:
         )
         assert f"Staged counts: Swath {counts['swath']:,}" in header
         assert f"DataChain {counts['datachain']:,}, as it produces no row" in header
+
+
+_ScaleCells = dict[str, tuple[dict[str, object], int, int]]
+# plan: (fixture digest, deadlines, {tool: (config, limit, expected rows)})
+_SCALE_EXTENSION: dict[str, tuple[str, dict[str, int], _ScaleCells]] = {
+    "nbm-replay/scale-extension-20261217/noaa-nbm-grib2-pds.yaml": (
+        "de7e0487fe7237590b421299853ff7f88f27a006f5d8528ece23f3be26a2624a",
+        {"worker_page": 87, "pivot_probe": 37, "structure_probe": 51},
+        {
+            "swath": ({"mode": "list-tsv", "concurrency": 64}, 1800, 66_405_936),
+            "datachain": ({"mode": "list-storage-tsv", "range_listing": "on"}, 1800, 66_405_936),
+            "s7cmd": (
+                {"mode": "recursive-tsv-nosort", "concurrency": 64, "parallel_depth": 2},
+                7200,
+                66_405_936,
+            ),
+        },
+    ),
+    "aws-public-blockchain-replay/scale-extension-20261217/aws-public-blockchain.yaml": (
+        "c4a42eb4e7fb2a9627972cc1e457ed55d60ef3d3560813eff8e13e65ef182b29",
+        {"worker_page": 94, "pivot_probe": 46, "structure_probe": 55},
+        {"rclone": ({"mode": "recursive-walk", "concurrency": 64}, 3000, 143_008_665)},
+    ),
+}
+
+
+def _scale_extension_section() -> str:
+    methodology = (ROOT / "docs/methodology.md").read_text()
+    start = methodology.index("**A scale extension: four single diagnostics — 2026-12-17.**")
+    return " ".join(methodology[start : methodology.index("\n### Stage 2", start)].split())
+
+
+@pytest.mark.parametrize("relative", sorted(_SCALE_EXTENSION))
+def test_the_scale_extension_cells_are_as_registered(relative: str) -> None:
+    """Each plan resolves to its registered cells: one diagnostic attempt
+    each, uncalibrated, on the released v0.6.0 image and the fixture's own
+    deadlines, at the blockchain timed stage's candidate allocation, with the
+    registered limits; the methodology's table states each cell's limit and
+    expected rows."""
+    digest, deadlines, cells = _SCALE_EXTENSION[relative]
+    plan = bench.Plan.load(ROOT / "benchmark/plans/campaigns" / relative)
+    section = _scale_extension_section()
+    assert {case.tool for case in plan.cases} == set(cells) and len(plan.cases) == len(cells)
+    for case in plan.cases:
+        config, limit, rows = cells[case.tool]
+        assert dict(case.config) == config
+        assert (case.timeout_s, case.purpose, case.reps) == (limit, "diagnostic", 1)
+        assert case.replay is not None
+        replay = json.loads(case.replay.canonical_json())
+        assert replay["capacity_status"] == "uncalibrated"
+        image = f"ghcr.io/varveio/swath-replay@{_TIMED_IMAGE}"
+        assert replay["backend"]["server_image_uri"] == image
+        assert replay["backend"]["fixture_sha256"] == digest
+        assert replay["backend"]["latency_model"]["deadlines_ms"] == deadlines
+        assert replay["allocation"] == {
+            **_TIMED_SERVER,
+            "replay_vcpus": 16,
+            "replay_memory_gb": 32,
+            "subject_vcpus": 8,
+        }
+        resources = case.resources
+        assert (resources.machine_type, resources.container_memory_gb) == ("n4-highcpu-64", 16)
+        assert f"| {limit:,} s | {rows:,} |" in section
+
+
+def test_the_scale_extension_expected_counts_follow_the_fixture_audits() -> None:
+    """NBM: the staged parts' rows, with no key ending in "/" and none
+    starting with it (its first key in ascending byte order starts with "b",
+    after "/"). Blockchain: rclone's walk leaves out its nine zero-byte keys
+    ending in "/", as its NARA width-64 walk left out NARA's four."""
+    nbm = (ROOT / "benchmark/plans/campaigns/nbm-replay/go-screen/README.md").read_text()
+    assert "| rows | 66,405,936 |" in nbm
+    assert "| directory markers (keys ending in `/`) | 0 |" in nbm
+    assert "| adjacent keys not strictly ascending, part then row order | 0 |" in nbm
+    assert "First key\n`blend.20200518/" in nbm and b"/" < b"b"
+    chain = (
+        ROOT / "benchmark/plans/campaigns/aws-public-blockchain-replay/"
+        "post-selection-diagnostic/README.md"
+    ).read_text()
+    assert "| keys ending in `/` | `WHERE suffix(key, '/')` | 9, all zero bytes (below) |" in chain
+    assert "143,008,674 (the manifest's total)" in chain
+    rclone = _SCALE_EXTENSION[
+        "aws-public-blockchain-replay/scale-extension-20261217/aws-public-blockchain.yaml"
+    ][2]["rclone"]
+    assert rclone[2] == 143_008_674 - 9
+    rung = (ROOT / "receipts/nara-go-screen-20261216/RUNG.md").read_text()
+    assert "| rclone recursive-walk, c64 | `rclone.be6a4c234f71.s1` | 0 | 13,540,306 |" in rung
+    nara = (
+        ROOT / "benchmark/plans/campaigns/nara-replay/go-screen/nara-1950-census.yaml"
+    ).read_text()
+    assert "so rclone's staged count is 13,540,306" in nara
