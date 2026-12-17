@@ -1,0 +1,178 @@
+# Screen controls and revisits on the 4,081,170-row FourCast fixture, under the
+# methodology's "Screen controls and revisits - 2026-12-17"
+# (docs/methodology.md, Stage 1). NOT YET RUN. Its NARA companion is
+# ../../nara-replay/screen-controls-20261217/.
+#
+# What this stage is. Not a rung of the screen: no rules file, no eligibility,
+# no original attempt reclassified under rule 1, and rules 2 and 3 do not
+# apply. The selection (receipts/2026-12-screen-selection.md) is frozen
+# whatever these rows show. One attempt per cell, purpose diagnostic under
+# capacity_status uncalibrated, on Spot, inside the campaign's ceilings. A
+# provider-confirmed Spot preemption gets one identical replacement; an
+# instrument refusal is reported for a reviewed decision; nothing else is
+# re-run. No row here is compared by wall time with any other row.
+#
+# Replay server: the build from Swath main at
+# 8506a81af0beb4adbf9ab357fa06c025df5827fa in its qualified configuration,
+# new-a (receipts/nara-instrument-qualification-8506a81af0be/RECORD.md): the
+# released image's allocation and every control both images take, and the
+# build's own options (the index density cap, HeadObject) at their defaults.
+# That qualification ran on NARA only; these are the build's first FourCast
+# rows. Everything else in each cell is the original cell's, as its plan
+# resolved it: fixture, deadlines (85 / 35 / 37 ms), box and split
+# (n4-highcpu-8, subject 2 vCPU / 8 GiB, replay 4 vCPU / 4 GiB), replay
+# settings, mode, width and config, and the 1,800 s limit except for ps3's
+# revisit. The record compares each attempt's tool slice with its original's
+# and reports any difference.
+#
+# Staged count: 4,081,170 for every cell (the manifest's total; no key ends in
+# "/", no exclusion), as on the rung.
+#
+# REVISIT. ps3 list, prefix-count 5000 (original plan: ../go-screen/). The
+# cell is unresolved: ps3.0b5e4e28d5ae.s1 has no bound evidence
+# (MISSING_EVIDENCE), and its one replacement, ps3.0b5e4e28d5ae.s2, timed out
+# at 1,800 s (exit 124, no row count) graded PRESSURE_DEGRADED, after 502,469
+# answered requests (502,486 worker_page in the gate, 32,216 overruns; status
+# classes 502,468 2xx and 1 4xx) (receipts/fourcast-go-screen-20261216/
+# grading.json). Its pager holds 256 requests in flight, so the 85 ms
+# worker-page deadline alone would admit about 5.42 million in 1,800 s; the
+# deadline did not bound it. How many requests ps3 needs at 5000 is unknown:
+# no attempt at that setting has finished on any fixture (at 500 it needed
+# 18,372 here, ps3.10584f53708d.s1). Limit 7,200 s: about 2.0 million requests
+# at the replacement's 279 per second, a stated allowance, not an estimate of
+# need. Readings, fixed now: completes with 4,081,170 rows -> ps3 at 5000
+# lists FourCast on this instrument; times out on a TIMING_VALID attempt -> it
+# did not finish within 7,200 s with the server delivering its treatment, the
+# tool's result at this limit, and nothing is said about a longer one; times
+# out on a PRESSURE_DEGRADED or CAPACITY_FAILED attempt -> still unresolved,
+# no further attempt in this stage; any other failure -> the tool's result.
+# The screen's record of the cell stays unresolved in every case.
+#
+# PRESSURE CONTROLS, each against its original attempt (grade; overruns per
+# shape from that attempt's grading extract):
+#   s7cmd recursive-tsv-nosort c16 depth 2   s7cmd.8e506aee29f3.s1  PRESSURE_DEGRADED; structure_probe 33 of 3,293
+#   s7cmd recursive-tsv-nosort c64 depth 2   s7cmd.f47bf138c161.s1  CAPACITY_FAILED; structure_probe 2,328 of 3,293, worker_page 2 of 3,870
+#   s7cmd recursive-tsv-nosort c64 depth 4   s7cmd.7737a126156f.s1  INSUFFICIENT_EVIDENCE (2 resource samples, 25.2 s); structure_probe 2,228 of 3,305, worker_page 81 of 3,915
+#   rclone recursive-walk c64                rclone.8c9f50840322.s1 CAPACITY_FAILED; structure_probe 2,121 of 7,684
+#   daft glob-jsonl c32                      daft.43c7f5bcbb73.s1   PRESSURE_DEGRADED; worker_page 153 of 4,536
+#   swath list-tsv c64                       swath.2acf57b2d50a.s1  INSUFFICIENT_EVIDENCE (1 resource sample); worker_page 109 of 4,894, structure_probe 1 of 617
+# (originals in receipts/fourcast-go-screen-20261216/,
+# fourcast-go-screen-addendum-s7cmd-depth-20261216/ and
+# fourcast-go-screen-addendum-daft-20261216/; plans ../go-screen/,
+# ../go-screen-addendum-s7cmd-depth/, ../go-screen-addendum-daft/).
+# Not repeated: s5cmd fanout-fixture-with-dirs at c64 and c256
+# (PRESSURE_DEGRADED) and s3-fast-list list-hinted-fixture at c100
+# (INSUFFICIENT_EVIDENCE, 149 worker_page overruns): assisted modes, in
+# neither selection category, whose rows decided nothing.
+#
+# Request counts by shape (worker_page / pivot_probe / structure_probe),
+# declared now, with the evidence:
+# - s7cmd deterministic: 3,870 / - / 3,293 at depth 2 (both widths recorded
+#   it) and 3,915 / - / 3,305 at depth 4; the walk's model reproduces every
+#   s7cmd count the screen recorded
+#   (../../aws-public-blockchain-replay/post-selection-diagnostic/README.md).
+# - rclone recursive-walk deterministic: 7,684 structure_probe and nothing
+#   else at both widths (rclone.83e61925433d.s1, rclone.8c9f50840322.s1).
+# - Daft glob-jsonl deterministic: 4,536 / - / 673 at both widths
+#   (daft.b27d791aa664.s1, daft.43c7f5bcbb73.s1).
+# - Swath not declared: its two widths made 4,373 / 1 / 119 and 4,894 / 1 /
+#   617, and no repeat at one width exists. Its counts are reported, not
+#   compared.
+# The comparison, fixed now: the row count; requests by shape, exactly, for a
+# tool declared deterministic; and the control's own grade with its overruns.
+# Equal rows and equal requests -> on that cell the original's outcome and
+# request pattern did not depend on the pressure it ran under or on the image
+# (if the control is itself not TIMING_VALID, only that the counts repeated);
+# nothing about other cells, widths, fixtures, scales or elapsed time. Equal
+# rows, different requests -> that configuration's request pattern here moves
+# with the server's timing or with the image, which this stage cannot
+# separate; the original's per-shape counts are reported as that attempt's.
+# A control that fails rule 1's conditions is recorded beside its original,
+# whose classification stands; for the selected configuration (s7cmd c64
+# depth 2) it is reported for a reviewed decision before a later stage relies
+# on it.
+#
+# Disclosed, as on the rung: every s7cmd adapter mode passes
+# --connect-timeout-milliseconds 15000, inherited study setup (the SDK default
+# is 3.1 s; tools/s7cmd/docs/running.md). Swath's range engine caps a bounded
+# range's structure probe at two folder levels (structureLevels = 2), a
+# constant its source attributes to this bucket
+# (internal/source/keyrange/structure.go:37-41 at v0.6.0); no cell compensates
+# for it.
+#
+# Limits rendered: maxRunDuration 3,005 s for the 1,800 s cells and 8,405 s
+# for ps3.
+#
+# Signing: ps3 has no unsigned path, so its row signs.
+spec_version: 3
+
+bucket: noaa-nws-fourcastnetgfs-pds
+region: us-east-1
+auth_role: public-read
+
+replay:
+  capacity_status: uncalibrated
+  server_implementation: go
+  # The build from Swath main at 8506a81af0be (docs/instrument.md), qualified arm new-a.
+  server_image_uri: us-east1-docker.pkg.dev/varve-oss/s3-listing-study/swath-replay@sha256:0ab7ef2227fe923b76ac0efbc303c42ea3358b31c15745cf150d0f53acc191a0
+  fixture_uri: gs://s3-listing-study-results-29c02004/fixtures/noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2/manifest.json
+  fixture_sha256: eb0e7f5af5a2dca9bf1b733572dcb3deef8b6573478021280c0627b6401f6684
+  serving_mode: sorted
+  # The release's FourCast deadlines (docs/instrument.md), as on the rung.
+  latency_model:
+    deadlines_ms:
+      worker_page: 85
+      pivot_probe: 35
+      structure_probe: 37
+    scale: 1.0
+    jitter: none
+
+defaults:
+  reps: 1
+  timeout_s: 1800
+  vcpus: 8
+  memory_gb: 16
+  subject_vcpus: 2
+  container_memory_gb: 8
+  replay_vcpus: 4
+  replay_memory_gb: 4
+  replay_parquet_connections: 64
+  replay_max_concurrent_requests: 4096
+  replay_prefetch: true
+  replay_prefetch_max_windows: 192  # the Go server's own default, stated
+  replay_heap_percent: 75
+  replay_list_index: true
+
+tools:
+  ps3:
+    timeout_s: 7200  # the revisit's limit (header)
+    cases:
+      - {mode: list, config: {prefix_count: 5000}, purpose: diagnostic}
+  s7cmd:
+    cases:
+      - {mode: recursive-tsv-nosort, concurrency: 16, config: {parallel_depth: 2}, purpose: diagnostic}
+      - {mode: recursive-tsv-nosort, concurrency: 64, config: {parallel_depth: 2}, purpose: diagnostic}
+      - {mode: recursive-tsv-nosort, concurrency: 64, config: {parallel_depth: 4}, purpose: diagnostic}
+  rclone:
+    cases:
+      - {mode: recursive-walk, concurrency: 64, purpose: diagnostic}
+  daft:
+    cases:
+      - {mode: glob-jsonl, concurrency: 32, purpose: diagnostic}
+  swath:
+    cases:
+      - {mode: list-tsv, concurrency: 64, purpose: diagnostic}
+
+# Every other registered tool is excluded: no attempt of it meets this
+# stage's criterion on this fixture.
+exclude:
+  - {tool: aws-cli, reason: "no attempt of it on this fixture was pressure-graded or ungraded with overruns"}
+  - {tool: datachain, reason: "no attempt of it on this fixture was pressure-graded or ungraded with overruns"}
+  - {tool: disky, reason: "live-only subject, with no replay cell (docs/methodology.md, live-only subjects)"}
+  - {tool: minio-mc, reason: "no attempt of it on this fixture was pressure-graded or ungraded with overruns"}
+  - {tool: obstore, reason: "no attempt of it on this fixture was pressure-graded or ungraded with overruns"}
+  - {tool: s3-fast-list, reason: "its one such attempt is an assisted mode, in neither selection category (header)"}
+  - {tool: s3kor, reason: "no attempt of it on this fixture was pressure-graded or ungraded with overruns"}
+  - {tool: s3p, reason: "no attempt of it on this fixture was pressure-graded or ungraded with overruns"}
+  - {tool: s5cmd, reason: "its two such attempts are an assisted mode, in neither selection category (header)"}
+  - {tool: s4cmd, reason: "lists with ListObjects v1 only; the replay server serves ListObjectsV2 and the adapter refuses the replay endpoint"}

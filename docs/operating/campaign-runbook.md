@@ -714,8 +714,9 @@ jq '.result | {spent_usd, spent_basis}' "$ST/spend-<label>.json"
 ## Stages that are not rungs
 
 An instrument qualification (`<fixture stage>/instrument-qualification-<first
-12 of the commit>/`) and a post-selection diagnostic run on this page's steps,
-but they are not screen rungs. Their plans have no rules file, so the check
+12 of the commit>/`), a post-selection diagnostic and the screen controls
+(`<fixture stage>/screen-controls-20261217/`) run on this page's steps, but
+they are not screen rungs. Their plans have no rules file, so the check
 before a rung, `rules classify` (step 6) and step 8 do not apply to them.
 Unchanged: build (step 1), preflight and render (step 2, with the
 preconditions the plan header states), reserve (step 3, under the same terms
@@ -729,7 +730,9 @@ declarations, and reports them without classifying: "Instrument qualification
 by configuration — 2026-12-17" (and the rule it amends, "Instrument builds from
 Swath `main` — 2026-12-16") for a qualification, pair by pair and arm by arm;
 "Post-selection diagnostics — 2026-12-17" for a diagnostic, attempt by
-attempt. Only the replacements the paragraph allows are dispatched, with step
+attempt; "Screen controls and revisits — 2026-12-17" for a control or revisit,
+each against its original attempt with the readings its plan header fixes,
+replaced as a diagnostic is. Only the replacements the paragraph allows are dispatched, with step
 6's mechanics: a qualification gives a confirmed Spot preemption or an
 instrument refusal one identical replacement; a diagnostic gives a
 provider-confirmed Spot preemption one, and reports an instrument refusal for

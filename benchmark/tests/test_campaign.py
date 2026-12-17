@@ -2723,6 +2723,54 @@ def test_a_later_go_screen_rung_declares_its_cells_and_renders_each(
         assert (policy["provisioningModel"], policy["machineType"]) == ("SPOT", "n4-highcpu-8")
 
 
+# The screen-controls stage: each plan's cells, (tool, width or prefix count),
+# and the maxRunDuration each renders, the figure the reserve prices.
+SCREEN_CONTROLS = {
+    "fourcast-replay/screen-controls-20261217/noaa-nws-fourcastnetgfs-pds.yaml": {
+        ("ps3", 5000): 8405,
+        ("s7cmd", 16): 3005,
+        ("s7cmd", 64): 3005,
+        ("rclone", 64): 3005,
+        ("daft", 32): 3005,
+        ("swath", 64): 3005,
+    },
+    "nara-replay/screen-controls-20261217/nara-1950-census.yaml": {
+        ("rclone", 8): 6605,
+        ("s7cmd", 64): 3005,
+        ("daft", 32): 3005,
+    },
+}
+
+
+@pytest.mark.parametrize("relative", sorted(SCREEN_CONTROLS))
+def test_the_screen_controls_render_on_spot_with_their_stated_limits(
+    relative: str, tmp_path: Path
+) -> None:
+    """Both plans load on the qualified build outside its qualification stage,
+    and every cell renders as one Spot n4-highcpu-8 job whose maxRunDuration is
+    the one the plan header states."""
+    plan = Plan.load(ROOT / "benchmark/plans/campaigns" / relative)
+    expected = SCREEN_CONTROLS[relative]
+    images = image_set(tmp_path)
+    rendered: dict[tuple[str, object], set[int]] = {}
+    for case in plan.cases:
+        assert (case.purpose, case.reps) == ("diagnostic", 1)
+        assert case.replay is not None and case.replay.capacity_status == "uncalibrated"
+        launch = context(plan, case, images)
+        attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+        request = gcp_batch.render_batch_job(
+            attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
+        )
+        policy = request["allocationPolicy"]["instances"][0]["policy"]
+        assert (policy["provisioningModel"], policy["machineType"]) == ("SPOT", "n4-highcpu-8")
+        config = dict(case.config)
+        knob = config.get("prefix_count", config.get("concurrency"))
+        duration = request["taskGroups"][0]["taskSpec"]["maxRunDuration"]
+        rendered.setdefault((case.tool, knob), set()).add(int(duration.removesuffix("s")))
+    assert rendered == {cell: {seconds} for cell, seconds in expected.items()}
+    assert len(plan.cases) == 7 if relative.startswith("fourcast") else 3
+
+
 GO_SCREEN_DAFT = GO_SCREEN.parent.parent / "go-screen-addendum-daft" / GO_SCREEN.name
 
 

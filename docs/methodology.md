@@ -949,6 +949,134 @@ reserve take precedence over any replacement. Nothing else is re-run: a
 subject that failed is that subject's result, and a failure of the access
 check or the harness is recorded and reported for a reviewed decision.
 
+**Screen controls and revisits — 2026-12-17.** Declared after the selection
+and before any of their data: ten attempts in two plans,
+[`fourcast-replay/screen-controls-20261217/`](../benchmark/plans/campaigns/fourcast-replay/screen-controls-20261217/noaa-nws-fourcastnetgfs-pds.yaml)
+and
+[`nara-replay/screen-controls-20261217/`](../benchmark/plans/campaigns/nara-replay/screen-controls-20261217/nara-1950-census.yaml),
+whose headers carry each cell's figures. They are not rungs: they enter no
+eligibility, no original attempt is reclassified under rule 1, rules 2 and 3
+do not apply, and the selection stays as recorded whatever they return. One
+attempt per cell, `purpose: diagnostic` under `capacity_status:
+uncalibrated`, on Spot, inside the campaign's ceilings (64 of its 100 attempts
+were used before them). Every cell runs on the build from Swath `main` at
+`8506a81af0be` in its qualified configuration (qualified on NARA only), and
+is otherwise the original cell as its plan resolved it: fixture, deadlines, box,
+split, server settings, mode, width and config, and the original's 1,800 s
+limit except in the two revisits. A provider-confirmed Spot preemption gets
+one identical replacement and an instrument refusal is reported for a
+reviewed decision, as for a post-selection diagnostic; nothing else is re-run,
+and no row is compared by wall time.
+
+*Revisits.* Two screen outcomes were set by the experiment rather than shown
+to be the tool's.
+
+- **rclone's walk at width 8 on NARA** (`rclone.4c5873f81674.s1`, timed out
+  at 1,800 s, graded `TIMING_VALID`). The walk sends one delimiter listing
+  per page of each directory, a count that does not move with width (both
+  FourCast widths sent 7,684): on NARA the width-64 walk completed with
+  482,313 requests, all `structure_probe` (`rclone.be6a4c234f71.s1`; s7cmd's
+  depth-4 walk sent the same number). At the 50 ms structure deadline with at
+  most 8 listings in flight (`--checkers`), that takes 482,313 × 0.050 / 8 =
+  3,014.5 s with no client cost at all; 1,800 s admits at most 288,000
+  answers, and the attempt had 279,263, 97 % of that. The limit was below the
+  configuration's arithmetic minimum, so the plan, not the walk, decided this
+  cell's outcome. The revisit's limit is 5,400 s, 1.79 times that floor and
+  1.74 times the 3,109 s the walk needs at the 155 requests per second the
+  original kept (the flat rung's limit too). If it completes with 13,540,306
+  rows, the 1,800 s limit decided the screen's outcome; if it times out on a
+  `TIMING_VALID` attempt, the walk did not finish within 1.79 times its floor,
+  the tool's result at this limit; a timeout on a pressure-graded attempt is
+  unresolved; any other failure is the tool's result. The configuration stays
+  ineligible either way, and its product carries no etag, so it would have
+  left the selection at the five-field preference.
+- **ps3 `list` at prefix count 5000 on FourCast**, unresolved: its first
+  attempt has no bound evidence and its one replacement timed out at 1,800 s
+  graded `PRESSURE_DEGRADED`, after 502,469 answers. Its pager holds 256
+  requests in flight, so the 85 ms deadline alone would admit about 5.4
+  million in that time; the deadline did not bound it. How many requests ps3
+  needs at this setting is unknown: no attempt at 5000 has finished on any
+  fixture. The revisit's limit is 7,200 s, about 2.0 million requests at the
+  replacement's rate, an allowance and not an estimate of need. If it
+  completes with 4,081,170 rows, ps3 at 5000 lists FourCast on this
+  instrument; if it times out on a `TIMING_VALID` attempt, it did not finish
+  within 7,200 s while the server delivered its treatment, the tool's result
+  at this limit, and nothing is said about a longer one; a timeout under
+  pressure again leaves it unresolved, with no further attempt in this stage;
+  any other failure is the tool's result. The screen's record of the cell
+  stays unresolved in every case.
+
+*Pressure controls.* One control for each cell of a selection-category
+configuration whose original attempt was graded `PRESSURE_DEGRADED` or
+`CAPACITY_FAILED`, or `INSUFFICIENT_EVIDENCE` with recorded overruns, and
+that has not already run on the qualified build: on FourCast, s7cmd at c16
+and c64 at depth 2 and at c64 at depth 4 (2,228 of 3,305 structure probes
+overran in that ungraded 25 s attempt), rclone's walk at c64, Daft at c32 and
+Swath at c64; on NARA, s7cmd at c64 at depth 4 and Daft at c32. NARA's s7cmd
+at c64 at depth 2 already has its control, the qualification's new-a attempt
+([record](../receipts/nara-instrument-qualification-8506a81af0be/RECORD.md)).
+The assisted modes' pressure-graded rows decided nothing and are not
+repeated. Each control is compared with its original on the row count, on
+requests by shape, exactly, for the tools the plans declare deterministic
+(s7cmd, rclone's walk and Daft, from their recorded repeats; Swath's counts
+differ between its widths and are reported, not compared), and by its own
+grade and overruns. Equal rows and requests say that, on that cell, the
+original's outcome and request pattern did not depend on the pressure it ran
+under or on the image; if the control is itself not `TIMING_VALID`, only that
+the counts repeated. They say nothing about pressure on other cells, widths,
+fixtures or scales, or about elapsed time. Equal rows with different requests
+say the configuration's request pattern there moves with the server's timing
+or with the image, which this stage cannot separate; the original's
+per-shape counts are then reported as that attempt's, not the
+configuration's. A control that fails rule 1's conditions is recorded beside
+its original, whose classification stands; for the selected configuration
+(s7cmd at c64, depth 2, on FourCast) it is reported for a reviewed decision
+before a later stage relies on that configuration.
+
+**Limits of the screen's rules, recorded — 2026-12-17.**
+
+1. **Rule 1's timeout.** Where a plan's limit is below the arithmetic minimum
+   of a configuration's request count at its width and deadlines, a timeout
+   measures the limit, not the tool, as rclone's walk above shows. The rule's
+   attribution is also asymmetric: a timeout on a pressure-graded attempt is
+   infrastructure, but any other failure on one, a timeout graded
+   `INSUFFICIENT_EVIDENCE` and a capsule setup failure are the tool's, and an
+   attempt with no bound evidence uses the cell's one replacement, which is
+   how ps3's prefix count 5000 was left unresolved.
+2. **Rule 2 no longer excludes.** From this date its projection sizes a cell's
+   memory ceiling and flags a risk; no configuration is set aside by it. It
+   set one aside before: s3-fast-list's serial `list`, projected from FourCast
+   to NARA at 2,638,356 KiB, 125.8 % of the serial cohort's 2 GiB ceiling
+   (31.5 % of the other cohort's 8 GiB), a mode rule 3 had already retired.
+   Its one admission that failed is recorded above (*Rule 2's limit*).
+3. **What was fixed before the data.** Commit `b179d11` (2026-12-16, 17:13
+   UTC) fixed rules 1 to 3, eligibility, the selection order and its draw
+   seed, the USD 10 / 46-attempt ceiling, and the FourCast plan with its
+   cells, widths and categories, before the first dispatch (17:17 UTC). The
+   rest followed data. `faeb2f0` (19:41 UTC), after FourCast's attempts
+   (the last ended 18:13 UTC), added the addenda path, the s7cmd depth-4
+   configuration, the reading that "documented default width" means every
+   stated knob at its default, and the USD 25 / 100-attempt ceiling, and
+   wrote the NARA and flat plans, flat's 5,400 s limit included, before their
+   own data. That reading decided the prefix-discovery place: without it,
+   s7cmd at c64 at depths 2 and 4 would both have met the default-width
+   preference and gone to the draw. obstore, Daft, DataChain and disky were
+   registered from 21:39 to 23:00 UTC, after FourCast's and NARA's data (NARA
+   ended 20:17 UTC), and entered through addenda. The eight clarifications
+   (`c6f9261`, 21:50 UTC) followed FourCast's and NARA's data and preceded
+   flat's (21:55 UTC). The selection was recorded after every rung
+   (`b51f5de`, 2026-12-17, 00:37 UTC).
+4. **The 143-million-key fixture's latency cross-check.** When its first
+   serial control was taken (2026-12-17, 01:27 UTC) the rule in force was the
+   2026-09-02 one: one sample whose p50 is within about 15 % of the deadline.
+   That sample's p50 was 113.0 ms against the 94 ms worker-page deadline,
+   20.2 % of the deadline, outside it. The three-control median rule, which
+   also lets such a stage run outside the tolerance, was adopted at 02:53 UTC
+   (`80e5290`), after all three controls (01:27, 02:00 and 02:32 UTC; p50s
+   113.0, 96.8 and 94.5 ms; median 96.8 ms, 3.0 % of the deadline). The
+   controls timed plain 1,000-key pages only; the 55 ms structure and 46 ms
+   pivot deadlines were not cross-checked.
+
 ### Stage 2 — focused real-S3 validation
 
 After replay identifies the strongest configuration or small candidate set for
