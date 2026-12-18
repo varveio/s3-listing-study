@@ -276,9 +276,9 @@
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "Issue 23 was not read this phase and the reported OOM is unattributed; the source establishes only that the library API accumulates, not that it causes the reported failure. The CLI path ls-raw completed 143,008,674 rows in s3p.38cc6330df3c.s1 at 349,100 KiB peak RSS; the library API's accumulating path, which the report concerns, has not run.",
+      "qualification": "Issue 23 was not read this phase and the reported OOM is unattributed; the source establishes only that the library API accumulates, not that it causes the reported failure. In the study's rows the CLI ls-raw path completed 143,008,674 rows in s3p.38cc6330df3c.s1 at 349,100 KiB peak RSS; the study did not run the command issue 23 reports.",
       "legacy_origins": ["W4"],
-      "evidence": [{"kind":"none","reason":"The library API's accumulating path has not run at the reported scale, and issue 23 was not investigated."}]
+      "evidence": [{"kind":"none","reason":"The study did not run the command issue 23 reports, and issue 23 was not investigated."}]
     },
     {
       "id": "no-s3p-level-retry-sdk-defaults-remain",

@@ -145,6 +145,21 @@ FIXTURE_LABELS = {
     "aws-public-blockchain/seekparquet-c4a42eb4e7fb": "blockchain",
 }
 LIVE_FIXTURE_LABEL = "FourCast, live bucket"
+# Keys a tool does not list by design, so its staged count is the fixture's
+# object_count less these: the four directory markers on NARA for Daft, DataChain
+# and rclone's walk (2026-12-functional-screen REPORT, "The funnel"), and the
+# nine keys ending in a slash on blockchain for DataChain and rclone's walk
+# (2026-12-blockchain-diagnostics and 2026-12-scale-extension REPORTs). Keyed by
+# fixture, tool and mode; a mode of None covers every mode of the tool.
+_NARA = "nara-1950-census/seekparquet-6ce6d7d12442"
+_BLOCKCHAIN = "aws-public-blockchain/seekparquet-c4a42eb4e7fb"
+STAGED_COUNT_EXCLUSIONS: dict[tuple[str, str, str | None], int] = {
+    (_NARA, "daft", None): 4,
+    (_NARA, "datachain", None): 4,
+    (_NARA, "rclone", "recursive-walk"): 4,
+    (_BLOCKCHAIN, "datachain", None): 9,
+    (_BLOCKCHAIN, "rclone", "recursive-walk"): 9,
+}
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 # Which capsules came through the legacy consolidated layout. Whether a capsule
 # was migrated is a fact about its history, so it is declared here rather than
@@ -516,6 +531,37 @@ def check_release_family(repo: Path, errors: list[str]) -> None:
             errors.append(f"historical release {release} has no REPORT.md")
 
 
+@functools.cache
+def release_fixture_counts(repo: Path, release: str) -> dict[str, int]:
+    """Each fixture's object_count in a release's fixtures.json."""
+    path = repo / "results" / release / "fixtures.json"
+    if not path.is_file():
+        return {}
+    fixtures = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        str(key): int(value["object_count"])
+        for key, value in fixtures.items()
+        if isinstance(value, dict) and isinstance(value.get("object_count"), int)
+    }
+
+
+def staged_count(repo: Path, release: str, row: dict[str, Any]) -> int | None:
+    """The count a row's listing is expected to return: the fixture's
+    object_count less the tool's documented exclusions; None for a live row."""
+    fixture_id = (row.get("fixture") or {}).get("id")
+    if fixture_id is None:
+        return None
+    total = release_fixture_counts(repo, release).get(fixture_id)
+    if total is None:
+        return None
+    tool = row.get("tool") or {}
+    name, mode = str(tool.get("name")), tool.get("mode")
+    excluded = STAGED_COUNT_EXCLUSIONS.get(
+        (fixture_id, name, mode), STAGED_COUNT_EXCLUSIONS.get((fixture_id, name, None), 0)
+    )
+    return total - excluded
+
+
 def config_label(tool: dict[str, Any]) -> str:
     """A release table's configuration cell for a row's ``tool.config``."""
     config = tool.get("config") or {}
@@ -533,9 +579,10 @@ def config_label(tool: dict[str, Any]) -> str:
     return ", ".join(parts)
 
 
-def outcome_error(cell: str, row: dict[str, Any]) -> str | None:
+def outcome_error(cell: str, row: dict[str, Any], staged: int | None) -> str | None:
     """Why an outcome cell misstates its row, or None. Completed is a settled,
-    bound attempt with exit 0 and a count; anything else names its failure."""
+    bound attempt with exit 0 and a count, shown against its staged count;
+    anything else names its failure."""
     outcome = row.get("outcome") or {}
     state = row.get("state") or {}
     count = outcome.get("row_count")
@@ -544,15 +591,32 @@ def outcome_error(cell: str, row: dict[str, Any]) -> str | None:
         want = "no bound evidence"
         return None if cell == want else f"outcome {cell!r}, but the row has {want}"
     if code == 0 and count is not None:
-        tail = r" \(no staged count\)" if row.get("fixture") is None else r" / [\d,]+"
-        if re.fullmatch(rf"completed, {re.escape(f'{count:,}')}{tail}", cell):
-            return None
-        return f"outcome {cell!r}, but the row completed with {count:,} rows"
+        if row.get("fixture") is None:
+            want = f"completed, {count:,} (no staged count)"
+        elif staged is None:
+            return f"no staged count is known for {row.get('fixture')}"
+        else:
+            want = f"completed, {count:,} / {staged:,}"
+        return None if cell == want else f"outcome {cell!r}, but the row says {want!r}"
     if code == 124 or outcome.get("timed_out"):
         want = "timed out (subject exit 124), no count"
     else:
         want = f"killed (subject exit {code}), no count".replace("-", "\u2212")
     return None if cell == want else f"outcome {cell!r}, but the row says {want!r}"
+
+
+_BLANKS = re.compile(r"[ \t]+")
+
+
+def normalize_headings(text: str) -> str:
+    """ATX headings with runs of spaces or tabs collapsed, so a heading cannot
+    escape a match by its spacing."""
+    return re.sub(
+        r"^(#{1,6})[ \t]+(.*?)[ \t]*$",
+        lambda m: m.group(1) + " " + _BLANKS.sub(" ", m.group(2)),
+        text,
+        flags=re.M,
+    )
 
 
 def release_section(readme: str) -> str | None:
@@ -628,7 +692,13 @@ def check_release_section(
         if release not in CURRENT_RELEASES:
             errors.append(f"release table row names {release_cell}, not a current release")
             continue
-        ids = re.findall(r"`([^`]+)`", attempts)
+        # Every attempt-shaped token anywhere in the row is an attempt of the row,
+        # backticked or not, so none escapes the row-level checks.
+        ids = list(
+            dict.fromkeys(
+                re.findall(r"`([^`]+)`", attempts) + ATTEMPT_ID.findall(" | ".join(cells))
+            )
+        )
         if not ids:
             errors.append(f"release table row names no attempt: {cells}")
         for attempt_id in ids:
@@ -655,7 +725,7 @@ def check_release_section(
                     f"{attempt_id}: configuration {config!r} on the page, {want_config!r} "
                     "in the row"
                 )
-            problem = outcome_error(outcome, row)
+            problem = outcome_error(outcome, row, staged_count(repo, release, row))
             if problem:
                 errors.append(f"{attempt_id}: {problem}")
             classification = row.get("classification") or {}
@@ -728,7 +798,7 @@ def check_release_section(
 def check_release_layer(repo: Path, capsule_name: str, readme: str, errors: list[str]) -> None:
     """The status block, the current release family and the one release section
     of a README, read with HTML comments stripped."""
-    readme = HTML_COMMENT.sub("", readme)
+    readme = normalize_headings(HTML_COMMENT.sub("", readme))
     intro = re.split(r"^##\s+", readme, maxsplit=1, flags=re.M)[0]
     status = STATUS_BLOCK.search(intro)
     if not status:
@@ -1120,7 +1190,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     readme_path = capsule / "README.md"
     if readme_path.exists() and isinstance(tool_data, dict):
-        readme = HTML_COMMENT.sub("", readme_path.read_text(encoding="utf-8"))
+        readme = normalize_headings(HTML_COMMENT.sub("", readme_path.read_text(encoding="utf-8")))
         intro = re.split(r"^##\s+", readme, maxsplit=1, flags=re.M)[0]
         upstream_url = tool_data.get("upstream", {}).get("repository", "")
         if not upstream_url or upstream_url not in intro:

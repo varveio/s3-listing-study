@@ -199,7 +199,7 @@ EMPTY_TABLE = "\n".join(
             "obstore",
             release_section(OBSTORE_ROW.replace("completed, 4,081,170", "completed, 4,081,171")),
             "ok",
-            "completed with 4,081,170 rows",
+            "but the row says 'completed, 4,081,170 / 4,081,170'",
         ),
         # 8: a commented-out line cannot satisfy a requirement.
         (
@@ -240,6 +240,29 @@ def test_rows_prose_comments_rates_and_empty_tables_are_checked(
 ) -> None:
     errors = release_errors(tool, section, line)
     assert any(expected in error for error in errors), errors
+
+
+def test_a_wrong_staged_count_fails() -> None:
+    section = release_section(OBSTORE_ROW.replace("/ 4,081,170 |", "/ 1 |"))
+    errors = release_errors("obstore", section)
+    assert any("but the row says 'completed, 4,081,170 / 4,081,170'" in e for e in errors), errors
+
+
+def test_an_unbackticked_attempt_in_a_row_gets_the_row_checks() -> None:
+    row = RCLONE_REVISIT_ROW.replace(
+        "`rclone.25c8b8362867.s1`, `rclone.4c5873f81674.s1`",
+        "`rclone.25c8b8362867.s1`, rclone.4c5873f81674.s1",
+    )
+    errors = release_errors("rclone", release_section(row))
+    assert any(e.startswith("rclone.4c5873f81674.s1: outcome") for e in errors), errors
+
+
+def test_a_second_release_section_is_found_whatever_its_spacing() -> None:
+    page = Path("tools/obstore/README.md").read_text()
+    errors: list[str] = []
+    extra = "\n##  In the current release\n\nSee obstore.000000000000.s1.\n"
+    capsule.check_release_layer(REPO, "obstore", page + extra, errors)
+    assert any("more than one" in e for e in errors), errors
 
 
 def test_a_second_release_section_or_a_commented_block_fails() -> None:
