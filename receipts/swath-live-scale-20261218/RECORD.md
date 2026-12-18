@@ -49,7 +49,7 @@ used 5 of its 5 attempts and USD 1.15 of its USD 20.00.
 | --- | --- |
 | tool | Swath v0.6.0, the release archive `swath_linux_amd64.tar.gz` (sha256 `6d824dc1a9d590191d50138a5f1b0accc90fca0311a70a4410dc3a68b30649f1`), `tool_build_sha256` `7a438d0dbfc44fcb4f08e04abda412f028b022b112d61ef4917d372734de7903`; each run report names build revision `4428c7ce12e173acc46a7c6965e776a58f4f7c70` |
 | configuration | `list-dataset` (sorted Parquet dataset, `-o <dir>`), `--workers 2048`, `--anonymous`, purpose `diagnostic`, one attempt per bucket. 2,048 is tuning, not Swath's default width of 64 (methodology, *Configuration*) |
-| harness revision, toolbox | `3b619e03275fdd300e6eb0313b94b197987e84cb`, `benchmark-toolbox@sha256:e1a53cb91305c3a942644006b84e9030eb1e309ef9fa9d77b674ccba657c132e`. It is the stage's one image set, built at its first dispatch and reused for the other four. Before each dispatch, its digest was read back from the registry |
+| harness revision, toolbox | `3b619e03275fdd300e6eb0313b94b197987e84cb`, `benchmark-toolbox@sha256:e1a53cb91305c3a942644006b84e9030eb1e309ef9fa9d77b674ccba657c132e`. It is the stage's one image set, built at its first dispatch and reused for the other four. The operator reports reading the digest back from the registry before each dispatch; all five frozen requests use that digest |
 | precondition | the dispatch revision contains [#109](https://github.com/varveio/s3-listing-study/pull/109): the image set's `swath` adapter bundle is `eca497844d3bb36912c7bf476efa50033349ed90933749fe24edc8db6cad3ccb`, the bundle that change pins in `tools/swath/build/image.json` |
 | box | Spot `n4-highcpu-64`, the whole box to the subject (64 vCPU, 128 GiB), a fresh VM per run, no replay server, boot disk 1,500 GB Hyperdisk Balanced (`--boot-disk-gb 1500`). The provider exports confirm the machine type, Spot and the disk for every job |
 | products | not retained: every run was submitted without `--retain-products` |
@@ -107,7 +107,7 @@ the row count above, and `failure_warnings` is 0.
 | 4 | `usgs-lidar-public` | 2,019,027 | 0 | 0 | 0 | 2,004,952 | 30,872 | 668 |
 | 5 | `elevation-tiles-prod` | 10,385,639 | 6 | 0 | 1 | 10,359,332 | 97,338 | 4,124 |
 
-Runs 1 and 3 drew throttle answers from S3, and Swath retried them. The
+Swath reported throttles and retry decisions in runs 1 and 3. The
 registered stop rule does not include throttling, and the stage continued
 after each. These are single runs at one width on one day; nothing here says
 how often throttling would recur.
@@ -135,9 +135,10 @@ This run returned 703,936,946 rows. The 2026-09 release's live run of the
 same bucket, `swath.0d01af45ef74.s1`, started 2026-09-01, returned
 959,831,933 rows
 ([`results/2026-09-scale-diagnostics/attempts.jsonl`](../../results/2026-09-scale-diagnostics/attempts.jsonl)).
-This run's count is 26.7 % lower. The registration compares no row count
-with another: a public bucket that keeps changing has no reference count,
-and each count is what its run returned.
+The registration compares no row count with another: a public bucket that
+keeps changing has no reference count, and each count is what its run
+returned. The two figures are given because the operator reading below
+concerns keys of that September capture.
 
 An operator reading, made on 2026-12-18 at about 11:50 UTC, gives one check
 on the September keys:
@@ -184,11 +185,13 @@ settlement, and nothing else.
 
 ## Spend and attempts
 
-Five attempts of the terms' five. Settled spend is USD 1.1463 over five
-provider job records, from creation to terminal transition, against the
-USD 20.00 ceiling. This is an operator reading from the reserve calculator,
-in `spend-readings.json`: it prices the machine at the `n4-highcpu-64` rate
-of `benchmark/plans/spot-rates.yaml` and does not price the disk. Each
+Five attempts of the terms' five. Estimated settled compute spend is
+USD 1.1463 over five provider job records, calculated from creation to
+terminal transition at the registered, unverified Spot rate of USD 1.445504
+per hour (`benchmark/plans/spot-rates.yaml`, `n4-highcpu-64`), against the
+USD 20.00 ceiling. It is an operator reading from the reserve calculator,
+in `spend-readings.json`, not a billed amount, and disk charges are
+excluded. Each
 reserve fitted before its dispatch:
 
 | # | bucket | spend before | reserved s | reserved USD | attempts | settled spend after |
@@ -213,8 +216,9 @@ There is none from the registration. Two procedural notes:
 - Each row is one run of one tool on one bucket at one time on one Spot VM.
   Nothing here is a median, a spread, a calibrated measurement or a ranking,
   and no other tool ran in this stage.
-- No run is compared with any 2026-09 row: those runs used the Java
-  implementation of Swath and compressed TSV output. The Janelia figures
+- No run is compared with any 2026-09 row. The September release used the
+  Java implementation of Swath and included both compressed TSV and sorted
+  Parquet runs. The Janelia figures
   above are given as two counts of a changing bucket, not as a comparison.
 - A public bucket that keeps changing has no reference count, so no count
   here is checked against an expected one. Completeness rests on Swath's own
