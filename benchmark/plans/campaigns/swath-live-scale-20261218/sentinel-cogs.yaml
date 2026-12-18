@@ -52,17 +52,17 @@ tools:
       - {mode: list-dataset, concurrency: 2048, purpose: diagnostic}
 
 exclude:
-  - {tool: aws-cli, reason: "this stage runs Swath alone, as the September release's billion-key live rows did"}
-  - {tool: daft, reason: "this stage runs Swath alone, as the September release's billion-key live rows did"}
-  - {tool: datachain, reason: "this stage runs Swath alone, as the September release's billion-key live rows did"}
-  - {tool: disky, reason: "this stage runs Swath alone, as the September release's billion-key live rows did"}
-  - {tool: minio-mc, reason: "this stage runs Swath alone, as the September release's billion-key live rows did"}
-  - {tool: obstore, reason: "this stage runs Swath alone, as the September release's billion-key live rows did"}
-  - {tool: ps3, reason: "this stage runs Swath alone, as the September release's billion-key live rows did"}
-  - {tool: rclone, reason: "this stage runs Swath alone, as the September release's billion-key live rows did"}
-  - {tool: s3-fast-list, reason: "this stage runs Swath alone, as the September release's billion-key live rows did"}
-  - {tool: s3kor, reason: "this stage runs Swath alone, as the September release's billion-key live rows did"}
-  - {tool: s3p, reason: "this stage runs Swath alone, as the September release's billion-key live rows did"}
-  - {tool: s4cmd, reason: "this stage runs Swath alone, as the September release's billion-key live rows did"}
-  - {tool: s5cmd, reason: "this stage runs Swath alone, as the September release's billion-key live rows did"}
-  - {tool: s7cmd, reason: "this stage runs Swath alone, as the September release's billion-key live rows did"}
+  - {tool: aws-cli, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: daft, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: datachain, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: disky, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: minio-mc, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: obstore, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: ps3, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: rclone, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: s3-fast-list, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: s3kor, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: s3p, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: s4cmd, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: s5cmd, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: s7cmd, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}

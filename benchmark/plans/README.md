@@ -89,7 +89,7 @@ is in
 (rclone's walk on the blockchain fixture); it has not run.
 The live scale stage (the methodology's "A live scale stage: five single runs
 of Swath on live S3 — 2026-12-18"), five single unsigned Swath runs on the
-2026-09 release's billion-key public buckets under
+five public buckets of the 2026-09-03 series under
 [`campaigns/swath-live-scale-2026-12.terms.yaml`](campaigns/swath-live-scale-2026-12.terms.yaml),
 is in
 [`swath-live-scale-20261218/`](campaigns/swath-live-scale-20261218/janelia-cosem-datasets.yaml),

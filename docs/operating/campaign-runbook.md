@@ -950,16 +950,23 @@ It is live S3 and unsigned, so it has no replay fixture to preflight and no
 effective-access check (that check gates signing cells). Before its first
 dispatch, confirm that the `swath` capsule at the dispatch revision counts a
 dataset by its parts' row total (varveio/s3-listing-study#109); without that
-change the run outlasts its job and leaves no result. Every submit passes
-`--boot-disk-gb 1500` and no `--retain-products`, and every reserve passes
+change the run outlasts its job and leaves no result. Every dry render and
+every submit passes `--boot-disk-gb 1500` and no `--retain-products`, and
+every reserve passes
 `--terms benchmark/plans/campaigns/swath-live-scale-2026-12.terms.yaml`, in
-its own state directory and suite. Its sittings: one run at a time, in the
-methodology's table order (`janelia-cosem-datasets`, `sentinel-cogs`,
-`its-live-data`, `usgs-lidar-public`, `elevation-tiles-prod`), each after the
-one before has settled, been read from the provider export for preemption,
-and found to have a bound result with exit 0 and a row count. A failed,
-preempted or unbound attempt, or a refused reserve, ends the stage, and
-nothing is re-run.
+its own state directory and suite. The stage is exempt from the live-product
+retention below (*Before a live-S3 dispatch*: "Submit every cell of a live
+stage with `--retain-products`") and from the replacement procedures on this
+page, including the one replacement a diagnostic is allowed after a confirmed
+Spot preemption. Its sittings: one run at a time, in the methodology's table
+order (`janelia-cosem-datasets`, `sentinel-cogs`, `its-live-data`,
+`usgs-lidar-public`, `elevation-tiles-prod`). The next bucket is dispatched
+only after the run before it has settled with provider success and no
+preemption (read from the provider export with the block below), a
+`RESULT_BOUND` result, subject and worker exit 0, and a row count. Anything
+else ends the stage. A confirmed preemption ends it even if a bound result
+survives: that run is recorded as unresolved infrastructure, and no
+replacement or later bucket is dispatched. A refused reserve ends it too.
 
 Nor does `classify` read these groups' preemptions: it needs a rules file.
 A confirmed Spot preemption, the one replacement a diagnostic or control
@@ -1135,7 +1142,8 @@ If any line does not hold, stop. A failed check is a setup problem for the
 owner, not a result about a tool.
 
 Submit every cell of a live stage with `--retain-products`, so that its
-listing product is kept beside `result.json`. The stage's record claims
+listing product is kept beside `result.json` (the live scale stage is exempt:
+see its paragraph under *Stages that are not rungs*). The stage's record claims
 observed completion and count agreement with the bracket only; a key-level
 comparison of the retained products is not part of it.
 

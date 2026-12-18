@@ -2049,9 +2049,10 @@ so. The stage uses at most four of its five attempts.
 **A live scale stage: five single runs of Swath on live S3 — 2026-12-18.**
 Registered before any of its attempts, with the owner's approval of
 2026-12-18. One tool, Swath v0.6.0 (the `swath` capsule), lists each of the
-five public buckets the 2026-09 release listed at a billion keys or more,
-once each, on live S3, unsigned. No other tool runs in this stage, and the
-2026-09 release also ran only Swath at this size. Varve maintains this study
+five public buckets of the 2026-09-03 series, from about 960 million to
+10.29 billion returned keys, once each, on live S3, unsigned. No other tool
+runs in this stage, and no other tool ran on live S3 in the 2026-09 release
+either. Varve maintains this study
 and builds Swath. The stage changes no earlier eligibility, qualification,
 calibration or selection, and reclassifies no earlier row. Its plans fix
 each run's bucket, region, configuration, exclusions, box and limit:
@@ -2083,12 +2084,16 @@ TSV file and 238 s to a sorted Parquet dataset on one 64-vCPU host, and
 states that the TSV file is written by one ordered stream
 ([varveio/swath#633](https://github.com/varveio/swath/issues/633)). Those
 figures are the project's, from Swath 0.4.0, and are not this study's
-observations. The 2026-09 rows of these buckets wrote compressed TSV with the
-Java implementation, so the two stages write different outputs on different
-implementations and are not comparable.
+observations. The five 2026-09-03 runs summarised in
+[`results-2026-09.md`](results-2026-09.md) used the Java Swath 0.3.2 and
+wrote compressed TSV with 32 writer lanes; the 2026-09 release also recorded
+sorted Parquet on two of these buckets, `janelia-cosem-datasets` and
+`sentinel-cogs`, on 16- and 32-vCPU hosts. This stage uses the Go Swath and
+sorted Parquet. No 2026-09 row is comparable with this stage.
 
-*Box and disk.* The 2026-09 shape: one Spot `n4-highcpu-64` per run, all 64
-vCPUs and 128 GiB to the subject, a fresh VM each time, no replay server. The
+*Box and disk.* Each run uses that series' machine type, `n4-highcpu-64`,
+provisioned here as Spot (the 2026-09 report describes Standard N4 VMs): all
+64 vCPUs and 128 GiB to the subject, a fresh VM each time, no replay server. The
 disk is a submit setting, not plan content: every run is submitted with
 `--boot-disk-gb 1500`, recorded in the row's `executor_env` and outside case
 identity. The arithmetic: Swath's published 64-vCPU sorted run peaked at
@@ -2127,9 +2132,18 @@ count is compared with another.
 
 *Kept and reported.* Every attempt is retained, failures included. For each
 run: whether it completed, its exit, its row count, its elapsed time as a
-recorded field, peak RSS and subject CPU seconds. Nothing here is a
-comparison with the 2026-09 release, between buckets, or with any other tool,
-and no elapsed time is compared with another.
+recorded field, peak RSS and subject CPU seconds.
+
+*What the stage may be read to say.* Each run is a single diagnostic
+observation of one tool on one bucket at one time. Together they establish no
+throughput rate, scaling law, benchmark or ranking, and no general claim
+about live-S3 performance. No elapsed time is compared with another: not
+across buckets, not across implementations (the 2026-09 Java rows included),
+and not across tools. Any release of this stage sets, in its claim ceiling
+(`benchmark/docs/publishing.md`, "The claim ceiling"),
+`wall_time_comparison`, `live_s3_performance`, `calibrated_replay_benchmark`
+and `universal_tool_ranking` to false, and `controlled_replay_diagnostics` to
+false as well, since it holds no replay row.
 
 *Ledger, terms, order and the stop rule.* A ledger of its own, with the suite
 label `swath-live-scale-2026-12`, under
@@ -2137,15 +2151,28 @@ label `swath-live-scale-2026-12`, under
 USD 20 and 5 attempts, a ceiling separate from the 2026-12 campaign's USD 25
 and 130 attempts, which are unchanged. Runs are dispatched one at a time in
 the table's order, smallest bucket first, each after the one before has
-settled. At the listed `n4-highcpu-64` rate, the reserve calculator (rendered
-`maxRunDuration` plus the ten-minute allowance) reserves USD 9.4058 for all
-five from nothing, which fits. The reserve prices the machine only; the
-1,500 GB disk is not priced, as no stage's disk is. The stage stops, and the
-record says why, when an attempt fails, is preempted or has no bound result,
-or when the reserve before the next run does not fit (the stage's settled
-spend plus that run's reservation would pass USD 20; the last run's
-reservation fits while that spend is at or under USD 15.90). Nothing is replaced: the stage has five
-attempts and no more.
+settled. The rate is the `n4-highcpu-64` entry of
+[`spot-rates.yaml`](../benchmark/plans/spot-rates.yaml), an operator-supplied
+us-east1 Spot estimate not yet confirmed against a price list. At that rate
+the reserve calculator (rendered `maxRunDuration` plus the ten-minute
+allowance) reserves USD 9.4058 for all five from nothing, which fits; the
+last run's reservation fits at USD 15.90 of prior spend and fails at
+USD 15.91. The calculator's exact comparison, not these rounded figures,
+governs each dispatch. Disk charges are excluded: the reserve prices the
+machine only, and the 1,500 GB disk is not priced.
+
+The stage continues to the next bucket only after the run before it has
+settled with provider success and no preemption, a bound result, subject and
+worker exit 0, and a row count. Anything else ends the stage, and the record
+says why: a failed or timed-out run, a result that is not bound, a refused
+reserve (the stage's settled spend plus the next run's reservation would pass
+USD 20), or a confirmed Spot preemption. A preemption ends the stage even if
+a bound result survives; that run is recorded as unresolved infrastructure,
+not as the tool's result. Nothing is replaced and no later bucket is
+dispatched: the stage has five attempts and no more. It is exempt from the
+2026-12 live stage's product retention (no run here retains its product) and
+from the one replacement a diagnostic is allowed after a confirmed
+preemption.
 
 ### Stage 2 — focused real-S3 validation
 

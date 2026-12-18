@@ -920,4 +920,20 @@ def test_the_live_scale_reserves_are_the_calculators() -> None:
     last = reserve([9605], Fraction("15.90"), 4)
     assert last["fits"] is True and last["comparison_attempts"] == "4 + 1 = 5 <= 5"
     assert reserve([9605], Fraction("15.91"), 4)["fits"] is False
-    assert "fits while that spend is at or under USD 15.90" in change
+    assert "fits at USD 15.90 of prior spend and fails at USD 15.91" in change
+
+
+def test_the_live_scale_claim_ceiling_names_the_publishing_keys() -> None:
+    """Every key the stage registers as false is one publishing.md defines."""
+    change = _live_scale_change()
+    publishing = (ROOT / "benchmark/docs/publishing.md").read_text()
+    keys = (
+        "wall_time_comparison",
+        "live_s3_performance",
+        "calibrated_replay_benchmark",
+        "universal_tool_ranking",
+        "controlled_replay_diagnostics",
+    )
+    for key in keys:
+        assert f"| `{key}` |" in publishing
+        assert f"`{key}`" in change
