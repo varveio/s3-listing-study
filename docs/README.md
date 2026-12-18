@@ -43,8 +43,8 @@ For anyone evaluating what this study is, how credible it is, and what it found.
 Published results live outside `docs/`, in the release directories under
 [`../results/`](../results/README.md). [`../RESULTS.md`](../RESULTS.md) is the
 short summary; [`results-2026-12.md`](results-2026-12.md) and
-[`results-2026-09.md`](results-2026-09.md) hold every table and attempt id
-behind it.
+[`results-2026-09.md`](results-2026-09.md) hold the detailed findings and
+their supporting attempts.
 
 The current release is `2026-12-functional-screen`: thirteen tools screened
 on the Go replay server under rules committed before the data (one reading

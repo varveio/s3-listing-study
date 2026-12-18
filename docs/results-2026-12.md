@@ -574,7 +574,8 @@ reference, 4,081,170 rows each time.
   for the [September summary](results-2026-09.md)
   [2026-09-scale-diagnostics](../results/2026-09-scale-diagnostics/REPORT.md).
 - The tool pages, one per tool, with how each lists and how the study ran it:
-  [`tools/`](../tools/README.md). For December, a tool's rows are the tables
-  above and its releases' reports.
+  [`tools/`](../tools/README.md). Their release sections still describe the
+  2026-09 standing; for December, a tool's rows are the tables above and its
+  releases' reports.
 - [How the instrument works](instrument.md) and
   [the measurement plan with its dated changes](methodology.md).

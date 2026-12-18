@@ -17,18 +17,19 @@ check us.
 In December 2026 we ran thirteen tools against copies of five real buckets,
 from 4 million to 143 million keys.
 
-- **On a small bucket every tool works.** All thirteen listed the
-  4-million-key bucket completely.
+- **On a small bucket every tool works.** All thirteen returned the full
+  count on the 4-million-key bucket.
 - **Past that, what matters is how a tool splits the work**: one request at
   a time, folder by folder, or by cutting the key space into ranges.
 - **Tools that walk folders depend on the bucket's shape.** On a bucket with
-  no folders one of them was killed at its memory limit and two fell back to
-  a single chain of requests; on a bucket of many small folders two of them sent 18
+  no folders one of them was killed with its memory at 99.8 % of the limit
+  and two fell back to a single chain of requests; on a bucket of many small folders two of them sent 18
   to 36 times the minimum number of requests.
 - **Tools that split the key space completed every bucket they ran on**,
   three of the four within twice the minimum number of requests.
-- **Memory differs by more than ten times between tools**, from about 50 MiB
-  to nearly 3 GiB on the same buckets.
+- **Memory differs by more than ten times between tools**: recorded peaks
+  ran from the measurement floor of about 50 MiB to nearly 3 GiB on the same
+  buckets.
 
 There is no speed ranking, on purpose; the results page says why.
 **[Read what we found →](RESULTS.md)**
@@ -78,7 +79,7 @@ repo can get.
 | You want | Go to |
 | --- | --- |
 | The short version | [`RESULTS.md`](RESULTS.md) |
-| Every table and attempt id behind it | [December 2026](docs/results-2026-12.md), [September 2026](docs/results-2026-09.md) |
+| The detailed findings and their supporting attempts | [December 2026](docs/results-2026-12.md), [September 2026](docs/results-2026-09.md) |
 | One release in full | the reports under [`results/`](results/README.md) |
 | How one tool lists, and how it did here | [`tools/`](tools/README.md), one page per tool |
 | How the replay server works and where it is wrong | [`docs/instrument.md`](docs/instrument.md) |

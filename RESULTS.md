@@ -19,23 +19,24 @@ under the same rules as the others.
 
 | name here | bucket | keys | its shape |
 | --- | --- | ---: | --- |
-| FourCast | `noaa-nws-fourcastnetgfs-pds` | 4.08 million | the small one: 670 top-level folders |
+| FourCast | `noaa-nws-fourcastnetgfs-pds` | 4.08 million | the small one: 669 top-level folders |
 | NARA | `nara-1950-census` | 13.5 million | a deep tree of many small folders |
 | flat | `real-changesets` | 13.9 million | no folders: no key contains `/` |
-| NBM | `noaa-nbm-grib2-pds` | 66.4 million | a wide tree, 118,527 folders three levels down |
+| NBM | `noaa-nbm-grib2-pds` | 66.4 million | a wide tree: 118,527 distinct prefixes three levels down |
 | blockchain | `aws-public-blockchain` | 143 million | lopsided: 99 % of the keys sit under one folder |
 
 ## How a tool lists a bucket
 
-S3 returns at most 1,000 keys per request, so a bucket of 13.5 million keys
-takes at least 13,541 requests. We call that the **minimum**. Every tool has
-to send at least that many; they differ in how they send them in parallel.
+S3 returns at most 1,000 keys per request. NARA has 13,540,310 keys, so
+listing it takes at least 13,541 requests. We call that the **minimum**.
+Every tool has to send at least that many; they differ in how they send them
+in parallel.
 
 | approach | tools | the idea |
 | --- | --- | --- |
-| One request at a time | aws-cli, minio-mc, obstore, s3kor; also s5cmd, s3-fast-list and rclone's `--fast-list` when run on their own | Ask for a page, wait, ask for the next. Simple, and only as fast as S3 answers one page after another. |
-| Walk the folders | rclone's default walk, s7cmd, Daft | List each folder separately, many at once. Needs the bucket to have folders, of a reasonable size. |
-| Split the key space | s3p, ps3, DataChain, Swath | Cut the sorted range of keys into pieces and list the pieces at once. Needs no folders. |
+| One request at a time | aws-cli, minio-mc, obstore, s3kor; also s5cmd, s3-fast-list and rclone's default recursive listing when run on their own | Ask for a page, wait, ask for the next. Simple, and only as fast as S3 answers one page after another. |
+| Walk the folders | rclone with its folder walk forced (`--disable ListR`), s7cmd, Daft | A folder is a group of keys sharing a path that ends in `/`. These tools list different folders at once, but page through each folder in sequence. |
+| Split the key space | s3p, ps3, DataChain, Swath | Cut the sorted range of keys into pieces and list the pieces at once. Needs no folders. (ps3 finds its pieces by trying successively longer prefixes.) |
 | Be told where to cut | s3-fast-list with hints, s5cmd with a shard list | Parallel once someone supplies the cut points. Here the harness supplied them. |
 
 Each tool's page under [`tools/`](tools/README.md) describes its mechanism
@@ -43,8 +44,8 @@ with links into its source.
 
 ## What happened
 
-**1. On the small bucket, everything works.** All thirteen tools returned all
-4,081,170 keys of FourCast. The one exception is a single ps3 setting (prefix
+**1. On the small bucket, everything works.** All thirteen tools finished
+FourCast and returned its full count of 4,081,170 keys. The one exception is a single ps3 setting (prefix
 count 5000), which is unresolved: when it did complete, on a later attempt
 with a longer time limit, it had sent 163 times the minimum number of
 requests.
@@ -60,29 +61,31 @@ requests.
   page says it walks folders to a set depth and then scans each folder below
   it serially; on this bucket two of those folders hold 99 % of the keys.
 
-**3. The key-space splitters completed every bucket they ran on, close to the
-minimum.** Across their completed runs, Swath sent 1.01 to 1.37 times the
-minimum number of requests, DataChain (with its range listing on, the
-default) 1.02 to 1.31 times, s3p 1.44 to 1.94 times, and ps3 (at prefix count
-500) 3.65 to 7.20 times. Not all four ran on every bucket; the table below
+**3. All four tools that split the key space completed every bucket they ran
+on. Three stayed within twice the minimum.** Across their completed runs,
+Swath sent 1.01 to 1.37 times the minimum number of requests, DataChain
+(streaming text, with its range listing on, the default) 1.02 to 1.29 times,
+s3p 1.44 to 1.94 times, and ps3 (at prefix count 500) 3.65 to 7.20 times. Not all four ran on every bucket; the table below
 shows which.
 
-**4. Memory differs by more than ten times between tools.** Peak memory of
-the tool's process, across completed runs on the four larger buckets:
+**4. Memory differs by more than ten times between tools.** Recorded peak
+memory of the tool's process, across completed runs on the four larger
+buckets. About 0.05 GiB is the floor of the measurement, so a figure there
+shows only that the tool stayed near it.
 
 | tool | peak memory | note |
 | --- | --- | --- |
-| s7cmd | 0.05 to 0.38 GiB | |
-| DataChain | 0.12 to 0.27 GiB | may not include its child processes |
+| s7cmd | 0.05 to 0.38 GiB | the low end is the measurement floor |
+| DataChain | 0.12 to 0.15 GiB | streaming text; 0.26 to 0.27 GiB when it saves a SQLite snapshot. May not include its child processes |
 | s3p | 0.19 to 0.33 GiB | |
-| rclone's walk | 0.16 to 2.33 GiB | and killed at 8 GiB on the flat bucket |
+| rclone's walk | 0.16 to 2.33 GiB | and killed on the flat bucket with recorded memory at 99.8 % of its 8 GiB limit |
 | Swath | 1.07 to 2.17 GiB | its page says output passes through an ordering stage that buffers rows |
 | ps3 | 1.23 to 2.80 GiB | |
 | Daft | 2.11 to 2.79 GiB | its page says a flat bucket is held whole before the first row is written |
 
 **5. At 66 and 143 million keys.** Swath, DataChain and s7cmd each listed NBM
 once, on the same machine setup, and used 182, 845 and 526 seconds of CPU
-time. On blockchain, Swath and DataChain each completed three times with 8
+time (processor time the tool consumed, which is not elapsed time). On blockchain, Swath and DataChain each completed three times with 8
 vCPUs, rclone's walk once with 8, and s3p and s7cmd once each with 2.
 DataChain and rclone's walk return no row for a zero-byte key ending in `/`,
 so they return nine keys fewer than the others there.
@@ -103,7 +106,7 @@ The check is of counts only.
 | s3kor | one at a time | ✓ | | | | | |
 | s5cmd | one at a time, or supplied shards | ✓ | | | | | |
 | s3-fast-list | one at a time, or supplied hints | ✓ | | | | | |
-| rclone | folder walk | ✓ | ✓ ¹ | ✗ | | ✓ | |
+| rclone | folder walk (forced) | ✓ | ✓ ¹ | ✗ | | ✓ | |
 | s7cmd | folder walk | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Daft | folder walk | ✓ | ✓ | ✓ | | | |
 | s3p | splits the key space | ✓ | ✓ | ✓ | | ✓ | ✓ |
@@ -114,23 +117,23 @@ The check is of counts only.
 A blank means the study did not run that tool there. It does not mean the
 tool cannot do it. The one-at-a-time tools and the tools given their cut
 points ran on the smallest bucket only, by a rule set before the runs, and
-the later, larger stages admitted fewer tools each.
+the later, larger stages each admitted fewer tools under their own rules.
 
 "Expected count" is the bucket's key count, less the zero-byte keys ending
 in `/` that Daft, DataChain and rclone's walk do not return (four on NARA,
 nine on blockchain).
 
-¹ At width 64. At rclone's default width of 8 the walk ran out of time under
+¹ With 64 directory workers (`--checkers 64`). At rclone's default of 8 the walk ran out of time under
 a limit shorter than the walk needs, and completed under a longer one.
 ² At prefix count 500. Prefix count 5000 is the unresolved setting in
 finding 1.
 
 ## Which tool is fastest?
 
-This page does not say, and the December releases do not allow it to. Every
-run's elapsed time is recorded and shown in the
-[detail tables](docs/results-2026-12.md#the-rows-by-fixture), but it is a
-fact about that one run, not a ranking:
+This page does not say, and the December releases do not allow it to. Each
+release's `attempts.jsonl` records every run's elapsed time, and the
+[detail tables](docs/results-2026-12.md#the-rows-by-fixture) show it for
+selected runs, but it is a fact about that one run, not a ranking:
 
 - **The replay server is not S3.** It answers every request of one kind
   after the same fixed delay, with no slow tail and no throttling.
@@ -155,8 +158,10 @@ release's ten-tool results on buckets up to 143 million keys.
 
 - **Counts, not keys.** A run "completed" if it exited cleanly and returned
   the expected number of keys. No listing was compared key by key.
-- **We chose every setting.** Where a tool needed help, or got a setting the
-  others did not, the release report discloses it.
+- **We chose every setting.** The reports disclose unequal settings,
+  including a Swath constant tuned using FourCast. The rule choosing Swath
+  and DataChain for the later blockchain stage was written after the NARA
+  results were known.
 - **Different tool versions and a different replay server from September.**
   The two sets of results are not comparable with each other.
 - **You can audit the runs but not rerun them.** The rows, commands and
@@ -166,7 +171,7 @@ release's ten-tool results on buckets up to 143 million keys.
 
 | You want | Go to |
 | --- | --- |
-| Every December table, with the attempt behind each cell | [`docs/results-2026-12.md`](docs/results-2026-12.md) |
+| The detailed December findings and their supporting attempts | [`docs/results-2026-12.md`](docs/results-2026-12.md) |
 | The September 2026 results, including the billion-key runs | [`docs/results-2026-09.md`](docs/results-2026-09.md) |
 | One release in full | [2026-12 screen](results/2026-12-functional-screen/REPORT.md), [2026-12 NARA timed](results/2026-12-nara-timed/REPORT.md), [2026-12 blockchain](results/2026-12-blockchain-diagnostics/REPORT.md), [2026-12 scale extension](results/2026-12-scale-extension/REPORT.md), [2026-09](results/2026-09-scale-diagnostics/REPORT.md) |
 | The raw rows, and how to check a release yourself | [`results/README.md`](results/README.md) |
