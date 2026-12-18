@@ -43,6 +43,16 @@ What to read into it, and what not to:
   and there is no directory structure to probe. Its single run came in under
   two minutes per billion, and the hierarchical buckets' single runs at three
   to three and a half; one run per bucket says nothing about another bucket.
+
+  **Correction, 2026-12-18.** `elevation-tiles-prod` is not a flat
+  namespace, and the paragraph above is wrong to say so. Listed on live S3 on
+  2026-12-18, it has seven top-level folders (`docs/`, `geotiff/`, `lib/`,
+  `logs/`, `normal/`, `skadi/`, `terrarium/`) and two objects at the root, and
+  its tiles are keyed by zoom level, column and row, for example
+  `terrarium/10/0/0.png`. The release report's "(flat)" label on this bucket
+  is wrong in the same way; that report is tagged and stays as published. The
+  run's count and time are unaffected. The study's flat bucket is
+  `real-changesets`, on the [December page](results-2026-12.md).
 - **Why 0.3.2 is faster than the day before.** The same five buckets on
   Swath 0.3.1, same machine, took 1.35 to 4.4 times longer (the ten-billion
   run: 1 hour 22 minutes). Swath 0.3.2 fixes a wakeup storm in the pipeline
