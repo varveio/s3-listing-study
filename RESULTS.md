@@ -164,7 +164,7 @@ alphabetical order; this is not a ranking. Keep four things in mind:
 | s3p | width 100 | 124 s | 138 | 0.26 GiB | width 16: 151 s |
 | s5cmd | shards supplied by the harness, width 64 | 435 s | 142 | 0.11 GiB | shards at its default width 256: 449 s; on its own: 463 s |
 | s7cmd | width 64, depth 4 | 25 s ¹ | 34 | 0.09 GiB | default depth 2 at widths 64/16: 244/251 s |
-| Swath | width 64 | 10 s ¹ | 12 to 14 | 1.1 GiB | width 16: 26 s |
+| Swath | width 64 | 10 s ¹ | 12 to 14 | 1.1 GiB | width 16: 26 s ¹ |
 
 ¹ Too short for the replay server to grade its own timing: it samples its
 resources every ten seconds and needs five samples.
@@ -240,8 +240,9 @@ Swath); the other runs used 16-vCPU servers.
 - **The replay server missed its own timing check on some runs**, which
   means it answered some requests late. On FourCast it failed the check
   during rclone's width-64 runs and s7cmd's depth-2 runs at width 64, and
-  missed it during Daft's width-32 runs, s5cmd's runs with shards and ps3's
-  prefix-count-5000 run. On NARA with 2 vCPUs it missed it during s7cmd's
+  missed it during Daft's width-32 runs, s5cmd's runs with shards, one of
+  s7cmd's two depth-2 runs at width 16 and ps3's prefix-count-5000 revisit.
+  On NARA with 2 vCPUs, at width 64, it missed it during both of s7cmd's
   depth-4 runs and failed it during two of four depth-2 runs. On NBM it
   missed it on Swath's run and failed it on DataChain's. Every one of these
   runs returned the full count.
