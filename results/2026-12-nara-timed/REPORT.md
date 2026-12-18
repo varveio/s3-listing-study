@@ -20,10 +20,12 @@ it qualified a replay build, calibrated the replay server against a larger
 one, and measured the calibrated configuration three times.
 
 It is a **diagnostic release**. Eighteen rows passed the harness's
-measurement checks, but the release keeps every row's recorded wall seconds
-only as a property of the run. It derives no rate, and it supports no
-comparison of attempts by elapsed time, within one tool or across tools. The
-machine-readable ceiling in `manifest.json`:
+measurement checks. The stage's registration permits a bounded elapsed-time
+comparison between configurations with three valid measurements; this
+release makes none. It keeps every row's recorded wall seconds as a property
+of the run, derives no rate, and supports no comparison of attempts by
+elapsed time, within one tool or across tools. The machine-readable ceiling
+in `manifest.json`:
 
 | flag | value |
 | --- | --- |
@@ -153,6 +155,10 @@ preemption, both exits 0, count matched the expected count, `RESULT_BOUND`,
 `measurement`. That status describes the row; the release as a whole stays
 diagnostic. The columns read as in "Reading the attempt tables" above.
 
+Products are unequal: s3p, s7cmd and Swath return all five fields, DataChain
+omits storage class, ps3 omits ETag and storage class, and Daft returns only
+key and size. Each recorded time includes the work of producing that output.
+
 | tool | block | attempt | rows | `wall_seconds` | subject CPU s | peak RSS KiB |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
 | Daft | 1 | `daft.2517619b61a1.s1` | 13,540,306 | 614.017506 | 143.73 | 2,249,656 |
@@ -178,6 +184,10 @@ Each configuration's three runs, described by their median and range as the
 stage registered. These are synthetic elapsed times against the NARA fixture
 under this treatment and allocation, never speed against the bucket. Each line
 describes one configuration; no line is compared with another here.
+
+Products are unequal: s3p, s7cmd and Swath return all five fields, DataChain
+omits storage class, ps3 omits ETag and storage class, and Daft returns only
+key and size. Each recorded time includes the work of producing that output.
 
 | tool | configuration | valid measurements | median `wall_seconds` | range |
 | --- | --- | --- | ---: | --- |

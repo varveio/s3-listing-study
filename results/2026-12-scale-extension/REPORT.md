@@ -61,9 +61,9 @@ on both fixtures.
 | s7cmd | 1.11.0 | `recursive-tsv-nosort`, width 64, depth 2 | yes | all five | 7,200 s |
 | rclone | 1.76.1 | `recursive-walk`, width 64 | no: its default is 8 | key, size, mtime, storage class | 3,000 s |
 
-rclone ran 64 checkers (`--checkers`), not its documented default of 8: 64 is
-the width of the 2026-09 release's completed row on the blockchain fixture
-and one of the two widths the 2026-12 screen ran. s7cmd ran with
+rclone ran 64 checkers (`--checkers`), not its documented default of 8. The
+2026-09 release's blockchain attempt `rclone.6319ec57665d.s1` completed at
+width 64, which is also one of the two widths the 2026-12 screen ran. s7cmd ran with
 a 15-second connect timeout (`--connect-timeout-milliseconds 15000`). Every
 s7cmd subject also gets a file-descriptor limit of 1,048,576 that no other
 subject gets. DataChain runs through a study-authored launcher. The subject
