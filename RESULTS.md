@@ -692,7 +692,7 @@ provides. Swath is range splitting that keeps re-splitting while it runs.
 | tool | strategy | largest fixture attempted | what happened there | why no larger fixture was scheduled |
 | --- | --- | ---: | --- | --- |
 | aws-cli, minio-mc, s3kor | serial | 4.08M | Completed; count matched (three of s3kor's nine rows returned one row more) | One page at a time; the tool has no listing-parallelism control |
-| ps3 | speculative range splitting (character expansion) | 4.08M | Completed at c256; the wide arm hit the 30-minute cap | About 115 replay requests per page of the fixture |
+| ps3 | speculative range splitting (character expansion) | 4.08M | Completed at c256; the wide arm hit the 30-minute cap | 18,372 replay requests for 4,082 pages in the completed attempt (`ps3.55c79d26bce0.s1`); the wide arm had sent 469,241 when it hit the cap (`ps3.31a9e4da68b2.s1`) |
 | s5cmd | supplied partitions (serial on its own) | 66.4M | Completed; count matched | No listing fan-out of its own; it ran on shard lists the harness supplied |
 | s3-fast-list | supplied partitions (serial on its own) | 66.4M | One of three attempts completed, at 10.8 GiB resident; one was killed at an 8 GiB limit; one failed at 16 GiB with exit 0 | Memory; study decision |
 | s7cmd | prefix discovery | 143M | Timed out at the 2-hour cap with no count | Paginates each directory serially; that one dominant directory was still draining is a runner-log diagnosis |
