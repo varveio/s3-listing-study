@@ -10,6 +10,12 @@ title: 2026-12 timed stage on the NARA fixture
 # One of: diagnostic | benchmark | erratum.
 status: diagnostic
 
+# Where this release is reproduced. With this set, every plan under `plans:` is
+# refused at HEAD (benchmark.plan.frozen_binding) and the exporter, resealer and
+# renderer refuse this spec: reproduce, re-export or reseal it from a checkout of
+# the tag.
+frozen_at_tag: release/2026-12-nara-timed
+
 # The machine-readable ceiling on what this release may be used to claim
 # (benchmark/docs/publishing.md, "The claim ceiling"). The stage's registration
 # allowed a bounded elapsed-time comparison between configurations with three

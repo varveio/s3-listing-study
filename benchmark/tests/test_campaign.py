@@ -14,6 +14,7 @@ import json
 import sqlite3
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -2611,14 +2612,40 @@ def unfrozen_plans_tree(
         (plans / name).parent.mkdir(parents=True, exist_ok=True)
         (plans / name).write_bytes((ROOT / "benchmark/plans" / name).read_bytes())
     for relative in campaign_plans:
-        copy = plans / "campaigns" / relative
-        copy.parent.mkdir(parents=True, exist_ok=True)
-        source = (ROOT / "benchmark/plans/campaigns" / relative).read_bytes()
-        copy.write_bytes(source + b"\n# A test copy: not the bytes any release cites.\n")
+        _copy_unfrozen(plans, relative)
     monkeypatch.setattr(bench, "bench_dir", lambda: plans)
     # Uncached for the test, so the repository's cached answer is left as it was.
     monkeypatch.setattr(bench, "frozen_releases", bench.frozen_releases.__wrapped__)
     return plans
+
+
+def _copy_unfrozen(plans: Path, relative: str) -> Path:
+    copy = plans / "campaigns" / relative
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    source = (ROOT / "benchmark/plans/campaigns" / relative).read_bytes()
+    copy.write_bytes(source + b"\n# A test copy: not the bytes any release cites.\n")
+    return copy
+
+
+def unfrozen_plan_loader(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[str], Plan]:
+    """Load a committed campaign plan, named relative to ``campaigns/``, from its
+    copy in an ``unfrozen_plans_tree``.
+
+    The plans of the frozen 2026-12 stages are refused at load at HEAD; a test
+    of what one of them declares reads the same declarations from a copy whose
+    bytes no release cites.
+    """
+    plans = unfrozen_plans_tree(tmp_path, monkeypatch)
+
+    def load(relative: str) -> Plan:
+        return Plan.load(_copy_unfrozen(plans, relative))
+
+    return load
+
+
+@pytest.fixture
+def load_unfrozen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[str], Plan]:
+    return unfrozen_plan_loader(tmp_path, monkeypatch)
 
 
 def test_an_unqualified_image_renders_only_under_its_stages_grant_and_retry_keeps_it(
@@ -2734,7 +2761,9 @@ def test_a_stage_grant_does_not_transfer_to_an_unrelated_plan(
 # The timed NARA stage: each plan's purpose, capacity status, server memory,
 # and the server and subject cpusets it renders on n4-highcpu-64 (docs/
 # methodology.md, "A timed comparative stage on NARA — 2026-12-17").
-TIMED_NARA = ROOT / "benchmark/plans/campaigns/nara-replay/timed-20261217"
+# Its plans are bound to the frozen 2026-12-nara-timed release, so each is read
+# from an unfrozen copy (``load_unfrozen``).
+TIMED_NARA = "nara-replay/timed-20261217"
 TIMED_SIX = {"daft", "datachain", "ps3", "s3p", "s7cmd", "swath"}
 TIMED_ARMS: dict[str, tuple[str, str, int, str, str, set[str]]] = {
     "canary": ("canary", "uncalibrated", 32, "0-7,32-39", "8-11,40-43", {"datachain", "s3p"}),
@@ -2781,13 +2810,13 @@ TIMED_ARMS: dict[str, tuple[str, str, int, str, str, set[str]]] = {
 }
 
 
-def _timed_nara_plan(arm: str) -> Plan:
-    return Plan.load(TIMED_NARA / arm / "nara-1950-census.yaml")
+def _timed_nara_plan(load: Callable[[str], Plan], arm: str) -> Plan:
+    return load(f"{TIMED_NARA}/{arm}/nara-1950-census.yaml")
 
 
 @pytest.mark.parametrize("arm", sorted(TIMED_ARMS))
 def test_the_timed_nara_stage_renders_its_registered_allocation_on_spot(
-    arm: str, tmp_path: Path
+    arm: str, tmp_path: Path, load_unfrozen: Callable[[str], Plan]
 ) -> None:
     """Every cell of the stage renders as one Spot n4-highcpu-64 job with the
     1,800 s limit's 3,005 s maxRunDuration, the server and subject on disjoint
@@ -2795,7 +2824,7 @@ def test_the_timed_nara_stage_renders_its_registered_allocation_on_spot(
     for every tool, and only the signing tools carrying the credential
     reference."""
     purpose, status, server_memory, server_cpus, subject_cpus, tools = TIMED_ARMS[arm]
-    plan = _timed_nara_plan(arm)
+    plan = _timed_nara_plan(load_unfrozen, arm)
     assert {case.tool for case in plan.cases} == tools and len(plan.cases) == len(tools)
     images = image_set(tmp_path)
     for case in plan.cases:
@@ -2818,7 +2847,7 @@ def test_the_timed_nara_stage_renders_its_registered_allocation_on_spot(
 
 
 def test_the_timed_nara_canary_cases_are_the_old_sides_and_the_arms_are_not(
-    tmp_path: Path,
+    tmp_path: Path, load_unfrozen: Callable[[str], Plan]
 ) -> None:
     """Purpose is not an identity input, so the canary mints the DataChain and
     s3p case ids of the qualification's v0.6.0 side (the methodology's reason for
@@ -2827,7 +2856,7 @@ def test_the_timed_nara_canary_cases_are_the_old_sides_and_the_arms_are_not(
     images = image_set(tmp_path)
 
     def ids(arm: str) -> dict[str, str]:
-        plan = _timed_nara_plan(arm)
+        plan = _timed_nara_plan(load_unfrozen, arm)
         return {
             case.tool: campaign.planned_attempt(case, context(plan, case, images))[0]
             for case in plan.cases
@@ -2847,7 +2876,8 @@ def test_the_timed_nara_canary_cases_are_the_old_sides_and_the_arms_are_not(
         seen |= minted
 
 
-BLOCKCHAIN_TIMED = ROOT / "benchmark/plans/campaigns/aws-public-blockchain-replay/timed-20261217"
+# Bound to the frozen 2026-12-blockchain-diagnostics release: read from copies.
+BLOCKCHAIN_TIMED = "aws-public-blockchain-replay/timed-20261217"
 
 
 @pytest.mark.parametrize(
@@ -2858,12 +2888,17 @@ BLOCKCHAIN_TIMED = ROOT / "benchmark/plans/campaigns/aws-public-blockchain-repla
     ),
 )
 def test_the_blockchain_timed_stage_renders_its_registered_allocation_on_spot(
-    arm: str, server_memory: int, server_cpus: str, subject_cpus: str, tmp_path: Path
+    arm: str,
+    server_memory: int,
+    server_cpus: str,
+    subject_cpus: str,
+    tmp_path: Path,
+    load_unfrozen: Callable[[str], Plan],
 ) -> None:
     """Each cell renders as one Spot n4-highcpu-64 job on the NARA stage's
     cpusets and memory ceilings, with Swath's 1,800 s limit rendering 3,005 s and
     DataChain's 3,000 s rendering 4,205 s, and no credential reference."""
-    plan = Plan.load(BLOCKCHAIN_TIMED / arm / "aws-public-blockchain.yaml")
+    plan = load_unfrozen(f"{BLOCKCHAIN_TIMED}/{arm}/aws-public-blockchain.yaml")
     images = image_set(tmp_path)
     durations = {}
     for case in plan.cases:
@@ -2883,6 +2918,7 @@ def test_the_blockchain_timed_stage_renders_its_registered_allocation_on_spot(
     assert durations == {"datachain": "4205s", "swath": "3005s"}
 
 
+# Bound to the frozen 2026-12-scale-extension release: read from copies.
 SCALE_EXTENSION = {
     "nbm-replay/scale-extension-20261217/noaa-nbm-grib2-pds.yaml": {
         "swath": "3005s",
@@ -2897,14 +2933,14 @@ SCALE_EXTENSION = {
 
 @pytest.mark.parametrize("relative", sorted(SCALE_EXTENSION))
 def test_the_scale_extension_renders_its_registered_allocation_on_spot(
-    relative: str, tmp_path: Path
+    relative: str, tmp_path: Path, load_unfrozen: Callable[[str], Plan]
 ) -> None:
     """Each of the stage's four cells renders as one Spot n4-highcpu-64 job
     with no provider retry, on the blockchain timed stage's candidate cpusets
     and memory ceilings, with no credential reference, and with the
     maxRunDuration its limit renders (1,800 s to 3,005 s, 3,000 s to 4,205 s,
     7,200 s to 8,405 s)."""
-    plan = Plan.load(ROOT / "benchmark/plans/campaigns" / relative)
+    plan = load_unfrozen(relative)
     images = image_set(tmp_path)
     durations = {}
     for case in plan.cases:

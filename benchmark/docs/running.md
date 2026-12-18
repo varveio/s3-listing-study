@@ -82,9 +82,11 @@ tool enforces for you; a missing item surfaces as a provider error mid-campaign.
    release binds it, already at load), naming the
    `release/2026-09-scale-diagnostics` tag to run it from. An older plan may
    fail earlier on roster or capsule checks without naming the tag. A Go plan
-   the 2026-12 release binds is refused at load too, naming
-   `release/2026-12-functional-screen`, the tag to run it from
-   ([`publishing.md`](publishing.md#freezing-a-release-at-its-tag)). A Go case always stages its
+   one of the 2026-12 releases binds is refused at load too, naming that
+   release's tag to run it from (`release/2026-12-functional-screen`,
+   `release/2026-12-nara-timed`, `release/2026-12-blockchain-diagnostics` or
+   `release/2026-12-scale-extension`;
+   [`publishing.md`](publishing.md#freezing-a-release-at-its-tag)). A Go case always stages its
    fixture. The image must be one listed in `APPROVED_GO_REPLAY_IMAGES`
    (`replay.py`): the released v0.6.0 image, or a build from a Swath commit once
    its digest and build record are added

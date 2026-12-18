@@ -25,6 +25,14 @@ included, starts from a new plan, reviewed like any other. The commands below
 that name `screen-2026-12.terms.yaml` read the terms at HEAD, which are not a
 plan and are not frozen.
 
+**So are the later 2026-12 stages' plans.** The timed NARA stage, the
+blockchain timed stage and the scale extension (their procedures are below)
+are bound to the `2026-12-nara-timed`, `2026-12-blockchain-diagnostics` and
+`2026-12-scale-extension` releases; each plan is refused at load at HEAD and
+reproduced from a checkout of its release's tag, `release/<release-id>`.
+Their procedures below record how they ran and apply at HEAD only to a new
+plan; their terms files are not plans and are not frozen.
+
 ## How to follow this page
 
 - It is a procedure, not a program. Follow it top to bottom and keep each

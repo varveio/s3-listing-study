@@ -86,7 +86,13 @@ is in
 [`nbm-replay/scale-extension-20261217/`](campaigns/nbm-replay/scale-extension-20261217/noaa-nbm-grib2-pds.yaml)
 (Swath, DataChain and s7cmd on NBM) and
 [`aws-public-blockchain-replay/scale-extension-20261217/`](campaigns/aws-public-blockchain-replay/scale-extension-20261217/aws-public-blockchain.yaml)
-(rclone's walk on the blockchain fixture); it has not run.
+(rclone's walk on the blockchain fixture); it has run too:
+[record](../../receipts/scale-extension-20261217/RECORD.md).
+Like the screen's, these three stages' plans are bound to their releases,
+`2026-12-nara-timed`, `2026-12-blockchain-diagnostics` and
+`2026-12-scale-extension`, and frozen at each release's tag,
+`release/<release-id>`: they keep their bytes here, are refused at load, and
+run from the tag.
 Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.
