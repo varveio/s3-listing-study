@@ -2,7 +2,6 @@
 
 [disky](https://github.com/Open-Athena/disky) lists a bucket to Parquet shards as the first step of a storage-usage analyser; its adaptive mode, `disk-tree bulk-list -a`, starts from one key range and lets a worker that is two pages into a range queue the upper part of what remains, cut at a synthesized key, when another is idle and such a key fits; the worker that takes it sends a `HeadObject` on that key before listing from it.
 The study builds the lister from commit `1e0b516` of the project's `cloud` branch, since it has no release; the command still carries the project's former name, `disk-tree`.
-Varve, which maintains this study, builds Swath, whose range engine is this mode's closest neighbour on the roster; the same rules apply to both, as [Provenance](#provenance) says.
 
 > **Study status (2026-12 releases).** This tool's standing in the current releases:
 > No rows: on replay its adaptive mode sends `HeadObject`, which the servers used do not answer, and it lists only signed, which kept it out of the live stage.

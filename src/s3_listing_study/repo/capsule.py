@@ -73,6 +73,7 @@ CURRENT_RELEASES = (
     "2026-12-functional-screen",
     "2026-12-nara-timed",
     "2026-12-blockchain-diagnostics",
+    "2026-12-scale-extension",
 )
 HISTORICAL_RELEASES = ("2026-09-scale-diagnostics",)
 

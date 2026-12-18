@@ -15,8 +15,10 @@ Varve, which maintains this study, builds Swath; the same rules apply to it as t
 
 Its rows are in
 [`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md),
-[`2026-12-nara-timed`](../../results/2026-12-nara-timed/REPORT.md) and
-[`2026-12-blockchain-diagnostics`](../../results/2026-12-blockchain-diagnostics/REPORT.md).
+[`2026-12-nara-timed`](../../results/2026-12-nara-timed/REPORT.md),
+[`2026-12-blockchain-diagnostics`](../../results/2026-12-blockchain-diagnostics/REPORT.md)
+and
+[`2026-12-scale-extension`](../../results/2026-12-scale-extension/REPORT.md).
 Swath ran as v0.6.0 in one adapter mode, `list-tsv`, at widths 16 and 64
 (default).
 
@@ -31,6 +33,7 @@ Swath ran as v0.6.0 in one adapter mode, `list-tsv`, at widths 16 and 64
 | NARA | 8 | `list-tsv` c64 | diagnostic | completed, 13,540,310 / 13,540,310 | `INSUFFICIENT_EVIDENCE` | `swath.6f1734f3b26d.s1`, `swath.824f0d8c3ba3.s1`, `swath.824f0d8c3ba3.s2`, `swath.824f0d8c3ba3.s3` | `2026-12-nara-timed` |
 | flat | 2 | `list-tsv` c16 | diagnostic | completed, 13,868,442 / 13,868,442 | `TIMING_VALID` | `swath.e930e4ed97f4.s1` | `2026-12-functional-screen` |
 | flat | 2 | `list-tsv` c64 | diagnostic | completed, 13,868,442 / 13,868,442 | `INSUFFICIENT_EVIDENCE` | `swath.089535cb4e74.s1` | `2026-12-functional-screen` |
+| NBM | 8 | `list-tsv` c64 | diagnostic | completed, 66,405,936 / 66,405,936 | `PRESSURE_DEGRADED` | `swath.084d2fb2af17.s1` | `2026-12-scale-extension` |
 | blockchain | 8 | `list-tsv` c64 | diagnostic | completed, 143,008,674 / 143,008,674 | `TIMING_VALID` | `swath.2e2c8875337c.s1`, `swath.624889baeab3.s1` | `2026-12-blockchain-diagnostics` |
 | blockchain | 8 | `list-tsv` c64 | measurement | completed, 143,008,674 / 143,008,674 | `TIMING_VALID` | `swath.0e3c76073a6c.s1` | `2026-12-blockchain-diagnostics` |
 
@@ -43,7 +46,7 @@ treatment, not whether the tool succeeded
 ([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
 "—" marks a row with none. Each subject's memory ceiling was 8 GiB in the screen
 and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
-timed stages.
+timed stages and the scale extension.
 
 Largest fixture attempted: blockchain, 143,008,674 staged keys, in the
 blockchain stage, where all three attempts completed with the staged count. That
@@ -54,7 +57,11 @@ In the screen both widths passed every rung; the selection set width 16 aside at
 its documented-default preference, and width 64 was not drawn in the seeded draw
 that chose s3p
 ([the selection](../../results/2026-12-functional-screen/REPORT.md#the-selection)),
-so Swath ran no post-selection diagnostic and no live row.
+so Swath ran no post-selection diagnostic and no live row. The scale extension
+ran width 64 once on the NBM fixture, 66,405,936 staged keys, where it completed
+with the staged count; the gate graded it `PRESSURE_DEGRADED` (2 of 131
+structure probes overran), and the report infers no cause
+([scale extension](../../results/2026-12-scale-extension/REPORT.md#the-grades)).
 
 Swath returns all five contract fields. Its v0.6.0 source caps a bounded range's
 structure probe at two folder levels, a constant it attributes to the FourCast

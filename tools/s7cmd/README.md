@@ -13,10 +13,12 @@ It is not a fork: the study installs s7cmd unmodified from its own releases, and
 ## In the current release
 
 Its rows are in
-[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md)
-and [`2026-12-nara-timed`](../../results/2026-12-nara-timed/REPORT.md). s7cmd
-ran as version 1.11.0 in one adapter mode, `recursive-tsv-nosort`, at widths 16
-and 64 (default) with discovery depth 2 (default), and at width 64 with depth 4.
+[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md),
+[`2026-12-nara-timed`](../../results/2026-12-nara-timed/REPORT.md) and
+[`2026-12-scale-extension`](../../results/2026-12-scale-extension/REPORT.md).
+s7cmd ran as version 1.11.0 in one adapter mode, `recursive-tsv-nosort`, at
+widths 16 and 64 (default) with discovery depth 2 (default), and at width 64
+with depth 4.
 
 | fixture | subject vCPUs | configuration | purpose | outcome | timing grade | attempts | release |
 | --- | ---: | --- | --- | --- | --- | --- | --- |
@@ -34,6 +36,7 @@ and 64 (default) with discovery depth 2 (default), and at width 64 with depth 4.
 | flat | 2 | `recursive-tsv-nosort` c16, depth 2 | diagnostic | completed, 13,868,442 / 13,868,442 | `TIMING_VALID` | `s7cmd.4f01a872d32f.s1` | `2026-12-functional-screen` |
 | flat | 2 | `recursive-tsv-nosort` c64, depth 2 | diagnostic | completed, 13,868,442 / 13,868,442 | `TIMING_VALID` | `s7cmd.f0e29f24ea95.s1` | `2026-12-functional-screen` |
 | flat | 2 | `recursive-tsv-nosort` c64, depth 4 | diagnostic | completed, 13,868,442 / 13,868,442 | `TIMING_VALID` | `s7cmd.e8bc3a595ffb.s1` | `2026-12-functional-screen` |
+| NBM | 8 | `recursive-tsv-nosort` c64, depth 2 | diagnostic | completed, 66,405,936 / 66,405,936 | `TIMING_VALID` | `s7cmd.6114b2766a9d.s1` | `2026-12-scale-extension` |
 | blockchain | 2 | `recursive-tsv-nosort` c64, depth 2 | diagnostic | completed, 143,008,674 / 143,008,674 | `TIMING_VALID` | `s7cmd.66ceb4eaabe2.s1` | `2026-12-functional-screen` |
 
 One table row groups the attempts that share a fixture, configuration, purpose,
@@ -45,7 +48,7 @@ treatment, not whether the tool succeeded
 ([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
 "—" marks a row with none. Each subject's memory ceiling was 8 GiB in the screen
 and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
-timed stages.
+timed stages and the scale extension.
 
 Largest fixture attempted: blockchain, 143,008,674 staged keys, in the screen's
 post-selection diagnostic, which completed with the staged count
@@ -59,6 +62,10 @@ aws-cli references
 ([the live stage](../../results/2026-12-functional-screen/REPORT.md#the-live-stage)).
 The blockchain stage's rule advanced two other tools
 ([blockchain report](../../results/2026-12-blockchain-diagnostics/REPORT.md#who-is-behind-this)).
+The scale extension ran the same configuration once on the NBM fixture,
+66,405,936 staged keys, where it completed with the staged count, graded
+`TIMING_VALID`
+([scale extension](../../results/2026-12-scale-extension/REPORT.md#the-grades)).
 
 s7cmd returns all five contract fields. Every s7cmd row, the live one included,
 passed `--connect-timeout-milliseconds 15000`, inherited study setup whose
@@ -198,8 +205,8 @@ resolve in [`data/claims.json`](data/claims.json).
   [`docs/running.md`](docs/running.md#coverage-needed-to-qualify-the-leaf-permit-fix).
 - Exercise `all-versions` against a genuinely versioned/edge bucket with a
   version-aware manifest; the current pass had `EDGE_BUCKET=none`.
-- Exercise a flat (non-hierarchical) keyspace, an Express One Zone bucket, and
-  the rate-limit and sort-threshold controls.
+- Exercise an Express One Zone bucket and the rate-limit and sort-threshold
+  controls; the flat fixture has run (section above).
   **Release update:** the flat keyspace was run once, `s7cmd.97b265107a89.s1`
   (section above); the Express One Zone, rate-limit and sort-threshold controls
   were not exercised during groundwork or in the release.

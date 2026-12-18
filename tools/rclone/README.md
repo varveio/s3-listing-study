@@ -4,7 +4,7 @@
 It is the upstream rclone project's own general-purpose multi-cloud sync/transfer tool, not a fork, and S3 is one of roughly 70 backends.
 
 > **Study status (2026-12 releases).** This tool's standing in the current releases:
-> Its walk was killed on the flat fixture at width 64 and timed out on NARA at width 8, below that walk's least possible time; every other attempt completed with the staged count.
+> Every attempt but two completed with the staged count, to the 143M-key blockchain fixture; its walk was killed on the flat fixture at width 64 and timed out on NARA at width 8, below that walk's least possible time.
 > Each current release is diagnostic: its ceiling permits no wall-time comparison
 > and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
 > a field of that row: the timed stages' `measurement` rows keep their release's
@@ -13,7 +13,9 @@ It is the upstream rclone project's own general-purpose multi-cloud sync/transfe
 ## In the current release
 
 Its rows are in
-[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md).
+[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md)
+and
+[`2026-12-scale-extension`](../../results/2026-12-scale-extension/REPORT.md).
 rclone ran as version 1.76.1 in two adapter modes, `recursive-fastlist` (serial)
 and `recursive-walk` at widths 8 (default) and 64.
 
@@ -26,6 +28,7 @@ and `recursive-walk` at widths 8 (default) and 64.
 | NARA | 2 | `recursive-walk` c8 | diagnostic | completed, 13,540,306 / 13,540,306 | `TIMING_VALID` | `rclone.25c8b8362867.s1` | `2026-12-functional-screen` |
 | NARA | 2 | `recursive-walk` c64 | diagnostic | completed, 13,540,306 / 13,540,306 | `TIMING_VALID` | `rclone.be6a4c234f71.s1` | `2026-12-functional-screen` |
 | flat | 2 | `recursive-walk` c64 | diagnostic | killed (subject exit −9), no count | `TIMING_VALID` | `rclone.e730bce12faf.s1` | `2026-12-functional-screen` |
+| blockchain | 8 | `recursive-walk` c64 | diagnostic | completed, 143,008,665 / 143,008,665 | `TIMING_VALID` | `rclone.b8b585c7d1a9.s1` | `2026-12-scale-extension` |
 
 One table row groups the attempts that share a fixture, configuration, purpose,
 outcome and grade; each attempt's role (rung, control, revisit, instrument
@@ -36,9 +39,16 @@ treatment, not whether the tool succeeded
 ([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
 "—" marks a row with none. Each subject's memory ceiling was 8 GiB in the screen
 and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
-timed stages.
+timed stages and the scale extension.
 
-Largest fixture attempted: flat, 13,868,442 staged keys, where the walk at width
+Largest fixture attempted: blockchain, 143,008,665 staged keys (its 143,008,674
+less the nine keys ending in a slash that the walk leaves out), in the scale
+extension, where the walk at width 64 completed with the staged count, graded
+`TIMING_VALID`
+([scale extension](../../results/2026-12-scale-extension/REPORT.md#the-four-attempts)).
+Width 64 is not its documented default, which is 8
+([scale extension](../../results/2026-12-scale-extension/REPORT.md#configurations-and-setup)).
+In the screen, on the flat fixture (13,868,442 staged keys), the walk at width
 64 was killed with subject exit −9; the flat record puts its peak at 99.8 % of
 the 8 GiB ceiling and attributes no cause
 ([flat rows](../../results/2026-12-functional-screen/REPORT.md#flat-minimum-13869-pages)).
@@ -53,9 +63,9 @@ for selection
 `recursive-fastlist` ran on the first rung only, under rule 3
 ([outcome matrix](../../results/2026-12-functional-screen/REPORT.md#outcome-matrix)).
 
-rclone returns four contract fields, without ETag. Its walk omits directory
-markers by design, so its NARA staged count is the fixture's 13,540,310 less
-four markers.
+rclone returns four contract fields, without ETag. Its walk omits keys ending in
+a slash, so its staged count is the fixture's less those keys: four directory
+markers on NARA (13,540,306) and nine keys on blockchain (143,008,665).
 
 **Historical (2026-09-scale-diagnostics).** In the September 2026 release, the
 Java-era scale diagnostics, rclone ran as 1.74.4, to the 143M-key blockchain

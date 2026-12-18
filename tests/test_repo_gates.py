@@ -142,7 +142,7 @@ def test_a_complete_release_table_passes() -> None:
             "outside a paragraph opening",
         ),
         (
-            release_section(OBSTORE_ROW, extra="See 2026-12-scale-extension."),
+            release_section(OBSTORE_ROW, extra="See 2026-12-not-a-release."),
             "ok",
             "no registered release",
         ),

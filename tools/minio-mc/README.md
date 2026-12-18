@@ -30,7 +30,7 @@ treatment, not whether the tool succeeded
 ([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
 "—" marks a row with none. Each subject's memory ceiling was 8 GiB in the screen
 and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
-timed stages.
+timed stages and the scale extension.
 
 Largest fixture attempted: FourCast, 4,081,170 staged keys. No later rung was
 run: rule 3 runs a single continuation chain on the first rung only

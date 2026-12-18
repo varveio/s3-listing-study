@@ -15,8 +15,10 @@ The study runs upstream's published 0.63.4 wheel unmodified through a small laun
 
 Its rows are in
 [`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md),
-[`2026-12-nara-timed`](../../results/2026-12-nara-timed/REPORT.md) and
-[`2026-12-blockchain-diagnostics`](../../results/2026-12-blockchain-diagnostics/REPORT.md).
+[`2026-12-nara-timed`](../../results/2026-12-nara-timed/REPORT.md),
+[`2026-12-blockchain-diagnostics`](../../results/2026-12-blockchain-diagnostics/REPORT.md)
+and
+[`2026-12-scale-extension`](../../results/2026-12-scale-extension/REPORT.md).
 DataChain ran as version 0.63.4 in two adapter modes, `list-storage-tsv` and
 `read-storage-snapshot`, with `range_listing` on (its default) and, on FourCast
 only, off, through the study's launcher. The two modes are different products
@@ -35,6 +37,7 @@ and are not pooled.
 | NARA | 8 | `list-storage-tsv`, range_listing on | measurement | completed, 13,540,306 / 13,540,306 | `TIMING_VALID` | `datachain.49c913ada219.s1`, `datachain.49c913ada219.s2`, `datachain.49c913ada219.s3` | `2026-12-nara-timed` |
 | flat | 2 | `list-storage-tsv`, range_listing on | diagnostic | completed, 13,868,442 / 13,868,442 | `TIMING_VALID` | `datachain.d2bece0e8879.s1` | `2026-12-functional-screen` |
 | flat | 2 | `read-storage-snapshot`, range_listing on | diagnostic | completed, 13,868,442 / 13,868,442 | `TIMING_VALID` | `datachain.176b440bae8c.s1` | `2026-12-functional-screen` |
+| NBM | 8 | `list-storage-tsv`, range_listing on | diagnostic | completed, 66,405,936 / 66,405,936 | `CAPACITY_FAILED` | `datachain.43e98ba5f0de.s1` | `2026-12-scale-extension` |
 | blockchain | 8 | `list-storage-tsv`, range_listing on | diagnostic | completed, 143,008,665 / 143,008,665 | `TIMING_VALID` | `datachain.10812c7a2aee.s1`, `datachain.741c9dbedbd5.s1` | `2026-12-blockchain-diagnostics` |
 | blockchain | 8 | `list-storage-tsv`, range_listing on | measurement | completed, 143,008,665 / 143,008,665 | `TIMING_VALID` | `datachain.0b8ab8d7ebf6.s1` | `2026-12-blockchain-diagnostics` |
 
@@ -47,7 +50,7 @@ treatment, not whether the tool succeeded
 ([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
 "—" marks a row with none. Each subject's memory ceiling was 8 GiB in the screen
 and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
-timed stages.
+timed stages and the scale extension.
 
 Largest fixture attempted: blockchain, 143,008,665 staged keys (its 143,008,674
 less nine), in the blockchain stage, where all three attempts completed with the
@@ -59,6 +62,11 @@ set aside at the selection's first preference, all five contract fields
 ([the selection](../../results/2026-12-functional-screen/REPORT.md#the-selection));
 the `range_listing off` cells were a first-rung diagnostic of that knob
 ([outcome matrix](../../results/2026-12-functional-screen/REPORT.md#outcome-matrix)).
+The scale extension ran `list-storage-tsv` once on the NBM fixture, 66,405,936
+staged keys, where it completed with the staged count; the gate graded it
+`CAPACITY_FAILED` (its one structure probe overran), and the report infers no
+cause
+([scale extension](../../results/2026-12-scale-extension/REPORT.md#the-grades)).
 
 DataChain returns four contract fields, without storage class, and produces no
 row for a key ending in a slash, so its staged count is the fixture's less those

@@ -23,7 +23,8 @@ The stage was built alone on 2026-12-16; the installed binary's hash equals the 
 and `--version` self-reports `0.2.2 f6531dcc7d4d63e1be856025a2adbd9ec37b3e28 2026-12-15T15:25:19Z`
 (claims `reviewed-version-is-v0037`, `install-is-trivial`) [OBS
 [`../receipts/observations-v0.2.2/image-identity/`](../receipts/observations-v0.2.2/image-identity/)].
-No toolbox image containing v0.2.2 has been built or pushed.
+The study's toolbox image ran v0.2.2 for the one release row on the
+[tool page](../README.md#in-the-current-release).
 
 ## Adapter contract
 
@@ -62,7 +63,8 @@ mode prints anything else.
 
 ## What has run at v0.2.2
 
-No receipt exists for v0.2.2, and no v0.2.2 row exists in any release. What exists is local
+No receipt exists for v0.2.2; its one release row, `s3kor.e51a39b221c9.s1`, is on the
+[tool page](../README.md#in-the-current-release). Beyond that row, what exists is local
 observation, not receipts, made on 2026-12-16 with direct `docker run` calls against a local
 S3-compatible server (moto 5.1.4) holding a seeded, unversioned 2,500-key prefix
 [OBS [`../receipts/observations-v0.2.2/local-endpoint/observation.md`](../receipts/observations-v0.2.2/local-endpoint/observation.md)]:
