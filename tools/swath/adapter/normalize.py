@@ -692,8 +692,9 @@ def check_report(
     sums the sizes of exactly the emitted rows on a committed or written run
     and is absent when a size is unknown (``internal/inventory/report.go:390-397``),
     so it must equal the sum of the product's own sizes (``object_bytes`` for
-    text; the manifest's committed object bytes, themselves checked against
-    the rows, for a dataset). That binds a report to its product beyond row
+    text; the manifest's committed object bytes for a dataset, which only the
+    verifier checks against the decoded rows' sizes; the worker's dataset count
+    decodes no rows). That binds a report to its product beyond row
     count and length; a text product from another attempt whose rows, length
     and object sizes all coincide cannot be told apart from it.
     """
@@ -1301,13 +1302,14 @@ class Dataset:
 
         Constructing the dataset has already checked the manifest, each part's
         size on disk, and the run report and ``run.json`` against the
-        manifest's row total. Here, for every part, the footer's row count, the
-        sum of its row groups' row counts and the ``key`` column's value count
-        must agree with each other and with the manifest's entry, and DuckDB's
-        ``count(*)`` over all parts must equal the manifest's total. A part
-        DuckDB cannot read is refused. Nothing is hashed or decoded: even
-        consistent metadata does not establish that every data page is
-        readable, which is the verifier's to check (:meth:`records`). DuckDB
+        manifest's row total. Here, for every part, each column chunk's value
+        count must equal its row group's row count (every column, every group),
+        and the row groups' counts must sum to the footer's row count and to
+        the manifest's entry; DuckDB's ``count(*)`` over all parts must equal
+        the manifest's total. A part DuckDB cannot read is refused. Nothing is
+        hashed or decoded: even consistent metadata does not establish that
+        every data page is readable, which is the verifier's to check
+        (:meth:`records`). DuckDB
         reads each part through a symlink with a fixed name in a temporary
         directory, so no glob syntax or ``key=value`` directory in the
         dataset's own path is interpreted.
@@ -1324,13 +1326,18 @@ class Dataset:
                 row = connection.execute(COUNT_QUERY, {"paths": links}).fetchone()
             except Exception as exc:  # DuckDB's error classes are not importable here
                 raise SwathOutputError(f"a part is unreadable: {exc}") from None
-        found = {name: counts for name, *counts in files}
+        found = {name: (rows, groups, mismatched) for name, rows, groups, mismatched in files}
         for link, part in zip(links, self.parts, strict=True):
-            counts = found.get(link)
+            rows, groups, mismatched = found.get(link, (None, None, None))
             _require(
-                counts is not None and all(value == part.rows for value in counts),
-                f"part {part.relative}: footer rows, row-group rows and key values are "
-                f"{counts}; the manifest records {part.rows}",
+                mismatched == 0,
+                f"part {part.relative}: {mismatched} column chunks record a value count "
+                "other than their row group's row count",
+            )
+            _require(
+                rows == groups == part.rows,
+                f"part {part.relative}: footer rows {rows} and row-group rows {groups}; "
+                f"the manifest records {part.rows}",
             )
         counted = int(row[0]) if row is not None and row[0] is not None else 0
         _require(
@@ -1412,25 +1419,29 @@ METADATA_COUNT_QUERY = """
     WITH files AS (
         SELECT file_name, num_rows FROM parquet_file_metadata($paths)
     ),
+    chunks AS (
+        SELECT file_name, row_group_id, row_group_num_rows, num_values
+        FROM parquet_metadata($paths)
+    ),
     groups AS (
         SELECT file_name, sum(row_group_num_rows) AS rows
-        FROM (
-            SELECT DISTINCT file_name, row_group_id, row_group_num_rows
-            FROM parquet_metadata($paths)
-        )
+        FROM (SELECT DISTINCT file_name, row_group_id, row_group_num_rows FROM chunks)
         GROUP BY file_name
     ),
-    keys AS (
-        SELECT file_name, sum(num_values) AS key_values
-        FROM parquet_metadata($paths)
-        WHERE path_in_schema = 'key'
+    mismatched AS (
+        SELECT file_name,
+               count(*) FILTER (WHERE num_values IS DISTINCT FROM row_group_num_rows) AS chunks
+        FROM chunks
         GROUP BY file_name
     )
-    SELECT file_name, files.num_rows, groups.rows, keys.key_values
-    FROM files LEFT JOIN groups USING (file_name) LEFT JOIN keys USING (file_name)
+    SELECT file_name, files.num_rows, groups.rows, mismatched.chunks
+    FROM files LEFT JOIN groups USING (file_name) LEFT JOIN mismatched USING (file_name)
 """
-"""Per part: the footer's row count, its row groups' summed row counts and the
-``key`` column's value count, each read from Parquet metadata alone."""
+"""Per part, from Parquet metadata alone: the footer's row count; the sum of
+its row groups' row counts; and how many column chunks record a value count
+other than their row group's row count. Every column of the schema is flat
+and unrepeated, so each chunk holds one value, null or not, per row of its
+group."""
 
 # Every option that would let DuckDB find, rename or add columns or files is
 # off: the staged path is one literal file.
@@ -1485,7 +1496,9 @@ def _staging_root() -> str:
 def _records(
     data: Any, mode: str, prefix: str, location: Path | None, *, require_report: bool
 ) -> Iterator[Record]:
-    """The one pipeline both entry points run: rows, then the report check.
+    """The row pipeline: rows, then the report check. ``normalize`` runs it in
+    every mode; ``count_rows`` runs it for the two text modes only (a dataset is
+    counted by :meth:`Dataset.count`).
 
     ``location`` is the dataset directory for a dataset, and for text the
     directory where the product's report would sit (``None``: nowhere).

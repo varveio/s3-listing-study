@@ -2302,7 +2302,7 @@ SWATH_DATASET_REASONS: dict[str, str | tuple[str, ...]] = {
     # The verifier reads the footer; the count reads the parts' metadata.
     "part-rows": (
         "holds 318 rows; the manifest records 1",
-        "key values are [318, 318, 318]; the manifest records 1",
+        "footer rows 318 and row-group rows 318; the manifest records 1",
     ),
     "key-not-unique": "key declaration",
     "draft-revision-true": "draft revision 1",
@@ -2449,7 +2449,7 @@ def test_swath_dataset_count_is_the_manifest_and_report_total(tmp_path: Path) ->
 
     native = _swath_sink(tmp_path / "manifest", "list-dataset")
     _part_rows_one(native)
-    with pytest.raises(Exception, match=r"are \[318, 318, 318\]; the manifest records 1"):
+    with pytest.raises(Exception, match="footer rows 318 and row-group rows 318; the manifest"):
         adapter.count_rows(b"", "list-dataset", "", str(native))
 
     native = _swath_sink(tmp_path / "unreadable", "list-dataset")
@@ -2482,7 +2482,7 @@ def _row_group_says_319(native: Path) -> None:
 def test_swath_dataset_count_refuses_parquet_metadata_that_disagrees(tmp_path: Path) -> None:
     """DuckDB's ``count(*)`` takes the row groups' counts: with only the row
     group saying 319, it returns 319, agreeing with the manifest and the report.
-    The count compares the three metadata counts per part and refuses."""
+    The count checks every column chunk against its row group and refuses."""
     import duckdb
 
     native = _swath_sink(tmp_path, "list-dataset")
@@ -2499,10 +2499,130 @@ def test_swath_dataset_count_refuses_parquet_metadata_that_disagrees(tmp_path: P
     ).fetchall() == [(319, 318)]
     assert connection.execute("SELECT count(*) FROM read_parquet(?)", [part]).fetchall() == [(319,)]
     reason = (
-        "footer rows, row-group rows and key values are [318, 319, 318]; the manifest records 319",
+        "9 column chunks record a value count other than their row group's row count",
         "holds 318 rows; the manifest records 319",
     )
     assert _swath_agree("list-dataset", native, reason=reason) == "refuse"
+
+
+def _zigzag(value: int) -> bytes:
+    """A non-negative i64 as the Thrift compact protocol writes it."""
+    number, out = value << 1, bytearray()
+    while number >= 0x80:
+        out.append(number & 0x7F | 0x80)
+        number >>= 7
+    return bytes([*out, number])
+
+
+def _metadata(part: Path) -> tuple[int, list[tuple[int, int, str, int]]]:
+    import duckdb
+
+    connection = duckdb.connect()
+    (rows,) = connection.execute(
+        "SELECT num_rows FROM parquet_file_metadata(?)", [str(part)]
+    ).fetchone() or (None,)
+    chunks = connection.execute(
+        "SELECT row_group_id, row_group_num_rows, path_in_schema, num_values "
+        "FROM parquet_metadata(?) ORDER BY row_group_id, column_id",
+        [str(part)],
+    ).fetchall()
+    return rows, chunks
+
+
+def _patch_footer_count(part: Path, old: int, new: int, changed: Callable[[Any], bool]) -> None:
+    """Rewrite one i64 count in the part's Thrift footer from ``old`` to ``new``
+    (same encoded length): the occurrence after which ``changed`` holds of the
+    metadata DuckDB reads. Each count is the field header ``0x16`` and its
+    varint, so the one meant is found by trying each in turn."""
+    data = part.read_bytes()
+    assert len(_zigzag(old)) == len(_zigzag(new))
+    length = int.from_bytes(data[-8:-4], "little")
+    footer = len(data) - 8 - length
+    needle = b"\x16" + _zigzag(old)
+    at = data.find(needle, footer)
+    while 0 <= at < len(data) - 8:
+        patched = data[: at + 1] + _zigzag(new) + data[at + 1 + len(_zigzag(new)) :]
+        part.write_bytes(patched)
+        if changed(_metadata(part)):
+            return
+        at = data.find(needle, at + 1)
+    part.write_bytes(data)
+    raise AssertionError(f"no footer count {old} whose change to {new} has the effect asked")
+
+
+def _say_rows(native: Path, rows: int) -> None:
+    """The manifest entry's rows and digest, and the reports' row counters."""
+    part = native / "listing/data/part-00000.parquet"
+    _manifest(native, _part("rows", rows))
+    _manifest(native, _part("sha256", hashlib.sha256(part.read_bytes()).hexdigest()))
+    for name in ("rows_fetched", "rows_emitted", "rows_committed", "rows_durable"):
+        _report(native, _set(f"output.{name}", rows))
+
+
+def _duckdb_count(part: Path) -> int:
+    import duckdb
+
+    row = duckdb.connect().execute("SELECT count(*) FROM read_parquet(?)", [str(part)]).fetchone()
+    assert row is not None
+    return int(row[0])
+
+
+def test_swath_dataset_count_checks_every_column_of_every_row_group(tmp_path: Path) -> None:
+    """A 6,144-row part in three row groups. Row group 0 claims one extra row,
+    row group 1's key column one extra value, and the footer, manifest and
+    reports say 6,145: the footer's count, the groups' sum and the key column's
+    sum all agree at 6,145, and ``count(*)`` returns it. Checked per row group,
+    group 0's columns and group 1's key disagree with their group, and the count
+    refuses."""
+    native = _swath_sink(tmp_path, "list-dataset")
+    part = native / "listing/data/part-00000.parquet"
+    import duckdb
+
+    staged = part.with_suffix(".src")
+    part.rename(staged)
+    duckdb.connect().execute(
+        f"COPY (SELECT s.* FROM read_parquet('{staged}') s, range(20) "
+        f"LIMIT 6144) TO '{part}' (FORMAT parquet, ROW_GROUP_SIZE 2048)"
+    )
+    staged.unlink()
+    _manifest(native, _part("bytes", part.stat().st_size))
+    _report(native, _set("output.output_bytes", part.stat().st_size))
+    _say_rows(native, 6144)
+    adapter = load_adapter(REPO, "swath")
+    assert adapter.count_rows(b"", "list-dataset", "", str(native)) == 6144
+    assert {group for group, rows, *_ in _metadata(part)[1] if rows == 2048} == {0, 1, 2}
+
+    _patch_footer_count(part, 2048, 2049, lambda m: m[1][0][1] == 2049)
+    _patch_footer_count(
+        part, 2048, 2049, lambda m: any(c[:1] == (1,) and c[2:] == ("key", 2049) for c in m[1])
+    )
+    _patch_footer_count(part, 6144, 6145, lambda m: m[0] == 6145)
+    _say_rows(native, 6145)
+    rows, chunks = _metadata(part)
+    keys = sum(values for _group, _rows, path, values in chunks if path == "key")
+    groups = sum({group: rows for group, rows, *_ in chunks}.values())
+    assert (rows, groups, keys, _duckdb_count(part)) == (6145, 6145, 6145, 6145)
+    with pytest.raises(Exception, match="column chunks record a value count other than"):
+        adapter.count_rows(b"", "list-dataset", "", str(native))
+
+
+def test_swath_dataset_count_checks_every_column_not_only_the_key(tmp_path: Path) -> None:
+    """The footer's count, the row group's count and the key column's value
+    count all changed from 318 to 319, the other eight columns left at 318, and
+    the manifest and reports saying 319: ``count(*)`` returns 319, and the
+    eight other columns' chunks make the count refuse."""
+    native = _swath_sink(tmp_path, "list-dataset")
+    part = native / "listing/data/part-00000.parquet"
+    _patch_footer_count(part, 318, 319, lambda m: m[0] == 319)
+    _patch_footer_count(part, 318, 319, lambda m: m[1][0][1] == 319)
+    _patch_footer_count(part, 318, 319, lambda m: any(c[2:] == ("key", 319) for c in m[1]))
+    _say_rows(native, 319)
+    rows, chunks = _metadata(part)
+    assert rows == 319 and _duckdb_count(part) == 319
+    assert sorted(values for *_, values in chunks) == [318] * 8 + [319]
+    adapter = load_adapter(REPO, "swath")
+    with pytest.raises(Exception, match="8 column chunks record a value count other than"):
+        adapter.count_rows(b"", "list-dataset", "", str(native))
 
 
 def test_swath_a_multi_part_dataset_is_read_part_by_part(tmp_path: Path) -> None:
