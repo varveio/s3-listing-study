@@ -823,8 +823,8 @@ def test_no_refusal_carries_a_caller_string_however_credential_shaped(
     reasons: list[str],
     form: str,
 ) -> None:
-    """A refusal made before the credential is parsed must not let a
-    credential-shaped prefix through. A refusal records no caller string."""
+    """A refusal records no caller string, a credential-shaped prefix included,
+    whether the credential parsed or could not be parsed, and sends nothing."""
     argv = run_args(tmp_path)
     argv[argv.index("--prefix") + 1] = f"gfs/{form}/"
     argv[argv.index("--job-name") + 1] = "a" + form.lower()[:40]
