@@ -61,7 +61,7 @@
       "scope": "operability",
       "status": "supported",
       "disposition": "corrected",
-      "qualification": "This reframes the inherited testability open question and corrects the inherited claim that listing might not be separately invokable. Install for the tagged version is not straightforward (claim v3-6-0-cannot-start) and timing is blocked by authentication (claim anonymous-listing-blocked-at-auth). The credential-starved ls probe reached and issued real listObjectsV2 calls before the auth failure.",
+      "qualification": "This reframes the inherited testability open question and corrects the inherited claim that listing might not be separately invokable. Install for the tagged version is not straightforward (claim v3-6-0-cannot-start) and anonymous listing is blocked by authentication (claim anonymous-listing-blocked-at-auth); the release rows ran signed. The credential-starved ls probe reached and issued real listObjectsV2 calls before the auth failure.",
       "legacy_origins": ["M5", "X7"],
       "evidence": [
         {"kind":"source","subject":"upstream","repository":"https://github.com/generalui/s3p","commit":"5a23b22e","path":"source/S3Parallel/S3PCliCommands.caf","lines":"11-39"},
@@ -136,7 +136,7 @@
       "disposition": "retained",
       "qualification": "The waste fraction is scale-dependent and was not measured; a benchmark would count logical LIST requests against unique keys returned. The tool page frames the eager double-LIST-per-node as a claimed strength that trades this extra LIST work for lower discovery latency with no full-scan prepass; that advantage is unverified.",
       "legacy_origins": ["X4", "W1"],
-      "evidence": [{"kind":"none","reason":"No instrumented request-count run was possible; listing was auth-blocked."}]
+      "evidence": [{"kind":"none","reason":"The release rows record replay request counts per attempt (for example s3p.eb6e7222bc60.s1, 6,708 requests for a 4,082-page fixture), but not which of them returned no new key."}]
     },
     {
       "id": "lifo-pool-default-100",
@@ -203,7 +203,7 @@
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "No third-party reproduction exists; smoke produces no comparative numbers and listing was auth-blocked.",
+      "qualification": "No third-party reproduction exists; smoke produces no comparative numbers, and the release rows derive no rate.",
       "legacy_origins": ["N1"],
       "evidence": [{"kind":"none","reason":"No benchmark or comparative run has been performed."}]
     },
@@ -276,9 +276,9 @@
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "Issue 23 was not read this phase and the reported OOM is unattributed; the source establishes only that the library API accumulates, not that it causes the reported failure. That scale is unreachable while listing is auth-blocked.",
+      "qualification": "Issue 23 was not read this phase and the reported OOM is unattributed; the source establishes only that the library API accumulates, not that it causes the reported failure. The CLI path ls-raw completed 143,008,674 rows in s3p.38cc6330df3c.s1 at 349,100 KiB peak RSS; the library API's accumulating path, which the report concerns, has not run.",
       "legacy_origins": ["W4"],
-      "evidence": [{"kind":"none","reason":"The reported OOM scale could not be reached and issue 23 was not investigated."}]
+      "evidence": [{"kind":"none","reason":"The library API's accumulating path has not run at the reported scale, and issue 23 was not investigated."}]
     },
     {
       "id": "no-s3p-level-retry-sdk-defaults-remain",
@@ -320,7 +320,7 @@
       "disposition": "retained",
       "qualification": "EDGE_BUCKET was not configured, so the character-set boundary was not exercised against a live listing.",
       "legacy_origins": ["W6"],
-      "evidence": [{"kind":"none","reason":"No edge-case bucket was configured or listed; listing was auth-blocked."}]
+      "evidence": [{"kind":"none","reason":"No edge-case bucket was configured or listed."}]
     },
     {
       "id": "utf16-ordering-runs-before-throw",
@@ -363,7 +363,7 @@
       "disposition": "retained",
       "qualification": "What observable failure, if any, the assertion produces was not run.",
       "legacy_origins": ["W8"],
-      "evidence": [{"kind":"none","reason":"The bisection path was not exercised against a live listing."}]
+      "evidence": [{"kind":"none","reason":"The bisection path ran in the release rows, live once (s3p.62877bf517c9.s1), and every attempt completed; whether the guarded post-condition fired is not in the rows."}]
     },
     {
       "id": "no-anonymous-access-path",
@@ -450,11 +450,11 @@
     },
     {
       "id": "normalize-validated-against-synthetic-fixtures",
-      "statement": "The normalize.sh mode contracts are source-derived and were validated only against synthetic adapter fixtures because live listing was auth-blocked.",
+      "statement": "The normalize.sh mode contracts are source-derived and were validated during groundwork only against synthetic adapter fixtures because live listing was auth-blocked.",
       "scope": "output",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "The fixtures under adapter/fixtures cover ls-raw, ls, ls-long, summarize, and empty input; no live tool output could be captured.",
+      "qualification": "The fixtures under adapter/fixtures cover ls-raw, ls, ls-long, summarize, and empty input; no live tool output could be captured during groundwork.",
       "legacy_origins": ["PROSE-3"],
       "evidence": [
         {"kind":"documentation","path":"../adapter/normalize.py"},

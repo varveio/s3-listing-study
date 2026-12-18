@@ -95,7 +95,7 @@ groundwork evidence that does not cover the release rows.
 | Exercised coverage | Groundwork: the three adapter modes (`list-tsv`, `list-tsv-zst`, `list-dataset`) ran against a local S3 emulator over a 318-object bucket, an empty and a 30-key prefix, a `-a/` prefix, a key holding a TAB and prefixes spelled like the normaliser's options, and against a stub endpoint serving chosen timestamps (times in the UTC years 0000, 0001, 0987 and 2026 accepted identically in all three modes; times the binary wrote as years -0001 and 10000 after offset conversion refused, since the contract's four-digit year can represent 0000 to 9999); one `list-dataset` run added `--part-max-rows 100`, which the adapter does not set, to get three parts. In groundwork nothing ran on AWS S3, on the replay instrument or on GCP Batch. Release: the current releases' rows (section above), `list-tsv` only. |
 | Correctness and verifier | No verifier verdict exists. The worker's row count requires Swath's own run report to agree with the product; that report's `complete` flag is not a completeness check. |
 | Smoke observation | Groundwork, one run per mode against LocalStack: a 318-object bucket listed by all three modes to exit 0, with the same 318 normalized rows in each. This is a single local observation, not study smoke, not a receipt and not a benchmark result. |
-| Results | No benchmark or comparative result exists for this implementation. |
+| Results | No benchmark or comparative result exists for this implementation. Of its current release rows (section above), three NARA-stage rows and one blockchain-stage row have purpose `measurement` and the rest are diagnostics; every one sits in a diagnostic release whose ceiling permits no wall-time comparison. |
 
 ## How it works
 
@@ -248,8 +248,9 @@ unchecked).
   memory limit or beyond 318 objects; the current releases' rows (section
   above) did, unsigned and on replay only. Nothing has run on AWS S3 or with
   signed requests, and no verifier has produced a verdict.
-- The fixtures and widths that ran were set by the screen's and the timed
-  stages' registered rules (section above).
+- The fixtures and widths that ran were set by the registered rules of the
+  screen, the timed stages and the separately registered scale extension
+  (section above).
 
 ## Navigate this directory
 

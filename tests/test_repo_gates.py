@@ -160,6 +160,102 @@ def test_a_release_section_that_overreaches_or_is_incomplete_fails(
     assert any(expected in error for error in errors), errors
 
 
+RCLONE_REVISIT_ROW = (
+    "| NARA | 2 | `recursive-walk` c8 | diagnostic | completed, 13,540,306 / 13,540,306 "
+    "| `TIMING_VALID` | `rclone.25c8b8362867.s1`, `rclone.4c5873f81674.s1` "
+    "| `2026-12-functional-screen` |"
+)
+EMPTY_TABLE = "\n".join(
+    [capsule.RELEASE_TABLE_HEADER, "| --- | ---: | --- | --- | --- | --- | --- | --- |"]
+)
+
+
+@pytest.mark.parametrize(
+    ("tool", "section", "line", "expected"),
+    [
+        # 6: an attempt id in prose or the status line must exist in a release.
+        (
+            "obstore",
+            release_section(OBSTORE_ROW, extra="See `obstore.000000000000.s1`."),
+            "ok",
+            "obstore.000000000000.s1, which is no attempt",
+        ),
+        ("obstore", release_section(OBSTORE_ROW), "As in obstore.abcdefabcdef.s2.", "no attempt"),
+        # 7: each row's fixture, configuration and outcome are its attempts'.
+        ("rclone", release_section(RCLONE_REVISIT_ROW), "ok", "rclone.4c5873f81674.s1: outcome"),
+        (
+            "obstore",
+            release_section(OBSTORE_ROW.replace("| FourCast |", "| NARA |")),
+            "ok",
+            "fixture 'NARA' on the page",
+        ),
+        (
+            "obstore",
+            release_section(OBSTORE_ROW.replace("`stream-jsonl`", "`stream-jsonl` c8")),
+            "ok",
+            "configuration",
+        ),
+        (
+            "obstore",
+            release_section(OBSTORE_ROW.replace("completed, 4,081,170", "completed, 4,081,171")),
+            "ok",
+            "completed with 4,081,170 rows",
+        ),
+        # 8: a commented-out line cannot satisfy a requirement.
+        (
+            "obstore",
+            release_section(OBSTORE_ROW).replace(
+                "Largest fixture attempted: FourCast.",
+                "<!-- Largest fixture attempted: FourCast. -->",
+            ),
+            "ok",
+            "Largest fixture attempted",
+        ),
+        # 9: superlatives and per-time-unit rates.
+        (
+            "obstore",
+            release_section(OBSTORE_ROW, extra="Quickest of all tools at 10,000 keys/min."),
+            "ok",
+            "'Quickest'",
+        ),
+        (
+            "obstore",
+            release_section(OBSTORE_ROW, extra="Quickest of all tools at 10,000 keys/min."),
+            "ok",
+            "'keys/min'",
+        ),
+        (
+            "obstore",
+            release_section(OBSTORE_ROW, extra="It lists 9 pages per minute."),
+            "ok",
+            "per minute",
+        ),
+        # 10: an empty table is not a release layer.
+        ("disky", f"{EMPTY_TABLE}\n\nNone in {FS_REPORT}.", "ok", "must say **No rows.**"),
+        ("disky", f"**No rows.** None in {FS_REPORT}.\n\n{EMPTY_TABLE}\n", "ok", "no rows"),
+    ],
+)
+def test_rows_prose_comments_rates_and_empty_tables_are_checked(tool: str, section: str, line: str, expected: str) -> None:
+    errors = release_errors(tool, section, line)
+    assert any(expected in error for error in errors), errors
+
+
+def test_a_second_release_section_or_a_commented_block_fails() -> None:
+    page = Path("tools/obstore/README.md").read_text()
+    section = capsule.release_section(page)
+    assert section is not None
+    errors: list[str] = []
+    capsule.check_release_layer(
+        REPO, "obstore", page + f"\n## {capsule.RELEASE_SECTION}\n\n{section}", errors
+    )
+    assert any("more than one" in e for e in errors), errors
+    start = page.index("> **Study status")
+    commented = page[:start] + "<!--\n" + page[start:].replace("\n## ", "\n-->\n## ", 1)
+    errors = []
+    capsule.check_release_layer(REPO, "obstore", commented, errors)
+    assert any("study-status block" in e for e in errors), errors
+
+
 def test_a_tool_with_no_current_rows_must_say_so() -> None:
     silent = f"It has no rows in {FS_REPORT}."
     assert any("must say **No rows.**" in e for e in release_errors("disky", silent))

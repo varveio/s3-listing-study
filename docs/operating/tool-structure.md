@@ -105,12 +105,19 @@ Its normal order is:
    which stopped the tool there, if one did; the output or setup differences
    that matter for reading its rows; and, for a tool with rows in a historical
    release, one paragraph opening `**Historical (<release>).**` that links that
-   release's report. The validator checks every attempt id against the release
-   it names (tool, purpose, subject vCPUs, grade), requires the table to list
-   every attempt of the tool in the current releases, keeps a historical
-   release's name inside its historical paragraph, and refuses comparison or
-   rate wording in the section and the status line. A tool with no current rows
-   says `**No rows.**` and why. Adding a release to the family is one line in
+   release's report. With HTML comments stripped, the validator checks every
+   table row against the rows of the attempts it lists (tool, fixture,
+   configuration, purpose, subject vCPUs, outcome and grade, so attempts with
+   different outcomes cannot share a row), requires the table to list every
+   attempt of the tool in the current releases, checks every attempt id named
+   anywhere in the section or the status line against the registered releases,
+   keeps a historical release's name inside its historical paragraph, and
+   allows one such section per page. A tool with no current rows says
+   `**No rows.**` and why; an empty table does not stand in for it. The
+   validator also refuses common comparison and rate wording (comparatives,
+   superlatives, per-time-unit rates) in the section and the status line. That
+   filter is a backstop for common wording, not a proof that a page stays
+   within a release's ceiling; review remains the gate. Adding a release to the family is one line in
    `CURRENT_RELEASES`; the validator then names each page whose table lacks its
    rows. Everything below the section is the groundwork layer, and every "not
    exercised" or "no receipt" statement on the page says which layer it

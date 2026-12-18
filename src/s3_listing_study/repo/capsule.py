@@ -122,12 +122,30 @@ RELEASE_TABLE_HEADER = (
 NO_ROWS = "**No rows.**"
 LARGEST_FIXTURE = "Largest fixture attempted:"
 # No current release permits a wall-time comparison, a rate or a ranking, so the
-# status line and the release section may not use the words that make one.
+# status line and the release section may not use the common words that make
+# one: comparatives, superlatives and per-time-unit rates. This is a backstop for
+# common wording, not a proof that a page stays within a ceiling; review remains
+# the gate.
+_TIME_UNIT = r"(?:s|sec|secs|second|seconds|min|mins|minute|minutes|h|hr|hrs|hour|hours)"
 COMPARISON_WORDS = re.compile(
-    r"\b(?:faster|slower|fastest|slowest|quicker|outperform\w*|speed-?ups?|rank(?:ed|s)?)\b"
-    r"|\b(?:keys|objects|rows|requests|pages)\s*(?:/|per)\s*(?:s|sec|second)\b",
+    r"\b(?:faster|slower|fastest|slowest|quicker|quickest|outperform\w*|speed-?ups?"
+    r"|rank(?:ed|s)?)\b"
+    rf"|\b\w+\s*/\s*{_TIME_UNIT}\b"
+    rf"|\bper\s+{_TIME_UNIT}\b",
     re.I,
 )
+# An attempt id anywhere in a page's release layer: tool, case hash, attempt.
+ATTEMPT_ID = re.compile(r"\b[a-z0-9][a-z0-9-]*\.[0-9a-f]{12}\.s\d+\b")
+# The fixture names a release table uses, by fixture id; a live row has none.
+FIXTURE_LABELS = {
+    "noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2": "FourCast",
+    "nara-1950-census/seekparquet-6ce6d7d12442": "NARA",
+    "real-changesets/current-2908fdf": "flat",
+    "noaa-nbm-grib2-pds/current-eba31d9": "NBM",
+    "aws-public-blockchain/seekparquet-c4a42eb4e7fb": "blockchain",
+}
+LIVE_FIXTURE_LABEL = "FourCast, live bucket"
+HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 # Which capsules came through the legacy consolidated layout. Whether a capsule
 # was migrated is a fact about its history, so it is declared here rather than
 # inferred from whether data/claims.json currently declares a legacy_ledger.
@@ -498,6 +516,45 @@ def check_release_family(repo: Path, errors: list[str]) -> None:
             errors.append(f"historical release {release} has no REPORT.md")
 
 
+def config_label(tool: dict[str, Any]) -> str:
+    """A release table's configuration cell for a row's ``tool.config``."""
+    config = tool.get("config") or {}
+    label = f"`{config.get('mode')}`"
+    if config.get("concurrency") is not None:
+        label += f" c{config['concurrency']}"
+    parts = [label]
+    for key, name in (
+        ("parallel_depth", "depth"),
+        ("prefix_count", "prefix-count"),
+        ("range_listing", "range_listing"),
+    ):
+        if key in config:
+            parts.append(f"{name} {config[key]}")
+    return ", ".join(parts)
+
+
+def outcome_error(cell: str, row: dict[str, Any]) -> str | None:
+    """Why an outcome cell misstates its row, or None. Completed is a settled,
+    bound attempt with exit 0 and a count; anything else names its failure."""
+    outcome = row.get("outcome") or {}
+    state = row.get("state") or {}
+    count = outcome.get("row_count")
+    code = outcome.get("subject_exit_code")
+    if state.get("evidence") != "RESULT_BOUND":
+        want = "no bound evidence"
+        return None if cell == want else f"outcome {cell!r}, but the row has {want}"
+    if code == 0 and count is not None:
+        tail = r" \(no staged count\)" if row.get("fixture") is None else r" / [\d,]+"
+        if re.fullmatch(rf"completed, {re.escape(f'{count:,}')}{tail}", cell):
+            return None
+        return f"outcome {cell!r}, but the row completed with {count:,} rows"
+    if code == 124 or outcome.get("timed_out"):
+        want = "timed out (subject exit 124), no count"
+    else:
+        want = f"killed (subject exit {code}), no count".replace("-", "\u2212")
+    return None if cell == want else f"outcome {cell!r}, but the row says {want!r}"
+
+
 def release_section(readme: str) -> str | None:
     match = re.search(
         rf"^## {re.escape(RELEASE_SECTION)}\s*$\n(?P<body>.*?)(?=^## |\Z)",
@@ -533,8 +590,13 @@ def check_release_section(
 ) -> None:
     """The page's release layer cites the current releases, lists every one of
     this capsule's attempts in them against the rows, and cites a historical
-    release only as history."""
-    for text in (status_line or "", section):
+    release only as history. Comments are stripped first, so a page cannot hide
+    a stale row or a claim from the check. The comparison-word filter is a
+    backstop for common wording, not a proof that a page stays within a
+    release's ceiling; review remains the gate."""
+    section = HTML_COMMENT.sub("", section)
+    status_line = HTML_COMMENT.sub("", status_line or "")
+    for text in (status_line, section):
         for match in COMPARISON_WORDS.finditer(text):
             errors.append(
                 f"release text uses {match.group(0)!r}: no current release's ceiling permits a "
@@ -561,7 +623,7 @@ def check_release_section(
         if len(cells) != 8:
             errors.append(f"release table row has {len(cells)} cells, not 8: {cells}")
             continue
-        _fixture, vcpus, _config, purpose, _outcome, grade, attempts, release_cell = cells
+        fixture, vcpus, config, purpose, outcome, grade, attempts, release_cell = cells
         release = release_cell.strip("`")
         if release not in CURRENT_RELEASES:
             errors.append(f"release table row names {release_cell}, not a current release")
@@ -578,6 +640,24 @@ def check_release_section(
                 errors.append(f"{attempt_id} is not an attempt of {capsule_name} in {release}")
                 continue
             row = found[1]
+            fixture_id = (row.get("fixture") or {}).get("id")
+            want_fixture = (
+                LIVE_FIXTURE_LABEL if fixture_id is None else FIXTURE_LABELS.get(fixture_id)
+            )
+            if fixture != want_fixture:
+                errors.append(
+                    f"{attempt_id}: fixture {fixture!r} on the page, {fixture_id!r} in the row "
+                    "(capsule.FIXTURE_LABELS)"
+                )
+            want_config = config_label(row.get("tool") or {})
+            if config != want_config:
+                errors.append(
+                    f"{attempt_id}: configuration {config!r} on the page, {want_config!r} "
+                    "in the row"
+                )
+            problem = outcome_error(outcome, row)
+            if problem:
+                errors.append(f"{attempt_id}: {problem}")
             classification = row.get("classification") or {}
             if purpose != classification.get("purpose"):
                 errors.append(
@@ -597,6 +677,18 @@ def check_release_section(
                 errors.append(
                     f"{attempt_id}: timing grade {grade!r} on the page, {want_grade!r} in the row"
                 )
+    if rows is not None and not rows:
+        errors.append("release table has no rows; a tool without rows says **No rows.**")
+    known = {
+        str(row.get("attempt_id"))
+        for release in CURRENT_RELEASES + HISTORICAL_RELEASES
+        for row in release_attempts(repo, release)
+    }
+    for text in (status_line, section):
+        for token in sorted(set(ATTEMPT_ID.findall(text)) - known):
+            errors.append(
+                f"release text names {token}, which is no attempt of a registered release"
+            )
     missing = sorted(set(expected) - listed)
     if missing:
         errors.append(
@@ -608,7 +700,7 @@ def check_release_section(
             errors.append(f"release section says {NO_ROWS} but {capsule_name} has current rows")
         if LARGEST_FIXTURE not in section:
             errors.append(f"release section does not state {LARGEST_FIXTURE!r}")
-    elif rows is None and NO_ROWS not in section:
+    elif NO_ROWS not in section:
         errors.append(
             f"{capsule_name} has no rows in the current releases; its release section must "
             f"say {NO_ROWS} and why"
@@ -631,6 +723,29 @@ def check_release_section(
                 f"{capsule_name} has rows in {release}; the release section needs one "
                 f"paragraph opening {marker!r} that links its report"
             )
+
+
+def check_release_layer(repo: Path, capsule_name: str, readme: str, errors: list[str]) -> None:
+    """The status block, the current release family and the one release section
+    of a README, read with HTML comments stripped."""
+    readme = HTML_COMMENT.sub("", readme)
+    intro = re.split(r"^##\s+", readme, maxsplit=1, flags=re.M)[0]
+    status = STATUS_BLOCK.search(intro)
+    if not status:
+        errors.append(
+            "README introduction must carry the required study-status block for the "
+            f"{CURRENT_FAMILY} releases (see capsule.STATUS_BLOCK) before the first H2"
+        )
+    check_release_family(repo, errors)
+    if len(re.findall(rf"^## {re.escape(RELEASE_SECTION)}\s*$", readme, re.M)) > 1:
+        errors.append(f"README has more than one '## {RELEASE_SECTION}' section")
+    section = release_section(readme)
+    if section is None:
+        errors.append(f"README has no '## {RELEASE_SECTION}' section")
+    else:
+        check_release_section(
+            repo, capsule_name, status.group("line") if status else None, section, errors
+        )
 
 
 def check_research_preservation(
@@ -1005,7 +1120,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     readme_path = capsule / "README.md"
     if readme_path.exists() and isinstance(tool_data, dict):
-        readme = readme_path.read_text(encoding="utf-8")
+        readme = HTML_COMMENT.sub("", readme_path.read_text(encoding="utf-8"))
         intro = re.split(r"^##\s+", readme, maxsplit=1, flags=re.M)[0]
         upstream_url = tool_data.get("upstream", {}).get("repository", "")
         if not upstream_url or upstream_url not in intro:
@@ -1018,20 +1133,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"README introduction of retired capsule {args.tool} must open with the "
                 f"retirement notice ({RETIRED_NOTICE!r}) before the first H2"
             )
-        status = STATUS_BLOCK.search(intro)
-        if not status:
-            errors.append(
-                "README introduction must carry the required study-status block for the "
-                f"{CURRENT_FAMILY} releases (see capsule.STATUS_BLOCK) before the first H2"
-            )
-        check_release_family(repo, errors)
-        section = release_section(readme)
-        if section is None:
-            errors.append(f"README has no '## {RELEASE_SECTION}' section")
-        else:
-            check_release_section(
-                repo, args.tool, status.group("line") if status else None, section, errors
-            )
+        check_release_layer(repo, args.tool, readme, errors)
         h2 = set(re.findall(r"^## ([^#\n]+?)\s*$", readme, re.M))
         missing_h2 = REQUIRED_H2 - h2
         if missing_h2:

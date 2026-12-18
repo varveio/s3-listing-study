@@ -378,7 +378,7 @@
       "qualification": "Cited from the closed issue #2157; smoke RSS near 70 MB is not comparable and settles nothing at scale.",
       "legacy_origins": ["W5"],
       "evidence": [
-        {"kind":"none","reason":"No scaled RSS measurement was performed."}
+        {"kind":"none","reason":"The release rows record one peak RSS per attempt at scale (for example rclone.b8b585c7d1a9.s1, 2,442,412 KiB at 143,008,665 rows); none reproduces the reported setup."}
       ]
     },
     {

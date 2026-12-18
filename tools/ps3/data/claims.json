@@ -210,7 +210,7 @@
       "scope": "output",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "The committed binary diverges from the source and was never run to a listing, so text-versus-json cannot be treated as two real modes.",
+      "qualification": "The committed binary diverges from the source and has run to a listing only with its default output (the release rows), so text-versus-json cannot be treated as two real modes.",
       "legacy_origins": ["T2"],
       "evidence": [{"kind":"none","reason":"The binary has run to a listing only in the release rows, whose argv passes no --output flag, so its --output json behavior is untested."}]
     },
@@ -285,7 +285,7 @@
       "disposition": "retained",
       "qualification": "No benchmark measured API-calls-per-unique-key; the cost at scale is unrun.",
       "legacy_origins": ["W1"],
-      "evidence": [{"kind":"none","reason":"No scale benchmark of the discovery tax has run; the release rows, run under a scoped credential, are diagnostic."}]
+      "evidence": [{"kind":"none","reason":"No scale benchmark of the discovery tax has run; the release rows, run under a scoped credential, record request counts per attempt (for example ps3.10584f53708d.s1, 18,372 for a 4,082-page fixture) inside diagnostic releases that permit no comparison."}]
     },
     {
       "id": "out-of-alphabet-keys-dropped",
@@ -315,7 +315,7 @@
       "disposition": "retained",
       "qualification": "Demonstration needs an edge fixture (EDGE_BUCKET=none, deferred) and credentials; a scoped credential was later granted for the release rows, but no edge fixture has run.",
       "legacy_origins": ["W2"],
-      "evidence": [{"kind":"none","reason":"No edge-key bucket was configured and no credentialed run was possible."}]
+      "evidence": [{"kind":"none","reason":"No edge-key bucket was configured; the credentialed runs are the release rows, on fixtures not chosen for out-of-alphabet keys."}]
     },
     {
       "id": "headline-figures-reproduce",
@@ -452,7 +452,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source establishes the streaming channel mechanics only; whether this bounds object memory at scale is an unverified hypothesis carried by claim memory-throughput-at-scale, and no scale run measured memory.",
+      "qualification": "Source establishes the streaming channel mechanics only; whether this bounds object memory at scale is an unverified hypothesis carried by claim memory-throughput-at-scale. The release rows record each attempt's peak RSS (for example ps3.10584f53708d.s1, 123,960 KiB at 4,081,170 rows) but do not establish a bound.",
       "legacy_origins": ["PROSE-5"],
       "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/jboothomas/ps3","commit":"9428492","path":"cmd/listObjectsV2.go","lines":"155-188"}]
     },
@@ -462,9 +462,9 @@
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "The streaming model suggests bounded object memory; scale behavior is untested beyond the release rows' single diagnostic attempts.",
+      "qualification": "The streaming model suggests bounded object memory. The release rows record peak RSS per attempt at up to 13,868,442 rows, including three NARA-stage rows of purpose measurement (ps3.57d25bb903a3.s1 to s3), but establish no bound and derive no rate.",
       "legacy_origins": ["PROSE-5"],
-      "evidence": [{"kind":"none","reason":"The release rows, run under a scoped credential, record one peak RSS per diagnostic attempt and derive no rate; they do not settle memory or throughput at scale."}]
+      "evidence": [{"kind":"none","reason":"The release rows, run under a scoped credential, record one peak RSS per attempt and derive no rate, as the releases' ceilings require; they do not settle how memory or throughput behave at scale."}]
     },
     {
       "id": "prefix-count-is-primary-knob",

@@ -21,14 +21,14 @@ prefix discovery is uncapped. It signs its requests.
 
 | fixture | subject vCPUs | configuration | purpose | outcome | timing grade | attempts | release |
 | --- | ---: | --- | --- | --- | --- | --- | --- |
-| FourCast | 2 | `list`, prefix-count 500 | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `ps3.10584f53708d.s1` | `2026-12-functional-screen` |
-| FourCast | 2 | `list`, prefix-count 5000 | diagnostic | no bound evidence | — | `ps3.0b5e4e28d5ae.s1` | `2026-12-functional-screen` |
-| FourCast | 2 | `list`, prefix-count 5000 | diagnostic | timed out (subject exit 124), no count | `PRESSURE_DEGRADED` | `ps3.0b5e4e28d5ae.s2` | `2026-12-functional-screen` |
-| FourCast | 2 | `list`, prefix-count 5000 | diagnostic | completed, 4,081,170 / 4,081,170 | `PRESSURE_DEGRADED` | `ps3.e6de221da23e.s1` | `2026-12-functional-screen` |
-| NARA | 2 | `list`, prefix-count 500 | diagnostic | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `ps3.34539fc09381.s1` | `2026-12-functional-screen` |
-| NARA | 8 | `list`, prefix-count 500 | diagnostic | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `ps3.2aa24f457863.s1`, `ps3.841e3c620f3c.s1`, `ps3.a6a08b689b38.s1` | `2026-12-nara-timed` |
-| NARA | 8 | `list`, prefix-count 500 | measurement | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `ps3.57d25bb903a3.s1`, `ps3.57d25bb903a3.s2`, `ps3.57d25bb903a3.s3` | `2026-12-nara-timed` |
-| flat | 2 | `list`, prefix-count 500 | diagnostic | completed, 13,868,442 / 13,868,442 | `TIMING_VALID` | `ps3.9f9017fe3119.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `list` c256, prefix-count 500 | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `ps3.10584f53708d.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `list` c256, prefix-count 5000 | diagnostic | no bound evidence | — | `ps3.0b5e4e28d5ae.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `list` c256, prefix-count 5000 | diagnostic | timed out (subject exit 124), no count | `PRESSURE_DEGRADED` | `ps3.0b5e4e28d5ae.s2` | `2026-12-functional-screen` |
+| FourCast | 2 | `list` c256, prefix-count 5000 | diagnostic | completed, 4,081,170 / 4,081,170 | `PRESSURE_DEGRADED` | `ps3.e6de221da23e.s1` | `2026-12-functional-screen` |
+| NARA | 2 | `list` c256, prefix-count 500 | diagnostic | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `ps3.34539fc09381.s1` | `2026-12-functional-screen` |
+| NARA | 8 | `list` c256, prefix-count 500 | diagnostic | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `ps3.2aa24f457863.s1`, `ps3.841e3c620f3c.s1`, `ps3.a6a08b689b38.s1` | `2026-12-nara-timed` |
+| NARA | 8 | `list` c256, prefix-count 500 | measurement | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `ps3.57d25bb903a3.s1`, `ps3.57d25bb903a3.s2`, `ps3.57d25bb903a3.s3` | `2026-12-nara-timed` |
+| flat | 2 | `list` c256, prefix-count 500 | diagnostic | completed, 13,868,442 / 13,868,442 | `TIMING_VALID` | `ps3.9f9017fe3119.s1` | `2026-12-functional-screen` |
 
 One table row groups the attempts that share a fixture, configuration, purpose,
 outcome and grade; each attempt's role (rung, control, revisit, instrument
@@ -82,7 +82,7 @@ Groundwork subject: the pinned build, smoke runs and source study from August 20
 | Tested subject | pS3 v0.1.16 at pinned upstream HEAD `9428492` (no fork). The source does not compile, so the study runs upstream's committed prebuilt amd64 binary `pS3.0-1-16` inside a study container, under qemu emulation on an arm64 runner. Full canonical identity is in [`data/tool.json`](data/tool.json). |
 | Exercised coverage | During groundwork: no listing was produced. Only capability and build probes ran: `--version`/`--help`, one anonymous `list-objects-v2` attempt, and a native source-compile attempt. `list-object-versions` and `head-objects` were not exercised during groundwork or in the release. Scale behaviour was not exercised during groundwork; the release ran `list` on fixtures to 4.08M objects (section above). |
 | Correctness / verifier | Blocked during groundwork. pS3 has no unsigned request path, so under `CREDS=none` every listing mode is blocked and the verifier had no output to check. In the release the cited row's count matched the fixture (section above); that is cardinality agreement, not key-by-key verification. |
-| Results | No calibrated benchmark or comparative result exists in this study. The current release's rows for this tool (section above) are diagnostic; smoke timing and memory values in this table describe single groundwork runs. |
+| Results | No calibrated benchmark or comparative result exists in this study. Of the current releases' rows for this tool (section above), three NARA-stage rows have purpose `measurement` and the rest are diagnostics; every one sits in a diagnostic release whose ceiling permits no wall-time comparison. Smoke timing and memory values in this table describe single groundwork runs. |
 | Smoke observation | The one anonymous `list-objects-v2` attempt exited 1 with no listing; separately, an unpromoted observation recorded a bare no-credentials environment returning exit 0 with empty output. These are single-run groundwork facts, not benchmark results — both are claimed and cited under [What we learned](#what-we-learned). |
 
 ## How it works

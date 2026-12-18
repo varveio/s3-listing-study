@@ -67,7 +67,7 @@ groundwork evidence that does not cover the release rows.
 | Exercised coverage | Groundwork: the one mode, `glob-jsonl`, against LocalStack (a 337-object bucket of awkward keys unsigned, signed and at two widths; scoped prefixes; 1,100 top-level prefixes; a missing bucket; `a//b`, `/lead` and U+0001 keys), against a request-recording stub (option-shaped prefixes) and against the study's Go replay server on six small fixtures with no network route out. In groundwork nothing ran on AWS S3 or GCP Batch. Release: the current releases' rows (section above). |
 | Correctness and verifier | No verifier verdict exists. On every local fixture that completed, the normalised rows equalled the keys written less the objects Daft's glob filter names. |
 | Smoke observation | Groundwork, one run per case: on the Go replay server a 32,000-key tree fixture listed to 32,000 rows with 111 delimiter requests and 10 plain pages, all answered 2xx. A single local observation, not a receipt and not a benchmark result. |
-| Results | No benchmark or comparative result exists for this tool. |
+| Results | No benchmark or comparative result exists for this tool. Of its current release rows (section above), three NARA-stage rows have purpose `measurement` and the rest are diagnostics; every one sits in a diagnostic release whose ceiling permits no wall-time comparison. |
 
 ## How it works
 
