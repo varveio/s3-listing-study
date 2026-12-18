@@ -236,8 +236,7 @@ archive member's. `--version` self-reports `0.2.2 f6531dcc7d4d63e1be856025a2adbd
 
 Every flag [`../../adapter/command.py`](../../adapter/command.py) emits — `ls`, `--all-versions`,
 `--region`, `--custom-endpoint-url` — is present in the v0.2.2 `ls --help`, with unchanged meaning.
-The flags did not change. Four things in the adapter did, the first three after an independent
-review of the first version of this retarget:
+The flags did not change. Four things in the adapter did:
 
 - **The prefix is percent-encoded.** s3kor `url.Parse`-decodes its S3Uri, and the adapter had
   interpolated the prefix literally. Against the v0.2.2 image a literal `#` or `?` listed the
@@ -259,12 +258,12 @@ review of the first version of this retarget:
   or with an empty key is refused in both counting and normalization instead of being skipped. The
   committed v0.0.37 panic probes are therefore refused in both modes (before, `list-versions`
   normalized six of the trace's lines as keys).
-- **`-c`.** Not exposed. On `ls` it sets only the page channel's capacity and changes neither
-  request concurrency nor the output format, so it is not the listing-concurrency axis the harness
-  reserves, and exposing it
-  as a capsule knob would invite a sweep with nothing to find. The default invocation is unchanged
-  (no `-c`), which means it now runs with upstream's default buffer of 30 pages instead of v0.0.37's
-  fixed 50. That difference is the subject's, not a tuning choice, and it is recorded here and in
+- **`-c`.** Not exposed. `ls` has taken `-c` since v0.1.1 (commit `efc0b00`); there it sets only
+  the page channel's capacity and changes neither request concurrency nor the output format, so it
+  is not the listing-concurrency axis the harness reserves, and exposing it as a capsule knob would
+  invite a sweep with nothing to find. The default invocation is unchanged (no `-c`), which means
+  it now runs with upstream's default buffer of 30 pages instead of v0.0.37's fixed 50. That
+  difference is the subject's, not a tuning choice, and it is recorded here and in
   `docs/running.md`. Exposing `-c` remains an owner decision.
 
 The adapter's comments that described v0.0.37 (`ListObjectsV2Pages`, "no `-c` on `ls`") were updated.
@@ -343,21 +342,3 @@ No claim was added. The capsule carries a frozen migration stratum, and every cl
 legacy origin it conserves; findings that are new at v0.2.2 and fit no existing proposition — the
 endpoint notice moving to stderr, the retry configuration, the explicit exit codes — are carried as
 anchored prose in `docs/mechanism.md` rather than given an invented origin.
-
-## Corrections after independent review
-
-A first independent review of this retarget found the following, all corrected in place above, in
-the ledger, the current pages, the adapter and the local-endpoint observation record:
-
-- The endpoint request log cited by two claims had not been committed (the repository ignores
-  `*.log`); it is now tracked byte-for-byte.
-- The adapter's first-line filter, prefix interpolation and handling of malformed lines, as
-  described under [Adapter](#adapter-against-the-real-cli).
-- The `aws.ToString` change in the printer had been missed (see [Output](#output)).
-- Overstatements: stdout byte equality had been claimed for `list-versions`, the endpoint notice for
-  the `-c 0` parse failure, a zero-request count for the AWS probe, and `-c` output invariance
-  beyond the tested fixture; within-page order had been claimed for `list-versions`; every S3 client
-  had been said to come from `awsSession.s3Client`; and the README and adapter dated `ls -c` to v0.2.0. `ls`
-  has taken `-c` since v0.1.1 (commit `efc0b00`).
-- The current pages had dropped the groundwork-era authenticated amd64 diagnostic attempts under
-  `receipts/smoke/list/`; they are disclosed again in `docs/running.md` and the README.

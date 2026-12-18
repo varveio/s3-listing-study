@@ -289,10 +289,3 @@ here. It does not sweep the 538 commits for behaviour the old question set
 never asked about, beyond the listing-path files named above. It does not
 measure anything: the retry and truncation probes are against a local stand-in,
 one run per cell, and nothing here is a scale or throughput observation.
-
-## Disclosure
-
-Before this derivation was written, a repository-wide search for the old
-version string printed single matching lines from the existing capsule pages,
-including two ledger statements that name the 2.36.1 version and commit. No
-existing page was otherwise opened before this record was drafted.

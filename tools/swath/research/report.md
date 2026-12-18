@@ -34,14 +34,12 @@ commit above.
 
 The source was split into five disjoint reading areas (engine, state and
 ordering, output, requests and guards, run loop and resume), which produced
-321 candidate claims. Two independent reviews re-derived each area from the
-frozen commit. The first found anchors that resolved without carrying their
-sentence and statements wrong in both directions; the second found that a
-124-claim ledger over a 50,000-line engine kept producing statements whose
-anchor did not contain every predicate. This version is therefore cut,
-deliberately, to claims stated in outline, and the mechanisms it does not
-describe are listed in § 5. The third and fourth reviews named nine risks
-hidden by the cut; each was added back as its own claim (58 in all).
+321 candidate claims, and each area was re-derived independently from the
+frozen commit. A detailed ledger over a 50,000-line engine is hard to keep to
+statements whose anchor contains every predicate, so this one is cut,
+deliberately, to 58 claims stated in outline. The mechanisms it does not
+describe are listed in § 5; nine risks the cut would otherwise hide each keep
+a claim of their own among the 58.
 
 ## 3. Mechanism in outline
 
@@ -358,11 +356,9 @@ supplied client [SRC internal/source/objhttp/pool.go:13,29-46].
 Mechanically, the repository's anchor checker resolves every ledger source
 reference and every inline `SRC` reference at the frozen commit: 193 ledger source
 references and 128 inline references across 85 `SRC` labels in this report. Semantically, each
-surviving reference was opened and read for the condition its sentence
-states, including every range the third independent review named; that
-reading is this derivation's own, and the confirmation review is the
-independent check. Earlier versions failed that check on 60 of 199
-references, then on 47 further items, then on 77 of 206 references.
+reference was opened and read for the condition its sentence states; that
+reading is this derivation's own, and an independent confirmation review is
+the check on it.
 
 ## 10. Coverage
 

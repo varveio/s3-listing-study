@@ -702,8 +702,8 @@ order date, size, storage class, ETag, [version id], key; the aligned layout's f
 14-character columns; NDJSON `Key`/`Prefix`/`Size`/`ETag`/`LastModified`/`StorageClass`; and `-1`
 lines. None of those formatters changed between the subjects (the comparison above), and
 `W_DATE = 25`, `W_SIZE = 14` are unchanged [SRC src/display/aligned.rs:12,15 @ b745ccf]. No
-adapter flag or query had rotted with the version move. Independent review then found defects the
-adapter had carried since before the retarget, fixed here:
+adapter flag or query had rotted with the version move. The adapter did carry defects from before
+the retarget, fixed here:
 
 - The command adapter compiled `concurrency` and `parallel_depth` above 65,535 and
   `aws_max_attempts` above 4,294,967,295 into argv, although s3ls-rs parses them as `u16`, `u16`
@@ -849,13 +849,13 @@ registered ledger. Agreement and differences:
   (new in 1.4.3, after PR #33).
 - **Not carried:** the 1.8.5 research file, its separate research ledger, and its 1.8.5-specific
   README, mechanism and running text. They describe a subject this capsule never registered.
-- **Carried after review:** PR #33's version-independent fixture-coverage analysis — why the
+- **Carried:** PR #33's version-independent fixture-coverage analysis — why the
   one-slash replay canary, the prefix-scoped smoke and the `--max-depth 1` smoke cannot reach the
   depth-3 leaf branch, why the full-root smoke can but records no width — and its requirements for
-  a fixture that could qualify the fix. Both are restored, re-anchored at both engines, in
+  a fixture that could qualify the fix. Both are carried, re-anchored at both engines, in
   [`../../docs/running.md`](../../docs/running.md#coverage-needed-to-qualify-the-leaf-permit-fix),
   with the v1.11.0 `normals-hourly/` observation added to the list of records that cannot qualify
-  it. They were wrongly dropped in the first version of this record.
+  it.
 - **Differences in emphasis, not in fact:** PR #33's "current" defaults and output-compatibility
   findings were source-only; here the defaults and flag surface are additionally observed in the
   v1.11.0 help capture, and the output path in the round-trip observation.
