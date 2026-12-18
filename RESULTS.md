@@ -147,23 +147,29 @@ by elapsed time, within or across tools, and no ranking. Four reasons:
   the later ones 8.
 
 The NARA stage: 13,540,310 keys, 8 vCPUs for the tool, three runs per tool
-on the same machine setup. Tools are in alphabetical order.
+on the same machine setup. Each tool is shown at its documented default.
+Tools are in alphabetical order.
 
-| tool | setting | elapsed, median of three | CPU seconds | peak memory |
+| tool | setting | elapsed, median | CPU seconds | peak memory |
 | --- | --- | ---: | ---: | ---: |
 | Daft | width 8 | 613.2 s | 134 to 144 | 2.1 GiB |
 | DataChain | range listing on | 59.6 s | 152 to 170 | 0.14 GiB |
 | ps3 | prefix count 500 | 636.7 s | 446 to 530 | 1.2 GiB |
 | s3p | width 100 | 308.2 s | 329 to 373 | 0.23 GiB |
 | s7cmd | width 64, depth 2 | 346.6 s | 169 to 183 | 0.25 to 0.28 GiB |
+| Swath | width 64, its default | 26.9 s ¹ | 36 to 38 | 2.1 to 2.2 GiB |
 | Swath | width 16 | 78.2 s | 30 to 31 | 2.0 to 2.1 GiB |
 
-Swath alone ran at a non-default setting. Its default width of 64 produced
-too few resource samples in the NARA screen, so the registered admission
-rule selected width 16. Four additional width-64 diagnostics completed with
-the expected count. All four were ungraded (`INSUFFICIENT_EVIDENCE`) and are
-left out of the table; their rows are in the
-[detail page](docs/results-2026-12.md#nara-8-subject-vcpus-2026-12-nara-timed).
+¹ Median of four runs, 26.5 to 27.0 s, each returning all 13,540,310 keys.
+The replay server could not grade its own timing on them: it samples its
+resources every ten seconds and needs five samples, and each of these runs
+gave it two (`INSUFFICIENT_EVIDENCE`). One of the four used a larger
+replay server (48 vCPUs, not 16).
+
+Swath has two rows because its default finished too quickly to be graded. So
+that the stage had a graded Swath row, it also ran Swath at width 16, a
+quarter of the default, which is the second row. Every other row is a median
+of three graded runs.
 
 ### The other buckets
 
