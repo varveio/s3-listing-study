@@ -89,17 +89,37 @@ Its normal order is:
    project linked and the distinctive listing or concurrency mechanism glossed
    in plain terms; any remaining upstream-ownership or fork context; and the
    study-status block. The block is shared wording declared once in
-   `s3_listing_study.repo.capsule.STATUS_BLOCK` (which release is current,
-   that its ceiling forbids reading it as a benchmark, where it lives) with
-   one line the page fills in with its own outcome. The validator requires
-   every page to carry the current block, so a superseded release is caught
-   on every page at once.
+   `s3_listing_study.repo.capsule.STATUS_BLOCK` (which release family is
+   current, that each current release's ceiling forbids reading it as a
+   benchmark, that a row's `purpose` is not its release's status, where the
+   releases are indexed) with one line the page fills in with its own outcome.
+   The current releases are listed once, in `capsule.CURRENT_RELEASES`, and the
+   validator checks each one's manifest still says what the block says of it.
 
    Immediately after the block, an H2 **In the current release** carries the
-   page's release layer: the version(s) and modes that ran, one row per
-   fixture with attempt counts, outcomes and timing grades, the largest
-   fixture attempted and why no larger one was scheduled, and any setup
-   asymmetry. Everything below it is the groundwork layer, and every "not
+   page's release layer: the version(s) and modes that ran; one table whose
+   header is exactly `capsule.RELEASE_TABLE_HEADER` (fixture, subject vCPUs,
+   configuration, purpose, outcome, timing grade, attempts, release), one row
+   per group of attempts sharing a fixture, configuration, purpose, outcome and
+   grade; a paragraph opening `Largest fixture attempted:` that names the rule
+   which stopped the tool there, if one did; the output or setup differences
+   that matter for reading its rows; and, for a tool with rows in a historical
+   release, one paragraph opening `**Historical (<release>).**` that links that
+   release's report. With HTML comments stripped, the validator checks every
+   table row against the rows of the attempts it lists (tool, fixture,
+   configuration, purpose, subject vCPUs, outcome and grade, so attempts with
+   different outcomes cannot share a row), requires the table to list every
+   attempt of the tool in the current releases, checks every attempt id named
+   anywhere in the section or the status line against the registered releases,
+   keeps a historical release's name inside its historical paragraph, and
+   allows one such section per page. A tool with no current rows says
+   `**No rows.**` and why; an empty table does not stand in for it. The
+   validator also refuses common comparison and rate wording (comparatives,
+   superlatives, per-time-unit rates) in the section and the status line. That
+   filter is a backstop for common wording, not a proof that a page stays
+   within a release's ceiling; review remains the gate. Adding a release to the family is one line in
+   `CURRENT_RELEASES`; the validator then names each page whose table lacks its
+   rows. Everything below the section is the groundwork layer, and every "not
    exercised" or "no receipt" statement on the page says which layer it
    belongs to.
 2. **At a glance:** the tested-subject facts stated inline — fork, patch, built

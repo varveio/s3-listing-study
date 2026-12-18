@@ -87,6 +87,14 @@ is in
 (Swath, DataChain and s7cmd on NBM) and
 [`aws-public-blockchain-replay/scale-extension-20261217/`](campaigns/aws-public-blockchain-replay/scale-extension-20261217/aws-public-blockchain.yaml)
 (rclone's walk on the blockchain fixture); it has not run.
+The live scale stage (the methodology's "A live scale stage: five single runs
+of Swath on live S3 — 2026-12-18"), five single unsigned Swath runs on the
+five public buckets of the 2026-09-03 series under
+[`campaigns/swath-live-scale-2026-12.terms.yaml`](campaigns/swath-live-scale-2026-12.terms.yaml),
+is in
+[`swath-live-scale-20261218/`](campaigns/swath-live-scale-20261218/janelia-cosem-datasets.yaml),
+one plan per bucket; it has not run. The Java-era plans for the same buckets,
+in `swath-real-s3-peak/`, keep their bytes.
 Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.

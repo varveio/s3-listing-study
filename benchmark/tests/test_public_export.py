@@ -1817,7 +1817,7 @@ def test_the_validator_refuses_a_ceiling_flag_that_is_not_a_boolean() -> None:
     assert problems(frozen["claim_ceiling"]) == []
 
 
-# ── review fixes: bound CPU figures, the rusage fallback, fixture digests ─────
+# ── bound CPU figures, the rusage fallback, fixture digests ───────────────────
 
 
 def built(tmp_path: Path, campaign: Any) -> public_export.Release:
@@ -2024,7 +2024,7 @@ def test_derive_does_not_swallow_a_frozen_write_refusal() -> None:
         fixture_rows.derive(_seekparquet_backend(SEEKPARQUET_URI, "0" * 64), Frozen())
 
 
-# ── review fixes: the write guard, the index and stale figures ───────────────
+# ── the write guard, the index and stale figures ──────────────────────────────
 
 
 def test_an_export_never_writes_through_a_link_into_another_release(tmp_path: Path) -> None:
@@ -2097,7 +2097,7 @@ def test_figures_no_spec_declares_are_refused_not_resealed(tmp_path: Path) -> No
     assert public_validate.validate(directory) == []
 
 
-# ── second review: fixture identity and layout ───────────────────────────────
+# ── fixture identity and layout ───────────────────────────────────────────────
 
 
 def _fixture_campaign(
@@ -2149,8 +2149,8 @@ def test_a_seekparquet_fixture_without_a_public_identity_is_refused(
 def test_one_fixture_id_with_two_layouts_is_refused_before_projection(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The reviewer's case: a parts row and a SeekParquet row share an id and a
-    digest, and the parts summary's count was published unverified."""
+    """A parts row and a SeekParquet row share an id and a digest: the parts
+    summary's count must not be published unverified."""
     digest = hashlib.sha256(SEEKPARQUET_MANIFEST).hexdigest()
     parts = SEEKPARQUET_URI.replace("manifest.json", "part-*.parquet")
     store = {SEEKPARQUET_SUMMARY_URI: STALE_SUMMARY}
@@ -2159,7 +2159,7 @@ def test_one_fixture_id_with_two_layouts_is_refused_before_projection(
         built(tmp_path, campaign)
 
 
-# ── second review: the false ceiling is a closed shape ───────────────────────
+# ── the false ceiling is a closed shape ───────────────────────────────────────
 
 
 def test_the_chart_allowlist_admits_leaves_and_refuses_parents_and_wall_time() -> None:
@@ -2269,7 +2269,7 @@ def test_the_summary_header_must_be_exactly_the_permitted_one(tmp_path: Path) ->
     assert any("lists outcome," in p for p in public_validate.validate(directory))
 
 
-# ── second review: one anchored output root ──────────────────────────────────
+# ── one anchored output root ──────────────────────────────────────────────────
 
 
 def test_a_dotdot_output_spelling_is_anchored_before_every_check(tmp_path: Path) -> None:
@@ -2303,7 +2303,7 @@ def test_a_dotdot_output_spelling_is_anchored_before_every_check(tmp_path: Path)
         public_export.render_release(release, spelled, chart_spec=other)
 
 
-# ── second review: the cache, the second read and temporary names ────────────
+# ── the cache, the second read and temporary names ────────────────────────────
 
 
 def test_a_failed_evidence_read_is_not_cached_as_missing(
@@ -2366,7 +2366,7 @@ def test_a_temporary_file_is_created_exclusively_and_never_left_behind(tmp_path:
     assert leftovers == set()
 
 
-# ── third review: templates, the closed file set, other releases' directories ─
+# ── templates, the closed file set, other releases' directories ───────────────
 
 
 def test_one_parser_reads_label_templates_and_refuses_malformed_ones() -> None:

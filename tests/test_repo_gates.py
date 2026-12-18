@@ -46,6 +46,294 @@ def test_a_retired_capsule_validates_under_the_id_its_rows_carry() -> None:
     assert cli.main(["validate-capsule", "--tool", "swath-java"]) == 0
 
 
+FS_REPORT = "[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md)"
+OBSTORE_ROW = (
+    "| FourCast | 2 | `stream-jsonl` | diagnostic | completed, 4,081,170 / 4,081,170 "
+    "| `TIMING_VALID` | `obstore.98f710ec3615.s1` | `2026-12-functional-screen` |"
+)
+SEPTEMBER = "2026-09-scale-diagnostics"
+HISTORICAL = (
+    f"**Historical ({SEPTEMBER}).** Its rows are in "
+    f"[that report](../../results/{SEPTEMBER}/REPORT.md)."
+)
+
+
+def release_section(*rows: str, cite: str = FS_REPORT, extra: str = "") -> str:
+    table = [capsule.RELEASE_TABLE_HEADER, "| --- | ---: | --- | --- | --- | --- | --- | --- |"]
+    lines = [*table, *rows] if rows else []
+    return "\n".join(
+        [
+            f"Its rows are in {cite}.",
+            "",
+            *lines,
+            "",
+            "Largest fixture attempted: FourCast.",
+            "",
+            extra,
+        ]
+    )
+
+
+def release_errors(tool: str, section: str, line: str = "Completed FourCast.") -> list[str]:
+    errors: list[str] = []
+    capsule.check_release_section(REPO, tool, line, section, errors)
+    return errors
+
+
+def test_every_committed_page_carries_the_current_block_and_release_section() -> None:
+    from benchmark.contract import TOOLBOX_TOOLS
+
+    for tool in sorted(TOOLBOX_TOOLS | set(RETIRED_CAPSULES)):
+        assert cli.main(["validate-capsule", "--tool", tool]) == 0, tool
+
+
+def test_the_superseded_status_block_no_longer_passes() -> None:
+    stale = (
+        f"> **Study status ({SEPTEMBER}).** This tool's standing in the current release:\n"
+        "> Completed FourCast.\n"
+        "> The release is diagnostic: no attempt in it carries `purpose = measurement`, so\n"
+        "> nothing here is a calibrated benchmark or a ranking. Report and data:\n"
+        f"> [`results/{SEPTEMBER}/REPORT.md`](../../results/{SEPTEMBER}/REPORT.md).\n"
+    )
+    assert not capsule.STATUS_BLOCK.search(stale)
+
+
+def test_a_complete_release_table_passes() -> None:
+    assert release_errors("obstore", release_section(OBSTORE_ROW)) == []
+
+
+@pytest.mark.parametrize(
+    ("section", "line", "expected"),
+    [
+        (release_section(OBSTORE_ROW, cite="the screen"), "ok", "cites no current release"),
+        (release_section(), "ok", "omits 1 attempt"),
+        (
+            release_section(OBSTORE_ROW.replace("| diagnostic |", "| measurement |")),
+            "ok",
+            "purpose 'measurement' on the page",
+        ),
+        (
+            release_section(OBSTORE_ROW.replace("`TIMING_VALID`", "`PRESSURE_DEGRADED`")),
+            "ok",
+            "timing grade",
+        ),
+        (release_section(OBSTORE_ROW.replace("| 2 |", "| 8 |")), "ok", "subject vCPUs"),
+        (
+            release_section(
+                OBSTORE_ROW.replace("`2026-12-functional-screen` |", "`2026-12-nara-timed` |")
+            ),
+            "ok",
+            "not an attempt of obstore in 2026-12-nara-timed",
+        ),
+        (
+            release_section(
+                OBSTORE_ROW,
+                OBSTORE_ROW.replace("obstore.98f710ec3615.s1", "s3kor.e51a39b221c9.s1"),
+            ),
+            "ok",
+            "s3kor.e51a39b221c9.s1 is not an attempt of obstore",
+        ),
+        (release_section(OBSTORE_ROW, extra="It was faster here."), "ok", "'faster'"),
+        (release_section(OBSTORE_ROW), "Listed 9,000 keys/s.", "'keys/s'"),
+        (release_section(OBSTORE_ROW, extra="**No rows.** None."), "ok", "says **No rows.**"),
+        (
+            release_section(OBSTORE_ROW, extra=f"Compare {SEPTEMBER}."),
+            "ok",
+            "outside a paragraph opening",
+        ),
+        (
+            release_section(OBSTORE_ROW, extra="See 2026-12-not-a-release."),
+            "ok",
+            "no registered release",
+        ),
+        (
+            release_section(OBSTORE_ROW).replace("Largest fixture attempted:", "Largest:"),
+            "ok",
+            "Largest fixture attempted",
+        ),
+    ],
+)
+def test_a_release_section_that_overreaches_or_is_incomplete_fails(
+    section: str, line: str, expected: str
+) -> None:
+    errors = release_errors("obstore", section, line)
+    assert any(expected in error for error in errors), errors
+
+
+RCLONE_REVISIT_ROW = (
+    "| NARA | 2 | `recursive-walk` c8 | diagnostic | completed, 13,540,306 / 13,540,306 "
+    "| `TIMING_VALID` | `rclone.25c8b8362867.s1`, `rclone.4c5873f81674.s1` "
+    "| `2026-12-functional-screen` |"
+)
+EMPTY_TABLE = "\n".join(
+    [capsule.RELEASE_TABLE_HEADER, "| --- | ---: | --- | --- | --- | --- | --- | --- |"]
+)
+
+
+@pytest.mark.parametrize(
+    ("tool", "section", "line", "expected"),
+    [
+        # 6: an attempt id in prose or the status line must exist in a release.
+        (
+            "obstore",
+            release_section(OBSTORE_ROW, extra="See `obstore.000000000000.s1`."),
+            "ok",
+            "obstore.000000000000.s1, which is no attempt",
+        ),
+        ("obstore", release_section(OBSTORE_ROW), "As in obstore.abcdefabcdef.s2.", "no attempt"),
+        # 7: each row's fixture, configuration and outcome are its attempts'.
+        ("rclone", release_section(RCLONE_REVISIT_ROW), "ok", "rclone.4c5873f81674.s1: outcome"),
+        (
+            "obstore",
+            release_section(OBSTORE_ROW.replace("| FourCast |", "| NARA |")),
+            "ok",
+            "fixture 'NARA' on the page",
+        ),
+        (
+            "obstore",
+            release_section(OBSTORE_ROW.replace("`stream-jsonl`", "`stream-jsonl` c8")),
+            "ok",
+            "configuration",
+        ),
+        (
+            "obstore",
+            release_section(OBSTORE_ROW.replace("completed, 4,081,170", "completed, 4,081,171")),
+            "ok",
+            "but the row says 'completed, 4,081,170 / 4,081,170'",
+        ),
+        # 8: a commented-out line cannot satisfy a requirement.
+        (
+            "obstore",
+            release_section(OBSTORE_ROW).replace(
+                "Largest fixture attempted: FourCast.",
+                "<!-- Largest fixture attempted: FourCast. -->",
+            ),
+            "ok",
+            "Largest fixture attempted",
+        ),
+        # 9: superlatives and per-time-unit rates.
+        (
+            "obstore",
+            release_section(OBSTORE_ROW, extra="Quickest of all tools at 10,000 keys/min."),
+            "ok",
+            "'Quickest'",
+        ),
+        (
+            "obstore",
+            release_section(OBSTORE_ROW, extra="Quickest of all tools at 10,000 keys/min."),
+            "ok",
+            "'keys/min'",
+        ),
+        (
+            "obstore",
+            release_section(OBSTORE_ROW, extra="It lists 9 pages per minute."),
+            "ok",
+            "per minute",
+        ),
+        # 10: an empty table is not a release layer.
+        ("disky", f"{EMPTY_TABLE}\n\nNone in {FS_REPORT}.", "ok", "must say **No rows.**"),
+        ("disky", f"**No rows.** None in {FS_REPORT}.\n\n{EMPTY_TABLE}\n", "ok", "no rows"),
+    ],
+)
+def test_rows_prose_comments_rates_and_empty_tables_are_checked(
+    tool: str, section: str, line: str, expected: str
+) -> None:
+    errors = release_errors(tool, section, line)
+    assert any(expected in error for error in errors), errors
+
+
+def test_a_wrong_expected_count_fails() -> None:
+    section = release_section(OBSTORE_ROW.replace("/ 4,081,170 |", "/ 1 |"))
+    errors = release_errors("obstore", section)
+    assert any("but the row says 'completed, 4,081,170 / 4,081,170'" in e for e in errors), errors
+
+
+def test_an_unbackticked_attempt_in_a_row_gets_the_row_checks() -> None:
+    row = RCLONE_REVISIT_ROW.replace(
+        "`rclone.25c8b8362867.s1`, `rclone.4c5873f81674.s1`",
+        "`rclone.25c8b8362867.s1`, rclone.4c5873f81674.s1",
+    )
+    errors = release_errors("rclone", release_section(row))
+    assert any(e.startswith("rclone.4c5873f81674.s1: outcome") for e in errors), errors
+
+
+@pytest.mark.parametrize("heading", ["##  In the current release", "   ## In the current release"])
+def test_a_second_release_section_is_found_whatever_its_spacing(heading: str) -> None:
+    # Markdown renders a heading indented by up to three spaces as a heading.
+    page = Path("tools/obstore/README.md").read_text()
+    errors: list[str] = []
+    extra = f"\n{heading}\n\nSee obstore.000000000000.s1.\n"
+    capsule.check_release_layer(REPO, "obstore", page + extra, errors)
+    assert any("more than one" in e for e in errors), errors
+
+
+FALSE_ROW = OBSTORE_ROW.replace("obstore.98f710ec3615.s1", "s3kor.e51a39b221c9.s1").replace(
+    "/ 4,081,170 |", "/ 1 |"
+)
+
+
+@pytest.mark.parametrize("row", ["  " + FALSE_ROW, FALSE_ROW.removeprefix("| ")])
+def test_a_table_row_markdown_renders_is_checked_however_it_starts(row: str) -> None:
+    # An indented row and a row without a leading pipe still render in the table.
+    errors = release_errors("obstore", release_section(OBSTORE_ROW, row))
+    assert any("s3kor.e51a39b221c9.s1 is not an attempt of obstore" in e for e in errors), errors
+
+
+def test_a_second_release_section_or_a_commented_block_fails() -> None:
+    page = Path("tools/obstore/README.md").read_text()
+    section = capsule.release_section(page)
+    assert section is not None
+    errors: list[str] = []
+    capsule.check_release_layer(
+        REPO, "obstore", page + f"\n## {capsule.RELEASE_SECTION}\n\n{section}", errors
+    )
+    assert any("more than one" in e for e in errors), errors
+    start = page.index("> **Study status")
+    commented = page[:start] + "<!--\n" + page[start:].replace("\n## ", "\n-->\n## ", 1)
+    errors = []
+    capsule.check_release_layer(REPO, "obstore", commented, errors)
+    assert any("study-status block" in e for e in errors), errors
+
+
+def test_a_tool_with_no_current_rows_must_say_so() -> None:
+    silent = f"It has no rows in {FS_REPORT}."
+    assert any("must say **No rows.**" in e for e in release_errors("disky", silent))
+    assert release_errors("disky", f"**No rows.** None in {FS_REPORT}.") == []
+
+
+def test_a_tool_with_historical_rows_cites_them_only_as_history() -> None:
+    row = (
+        "| FourCast | 2 | `recursive-json` | diagnostic | completed, 4,081,170 / 4,081,170 "
+        "| `TIMING_VALID` | `minio-mc.188f3ca76fb1.s1` | `2026-12-functional-screen` |"
+    )
+    assert any(
+        "has rows in 2026-09-scale-diagnostics" in e
+        for e in release_errors("minio-mc", release_section(row))
+    )
+    assert release_errors("minio-mc", release_section(row, extra=HISTORICAL)) == []
+
+
+def test_a_current_release_whose_ceiling_outgrows_the_block_fails(tmp_path: Path) -> None:
+    for release in capsule.CURRENT_RELEASES:
+        directory = tmp_path / "results" / release
+        directory.mkdir(parents=True)
+        ceiling = dict(capsule.STATUS_BLOCK_CEILING)
+        if release == capsule.CURRENT_RELEASES[-1]:
+            ceiling["wall_time_comparison"] = True
+        manifest = {"status": "diagnostic", "claim_ceiling": ceiling}
+        (directory / "manifest.json").write_text(json.dumps(manifest))
+        (directory / "attempts.jsonl").write_text('{"attempt_id": "x.y.s1"}\n')
+    for release in capsule.HISTORICAL_RELEASES:
+        (tmp_path / "results" / release).mkdir(parents=True)
+        (tmp_path / "results" / release / "REPORT.md").write_text("# report\n")
+    errors: list[str] = []
+    capsule.check_release_family(tmp_path, errors)
+    assert errors == [
+        f"current release {capsule.CURRENT_RELEASES[-1]} sets claim_ceiling.wall_time_comparison "
+        "to True; the shared status block's wording relies on False"
+    ]
+
+
 @pytest.mark.parametrize("provenance", [None, "source", []])
 def test_malformed_provenance_is_a_validation_error_not_a_crash(provenance: object) -> None:
     document = json.loads((Path("tools/aws-cli/data/tool.json")).read_text())

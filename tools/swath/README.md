@@ -4,41 +4,98 @@
 The study runs upstream's published v0.6.0 release archive unmodified; this is the Go rewrite of Swath, and the earlier Java implementation is kept as a separate, retired record.
 Varve, which maintains this study, builds Swath; the same rules apply to it as to every other tool, and the [disclosure](#maintainer-disclosure) at the end of this page says how.
 
-> **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
-> No rows of this implementation: the release's `swath` rows ran the retired Java implementation, recorded at [`tools/swath-java/`](../swath-java/README.md).
-> The release is diagnostic: no attempt in it carries `purpose = measurement`, so
-> nothing here is a calibrated benchmark or a ranking. Report and data:
-> [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
+> **Study status (2026-12 releases).** This tool's standing in the current releases:
+> Completed every fixture it entered with the staged count, to the 143M-key blockchain fixture; neither width was selected in the screen.
+> Each current release is diagnostic: its ceiling permits no wall-time comparison
+> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
+> a field of that row: the timed stages' `measurement` rows keep their release's
+> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
 
-> **Historical rows live elsewhere.** Every `swath` row in
-> `2026-09-scale-diagnostics` ran a build of the Java implementation of Swath
-> (0.2.5-SNAPSHOT to 0.3.2). Those rows, the study's entry for them and everything the
-> release says about Swath belong to the retired record at
-> [`tools/swath-java/`](../swath-java/README.md), reproduced at the release tag
-> `release/2026-09-scale-diagnostics`. Nothing on this page describes them, and
-> nothing in them describes this implementation.
+Its rows are in
+[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md),
+[`2026-12-nara-timed`](../../results/2026-12-nara-timed/REPORT.md),
+[`2026-12-blockchain-diagnostics`](../../results/2026-12-blockchain-diagnostics/REPORT.md)
+and
+[`2026-12-scale-extension`](../../results/2026-12-scale-extension/REPORT.md).
+Swath ran as v0.6.0 in one adapter mode, `list-tsv`, at widths 16 and 64
+(default).
 
-The current release contains no rows of Swath v0.6.0. No version of the Go
-implementation ran in it, in any mode, on any fixture; the largest fixture
-attempted is therefore none, because this entry did not exist when the
-release's campaigns ran. There is no setup asymmetry to report. The harness
-tells the two implementations apart by each row's tool slice, not by its tool
-id (see [`benchmark/docs/identity.md`](../../benchmark/docs/identity.md)).
+| fixture | subject vCPUs | configuration | purpose | outcome | timing grade | attempts | release |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| FourCast | 2 | `list-tsv` c16 | diagnostic | completed, 4,081,170 / 4,081,170 | `INSUFFICIENT_EVIDENCE` | `swath.f7bfce5dfec9.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `list-tsv` c64 | diagnostic | completed, 4,081,170 / 4,081,170 | `INSUFFICIENT_EVIDENCE` | `swath.2acf57b2d50a.s1`, `swath.2ae65a2761c5.s1` | `2026-12-functional-screen` |
+| NARA | 2 | `list-tsv` c16 | diagnostic | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `swath.f73a59bbbafe.s1` | `2026-12-functional-screen` |
+| NARA | 2 | `list-tsv` c64 | diagnostic | completed, 13,540,310 / 13,540,310 | `INSUFFICIENT_EVIDENCE` | `swath.8e11eb1e0c13.s1` | `2026-12-functional-screen` |
+| NARA | 8 | `list-tsv` c16 | diagnostic | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `swath.2f486c8a6f0b.s1`, `swath.4ffb1c0cf633.s1`, `swath.cd6388a969f8.s1` | `2026-12-nara-timed` |
+| NARA | 8 | `list-tsv` c16 | measurement | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `swath.af9f61eb2eda.s1`, `swath.af9f61eb2eda.s2`, `swath.af9f61eb2eda.s3` | `2026-12-nara-timed` |
+| NARA | 8 | `list-tsv` c64 | diagnostic | completed, 13,540,310 / 13,540,310 | `INSUFFICIENT_EVIDENCE` | `swath.6f1734f3b26d.s1`, `swath.824f0d8c3ba3.s1`, `swath.824f0d8c3ba3.s2`, `swath.824f0d8c3ba3.s3` | `2026-12-nara-timed` |
+| flat | 2 | `list-tsv` c16 | diagnostic | completed, 13,868,442 / 13,868,442 | `TIMING_VALID` | `swath.e930e4ed97f4.s1` | `2026-12-functional-screen` |
+| flat | 2 | `list-tsv` c64 | diagnostic | completed, 13,868,442 / 13,868,442 | `INSUFFICIENT_EVIDENCE` | `swath.089535cb4e74.s1` | `2026-12-functional-screen` |
+| NBM | 8 | `list-tsv` c64 | diagnostic | completed, 66,405,936 / 66,405,936 | `PRESSURE_DEGRADED` | `swath.084d2fb2af17.s1` | `2026-12-scale-extension` |
+| blockchain | 8 | `list-tsv` c64 | diagnostic | completed, 143,008,674 / 143,008,674 | `TIMING_VALID` | `swath.2e2c8875337c.s1`, `swath.624889baeab3.s1` | `2026-12-blockchain-diagnostics` |
+| blockchain | 8 | `list-tsv` c64 | measurement | completed, 143,008,674 / 143,008,674 | `TIMING_VALID` | `swath.0e3c76073a6c.s1` | `2026-12-blockchain-diagnostics` |
 
-Everything below this section is the groundwork layer: one source derivation
-and local observations of the released binary.
+One table row groups the attempts that share a fixture, configuration, purpose,
+outcome and grade; each attempt's role (rung, control, revisit, instrument
+qualification, calibration arm or measurement block) is in its release's report.
+"a / b" is the row count against the staged count, not key-by-key verification.
+A timing grade describes how the replay instrument delivered its latency
+treatment, not whether the tool succeeded
+([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
+"—" marks a row with none. Each subject's memory ceiling was 8 GiB in the screen
+and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
+timed stages and the scale extension.
+
+Largest fixture attempted: blockchain, 143,008,674 staged keys, in the
+blockchain stage, where all three attempts completed with the staged count. That
+stage ran one of its three registered measurement blocks, so no elapsed-time
+result is published for Swath
+([blockchain report](../../results/2026-12-blockchain-diagnostics/REPORT.md#what-this-release-is)).
+In the screen both widths passed every rung; the selection set width 16 aside at
+its documented-default preference, and width 64 was not drawn in the seeded draw
+that chose s3p
+([the selection](../../results/2026-12-functional-screen/REPORT.md#the-selection)),
+so Swath ran no post-selection diagnostic and no live row. The scale extension
+ran width 64 once on the NBM fixture, 66,405,936 staged keys, where it completed
+with the staged count; the gate graded it `PRESSURE_DEGRADED` (2 of 131
+structure probes overran), and the report infers no cause
+([scale extension](../../results/2026-12-scale-extension/REPORT.md#the-grades)).
+
+Swath returns all five contract fields. Its v0.6.0 source caps a bounded range's
+structure probe at two folder levels, a constant it attributes to the FourCast
+bucket; it is not a setting, and no cell compensates for it
+([configurations and setup](../../results/2026-12-functional-screen/REPORT.md#configurations-and-setup)).
+In the NARA stage its measured width is 16, narrower than its default, by the
+admission rule's exception for a screen attempt with too few resource samples;
+the four width-64 rows there completed with the staged count and are ungraded
+diagnostics
+([NARA report](../../results/2026-12-nara-timed/REPORT.md#swath-at-its-default-width-four-diagnostics)).
+
+**Historical (2026-09-scale-diagnostics).** Every `swath` row in the September
+2026 release ran the retired Java implementation (0.2.5-SNAPSHOT to 0.3.2).
+Those rows and everything
+[that report](../../results/2026-09-scale-diagnostics/REPORT.md) says about
+Swath belong to [`tools/swath-java/`](../swath-java/README.md), and nothing in
+them describes this implementation. The harness tells the two implementations
+apart by each row's tool slice, not by its tool id (see
+[`benchmark/docs/identity.md`](../../benchmark/docs/identity.md)).
+
+The rows are an allowlisted public projection of each campaign's ledger; the
+original result files and logs are private. Everything below this section is the
+groundwork layer, and the receipts under `receipts/` in this directory are
+groundwork evidence that does not cover the release rows.
 
 ## At a glance
 
 | Question | Current answer |
 | --- | --- |
 | Tested subject | Upstream Swath `0.6.0`, tag commit `4428c7c`, unmodified: the published `swath_linux_amd64.tar.gz`, pinned by its SHA-256, with its checksum, cosign signature and build provenance checked by hand. Run anonymously through this study's adapter. Canonical record: [`data/tool.json`](data/tool.json). |
-| Exercised coverage | Groundwork: the three adapter modes (`list-tsv`, `list-tsv-zst`, `list-dataset`) ran against a local S3 emulator over a 318-object bucket, an empty and a 30-key prefix, a `-a/` prefix, a key holding a TAB and prefixes spelled like the normaliser's options, and against a stub endpoint serving chosen timestamps (times in the UTC years 0000, 0001, 0987 and 2026 accepted identically in all three modes; times the binary wrote as years -0001 and 10000 after offset conversion refused, since the contract's four-digit year can represent 0000 to 9999); one `list-dataset` run added `--part-max-rows 100`, which the adapter does not set, to get three parts. Nothing ran on AWS S3, on the replay instrument or on GCP Batch. Release: none (section above). |
+| Exercised coverage | Groundwork: the three adapter modes (`list-tsv`, `list-tsv-zst`, `list-dataset`) ran against a local S3 emulator over a 318-object bucket, an empty and a 30-key prefix, a `-a/` prefix, a key holding a TAB and prefixes spelled like the normaliser's options, and against a stub endpoint serving chosen timestamps (times in the UTC years 0000, 0001, 0987 and 2026 accepted identically in all three modes; times the binary wrote as years -0001 and 10000 after offset conversion refused, since the contract's four-digit year can represent 0000 to 9999); one `list-dataset` run added `--part-max-rows 100`, which the adapter does not set, to get three parts. In groundwork nothing ran on AWS S3, on the replay instrument or on GCP Batch. Release: the current releases' rows (section above), `list-tsv` only. |
 | Correctness and verifier | No verifier verdict exists. The worker's row count requires Swath's own run report to agree with the product; that report's `complete` flag is not a completeness check. |
 | Smoke observation | Groundwork, one run per mode against LocalStack: a 318-object bucket listed by all three modes to exit 0, with the same 318 normalized rows in each. This is a single local observation, not study smoke, not a receipt and not a benchmark result. |
-| Results | No benchmark or comparative result exists for this implementation. |
+| Results | No benchmark or comparative result exists for this implementation. Of its current release rows (section above), three NARA-stage rows and one blockchain-stage row have purpose `measurement` and the rest are diagnostics; every one sits in a diagnostic release whose ceiling permits no wall-time comparison. |
 
 ## How it works
 
@@ -55,7 +112,7 @@ rows, into one sink. Full account: [`docs/mechanism.md`](docs/mechanism.md).
 
 | Mode | Upstream purpose | What this study exercised |
 | --- | --- | --- |
-| `list-tsv` | `swath list … --format tsv -o -`: the ordered listing as TSV on stdout, header line first. | Groundwork: a 318-object bucket, an empty and a 30-key prefix, a `-a/` prefix, a TAB key and option-shaped prefixes on a local emulator, and year-boundary timestamps from a stub endpoint, plus one run whose reader exited early. Default mode for plans. Release: none. |
+| `list-tsv` | `swath list … --format tsv -o -`: the ordered listing as TSV on stdout, header line first. | Groundwork: a 318-object bucket, an empty and a 30-key prefix, a `-a/` prefix, a TAB key and option-shaped prefixes on a local emulator, and year-boundary timestamps from a stub endpoint, plus one run whose reader exited early. Default mode for plans. Release: rows in the section above. |
 | `list-tsv-zst` | `swath list … -o NAME.tsv.zst`: the same TSV in one Zstandard file Swath writes. | Groundwork: a 318-object bucket, an empty and a 30-key prefix, a `-a/` prefix, a TAB key and option-shaped prefixes on a local emulator, and year-boundary timestamps from a stub endpoint. Release: none. |
 | `list-dataset` | `swath list … -o DIR`: a sorted Parquet dataset, which its manifest commits after the parts are published. | Groundwork: a 318-object bucket, an empty and a 30-key prefix, a `-a/` prefix, a TAB key and option-shaped prefixes on a local emulator, and year-boundary timestamps from a stub endpoint, and one three-part dataset obtained by adding `--part-max-rows 100`, which the adapter does not set. Release: none. |
 | JSON Lines, the terminal table | Human- or JSON-readable listings. | Not offered; [`docs/running.md`](docs/running.md#the-three-modes) says why. |
@@ -187,12 +244,13 @@ unchecked).
 
 ### Coverage gaps and benchmark questions
 
-- Nothing has run on AWS S3, through the replay instrument, on GCP Batch, with
-  signed requests, under a memory limit, or beyond 318 objects; no verifier
-  has produced a verdict.
-- Benchmark eligibility is undecided. Which fixtures and `--workers` settings
-  a campaign would use, and the setup effort to match on other tools, are
-  plan decisions not yet made.
+- Groundwork ran nothing through the replay instrument, on GCP Batch, under a
+  memory limit or beyond 318 objects; the current releases' rows (section
+  above) did, unsigned and on replay only. Nothing has run on AWS S3 or with
+  signed requests, and no verifier has produced a verdict.
+- The fixtures and widths that ran were set by the registered rules of the
+  screen, the timed stages and the separately registered scale extension
+  (section above).
 
 ## Navigate this directory
 
