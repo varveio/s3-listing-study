@@ -3,28 +3,53 @@
 [obstore](https://github.com/developmentseed/obstore) is a Python library, bindings over the Rust `object_store` crate, that can list an S3 bucket as a stream of Python dictionaries (or Arrow batches); on S3 its listing is one `ListObjectsV2` continuation chain, each page requested only when the previous one has been consumed.
 It is the upstream project published by Development Seed, not a fork; its listing engine is the separate Apache [`object_store`](https://github.com/apache/arrow-rs-object-store) crate, 0.14.2 in the official 0.12.1 wheel the study runs unmodified, through a small launcher of its own because the library has no command line.
 
-> **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
-> No rows: obstore was registered after the release's campaigns ran.
-> The release is diagnostic: no attempt in it carries `purpose = measurement`, so
-> nothing here is a calibrated benchmark or a ranking. Report and data:
-> [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
+> **Study status (2026-12 releases).** This tool's standing in the current releases:
+> Completed FourCast with the staged count (`obstore.98f710ec3615.s1`); serial, run on the first rung only.
+> Each current release is diagnostic: its ceiling permits no wall-time comparison
+> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
+> a field of that row: the timed stages' `measurement` rows keep their release's
+> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
 
-The current release contains no obstore rows. No version of obstore ran in
-it, in any mode, on any fixture, so the largest fixture attempted is none:
-this entry did not exist when the release's campaigns ran. There is no setup
-asymmetry to report.
+Its rows are in
+[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md).
+obstore ran as version 0.12.1 in one adapter mode, `stream-jsonl`, serial,
+through the study's launcher; it entered the screen through an addendum on the
+same fixture, box and rules.
 
-Everything below this section is the groundwork layer: a source reading of the
-pinned release and local observations of it.
+| fixture | subject vCPUs | configuration | purpose | outcome | timing grade | attempts | release |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| FourCast | 2 | `stream-jsonl` | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `obstore.98f710ec3615.s1` | `2026-12-functional-screen` |
+
+One table row groups the attempts that share a fixture, configuration, purpose,
+outcome and grade; each attempt's role (rung, control, revisit, instrument
+qualification, calibration arm or measurement block) is in its release's report.
+"a / b" is the row count against the staged count, not key-by-key verification.
+A timing grade describes how the replay instrument delivered its latency
+treatment, not whether the tool succeeded
+([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
+"—" marks a row with none. Each subject's memory ceiling was 8 GiB in the screen
+and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
+timed stages and the scale extension.
+
+Largest fixture attempted: FourCast, 4,081,170 staged keys. No later rung was
+run: rule 3 runs a single continuation chain on the first rung only
+([outcome matrix](../../results/2026-12-functional-screen/REPORT.md#outcome-matrix)).
+
+obstore returns four contract fields, without storage class.
+
+The rows are an allowlisted public projection of each campaign's ledger; the
+original result files and logs are private. Everything below this section is the
+groundwork layer, and the receipts under `receipts/` in this directory are
+groundwork evidence that does not cover the release rows.
 
 ## At a glance
 
 | Question | Current answer |
 | --- | --- |
 | Tested subject | Upstream obstore `0.12.1` (release tag `py-v0.12.1`, commit `117240d`), unmodified: the cp311-abi3 manylinux x86_64 wheel PyPI publishes for that release, pinned by its SHA-256, with `typing-extensions` 4.16.0, both hash-locked; that the wheel was built from that commit is not verified. Its extension module reports `object_store` 0.14.2. Run through this study's launcher and adapter. Canonical record: [`data/tool.json`](data/tool.json). |
-| Exercised coverage | Groundwork: the one adapter mode, `stream-jsonl`, ran locally against an S3 emulator (a 321-object bucket of awkward keys, unsigned and signed, five prefixes, and a bucket of keys the library cannot parse) and against the pinned Go replay server (fixtures of 2,048 and 3,000 objects and a 128-object prefix). Nothing ran on AWS S3 or on GCP Batch. Release: none (section above). |
+| Exercised coverage | Groundwork: the one adapter mode, `stream-jsonl`, ran locally against an S3 emulator (a 321-object bucket of awkward keys, unsigned and signed, five prefixes, and a bucket of keys the library cannot parse) and against the pinned Go replay server (fixtures of 2,048 and 3,000 objects and a 128-object prefix). In groundwork nothing ran on AWS S3 or on GCP Batch. Release: one FourCast row (section above). |
 | Correctness and verifier | No verifier verdict exists. Locally, normalized keys matched the fixture keys one for one where the library leaves keys unchanged. |
 | Smoke observation | Groundwork, one local run: the replay server counted 3 requests in all, each a 2xx page request, for a 2,048-object listing that the adapter normalized to 2,048 rows. A single local observation, not study smoke, not a receipt and not a benchmark result. |
 | Results | No benchmark or comparative result exists for obstore. |
@@ -43,7 +68,7 @@ no checkpoint or resume. Full account: [`docs/mechanism.md`](docs/mechanism.md).
 
 | Mode | Upstream purpose | What this study exercised |
 | --- | --- | --- |
-| `stream-jsonl` | `obstore.list(store, prefix)`, iterated synchronously; the launcher writes each row as one JSON line. | Groundwork: emulator and replay runs above. Default mode for plans. Release: none. |
+| `stream-jsonl` | `obstore.list(store, prefix)`, iterated synchronously; the launcher writes each row as one JSON line. | Groundwork: emulator and replay runs above. Default mode for plans. Release: one FourCast row (section above). |
 | Arrow batches (`return_arrow=True`) | The same listing as Arrow record batches. | Not offered; needs a further pinned dependency and an owner decision. |
 | `collect()` | The whole listing in memory at once. | Not offered. |
 | Async iteration, `list_with_delimiter`, offset listing | Async consumption, one directory level, listing from a start key. | Not exercised in either layer. |
@@ -104,8 +129,9 @@ Claim IDs resolve in [`data/claims.json`](data/claims.json).
 
 ### Unverified claims
 
-Two propositions are recorded `unverified`: behaviour at millions of keys
-(`behaviour-at-scale`) and the `2xx` error-body case above.
+Two propositions are recorded `unverified`: whether wall time and peak memory
+follow the one-page model at millions of keys (`behaviour-at-scale`) and the
+`2xx` error-body case above.
 
 ### Harness and verifier blockers
 
@@ -118,14 +144,15 @@ Two propositions are recorded `unverified`: behaviour at millions of keys
 
 ### Coverage gaps and benchmark questions
 
-- Nothing has run on AWS S3, on GCP Batch or at scale, and retries were not
-  deliberately exercised (none appeared in the observed request totals). The
+- Groundwork ran nothing on GCP Batch or at scale; the current release's one
+  row (section above) listed the 4.08M-key FourCast fixture on replay. Nothing
+  has run on AWS S3, and retries were not deliberately exercised (none appeared in the observed request totals). The
   emulator and Go replay listings ran under a 2 GiB container limit (the stub
   capture under none); peak memory and how close any run came to the limit
   were not measured, and memory pressure was not deliberately tested. No
   verifier has produced a verdict.
 - The 2026-12 replay screen places obstore in the serial class, on the first
-  rung only; its addendum plan has not run.
+  rung only; its addendum ran (section above).
   [`docs/running.md`](docs/running.md#on-the-replay-instrument)
 
 ## Navigate this directory

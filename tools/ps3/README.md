@@ -3,30 +3,75 @@
 [pS3](https://github.com/jboothomas/ps3) ("parallel S3") is a Go command-line tool that lists an entire S3 bucket by discovering key prefixes through a brute-force character walk and then paginating them in parallel, printing each object as a plain text line.
 It is an unmaintained single-author project that cuts no releases or tags and is licensed GPL-3.0; this study reviewed and ran the upstream project itself at pinned default-branch HEAD `9428492`, not a fork.
 
-> **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
-> Completed the 4.08M-object fixture with a count that matched it, in 369.3 s (`ps3.55c79d26bce0.s1`); the wider arm reached the 1,800 s cap without a count.
-> The release is diagnostic: no attempt in it carries `purpose = measurement`, so
-> nothing here is a calibrated benchmark or a ranking. Report and data:
-> [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
+> **Study status (2026-12 releases).** This tool's standing in the current releases:
+> Prefix-count 500 completed every fixture it entered with the staged count, to the 13.9M-key flat fixture, and ran the NARA timed stage; prefix-count 5000 is unresolved on FourCast.
+> Each current release is diagnostic: its ceiling permits no wall-time comparison
+> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
+> a field of that row: the timed stages' `measurement` rows keep their release's
+> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
 
-The release `2026-09-scale-diagnostics` is diagnostic: it settles what ran, what each run returned, and how much memory it used; no row in it is a calibrated measurement, and nothing here is a ranking.
-In the release pS3 ran as version 0.1.16 in one adapter mode, `list` (upstream `list-objects-v2`), at its fixed width of 256, under a scoped list-only credential. No fixture count was staged for FourCast in this release; "count matched" on this page means the capture report's 4,081,170 from the study's working notes, not a release field.
+Its rows are in
+[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md)
+and [`2026-12-nara-timed`](../../results/2026-12-nara-timed/REPORT.md). pS3 ran
+as version 0.1.16 in one adapter mode, `list`, at prefix-count 500 (default) and
+5000; its pager holds at most 256 requests, the width every row records, and its
+prefix discovery is uncapped. It signs its requests.
 
-| fixture | attempts | outcomes | timing grades of completed rows | row cited in the report |
-| --- | ---: | --- | --- | --- |
-| FourCast 4.08M | 12 | FAILED 1, SUCCEEDED 11 | `NOT_APPLICABLE` 3, `PRESSURE_DEGRADED` 1, `CAPACITY_FAILED` 4, `TIMING_VALID` 3 | `ps3.55c79d26bce0.s1` (dispositions); `ps3.31a9e4da68b2.s1` (largest fixture attempted, the wide arm) |
+| fixture | subject vCPUs | configuration | purpose | outcome | timing grade | attempts | release |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| FourCast | 2 | `list` c256, prefix-count 500 | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `ps3.10584f53708d.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `list` c256, prefix-count 5000 | diagnostic | no bound evidence | — | `ps3.0b5e4e28d5ae.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `list` c256, prefix-count 5000 | diagnostic | timed out (subject exit 124), no count | `PRESSURE_DEGRADED` | `ps3.0b5e4e28d5ae.s2` | `2026-12-functional-screen` |
+| FourCast | 2 | `list` c256, prefix-count 5000 | diagnostic | completed, 4,081,170 / 4,081,170 | `PRESSURE_DEGRADED` | `ps3.e6de221da23e.s1` | `2026-12-functional-screen` |
+| NARA | 2 | `list` c256, prefix-count 500 | diagnostic | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `ps3.34539fc09381.s1` | `2026-12-functional-screen` |
+| NARA | 8 | `list` c256, prefix-count 500 | diagnostic | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `ps3.2aa24f457863.s1`, `ps3.841e3c620f3c.s1`, `ps3.a6a08b689b38.s1` | `2026-12-nara-timed` |
+| NARA | 8 | `list` c256, prefix-count 500 | measurement | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `ps3.57d25bb903a3.s1`, `ps3.57d25bb903a3.s2`, `ps3.57d25bb903a3.s3` | `2026-12-nara-timed` |
+| flat | 2 | `list` c256, prefix-count 500 | diagnostic | completed, 13,868,442 / 13,868,442 | `TIMING_VALID` | `ps3.9f9017fe3119.s1` | `2026-12-functional-screen` |
 
-Largest fixture attempted: FourCast 4.08M. No larger one was scheduled because of request amplification: the wide arm issued 469,241 replay requests for a 4,082-page fixture (`replay.requests` in the row). That arm, at `--prefix-count 5000`, reached the 1,800 s cap without a count (`ps3.31a9e4da68b2.s1`). It also ran against a replay server capped at 512 concurrent requests and graded `PRESSURE_DEGRADED`, so its wall is not clean; "not carried further" is a study decision, not a measured limit of the tool.
+One table row groups the attempts that share a fixture, configuration, purpose,
+outcome and grade; each attempt's role (rung, control, revisit, instrument
+qualification, calibration arm or measurement block) is in its release's report.
+"a / b" is the row count against the staged count, not key-by-key verification.
+A timing grade describes how the replay instrument delivered its latency
+treatment, not whether the tool succeeded
+([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
+"—" marks a row with none. Each subject's memory ceiling was 8 GiB in the screen
+and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
+timed stages and the scale extension.
 
-Where the setup was not equal: the replay concurrency cap on pS3's wide arm was 512 concurrent requests, against 4,096 for its completing arm (`ps3.31a9e4da68b2.s1`, `ps3.55c79d26bce0.s1`).
+Largest fixture attempted: flat, 13,868,442 staged keys, in the screen; NARA in
+the timed stage. The selection set prefix-count 500 aside at its first
+preference, all five contract fields, so it ran no post-selection diagnostic
+([the selection](../../results/2026-12-functional-screen/REPORT.md#the-selection)),
+and the blockchain stage's rule advanced two other tools
+([blockchain report](../../results/2026-12-blockchain-diagnostics/REPORT.md#who-is-behind-this)).
+Prefix-count 5000 went no further than FourCast: its first attempt has no bound
+evidence, its one replacement timed out on a `PRESSURE_DEGRADED` attempt, and a
+revisit under a 7,200 s limit completed on a `PRESSURE_DEGRADED` attempt, so the
+cell stays unresolved as registered
+([FourCast rows](../../results/2026-12-functional-screen/REPORT.md#fourcast-minimum-4082-pages);
+[controls and revisits](../../results/2026-12-functional-screen/REPORT.md#controls-and-revisits)).
 
-A timing grade (`TIMING_VALID`, `PRESSURE_DEGRADED`, `CAPACITY_FAILED`, `INSUFFICIENT_EVIDENCE`, `NOT_APPLICABLE`) describes how well the replay instrument delivered its declared latency treatment on that row, not whether the tool succeeded; the definitions are in [`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment).
+pS3 returns key, size and mtime. In both releases each completed pS3 attempt
+recorded one 4xx answer, which neither report explains
+([screen](../../results/2026-12-functional-screen/REPORT.md#request-counts-the-rows-do-not-explain);
+[NARA stage](../../results/2026-12-nara-timed/REPORT.md#the-18-measurement-rows)).
+Its signed rows named the credential secret's latest version, and which version
+each received is not recorded
+([disclosures](../../results/2026-12-functional-screen/REPORT.md#disclosures)).
 
-Report: [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md); findings page: [`RESULTS.md`](../../RESULTS.md); rows: [`results/2026-09-scale-diagnostics/attempts.jsonl`](../../results/2026-09-scale-diagnostics/attempts.jsonl).
+**Historical (2026-09-scale-diagnostics).** In the September 2026 release, the
+Java-era scale diagnostics, pS3 ran as 0.1.16 on FourCast only. Its rows and
+their reading are in
+[that report](../../results/2026-09-scale-diagnostics/REPORT.md); below this
+section, "the release" and "Release update" refer to that release.
 
-The rows are an allowlisted public projection of the campaign ledger; the original result files and logs are private. The receipts under `receipts/` in this directory are groundwork evidence and do not cover the release rows.
+The rows are an allowlisted public projection of each campaign's ledger; the
+original result files and logs are private. Everything below this section is the
+groundwork layer, and the receipts under `receipts/` in this directory are
+groundwork evidence that does not cover the release rows.
 
 ## At a glance
 
@@ -37,7 +82,7 @@ Groundwork subject: the pinned build, smoke runs and source study from August 20
 | Tested subject | pS3 v0.1.16 at pinned upstream HEAD `9428492` (no fork). The source does not compile, so the study runs upstream's committed prebuilt amd64 binary `pS3.0-1-16` inside a study container, under qemu emulation on an arm64 runner. Full canonical identity is in [`data/tool.json`](data/tool.json). |
 | Exercised coverage | During groundwork: no listing was produced. Only capability and build probes ran: `--version`/`--help`, one anonymous `list-objects-v2` attempt, and a native source-compile attempt. `list-object-versions` and `head-objects` were not exercised during groundwork or in the release. Scale behaviour was not exercised during groundwork; the release ran `list` on fixtures to 4.08M objects (section above). |
 | Correctness / verifier | Blocked during groundwork. pS3 has no unsigned request path, so under `CREDS=none` every listing mode is blocked and the verifier had no output to check. In the release the cited row's count matched the fixture (section above); that is cardinality agreement, not key-by-key verification. |
-| Results | No calibrated benchmark or comparative result exists in this study. The current release's rows for this tool (section above) are diagnostic; smoke timing and memory values in this table describe single groundwork runs. |
+| Results | No calibrated benchmark or comparative result exists in this study. Of the current releases' rows for this tool (section above), three NARA-stage rows have purpose `measurement` and the rest are diagnostics; every one sits in a diagnostic release whose ceiling permits no wall-time comparison. Smoke timing and memory values in this table describe single groundwork runs. |
 | Smoke observation | The one anonymous `list-objects-v2` attempt exited 1 with no listing; separately, an unpromoted observation recorded a bare no-credentials environment returning exit 0 with empty output. These are single-run groundwork facts, not benchmark results — both are claimed and cited under [What we learned](#what-we-learned). |
 
 ## How it works

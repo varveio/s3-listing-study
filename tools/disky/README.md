@@ -2,20 +2,27 @@
 
 [disky](https://github.com/Open-Athena/disky) lists a bucket to Parquet shards as the first step of a storage-usage analyser; its adaptive mode, `disk-tree bulk-list -a`, starts from one key range and lets a worker that is two pages into a range queue the upper part of what remains, cut at a synthesized key, when another is idle and such a key fits; the worker that takes it sends a `HeadObject` on that key before listing from it.
 The study builds the lister from commit `1e0b516` of the project's `cloud` branch, since it has no release; the command still carries the project's former name, `disk-tree`.
-Varve, which maintains this study, builds Swath, whose range engine is this mode's closest neighbour on the roster; the same rules apply to both, as [Provenance](#provenance) says.
 
-> **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
-> Not in the release: disky had no entry when the release's campaigns ran.
-> The release is diagnostic: no attempt in it carries `purpose = measurement`, so
-> nothing here is a calibrated benchmark or a ranking. Report and data:
-> [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
+> **Study status (2026-12 releases).** This tool's standing in the current releases:
+> No rows: on replay its adaptive mode sends `HeadObject`, which the servers used do not answer, and it lists only signed, which kept it out of the live stage.
+> Each current release is diagnostic: its ceiling permits no wall-time comparison
+> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
+> a field of that row: the timed stages' `measurement` rows keep their release's
+> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
 
-No rows. disky ran in no mode on any fixture of `2026-09-scale-diagnostics`,
-so the largest fixture attempted is none and there is no setup asymmetry to
-report. Everything below this section is the groundwork layer: one source
-derivation and local observations of a build from the pinned commit.
+**No rows.** disky has no attempt in the current releases
+([what has not run](../../results/2026-12-functional-screen/REPORT.md#what-has-not-run)).
+On the replay server its adaptive mode sends `HeadObject`, which the server
+configurations used do not answer; a newer server build has an opt-in
+implementation that these releases neither enable nor qualify. It was not in the
+live stage either: it lists only signed, and the access check had the signing
+role's `HeadObject` of an existing key answered 403. The largest fixture
+attempted is therefore none.
+
+Everything below this section is the groundwork layer; the receipts under
+`receipts/` in this directory are groundwork evidence.
 
 ## At a glance
 

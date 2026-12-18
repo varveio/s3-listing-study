@@ -1,34 +1,62 @@
 # AWS CLI
 
 [aws-cli](https://github.com/aws/aws-cli) is AWS's official command-line client; it lists an S3 bucket through the `ListObjectsV2` continuation-token paginator and prints the keys as text, JSON, or one of several other output formats.
-It exposes two independent listing surfaces — the high-level `aws s3 ls` and the low-level `aws s3api list-objects-v2` (plus the legacy V1 `list-objects` and `list-object-versions`) — both serial and single-threaded, with no listing-concurrency knob anywhere; aws-cli is also the study's pinned harness client, at version 2.36.0 — one patch behind the 2.36.1 the groundwork and the release ran, while this page now describes 2.44.1 — so a sibling build produces the listings every other tool is checked against.
+It exposes two independent listing surfaces — the high-level `aws s3 ls` and the low-level `aws s3api list-objects-v2` (plus the legacy V1 `list-objects` and `list-object-versions`) — both serial and single-threaded, with no listing-concurrency knob anywhere; aws-cli is also the study's pinned harness client, at version 2.36.0 — one patch behind the 2.36.1 the groundwork and the 2026-09 release ran, while this page now describes 2.44.1 — so a sibling build produces the listings every other tool is checked against.
 
-> **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
-> Completed the 4.08M-object fixture with a count that matched it, in 700.0 s (`aws-cli.a7d9377bd706.s1`); serial by construction and not carried further.
-> The release is diagnostic: no attempt in it carries `purpose = measurement`, so
-> nothing here is a calibrated benchmark or a ranking. Report and data:
-> [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
+> **Study status (2026-12 releases).** This tool's standing in the current releases:
+> Completed FourCast on replay with the staged count (`aws-cli.33f3194f1d58.s1`) and provided the live stage's two reference listings; serial, run on the first rung only.
+> Each current release is diagnostic: its ceiling permits no wall-time comparison
+> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
+> a field of that row: the timed stages' `measurement` rows keep their release's
+> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
 
-The release `2026-09-scale-diagnostics` is diagnostic: it settles what ran, what each run returned, and how much memory it used; no row in it is a calibrated measurement, and nothing here is a ranking.
-In the release aws-cli ran as version 2.36.1 in one adapter mode, `s3api-v2-text`. No fixture count was staged for FourCast in this release; "count matched" on this page means the capture report's 4,081,170 from the study's working notes, not a release field.
+Its rows are in
+[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md).
+aws-cli ran as version 2.44.1 in one adapter mode, `s3api-v2-text`, serial and
+unsigned.
 
-| fixture | attempts | outcomes | timing grades of completed rows | row cited in the report |
-| --- | ---: | --- | --- | --- |
-| FourCast 4.08M | 9 | SUCCEEDED 8, CANCELLED 1 | `TIMING_VALID` 6, `NOT_APPLICABLE` 1, `PRESSURE_DEGRADED` 1 | `aws-cli.a7d9377bd706.s1` |
+| fixture | subject vCPUs | configuration | purpose | outcome | timing grade | attempts | release |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| FourCast | 2 | `s3api-v2-text` | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `aws-cli.33f3194f1d58.s1` | `2026-12-functional-screen` |
+| FourCast, live bucket | all 8 | `s3api-v2-text` | diagnostic | completed, 4,081,170 (no staged count) | — | `aws-cli.c1e164fa98c1.s1`, `aws-cli.c1e164fa98c1.s2` | `2026-12-functional-screen` |
 
-Largest fixture attempted: FourCast 4.08M. No larger one was scheduled because aws-cli lists through one serial `ListObjectsV2` chain with no listing-parallelism control, so the 143M-object fixture would be about 143,000 sequential pages (a reading of the tool's source, not a release field); "not carried further" is a study decision, not a measured limit of the tool.
+One table row groups the attempts that share a fixture, configuration, purpose,
+outcome and grade; each attempt's role (rung, control, revisit, instrument
+qualification, calibration arm or measurement block) is in its release's report.
+"a / b" is the row count against the staged count, not key-by-key verification.
+A timing grade describes how the replay instrument delivered its latency
+treatment, not whether the tool succeeded
+([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
+"—" marks a row with none. Each subject's memory ceiling was 8 GiB in the screen
+and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
+timed stages and the scale extension.
 
-A timing grade (`TIMING_VALID`, `PRESSURE_DEGRADED`, `CAPACITY_FAILED`, `INSUFFICIENT_EVIDENCE`, `NOT_APPLICABLE`) describes how well the replay instrument delivered its declared latency treatment on that row, not whether the tool succeeded; the definitions are in [`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment).
+Largest fixture attempted: FourCast, 4,081,170 staged keys, on replay. The two
+live rows listed the live FourCast bucket as the live stage's opening and
+closing references, and their counts agree
+([the live stage](../../results/2026-12-functional-screen/REPORT.md#the-live-stage)).
+No later rung was run: rule 3 runs a single continuation chain on the first rung
+only
+([outcome matrix](../../results/2026-12-functional-screen/REPORT.md#outcome-matrix)).
 
-Report: [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md); findings page: [`RESULTS.md`](../../RESULTS.md); rows: [`results/2026-09-scale-diagnostics/attempts.jsonl`](../../results/2026-09-scale-diagnostics/attempts.jsonl).
+aws-cli returns all five contract fields.
 
-The rows are an allowlisted public projection of the campaign ledger; the original result files and logs are private. The receipts under `receipts/` in this directory are groundwork evidence and do not cover the release rows.
+**Historical (2026-09-scale-diagnostics).** In the September 2026 release, the
+Java-era scale diagnostics, aws-cli ran as 2.36.1 on FourCast only. Its rows and
+their reading are in
+[that report](../../results/2026-09-scale-diagnostics/REPORT.md); below this
+section, "the release" and "Release update" refer to that release.
+
+The rows are an allowlisted public projection of each campaign's ledger; the
+original result files and logs are private. Everything below this section is the
+groundwork layer, and the receipts under `receipts/` in this directory are
+groundwork evidence that does not cover the release rows.
 
 ## At a glance
 
-Groundwork subject: the pinned build, smoke runs and source study from July–August 2026, on 2.36.1. The capsule was retargeted to 2.44.1 on 2026-12-16; nothing has run on 2.44.1 beyond the local observations named below. The current release's rows are in the section above.
+Groundwork subject: the pinned build, smoke runs and source study from July–August 2026, on 2.36.1. The capsule was retargeted to 2.44.1 on 2026-12-16; on 2.44.1, beyond the local observations named below, only the current releases' rows in the section above have run.
 
 | Question | Current answer |
 | --- | --- |
@@ -113,8 +141,9 @@ resolve in [`data/claims.json`](data/claims.json).
   injection of the timeouts, or of retries against S3
   (`timeout-retry-behavior-under-fault`); the retarget's retry probe ran
   against a local stand-in only.
-- Nothing has run on 2.44.1 through the benchmark worker: the release rows and
-  every groundwork receipt are 2.36.1, and the 2.44.1 checks are observations
+- On 2.44.1 only the current releases' rows (section above) ran through the
+  benchmark worker: the 2026-09 release rows and every groundwork receipt are
+  2.36.1, and the 2.44.1 checks are observations
   ([`docs/running.md`](docs/running.md#2441-retarget-checks-observations-not-receipts)).
 - The buffered `--output json`/`yaml`/`table` path was not driven to a
   many-million-key OOM; whether it OOMs at scale is unsettled by smoke.

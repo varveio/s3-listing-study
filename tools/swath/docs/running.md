@@ -443,9 +443,10 @@ What it does not show:
 
 ## Not run
 
-No attempt of this subject has run through the replay instrument, on GCP
-Batch, against AWS S3, or at any scale beyond 318 objects, and no verifier
-verdict exists for it. `tool.json` records smoke as not run, verification as
+Beyond the release rows on the
+[tool page](../README.md#in-the-current-release), which ran through the replay
+instrument on GCP Batch, no attempt of this subject has run at any scale beyond
+318 objects; none has run against AWS S3, and no verifier verdict exists for it. `tool.json` records smoke as not run, verification as
 not attempted and benchmark eligibility as undecided. Request counts per key,
 end-check cost, peak memory, throughput and the incidence of pages that hide
 keys are recorded as `unverified` (claims `request-count-unmeasured`,
