@@ -131,9 +131,9 @@ finding 1.
 ## Which tool is fastest?
 
 This page does not say, and the December releases do not allow it to. Each
-release's `attempts.jsonl` records every run's elapsed time, and the
+release's `attempts.jsonl` records elapsed time where available, and the
 [detail tables](docs/results-2026-12.md#the-rows-by-fixture) show it for
-selected runs, but it is a fact about that one run, not a ranking:
+selected runs. Each time describes that run alone, not a ranking:
 
 - **The replay server is not S3.** It answers every request of one kind
   after the same fixed delay, with no slow tail and no throttling.
