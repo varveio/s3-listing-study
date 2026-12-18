@@ -128,21 +128,46 @@ a limit shorter than the walk needs, and completed under a longer one.
 ² At prefix count 500. Prefix count 5000 is the unresolved setting in
 finding 1.
 
-## Which tool is fastest?
+## How fast was each tool?
 
-This page does not say, and the December releases do not allow it to. Each
-release's `attempts.jsonl` records elapsed time where available, and the
-[detail tables](docs/results-2026-12.md#the-rows-by-fixture) show it for
-selected runs. Each time describes that run alone, not a ranking:
+Each December release publishes elapsed times where available, and the
+figures from the one stage that ran each tool three times are below. They
+describe each configuration separately. The releases permit no comparison
+by elapsed time, within or across tools, and no ranking. Four reasons:
 
 - **The replay server is not S3.** It answers every request of one kind
   after the same fixed delay, with no slow tail and no throttling.
 - **Most runs happened once.** One stage ran each of its six tools three
   times on NARA; nearly everything else is a single run.
-- **The tools do different work.** Some return five fields per key and some
-  two, and each tool's time includes writing its own output.
+- **The tools do different work.** s3p, s7cmd and Swath return all five
+  fields (key, size, ETag, modification time and storage class). DataChain
+  omits storage class, ps3 omits ETag and storage class, and Daft returns
+  only key and size. Each tool's time includes writing its own output.
 - **The stages used different machines.** The first gave each tool 2 vCPUs,
   the later ones 8.
+
+The NARA stage: 13,540,310 keys, 8 vCPUs for the tool, three runs per tool
+on the same machine setup. Tools are in alphabetical order.
+
+| tool | setting | elapsed, median of three | CPU seconds | peak memory |
+| --- | --- | ---: | ---: | ---: |
+| Daft | width 8 | 613.2 s | 134 to 144 | 2.1 GiB |
+| DataChain | range listing on | 59.6 s | 152 to 170 | 0.14 GiB |
+| ps3 | prefix count 500 | 636.7 s | 446 to 530 | 1.2 GiB |
+| s3p | width 100 | 308.2 s | 329 to 373 | 0.23 GiB |
+| s7cmd | width 64, depth 2 | 346.6 s | 169 to 183 | 0.25 to 0.28 GiB |
+| Swath | width 16 | 78.2 s | 30 to 31 | 2.0 to 2.1 GiB |
+
+Swath alone ran at a non-default setting. Its default width of 64 produced
+too few resource samples in the NARA screen, so the registered admission
+rule selected width 16. Four additional width-64 diagnostics completed with
+the expected count. All four were ungraded (`INSUFFICIENT_EVIDENCE`) and are
+left out of the table; their rows are in the
+[detail page](docs/results-2026-12.md#nara-8-subject-vcpus-2026-12-nara-timed).
+
+Times for the other buckets are in the
+[detail tables](docs/results-2026-12.md#the-rows-by-fixture), and each
+release's `attempts.jsonl` records elapsed time for every run that has one.
 
 ## What about a billion keys?
 
