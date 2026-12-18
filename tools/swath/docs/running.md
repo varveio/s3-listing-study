@@ -162,10 +162,15 @@ record it separately in their summaries.
 ## What the normaliser accepts and refuses
 
 [`../adapter/normalize.py`](../adapter/normalize.py) turns each product into
-the five-field contract. The worker's row count (`count_rows`) and the
-verifier's normalization run one pipeline: every row is decoded and validated
-as a contract record in both, so a product one refuses the other refuses,
-with the one exception stated under **Known gap**.
+the five-field contract. For the two text modes, the worker's row count
+(`count_rows`) and the verifier's normalization run one pipeline: every row is
+decoded and validated as a contract record in both, so a text product one
+refuses the other refuses, with the one exception stated under **Known gap**.
+For a dataset the worker's count decodes no rows: it checks the manifest and
+the run report, then counts the parts the manifest names from their Parquet
+metadata (the end of **Dataset** below says which checks it makes). Row-level
+validation of a dataset is the verifier's alone, so a dataset the count
+accepts can still be refused by `normalize`.
 
 **Its boundary.** The normaliser accepts a product when every row is
 representable as a contract row and the product passes every check it can
@@ -184,10 +189,12 @@ present; whatever follows the mode is taken as the prefix literally, so a
 prefix spelled like one of its options (`--input`, `--config=x/`, `-h`) is
 still a prefix. And DuckDB interprets the paths it is given (glob syntax
 selects other files; a `column=value` directory adds or overrides a column),
-so a part is never read from the dataset's own path: each is copied into a
-private temporary directory while it is hashed, and its footer and rows are
-read from that copy, under a fixed plain name, with Hive partitioning, name
-unions and file-name columns turned off. The directory is made under `TMPDIR`,
+so a part is never read from the dataset's own path. The verifier copies each
+part into a private temporary directory while it is hashed, and reads its
+footer and rows from that copy, under a fixed plain name, with Hive
+partitioning, name unions and file-name columns turned off. The worker's count
+hashes nothing: it reads only each part's Parquet metadata, through a symlink
+with a fixed name in such a directory. Either directory is made under `TMPDIR`,
 whatever its spelling (spaces, `=` and Unicode are read literally), unless
 that path holds glob syntax or is not valid UTF-8 (DuckDB binds the path as
 text), in which case under the system's own temporary directory; a dataset
@@ -206,8 +213,10 @@ Python's `datetime`, whose years start at 1: Swath converts a LastModified
 with an offset to UTC and can write year 0000, and every instant from
 0000-01-01 to 9999-12-31 UTC, the span contract v2's four-digit year can
 represent, is accepted. The binary also writes `-0001` and `10000` when an
-offset carries an instant past either end; those products are refused, in
-every mode and by both paths (the early-times observation keeps both kinds). Keys are full bucket keys. It refuses: a
+offset carries an instant past either end; those products are refused by the
+verifier in every mode, and by the worker's count in the two text modes; the
+worker's count of a dataset reads no rows, so it accepts one with its row
+count (the early-times observation keeps both kinds). Keys are full bucket keys. It refuses: a
 header missing a contract column or carrying a versions column; an escape
 Swath does not write, in any field of the row, projected or not; a null key; a
 row whose field count differs from the header's; a blank line inside the
@@ -259,7 +268,16 @@ outside its part's bounds. Unknown columns are otherwise ignored, as the
 format allows. The rules are upstream's `docs/format/manifest.md`,
 `docs/format/schemas.md`, `docs/format/swath-metadata.md`, `docs/dataset.md`
 and `reader/schema.go` at the tag, cited in the normaliser. The rows' sizes
-must also sum to the manifest's committed object bytes.
+must also sum to the manifest's committed object bytes. The worker's count
+makes the manifest, scope and coverage checks above, the checks on part names,
+bounds as the manifest records them, and sizes on disk, and the run-report and
+`run.json` checks below; then, from each part's Parquet metadata, it requires
+every column chunk's value count to equal its row group's row count, the row
+groups to sum to the footer's row count and to the manifest's entry, and a
+`count(*)` over the parts the manifest names to equal the manifest's total; a
+part DuckDB cannot read is refused. The SHA-256, the footer stamps, the
+schema, the row checks (null, length, prefix, order and part bounds) and the
+object-size sum are the verifier's alone.
 
 **The run-report cross-check.** Exit 0 does not mean a complete listing:
 when a stdout run's error is detected as a broken pipe, Swath reports
@@ -311,7 +329,15 @@ establish that an accepted listing is complete.
 **What the agreement tests cover.** `benchmark/tests/test_adapters.py` runs
 each payload below through both `count_rows` (handed the sink, as the worker
 does) and `normalize.py` (handed the product as the verifier stages it) and
-requires the same accept or refuse, with the same row count on accept. From
+requires the same accept or refuse, with the same row count on accept, except
+for the dataset defects only row-level validation sees, where the count
+accepts with its stated row count and `normalize` refuses: a part whose
+SHA-256 disagrees with the manifest, a DuckDB-written part without the footer
+stamps, one with the stamps and an optional key, a manifest maximum key that
+is not the part's last key, and a second part whose manifest bounds come after
+the first's but whose rows do not (the `SWATH_VERIFIER_ONLY` set), and the
+real datasets holding a TAB key or years -0001 and 10000. A footer whose
+metadata counts disagree with each other is refused by both. From
 the committed observations: the three modes' 318-row products, valid; the
 empty and 30-key prefix products, each valid for its own prefix and refused
 for another; products listed under `-a/`, `--input`, `--dataset`, `--config`,
@@ -320,7 +346,8 @@ refused for each other's prefix; a whole-bucket product refused for an
 option-shaped prefix; datasets placed under `size=42`, `storage_class=GLACIER`,
 `etag=xyz` and `key=cde` directories, and under `evidence[1]` beside a
 different `evidence1`, each read as its own bytes; a real multi-part dataset;
-and a real product holding a TAB key, refused by both. Derived from those products: each text content defect (escapes, null
+and a real product holding a TAB key, refused by both in the text modes and
+by the verifier for a dataset. Derived from those products: each text content defect (escapes, null
 key, timestamps, field counts, blank lines, ASCII, key length, truncation,
 missing LF, header, an object size changed at the same length) and a valid
 year-0001 variant, the release binary's own products for years 0000, 0001 and
@@ -337,7 +364,8 @@ and each case must be refused for its own stated reason, not merely refused.
 Three schema shapes (a case-colliding column, a registered column nested in a
 group, an optional key) are also checked against a stand-in for the footer
 query, which isolates the schema walk from the stamps and the rows; a
-DuckDB-written part with an optional key is refused in the table too. Not covered: products a real binary
+DuckDB-written part with an optional key is refused in the table too, by the
+verifier. Not covered: products a real binary
 cannot produce here, such as a key that is not UTF-8 or longer than 1,024
 bytes (the emulator would not store one).
 
