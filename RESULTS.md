@@ -19,7 +19,7 @@ this section claims no more than that permits.
 
 | release | what ran | subject vCPUs |
 | --- | --- | ---: |
-| [`2026-12-functional-screen`](results/2026-12-functional-screen/REPORT.md) (tagged) | thirteen tools, 28 configurations, each once on FourCast, then NARA and flat if it passed; the two selected configurations once on blockchain; ten controls and revisits; a four-cell live stage on the FourCast bucket | 2 (live stage: 8) |
+| [`2026-12-functional-screen`](results/2026-12-functional-screen/REPORT.md) (tagged) | thirteen tools, 28 configurations, each once on FourCast; fourteen of them then on NARA and thirteen on flat; the two selected configurations once on blockchain; ten controls and revisits; a four-cell live stage on the FourCast bucket | 2 (live stage: 8) |
 | [`2026-12-nara-timed`](results/2026-12-nara-timed/REPORT.md) | six tools, one configuration each, three measurements per configuration on NARA, and four ungraded Swath width-64 diagnostics | 8 |
 | [`2026-12-blockchain-diagnostics`](results/2026-12-blockchain-diagnostics/REPORT.md) | Swath and DataChain on blockchain; one of three registered measurement blocks ran | 8 |
 | [`2026-12-scale-extension`](results/2026-12-scale-extension/REPORT.md) | single diagnostics: Swath, DataChain and s7cmd on NBM, rclone on blockchain | 8 |
@@ -29,9 +29,10 @@ this section claims no more than that permits.
 Thirteen listing tools ran against replay copies of five real buckets,
 served by a local server that answers `ListObjectsV2` with a fixed delay per
 request shape. In a functional screen at 2 subject vCPUs, each configuration
-ran on FourCast (4.08 million keys) and, if it passed and was neither a serial
-nor a harness-assisted mode, on NARA (13.54 million) and a flat namespace
-(13.87 million); the two configurations the screen's rule selected, s7cmd and
+ran on FourCast (4.08 million keys); fourteen then ran on NARA (13.54 million)
+and thirteen on a flat namespace (13.87 million), the serial and
+harness-assisted modes and DataChain's `range_listing` off modes stopping at
+FourCast under the screen's rules; the two configurations the screen's rule selected, s7cmd and
 s3p, then ran once on the 143-million-key blockchain fixture and once against
 the live FourCast bucket. Later stages gave the subject 8 vCPUs: six tools ran
 three measurements each on NARA, Swath and DataChain ran on blockchain,
@@ -334,11 +335,13 @@ NBM fixture is Java-era Parquet parts read by the Go server's legacy reader;
 these are the first committed attempts to serve it on a Go server, and
 nothing here qualifies that reader.
 
-#### Blockchain (three releases, two allocations)
+#### Blockchain (three releases, three allocations)
 
-The rows of different releases are not compared with each other, and the
-screen's rows ran on a different server image and allocation from the
-later ones.
+The rows of different releases are not compared with each other. The
+screen's rows ran on a different server image from the later ones, and the
+subject and server vCPUs were 2 and 4 in the screen, 8 and 16 in the later
+stages' candidate allocation, and 8 and 48 in the blockchain stage's two
+control attempts.
 
 At 2 subject vCPUs, the post-selection diagnostic (`2026-12-functional-screen`):
 
