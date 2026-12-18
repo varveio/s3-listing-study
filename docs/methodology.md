@@ -2141,8 +2141,8 @@ reported its live Swath rows
 (no reference count exists for a public bucket that keeps changing), its
 elapsed time from process start to exit, its peak memory, and the rate that
 follows from the count and the time. No other tool runs in this stage, so it
-ranks nothing, and no run is compared with a 2026-09 row, which used another
-implementation and another output. These are single runs: a time is a fact
+ranks nothing, and no run is compared with any 2026-09 row; those runs used
+the Java implementation of Swath. These are single runs: a time is a fact
 about that run on that day, not an estimate of what another run would take.
 The release's claim ceiling (`benchmark/docs/publishing.md`, "The claim
 ceiling") is the 2026-09 release's, key for key: `calibrated_replay_benchmark`,
