@@ -467,7 +467,7 @@ replay. Replay is optimistic for that mode.
 | --- | --- | --- |
 | **No rise under load.** A client that pushes S3 above roughly 1,000 requests per second sees higher latency on S3 than replay gives it (the threshold is from Swath's own live runs, recorded in the study's working notes). | favours the fast client | Several release rows ran above that rate, measured as `replay.requests.after` over `wall_seconds`: rclone's NARA walk at about 1,190 to 1,234 requests/s (`PRESSURE_DEGRADED`, six rows), s7cmd's NARA arms at 2,600 to 2,800 (no count returned), and Swath at 1,268 on idc-open-data with no latency treatment. Swath's fastest blockchain row made about 870. Whether live S3 would have slowed any of those rows is not something the rows can say. |
 | **No tail.** Live S3's p99 is 2.5 to 4.5 times its median. Replay has none. | favours everyone; direction between tools depends on their design | all |
-| **No throttling.** Replay never returns `SlowDown`. | favours everyone | all; no single-client live run in this study drew throttling (from the runs' own summaries, not a release field) |
+| **No throttling.** Replay never returns `SlowDown`. | favours everyone | all; Swath's December live scale run reports recorded throttling on `janelia-cosem-datasets` and `its-live-data` (not a release field; the stage's [record](../receipts/swath-live-scale-20261218/RECORD.md)) |
 | **Priced by syntax.** A `delimiter=/` request draws the structure deadline even when it returns 1,000 plain objects, as it does on a flat namespace. | favours delimiter-paging modes on flat fixtures | rclone's walk, s7cmd's drain |
 | **Owner fetch not modelled.** | favours minio-mc's recursive mode | minio-mc |
 

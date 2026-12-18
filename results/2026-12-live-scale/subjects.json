@@ -1,0 +1,26 @@
+{
+  "swath": {
+    "attempts": 5,
+    "capsule_path": "tools/swath/",
+    "image_digests": [
+      "sha256:e1a53cb91305c3a942644006b84e9030eb1e309ef9fa9d77b674ccba657c132e"
+    ],
+    "image_set_sha256": [
+      "42be76582ccd15cf8fd690e8a362dc85709499b1cd2868d322367bfe2a64665e"
+    ],
+    "modes": [
+      "list-dataset"
+    ],
+    "note": "Roles and dispositions are a later layer; this release states only what ran and how it settled.",
+    "platform_sha256": [
+      "f5322c4e500a187ef129aef0653ca9588aba89f9b349bc0f66b5591fab3d1baf"
+    ],
+    "tool": "swath",
+    "tool_slice_sha256": [
+      "c1e08563eef4caef7a417a87b590a1397d19d59c78c1a981f4eaa1ab29a701b8"
+    ],
+    "versions": [
+      "0.6.0"
+    ]
+  }
+}

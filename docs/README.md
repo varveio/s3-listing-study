@@ -18,8 +18,9 @@ For anyone evaluating what this study is, how credible it is, and what it found.
   comparative runs and carrying dated material changes; its status header says
   which sections are the preregistration and which describe what has since run.
 - [`../results/2026-12-functional-screen/REPORT.md`](../results/2026-12-functional-screen/REPORT.md)
-  — the current release's report: the screen's outcome matrix, the selection
-  and its draw, the controls, the live stage, and the limits on every claim.
+  — the December functional screen's report: the screen's outcome matrix,
+  the selection and its draw, the controls, the live stage, and the limits
+  on every claim.
 - [`../results/2026-09-scale-diagnostics/REPORT.md`](../results/2026-09-scale-diagnostics/REPORT.md)
   — the Java-era scale diagnostics: the funnel, the instrument and its
   defect, the per-tool dispositions, and the limits on every claim.
@@ -46,11 +47,11 @@ short summary; [`results-2026-12.md`](results-2026-12.md) and
 [`results-2026-09.md`](results-2026-09.md) hold the detailed findings and
 their supporting attempts.
 
-The current release is `2026-12-functional-screen`: thirteen tools screened
-on the Go replay server under rules committed before the data (one reading
-of the selection order came after the first fixture's attempts), with ten
-controls and a
-four-cell live-S3 stage; its written companion is
+The December functional screen, `2026-12-functional-screen`, has thirteen
+tools screened on the Go replay server under rules committed before the data
+(one reading of the selection order came after the first fixture's
+attempts), with ten controls and a four-cell live-S3 stage; its written
+companion is
 [`../results/2026-12-functional-screen/REPORT.md`](../results/2026-12-functional-screen/REPORT.md).
 The earlier `2026-09-scale-diagnostics` is not superseded: it remains the
 record of the Java-era scale diagnostics, with its companion at
@@ -58,6 +59,10 @@ record of the Java-era scale diagnostics, with its companion at
 Both are **diagnostic** releases: no attempt in either carries
 `purpose = measurement`, so nothing in them is a calibrated benchmark or a
 ranking. The machine-readable ceiling is in each release's `manifest.json`.
+The later December stages each have a release of their own:
+`2026-12-nara-timed`, `2026-12-blockchain-diagnostics`,
+`2026-12-scale-extension` and `2026-12-live-scale` (five single runs of
+Swath on live S3); [`results-2026-12.md`](results-2026-12.md) covers them.
 
 Groundwork findings also exist for every subject and live on those tools' own
 pages, with receipts under `tools/<tool>/receipts/`. Smoke receipts carry

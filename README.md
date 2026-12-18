@@ -34,10 +34,14 @@ from 4 million to 143 million keys.
 There is no speed ranking, on purpose; the results page says why.
 **[Read what we found →](RESULTS.md)**
 
-An earlier release, from September 2026, has the billion-key runs: Swath's
-Java implementation listed 1.07 billion keys on live S3 in under four
-minutes and 10.29 billion in under twenty, on one VM, each once.
-**[The September summary →](docs/results-2026-09.md)**
+In December, Swath (the Go implementation, and the only tool run at this
+size) listed five public buckets on live S3, from 0.70 to 10.29 billion
+keys. Each ran once on its own 64-vCPU VM at a tuned 2,048 workers (Swath's
+default is 64), writing one globally sorted Parquet dataset; the largest
+took 1,537 seconds.
+**[The live scale runs →](RESULTS.md#a-billion-keys-and-more-on-live-s3)**
+September 2026's Java-era runs of the same buckets are in the
+**[September summary →](docs/results-2026-09.md)**
 
 ## Who is behind this
 

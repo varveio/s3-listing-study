@@ -1,0 +1,180 @@
+# Release spec for the public result release `2026-12-live-scale`.
+#
+# This file holds the *release facts*: status, claim ceiling, what is included,
+# what is excluded, the release-level disclosures, and the declared group ->
+# plan attribution. The exporter holds no release facts of its own.
+spec_version: 1
+
+release_id: 2026-12-live-scale
+title: 2026-12 live scale stage, five single runs of Swath on live S3
+# One of: diagnostic | benchmark | erratum.
+status: diagnostic
+
+# The machine-readable ceiling on what this release may be used to claim
+# (benchmark/docs/publishing.md, "The claim ceiling"). The stage's registration
+# fixed it: the 2026-09 release's ceiling key for key, with
+# controlled_replay_diagnostics false because this release holds no replay row.
+# Like 2026-09 it does not state wall_time_comparison. A key a release does not
+# state claims nothing, and only an explicit false strips the rate, so each row
+# carries its derived rate (derived.wall_keys_per_second) as the 2026-09 live
+# Swath rows did. docs/methodology.md, "A live scale stage: five single runs of
+# Swath on live S3 - 2026-12-18", What the stage may be read to say.
+claim_ceiling:
+  controlled_replay_diagnostics: false
+  calibrated_replay_benchmark: false
+  live_s3_performance: false
+  universal_tool_ranking: false
+
+# Every terminal attempt in the source ledger. The stage ran in a ledger of its
+# own (suite swath-live-scale-2026-12), which holds only its five attempts, each
+# group mapped to its plan below; nothing is selected out.
+include: all-terminal
+
+exclusions:
+  - rule: state not in the ledger's TERMINAL_STATES at export time
+    reason: >-
+      A running or queued attempt has no settled outcome. It is not hidden: the
+      manifest records how many rows were skipped for this reason.
+
+withheld_workloads: {}
+
+source_ledger:
+  suite: swath-live-scale-2026-12
+  schema_version: 3
+
+# Release-level disclosures, appended to manifest.json.disclosures verbatim.
+# Each is a short statement with a pointer to the page that holds the full
+# text; the pages, not this file, are the record.
+disclosures:
+  - id: maintainer-builds-swath
+    detail: >-
+      Varve maintains this study and builds Swath, the only tool in this release. Who is
+      behind the study: README.md.
+    affects: every row
+  - id: swath-only
+    detail: >-
+      No other tool ran in this stage, and no other tool has been run on live S3 at this
+      size in the study, so the release ranks nothing and compares no tool with another.
+      docs/methodology.md, "A live scale stage: five single runs of Swath on live S3 -
+      2026-12-18".
+    affects: every row
+  - id: single-runs
+    detail: >-
+      One attempt per bucket, each on a fresh Spot VM, dispatched one at a time in the
+      registered order. Nothing was replaced or re-run. Each row is a single run of one tool
+      on one bucket at one time: no median, spread, calibrated measurement or ranking, and a
+      time is a fact about that run on that day, not an estimate of another run.
+      docs/methodology.md, "A live scale stage: five single runs of Swath on live S3 -
+      2026-12-18"; receipts/swath-live-scale-20261218/RECORD.md.
+    affects: every row
+  - id: width-2048-is-tuning
+    detail: >-
+      Every row ran at --workers 2048, which is not Swath's default width of 64
+      (tools/swath/adapter/command.py). It is tuning, taken from Swath's own published
+      billion-key configuration (its documentation at tag v0.6.0, made with Swath 0.4.0);
+      no other width ran in this stage. docs/methodology.md, "A live scale stage: five
+      single runs of Swath on live S3 - 2026-12-18", Configuration.
+    affects: every row
+  - id: sorted-parquet-chosen-by-maintainer
+    detail: >-
+      Every row is list-dataset, a globally sorted Parquet dataset written to local disk. The
+      maintainer chose it knowing that Swath's own published measurements (Swath 0.4.0, the
+      project's figures, not this study's) record its compressed text output as slower at
+      this size. Elapsed time includes the tool's own output work. docs/methodology.md, "A
+      live scale stage: five single runs of Swath on live S3 - 2026-12-18", The output, a
+      disclosure.
+    affects: every row
+  - id: no-reference-count
+    detail: >-
+      A public bucket that keeps changing has no reference count, so each row's count is
+      what its run returned; no count is checked against an expected one or compared with
+      another. Completeness rests on Swath's own run report and the worker's count checks.
+      receipts/swath-live-scale-20261218/RECORD.md, "What this does not establish".
+    affects: every row
+  - id: products-not-retained
+    detail: >-
+      No run retained its product (none was submitted with --retain-products), so no
+      key-level check of any listing is possible.
+    affects: every row
+  - id: unsigned-from-gcp
+    detail: >-
+      Every row listed unsigned (--anonymous) from a Spot n4-highcpu-64 in GCP us-east1, the
+      whole box (64 vCPU, 128 GiB) to the subject, a 1,500 GB boot disk and no replay server.
+      The path from GCP to each bucket's AWS region is part of every elapsed time.
+      receipts/swath-live-scale-20261218/RECORD.md, "The run".
+    affects: every row
+  - id: throttling-recorded
+    detail: >-
+      Swath's own run reports record S3 throttling in two runs: janelia-cosem-datasets
+      (3,953 throttles, 3,972 retries) and its-live-data (3,272 throttles, 3,283 retries). A
+      third, elevation-tiles-prod, recorded 6 retries and 1 request timeout without
+      throttling. The registered stop rule does not include throttling; the stage continued
+      after each run. These are operator readings of Swath's run report, not release fields.
+      receipts/swath-live-scale-20261218/RECORD.md, "Swath's run report".
+    affects: groups janelia-cosem-datasets, its-live-data, elevation-tiles-prod
+  - id: count-precondition
+    detail: >-
+      The stage ran only on a swath capsule whose count of a dataset is its parts' row total,
+      checked against the manifest and the run report (#109); the earlier count decoded every
+      row after the tool exited and would have outlasted each job. The image set's swath
+      adapter bundle is the one that change pins. docs/methodology.md, "A live scale stage:
+      five single runs of Swath on live S3 - 2026-12-18", Precondition;
+      tools/swath/docs/running.md.
+    affects: every row
+  - id: dispatch-revision-older-than-main
+    detail: >-
+      All five runs were dispatched from harness revision 3b619e03275f and one image set
+      built from it. main moved after that revision (documentation, tests, a freeze of three
+      earlier releases, an edit to tools/swath/docs/running.md); the swath capsule's adapter
+      and build files, the stage's plans and its terms did not change.
+      receipts/swath-live-scale-20261218/RECORD.md, "The run" and "Deviations".
+    affects: every row
+  - id: spend-is-an-estimate
+    detail: >-
+      The stage's settled compute spend, USD 1.1463 of its USD 20.00 ceiling, is an operator
+      estimate from the reserve calculator at the registered, unverified Spot rate for
+      n4-highcpu-64 (benchmark/plans/spot-rates.yaml), not a billed amount; disk charges are
+      excluded. receipts/swath-live-scale-20261218/RECORD.md, "Spend and attempts".
+    affects: REPORT.md
+  - id: prose-cites-private-evidence
+    detail: >-
+      Some statements in REPORT.md rest on Swath's own run reports, the provider exports or
+      the spend calculator rather than on a field of these rows (HTTP attempts, throttles,
+      preemption, spend). The report labels each such statement with its source. The stage's
+      record, receipts/swath-live-scale-20261218/RECORD.md, links the operator readings and
+      identifies the available result and run-report digests.
+    affects: REPORT.md
+  - id: result-digest-conventions
+    detail: >-
+      A row's evidence[] result-json digest is the SHA-256 of the result re-serialised with
+      sorted keys and ASCII escapes; the receipts' result_sha256 is the SHA-256 of the
+      file's stored bytes. benchmark/docs/publishing.md, "Two digests of one result.json".
+    affects: every row with state.evidence RESULT_BOUND
+  - id: counts-stated-beside-2026-09
+    detail: >-
+      A departure from the registration, which said no count would be compared with another
+      release's. After the data, REPORT.md states the 2026-09 count beside this stage's for
+      two buckets, elevation-tiles-prod and janelia-cosem-datasets, as recorded figures with
+      no conclusion drawn. Two runs returning the same count is not a key-by-key
+      verification and does not show a bucket was unchanged. REPORT.md, "Two of the
+      buckets".
+    affects: groups elevation-tiles-prod, janelia-cosem-datasets
+  - id: not-compared-with-other-releases
+    detail: >-
+      This release changes no eligibility, qualification, calibration or selection of any
+      earlier stage and reclassifies no earlier row. No row is compared with a row of
+      2026-09-scale-diagnostics: its live Swath rows ran the Java implementation of Swath,
+      most of them to compressed TSV. No row is compared with a row of any other 2026-12
+      release either. docs/methodology.md, "A live scale stage: five single runs of Swath on
+      live S3 - 2026-12-18", The output, a disclosure.
+    affects: every row
+
+# Group -> committed plan path, one per group of the stage's ledger. Each file
+# has a single commit on main, an ancestor of the harness revision all five
+# groups were dispatched from.
+plans:
+  janelia-cosem-datasets: benchmark/plans/campaigns/swath-live-scale-20261218/janelia-cosem-datasets.yaml
+  sentinel-cogs: benchmark/plans/campaigns/swath-live-scale-20261218/sentinel-cogs.yaml
+  its-live-data: benchmark/plans/campaigns/swath-live-scale-20261218/its-live-data.yaml
+  usgs-lidar-public: benchmark/plans/campaigns/swath-live-scale-20261218/usgs-lidar-public.yaml
+  elevation-tiles-prod: benchmark/plans/campaigns/swath-live-scale-20261218/elevation-tiles-prod.yaml

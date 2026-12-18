@@ -1,0 +1,228 @@
+{
+  "claim_ceiling": {
+    "calibrated_replay_benchmark": false,
+    "controlled_replay_diagnostics": false,
+    "live_s3_performance": false,
+    "universal_tool_ranking": false
+  },
+  "counts": {
+    "attempts": 5,
+    "by_capacity_status": {
+      "null": 5
+    },
+    "by_publication_status": {
+      "diagnostic": 5
+    },
+    "by_purpose": {
+      "diagnostic": 5
+    },
+    "by_replay_timing": {
+      "null": 5
+    },
+    "by_state": {
+      "SUCCEEDED": 5
+    },
+    "by_tool": {
+      "swath": 5
+    },
+    "by_workload": {
+      "elevation-tiles-prod": 1,
+      "its-live-data": 1,
+      "janelia-cosem-datasets": 1,
+      "sentinel-cogs": 1,
+      "usgs-lidar-public": 1
+    },
+    "skipped_non_terminal": 0,
+    "withheld_attempts": 0
+  },
+  "data_as_of": "2026-12-18T12:28:28.070208+00:00",
+  "disclosures": [
+    {
+      "affects": "every row",
+      "detail": "No attempt in this release carries purpose=measurement. Every row is a diagnostic or a preparation, and no row may be read as a calibrated benchmark result.",
+      "id": "no-measurement-rows"
+    },
+    {
+      "affects": [
+        "swath.0e21e57b58b5.s1",
+        "swath.53623d20129c.s1",
+        "swath.889768381ce9.s1",
+        "swath.c799c364379a.s1",
+        "swath.ceb71462c5b8.s1"
+      ],
+      "detail": "Rows with replay = null ran against the live bucket, uncontrolled and n=1. They are observations, not performance measurements.",
+      "id": "real-s3-rows-are-single-observations"
+    },
+    {
+      "affects": "every row",
+      "detail": "Varve maintains this study and builds Swath, the only tool in this release. Who is behind the study: README.md.",
+      "id": "maintainer-builds-swath"
+    },
+    {
+      "affects": "every row",
+      "detail": "No other tool ran in this stage, and no other tool has been run on live S3 at this size in the study, so the release ranks nothing and compares no tool with another. docs/methodology.md, \"A live scale stage: five single runs of Swath on live S3 - 2026-12-18\".",
+      "id": "swath-only"
+    },
+    {
+      "affects": "every row",
+      "detail": "One attempt per bucket, each on a fresh Spot VM, dispatched one at a time in the registered order. Nothing was replaced or re-run. Each row is a single run of one tool on one bucket at one time: no median, spread, calibrated measurement or ranking, and a time is a fact about that run on that day, not an estimate of another run. docs/methodology.md, \"A live scale stage: five single runs of Swath on live S3 - 2026-12-18\"; receipts/swath-live-scale-20261218/RECORD.md.",
+      "id": "single-runs"
+    },
+    {
+      "affects": "every row",
+      "detail": "Every row ran at --workers 2048, which is not Swath's default width of 64 (tools/swath/adapter/command.py). It is tuning, taken from Swath's own published billion-key configuration (its documentation at tag v0.6.0, made with Swath 0.4.0); no other width ran in this stage. docs/methodology.md, \"A live scale stage: five single runs of Swath on live S3 - 2026-12-18\", Configuration.",
+      "id": "width-2048-is-tuning"
+    },
+    {
+      "affects": "every row",
+      "detail": "Every row is list-dataset, a globally sorted Parquet dataset written to local disk. The maintainer chose it knowing that Swath's own published measurements (Swath 0.4.0, the project's figures, not this study's) record its compressed text output as slower at this size. Elapsed time includes the tool's own output work. docs/methodology.md, \"A live scale stage: five single runs of Swath on live S3 - 2026-12-18\", The output, a disclosure.",
+      "id": "sorted-parquet-chosen-by-maintainer"
+    },
+    {
+      "affects": "every row",
+      "detail": "A public bucket that keeps changing has no reference count, so each row's count is what its run returned; no count is checked against an expected one or compared with another. Completeness rests on Swath's own run report and the worker's count checks. receipts/swath-live-scale-20261218/RECORD.md, \"What this does not establish\".",
+      "id": "no-reference-count"
+    },
+    {
+      "affects": "every row",
+      "detail": "No run retained its product (none was submitted with --retain-products), so no key-level check of any listing is possible.",
+      "id": "products-not-retained"
+    },
+    {
+      "affects": "every row",
+      "detail": "Every row listed unsigned (--anonymous) from a Spot n4-highcpu-64 in GCP us-east1, the whole box (64 vCPU, 128 GiB) to the subject, a 1,500 GB boot disk and no replay server. The path from GCP to each bucket's AWS region is part of every elapsed time. receipts/swath-live-scale-20261218/RECORD.md, \"The run\".",
+      "id": "unsigned-from-gcp"
+    },
+    {
+      "affects": "groups janelia-cosem-datasets, its-live-data, elevation-tiles-prod",
+      "detail": "Swath's own run reports record S3 throttling in two runs: janelia-cosem-datasets (3,953 throttles, 3,972 retries) and its-live-data (3,272 throttles, 3,283 retries). A third, elevation-tiles-prod, recorded 6 retries and 1 request timeout without throttling. The registered stop rule does not include throttling; the stage continued after each run. These are operator readings of Swath's run report, not release fields. receipts/swath-live-scale-20261218/RECORD.md, \"Swath's run report\".",
+      "id": "throttling-recorded"
+    },
+    {
+      "affects": "every row",
+      "detail": "The stage ran only on a swath capsule whose count of a dataset is its parts' row total, checked against the manifest and the run report (#109); the earlier count decoded every row after the tool exited and would have outlasted each job. The image set's swath adapter bundle is the one that change pins. docs/methodology.md, \"A live scale stage: five single runs of Swath on live S3 - 2026-12-18\", Precondition; tools/swath/docs/running.md.",
+      "id": "count-precondition"
+    },
+    {
+      "affects": "every row",
+      "detail": "All five runs were dispatched from harness revision 3b619e03275f and one image set built from it. main moved after that revision (documentation, tests, a freeze of three earlier releases, an edit to tools/swath/docs/running.md); the swath capsule's adapter and build files, the stage's plans and its terms did not change. receipts/swath-live-scale-20261218/RECORD.md, \"The run\" and \"Deviations\".",
+      "id": "dispatch-revision-older-than-main"
+    },
+    {
+      "affects": "REPORT.md",
+      "detail": "The stage's settled compute spend, USD 1.1463 of its USD 20.00 ceiling, is an operator estimate from the reserve calculator at the registered, unverified Spot rate for n4-highcpu-64 (benchmark/plans/spot-rates.yaml), not a billed amount; disk charges are excluded. receipts/swath-live-scale-20261218/RECORD.md, \"Spend and attempts\".",
+      "id": "spend-is-an-estimate"
+    },
+    {
+      "affects": "REPORT.md",
+      "detail": "Some statements in REPORT.md rest on Swath's own run reports, the provider exports or the spend calculator rather than on a field of these rows (HTTP attempts, throttles, preemption, spend). The report labels each such statement with its source. The stage's record, receipts/swath-live-scale-20261218/RECORD.md, links the operator readings and identifies the available result and run-report digests.",
+      "id": "prose-cites-private-evidence"
+    },
+    {
+      "affects": "every row with state.evidence RESULT_BOUND",
+      "detail": "A row's evidence[] result-json digest is the SHA-256 of the result re-serialised with sorted keys and ASCII escapes; the receipts' result_sha256 is the SHA-256 of the file's stored bytes. benchmark/docs/publishing.md, \"Two digests of one result.json\".",
+      "id": "result-digest-conventions"
+    },
+    {
+      "affects": "groups elevation-tiles-prod, janelia-cosem-datasets",
+      "detail": "A departure from the registration, which said no count would be compared with another release's. After the data, REPORT.md states the 2026-09 count beside this stage's for two buckets, elevation-tiles-prod and janelia-cosem-datasets, as recorded figures with no conclusion drawn. Two runs returning the same count is not a key-by-key verification and does not show a bucket was unchanged. REPORT.md, \"Two of the buckets\".",
+      "id": "counts-stated-beside-2026-09"
+    },
+    {
+      "affects": "every row",
+      "detail": "This release changes no eligibility, qualification, calibration or selection of any earlier stage and reclassifies no earlier row. No row is compared with a row of 2026-09-scale-diagnostics: its live Swath rows ran the Java implementation of Swath, most of them to compressed TSV. No row is compared with a row of any other 2026-12 release either. docs/methodology.md, \"A live scale stage: five single runs of Swath on live S3 - 2026-12-18\", The output, a disclosure.",
+      "id": "not-compared-with-other-releases"
+    }
+  ],
+  "exclusions": [
+    {
+      "reason": "A running or queued attempt has no settled outcome. It is not hidden: the manifest records how many rows were skipped for this reason.",
+      "rule": "state not in the ledger's TERMINAL_STATES at export time"
+    }
+  ],
+  "files": [
+    {
+      "bytes": 8726,
+      "path": "REPORT.md",
+      "sha256": "dfe39de6974c18ed9dc82931f640ef0f5f4a347a101ce401653c9f98cca9c9db"
+    },
+    {
+      "bytes": 16023,
+      "path": "attempts.jsonl",
+      "sha256": "db2c8f312073cfc3a2b1ef238cd01d7116979254bd5f975b77ff947e16170a2d"
+    },
+    {
+      "bytes": 3,
+      "path": "fixtures.json",
+      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+    },
+    {
+      "bytes": 717,
+      "path": "subjects.json",
+      "sha256": "e8eb8aa2e18601d17b75329721570b081a3b697889677719296b6bc2f487ec90"
+    },
+    {
+      "bytes": 1586,
+      "path": "summary.csv",
+      "sha256": "85357a54583a073ee19b06350f7b1e53767e01ee74944320d736c4fbbee10771"
+    }
+  ],
+  "fixtures": [],
+  "groups": [
+    {
+      "attempts": 1,
+      "group_id": "elevation-tiles-prod",
+      "plan_path": "benchmark/plans/campaigns/swath-live-scale-20261218/elevation-tiles-prod.yaml",
+      "plan_sha256": "e868b8e7e2f148d02ac403a8f878c20b1a740e6511f61da92dc18a6e2afc7991"
+    },
+    {
+      "attempts": 1,
+      "group_id": "its-live-data",
+      "plan_path": "benchmark/plans/campaigns/swath-live-scale-20261218/its-live-data.yaml",
+      "plan_sha256": "6297cb3f4cae7a9e6f328cf01a91805122de86886458b440c6dc791d32018b37"
+    },
+    {
+      "attempts": 1,
+      "group_id": "janelia-cosem-datasets",
+      "plan_path": "benchmark/plans/campaigns/swath-live-scale-20261218/janelia-cosem-datasets.yaml",
+      "plan_sha256": "a869db781b5733560cfe78120bd0e001cbd17635beec86241c2e465ec9f60127"
+    },
+    {
+      "attempts": 1,
+      "group_id": "sentinel-cogs",
+      "plan_path": "benchmark/plans/campaigns/swath-live-scale-20261218/sentinel-cogs.yaml",
+      "plan_sha256": "a4848e4c5d89c54bdf9e192d1fdc4b1d9193863c883d4fd45c5444226d7d3734"
+    },
+    {
+      "attempts": 1,
+      "group_id": "usgs-lidar-public",
+      "plan_path": "benchmark/plans/campaigns/swath-live-scale-20261218/usgs-lidar-public.yaml",
+      "plan_sha256": "4753b828fa6b1d328fd28bc3c27dc221378645e84eb4bb012f64fa8f115d5dbc"
+    }
+  ],
+  "images": {
+    "image_set_sha256": [
+      "42be76582ccd15cf8fd690e8a362dc85709499b1cd2868d322367bfe2a64665e"
+    ],
+    "replay_server_image_digests": [],
+    "toolbox_image_digests": [
+      "sha256:e1a53cb91305c3a942644006b84e9030eb1e309ef9fa9d77b674ccba657c132e"
+    ]
+  },
+  "include": "all-terminal",
+  "published_at": "2026-12-18T12:28:28.070208+00:00",
+  "release_id": "2026-12-live-scale",
+  "schema_version": 1,
+  "source": {
+    "exporter_version": 1,
+    "formula_version": 1,
+    "ledger_schema_version": 3,
+    "ledger_suite": "swath-live-scale-2026-12",
+    "reader_ledger_schema_version": 3,
+    "release_spec": "benchmark/publication/2026-12-live-scale.yaml",
+    "repository_commit": "51bfcc6afd101d0fd4ef7991fc770bad574dd7cd",
+    "row_schema_version": 1
+  },
+  "status": "diagnostic",
+  "title": "2026-12 live scale stage, five single runs of Swath on live S3"
+}
