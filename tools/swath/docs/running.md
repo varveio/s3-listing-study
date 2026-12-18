@@ -194,11 +194,15 @@ part into a private temporary directory while it is hashed, and reads its
 footer and rows from that copy, under a fixed plain name, with Hive
 partitioning, name unions and file-name columns turned off. The worker's count
 hashes nothing: it reads only each part's Parquet metadata, through a symlink
-with a fixed name in such a directory. Either directory is made under `TMPDIR`,
-whatever its spelling (spaces, `=` and Unicode are read literally), unless
-that path holds glob syntax or is not valid UTF-8 (DuckDB binds the path as
-text), in which case under the system's own temporary directory; a dataset
-with no parts stages nothing.
+with a fixed name in such a directory. Either directory is made under the
+calling process's temporary directory (Python's `tempfile.gettempdir()`, which
+reads that process's `TMPDIR` first; the `TMPDIR` the capsule sets is Swath's
+alone, not the worker's or the verifier's), whatever its spelling (spaces, `=`
+and Unicode are read literally), when it is an existing directory the process
+can write and search, its path does not start with `~`, holds none of
+`*?[]{}\` and is valid UTF-8 (DuckDB binds the path as text). Otherwise `/tmp`
+is used, then `/var/tmp`, under the same conditions, and with none of the three
+the product is refused. A dataset with no parts stages nothing.
 
 **Text** (`list-tsv` from stdin or a file, `list-tsv-zst` from the file Swath
 wrote). Columns are located by name from the header line. A field that is
@@ -274,8 +278,9 @@ bounds as the manifest records them, and sizes on disk, and the run-report and
 `run.json` checks below; then, from each part's Parquet metadata, it requires
 every column chunk's value count to equal its row group's row count, the row
 groups to sum to the footer's row count and to the manifest's entry, and a
-`count(*)` over the parts the manifest names to equal the manifest's total; a
-part DuckDB cannot read is refused. The SHA-256, the footer stamps, the
+`count(*)` over the parts the manifest names to equal the manifest's total. A
+part whose Parquet metadata DuckDB cannot read is refused; the count does not
+establish that a part's data pages are readable. The SHA-256, the footer stamps, the
 schema, the row checks (null, length, prefix, order and part bounds) and the
 object-size sum are the verifier's alone.
 
@@ -294,8 +299,10 @@ report, and one positional address equal to `invocation.source`, whose prefix
 is the one the harness asked for; and the fresh-run accounting the report
 documents: exact counts, nothing filtered or retained, no replaced dataset,
 `rows_fetched - rows_filtered = rows_emitted`, and `output.object_bytes`
-equal to the sum of the product's object sizes (it is absent only when a size
-is unknown). For text, `rows_emitted` and
+equal, for text, to the sum of the object sizes decoded from the product (it
+is absent only when a size is unknown), and for a dataset to the manifest's
+`committed_object_bytes`, which only the verifier checks against the decoded
+rows' sizes. For text, `rows_emitted` and
 `output.text.rows` (data rows, header excluded) equal the rows read,
 `output.text.bytes` (bytes delivered, after compression) equals the product's
 length, nothing was committed and no part written, with the mode's own
@@ -330,14 +337,19 @@ establish that an accepted listing is complete.
 each payload below through both `count_rows` (handed the sink, as the worker
 does) and `normalize.py` (handed the product as the verifier stages it) and
 requires the same accept or refuse, with the same row count on accept, except
-for the dataset defects only row-level validation sees, where the count
+for the dataset defects only the verifier checks for, where the count
 accepts with its stated row count and `normalize` refuses: a part whose
 SHA-256 disagrees with the manifest, a DuckDB-written part without the footer
 stamps, one with the stamps and an optional key, a manifest maximum key that
 is not the part's last key, and a second part whose manifest bounds come after
 the first's but whose rows do not (the `SWATH_VERIFIER_ONLY` set), and the
-real datasets holding a TAB key or years -0001 and 10000. A footer whose
-metadata counts disagree with each other is refused by both. From
+real datasets holding a TAB key or years -0001 and 10000. A part whose row
+group and manifest entry say 319 rows while its file footer and column chunks
+say 318 is refused by both. Separate tests of the count alone cover column
+chunks that disagree with their row group: in a three-group part where the
+footer, the groups' sum and the key column's sum all agree, and in a part where
+only the eight non-key columns keep the old count; the count refuses both, and
+normalization does not compare column chunks with their row groups. From
 the committed observations: the three modes' 318-row products, valid; the
 empty and 30-key prefix products, each valid for its own prefix and refused
 for another; products listed under `-a/`, `--input`, `--dataset`, `--config`,
@@ -374,8 +386,9 @@ beside a dataset and beside a `list-tsv-zst` file, both of which the verifier
 stages in the sink. It hands `list-tsv` a decompressed copy outside the
 attempt's tree, where no report can be found; for that one path normalization
 applies the content checks alone, and a `list-tsv` product with no report
-beside it is the one case where counting refuses and normalizing accepts
-(pinned by a test). Run on its own, `normalize.py` checks a report beside a
+beside it is, in the two text modes, the one case where counting refuses and
+normalizing accepts (pinned by a test); for a dataset, a column chunk whose
+value count disagrees with its row group's row count is another. Run on its own, `normalize.py` checks a report beside a
 plain TSV when one is present and applies the content checks alone when none
 is. The verifier does not rely on it:
 `verify.prepare_subject` reads the worker's record before staging or
