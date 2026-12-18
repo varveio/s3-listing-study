@@ -134,8 +134,9 @@ digests.
    Markdown with `--require-checked` and a source root for every pinned
    repository (DataChain 0.63.4, aiobotocore 3.10.0, botocore 1.43.117, s3fs
    2026.9.0, Swath v0.6.0), none skipped; both adapter test files;
-   `build_image.py --help`. Then independent review by a reviewer other than
-   the writer, then the owner's PR review.
+   `build_image.py --help`. Then independent review as step 4 of
+   [`tool-onboarding.md`](../../../docs/operating/tool-onboarding.md)
+   prescribes, then the owner's PR review.
 2. **Container qualification (separately authorized).** On the digest-bound
    toolbox: launcher help, the imported DataChain version, and fixtures with known
    keys through the real command and normalizer, signed and unsigned. Include one

@@ -702,8 +702,8 @@ order date, size, storage class, ETag, [version id], key; the aligned layout's f
 14-character columns; NDJSON `Key`/`Prefix`/`Size`/`ETag`/`LastModified`/`StorageClass`; and `-1`
 lines. None of those formatters changed between the subjects (the comparison above), and
 `W_DATE = 25`, `W_SIZE = 14` are unchanged [SRC src/display/aligned.rs:12,15 @ b745ccf]. No
-adapter flag or query had rotted with the version move. The adapter did carry defects from before
-the retarget, fixed here:
+adapter flag or query had rotted with the version move. An independent review of the retarget
+change identified defects the adapter had carried since before the retarget, fixed here:
 
 - The command adapter compiled `concurrency` and `parallel_depth` above 65,535 and
   `aws_max_attempts` above 4,294,967,295 into argv, although s3ls-rs parses them as `u16`, `u16`
@@ -729,6 +729,10 @@ The docstrings were also corrected: what the concurrency ceiling bounds, `--max-
 actual dispatch path (parallel, or sequential at concurrency 1 or on an Express One Zone bucket)
 rather than as one call, the `chrono` reference for the timestamp spelling, and the
 connect-timeout comment, which had reported failures no committed record holds.
+
+That review of the retarget change has no committed record with resolutions, as the v1.5.0
+ledger's review does, so the [README](../../README.md)'s caveat that this ledger has not yet had
+the earlier ledger's independent review still applies.
 
 Every declared listing mode was then run on the capsule image against
 `s3://noaa-normals-pds/normals-hourly/` and read back through the normalizer, and `bucket-list`,

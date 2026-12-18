@@ -236,7 +236,8 @@ archive member's. `--version` self-reports `0.2.2 f6531dcc7d4d63e1be856025a2adbd
 
 Every flag [`../../adapter/command.py`](../../adapter/command.py) emits — `ls`, `--all-versions`,
 `--region`, `--custom-endpoint-url` — is present in the v0.2.2 `ls --help`, with unchanged meaning.
-The flags did not change. Four things in the adapter did:
+The flags did not change. Four things in the adapter did; an independent review of the retarget
+identified the first three:
 
 - **The prefix is percent-encoded.** s3kor `url.Parse`-decodes its S3Uri, and the adapter had
   interpolated the prefix literally. Against the v0.2.2 image a literal `#` or `?` listed the
@@ -283,7 +284,8 @@ In short, each a single run:
   seed set. The normalizer read 2,500 rows in all eight.
 - The endpoint logged three ListObjectsV2 requests per plain listing (initial plus two
   continuations) and none carried `max-keys`, `delimiter` or `encoding-type`; the log has
-  second-resolution timestamps and no durations.
+  second-resolution timestamps and no durations. It is the endpoint's own request log,
+  `endpoint-requests.log`, committed as written although the repository ignores `*.log`.
 - The endpoint notice was on stderr in every custom-endpoint invocation that got past argument
   parsing (the AWS S3 probe had no custom endpoint and printed only its error).
 - With no credential in the environment, `ls` exited 1 with

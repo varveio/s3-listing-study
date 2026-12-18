@@ -34,12 +34,13 @@ commit above.
 
 The source was split into five disjoint reading areas (engine, state and
 ordering, output, requests and guards, run loop and resume), which produced
-321 candidate claims, and each area was re-derived independently from the
-frozen commit. A detailed ledger over a 50,000-line engine is hard to keep to
-statements whose anchor contains every predicate, so this one is cut,
-deliberately, to 58 claims stated in outline. The mechanisms it does not
-describe are listed in § 5; nine risks the cut would otherwise hide each keep
-a claim of their own among the 58.
+321 candidate claims. Independent review re-derived each area from the
+frozen commit and found, in an earlier 124-claim ledger over the 50,000-line
+engine, statements that were wrong and anchors that resolved without
+supporting every predicate of their sentence. The ledger is therefore cut,
+deliberately, to 58 claims stated in outline, and the mechanisms it does not
+describe are listed in § 5; nine risks the cut would otherwise hide are kept
+as individual claims among the 58.
 
 ## 3. Mechanism in outline
 
@@ -354,11 +355,14 @@ supplied client [SRC internal/source/objhttp/pool.go:13,29-46].
 ## 9. Verification record
 
 Mechanically, the repository's anchor checker resolves every ledger source
-reference and every inline `SRC` reference at the frozen commit: 193 ledger source
-references and 128 inline references across 85 `SRC` labels in this report. Semantically, each
-reference was opened and read for the condition its sentence states; that
-reading is this derivation's own, and an independent confirmation review is
-the check on it.
+reference and every inline `SRC` reference at the frozen commit: 200 ledger
+source references, and 138 inline references across 93 `SRC` labels in this
+report. Before the § 11 supplement the derivation had 193 ledger references
+and 128 inline references across 85 labels; the supplement added the rest.
+Semantically, each surviving reference of that derivation was opened and read
+for the condition its sentence states; that reading is this derivation's own,
+and an independent confirmation review is the check on it. That review is
+not claimed for the § 11 supplement.
 
 ## 10. Coverage
 

@@ -289,3 +289,10 @@ here. It does not sweep the 538 commits for behaviour the old question set
 never asked about, beyond the listing-path files named above. It does not
 measure anything: the retry and truncation probes are against a local stand-in,
 one run per cell, and nothing here is a scale or throughput observation.
+
+## Prior exposure
+
+Exposure to the existing capsule before this derivation was limited to single
+matching lines printed by a repository-wide search for the old version
+string, including two ledger statements that name the 2.36.1 version and
+commit; no existing page was otherwise opened.

@@ -168,8 +168,9 @@ requires. Never hand-edit image digests or attest a dirty tree.
    checkouts at obstore `117240d` and `object_store` `279572e`, plus the
    `--markdown` pass, with no skipped anchors. Then `uv run pytest`,
    `uv run ruff check` and `uv run python benchmark/src/benchmark/build_image.py --help`.
-   Independent review comes from a reviewer other than the writer, then the
-   owner's squash-merged `tools/` PR.
+   Independent review as step 4 of
+   [`tool-onboarding.md`](../../../docs/operating/tool-onboarding.md)
+   prescribes precedes the owner's squash-merged `tools/` PR.
 2. **Separately authorized container qualification.** Use a digest-bound
    toolbox. Check the package import and the `_object_store_version`
    assertion. Run small, independently known fixtures through the real command
