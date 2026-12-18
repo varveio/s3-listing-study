@@ -4,14 +4,18 @@ One directory per tool, and everything we know about a tool lives in its
 directory: what it is, how its listing works, how we ran it, what we observed,
 and the evidence behind every observation. This page is the map: who is in
 the study, which listing strategy each one uses, and where each stood in the
-`2026-09-scale-diagnostics` release, the Java-era scale diagnostics. Of the
-current 2026-12 releases, `2026-12-functional-screen` screened thirteen of these
-tools on the Go replay server under rules committed before the data (one
-reading of the selection order came after the first fixture's attempts);
-each tool's
-outcome in it is a row of its report's
-[outcome matrix](../results/2026-12-functional-screen/REPORT.md#outcome-matrix),
-and each tool page's release section lists its rows in every 2026-12 release.
+`2026-09-scale-diagnostics` release, the Java-era scale diagnostics. The
+current releases are five 2026-12 releases. Four ran on the Go replay server:
+`2026-12-functional-screen` screened thirteen of these tools under rules
+committed before the data (one reading of the selection order came after the
+first fixture's attempts), with a four-cell live stage on one bucket, and each
+tool's outcome in it is a row of its report's
+[outcome matrix](../results/2026-12-functional-screen/REPORT.md#outcome-matrix);
+`2026-12-nara-timed`, `2026-12-blockchain-diagnostics` and
+`2026-12-scale-extension` are the later replay stages, each run on some of
+them. The fifth, `2026-12-live-scale`, is five single runs of Swath alone on
+live S3 at a tuned width. Each tool page's release section lists its rows in
+every 2026-12 release.
 
 Two things to hold onto while reading. Every release is diagnostic, not a
 ranking: the 2026-09 one says what each tool completed and what happened at
@@ -21,9 +25,8 @@ expected count (the staged fixture count, less any keys a tool leaves out by
 design), or with the capture's count where none was staged; it is not
 key-by-key verification. The short version of the findings is
 [`../RESULTS.md`](../RESULTS.md); the numbers and attempt ids are in each
-release's report
-([2026-12](../results/2026-12-functional-screen/REPORT.md),
-[2026-09](../results/2026-09-scale-diagnostics/REPORT.md)).
+release's report, every release indexed in
+[`../results/README.md`](../results/README.md#releases).
 
 ## Start here
 

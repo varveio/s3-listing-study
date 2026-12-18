@@ -2217,11 +2217,11 @@
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "Seed, probes, end checks, token checks and range-end over-reads add requests in amounts that depend on the bucket. The current releases count the requests the replay server answered for default-width runs on replay fixtures, not the client's HTTP attempts against a bucket.",
+      "qualification": "Seed, probes, end checks, token checks and range-end over-reads add requests in amounts that depend on the bucket. The current releases count the requests the replay server answered for default-width runs on replay fixtures, not the client's HTTP attempts against a bucket. The five live-S3 rows ran at a tuned --workers 2048, not the default; their HTTP attempts are operator readings of Swath's own run reports in the stage's record (receipts/swath-live-scale-20261218/RECORD.md), not release fields.",
       "evidence": [
         {
           "kind": "none",
-          "reason": "No default run has listed a real bucket; the current releases' rows ran replay fixtures, and the replay server counts the requests it answered, not the client's attempts."
+          "reason": "No default run has listed a real bucket; the default-width rows ran replay fixtures, and the replay server counts the requests it answered, not the client's attempts."
         }
       ]
     },
@@ -2235,7 +2235,7 @@
       "evidence": [
         {
           "kind": "none",
-          "reason": "No default run has listed a real bucket; the current releases' rows ran replay fixtures and count requests by replay shape, not by purpose."
+          "reason": "No default run has listed a real bucket; the default-width rows ran replay fixtures and count requests by replay shape, not by purpose."
         }
       ]
     },

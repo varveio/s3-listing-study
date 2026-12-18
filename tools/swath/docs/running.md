@@ -10,8 +10,11 @@ run. The tested identity (version `0.6.0`, commit
 [`mechanism.md`](mechanism.md). `[OBS …]` marks a fact taken from the
 preserved observations under
 [`../receipts/observations-v0.6.0/`](../receipts/observations-v0.6.0/) that
-no claim carries. Those observations are not run receipts, and no run of this
-subject has a receipt.
+no claim carries. Those observations are not run receipts, and no groundwork
+run of this subject has a receipt. The five live-S3 runs of the live scale
+stage, release rows on the [tool page](../README.md#in-the-current-release),
+have their receipts in
+[`../../../receipts/swath-live-scale-20261218/`](../../../receipts/swath-live-scale-20261218/RECORD.md).
 
 ## The artifact and how it was checked
 
@@ -88,7 +91,9 @@ The rest of the argv:
   under a limit that never exceeds `--workers`, and only a classified throttle
   answer can lower that limit (claims `limiter-bounds-attempts`,
   `limiter-cuts-only-on-throttle`). What a run
-  achieved is in its report's `diagnostics`, not in its configuration.
+  achieved is in its report's `diagnostics`, not in its configuration. The
+  live scale stage's plans set it to 2,048, which is tuning, disclosed with
+  those rows on the [tool page](../README.md#in-the-current-release).
 - **`--anonymous`** is sent when the request is unsigned; a signed request
   omits it. No run has exercised the signed path.
 - **`--s3-region`** is the signing region. A non-transient S3 error that
@@ -487,12 +492,15 @@ What it does not show:
 ## Not run
 
 Beyond the release rows on the
-[tool page](../README.md#in-the-current-release), which ran through the replay
-instrument on GCP Batch, no attempt of this subject has run at any scale beyond
-318 objects; none has run against AWS S3, and no verifier verdict exists for it. `tool.json` records smoke as not run, verification as
-not attempted and benchmark eligibility as undecided. Request counts per key,
-end-check cost, peak memory, throughput and the incidence of pages that hide
-keys are recorded as `unverified` (claims `request-count-unmeasured`,
+[tool page](../README.md#in-the-current-release), which ran on GCP Batch through
+the replay instrument and, in five single runs of `list-dataset` at a tuned
+`--workers 2048`, unsigned against live S3, no attempt of this subject has run
+at any scale beyond 318 objects. None has run signed or against live S3 at the
+default width, and no verifier verdict exists for it. `tool.json` records smoke as not run, verification as
+not attempted and benchmark eligibility as undecided. The `unverified` claims
+cover HTTP attempts per 1,000 keys and end-check costs at default settings,
+peak RSS relative to the resolved `--sort-buffer`, throughput at default
+settings, and the incidence of pages that hide keys (claims `request-count-unmeasured`,
 `end-check-requests-unmeasured`, `peak-memory-unmeasured`,
 `throughput-unmeasured`, `non-byte-order-store-silent-miss`).
 

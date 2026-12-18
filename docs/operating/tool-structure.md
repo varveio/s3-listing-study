@@ -91,10 +91,14 @@ Its normal order is:
    study-status block. The block is shared wording declared once in
    `s3_listing_study.repo.capsule.STATUS_BLOCK` (which release family is
    current, that each current release's ceiling forbids reading it as a
-   benchmark, that a row's `purpose` is not its release's status, where the
+   benchmark or a ranking, that the replay releases also forbid a comparison by
+   wall time, that a row's `purpose` is not its release's status, where the
    releases are indexed) with one line the page fills in with its own outcome.
-   The current releases are listed once, in `capsule.CURRENT_RELEASES`, and the
-   validator checks each one's manifest still says what the block says of it.
+   The current releases are listed once, in `capsule.CURRENT_RELEASES`, those
+   that ran on the replay instrument also in `capsule.REPLAY_RELEASES`, and the
+   validator checks each one's manifest still says what the block says of it:
+   every current release's ceiling `capsule.SHARED_CEILING`, and each replay
+   release's `capsule.REPLAY_CEILING` as well.
 
    Immediately after the block, an H2 **In the current release** carries the
    page's release layer: the version(s) and modes that ran; one table whose
@@ -117,9 +121,14 @@ Its normal order is:
    validator also refuses common comparison and rate wording (comparatives,
    superlatives, per-time-unit rates) in the section and the status line. That
    filter is a backstop for common wording, not a proof that a page stays
-   within a release's ceiling; review remains the gate. Adding a release to the family is one line in
-   `CURRENT_RELEASES`; the validator then names each page whose table lacks its
-   rows. Everything below the section is the groundwork layer, and every "not
+   within a release's ceiling; review remains the gate. To add a release to
+   the family, register it in `CURRENT_RELEASES` (and in `REPLAY_RELEASES` if
+   it ran on the replay instrument), and check that its ceiling fits the
+   block's wording and that its rows' fixtures have labels: a fixture in
+   `capsule.FIXTURE_LABELS`, a live row's bucket through
+   `capsule.live_fixture_label`. A release that does not fit changes the
+   wording and the validator first. The validator then names each page whose
+   table lacks the release's rows, and those tables are updated. Everything below the section is the groundwork layer, and every "not
    exercised" or "no receipt" statement on the page says which layer it
    belongs to.
 2. **At a glance:** the tested-subject facts stated inline — fork, patch, built

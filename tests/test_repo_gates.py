@@ -87,6 +87,21 @@ def test_every_committed_page_carries_the_current_block_and_release_section() ->
         assert cli.main(["validate-capsule", "--tool", tool]) == 0, tool
 
 
+def test_the_status_block_before_the_live_release_no_longer_passes() -> None:
+    # It said no current release permits a wall-time comparison, which
+    # 2026-12-live-scale's ceiling does not state.
+    stale = (
+        "> **Study status (2026-12 releases).** This tool's standing in the current releases:\n"
+        "> Completed FourCast.\n"
+        "> Each current release is diagnostic: its ceiling permits no wall-time comparison\n"
+        "> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is\n"
+        "> a field of that row: the timed stages' `measurement` rows keep their release's\n"
+        "> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); "
+        f"`{SEPTEMBER}` is historical.\n"
+    )
+    assert not capsule.STATUS_BLOCK.search(stale)
+
+
 def test_the_superseded_status_block_no_longer_passes() -> None:
     stale = (
         f"> **Study status ({SEPTEMBER}).** This tool's standing in the current release:\n"
@@ -313,13 +328,22 @@ def test_a_tool_with_historical_rows_cites_them_only_as_history() -> None:
     assert release_errors("minio-mc", release_section(row, extra=HISTORICAL)) == []
 
 
-def test_a_current_release_whose_ceiling_outgrows_the_block_fails(tmp_path: Path) -> None:
+def release_family_errors(tmp_path: Path, changes: dict[str, dict[str, object]]) -> list[str]:
+    """check_release_family over a tree of manifests that fit the block, but for
+    the ceiling flags ``changes`` sets per release (None removes a flag)."""
     for release in capsule.CURRENT_RELEASES:
         directory = tmp_path / "results" / release
         directory.mkdir(parents=True)
-        ceiling = dict(capsule.STATUS_BLOCK_CEILING)
-        if release == capsule.CURRENT_RELEASES[-1]:
-            ceiling["wall_time_comparison"] = True
+        ceiling: dict[str, object] = dict(capsule.SHARED_CEILING)
+        if release in capsule.REPLAY_RELEASES:
+            ceiling.update(capsule.REPLAY_CEILING)
+        else:
+            ceiling["controlled_replay_diagnostics"] = False
+        for flag, value in changes.get(release, {}).items():
+            if value is None:
+                ceiling.pop(flag, None)
+            else:
+                ceiling[flag] = value
         manifest = {"status": "diagnostic", "claim_ceiling": ceiling}
         (directory / "manifest.json").write_text(json.dumps(manifest))
         (directory / "attempts.jsonl").write_text('{"attempt_id": "x.y.s1"}\n')
@@ -328,10 +352,183 @@ def test_a_current_release_whose_ceiling_outgrows_the_block_fails(tmp_path: Path
         (tmp_path / "results" / release / "REPORT.md").write_text("# report\n")
     errors: list[str] = []
     capsule.check_release_family(tmp_path, errors)
-    assert errors == [
-        f"current release {capsule.CURRENT_RELEASES[-1]} sets claim_ceiling.wall_time_comparison "
-        "to True; the shared status block's wording relies on False"
-    ]
+    return errors
+
+
+LIVE_SCALE = "2026-12-live-scale"
+REPLAY = capsule.REPLAY_RELEASES[-1]
+
+
+def test_the_committed_release_family_fits_the_block() -> None:
+    errors: list[str] = []
+    capsule.check_release_family(REPO, errors)
+    assert errors == []
+    assert LIVE_SCALE in capsule.CURRENT_RELEASES
+    assert LIVE_SCALE not in capsule.REPLAY_RELEASES
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        # A replay release keeps the explicit wall-time rule.
+        (
+            {REPLAY: {"wall_time_comparison": True}},
+            f"current release {REPLAY} sets claim_ceiling.wall_time_comparison to True",
+        ),
+        (
+            {REPLAY: {"wall_time_comparison": None}},
+            f"current release {REPLAY} sets claim_ceiling.wall_time_comparison to None",
+        ),
+        # Every current release, live or replay, shares the diagnostic ceiling.
+        (
+            {LIVE_SCALE: {"universal_tool_ranking": True}},
+            f"current release {LIVE_SCALE} sets claim_ceiling.universal_tool_ranking to True",
+        ),
+        (
+            {LIVE_SCALE: {"calibrated_replay_benchmark": True}},
+            f"current release {LIVE_SCALE} sets claim_ceiling.calibrated_replay_benchmark",
+        ),
+        (
+            {LIVE_SCALE: {"live_s3_performance": True}},
+            f"current release {LIVE_SCALE} sets claim_ceiling.live_s3_performance to True",
+        ),
+        # A replay release left out of REPLAY_RELEASES would escape the rule.
+        (
+            {LIVE_SCALE: {"controlled_replay_diagnostics": True}},
+            f"current release {LIVE_SCALE} sets claim_ceiling.controlled_replay_diagnostics to "
+            "True but is not in REPLAY_RELEASES",
+        ),
+    ],
+)
+def test_a_current_release_whose_ceiling_outgrows_the_block_fails(
+    tmp_path: Path, changes: dict[str, dict[str, object]], expected: str
+) -> None:
+    errors = release_family_errors(tmp_path, changes)
+    assert len(errors) == 1 and errors[0].startswith(expected), errors
+
+
+def test_a_live_release_need_not_state_the_wall_time_flag(tmp_path: Path) -> None:
+    assert release_family_errors(tmp_path, {LIVE_SCALE: {"wall_time_comparison": None}}) == []
+
+
+# The five live-scale rows of tools/swath/README.md, and one for a test to break.
+LIVE_ROWS = {
+    "janelia-cosem-datasets": ("703,936,946", "swath.ceb71462c5b8.s1"),
+    "sentinel-cogs": ("1,099,953,764", "swath.889768381ce9.s1"),
+    "its-live-data": ("1,952,292,277", "swath.53623d20129c.s1"),
+    "usgs-lidar-public": ("1,985,569,312", "swath.0e21e57b58b5.s1"),
+    "elevation-tiles-prod": ("10,293,380,300", "swath.c799c364379a.s1"),
+}
+
+
+def live_row(bucket: str) -> str:
+    count, attempt = LIVE_ROWS[bucket]
+    return (
+        f"| `{bucket}`, live bucket | all 64 | `list-dataset` c2048 | diagnostic "
+        f"| completed, {count} (no staged count) | — | `{attempt}` | `{LIVE_SCALE}` |"
+    )
+
+
+def swath_live_errors(
+    *, replace: tuple[str, str] | None = None, drop: str | None = None
+) -> list[str]:
+    """The committed swath page's release section with one live row changed or
+    dropped, checked against the release; only the errors about live rows."""
+    section = capsule.release_section(Path("tools/swath/README.md").read_text())
+    assert section is not None
+    if replace is not None:
+        old, new = replace
+        assert section.count(old) == 1, old
+        section = section.replace(old, new)
+    if drop is not None:
+        section = section.replace(live_row(drop) + "\n", "")
+    errors = release_errors("swath", section)
+    live_attempts = {attempt for _, attempt in LIVE_ROWS.values()}
+    return [e for e in errors if any(attempt in e for attempt in live_attempts)]
+
+
+def test_the_live_rows_on_the_swath_page_pass() -> None:
+    section = capsule.release_section(Path("tools/swath/README.md").read_text())
+    assert section is not None
+    for bucket in LIVE_ROWS:
+        assert live_row(bucket) in section
+    assert release_errors("swath", section) == []
+
+
+def test_a_live_row_takes_its_label_from_the_rows_target_bucket() -> None:
+    row = {"target": {"bucket": "elevation-tiles-prod"}}
+    assert capsule.live_fixture_label(row) == "`elevation-tiles-prod`, live bucket"
+    fourcast = {"target": {"bucket": "noaa-nws-fourcastnetgfs-pds"}}
+    assert capsule.live_fixture_label(fourcast) == "FourCast, live bucket"
+
+
+@pytest.mark.parametrize(
+    ("replace", "drop", "expected"),
+    [
+        # a wrong count
+        (
+            ("completed, 10,293,380,300 (no", "completed, 10,293,380,301 (no"),
+            None,
+            "swath.c799c364379a.s1: outcome",
+        ),
+        # a staged count invented for a live row
+        (
+            ("completed, 703,936,946 (no staged count)", "completed, 703,936,946 / 703,936,946"),
+            None,
+            "swath.ceb71462c5b8.s1: outcome",
+        ),
+        # a wrong bucket
+        (
+            ("| `sentinel-cogs`, live bucket |", "| `its-live-data`, live bucket |"),
+            None,
+            "swath.889768381ce9.s1: fixture '`its-live-data`, live bucket' on the page",
+        ),
+        # the old constant label
+        (
+            ("| `usgs-lidar-public`, live bucket |", "| FourCast, live bucket |"),
+            None,
+            "swath.0e21e57b58b5.s1: fixture 'FourCast, live bucket' on the page",
+        ),
+        # a wrong release id
+        (
+            (
+                "`swath.53623d20129c.s1` | `2026-12-live-scale` |",
+                "`swath.53623d20129c.s1` | `2026-12-scale-extension` |",
+            ),
+            None,
+            "swath.53623d20129c.s1 is not an attempt of swath in 2026-12-scale-extension",
+        ),
+        # a missing attempt
+        (
+            None,
+            "elevation-tiles-prod",
+            "omits 1 attempt(s) of swath in the current releases: swath.c799c364379a.s1",
+        ),
+        # a width other than the row's
+        (
+            (
+                "`list-dataset` c2048 | diagnostic | completed, 1,985,569,312",
+                "`list-dataset` c64 | diagnostic | completed, 1,985,569,312",
+            ),
+            None,
+            "swath.0e21e57b58b5.s1: configuration",
+        ),
+    ],
+)
+def test_a_wrong_live_row_fails(
+    replace: tuple[str, str] | None, drop: str | None, expected: str
+) -> None:
+    errors = swath_live_errors(replace=replace, drop=drop)
+    assert any(expected in error for error in errors), errors
+
+
+def test_a_rate_on_a_tool_page_fails_whatever_its_release_permits() -> None:
+    section = capsule.release_section(Path("tools/swath/README.md").read_text())
+    assert section is not None
+    errors = release_errors("swath", section + "\nIt listed 6,695,513 rows per second.\n")
+    assert any("'per second'" in e for e in errors), errors
+    errors = release_errors("swath", section, "Listed 5,966,604 rows/s, faster than s3p.")
+    assert any("'rows/s'" in e for e in errors) and any("'faster'" in e for e in errors), errors
 
 
 @pytest.mark.parametrize("provenance", [None, "source", []])
