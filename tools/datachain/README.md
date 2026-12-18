@@ -6,10 +6,11 @@ The study runs upstream's published 0.63.4 wheel unmodified through a small laun
 
 > **Study status (2026-12 releases).** This tool's standing in the current releases:
 > Completed every fixture it entered with the expected count, to the blockchain fixture (143,008,665 of its 143,008,674 staged keys, without the nine ending in a slash), and ran in both timed stages.
-> Each current release is diagnostic: its ceiling permits no wall-time comparison
-> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
-> a field of that row: the timed stages' `measurement` rows keep their release's
-> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
+> Each current release is diagnostic: its ceiling supports neither a calibrated
+> benchmark nor a ranking, and the four replay releases also permit no comparison
+> by wall time. A row's `purpose` is a field of that row: the timed stages'
+> `measurement` rows keep their release's ceiling. Every release:
+> [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
 

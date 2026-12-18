@@ -63,13 +63,26 @@ FIXTURE_TOOLS = {"s3p", "s4cmd"}
 
 # The releases a tool page cites as current, and those it may cite only as
 # history. A page's status is a fact about the study as a whole, not about the
-# tool, so it is declared once here. The current releases are one family: adding
-# a release to it is one line in CURRENT_RELEASES, and the validator then names
-# every page whose release table lacks that release's rows for its tool, and no
-# other page. A family that supersedes this one changes CURRENT_FAMILY and the
-# block together, and moves these ids to HISTORICAL_RELEASES.
+# tool, so it is declared once here. The current releases are one family:
+# register each one in CURRENT_RELEASES, and in REPLAY_RELEASES too if it ran on
+# the replay instrument; check_release_family then holds its manifest to the
+# block's wording, and the validator names every page whose release table lacks
+# that release's rows for its tool, and no other page. A release whose ceiling
+# or rows the wording below does not fit needs the wording revised first. A
+# family that supersedes this one changes CURRENT_FAMILY and the block together,
+# and moves these ids to HISTORICAL_RELEASES.
 CURRENT_FAMILY = "2026-12"
 CURRENT_RELEASES = (
+    "2026-12-functional-screen",
+    "2026-12-nara-timed",
+    "2026-12-blockchain-diagnostics",
+    "2026-12-scale-extension",
+    "2026-12-live-scale",
+)
+# The current releases that ran on the replay instrument. The block says these,
+# and only these, also permit no comparison by wall time; the others ran on
+# live S3 alone, and their ceilings do not state that flag.
+REPLAY_RELEASES = (
     "2026-12-functional-screen",
     "2026-12-nara-timed",
     "2026-12-blockchain-diagnostics",
@@ -77,33 +90,42 @@ CURRENT_RELEASES = (
 )
 HISTORICAL_RELEASES = ("2026-09-scale-diagnostics",)
 
-# What the block's shared wording asserts about every current release, read from
-# each release's manifest: its status, and the ceiling flags the wording relies
-# on. A release whose manifest says otherwise fails every page until the wording
-# is revised to match it.
+# What the block's shared wording asserts, read from each release's manifest: the
+# status and ceiling flags every current release shares, and the flags each
+# replay release adds. A release whose manifest says otherwise fails every page
+# until the wording is revised to match it.
 CURRENT_RELEASE_STATUS = "diagnostic"
-STATUS_BLOCK_CEILING = {
+SHARED_CEILING = {
     "calibrated_replay_benchmark": False,
     "universal_tool_ranking": False,
+    "live_s3_performance": False,
+}
+REPLAY_CEILING = {
+    "controlled_replay_diagnostics": True,
     "wall_time_comparison": False,
 }
+_COUNT_WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
 
 # The required status block, verbatim except for the one line each page fills in
 # with its own outcome. It says what the current releases are, that their
-# ceilings forbid reading them as a benchmark, and where to find them. A release's
-# status and a row's purpose are different things: the timed stages publish rows
-# of purpose `measurement` inside diagnostic releases, so the block names the
+# ceilings forbid reading them as a benchmark or a ranking, which of them also
+# forbid a comparison by wall time, and where to find them. A release's status
+# and a row's purpose are different things: the timed stages publish rows of
+# purpose `measurement` inside diagnostic releases, so the block names the
 # ceiling rather than claiming no row is a measurement. It links the index of
 # releases rather than each report, so a release added to the family changes no
-# page's block.
+# page's block unless it changes what the block says.
 STATUS_BLOCK = re.compile(
     r"^> \*\*Study status \(" + re.escape(CURRENT_FAMILY) + r" releases\)\.\*\* "
     r"This tool's standing in the current releases:\n"
     r"^> (?P<line>.+)\n"
-    r"^> Each current release is diagnostic: its ceiling permits no wall-time comparison\n"
-    r"^> and no ranking, so nothing here is a calibrated benchmark\. A row's `purpose` is\n"
-    r"^> a field of that row: the timed stages' `measurement` rows keep their release's\n"
-    r"^> ceiling\. Every release: \[`results/README\.md`\]"
+    r"^> Each current release is diagnostic: its ceiling supports neither a calibrated\n"
+    r"^> benchmark nor a ranking, and the "
+    + _COUNT_WORDS[len(REPLAY_RELEASES)]
+    + r" replay releases also permit no comparison\n"
+    r"^> by wall time\. A row's `purpose` is a field of that row: the timed stages'\n"
+    r"^> `measurement` rows keep their release's ceiling\. Every release:\n"
+    r"^> \[`results/README\.md`\]"
     r"\(\.\./\.\./results/README\.md#releases\); "
     + "".join(f"`{re.escape(release)}`" for release in HISTORICAL_RELEASES)
     + r" is historical\.$",
@@ -121,11 +143,12 @@ RELEASE_TABLE_HEADER = (
 )
 NO_ROWS = "**No rows.**"
 LARGEST_FIXTURE = "Largest fixture attempted:"
-# No current release permits a wall-time comparison, a rate or a ranking, so the
-# status line and the release section may not use the common words that make
-# one: comparatives, superlatives and per-time-unit rates. This is a backstop for
-# common wording, not a proof that a page stays within a ceiling; review remains
-# the gate.
+# No current release permits a ranking, and a tool page compares no tool with
+# another whatever its release's ceiling: a release that carries a derived rate
+# states it in its own report, not on a tool page. So the status line and the
+# release section may not use the common words that compare or rate: comparatives,
+# superlatives and per-time-unit rates. This is a backstop for common wording, not
+# a proof that a page stays within a ceiling; review remains the gate.
 _TIME_UNIT = r"(?:s|sec|secs|second|seconds|min|mins|minute|minutes|h|hr|hrs|hour|hours)"
 COMPARISON_WORDS = re.compile(
     r"\b(?:faster|slower|fastest|slowest|quicker|quickest|outperform\w*|speed-?ups?"
@@ -136,7 +159,10 @@ COMPARISON_WORDS = re.compile(
 )
 # An attempt id anywhere in a page's release layer: tool, case hash, attempt.
 ATTEMPT_ID = re.compile(r"\b[a-z0-9][a-z0-9-]*\.[0-9a-f]{12}\.s\d+\b")
-# The fixture names a release table uses, by fixture id; a live row has none.
+# The fixture names a release table uses, by fixture id. A live row has no
+# fixture: its cell is the row's target bucket, by the short name below where the
+# bucket also has one as a fixture, otherwise the bucket name as code, followed by
+# LIVE_SUFFIX (live_fixture_label).
 FIXTURE_LABELS = {
     "noaa-nws-fourcastnetgfs-pds/seekparquet-eb0e7f5af5a2": "FourCast",
     "nara-1950-census/seekparquet-6ce6d7d12442": "NARA",
@@ -144,7 +170,8 @@ FIXTURE_LABELS = {
     "noaa-nbm-grib2-pds/current-eba31d9": "NBM",
     "aws-public-blockchain/seekparquet-c4a42eb4e7fb": "blockchain",
 }
-LIVE_FIXTURE_LABEL = "FourCast, live bucket"
+LIVE_BUCKET_LABELS = {"noaa-nws-fourcastnetgfs-pds": "FourCast"}
+LIVE_SUFFIX = ", live bucket"
 # Keys a tool does not list by design, so its expected count is the fixture's
 # staged object_count less these: the four directory markers on NARA for Daft,
 # DataChain and rclone's walk (2026-12-functional-screen REPORT, "The funnel"), and the
@@ -506,6 +533,9 @@ def capsule_of_row(row: dict[str, Any]) -> str:
 def check_release_family(repo: Path, errors: list[str]) -> None:
     """Each current release exists and its manifest still says what the shared
     status block says of it; each historical release still exists."""
+    for release in REPLAY_RELEASES:
+        if release not in CURRENT_RELEASES:
+            errors.append(f"replay release {release} is not in CURRENT_RELEASES")
     for release in CURRENT_RELEASES:
         manifest_path = repo / "results" / release / "manifest.json"
         manifest = load_json(manifest_path, errors)
@@ -518,7 +548,17 @@ def check_release_family(repo: Path, errors: list[str]) -> None:
             )
         ceiling = manifest.get("claim_ceiling")
         ceiling = ceiling if isinstance(ceiling, dict) else {}
-        for flag, value in STATUS_BLOCK_CEILING.items():
+        required = dict(SHARED_CEILING)
+        if release in REPLAY_RELEASES:
+            required.update(REPLAY_CEILING)
+        elif ceiling.get("controlled_replay_diagnostics") is not False:
+            # The block counts the replay releases; one left out of REPLAY_RELEASES
+            # would escape the wall-time rule and the count.
+            errors.append(
+                f"current release {release} sets claim_ceiling.controlled_replay_diagnostics to "
+                f"{ceiling.get('controlled_replay_diagnostics')!r} but is not in REPLAY_RELEASES"
+            )
+        for flag, value in required.items():
             if ceiling.get(flag) is not value:
                 errors.append(
                     f"current release {release} sets claim_ceiling.{flag} to "
@@ -560,6 +600,12 @@ def expected_count(repo: Path, release: str, row: dict[str, Any]) -> int | None:
         (fixture_id, name, mode), EXPECTED_COUNT_EXCLUSIONS.get((fixture_id, name, None), 0)
     )
     return total - excluded
+
+
+def live_fixture_label(row: dict[str, Any]) -> str:
+    """A release table's fixture cell for a live row, from its ``target.bucket``."""
+    bucket = str((row.get("target") or {}).get("bucket"))
+    return LIVE_BUCKET_LABELS.get(bucket, f"`{bucket}`") + LIVE_SUFFIX
 
 
 def config_label(tool: dict[str, Any]) -> str:
@@ -666,8 +712,8 @@ def check_release_section(
     for text in (status_line, section):
         for match in COMPARISON_WORDS.finditer(text):
             errors.append(
-                f"release text uses {match.group(0)!r}: no current release's ceiling permits a "
-                "wall-time comparison, a rate or a ranking"
+                f"release text uses {match.group(0)!r}: a tool page neither ranks nor compares "
+                "tools, and states no rate (capsule.COMPARISON_WORDS)"
             )
     cited = set(re.findall(r"\(\.\./\.\./results/([^/)#]+)/REPORT\.md", section))
     if not cited & set(CURRENT_RELEASES):
@@ -715,12 +761,12 @@ def check_release_section(
             row = found[1]
             fixture_id = (row.get("fixture") or {}).get("id")
             want_fixture = (
-                LIVE_FIXTURE_LABEL if fixture_id is None else FIXTURE_LABELS.get(fixture_id)
+                live_fixture_label(row) if fixture_id is None else FIXTURE_LABELS.get(fixture_id)
             )
             if fixture != want_fixture:
                 errors.append(
-                    f"{attempt_id}: fixture {fixture!r} on the page, {fixture_id!r} in the row "
-                    "(capsule.FIXTURE_LABELS)"
+                    f"{attempt_id}: fixture {fixture!r} on the page, {want_fixture!r} for the "
+                    "row (capsule.FIXTURE_LABELS, capsule.live_fixture_label)"
                 )
             want_config = config_label(row.get("tool") or {})
             if config != want_config:

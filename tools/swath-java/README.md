@@ -28,10 +28,11 @@ and control for rather than treat as licence to relax the run-record rules; see
 
 > **Study status (2026-12 releases).** This tool's standing in the current releases:
 > No rows: this retired implementation is not run again; the December `swath` rows ran the Go implementation at [`tools/swath/`](../swath/README.md).
-> Each current release is diagnostic: its ceiling permits no wall-time comparison
-> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
-> a field of that row: the timed stages' `measurement` rows keep their release's
-> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
+> Each current release is diagnostic: its ceiling supports neither a calibrated
+> benchmark nor a ranking, and the four replay releases also permit no comparison
+> by wall time. A row's `purpose` is a field of that row: the timed stages'
+> `measurement` rows keep their release's ceiling. Every release:
+> [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
 

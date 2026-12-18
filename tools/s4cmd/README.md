@@ -5,10 +5,11 @@ It is the canonical bloomreach project rather than a fork, and its last release 
 
 > **Study status (2026-12 releases).** This tool's standing in the current releases:
 > No rows: it lists with `ListObjects` v1, which the replay server does not serve, and the same exclusion kept it out of the live stage.
-> Each current release is diagnostic: its ceiling permits no wall-time comparison
-> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
-> a field of that row: the timed stages' `measurement` rows keep their release's
-> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
+> Each current release is diagnostic: its ceiling supports neither a calibrated
+> benchmark nor a ranking, and the four replay releases also permit no comparison
+> by wall time. A row's `purpose` is a field of that row: the timed stages'
+> `measurement` rows keep their release's ceiling. Every release:
+> [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
 
