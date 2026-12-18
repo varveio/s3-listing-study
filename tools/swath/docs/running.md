@@ -497,9 +497,10 @@ the replay instrument and, in five single runs of `list-dataset` at a tuned
 `--workers 2048`, unsigned against live S3, no attempt of this subject has run
 at any scale beyond 318 objects. None has run signed or against live S3 at the
 default width, and no verifier verdict exists for it. `tool.json` records smoke as not run, verification as
-not attempted and benchmark eligibility as undecided. Request counts per key,
-end-check cost, peak memory, throughput and the incidence of pages that hide
-keys are recorded as `unverified` (claims `request-count-unmeasured`,
+not attempted and benchmark eligibility as undecided. The `unverified` claims
+cover HTTP attempts per 1,000 keys and end-check costs at default settings,
+peak RSS relative to the resolved `--sort-buffer`, throughput at default
+settings, and the incidence of pages that hide keys (claims `request-count-unmeasured`,
 `end-check-requests-unmeasured`, `peak-memory-unmeasured`,
 `throughput-unmeasured`, `non-byte-order-store-silent-miss`).
 

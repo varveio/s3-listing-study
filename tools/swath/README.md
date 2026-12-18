@@ -5,7 +5,7 @@ The study runs upstream's published v0.6.0 release archive unmodified; this is t
 Varve, which maintains this study, builds Swath; the same rules apply to it as to every other tool, and the [disclosure](#maintainer-disclosure) at the end of this page says how.
 
 > **Study status (2026-12 releases).** This tool's standing in the current releases:
-> Completed every replay fixture it entered with the staged count, to the 143M-key blockchain fixture, and five live buckets once each at a tuned width of 2,048, to 10,293,380,300 rows; neither of its screen widths was selected in the screen.
+> Completed every replay fixture it entered with the staged count, to the 143M-key blockchain fixture, and five live buckets once each using sorted Parquet at a tuned width of 2,048, returning up to 10,293,380,300 rows with no reference count; neither of its screen widths was selected in the screen.
 > Each current release is diagnostic: its ceiling supports neither a calibrated
 > benchmark nor a ranking, and the four replay releases also permit no comparison
 > by wall time. A row's `purpose` is a field of that row: the timed stages'

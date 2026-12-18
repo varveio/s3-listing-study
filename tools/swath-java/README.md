@@ -37,10 +37,9 @@ and control for rather than treat as licence to relax the run-record rules; see
 ## In the current release
 
 **No rows.** This retired implementation is not run again, and no row in the
-current releases ran it: every `swath` row in
-[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md),
-[`2026-12-nara-timed`](../../results/2026-12-nara-timed/REPORT.md) and
-[`2026-12-blockchain-diagnostics`](../../results/2026-12-blockchain-diagnostics/REPORT.md)
+current releases ran it: every `swath` row in the five current releases
+([index](../../results/README.md#releases); the first is
+[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md))
 ran the Go implementation, recorded at [`tools/swath/`](../swath/README.md). The
 largest fixture attempted is therefore none.
 
