@@ -2134,16 +2134,24 @@ count is compared with another.
 run: whether it completed, its exit, its row count, its elapsed time as a
 recorded field, peak RSS and subject CPU seconds.
 
-*What the stage may be read to say.* Each run is a single diagnostic
-observation of one tool on one bucket at one time. Together they establish no
-throughput rate, scaling law, benchmark or ranking, and no general claim
-about live-S3 performance. No elapsed time is compared with another: not
-across buckets, not across implementations (the 2026-09 Java rows included),
-and not across tools. Any release of this stage sets, in its claim ceiling
-(`benchmark/docs/publishing.md`, "The claim ceiling"),
-`wall_time_comparison`, `live_s3_performance`, `calibrated_replay_benchmark`
-and `universal_tool_ranking` to false, and `controlled_replay_diagnostics` to
-false as well, since it holds no replay row.
+*What the stage may be read to say.* Each run is a single observation of one
+tool on one bucket at one time. Its release reports it as the 2026-09 release
+reported its live Swath rows
+([`results-2026-09.md`](results-2026-09.md)): the row count the run returned
+(no reference count exists for a public bucket that keeps changing), its
+elapsed time from process start to exit, its peak memory, and the rate that
+follows from the count and the time. No other tool runs in this stage, so it
+ranks nothing, and no run is compared with a 2026-09 row, which used another
+implementation and another output. These are single runs: a time is a fact
+about that run on that day, not an estimate of what another run would take.
+The release's claim ceiling (`benchmark/docs/publishing.md`, "The claim
+ceiling") is the 2026-09 release's, key for key: `calibrated_replay_benchmark`,
+`live_s3_performance` and `universal_tool_ranking` false, and
+`controlled_replay_diagnostics` false here, where 2026-09 set it true because
+that release also held replay rows and this one holds none. Like 2026-09, it
+does not state `wall_time_comparison`; a key a release does not state claims
+nothing, and only an explicit false strips the rate from its rows, so each row
+carries its derived rate.
 
 *Ledger, terms, order and the stop rule.* A ledger of its own, with the suite
 label `swath-live-scale-2026-12`, under

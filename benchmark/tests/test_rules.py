@@ -923,17 +923,27 @@ def test_the_live_scale_reserves_are_the_calculators() -> None:
     assert "fits at USD 15.90 of prior spend and fails at USD 15.91" in change
 
 
-def test_the_live_scale_claim_ceiling_names_the_publishing_keys() -> None:
-    """Every key the stage registers as false is one publishing.md defines."""
+def test_the_live_scale_claim_ceiling_is_the_september_releases() -> None:
+    """The stage registers the 2026-09 release's ceiling, key for key, with
+    controlled_replay_diagnostics false (no replay row), and, as 2026-09, does
+    not state wall_time_comparison, so its rows keep their derived rate."""
     change = _live_scale_change()
     publishing = (ROOT / "benchmark/docs/publishing.md").read_text()
-    keys = (
-        "wall_time_comparison",
-        "live_s3_performance",
-        "calibrated_replay_benchmark",
-        "universal_tool_ranking",
-        "controlled_replay_diagnostics",
-    )
-    for key in keys:
+    september = json.loads((ROOT / "results/2026-09-scale-diagnostics/manifest.json").read_text())[
+        "claim_ceiling"
+    ]
+    assert september == {
+        "calibrated_replay_benchmark": False,
+        "controlled_replay_diagnostics": True,
+        "live_s3_performance": False,
+        "universal_tool_ranking": False,
+    }
+    for key in september:
         assert f"| `{key}` |" in publishing
         assert f"`{key}`" in change
+    assert (
+        "`calibrated_replay_benchmark`, `live_s3_performance` and "
+        "`universal_tool_ranking` false, and `controlled_replay_diagnostics` false here"
+    ) in change
+    assert "does not state `wall_time_comparison`" in change
+    assert "A key a release does not state claims nothing" in publishing
