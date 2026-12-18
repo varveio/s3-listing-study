@@ -1,0 +1,179 @@
+# Release spec for the public result release `2026-12-scale-extension`.
+#
+# This file holds the *release facts*: status, claim ceiling, what is included,
+# what is excluded, the release-level disclosures, and the declared group ->
+# plan attribution. The exporter holds no release facts of its own.
+spec_version: 1
+
+release_id: 2026-12-scale-extension
+title: 2026-12 scale extension, four single diagnostics on NBM and the blockchain fixture
+# One of: diagnostic | benchmark | erratum.
+status: diagnostic
+
+# The machine-readable ceiling on what this release may be used to claim
+# (benchmark/docs/publishing.md, "The claim ceiling"). Four single diagnostics
+# on an uncalibrated allocation: each row records whether a configuration
+# completed, its count against the expected count, its requests, CPU seconds,
+# memory and grade, and its raw wall seconds as a property of the run. No rate
+# is derived and no attempt or tool is compared with another by wall time.
+# wall_time_comparison: false is enforced by the exporter, the reseal, the
+# renderer and the validator.
+claim_ceiling:
+  controlled_replay_diagnostics: true
+  calibrated_replay_benchmark: false
+  live_s3_performance: false
+  universal_tool_ranking: false
+  wall_time_comparison: false
+
+# Every terminal attempt in the source ledger. The stage ran in a ledger of its
+# own (suite scale-extension-2026-12), which holds only its four attempts, each
+# group mapped to its plan below; nothing is selected out.
+include: all-terminal
+
+exclusions:
+  - rule: state not in the ledger's TERMINAL_STATES at export time
+    reason: >-
+      A running or queued attempt has no settled outcome. It is not hidden: the
+      manifest records how many rows were skipped for this reason.
+
+withheld_workloads: {}
+
+source_ledger:
+  suite: scale-extension-2026-12
+  schema_version: 3
+
+# Release-level disclosures, appended to manifest.json.disclosures verbatim.
+# Each is a short statement with a pointer to the page that holds the full
+# text; the pages, not this file, are the record.
+disclosures:
+  - id: maintainer-builds-swath
+    detail: >-
+      Varve maintains this study and builds Swath, one of the four tools in it. Who is behind
+      the study: README.md.
+    affects: every row
+  - id: single-diagnostics
+    detail: >-
+      One scheduled attempt per cell, each on a fresh Spot VM, every one a diagnostic on an
+      uncalibrated replay allocation. No replacement rule: a preempted or unbound attempt
+      would have been recorded as unresolved and not re-run; none was. Each row is a single
+      run: no median, spread, calibrated measurement or ranking. docs/methodology.md, "A
+      scale extension: four single diagnostics - 2026-12-17".
+    affects: every row
+  - id: nbm-legacy-reader-first-load
+    detail: >-
+      The NBM fixture is the 2026-09 release's Java-era Parquet parts, which the Go v0.6.0
+      server reads through its legacy reader without the listing index. These are the first
+      committed attempts to serve it on a Go server, under load or otherwise; nothing here
+      qualifies that reader. docs/methodology.md, "A scale extension: four single
+      diagnostics - 2026-12-17", Instrument and allocation;
+      receipts/scale-extension-20261217/RECORD.md, "The instrument on NBM".
+    affects: group nbm
+  - id: rclone-width-not-default
+    detail: >-
+      rclone's walk ran at width 64, which is not its documented default of 8 (--checkers):
+      it is the width of the 2026-09 release's completed row on this fixture and one of the
+      two widths the 2026-12 screen ran. The other three cells are each tool's documented
+      default. docs/methodology.md, "A scale extension: four single diagnostics -
+      2026-12-17".
+    affects: rclone
+  - id: expected-counts-and-markers
+    detail: >-
+      The NBM fixture holds no key ending in or starting with a slash, so each NBM cell
+      expects the staged parts' 66,405,936 rows. rclone's walk runs lsjson --files-only,
+      which leaves out a zero-byte key ending in a slash (a source reading recorded in the
+      NARA rung's plan header); the blockchain fixture holds nine, so the cell expects
+      143,008,665 of the manifest's 143,008,674. docs/methodology.md, "A scale extension:
+      four single diagnostics - 2026-12-17".
+    affects: every row
+  - id: unequal-products
+    detail: >-
+      The tools return unequal output fields; each row's tool.fields names them. Elapsed
+      time includes each tool's own output work.
+    affects: every row
+  - id: grades-as-recorded
+    detail: >-
+      s7cmd and rclone were graded TIMING_VALID. Swath was graded PRESSURE_DEGRADED: 2 of its
+      131 structure-probe requests overran, at or above the 1 % gate and under 10 %, with
+      every shape's mean within its deadline. DataChain was graded CAPACITY_FAILED: it sent
+      one structure probe, which overran. The grades are recorded as the gate gave them; no
+      cause is inferred, and the records hold no per-request timing.
+      receipts/scale-extension-20261217/RECORD.md.
+    affects: every row
+  - id: unequal-limits
+    detail: >-
+      Subject limits are allowances, not estimates, and differ by cell: Swath and DataChain
+      1,800 s, s7cmd 7,200 s, rclone 3,000 s. docs/methodology.md, "A scale extension: four
+      single diagnostics - 2026-12-17".
+    affects: every row
+  - id: s7cmd-connect-timeout
+    detail: >-
+      The s7cmd row ran with --connect-timeout-milliseconds 15000 (the SDK default is 3.1 s),
+      and every s7cmd subject gets a nofile=1048576:1048576 container limit that no other
+      subject gets. tools/s7cmd/docs/running.md.
+    affects: s7cmd
+  - id: study-authored-launcher
+    detail: >-
+      DataChain is a library; it runs through a study-authored launcher inside the timed
+      boundary, so its result is the tool plus that launcher. tools/datachain/docs/running.md.
+    affects: datachain
+  - id: swath-fourcast-tuned-constant
+    detail: >-
+      Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a constant
+      its source attributes to the FourCast bucket; it is not a setting and no cell
+      compensates for it. docs/methodology.md, "Screening addenda and ceiling - 2026-12-16".
+    affects: swath
+  - id: allocation
+    detail: >-
+      Every row ran on Spot n4-highcpu-64, released Swath v0.6.0 replay image, server
+      16 vCPU / 32 GiB, subject 8 vCPU / 16 GiB: the blockchain timed stage's candidate
+      allocation, uncalibrated for this stage on both fixtures. That server and subject
+      cpusets are on disjoint physical cores assumes a sibling topology not observed on
+      this machine type. receipts/scale-extension-20261217/RECORD.md.
+    affects: every row
+  - id: timing-grades-are-instrument-evidence
+    detail: >-
+      A row's grade says whether the replay server's own work, as the server timed it,
+      stayed inside each shape's deadline; a TIMING_VALID grade does not show that clients
+      saw the deadlines, and no grade says whether the tool succeeded. docs/instrument.md,
+      "How a release grades the delivered treatment".
+    affects: every row
+  - id: latency-model-is-not-s3
+    detail: >-
+      Replay applies one fixed deadline per request shape, with no tail, no throttling and
+      no rise under load, and prices a request by its syntax. docs/instrument.md.
+    affects: every row
+  - id: shared-host-disk
+    detail: >-
+      The replay server's fixture and the subject's output live on the same boot disk of one
+      VM; CPU sets are separated, disk bandwidth and page cache are not. docs/instrument.md.
+    affects: every row
+  - id: fixtures-not-published
+    detail: >-
+      Fixtures are published as digests and counts only; the fixture bytes and the evidence
+      store are private, so the release is auditable, not independently reproducible.
+    affects: every row
+  - id: count-agreement-only
+    detail: >-
+      Counts are checked against the expected count; no listing was verified key by key.
+    affects: every row
+  - id: result-digest-conventions
+    detail: >-
+      A row's evidence[] result-json digest is the SHA-256 of the result re-serialised with
+      sorted keys and ASCII escapes; the receipts' result_sha256 is the SHA-256 of the
+      file's stored bytes. benchmark/docs/publishing.md, "Two digests of one result.json".
+    affects: every row with state.evidence RESULT_BOUND
+  - id: not-compared-with-other-releases
+    detail: >-
+      This release changes no eligibility, qualification, calibration or selection of any
+      earlier stage and reclassifies no earlier row, the 2026-09 release's NBM rows included,
+      which ran other versions on another server and allocation. No row of this release is
+      compared with a row of 2026-09-scale-diagnostics, 2026-12-functional-screen,
+      2026-12-nara-timed or 2026-12-blockchain-diagnostics.
+    affects: every row
+
+# Group -> committed plan path, one per group of the stage's ledger. Each file
+# has a single commit on main, the harness revision both groups were dispatched
+# from.
+plans:
+  nbm: benchmark/plans/campaigns/nbm-replay/scale-extension-20261217/noaa-nbm-grib2-pds.yaml
+  rclone-bc: benchmark/plans/campaigns/aws-public-blockchain-replay/scale-extension-20261217/aws-public-blockchain.yaml
