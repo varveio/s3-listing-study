@@ -130,55 +130,68 @@ finding 1.
 
 ## How fast was each tool?
 
-Each December release publishes elapsed times where available, and the
-figures from the one stage that ran each tool three times are below. They
-describe each configuration separately. The releases permit no comparison
-by elapsed time, within or across tools, and no ranking. Four reasons:
+The tables give each tool's elapsed time, CPU seconds and peak memory in the
+best setup we ran for it on each bucket: of the widths, depths and modes we
+tried, the one that finished soonest there. The other setups are in the
+[detail page](docs/results-2026-12.md#the-rows-by-fixture). Tools are in
+alphabetical order; this is not a ranking. Keep four things in mind:
 
 - **The replay server is not S3.** It answers every request of one kind
   after the same fixed delay, with no slow tail and no throttling.
-- **Most runs happened once.** One stage ran each of its six tools three
-  times on NARA; nearly everything else is a single run.
+- **Most figures are one run.** The NARA figures are medians of three runs,
+  or four for Swath's default.
 - **The tools do different work.** s3p, s7cmd and Swath return all five
   fields (key, size, ETag, modification time and storage class). DataChain
   omits storage class, rclone's walk omits ETag, ps3 omits ETag and storage
-  class, and Daft returns only key and size. Each tool's time includes writing its own output.
-- **The stages used different machines.** The first gave each tool 2 vCPUs,
-  the later ones 8.
+  class, and Daft returns only key and size. Each tool's time includes
+  writing its own output.
+- **Machine size differs between tables.** Each heading gives the vCPUs the
+  tool had.
 
-The NARA stage: 13,540,310 keys, 8 vCPUs for the tool, three runs per tool
-on the same machine setup. Each tool is shown at its documented default.
-Tools are in alphabetical order.
+### FourCast, 4.08 million keys, 2 vCPUs
 
-| tool | setting | elapsed, median | CPU seconds | peak memory |
-| --- | --- | ---: | ---: | ---: |
-| Daft | width 8 | 613.2 s | 134 to 144 | 2.1 GiB |
-| DataChain | range listing on | 59.6 s | 152 to 170 | 0.14 GiB |
-| ps3 | prefix count 500 | 636.7 s | 446 to 530 | 1.2 GiB |
-| s3p | width 100 | 308.2 s | 329 to 373 | 0.23 GiB |
-| s7cmd | width 64, depth 2 | 346.6 s | 169 to 183 | 0.25 to 0.28 GiB |
-| Swath | width 64, its default | 26.9 s ¹ | 36 to 38 | 2.1 to 2.2 GiB |
-| Swath | width 16 | 78.2 s | 30 to 31 | 2.0 to 2.1 GiB |
+| tool | best setup we ran | elapsed | CPU seconds | peak memory | note |
+| --- | --- | ---: | ---: | ---: | --- |
+| aws-cli | one request at a time | 767 s | 416 | 0.08 GiB | |
+| Daft | width 8 | 365 s | 43 | 0.83 GiB | width 32: 364 s |
+| DataChain | range listing on | 45 s ¹ | 84 | 0.15 GiB | range listing off: 373 s |
+| minio-mc | one request at a time | 474 s | 145 | 0.05 GiB | |
+| obstore | one request at a time | 383 s | 32 | 0.05 GiB | |
+| ps3 | prefix count 500 | 370 s | 132 | 0.12 GiB | prefix count 5000: 2,568 s |
+| rclone | forced walk, width 64 | 71 s | 135 to 138 | 0.34 to 0.38 GiB | width 8: 81 s; default listing: 435 s |
+| s3-fast-list | hints supplied by the harness, width 100 | 40 s ¹ | 58 | 0.82 GiB | on its own: 430 s |
+| s3kor | one request at a time | 420 s | 83 | 0.05 GiB | |
+| s3p | width 100 | 124 s | 138 | 0.26 GiB | width 16: 151 s |
+| s5cmd | shards supplied by the harness, width 64 | 435 s | 142 | 0.11 GiB | on its own: 463 s |
+| s7cmd | width 64, depth 4 | 25 s ¹ | 34 | 0.09 GiB | default depth 2: 244 s |
+| Swath | width 64 | 10 s ¹ | 12 to 14 | 1.1 GiB | width 16: 26 s |
 
-¹ Median of four runs, 26.5 to 27.0 s, each returning all 13,540,310 keys.
-The replay server could not grade its own timing on them: it samples its
-resources every ten seconds and needs five samples, and each of these runs
-gave it two (`INSUFFICIENT_EVIDENCE`). One of the four used a larger
-replay server (48 vCPUs, not 16).
+¹ Too short for the replay server to grade its own timing: it samples its
+resources every ten seconds and needs five samples.
 
-Swath has two rows because its default finished too quickly to be graded. So
-that the stage had a graded Swath row, it also ran Swath at width 16, a
-quarter of the default, which is the second row. Every other row is a median
-of three graded runs.
+### NARA, 13.5 million keys, 8 vCPUs
 
-### The other buckets
+| tool | best setup we ran | elapsed, median | CPU seconds | peak memory | note |
+| --- | --- | ---: | ---: | ---: | --- |
+| Daft | width 8 | 613 s | 134 to 144 | 2.1 GiB | |
+| DataChain | range listing on | 60 s | 152 to 170 | 0.14 GiB | |
+| ps3 | prefix count 500 | 637 s | 446 to 530 | 1.2 GiB | |
+| s3p | width 100 | 308 s | 329 to 373 | 0.23 GiB | |
+| s7cmd | width 64, depth 2 | 347 s | 169 to 183 | 0.25 to 0.28 GiB | depth 4, with 2 vCPUs: 403 s against 355 s at depth 2 |
+| Swath | width 64 | 27 s ² | 36 to 38 | 2.1 to 2.2 GiB | width 16: 78 s |
 
-One run per setting shown unless a range is given. We show each tool's
-principal configuration: its documented default where that ran. Tools are
-in alphabetical order within each bucket and vCPU allocation. DataChain is
-streaming text with range listing on.
+² Median of four runs, 26.5 to 27.0 s, each returning the expected count of
+13,540,310 rows. All four were too short for the replay server to grade its
+own timing (two samples each, where it needs five), which is why the stage
+also ran Swath at width 16: three graded runs, median 78 s. One of the four
+used a larger replay server (48 vCPUs, not 16).
 
-| bucket | vCPUs | tool | setting | elapsed | CPU seconds | peak memory |
+rclone ran NARA with 2 vCPUs only: its forced walk at width 64 took 394 s,
+and at its default width of 8, 3,115 s.
+
+### Flat, NBM and blockchain
+
+| bucket | vCPUs | tool | best setup we ran | elapsed | CPU seconds | peak memory |
 | --- | ---: | --- | --- | ---: | ---: | ---: |
 | flat, 13.9M | 2 | Daft | width 8 | 1,345 s | 133 | 2.8 GiB |
 | | | DataChain | range listing on | 107 s | 196 | 0.12 GiB |
@@ -186,27 +199,44 @@ streaming text with range listing on.
 | | | rclone | forced walk, width 64 | killed after 1,428 s | 228 | 7.99 GiB (99.8 % of its limit) |
 | | | s3p | width 100 | 280 s | 317 | 0.24 GiB |
 | | | s7cmd | width 64, depth 2 | 1,294 s | 81 | 0.05 GiB |
-| | | Swath | width 64 | 36 s ¹ | 38 | 1.2 GiB |
+| | | Swath | width 64 | 36 s ³ | 38 | 1.2 GiB |
 | NBM, 66.4M | 8 | DataChain | range listing on | 295 s | 845 | 0.12 GiB |
 | | | s7cmd | width 64, depth 2 | 247 s | 526 | 0.28 GiB |
 | | | Swath | width 64 | 100 s | 182 | 2.1 GiB |
-| blockchain, 143M | 8 | DataChain | range listing on | 599 to 648 s (three runs ²) | 1,816 to 1,955 | 0.13 GiB |
+| blockchain, 143M | 8 | DataChain | range listing on | 645 s (599 to 648, three runs ⁴) | 1,816 to 1,955 | 0.13 GiB |
 | | | rclone | forced walk, width 64 | 772 s | 4,458 | 2.3 GiB |
-| | | Swath | width 64 | 244 to 264 s (three runs ²) | 410 to 456 | 2.1 GiB |
+| | | Swath | width 64 | 249 s (244 to 264, three runs ⁴) | 410 to 456 | 2.1 GiB |
 | blockchain, 143M | 2 | s3p | width 100 | 5,601 s | 6,891 | 0.33 GiB |
 | | | s7cmd | width 64, depth 2 | 7,295 s | 1,283 | 0.05 GiB |
 
-¹ Too short for the replay server's timing check to grade.
-² Each range covers two calibration diagnostics and one measurement. Only
-one of three planned measurement blocks ran, so neither tool has a published
-elapsed-time result. The calibration controls, on a 48-vCPU replay server,
-recorded 645 s for DataChain and 244 s for Swath; the other attempts used
-16-vCPU servers.
+³ Too short for the replay server to grade its own timing.
+⁴ The middle of three runs, with the lowest and highest. One of each tool's
+three used a larger replay server (48 vCPUs, not 16).
 
-On the flat bucket the replay server prices the walkers' requests (Daft,
-rclone, s7cmd) at a lower fixed delay than the other tools' requests. On NBM
-the server missed its own timing check on Swath's run and failed it on
-DataChain's; both tools returned the full count.
+### What is not conclusive
+
+- **Runs too short to grade.** The replay server checks its own timing from
+  samples ten seconds apart. The quickest runs ended before it had five:
+  Swath's on FourCast, NARA and flat, and DataChain's, s3-fast-list's and
+  s7cmd's on FourCast. Their counts are complete; what is missing is the
+  server's check that it held its own delays during them.
+- **s7cmd on NBM and blockchain may not be at its best.** It ran there only
+  at its default depth of 2. Depth 4 was the quicker setting on FourCast and
+  the slower one on NARA, and it was not tried on the two largest buckets.
+- **Blockchain mixes machine sizes.** s3p and s7cmd ran it with 2 vCPUs;
+  DataChain, rclone and Swath with 8.
+- **Flat ran with 2 vCPUs only.** DataChain and ps3 used nearly both cores
+  for the whole run there, so the machine may have held them back.
+- **We tried few setups per tool, and no tool's maintainers tuned theirs.**
+  Swath ran at widths 16 and 64 only, s3p at 16 and 100, rclone's walk at 8
+  and 64, Daft at 8 and 32, DataChain with its range listing on and off.
+- **The replay server missed its own timing check on some runs.** On NBM it
+  missed it on Swath's run and failed it on DataChain's; on FourCast it
+  failed it on rclone's width-64 runs and missed it on s5cmd's run with
+  shards. All of them returned the full count.
+- **On the flat bucket the walkers' requests are priced lower.** The replay
+  server answers the requests Daft, rclone and s7cmd send there after a
+  shorter fixed delay than the other tools' requests.
 
 The [detail tables](docs/results-2026-12.md#the-rows-by-fixture) give the
 supporting attempts, and each release's `attempts.jsonl` records elapsed
