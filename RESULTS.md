@@ -128,12 +128,12 @@ a limit shorter than the walk needs, and completed under a longer one.
 ² At prefix count 500. Prefix count 5000 is the unresolved setting in
 finding 1.
 
-## Which tool is fastest?
+## How fast was each tool?
 
-This page does not say, and the December releases do not allow it to. Each
-release's `attempts.jsonl` records elapsed time where available, and the
-[detail tables](docs/results-2026-12.md#the-rows-by-fixture) show it for
-selected runs. Each time describes that run alone, not a ranking:
+Every run's elapsed time is published, and the times from the one stage
+that ran each tool three times are below. What we do not do is name a
+winner, and each December release states that limit for itself. Four
+reasons:
 
 - **The replay server is not S3.** It answers every request of one kind
   after the same fixed delay, with no slow tail and no throttling.
@@ -143,6 +143,27 @@ selected runs. Each time describes that run alone, not a ranking:
   two, and each tool's time includes writing its own output.
 - **The stages used different machines.** The first gave each tool 2 vCPUs,
   the later ones 8.
+
+The NARA stage: 13,540,310 keys, 8 vCPUs for the tool, three runs per tool
+on the same machine setup. Tools are in alphabetical order.
+
+| tool | setting | elapsed, median of three | CPU seconds | peak memory |
+| --- | --- | ---: | ---: | ---: |
+| Daft | width 8 | 613.2 s | 134 to 144 | 2.1 GiB |
+| DataChain | range listing on | 59.6 s | 152 to 170 | 0.14 GiB |
+| ps3 | prefix count 500 | 636.7 s | 446 to 530 | 1.2 GiB |
+| s3p | width 100 | 308.2 s | 329 to 373 | 0.23 GiB |
+| s7cmd | width 64, depth 2 | 346.6 s | 169 to 183 | 0.25 to 0.28 GiB |
+| Swath | width 16 | 78.2 s | 30 to 31 | 2.1 GiB |
+
+Swath is at width 16 here, not its default of 64, because its default-width
+run was too short for the replay server's timing check to grade. At width 64
+it completed four more times, in about 27 seconds each, and those runs are
+ungraded for the same reason.
+
+Times for the other buckets are in the
+[detail tables](docs/results-2026-12.md#the-rows-by-fixture), and each
+release's `attempts.jsonl` records elapsed time for every run that has one.
 
 ## What about a billion keys?
 
