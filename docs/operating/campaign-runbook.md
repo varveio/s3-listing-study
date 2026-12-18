@@ -943,6 +943,24 @@ and the blockchain plan's one case, only if its reserve fits. A refused
 reserve, a preempted attempt or one without bound evidence is recorded as
 such, and nothing is re-run.
 
+**The live scale stage** (`swath-live-scale-20261218/`, governed by the
+methodology's "A live scale stage: five single runs of Swath on live S3 —
+2026-12-18") keeps the scale extension's procedure, with these differences.
+It is live S3 and unsigned, so it has no replay fixture to preflight and no
+effective-access check (that check gates signing cells). Before its first
+dispatch, confirm that the `swath` capsule at the dispatch revision counts a
+dataset by its parts' row total (varveio/s3-listing-study#109); without that
+change the run outlasts its job and leaves no result. Every submit passes
+`--boot-disk-gb 1500` and no `--retain-products`, and every reserve passes
+`--terms benchmark/plans/campaigns/swath-live-scale-2026-12.terms.yaml`, in
+its own state directory and suite. Its sittings: one run at a time, in the
+methodology's table order (`janelia-cosem-datasets`, `sentinel-cogs`,
+`its-live-data`, `usgs-lidar-public`, `elevation-tiles-prod`), each after the
+one before has settled, been read from the provider export for preemption,
+and found to have a bound result with exit 0 and a row count. A failed,
+preempted or unbound attempt, or a refused reserve, ends the stage, and
+nothing is re-run.
+
 Nor does `classify` read these groups' preemptions: it needs a rules file.
 A confirmed Spot preemption, the one replacement a diagnostic or control
 allows, is read from the exports with the harness's own reader, as `classify`

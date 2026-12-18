@@ -2046,6 +2046,107 @@ only if its reserve fits, that is while the stage's spend is at or under
 USD 4.99. A refused reserve means that cell is not run, and the record says
 so. The stage uses at most four of its five attempts.
 
+**A live scale stage: five single runs of Swath on live S3 — 2026-12-18.**
+Registered before any of its attempts, with the owner's approval of
+2026-12-18. One tool, Swath v0.6.0 (the `swath` capsule), lists each of the
+five public buckets the 2026-09 release listed at a billion keys or more,
+once each, on live S3, unsigned. No other tool runs in this stage, and the
+2026-09 release also ran only Swath at this size. Varve maintains this study
+and builds Swath. The stage changes no earlier eligibility, qualification,
+calibration or selection, and reclassifies no earlier row. Its plans fix
+each run's bucket, region, configuration, exclusions, box and limit:
+[`swath-live-scale-20261218/`](../benchmark/plans/campaigns/swath-live-scale-20261218/janelia-cosem-datasets.yaml).
+
+| # | bucket | region | limit | rendered `maxRunDuration` | reserved | USD |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 1 | `janelia-cosem-datasets` | us-east-1 | 1,800 s | 2,405 s | 3,005 s | 1.2066 |
+| 2 | `sentinel-cogs` | us-west-2 | 1,800 s | 2,405 s | 3,005 s | 1.2066 |
+| 3 | `its-live-data` | us-west-2 | 2,400 s | 3,005 s | 3,605 s | 1.4475 |
+| 4 | `usgs-lidar-public` | us-west-2 | 2,400 s | 3,005 s | 3,605 s | 1.4475 |
+| 5 | `elevation-tiles-prod` | us-east-1 | 9,000 s | 9,605 s | 10,205 s | 4.0976 |
+
+*Configuration.* Every run is `list-dataset` (a sorted Parquet dataset,
+`-o <dir>`) at `--workers 2048`, purpose diagnostic, one attempt. Both come
+from Swath's own published billion-key configuration: its documentation at
+tag v0.6.0, `docs/measurements/listing-runs.md`, "Sentinel COGs,
+2026-11-17" (the 64-vCPU runs at 2,048 workers), and
+`docs/guide/known-limits.md`, "You need to estimate a multi-billion-object
+run". Those published runs were made with Swath 0.4.0, not the 0.6.0 this
+stage runs. 2,048 is not Swath's default width, which is 64 (the capsule's
+`tools/swath/adapter/command.py`); it is tuning, disclosed wherever these rows
+appear.
+
+*The output, a disclosure.* The maintainer chose sorted Parquet knowing that
+Swath's own published measurements record its compressed text output as
+slower at this size: the same page records `sentinel-cogs` at 621 s to a zstd
+TSV file and 238 s to a sorted Parquet dataset on one 64-vCPU host, and
+states that the TSV file is written by one ordered stream
+([varveio/swath#633](https://github.com/varveio/swath/issues/633)). Those
+figures are the project's, from Swath 0.4.0, and are not this study's
+observations. The 2026-09 rows of these buckets wrote compressed TSV with the
+Java implementation, so the two stages write different outputs on different
+implementations and are not comparable.
+
+*Box and disk.* The 2026-09 shape: one Spot `n4-highcpu-64` per run, all 64
+vCPUs and 128 GiB to the subject, a fresh VM each time, no replay server. The
+disk is a submit setting, not plan content: every run is submitted with
+`--boot-disk-gb 1500`, recorded in the row's `executor_env` and outside case
+identity. The arithmetic: Swath's published 64-vCPU sorted run peaked at
+65.2 GB of disk (32.5 GB of spill) for 1,091,787,122 keys, about 60 GB per
+billion keys. At that rate `elevation-tiles-prod`, about 10.29 billion keys
+in 2026-09, peaks near 615 GB, about 306 GB of it spill. Swath's automatic
+spill cap is a share of the spill filesystem's free space at the start (the
+capsule's claim `spill-cap-default`; the capsule's local observation recorded
+half), so the spill alone needs about 615 GB free. 1,500 GB, the disk of
+Swath's own 64-vCPU runs, leaves about 2.4 times the projected peak. All five
+runs use the same disk, so the free-space-derived cap is set alike.
+
+*Limits.* Each limit is an allowance, not an estimate, from Swath's published
+238 s for 1,091,787,122 keys, about 218 s per billion, scaled linearly to the
+bucket's 2026-09 count: 209 s, 233 s, 418 s, 425 s and 2,244 s. The limits
+are 8.6, 7.7, 5.7, 5.6 and 4.0 times those figures. The ten-billion bucket's
+Go figure is unknown, and its 2026-09 Java run took 1,124.7 s to compressed
+TSV (used only to size this limit). The rendered `maxRunDuration` adds the
+harness's 605 s, which also covers the worker's count after the subject
+exits.
+
+*Precondition.* The stage runs only on a `swath` capsule revision whose count
+of a dataset is its parts' row total, checked against the manifest and the
+run report
+([varveio/s3-listing-study#109](https://github.com/varveio/s3-listing-study/pull/109)).
+The capsule's earlier count decoded and validated every row in Python after
+the tool had exited, about 2.4 hours per billion rows on this machine family
+(a measurement on a synthetic part, recorded in that pull request). It would
+outlast every run's `maxRunDuration`, and the job would end with no result.
+
+*Products and counts.* Products are not retained: no run is submitted with
+`--retain-products`, and only `result.json`, the logs and Swath's run report
+leave the box. A public bucket that keeps changing has no reference count, so
+each count is what the run returned, as in the 2026-09 release, and no row
+count is compared with another.
+
+*Kept and reported.* Every attempt is retained, failures included. For each
+run: whether it completed, its exit, its row count, its elapsed time as a
+recorded field, peak RSS and subject CPU seconds. Nothing here is a
+comparison with the 2026-09 release, between buckets, or with any other tool,
+and no elapsed time is compared with another.
+
+*Ledger, terms, order and the stop rule.* A ledger of its own, with the suite
+label `swath-live-scale-2026-12`, under
+[`swath-live-scale-2026-12.terms.yaml`](../benchmark/plans/campaigns/swath-live-scale-2026-12.terms.yaml):
+USD 20 and 5 attempts, a ceiling separate from the 2026-12 campaign's USD 25
+and 130 attempts, which are unchanged. Runs are dispatched one at a time in
+the table's order, smallest bucket first, each after the one before has
+settled. At the listed `n4-highcpu-64` rate, the reserve calculator (rendered
+`maxRunDuration` plus the ten-minute allowance) reserves USD 9.4058 for all
+five from nothing, which fits. The reserve prices the machine only; the
+1,500 GB disk is not priced, as no stage's disk is. The stage stops, and the
+record says why, when an attempt fails, is preempted or has no bound result,
+or when the reserve before the next run does not fit (the stage's settled
+spend plus that run's reservation would pass USD 20; the last run's
+reservation fits while that spend is at or under USD 15.90). Nothing is replaced: the stage has five
+attempts and no more.
+
 ### Stage 2 — focused real-S3 validation
 
 After replay identifies the strongest configuration or small candidate set for
