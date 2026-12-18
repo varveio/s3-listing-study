@@ -141,8 +141,8 @@ by elapsed time, within or across tools, and no ranking. Four reasons:
   times on NARA; nearly everything else is a single run.
 - **The tools do different work.** s3p, s7cmd and Swath return all five
   fields (key, size, ETag, modification time and storage class). DataChain
-  omits storage class, ps3 omits ETag and storage class, and Daft returns
-  only key and size. Each tool's time includes writing its own output.
+  omits storage class, rclone's walk omits ETag, ps3 omits ETag and storage
+  class, and Daft returns only key and size. Each tool's time includes writing its own output.
 - **The stages used different machines.** The first gave each tool 2 vCPUs,
   the later ones 8.
 
@@ -167,15 +167,17 @@ left out of the table; their rows are in the
 
 ### The other buckets
 
-One run per tool unless a range is shown. Tools are in alphabetical order
-within each bucket.
+One run per setting shown unless a range is given. We show each tool's
+principal configuration: its documented default where that ran. Tools are
+in alphabetical order within each bucket and vCPU allocation. DataChain is
+streaming text with range listing on.
 
 | bucket | vCPUs | tool | setting | elapsed | CPU seconds | peak memory |
 | --- | ---: | --- | --- | ---: | ---: | ---: |
 | flat, 13.9M | 2 | Daft | width 8 | 1,345 s | 133 | 2.8 GiB |
 | | | DataChain | range listing on | 107 s | 196 | 0.12 GiB |
 | | | ps3 | prefix count 500 | 257 s | 471 | 2.8 GiB |
-| | | rclone | forced walk, width 64 | killed after 1,428 s | 228 | 8.0 GiB, its limit |
+| | | rclone | forced walk, width 64 | killed after 1,428 s | 228 | 7.99 GiB (99.8 % of its limit) |
 | | | s3p | width 100 | 280 s | 317 | 0.24 GiB |
 | | | s7cmd | width 64, depth 2 | 1,294 s | 81 | 0.05 GiB |
 | | | Swath | width 64 | 36 s ¹ | 38 | 1.2 GiB |
@@ -189,16 +191,20 @@ within each bucket.
 | | | s7cmd | width 64, depth 2 | 7,295 s | 1,283 | 0.05 GiB |
 
 ¹ Too short for the replay server's timing check to grade.
-² One of the three ran against a larger replay server (48 vCPUs, not 16).
+² Each range covers two calibration diagnostics and one measurement. Only
+one of three planned measurement blocks ran, so neither tool has a published
+elapsed-time result. The calibration controls, on a 48-vCPU replay server,
+recorded 645 s for DataChain and 244 s for Swath; the other attempts used
+16-vCPU servers.
 
 On the flat bucket the replay server prices the walkers' requests (Daft,
 rclone, s7cmd) at a lower fixed delay than the other tools' requests. On NBM
 the server missed its own timing check on Swath's run and failed it on
 DataChain's; both tools returned the full count.
 
-Times for every other setting are in the
-[detail tables](docs/results-2026-12.md#the-rows-by-fixture), and each
-release's `attempts.jsonl` records elapsed time for every run that has one.
+The [detail tables](docs/results-2026-12.md#the-rows-by-fixture) give the
+supporting attempts, and each release's `attempts.jsonl` records elapsed
+time for every run that has one, other settings included.
 
 ## What about a billion keys?
 
