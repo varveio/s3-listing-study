@@ -130,17 +130,19 @@ finding 1.
 
 ## How fast was each tool?
 
-Every run's elapsed time is published, and the times from the one stage
-that ran each tool three times are below. What we do not do is name a
-winner, and each December release states that limit for itself. Four
-reasons:
+Each December release publishes elapsed times where available, and the
+figures from the one stage that ran each tool three times are below. They
+describe each configuration separately. The releases permit no comparison
+by elapsed time, within or across tools, and no ranking. Four reasons:
 
 - **The replay server is not S3.** It answers every request of one kind
   after the same fixed delay, with no slow tail and no throttling.
 - **Most runs happened once.** One stage ran each of its six tools three
   times on NARA; nearly everything else is a single run.
-- **The tools do different work.** Some return five fields per key and some
-  two, and each tool's time includes writing its own output.
+- **The tools do different work.** s3p, s7cmd and Swath return all five
+  fields (key, size, ETag, modification time and storage class). DataChain
+  omits storage class, ps3 omits ETag and storage class, and Daft returns
+  only key and size. Each tool's time includes writing its own output.
 - **The stages used different machines.** The first gave each tool 2 vCPUs,
   the later ones 8.
 
@@ -154,12 +156,14 @@ on the same machine setup. Tools are in alphabetical order.
 | ps3 | prefix count 500 | 636.7 s | 446 to 530 | 1.2 GiB |
 | s3p | width 100 | 308.2 s | 329 to 373 | 0.23 GiB |
 | s7cmd | width 64, depth 2 | 346.6 s | 169 to 183 | 0.25 to 0.28 GiB |
-| Swath | width 16 | 78.2 s | 30 to 31 | 2.1 GiB |
+| Swath | width 16 | 78.2 s | 30 to 31 | 2.0 to 2.1 GiB |
 
-Swath is at width 16 here, not its default of 64, because its default-width
-run was too short for the replay server's timing check to grade. At width 64
-it completed four more times, in about 27 seconds each, and those runs are
-ungraded for the same reason.
+Swath alone ran at a non-default setting. Its default width of 64 produced
+too few resource samples in the NARA screen, so the registered admission
+rule selected width 16. Four additional width-64 diagnostics completed with
+the expected count. All four were ungraded (`INSUFFICIENT_EVIDENCE`) and are
+left out of the table; their rows are in the
+[detail page](docs/results-2026-12.md#nara-8-subject-vcpus-2026-12-nara-timed).
 
 Times for the other buckets are in the
 [detail tables](docs/results-2026-12.md#the-rows-by-fixture), and each
