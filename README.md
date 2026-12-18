@@ -12,12 +12,16 @@ check. This repo is an attempt to fix that: install each tool, read how it
 works, run it, and write down what happened, with enough detail that you can
 check us.
 
-> **Current release: `2026-12-functional-screen`.** Thirteen tools screened
-> on the Go replay server under rules committed before the data (one reading
-> of the selection order was adopted after the first fixture's attempts and
-> is disclosed), with ten controls and a four-cell live-S3 stage. It records
-> what completed and what each run returned, not a benchmark and not a
-> ranking; neither Swath configuration, the tool we build, was selected.
+> **December 2026: four diagnostic releases.** A functional screen of
+> thirteen tools on the Go replay server (`2026-12-functional-screen`, under
+> rules committed before the data, one reading of the selection order adopted
+> after the first fixture's attempts and disclosed; neither Swath
+> configuration, the tool we build, was selected), a timed stage on NARA with
+> three measurements per configuration (`2026-12-nara-timed`), a blockchain
+> stage of which one block ran (`2026-12-blockchain-diagnostics`), and four
+> single diagnostics on NBM and blockchain (`2026-12-scale-extension`). They
+> record what completed and what each run returned, not a benchmark and not a
+> ranking. **[The December summary →](RESULTS.md)**
 >
 > **Earlier release: `2026-09-scale-diagnostics`**, not superseded: the
 > Java-era scale diagnostics, ten tools on replay fixtures from 4 million to
@@ -74,9 +78,9 @@ with the runs behind each sentence, is on the [findings page](RESULTS.md).
   that imitates S3 with a fixed latency, the Java-era server behind the
   2026-09 release had a defect that happens to slow our own tool, the setups
   were not equal everywhere, and most cases in both releases are single runs
-  (276 of 300 in 2026-09, 74 of 76 in 2026-12). The December timed stage on
-  NARA has three
-  measurements per configuration, which are not yet in a release. Each
+  (276 of 300 in 2026-09, 74 of 76 in the 2026-12 screen). The December
+  timed stage on NARA has three measurements per configuration, and its
+  release still permits no comparison by elapsed time. Each
   release's `manifest.json` carries its claim ceiling in machine-readable form.
 - **Also do not take:** a promise of reproducibility. You can audit every
   run (its command, versions, image digests, outcome), but the fixture bytes
@@ -88,8 +92,8 @@ with the runs behind each sentence, is on the [findings page](RESULTS.md).
 | You want | Go to |
 | --- | --- |
 | The short version | [`RESULTS.md`](RESULTS.md) |
-| Every number and attempt id | the release reports: [2026-12](results/2026-12-functional-screen/REPORT.md), [2026-09](results/2026-09-scale-diagnostics/REPORT.md) |
-| The raw rows, one JSON object per run | [`results/2026-12-functional-screen/`](results/2026-12-functional-screen/), [`results/2026-09-scale-diagnostics/`](results/2026-09-scale-diagnostics/) and the [release contract](results/README.md) |
+| Every number and attempt id | the release reports: [2026-12 screen](results/2026-12-functional-screen/REPORT.md), [2026-12 NARA timed](results/2026-12-nara-timed/REPORT.md), [2026-12 blockchain](results/2026-12-blockchain-diagnostics/REPORT.md), [2026-12 scale extension](results/2026-12-scale-extension/REPORT.md), [2026-09](results/2026-09-scale-diagnostics/REPORT.md) |
+| The raw rows, one JSON object per run | each release directory under [`results/`](results/README.md), with the release contract |
 | How one tool lists, and how it did here | [`tools/`](tools/README.md), one page per tool |
 | How the replay instrument works and where it is wrong | [`docs/instrument.md`](docs/instrument.md) |
 | The plan we wrote before running anything | [`docs/methodology.md`](docs/methodology.md) |
