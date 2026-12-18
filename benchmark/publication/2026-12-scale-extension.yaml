@@ -10,6 +10,12 @@ title: 2026-12 scale extension, four single diagnostics on NBM and the blockchai
 # One of: diagnostic | benchmark | erratum.
 status: diagnostic
 
+# Where this release is reproduced. With this set, every plan under `plans:` is
+# refused at HEAD (benchmark.plan.frozen_binding) and the exporter, resealer and
+# renderer refuse this spec: reproduce, re-export or reseal it from a checkout of
+# the tag.
+frozen_at_tag: release/2026-12-scale-extension
+
 # The machine-readable ceiling on what this release may be used to claim
 # (benchmark/docs/publishing.md, "The claim ceiling"). Four single diagnostics
 # on an uncalibrated allocation: each row records whether a configuration

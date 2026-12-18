@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 import textwrap
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, TypedDict, Unpack
@@ -19,7 +19,7 @@ import benchmark.plan_cli as bench_cli
 import benchmark.replay as replay_contract
 from benchmark.contract import TOOLBOX_TOOLS
 from benchmark.runtime import command_adapter as capsule
-from tests.test_campaign import unfrozen_plans_tree
+from tests.test_campaign import unfrozen_plan_loader, unfrozen_plans_tree
 
 ROOT = Path(__file__).parents[2]
 REPLAY_CANARY = ROOT / "benchmark/plans/canaries/runner-replay-canary.yaml"
@@ -255,6 +255,14 @@ SCREEN_PLANS = _frozen_release_plans(SCREEN_RELEASE)
 FROZEN_RELEASES = {
     FROZEN_RELEASE: (FROZEN_TAG, FROZEN_PLANS, 24),
     SCREEN_RELEASE: (SCREEN_TAG, SCREEN_PLANS, 18),
+    **{
+        release: (f"release/{release}", _frozen_release_plans(release), count)
+        for release, count in (
+            ("2026-12-nara-timed", 7),
+            ("2026-12-blockchain-diagnostics", 3),
+            ("2026-12-scale-extension", 2),
+        )
+    },
 }
 
 
@@ -1771,9 +1779,11 @@ def test_a_replay_case_mints_the_recorded_case_id_from_its_recorded_slices(
 
 
 # The timed NARA stage (docs/methodology.md, "A timed comparative stage on
-# NARA — 2026-12-17"). Its plans bind to no frozen plan: what they share with
-# the NARA rung is stated here as values, read from the rung's published rows.
-_TIMED = ROOT / "benchmark/plans/campaigns/nara-replay/timed-20261217"
+# NARA — 2026-12-17"). What its plans share with the NARA rung is stated here as
+# values, read from the rung's published rows. The plans are bound to the frozen
+# 2026-12-nara-timed release, so each test reads them from unfrozen copies
+# (``load_unfrozen``); the blockchain and scale-extension plans below likewise.
+_TIMED = "nara-replay/timed-20261217"
 _TIMED_ARMS = (
     "canary",
     "qualification-v0.6.0",
@@ -1803,8 +1813,16 @@ _TIMED_DEFAULTS: dict[str, tuple[dict[str, object], str]] = {
 }
 
 
-def _timed_plan(arm: str) -> bench.Plan:
-    return bench.Plan.load(_TIMED / arm / "nara-1950-census.yaml")
+_Load = Callable[[str], bench.Plan]
+
+
+@pytest.fixture
+def load_unfrozen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Load:
+    return unfrozen_plan_loader(tmp_path, monkeypatch)
+
+
+def _timed_plan(load: _Load, arm: str) -> bench.Plan:
+    return load(f"{_TIMED}/{arm}/nara-1950-census.yaml")
 
 
 def _timed_section() -> str:
@@ -1873,7 +1891,9 @@ def _nara_attempts() -> dict[tuple[str, str, str], str]:
     }
 
 
-def test_the_timed_nara_stage_admits_each_three_rung_tools_documented_default() -> None:
+def test_the_timed_nara_stage_admits_each_three_rung_tools_documented_default(
+    load_unfrozen: _Load,
+) -> None:
     """The admission rule, applied to the selection record's twelve three-rung
     configurations: per tool, the one with every stated setting at the
     documented default the record names, the listing product over the
@@ -1919,7 +1939,7 @@ def test_the_timed_nara_stage_admits_each_three_rung_tools_documented_default() 
     assert exceptions == [("swath", {"concurrency": 16})]
     assert sorted(admitted) == sorted(_TIMED_DEFAULTS)
     for arm in _TIMED_ARMS:
-        cases = _timed_plan(arm).cases
+        cases = _timed_plan(load_unfrozen, arm).cases
         assert sorted(case.tool for case in cases) == (
             ["datachain", "s3p"] if arm == "canary" else sorted(admitted)
         )
@@ -1930,7 +1950,9 @@ def test_the_timed_nara_stage_admits_each_three_rung_tools_documented_default() 
             assert case.mode == mode and config.items() <= dict(case.config).items()
 
 
-def test_the_timed_nara_canary_and_its_fallback_are_the_two_busiest_cells() -> None:
+def test_the_timed_nara_canary_and_its_fallback_are_the_two_busiest_cells(
+    load_unfrozen: _Load,
+) -> None:
     """The canary's cells, in plan order, are the two whose NARA screen attempts
     used the most subject CPU seconds per wall second, highest first: the
     first runs, the second only as its registered fallback."""
@@ -1944,7 +1966,7 @@ def test_the_timed_nara_canary_and_its_fallback_are_the_two_busiest_cells() -> N
 
     ordered = sorted(_TIMED_SCREEN, key=lambda tool: -busy(_TIMED_SCREEN[tool][0]))
     assert ordered[:2] == ["datachain", "s3p"]
-    assert [case.tool for case in _timed_plan("canary").cases] == ordered[:2]
+    assert [case.tool for case in _timed_plan(load_unfrozen, "canary").cases] == ordered[:2]
 
 
 # The NARA rung's backend and server settings, which every arm keeps; the
@@ -1987,14 +2009,14 @@ _TIMED_ALLOCATIONS = {
 
 
 @pytest.mark.parametrize("arm", sorted(_TIMED_ALLOCATIONS))
-def test_the_timed_nara_arms_differ_only_as_registered(arm: str) -> None:
+def test_the_timed_nara_arms_differ_only_as_registered(arm: str, load_unfrozen: _Load) -> None:
     """Every arm: n4-highcpu-64, subject 8 vCPU / 16 GiB, the screen's 1,800 s,
     the rung's fixture, deadlines and server settings; the build, except
     v0.6.0 for the canary and the qualification's old side; the server 16 vCPU
     / 32 GiB except in the control's 48 / 96; purpose and capacity status as
     registered. The default-width addendum's two arms are held to the same."""
     purpose, status, replay_vcpus, replay_memory = _TIMED_ALLOCATIONS[arm]
-    for case in _timed_plan(arm).cases:
+    for case in _timed_plan(load_unfrozen, arm).cases:
         assert case.replay is not None
         replay = json.loads(case.replay.canonical_json())
         released = arm in ("canary", "qualification-v0.6.0")
@@ -2026,7 +2048,9 @@ def _default_width_addendum() -> str:
     return " ".join(methodology[start : methodology.index("\n### Stage 2", start)].split())
 
 
-def test_the_timed_nara_default_width_rule_adds_each_substituted_tools_default() -> None:
+def test_the_timed_nara_default_width_rule_adds_each_substituted_tools_default(
+    load_unfrozen: _Load,
+) -> None:
     """The addendum's rule, applied to the stage's roster: a tool whose stage
     cell is not its documented default (the exception substituted it) runs that
     default in both default-width plans, and no other tool does. Today that is
@@ -2043,7 +2067,7 @@ def test_the_timed_nara_default_width_rule_adds_each_substituted_tools_default()
         "calibration's 48 vCPU control server."
     ) in addendum
     substituted = {}
-    for case in _timed_plan("calibration-candidate").cases:
+    for case in _timed_plan(load_unfrozen, "calibration-candidate").cases:
         defaults, _ = _TIMED_DEFAULTS[case.tool]
         if not defaults.items() <= dict(case.config).items():
             substituted[case.tool] = defaults
@@ -2057,8 +2081,8 @@ def test_the_timed_nara_default_width_rule_adds_each_substituted_tools_default()
         ("default-width-candidate", "calibration-candidate"),
         ("default-width-control", "calibration-control"),
     ):
-        (case,) = _timed_plan(arm).cases
-        (stage,) = [c for c in _timed_plan(stage_arm).cases if c.tool == "swath"]
+        (case,) = _timed_plan(load_unfrozen, arm).cases
+        (stage,) = [c for c in _timed_plan(load_unfrozen, stage_arm).cases if c.tool == "swath"]
         assert (case.tool, case.mode) == ("swath", "list-tsv")
         assert dict(case.config) == {**dict(stage.config), "concurrency": 64}
         assert case.replay is not None and stage.replay is not None
@@ -2110,13 +2134,15 @@ def test_the_timed_nara_default_width_figures_are_what_the_gate_keeps_ungraded()
     assert "`replay_timing_detail`" in addendum and "`replay_timing_assessment`" in addendum
 
 
-def test_each_timed_nara_qualification_pair_differs_only_in_the_replay_image() -> None:
+def test_each_timed_nara_qualification_pair_differs_only_in_the_replay_image(
+    load_unfrozen: _Load,
+) -> None:
     """Qualification rule 1: the two plans of each pair differ only in the
     replay image URI and in nothing else that enters case identity."""
 
     def cells(arm: str) -> dict[str, dict[str, Any]]:
         out = {}
-        for case in _timed_plan(arm).cases:
+        for case in _timed_plan(load_unfrozen, arm).cases:
             assert case.replay is not None
             replay = json.loads(case.replay.canonical_json())
             replay["backend"].pop("server_image_uri")
@@ -2136,7 +2162,9 @@ def test_each_timed_nara_qualification_pair_differs_only_in_the_replay_image() -
     assert old == new and len(old) == 6
 
 
-def test_the_timed_nara_block_orders_are_the_registered_seeds_shuffles() -> None:
+def test_the_timed_nara_block_orders_are_the_registered_seeds_shuffles(
+    load_unfrozen: _Load,
+) -> None:
     """The methodology's shuffle call, run as written over a roster of all six
     calibrated cells, gives the orders its table states; its canonical order
     is the stage's six tools by name, the tools of every arm."""
@@ -2156,7 +2184,7 @@ def test_the_timed_nara_block_orders_are_the_registered_seeds_shuffles() -> None
         scope,
     )
     assert scope["CANONICAL"] == tuple(sorted(_TIMED_SCREEN))
-    assert {case.tool for case in _timed_plan("calibration-candidate").cases} == set(
+    assert {case.tool for case in _timed_plan(load_unfrozen, "calibration-candidate").cases} == set(
         scope["CANONICAL"]
     )
     assert len(orders) == 3
@@ -2295,7 +2323,8 @@ def test_a_qualified_configuration_sets_only_options_its_image_takes() -> None:
         )
 
 
-_BLOCKCHAIN_TIMED = ROOT / "benchmark/plans/campaigns/aws-public-blockchain-replay/timed-20261217"
+_BLOCKCHAIN_PLANS = "aws-public-blockchain-replay/timed-20261217"
+_BLOCKCHAIN_TIMED = ROOT / "benchmark/plans/campaigns" / _BLOCKCHAIN_PLANS
 _BLOCKCHAIN_BACKEND: dict[str, object] = {
     "server_implementation": "go",
     "server_image_uri": f"ghcr.io/varveio/swath-replay@{_TIMED_IMAGE}",
@@ -2313,8 +2342,8 @@ _BLOCKCHAIN_BACKEND: dict[str, object] = {
 }
 
 
-def _blockchain_plan(arm: str) -> bench.Plan:
-    return bench.Plan.load(_BLOCKCHAIN_TIMED / arm / "aws-public-blockchain.yaml")
+def _blockchain_plan(load: _Load, arm: str) -> bench.Plan:
+    return load(f"{_BLOCKCHAIN_PLANS}/{arm}/aws-public-blockchain.yaml")
 
 
 def _blockchain_section() -> str:
@@ -2328,7 +2357,7 @@ def _blockchain_section() -> str:
     (("calibration-candidate", 16, 32), ("calibration-control", 48, 96)),
 )
 def test_the_blockchain_timed_arms_are_the_advanced_tools_at_their_defaults(
-    arm: str, replay_vcpus: int, replay_memory: int
+    arm: str, replay_vcpus: int, replay_memory: int, load_unfrozen: _Load
 ) -> None:
     """The two advanced tools, each at the documented default the selection
     record names (Swath at width 64, not the NARA stage's 16), on the released
@@ -2337,7 +2366,7 @@ def test_the_blockchain_timed_arms_are_the_advanced_tools_at_their_defaults(
     limits; the arms differing only in the server's allocation; the NARA
     stage's other four tools excluded as not advanced."""
     section = " ".join(_blockchain_section().split())
-    plan = _blockchain_plan(arm)
+    plan = _blockchain_plan(load_unfrozen, arm)
     assert sorted(case.tool for case in plan.cases) == ["datachain", "swath"]
     limits = {"datachain": 3000, "swath": 1800}
     for case in plan.cases:
@@ -2371,16 +2400,18 @@ def test_the_blockchain_timed_arms_are_the_advanced_tools_at_their_defaults(
         )["exclude"]
     }
     assert {"daft", "ps3", "s3p", "s7cmd"} <= excluded
-    assert {case.tool for case in _timed_plan("calibration-candidate").cases} - {
+    assert {case.tool for case in _timed_plan(load_unfrozen, "calibration-candidate").cases} - {
         "datachain",
         "swath",
     } == {"daft", "ps3", "s3p", "s7cmd"}
 
 
-def test_the_blockchain_timed_arms_differ_only_in_the_servers_allocation() -> None:
+def test_the_blockchain_timed_arms_differ_only_in_the_servers_allocation(
+    load_unfrozen: _Load,
+) -> None:
     def cells(arm: str) -> dict[str, dict[str, Any]]:
         out = {}
-        for case in _blockchain_plan(arm).cases:
+        for case in _blockchain_plan(load_unfrozen, arm).cases:
             assert case.replay is not None
             replay = json.loads(case.replay.canonical_json())
             for field in ("replay_vcpus", "replay_memory_gb"):
@@ -2418,7 +2449,9 @@ def test_the_blockchain_timed_block_orders_are_the_nara_call_over_its_roster() -
     assert "Swath `list-tsv` at width 16 (78.153866 s)" in flat
 
 
-def test_the_blockchain_timed_advancement_rule_reads_the_nara_measurement_record() -> None:
+def test_the_blockchain_timed_advancement_rule_reads_the_nara_measurement_record(
+    load_unfrozen: _Load,
+) -> None:
     """The advancement rule, applied to the NARA measurement record's
     per-configuration table: the tools of the two configurations with three
     valid measurements and the lowest medians are the two this stage's plans
@@ -2431,9 +2464,9 @@ def test_the_blockchain_timed_advancement_rule_reads_the_nara_measurement_record
             medians[cells[0]] = float(cells[4])
     assert sorted(medians) == sorted(_TIMED_SCREEN)
     advanced = sorted(medians, key=medians.__getitem__)[:2]
-    assert sorted(case.tool for case in _blockchain_plan("calibration-candidate").cases) == sorted(
-        advanced
-    )
+    assert sorted(
+        case.tool for case in _blockchain_plan(load_unfrozen, "calibration-candidate").cases
+    ) == sorted(advanced)
     flat = " ".join(_blockchain_section().split())
     assert f"DataChain (median {medians['datachain']:.6f} s)" in flat
     assert f"Swath `list-tsv` at width 16 ({medians['swath']:.6f} s)" in flat
@@ -2497,14 +2530,14 @@ def _scale_extension_section() -> str:
 
 
 @pytest.mark.parametrize("relative", sorted(_SCALE_EXTENSION))
-def test_the_scale_extension_cells_are_as_registered(relative: str) -> None:
+def test_the_scale_extension_cells_are_as_registered(relative: str, load_unfrozen: _Load) -> None:
     """Each plan resolves to its registered cells: one diagnostic attempt
     each, uncalibrated, on the released v0.6.0 image and the fixture's own
     deadlines, at the blockchain timed stage's candidate allocation, with the
     registered limits; the methodology's table states each cell's limit and
     expected rows."""
     digest, deadlines, cells = _SCALE_EXTENSION[relative]
-    plan = bench.Plan.load(ROOT / "benchmark/plans/campaigns" / relative)
+    plan = load_unfrozen(relative)
     section = _scale_extension_section()
     assert {case.tool for case in plan.cases} == set(cells) and len(plan.cases) == len(cells)
     for case in plan.cases:

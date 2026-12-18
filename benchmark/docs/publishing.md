@@ -515,6 +515,17 @@ each is refused when it is loaded, naming the tag, and the release's spec is
 refused by export and reseal. Running one of those stages again against
 today's capsules starts from a new plan.
 
+**Where the later 2026-12 stages' runs are reproduced.** Each is frozen at
+its own release's tag: `release/2026-12-nara-timed` holds the timed NARA
+stage's seven plans (the canary, the build's qualification, the two
+calibration arms, the measurement plan and the default-width addendum's two
+arms), `release/2026-12-blockchain-diagnostics` the blockchain timed stage's
+three (two calibration arms and the measurement plan), and
+`release/2026-12-scale-extension` the scale extension's two. As with the
+screen, at HEAD each plan is refused when it is loaded, naming its release's
+tag, each spec is refused by export and reseal, and running a stage again
+starts from a new plan.
+
 ### What the write guard does and does not do
 
 The protection of record for a frozen release is the committed tree, its
