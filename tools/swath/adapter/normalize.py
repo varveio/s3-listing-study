@@ -21,11 +21,13 @@ is complete, it cannot tell apart products whose recorded facts coincide, and
 it is no defence against a product crafted to be consistent. The one place
 the two entry points can differ is stated under "The run report" below.
 
-ONE VALIDATION, TWO ENTRY POINTS. ``count_rows`` (the worker, after the clock
-stops) and ``normalize`` (the verifier) run the same pipeline over the same
-bytes: every row is decoded and validated as a contract record in both, the
-product is checked for truncation in both, and the run report is checked by
-the same function wherever it can be reached.
+TWO ENTRY POINTS. ``normalize`` (the verifier) decodes and validates every
+row as a contract record, checks the product for truncation, and checks the
+run report wherever it can be reached. ``count_rows`` (the worker, after the
+clock stops) runs the same pipeline for the text modes. For a dataset it
+counts instead: the cardinality of the parts the manifest names, checked
+against the manifest and the run report (:meth:`Dataset.count`); row-level
+validation of a dataset is the verifier's.
 
 Text (``list-tsv``, ``list-tsv-zst``). TSV starts with one header line of
 column names; columns are located by NAME from it (``docs/reference/text-rows.md``
@@ -1286,6 +1288,34 @@ class Dataset:
         assert isinstance(prefix, str)
         return uri, prefix
 
+    def count(self) -> int:
+        """The rows of the parts the manifest names, by DuckDB ``count(*)``.
+
+        Constructing the dataset has already checked the manifest, each part's
+        size on disk, and the run report and ``run.json`` against the
+        manifest's row total. This reads only the parts' Parquet metadata: the
+        total must equal the manifest's, and a part DuckDB cannot read is
+        refused. Nothing is hashed or decoded. DuckDB reads each part through a
+        symlink under a private name, so no glob syntax or ``key=value``
+        directory in the dataset's own path is interpreted.
+        """
+        if not self.parts:
+            return 0
+        with tempfile.TemporaryDirectory(prefix="swath-count-", dir=_staging_root()) as staging:
+            links = [str(Path(staging) / f"{index}.parquet") for index in range(len(self.parts))]
+            for link, part in zip(links, self.parts, strict=True):
+                os.symlink(part.path.resolve(), link)
+            try:
+                row = connect().execute(COUNT_QUERY, {"paths": links}).fetchone()
+            except Exception as exc:  # DuckDB's error classes are not importable here
+                raise SwathOutputError(f"a part is unreadable: {exc}") from None
+        counted = int(row[0]) if row is not None and row[0] is not None else 0
+        _require(
+            counted == self.rows,
+            f"the parts hold {counted} rows; the manifest and run report record {self.rows}",
+        )
+        return counted
+
     def records(self) -> Iterator[Record]:
         """Every row, in manifest order, validated; one bounded batch at a time.
 
@@ -1349,6 +1379,11 @@ class Dataset:
             f"{self.committed_object_bytes} committed object bytes",
         )
 
+
+COUNT_QUERY = """
+    SELECT count(*)
+    FROM read_parquet($paths, hive_partitioning = false, union_by_name = false)
+"""
 
 # Every option that would let DuckDB find, rename or add columns or files is
 # off: the staged path is one literal file.
@@ -1433,18 +1468,26 @@ def _records(
 
 
 def count_rows(data: Any, mode: str, prefix: str = "", native_root: str = "") -> int:
-    """The worker's row count: the normalizer's own pipeline, with no output.
+    """The worker's row count. Given the sink (``native_root``), the run report
+    is required in every mode, and the dataset is the sink's declared
+    ``listing`` directory.
 
-    Every row is decoded and validated exactly as ``normalize`` does, so a
-    product one refuses the other refuses. Given the sink (``native_root``), the
-    run report is required in every mode, and the dataset is the sink's
-    declared ``listing`` directory.
+    Text: the normalizer's own pipeline with no output, so every row is decoded
+    and validated as ``normalize`` does. Dataset: the cardinality of the parts
+    the manifest names, read from their Parquet footers by DuckDB and checked
+    against the manifest's row total and the run report
+    (:meth:`Dataset.count`); rows are not decoded, so a product the count
+    accepts can still be refused by ``normalize``. At a billion rows the
+    row-by-row pipeline took hours after the tool had exited.
     """
     if mode not in MODES:
         raise ValueError(f"unknown mode: {mode}")
     sink = Path(native_root) if native_root else None
-    location = sink / DATASET_NAME if sink is not None and mode in DATASET_MODES else sink
-    return sum(1 for _record in _records(data, mode, prefix, location, require_report=True))
+    if mode in DATASET_MODES:
+        _require(sink is not None, "a dataset is read from its directory")
+        assert sink is not None
+        return Dataset(sink / DATASET_NAME, prefix).count()
+    return sum(1 for _record in _records(data, mode, prefix, sink, require_report=True))
 
 
 def _write(out: IO[bytes], records: Iterator[Record]) -> None:

@@ -1672,6 +1672,9 @@ def test_swath_refuses_a_dataset_that_is_not_one_fresh_complete_listing(
     assert done.stdout == b""
     assert message in done.stderr
     adapter = load_adapter(REPO, "swath")
+    if case in SWATH_VERIFIER_ONLY:
+        assert adapter.count_rows(b"", "list-dataset", native_root=str(native)) == len(SWATH_KEYS)
+        return
     with pytest.raises(Exception, match=r"\w"):
         adapter.count_rows(b"", "list-dataset", native_root=str(native))
 
@@ -2054,15 +2057,36 @@ def _swath_normalize(mode: str, native: Path, prefix: str) -> tuple[str, object]
     return "refuse", done.stderr.decode(errors="replace")
 
 
+SWATH_VERIFIER_ONLY = frozenset(
+    {
+        "part-digest",
+        "footer-without-stamps",
+        "footer-key-not-required",
+        "rows-outside-part-bounds",
+        "wrong-max-key",
+    }
+)
+"""Dataset payloads only ``normalize`` refuses. The worker's dataset count is
+cardinality checked against the manifest and the run report; it does not hash
+the parts or read their rows, so a wrong digest, footer or row passes it and is
+the verifier's to refuse."""
+
+
 def _swath_agree(
     mode: str,
     native: Path,
     prefix: str = "",
     rows: int | None = None,
     reason: str | tuple[str, ...] = "",
+    verifier_only: bool = False,
 ) -> str:
+    """Both entry points' outcome; for a dataset defect at the row or byte level
+    (``verifier_only``), the count accepts and ``normalize`` refuses."""
     counted = _swath_count(mode, native, prefix)
     normalized = _swath_normalize(mode, native, prefix)
+    if verifier_only and mode == "list-dataset":
+        assert counted[0] == "accept" and normalized[0] == "refuse", (counted, normalized)
+        counted = normalized
     assert counted[0] == normalized[0], (counted, normalized)
     if counted[0] == "refuse" and reason:
         reasons = (reason,) if isinstance(reason, str) else reason
@@ -2244,8 +2268,10 @@ SWATH_DATASET_PAYLOADS: dict[str, Any] = {
 }
 
 
-SWATH_DATASET_REASONS = {
+SWATH_DATASET_REASONS: dict[str, str | tuple[str, ...]] = {
     **{name: message.decode() for name, (_damage, message) in SWATH_DATASET_REFUSALS.items()},
+    # The verifier reads the footer; the count reads the parts' total.
+    "part-rows": ("holds 318 rows; the manifest records 1", "the parts hold 318 rows"),
     "key-not-unique": "key declaration",
     "draft-revision-true": "draft revision 1",
     "missing-min-key": "manifest parts[0] members are",
@@ -2287,7 +2313,9 @@ def test_swath_count_and_normalize_agree_on_every_dataset_payload(
     SWATH_DATASET_PAYLOADS[name](native)
     accepted = {"valid", "extra-manifest-at-sink-root"}
     reason = SWATH_DATASET_REASONS.get(name, "")
-    outcome = _swath_agree("list-dataset", native, reason=reason)
+    outcome = _swath_agree(
+        "list-dataset", native, reason=reason, verifier_only=name in SWATH_VERIFIER_ONLY
+    )
     assert outcome == ("accept" if name in accepted else "refuse")
     assert name in accepted or reason, f"{name} names no expected refusal reason"
 
@@ -2364,8 +2392,36 @@ def test_swath_a_correctly_hashed_row_the_contract_cannot_carry_is_read_and_refu
     """A real product holding a key with a TAB byte, every digest intact: both
     paths read the rows, so both refuse it at the contract."""
     native = _swath_copy(SWATH_EDGES / "tab" / mode, tmp_path)
-    assert _swath_agree(mode, native, "tab/") == "refuse"
-    assert "key contains" in str(_swath_count(mode, native, "tab/")[1])
+    dataset = mode == "list-dataset"
+    assert _swath_agree(mode, native, "tab/", verifier_only=dataset) == "refuse"
+    where = _swath_normalize if dataset else _swath_count
+    assert "key contains" in str(where(mode, native, "tab/")[1])
+
+
+def test_swath_dataset_count_is_the_manifest_and_report_total(tmp_path: Path) -> None:
+    """The worker's dataset count: DuckDB's count over the parts the manifest
+    names, which must equal the manifest's total, itself checked against the run
+    report. A report whose counters disagree with the manifest is refused, and so
+    is a part DuckDB cannot read, though its size matches the manifest."""
+    adapter = load_adapter(REPO, "swath")
+    native = _swath_sink(tmp_path / "good", "list-dataset")
+    assert adapter.count_rows(b"", "list-dataset", "", str(native)) == len(SWATH_KEYS)
+
+    native = _swath_sink(tmp_path / "report", "list-dataset")
+    _report(native, _set("output.rows_committed", len(SWATH_KEYS) + 1))
+    with pytest.raises(Exception, match=r"output\.rows_committed is 319; the product holds 318"):
+        adapter.count_rows(b"", "list-dataset", "", str(native))
+
+    native = _swath_sink(tmp_path / "manifest", "list-dataset")
+    _part_rows_one(native)
+    with pytest.raises(Exception, match="the parts hold 318 rows; the manifest and run report"):
+        adapter.count_rows(b"", "list-dataset", "", str(native))
+
+    native = _swath_sink(tmp_path / "unreadable", "list-dataset")
+    part = native / "listing/data/part-00000.parquet"
+    part.write_bytes(b"\0" * part.stat().st_size)
+    with pytest.raises(Exception, match="a part is unreadable"):
+        adapter.count_rows(b"", "list-dataset", "", str(native))
 
 
 def test_swath_a_multi_part_dataset_is_read_part_by_part(tmp_path: Path) -> None:
@@ -2596,7 +2652,8 @@ def test_swath_years_outside_0000_to_9999_from_the_release_binary_are_refused(
         if mode == "list-dataset"
         else "not a Swath UTC time: '-0001-12-31T23:30:00.000000Z'"
     )
-    assert _swath_agree(mode, native, "u/", reason=reason) == "refuse"
+    outcome = _swath_agree(mode, native, "u/", reason=reason, verifier_only=True)
+    assert outcome == "refuse"
 
 
 # ── swath: staging under unusual temporary directories ──────────────────────
