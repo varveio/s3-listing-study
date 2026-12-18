@@ -1,0 +1,546 @@
+{
+  "kind": "live-scale-operator-readings",
+  "about": "The operator's readings for each run, reduced to closed fields. provider: from the provider export taken after the run settled (each status event reduced to its time, type and state transition; preemption is the runbook's reader over every export; run_duration_s is status.runDuration; terminal_time is the event that set the terminal state). result: from the operator's copy of the attempt's result.json, bound by result_sha256 (equal to grading.json's); post_subject_s is terminal_time minus result.json finished_at. swath_report: fields of Swath's own run report (swath-report.json), copied unchanged under the names Swath gives them, bound by sha256, which equals the report's entry in result.json's native_manifest. Raw provider output, result.json files and run reports are kept privately.",
+  "runs": [
+    {
+      "run": 1,
+      "bucket": "janelia-cosem-datasets",
+      "attempt_id": "swath.ceb71462c5b8.s1",
+      "group": "janelia-cosem-datasets",
+      "job": "swath-live-scale-2026-12-swath-ceb71462c5b8-s1",
+      "provider": {
+        "export": "jobs-*-janelia-cosem-datasets-settled-1.json",
+        "terminal_state": "SUCCEEDED",
+        "status_events": [
+          {
+            "time": "2026-12-18T11:29:21.512221767Z",
+            "type": "STATUS_CHANGED",
+            "from": "QUEUED",
+            "to": "SCHEDULED"
+          },
+          {
+            "time": "2026-12-18T11:30:15.885262013Z",
+            "type": "STATUS_CHANGED",
+            "from": "SCHEDULED",
+            "to": "RUNNING"
+          },
+          {
+            "time": "2026-12-18T11:32:16.620617301Z",
+            "type": "STATUS_CHANGED",
+            "from": "RUNNING",
+            "to": "SUCCEEDED"
+          }
+        ],
+        "preemption": "not-preempted",
+        "run_duration_s": 120.735355288,
+        "create_time": "2026-12-18T11:29:16.304754444Z",
+        "terminal_time": "2026-12-18T11:32:16.620617301Z",
+        "machine_type": "n4-highcpu-64",
+        "provisioning_model": "SPOT",
+        "boot_disk": {
+          "sizeGb": "1500",
+          "type": "hyperdisk-balanced"
+        }
+      },
+      "result": {
+        "result_sha256": "5aac5c5c7d661f7eb74368016be31e55cba933296d1f8d139eaea7cb38760839",
+        "finished_at": "2026-12-18T11:32:15.876320+00:00",
+        "post_subject_s": 0.744,
+        "postprocessing_seconds": {
+          "row_count": 0.16309877199998368,
+          "pre_upload_total": 0.1801244320000137,
+          "artifact_upload": 0.31346250499998973
+        }
+      },
+      "swath_report": {
+        "sha256": "669534f7659517d601c8ea423b56219869163f22a3964a7583a0a8492bf1f190",
+        "build": {
+          "tool": "swath",
+          "version": "0.6.0",
+          "revision": "4428c7ce12e173acc46a7c6965e776a58f4f7c70"
+        },
+        "outcome": {
+          "status": "committed",
+          "complete": true,
+          "stop_reason": "end_of_scope",
+          "unreadable": 0,
+          "class": "ok",
+          "exit_code": 0,
+          "resumable": false
+        },
+        "output": {
+          "rows_fetched": 703936946,
+          "rows_emitted": 703936946,
+          "rows_committed": 703936946,
+          "rows_durable": 703936946,
+          "parts_written": 189,
+          "output_bytes": 12320094463
+        },
+        "requests": {
+          "http_attempts": 724380,
+          "retries": 3972,
+          "throttles": 3953,
+          "timeouts": 0,
+          "failure_warnings": 0,
+          "log_dropped": 0
+        },
+        "timings": {
+          "wall_ms": 117852,
+          "listing_ms": 115765,
+          "publication_ms": 2046
+        },
+        "process.peak_rss_bytes": 5986508800,
+        "source.stats.anonymous": true,
+        "source.counters": {
+          "pages": 720095,
+          "empty_pages": 0,
+          "split.leaves": 24959,
+          "end_check.claims": 2,
+          "end_check.contradicted": 0,
+          "end_check.unconfirmed": 0,
+          "end_check.omitted": 0
+        },
+        "resources.free_disk_min_bytes": 1552926793728,
+        "resources.spill": {
+          "peak_bytes": 12306304735,
+          "max_bytes": 787596877824,
+          "start_max_bytes": 787596877824,
+          "max_by": "disk_half",
+          "refused": 0
+        }
+      }
+    },
+    {
+      "run": 2,
+      "bucket": "sentinel-cogs",
+      "attempt_id": "swath.889768381ce9.s1",
+      "group": "sentinel-cogs",
+      "job": "swath-live-scale-2026-12-swath-889768381ce9-s1",
+      "provider": {
+        "export": "jobs-*-sentinel-cogs-settled-1.json",
+        "terminal_state": "SUCCEEDED",
+        "status_events": [
+          {
+            "time": "2026-12-18T11:40:56.759375644Z",
+            "type": "STATUS_CHANGED",
+            "from": "QUEUED",
+            "to": "SCHEDULED"
+          },
+          {
+            "time": "2026-12-18T11:41:42.798920940Z",
+            "type": "STATUS_CHANGED",
+            "from": "SCHEDULED",
+            "to": "RUNNING"
+          },
+          {
+            "time": "2026-12-18T11:45:12.729798905Z",
+            "type": "STATUS_CHANGED",
+            "from": "RUNNING",
+            "to": "SUCCEEDED"
+          }
+        ],
+        "preemption": "not-preempted",
+        "run_duration_s": 209.930877965,
+        "create_time": "2026-12-18T11:40:53.891620411Z",
+        "terminal_time": "2026-12-18T11:45:12.729798905Z",
+        "machine_type": "n4-highcpu-64",
+        "provisioning_model": "SPOT",
+        "boot_disk": {
+          "sizeGb": "1500",
+          "type": "hyperdisk-balanced"
+        }
+      },
+      "result": {
+        "result_sha256": "7bffbac810b05d8588a06991a25f3070b53f0b70dd21742f1e70d11418ddfed2",
+        "finished_at": "2026-12-18T11:45:11.882670+00:00",
+        "post_subject_s": 0.847,
+        "postprocessing_seconds": {
+          "row_count": 0.23708327400001394,
+          "pre_upload_total": 0.27542083399998774,
+          "artifact_upload": 0.3066256270000167
+        }
+      },
+      "swath_report": {
+        "sha256": "30c2422f41ff18421cb43ed9a31ed74a49548c1833da6bfb2874710af9c1c69b",
+        "build": {
+          "tool": "swath",
+          "version": "0.6.0",
+          "revision": "4428c7ce12e173acc46a7c6965e776a58f4f7c70"
+        },
+        "outcome": {
+          "status": "committed",
+          "complete": true,
+          "stop_reason": "end_of_scope",
+          "unreadable": 0,
+          "class": "ok",
+          "exit_code": 0,
+          "resumable": false
+        },
+        "output": {
+          "rows_fetched": 1099953764,
+          "rows_emitted": 1099953764,
+          "rows_committed": 1099953764,
+          "rows_durable": 1099953764,
+          "parts_written": 494,
+          "output_bytes": 32882830540
+        },
+        "requests": {
+          "http_attempts": 1138223,
+          "retries": 0,
+          "throttles": 0,
+          "timeouts": 0,
+          "failure_warnings": 0,
+          "log_dropped": 0
+        },
+        "timings": {
+          "wall_ms": 206938,
+          "listing_ms": 201397,
+          "publication_ms": 5525
+        },
+        "process.peak_rss_bytes": 6714429440,
+        "source.stats.anonymous": true,
+        "source.counters": {
+          "pages": 1138185,
+          "empty_pages": 0,
+          "split.leaves": 54506,
+          "end_check.claims": 5,
+          "end_check.contradicted": 0,
+          "end_check.unconfirmed": 0,
+          "end_check.omitted": 0
+        },
+        "resources.free_disk_min_bytes": 1511757594624,
+        "resources.spill": {
+          "peak_bytes": 32791185633,
+          "max_bytes": 787596879872,
+          "start_max_bytes": 787596879872,
+          "max_by": "disk_half",
+          "refused": 0
+        }
+      }
+    },
+    {
+      "run": 3,
+      "bucket": "its-live-data",
+      "attempt_id": "swath.53623d20129c.s1",
+      "group": "its-live-data",
+      "job": "swath-live-scale-2026-12-swath-53623d20129c-s1",
+      "provider": {
+        "export": "jobs-*-its-live-data-settled-1.json",
+        "terminal_state": "SUCCEEDED",
+        "status_events": [
+          {
+            "time": "2026-12-18T11:46:28.458745195Z",
+            "type": "STATUS_CHANGED",
+            "from": "QUEUED",
+            "to": "SCHEDULED"
+          },
+          {
+            "time": "2026-12-18T11:47:21.032114555Z",
+            "type": "STATUS_CHANGED",
+            "from": "SCHEDULED",
+            "to": "RUNNING"
+          },
+          {
+            "time": "2026-12-18T11:53:34.306407245Z",
+            "type": "STATUS_CHANGED",
+            "from": "RUNNING",
+            "to": "SUCCEEDED"
+          }
+        ],
+        "preemption": "not-preempted",
+        "run_duration_s": 373.27429269,
+        "create_time": "2026-12-18T11:46:23.734158804Z",
+        "terminal_time": "2026-12-18T11:53:34.306407245Z",
+        "machine_type": "n4-highcpu-64",
+        "provisioning_model": "SPOT",
+        "boot_disk": {
+          "sizeGb": "1500",
+          "type": "hyperdisk-balanced"
+        }
+      },
+      "result": {
+        "result_sha256": "02143bd2783257ec3c66be9d81003f4ea8791a37e859949ca2185444cfd56b78",
+        "finished_at": "2026-12-18T11:53:33.246988+00:00",
+        "post_subject_s": 1.059,
+        "postprocessing_seconds": {
+          "row_count": 0.39527902399998993,
+          "pre_upload_total": 0.45609005599999364,
+          "artifact_upload": 0.31173298099997737
+        }
+      },
+      "swath_report": {
+        "sha256": "d026129ccdaec4eef6e23bc04831b96323be7b0bd563194aaf59acc73d64db63",
+        "build": {
+          "tool": "swath",
+          "version": "0.6.0",
+          "revision": "4428c7ce12e173acc46a7c6965e776a58f4f7c70"
+        },
+        "outcome": {
+          "status": "committed",
+          "complete": true,
+          "stop_reason": "end_of_scope",
+          "unreadable": 0,
+          "class": "ok",
+          "exit_code": 0,
+          "resumable": false
+        },
+        "output": {
+          "rows_fetched": 1952292277,
+          "rows_emitted": 1952292277,
+          "rows_committed": 1952292277,
+          "rows_durable": 1952292277,
+          "parts_written": 995,
+          "output_bytes": 38932928308
+        },
+        "requests": {
+          "http_attempts": 2090210,
+          "retries": 3283,
+          "throttles": 3272,
+          "timeouts": 0,
+          "failure_warnings": 0,
+          "log_dropped": 0
+        },
+        "timings": {
+          "wall_ms": 369943,
+          "listing_ms": 359761,
+          "publication_ms": 10163
+        },
+        "process.peak_rss_bytes": 7933816832,
+        "source.stats.anonymous": true,
+        "source.counters": {
+          "pages": 2055872,
+          "empty_pages": 0,
+          "split.leaves": 129009,
+          "end_check.claims": 8,
+          "end_check.contradicted": 0,
+          "end_check.unconfirmed": 0,
+          "end_check.omitted": 0
+        },
+        "resources.free_disk_min_bytes": 1501414535168,
+        "resources.spill": {
+          "peak_bytes": 36677250767,
+          "max_bytes": 787596879872,
+          "start_max_bytes": 787596879872,
+          "max_by": "disk_half",
+          "refused": 0
+        }
+      }
+    },
+    {
+      "run": 4,
+      "bucket": "usgs-lidar-public",
+      "attempt_id": "swath.0e21e57b58b5.s1",
+      "group": "usgs-lidar-public",
+      "job": "swath-live-scale-2026-12-swath-0e21e57b58b5-s1",
+      "provider": {
+        "export": "jobs-*-usgs-lidar-public-settled-1.json",
+        "terminal_state": "SUCCEEDED",
+        "status_events": [
+          {
+            "time": "2026-12-18T11:54:19.655004741Z",
+            "type": "STATUS_CHANGED",
+            "from": "QUEUED",
+            "to": "SCHEDULED"
+          },
+          {
+            "time": "2026-12-18T11:55:07.635869071Z",
+            "type": "STATUS_CHANGED",
+            "from": "SCHEDULED",
+            "to": "RUNNING"
+          },
+          {
+            "time": "2026-12-18T12:00:39.434924704Z",
+            "type": "STATUS_CHANGED",
+            "from": "RUNNING",
+            "to": "SUCCEEDED"
+          }
+        ],
+        "preemption": "not-preempted",
+        "run_duration_s": 331.799055633,
+        "create_time": "2026-12-18T11:54:14.789800406Z",
+        "terminal_time": "2026-12-18T12:00:39.434924704Z",
+        "machine_type": "n4-highcpu-64",
+        "provisioning_model": "SPOT",
+        "boot_disk": {
+          "sizeGb": "1500",
+          "type": "hyperdisk-balanced"
+        }
+      },
+      "result": {
+        "result_sha256": "aa7370a44fc7c28c74d7b3d1b6ac21fcd7402c981439af16f7284970447ae6dc",
+        "finished_at": "2026-12-18T12:00:38.417697+00:00",
+        "post_subject_s": 1.017,
+        "postprocessing_seconds": {
+          "row_count": 0.31046936300003836,
+          "pre_upload_total": 0.35604139999998097,
+          "artifact_upload": 0.3731228729999998
+        }
+      },
+      "swath_report": {
+        "sha256": "9c85a1f0d18456dc7953dfab82b377c776935ec8f30e6dc4eae7f2e73ab98746",
+        "build": {
+          "tool": "swath",
+          "version": "0.6.0",
+          "revision": "4428c7ce12e173acc46a7c6965e776a58f4f7c70"
+        },
+        "outcome": {
+          "status": "committed",
+          "complete": true,
+          "stop_reason": "end_of_scope",
+          "unreadable": 0,
+          "class": "ok",
+          "exit_code": 0,
+          "resumable": false
+        },
+        "output": {
+          "rows_fetched": 1985569312,
+          "rows_emitted": 1985569312,
+          "rows_committed": 1985569312,
+          "rows_durable": 1985569312,
+          "parts_written": 668,
+          "output_bytes": 45070481373
+        },
+        "requests": {
+          "http_attempts": 2019027,
+          "retries": 0,
+          "throttles": 0,
+          "timeouts": 0,
+          "failure_warnings": 0,
+          "log_dropped": 0
+        },
+        "timings": {
+          "wall_ms": 328882,
+          "listing_ms": 322473,
+          "publication_ms": 6386
+        },
+        "process.peak_rss_bytes": 6460682240,
+        "source.stats.anonymous": true,
+        "source.counters": {
+          "pages": 2004952,
+          "empty_pages": 0,
+          "split.leaves": 30872,
+          "end_check.claims": 2,
+          "end_check.contradicted": 0,
+          "end_check.unconfirmed": 0,
+          "end_check.omitted": 0
+        },
+        "resources.free_disk_min_bytes": 1488433913856,
+        "resources.spill": {
+          "peak_bytes": 43910833560,
+          "max_bytes": 787596877824,
+          "start_max_bytes": 787596877824,
+          "max_by": "disk_half",
+          "refused": 0
+        }
+      }
+    },
+    {
+      "run": 5,
+      "bucket": "elevation-tiles-prod",
+      "attempt_id": "swath.c799c364379a.s1",
+      "group": "elevation-tiles-prod",
+      "job": "swath-live-scale-2026-12-swath-c799c364379a-s1",
+      "provider": {
+        "export": "jobs-*-elevation-tiles-prod-settled-1.json",
+        "terminal_state": "SUCCEEDED",
+        "status_events": [
+          {
+            "time": "2026-12-18T12:01:34.699042897Z",
+            "type": "STATUS_CHANGED",
+            "from": "QUEUED",
+            "to": "SCHEDULED"
+          },
+          {
+            "time": "2026-12-18T12:02:26.858265110Z",
+            "type": "STATUS_CHANGED",
+            "from": "SCHEDULED",
+            "to": "RUNNING"
+          },
+          {
+            "time": "2026-12-18T12:28:08.850429539Z",
+            "type": "STATUS_CHANGED",
+            "from": "RUNNING",
+            "to": "SUCCEEDED"
+          }
+        ],
+        "preemption": "not-preempted",
+        "run_duration_s": 1541.992164429,
+        "create_time": "2026-12-18T12:01:28.333247852Z",
+        "terminal_time": "2026-12-18T12:28:08.850429539Z",
+        "machine_type": "n4-highcpu-64",
+        "provisioning_model": "SPOT",
+        "boot_disk": {
+          "sizeGb": "1500",
+          "type": "hyperdisk-balanced"
+        }
+      },
+      "result": {
+        "result_sha256": "5a7cdf60819b621fa57fca51f04515db96db175c8702df5c94976fc320f75429",
+        "finished_at": "2026-12-18T12:28:05.978116+00:00",
+        "post_subject_s": 2.872,
+        "postprocessing_seconds": {
+          "row_count": 1.8664445160000014,
+          "pre_upload_total": 2.111592556000005,
+          "artifact_upload": 0.32499958800008244
+        }
+      },
+      "swath_report": {
+        "sha256": "e40d797177dfe370ac8b5c90046e0c06e4668008ba1e626bf499d5a5f01cbddd",
+        "build": {
+          "tool": "swath",
+          "version": "0.6.0",
+          "revision": "4428c7ce12e173acc46a7c6965e776a58f4f7c70"
+        },
+        "outcome": {
+          "status": "committed",
+          "complete": true,
+          "stop_reason": "end_of_scope",
+          "unreadable": 0,
+          "class": "ok",
+          "exit_code": 0,
+          "resumable": false
+        },
+        "output": {
+          "rows_fetched": 10293380300,
+          "rows_emitted": 10293380300,
+          "rows_committed": 10293380300,
+          "rows_durable": 10293380300,
+          "parts_written": 4124,
+          "output_bytes": 224473589705
+        },
+        "requests": {
+          "http_attempts": 10385639,
+          "retries": 6,
+          "throttles": 0,
+          "timeouts": 1,
+          "failure_warnings": 0,
+          "log_dropped": 0
+        },
+        "timings": {
+          "wall_ms": 1536910,
+          "listing_ms": 1525469,
+          "publication_ms": 11417
+        },
+        "process.peak_rss_bytes": 9083998208,
+        "source.stats.anonymous": true,
+        "source.counters": {
+          "pages": 10359332,
+          "empty_pages": 0,
+          "split.leaves": 97338,
+          "end_check.claims": 6,
+          "end_check.contradicted": 0,
+          "end_check.unconfirmed": 0,
+          "end_check.omitted": 0
+        },
+        "resources.free_disk_min_bytes": 1165229178880,
+        "resources.spill": {
+          "peak_bytes": 187388541092,
+          "max_bytes": 787596879872,
+          "start_max_bytes": 787596879872,
+          "max_by": "disk_half",
+          "refused": 0
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,243 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "swath.53623d20129c.s1",
+      "case_id": "swath.53623d20129c",
+      "evidence": {
+        "argv": [
+          "/opt/swath/swath",
+          "list",
+          "s3://its-live-data",
+          "-o",
+          "/tmp/attempt/native/listing",
+          "--s3-region",
+          "us-west-2",
+          "--anonymous",
+          "--workers",
+          "2048",
+          "--report",
+          "/tmp/attempt/native/swath-report.json",
+          "--no-progress",
+          "--color",
+          "never"
+        ],
+        "binding_errors": [],
+        "replay": null,
+        "result": {
+          "artifacts_size_bytes": 87894,
+          "exit_code": 0,
+          "finished_at": "2026-12-18T11:53:33.246988+00:00",
+          "max_rss_kb": 7747868,
+          "product": {
+            "artifact": "listing",
+            "channel": "dataset",
+            "name": "native/listing",
+            "sha256": null,
+            "size_bytes": 38948309931
+          },
+          "product_error": null,
+          "row_count": 1952292277,
+          "row_count_error": null,
+          "started_at": "2026-12-18T11:47:23.017017+00:00",
+          "stderr": {
+            "name": "stderr.log.gz",
+            "sha256": "ea383143fc7315f37ff7d3cf4868b2cf74c12c54a872774d398c85140cf311d9",
+            "size_bytes": 186
+          },
+          "stdout": {
+            "name": "stdout.log.gz",
+            "sha256": "31a6f91cbd1b3e934766abdd04cb8c50ee3f9fe883a8a3918255a1fbda1748ef",
+            "size_bytes": 31
+          },
+          "timed_out": false,
+          "wall_seconds": 370.229055,
+          "worker_exit_code": 0
+        },
+        "result_sha256": "02143bd2783257ec3c66be9d81003f4ea8791a37e859949ca2185444cfd56b78",
+        "result_uri": "gs://s3-listing-study-results-29c02004/swath-live-scale-2026-12/its-live-data/swath.53623d20129c.s1/result.json",
+        "state": "BOUND",
+        "verification": null
+      },
+      "group_id": "its-live-data",
+      "implementation": "tools/swath/",
+      "mode": "list-dataset",
+      "origin": "planned",
+      "purpose": "diagnostic",
+      "recorded_at": "2026-12-18T11:46:23.599408+00:00",
+      "request": {
+        "allocationPolicy": {
+          "instances": [
+            {
+              "policy": {
+                "bootDisk": {
+                  "image": "batch-cos",
+                  "sizeGb": "1500",
+                  "type": "hyperdisk-balanced"
+                },
+                "machineType": "n4-highcpu-64",
+                "provisioningModel": "SPOT"
+              }
+            }
+          ],
+          "location": {
+            "allowedLocations": [
+              "zones/us-east1-b"
+            ]
+          },
+          "network": {
+            "networkInterfaces": [
+              {
+                "network": "<network>",
+                "subnetwork": "<subnetwork>"
+              }
+            ]
+          },
+          "serviceAccount": {
+            "email": "<anonymous-worker-sa>"
+          }
+        },
+        "labels": {
+          "suite": "swath-live-scale-2026-12"
+        },
+        "logsPolicy": {
+          "destination": "CLOUD_LOGGING"
+        },
+        "taskGroups": [
+          {
+            "parallelism": "1",
+            "taskCount": "1",
+            "taskSpec": {
+              "computeResource": {
+                "cpuMilli": "64000",
+                "memoryMib": "131072"
+              },
+              "maxRetryCount": 0,
+              "maxRunDuration": "3005s",
+              "runnables": [
+                {
+                  "container": {
+                    "commands": [
+                      "10001:10001",
+                      "/tmp/attempt"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:e1a53cb91305c3a942644006b84e9030eb1e309ef9fa9d77b674ccba657c132e",
+                    "options": "--user 0:0 --entrypoint /bin/chown --volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                },
+                {
+                  "container": {
+                    "commands": [
+                      "--tool",
+                      "swath",
+                      "--mode",
+                      "list-dataset",
+                      "--purpose",
+                      "diagnostic",
+                      "--bucket",
+                      "its-live-data",
+                      "--region",
+                      "us-west-2",
+                      "--prefix",
+                      "",
+                      "--output",
+                      "/tmp/attempt",
+                      "--destination",
+                      "gs://s3-listing-study-results-29c02004/swath-live-scale-2026-12/its-live-data/swath.53623d20129c.s1/",
+                      "--timeout",
+                      "2400",
+                      "--term-grace",
+                      "5.0",
+                      "--retain-products",
+                      "false",
+                      "--image",
+                      "<study-registry>/benchmark-toolbox@sha256:e1a53cb91305c3a942644006b84e9030eb1e309ef9fa9d77b674ccba657c132e",
+                      "--toolbox-manifest-sha256",
+                      "a8c2732b4e8b07f04efe19abc5dad3169e5ea713b14960a5e27bc21bf9f80f5f",
+                      "--toolbox-recipe-sha256",
+                      "882d6d483244280151255b124373f7b5931e3d4589413646e73933c04e60eb42",
+                      "--tool-recipe-sha256",
+                      "a7ea4586f03ed90372117c0d62f562bd1a47305594571eab45b23ee700995809",
+                      "--tool-build-inputs-sha256",
+                      "e01be6c78d752f1864c66480fcd8d9bba38e54918cf01805d923ba7a3bebd8b3",
+                      "--tool-version",
+                      "0.6.0",
+                      "--tool-build-sha256",
+                      "7a438d0dbfc44fcb4f08e04abda412f028b022b112d61ef4917d372734de7903",
+                      "--adapter-bundle-sha256",
+                      "eca497844d3bb36912c7bf476efa50033349ed90933749fe24edc8db6cad3ccb",
+                      "--harness-revision",
+                      "3b619e03275fdd300e6eb0313b94b197987e84cb",
+                      "--subject-workdir",
+                      "/opt/swath",
+                      "--image-set-sha256",
+                      "42be76582ccd15cf8fd690e8a362dc85709499b1cd2868d322367bfe2a64665e",
+                      "--group-id",
+                      "its-live-data",
+                      "--job-name",
+                      "swath-live-scale-2026-12-swath-53623d20129c-s1",
+                      "--case-id",
+                      "swath.53623d20129c",
+                      "--attempt-id",
+                      "swath.53623d20129c.s1",
+                      "--machine-type",
+                      "n4-highcpu-64",
+                      "--vcpus",
+                      "64",
+                      "--memory-gb",
+                      "128",
+                      "--container-memory-gb",
+                      "none",
+                      "--config",
+                      "{\"concurrency\":2048,\"mode\":\"list-dataset\"}"
+                    ],
+                    "imageUri": "<study-registry>/benchmark-toolbox@sha256:e1a53cb91305c3a942644006b84e9030eb1e309ef9fa9d77b674ccba657c132e",
+                    "options": "--volume=/mnt/stateful_partition/attempt:/tmp/attempt"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result_prefix": "gs://s3-listing-study-results-29c02004/swath-live-scale-2026-12/its-live-data/swath.53623d20129c.s1/",
+      "settled_at": "2026-12-18T11:53:53.147063+00:00",
+      "state": "SUCCEEDED",
+      "state_detail": null,
+      "statistic": "timing",
+      "tool": "swath"
+    }
+  ],
+  "group_id": "its-live-data",
+  "kind": "campaign-receipt-draft",
+  "ledger_created_at": "2026-12-18T11:29:16.029063+00:00",
+  "ledger_schema_version": 3,
+  "purposes": [
+    "diagnostic"
+  ],
+  "resolved_cases": {
+    "swath.53623d20129c": {
+      "config": {
+        "concurrency": 2048,
+        "mode": "list-dataset"
+      },
+      "environment": {
+        "auth_role": null,
+        "container_memory_gb": null,
+        "location": "us-east1",
+        "machine_type": "n4-highcpu-64",
+        "memory_gb": 128,
+        "output_target": "file",
+        "target_bucket": "its-live-data",
+        "target_prefix": "",
+        "target_region": "us-west-2",
+        "timeout_s": 2400,
+        "vcpus": 64
+      },
+      "platform_sha256": "f5322c4e500a187ef129aef0653ca9588aba89f9b349bc0f66b5591fab3d1baf",
+      "tool_slice_sha256": "c1e08563eef4caef7a417a87b590a1397d19d59c78c1a981f4eaa1ab29a701b8"
+    }
+  },
+  "schema_version": 1,
+  "slots": [],
+  "suite": "swath-live-scale-2026-12"
+}

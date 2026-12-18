@@ -1,0 +1,27 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "swath.c799c364379a.s1",
+      "evidence_state": "RESULT_BOUND",
+      "exit": 0,
+      "http_errors": null,
+      "http_requests": null,
+      "http_status_classes": null,
+      "list_index": null,
+      "max_rss_kb": 8871092,
+      "mode": "list-dataset",
+      "replay_state": "-",
+      "replay_timing": "-",
+      "replay_timing_detail": null,
+      "result_sha256": "5a7cdf60819b621fa57fca51f04515db96db175c8702df5c94976fc320f75429",
+      "row_count": 10293380300,
+      "state": "SUCCEEDED",
+      "tool": "swath",
+      "wall_seconds": 1537.35502,
+      "worker_exit": 0
+    }
+  ],
+  "group_id": "elevation-tiles-prod",
+  "kind": "campaign-grading-extract",
+  "timing_gate_version": 1
+}

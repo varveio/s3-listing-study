@@ -1,0 +1,27 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "swath.ceb71462c5b8.s1",
+      "evidence_state": "RESULT_BOUND",
+      "exit": 0,
+      "http_errors": null,
+      "http_requests": null,
+      "http_status_classes": null,
+      "list_index": null,
+      "max_rss_kb": 5846200,
+      "mode": "list-dataset",
+      "replay_state": "-",
+      "replay_timing": "-",
+      "replay_timing_detail": null,
+      "result_sha256": "5aac5c5c7d661f7eb74368016be31e55cba933296d1f8d139eaea7cb38760839",
+      "row_count": 703936946,
+      "state": "SUCCEEDED",
+      "tool": "swath",
+      "wall_seconds": 117.979507,
+      "worker_exit": 0
+    }
+  ],
+  "group_id": "janelia-cosem-datasets",
+  "kind": "campaign-grading-extract",
+  "timing_gate_version": 1
+}

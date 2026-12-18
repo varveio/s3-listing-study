@@ -1,0 +1,40 @@
+{
+  "source": "each result.json's execution.user_cpu_seconds and execution.system_cpu_seconds, unchanged",
+  "attempts": [
+    {
+      "group": "janelia-cosem-datasets",
+      "attempt_id": "swath.ceb71462c5b8.s1",
+      "result_sha256": "5aac5c5c7d661f7eb74368016be31e55cba933296d1f8d139eaea7cb38760839",
+      "user_cpu_seconds": 2652.335139,
+      "system_cpu_seconds": 501.493555
+    },
+    {
+      "group": "sentinel-cogs",
+      "attempt_id": "swath.889768381ce9.s1",
+      "result_sha256": "7bffbac810b05d8588a06991a25f3070b53f0b70dd21742f1e70d11418ddfed2",
+      "user_cpu_seconds": 5599.931696,
+      "system_cpu_seconds": 1157.525948
+    },
+    {
+      "group": "its-live-data",
+      "attempt_id": "swath.53623d20129c.s1",
+      "result_sha256": "02143bd2783257ec3c66be9d81003f4ea8791a37e859949ca2185444cfd56b78",
+      "user_cpu_seconds": 9637.295336,
+      "system_cpu_seconds": 2059.60974
+    },
+    {
+      "group": "usgs-lidar-public",
+      "attempt_id": "swath.0e21e57b58b5.s1",
+      "result_sha256": "aa7370a44fc7c28c74d7b3d1b6ac21fcd7402c981439af16f7284970447ae6dc",
+      "user_cpu_seconds": 8530.08715,
+      "system_cpu_seconds": 1747.042809
+    },
+    {
+      "group": "elevation-tiles-prod",
+      "attempt_id": "swath.c799c364379a.s1",
+      "result_sha256": "5a7cdf60819b621fa57fca51f04515db96db175c8702df5c94976fc320f75429",
+      "user_cpu_seconds": 40959.266897,
+      "system_cpu_seconds": 6479.179524
+    }
+  ]
+}
