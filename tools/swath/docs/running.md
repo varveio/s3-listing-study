@@ -387,8 +387,10 @@ stages in the sink. It hands `list-tsv` a decompressed copy outside the
 attempt's tree, where no report can be found; for that one path normalization
 applies the content checks alone, and a `list-tsv` product with no report
 beside it is, in the two text modes, the one case where counting refuses and
-normalizing accepts (pinned by a test); for a dataset, a column chunk whose
-value count disagrees with its row group's row count is another. Run on its own, `normalize.py` checks a report beside a
+normalizing accepts (pinned by a test). For a dataset, counting also refuses
+a column chunk whose value count differs from its row group's row count;
+normalization makes no such comparison, and the count-only tests do not
+establish whether normalization accepts those datasets. Run on its own, `normalize.py` checks a report beside a
 plain TSV when one is present and applies the content checks alone when none
 is. The verifier does not rely on it:
 `verify.prepare_subject` reads the worker's record before staging or
