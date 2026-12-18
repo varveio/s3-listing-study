@@ -235,7 +235,9 @@ EMPTY_TABLE = "\n".join(
         ("disky", f"**No rows.** None in {FS_REPORT}.\n\n{EMPTY_TABLE}\n", "ok", "no rows"),
     ],
 )
-def test_rows_prose_comments_rates_and_empty_tables_are_checked(tool: str, section: str, line: str, expected: str) -> None:
+def test_rows_prose_comments_rates_and_empty_tables_are_checked(
+    tool: str, section: str, line: str, expected: str
+) -> None:
     errors = release_errors(tool, section, line)
     assert any(expected in error for error in errors), errors
 
