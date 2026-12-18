@@ -165,7 +165,38 @@ the expected count. All four were ungraded (`INSUFFICIENT_EVIDENCE`) and are
 left out of the table; their rows are in the
 [detail page](docs/results-2026-12.md#nara-8-subject-vcpus-2026-12-nara-timed).
 
-Times for the other buckets are in the
+### The other buckets
+
+One run per tool unless a range is shown. Tools are in alphabetical order
+within each bucket.
+
+| bucket | vCPUs | tool | setting | elapsed | CPU seconds | peak memory |
+| --- | ---: | --- | --- | ---: | ---: | ---: |
+| flat, 13.9M | 2 | Daft | width 8 | 1,345 s | 133 | 2.8 GiB |
+| | | DataChain | range listing on | 107 s | 196 | 0.12 GiB |
+| | | ps3 | prefix count 500 | 257 s | 471 | 2.8 GiB |
+| | | rclone | forced walk, width 64 | killed after 1,428 s | 228 | 8.0 GiB, its limit |
+| | | s3p | width 100 | 280 s | 317 | 0.24 GiB |
+| | | s7cmd | width 64, depth 2 | 1,294 s | 81 | 0.05 GiB |
+| | | Swath | width 64 | 36 s ¹ | 38 | 1.2 GiB |
+| NBM, 66.4M | 8 | DataChain | range listing on | 295 s | 845 | 0.12 GiB |
+| | | s7cmd | width 64, depth 2 | 247 s | 526 | 0.28 GiB |
+| | | Swath | width 64 | 100 s | 182 | 2.1 GiB |
+| blockchain, 143M | 8 | DataChain | range listing on | 599 to 648 s (three runs ²) | 1,816 to 1,955 | 0.13 GiB |
+| | | rclone | forced walk, width 64 | 772 s | 4,458 | 2.3 GiB |
+| | | Swath | width 64 | 244 to 264 s (three runs ²) | 410 to 456 | 2.1 GiB |
+| blockchain, 143M | 2 | s3p | width 100 | 5,601 s | 6,891 | 0.33 GiB |
+| | | s7cmd | width 64, depth 2 | 7,295 s | 1,283 | 0.05 GiB |
+
+¹ Too short for the replay server's timing check to grade.
+² One of the three ran against a larger replay server (48 vCPUs, not 16).
+
+On the flat bucket the replay server prices the walkers' requests (Daft,
+rclone, s7cmd) at a lower fixed delay than the other tools' requests. On NBM
+the server missed its own timing check on Swath's run and failed it on
+DataChain's; both tools returned the full count.
+
+Times for every other setting are in the
 [detail tables](docs/results-2026-12.md#the-rows-by-fixture), and each
 release's `attempts.jsonl` records elapsed time for every run that has one.
 
