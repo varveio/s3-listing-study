@@ -1,0 +1,211 @@
+# September 2026: Java-era scale diagnostics (historical)
+
+The `2026-09-scale-diagnostics` release's summary, kept as it was published.
+It ran on the Java-era replay server, with other tool versions and Swath's
+Java implementation; nothing in it is compared with the
+[December releases](results-2026-12.md), and its wording is bounded by its own
+release's ceiling. It was moved here from [`RESULTS.md`](../RESULTS.md) on
+2026-12-18 with only its link paths and these opening references changed.
+
+Every Swath figure on this page is the **Java implementation** of Swath
+(0.3.2 and earlier builds), the only one that ran in that release. Swath has
+since been rewritten in Go; nothing on this page describes the Go
+implementation. The Java capsule is kept at
+[`tools/swath-java/`](../tools/swath-java/README.md) as the record behind these rows.
+
+## A billion objects in four minutes, ten billion in twenty
+
+On 2026-09-03 we pointed Swath 0.3.2 at five large public buckets, one run
+each, from one 64-vCPU VM in GCP `us-east1`, writing compressed TSV to the
+VM's disk. It returned 1.07 billion rows from `sentinel-cogs` in 3 minutes 44
+seconds and 10.29 billion rows from `elevation-tiles-prod` in 18 minutes 45
+seconds. Those times are the whole process, from start to exit, with the
+output on disk. Nothing here is a comparison: no other tool ran on live S3,
+and no reference count exists for a public bucket that keeps changing, so
+each count is what the run returned.
+
+| bucket | rows returned | process wall | time per billion rows | peak RSS | attempt |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `elevation-tiles-prod` | 10,293,380,300 | 18 m 45 s | 1 m 49 s | 11.9 GB | `swath.52ab9213be7b.s1` |
+| `usgs-lidar-public` | 1,950,065,411 | 6 m 42 s | 3 m 26 s | 12.3 GB | `swath.2e269c9f9dd4.s1` |
+| `its-live-data` | 1,917,546,508 | 6 m 13 s | 3 m 14 s | 13.0 GB | `swath.693fc5f2ffbf.s1` |
+| `sentinel-cogs` | 1,068,996,570 | 3 m 44 s | 3 m 29 s | 13.3 GB | `swath.9dcd956bbc5c.s1` |
+| `janelia-cosem-datasets` | 959,831,933 | 2 m 58 s | 3 m 06 s | 9.6 GB | `swath.29b5a8610a12.s1` |
+
+All five: Swath 0.3.2, one `n4-highcpu-64`, 2,048 requests in flight
+allowed, 32 writer lanes, TSV + zstd, one run each. Memory stays around 10 to
+13 GB whatever the bucket size because Swath streams its output.
+
+What to read into it, and what not to:
+
+- **The flat bucket differs in shape.** `elevation-tiles-prod` has ten
+  billion keys in one flat namespace, so every request returns a full page
+  and there is no directory structure to probe. Its single run came in under
+  two minutes per billion, and the hierarchical buckets' single runs at three
+  to three and a half; one run per bucket says nothing about another bucket.
+- **Why 0.3.2 is faster than the day before.** The same five buckets on
+  Swath 0.3.1, same machine, took 1.35 to 4.4 times longer (the ten-billion
+  run: 1 hour 22 minutes). Swath 0.3.2 fixes a wakeup storm in the pipeline
+  channel that hands pages from the fetch workers to the writer, which had
+  kept most workers idle behind the sink; the fix is upstream #206 and #209,
+  and the report shows the before-and-after pairs.
+- **Single runs.** Every row is one run on one day. Where we repeated a shape
+  we show the spread: the 32-vCPU, 16-writer `sentinel-cogs` run that
+  headlined the previous version of this page (1.07 billion in 5 m 41 s on
+  0.3.1) was repeated three times on 0.3.2 the same day and came in between
+  4 m 53 s and 5 m 56 s, around the old figure. At that smaller shape the
+  fix is inside run-to-run variance; the gains above are at 64 vCPU.
+- **One tool, one region, public internet.** All runs read a `us-west-2` or
+  `us-east-1` bucket from GCP `us-east1`, unsigned. Several of the 0.3.2 runs
+  on different buckets ran at the same time from the same project; the
+  report discloses which.
+
+Every live run, including the earlier 0.3.0 and 0.3.1 ones, is in the
+[report](../results/2026-09-scale-diagnostics/REPORT.md#swath-on-live-s3).
+
+## What we did
+
+Ten tools were pinned by image digest and driven through versions of one
+harness against **replay fixtures**: staged copies of real buckets' key
+listings, served back by a local server that imitates S3's `ListObjectsV2`
+with a fixed per-request latency taken from the real bucket. Fixtures rose
+from 4.08 million objects to 143 million. A separate, smaller set of runs went
+against live S3.
+
+The release combines several diagnostic campaigns run over one week while the
+harness, the replay server and Swath were evolving. Every attempt pins its
+exact tool, image, fixture and replay identities; rows from different
+campaigns are not comparable merely because they share a release.
+
+The question was not "which tool is fastest". This release cannot answer that.
+It asks: **what could each listing approach complete in the campaigns we ran,
+what happened at the largest fixture we attempted, and why did we or did we
+not carry it further?**
+
+A few terms: a *rung* is one fixture size; an *arm* is one tool in one
+configuration on one rung; *c64* means 64 requests in flight; *fan-out* is a
+tool splitting the listing across prefixes; *cut-points* are keyspace
+boundaries handed to a tool that cannot find its own; *RSS* is resident
+memory.
+
+## What we found
+
+Eleven tools were researched, counting Swath's Java implementation. Ten have attempts in this release; s4cmd lists
+through the legacy v1 API, which the replay server does not serve, and needs
+credentials on live S3. Ten tools completed the 4.08-million-object rung. Four
+were taken to 143 million. Where a tool was not taken further, that was a
+study decision with a stated reason, not a measured limit of the tool.
+
+The tools split into four strategies, and the strategy predicts the wall
+better than the tool does: **serial** pagination follows one continuation
+chain; **prefix discovery** fans out across `/`-separated directories;
+**speculative range splitting** invents keyspace boundaries and lists the
+ranges in parallel; **supplied partitions** list ranges someone else
+provides. Swath is range splitting that keeps re-splitting while it runs.
+
+| tool | strategy | largest fixture attempted | what happened there | why no larger fixture was scheduled |
+| --- | --- | ---: | --- | --- |
+| aws-cli, minio-mc, s3kor | serial | 4.08M | Completed; count matched (three of s3kor's nine rows returned one row more) | One page at a time; the tool has no listing-parallelism control |
+| ps3 | speculative range splitting (character expansion) | 4.08M | Completed at c256; the wide arm hit the 30-minute cap | 18,372 replay requests for 4,082 pages in the completed attempt (`ps3.55c79d26bce0.s1`); the wide arm had sent 469,241 when it hit the cap (`ps3.31a9e4da68b2.s1`) |
+| s5cmd | supplied partitions (serial on its own) | 66.4M | Completed; count matched | No listing fan-out of its own; it ran on shard lists the harness supplied |
+| s3-fast-list | supplied partitions (serial on its own) | 66.4M | One of three attempts completed, at 10.8 GiB resident; one was killed at an 8 GiB limit; one failed at 16 GiB with exit 0 | Memory; study decision |
+| s7cmd | prefix discovery | 143M | Timed out at the 2-hour cap with no count | Paginates each directory serially; that one dominant directory was still draining is a runner-log diagnosis |
+| s3p | speculative range splitting (bisection) | 143M | Completed, in its key-only mode; count matched | Largest fixture in the release |
+| rclone | prefix discovery (walk) | 143M | Completed; nine rows short of the fixture count | Largest fixture in the release |
+| Swath | adaptive range splitting | 143M | Completed; count matched | Largest fixture in the release |
+
+Two more findings:
+
+- **Counts are checked where a staged count exists.** For the 66.4M, 143M and
+  flat fixtures the release carries the staged bundle's object count and says
+  whether each run matched it. For the 4.08M, 13.5M and 56.3M fixtures no
+  bundle summary was staged, so the release records what each run returned and
+  never infers the fixture's count from a tool's output; where this page says
+  "count matched" for those, the reference is the capture's own count from the
+  study's working notes, not a release field. Either way it is count
+  agreement, not key-by-key verification, and nothing is sampled.
+- **A flat namespace separates the designs.** With no directories to fan out
+  across, rclone's per-directory walk filled an 8 GiB memory cap and was
+  killed; s7cmd's prefix discovery collapsed to one serial drain; Swath's
+  range splitting completed the cell in one run whose delivered-timing grade
+  is `INSUFFICIENT_EVIDENCE`, so its wall clock is a functional result, not a
+  timing.
+
+The figures live in the report beside the rows they draw, each captioned
+with what it is and is not. None of them is a ranking.
+
+## Swath on live S3
+
+Thirty single runs of three Swath builds against seven public buckets, from
+13.9 million rows to 10.3 billion, on 16-, 32- and 64-vCPU VMs; the 0.3.2 rows
+of 2026-09-03 repeat the earlier shapes on the released fix for upstream #206. No other tool ran on live S3 in
+this release, so nothing here compares tools. The wall clocks are whole
+process, start to exit, including writing the output; the listing phase
+inside each run is shorter; for the 2026-09-02 and 2026-09-03 rows it is in
+the public row (`listing_seconds`, read from the retained run report), and
+for the earlier rows it is a private figure the report labels as such. Two runs of
+`sentinel-cogs` returned different counts because the bucket changed
+between them; neither was checked against a manifest, because none exists for a
+live bucket. The full ladder is
+[in the report](../results/2026-09-scale-diagnostics/REPORT.md#swath-on-live-s3).
+
+## What this does not mean
+
+- **Not a ranking, not a benchmark.** No run here is measurement-grade. The
+  release's `manifest.json` says so in machine-readable form
+  (`calibrated_replay_benchmark: false`).
+- **The instrument has a known defect, and it slows our own tool.** The replay
+  server misses its latency budget on directory-rollup requests under load.
+  Swath is the tool that issues those at volume, so every Swath timing on the
+  three small-directory fixtures failed the study's own timing gate. See
+  [how the instrument works](instrument.md).
+- **Replay is not S3.** Its per-request latency is a fixed number per bucket
+  with no tail, no throttling and no rise under load. An internal check from
+  the study's working notes, not a release field, put it within 2 to 14% of
+  what a serial client sees on the same bucket, on the slow side in Virginia.
+  It flatters a client fast enough to push S3, and a few rows ran at request
+  rates where live S3 would have started to. The replay server and the tool
+  under test also share one VM's boot disk and page cache.
+- **The setup was not equal everywhere.** Swath's fastest 143M rows ran
+  against a replay server three times larger than the other tools', on a
+  larger host. Its rows on the same server as the others took 209 to 284 s
+  across widths, but those are an older build, so nothing separates the build
+  from the server size for the fastest row. s5cmd and s3-fast-list
+  ran on shards and cut-points the harness generated. The tools write
+  different outputs (text, JSON, Parquet, compressed TSV), so a wall clock is
+  never one common operation. The report lists every such asymmetry.
+- **"Ran" and "verified" are separate facts.** Counts are checked against a
+  staged fixture count where one exists, not key by key.
+- **Auditable, not independently reproducible.** Every configuration, digest
+  and outcome is public. The fixture bytes and the original evidence store are
+  not, and the source buckets change, so the identical experiment cannot be
+  rerun from this repository alone.
+- **We build Swath and we run this study.** Every page says so.
+
+## The runs behind this page
+
+"Row" means the fact is a field of the public row; "row + log" means the
+number is in the row and the explanation is a diagnosis from the runner log
+or the tool's source.
+
+| claim | attempt | source |
+| --- | --- | --- |
+| aws-cli, 4.08M, count matched | `aws-cli.a7d9377bd706.s1` | row |
+| ps3 wide arm, 4.08M, timed out at 1,800 s | `ps3.31a9e4da68b2.s1` | row |
+| s5cmd on harness shards, 66.4M, count matched | `s5cmd.962211b4b344.s1` | row |
+| s3-fast-list, 66.4M, count matched, 11,347,320 KiB peak RSS | `s3-fast-list.246cf7252988.s1` | row |
+| s3-fast-list killed at 8 GiB; failed at 16 GiB with exit 0 | `s3-fast-list.500509011e5c.s1`, `s3-fast-list.540930a67436.s1` | row + log |
+| s7cmd, 143M, timed out at 7,200 s | `s7cmd.a9b999169187.s1` | row + log |
+| s3p, 143M, count matched | `s3p.1b77f20ed931.s1` | row |
+| rclone, 143M, 143,008,665 of 143,008,674 | `rclone.6319ec57665d.s1` | row |
+| Swath, 143M, count matched, on a 64-vCPU replay server | `swath.be4140354dd1.s1` | row |
+| Swath (older build), 143M, count matched, on the 20-vCPU replay server the other tools had | `swath.9ad793f7eea7.s1` | row |
+| rclone walk killed at 8 GiB on the flat fixture | `rclone.795fbd66217b.s1` | row + log |
+| s7cmd serial drain on the flat fixture | `s7cmd.97b265107a89.s1` | row + source |
+| Swath on the flat fixture, `INSUFFICIENT_EVIDENCE` | `swath.666e471aac76.s1` | row |
+| Swath 0.3.2, 10,293,380,300 rows returned on live S3, 1,124.7 s | `swath.52ab9213be7b.s1` | row |
+| Swath 0.3.1, the same bucket, 4,907.6 s | `swath.644f4a4a175b.s1` | row |
+| Swath 0.3.2 at 64 vCPU: 1.95 B in 402.3 s, 1.92 B in 372.6 s, 1.07 B in 223.6 s, 960 M in 178.1 s | `swath.2e269c9f9dd4.s1`, `swath.693fc5f2ffbf.s1`, `swath.9dcd956bbc5c.s1`, `swath.29b5a8610a12.s1` | rows |
+| Swath, 1,068,477,307 rows returned on live S3, 341.4 s, and its 0.3.2 repeats at 293.1 s, 355.6 s and 337.1 s | `swath.7b028bd8c692.s1`, `swath.6bdbca2ec124.s1`, `swath.8d806cdc14d5.s1`, `swath.8d806cdc14d5.s2` | rows |
+| Swath, 959,831,933 rows returned on live S3, 585.1 s | `swath.0d01af45ef74.s1` | row |
+| Swath, 522,925,693 rows returned on live S3, 187.3 s | `swath.a0f1b2c053d8.s1` | row |

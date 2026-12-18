@@ -55,7 +55,7 @@ corpora) out of this public tree.
 
 | Working on | Read |
 | --- | --- |
-| The findings and what they may be read to say | `RESULTS.md`, then the release report |
+| The findings and what they may be read to say | `RESULTS.md` (short), `docs/results-2026-12.md` and `docs/results-2026-09.md` (detail), then the release report |
 | A specific tool | `tools/<tool>/README.md`; layout in `docs/operating/tool-structure.md`; authoring in `docs/operating/capsule-authoring.md` |
 | The harness | `benchmark/README.md`, then `benchmark/docs/` (`architecture.md`, `identity.md`, `model.md`, `capsule-contract.md`, `running.md`) |
 | Running a screening campaign, or re-running one for new tool versions | `docs/operating/campaign-runbook.md`; the rules' calculators are `campaign.py rules` (`benchmark/docs/running.md`) |
