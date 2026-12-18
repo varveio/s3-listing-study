@@ -1,0 +1,237 @@
+{
+  "claim_ceiling": {
+    "calibrated_replay_benchmark": false,
+    "controlled_replay_diagnostics": true,
+    "live_s3_performance": false,
+    "universal_tool_ranking": false,
+    "wall_time_comparison": false
+  },
+  "counts": {
+    "attempts": 4,
+    "by_capacity_status": {
+      "UNCALIBRATED": 4
+    },
+    "by_publication_status": {
+      "diagnostic": 4
+    },
+    "by_purpose": {
+      "diagnostic": 4
+    },
+    "by_replay_timing": {
+      "CAPACITY_FAILED": 1,
+      "PRESSURE_DEGRADED": 1,
+      "TIMING_VALID": 2
+    },
+    "by_state": {
+      "SUCCEEDED": 4
+    },
+    "by_tool": {
+      "datachain": 1,
+      "rclone": 1,
+      "s7cmd": 1,
+      "swath": 1
+    },
+    "by_workload": {
+      "aws-public-blockchain": 1,
+      "noaa-nbm-grib2-pds": 3
+    },
+    "skipped_non_terminal": 0,
+    "withheld_attempts": 0
+  },
+  "data_as_of": "2026-12-18T00:25:40.682434+00:00",
+  "disclosures": [
+    {
+      "affects": "every row",
+      "detail": "No attempt in this release carries purpose=measurement. Every row is a diagnostic or a preparation, and no row may be read as a calibrated benchmark result.",
+      "id": "no-measurement-rows"
+    },
+    {
+      "affects": [
+        "aws-public-blockchain/seekparquet-c4a42eb4e7fb"
+      ],
+      "detail": "No staged fixture bundle summary was found for these fixtures, so their shape metrics are null, and so is their object_count unless object_count_source names another staged record (a SeekParquet manifest that hashes to the fixture digest). observed_row_counts records the distinct row counts successful attempts returned off the fixture; that is subject output, not fixture cardinality, and no count-match judgement rests on it.",
+      "id": "fixture-metadata-not-staged"
+    },
+    {
+      "affects": "every row",
+      "detail": "Varve maintains this study and builds Swath, one of the four tools in it. Who is behind the study: README.md.",
+      "id": "maintainer-builds-swath"
+    },
+    {
+      "affects": "every row",
+      "detail": "One scheduled attempt per cell, each on a fresh Spot VM, every one a diagnostic on an uncalibrated replay allocation. No replacement rule: a preempted or unbound attempt would have been recorded as unresolved and not re-run; none was. Each row is a single run: no median, spread, calibrated measurement or ranking. docs/methodology.md, \"A scale extension: four single diagnostics - 2026-12-17\".",
+      "id": "single-diagnostics"
+    },
+    {
+      "affects": "group nbm",
+      "detail": "The NBM fixture is the 2026-09 release's Java-era Parquet parts, which the Go v0.6.0 server reads through its legacy reader without the listing index. These are the first committed attempts to serve it on a Go server, under load or otherwise; nothing here qualifies that reader. docs/methodology.md, \"A scale extension: four single diagnostics - 2026-12-17\", Instrument and allocation; receipts/scale-extension-20261217/RECORD.md, \"The instrument on NBM\".",
+      "id": "nbm-legacy-reader-first-load"
+    },
+    {
+      "affects": "rclone",
+      "detail": "rclone's walk ran at width 64, which is not its documented default of 8 (--checkers): it is the width of the 2026-09 release's completed row on this fixture and one of the two widths the 2026-12 screen ran. The other three cells are each tool's documented default. docs/methodology.md, \"A scale extension: four single diagnostics - 2026-12-17\".",
+      "id": "rclone-width-not-default"
+    },
+    {
+      "affects": "every row",
+      "detail": "The NBM fixture holds no key ending in or starting with a slash, so each NBM cell expects the staged parts' 66,405,936 rows. rclone's walk runs lsjson --files-only, which leaves out a zero-byte key ending in a slash (a source reading recorded in the NARA rung's plan header); the blockchain fixture holds nine, so the cell expects 143,008,665 of the manifest's 143,008,674. docs/methodology.md, \"A scale extension: four single diagnostics - 2026-12-17\".",
+      "id": "expected-counts-and-markers"
+    },
+    {
+      "affects": "every row",
+      "detail": "The tools return unequal output fields; each row's tool.fields names them. Elapsed time includes each tool's own output work.",
+      "id": "unequal-products"
+    },
+    {
+      "affects": "every row",
+      "detail": "s7cmd and rclone were graded TIMING_VALID. Swath was graded PRESSURE_DEGRADED: 2 of its 131 structure-probe requests overran, at or above the 1 % gate and under 10 %, with every shape's mean within its deadline. DataChain was graded CAPACITY_FAILED: it sent one structure probe, which overran. The grades are recorded as the gate gave them; no cause is inferred, and the records hold no per-request timing. receipts/scale-extension-20261217/RECORD.md.",
+      "id": "grades-as-recorded"
+    },
+    {
+      "affects": "every row",
+      "detail": "Subject limits are allowances, not estimates, and differ by cell: Swath and DataChain 1,800 s, s7cmd 7,200 s, rclone 3,000 s. docs/methodology.md, \"A scale extension: four single diagnostics - 2026-12-17\".",
+      "id": "unequal-limits"
+    },
+    {
+      "affects": "s7cmd",
+      "detail": "The s7cmd row ran with --connect-timeout-milliseconds 15000 (the SDK default is 3.1 s), and every s7cmd subject gets a nofile=1048576:1048576 container limit that no other subject gets. tools/s7cmd/docs/running.md.",
+      "id": "s7cmd-connect-timeout"
+    },
+    {
+      "affects": "datachain",
+      "detail": "DataChain is a library; it runs through a study-authored launcher inside the timed boundary, so its result is the tool plus that launcher. tools/datachain/docs/running.md.",
+      "id": "study-authored-launcher"
+    },
+    {
+      "affects": "swath",
+      "detail": "Swath v0.6.0 caps a bounded range's structure probe at two folder levels, a constant its source attributes to the FourCast bucket; it is not a setting and no cell compensates for it. docs/methodology.md, \"Screening addenda and ceiling - 2026-12-16\".",
+      "id": "swath-fourcast-tuned-constant"
+    },
+    {
+      "affects": "every row",
+      "detail": "Every row ran on Spot n4-highcpu-64, released Swath v0.6.0 replay image, server 16 vCPU / 32 GiB, subject 8 vCPU / 16 GiB: the blockchain timed stage's candidate allocation, uncalibrated for this stage on both fixtures. That server and subject cpusets are on disjoint physical cores assumes a sibling topology not observed on this machine type. receipts/scale-extension-20261217/RECORD.md.",
+      "id": "allocation"
+    },
+    {
+      "affects": "every row",
+      "detail": "A row's grade says whether the replay server's own work, as the server timed it, stayed inside each shape's deadline; a TIMING_VALID grade does not show that clients saw the deadlines, and no grade says whether the tool succeeded. docs/instrument.md, \"How a release grades the delivered treatment\".",
+      "id": "timing-grades-are-instrument-evidence"
+    },
+    {
+      "affects": "every row",
+      "detail": "Replay applies one fixed deadline per request shape, with no tail, no throttling and no rise under load, and prices a request by its syntax. docs/instrument.md.",
+      "id": "latency-model-is-not-s3"
+    },
+    {
+      "affects": "every row",
+      "detail": "The replay server's fixture and the subject's output live on the same boot disk of one VM; CPU sets are separated, disk bandwidth and page cache are not. docs/instrument.md.",
+      "id": "shared-host-disk"
+    },
+    {
+      "affects": "every row",
+      "detail": "Fixtures are published as digests and counts only; the fixture bytes and the evidence store are private, so the release is auditable, not independently reproducible.",
+      "id": "fixtures-not-published"
+    },
+    {
+      "affects": "every row",
+      "detail": "Counts are checked against the expected count; no listing was verified key by key.",
+      "id": "count-agreement-only"
+    },
+    {
+      "affects": "every row with state.evidence RESULT_BOUND",
+      "detail": "A row's evidence[] result-json digest is the SHA-256 of the result re-serialised with sorted keys and ASCII escapes; the receipts' result_sha256 is the SHA-256 of the file's stored bytes. benchmark/docs/publishing.md, \"Two digests of one result.json\".",
+      "id": "result-digest-conventions"
+    },
+    {
+      "affects": "every row",
+      "detail": "This release changes no eligibility, qualification, calibration or selection of any earlier stage and reclassifies no earlier row, the 2026-09 release's NBM rows included, which ran other versions on another server and allocation. No row of this release is compared with a row of 2026-09-scale-diagnostics, 2026-12-functional-screen, 2026-12-nara-timed or 2026-12-blockchain-diagnostics.",
+      "id": "not-compared-with-other-releases"
+    }
+  ],
+  "exclusions": [
+    {
+      "reason": "A running or queued attempt has no settled outcome. It is not hidden: the manifest records how many rows were skipped for this reason.",
+      "rule": "state not in the ledger's TERMINAL_STATES at export time"
+    }
+  ],
+  "files": [
+    {
+      "bytes": 8479,
+      "path": "REPORT.md",
+      "sha256": "798cd0590e05e4f986c8939eec9902d204e19aeb762e89fbf436b163cdc5d915"
+    },
+    {
+      "bytes": 15846,
+      "path": "attempts.jsonl",
+      "sha256": "a2eb8f3625b4d4ca37b2158fdaf0ff522261ccad20a28f2e6665e93975bbd8b6"
+    },
+    {
+      "bytes": 3274,
+      "path": "fixtures.json",
+      "sha256": "37b7ce3bd7ed97f794e4991d51cdf1914daf95a094c6900a4cc5e4225a37bc52"
+    },
+    {
+      "bytes": 2887,
+      "path": "subjects.json",
+      "sha256": "56479304705fa84c25c064ed3c33ad8e4a1137cb8039b754ed78601b1eea89c2"
+    },
+    {
+      "bytes": 1600,
+      "path": "summary.csv",
+      "sha256": "61198f371c9b393d2ce286f0f29374ae7b67c11768447792ff353d5909acbc9b"
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "aws-public-blockchain/seekparquet-c4a42eb4e7fb",
+      "object_count": 143008674,
+      "sha256": "c4a42eb4e7fb2a9627972cc1e457ed55d60ef3d3560813eff8e13e65ef182b29"
+    },
+    {
+      "id": "noaa-nbm-grib2-pds/current-eba31d9",
+      "object_count": 66405936,
+      "sha256": "de7e0487fe7237590b421299853ff7f88f27a006f5d8528ece23f3be26a2624a"
+    }
+  ],
+  "groups": [
+    {
+      "attempts": 3,
+      "group_id": "nbm",
+      "plan_path": "benchmark/plans/campaigns/nbm-replay/scale-extension-20261217/noaa-nbm-grib2-pds.yaml",
+      "plan_sha256": "51345e0919d3310abdc204382cc9a7214d19cd4c1cd80c556f7030d6cf7683d3"
+    },
+    {
+      "attempts": 1,
+      "group_id": "rclone-bc",
+      "plan_path": "benchmark/plans/campaigns/aws-public-blockchain-replay/scale-extension-20261217/aws-public-blockchain.yaml",
+      "plan_sha256": "bf7d2b79cf9da9c67f23130b6840764b08c96b6dc30a2a6e8a25be466db18491"
+    }
+  ],
+  "images": {
+    "image_set_sha256": [
+      "3633282d0442702d85705af0d37a8922e4b33d1952732a397c33e11a5eb79565"
+    ],
+    "replay_server_image_digests": [
+      "sha256:47009ce38b4e375849c27260c679a1842fc37527370d027c31b6edfe95e97b0d"
+    ],
+    "toolbox_image_digests": [
+      "sha256:642e9886344b1af0bd1977a778005be76fa37c00a5d9952ae8ed7d2475fc793b"
+    ]
+  },
+  "include": "all-terminal",
+  "published_at": "2026-12-18T00:25:40.682434+00:00",
+  "release_id": "2026-12-scale-extension",
+  "schema_version": 1,
+  "source": {
+    "exporter_version": 1,
+    "formula_version": 1,
+    "ledger_schema_version": 3,
+    "ledger_suite": "scale-extension-2026-12",
+    "reader_ledger_schema_version": 3,
+    "release_spec": "benchmark/publication/2026-12-scale-extension.yaml",
+    "repository_commit": "8560f9b568ca10af3d799b2344423107beee4f1f",
+    "row_schema_version": 1
+  },
+  "status": "diagnostic",
+  "title": "2026-12 scale extension, four single diagnostics on NBM and the blockchain fixture"
+}

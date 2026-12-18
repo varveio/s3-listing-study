@@ -1,8 +1,8 @@
 {
-  "path": "results/2026-12-blockchain-diagnostics/",
-  "published_at": "2026-12-17T20:12:23.387629+00:00",
-  "release_id": "2026-12-blockchain-diagnostics",
+  "path": "results/2026-12-scale-extension/",
+  "published_at": "2026-12-18T00:25:40.682434+00:00",
+  "release_id": "2026-12-scale-extension",
   "schema_version": 1,
-  "source_commit": "53233fe3f3f48df0ffc77fbd96f4802a41fb628c",
+  "source_commit": "8560f9b568ca10af3d799b2344423107beee4f1f",
   "status": "diagnostic"
 }
