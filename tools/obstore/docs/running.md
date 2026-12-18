@@ -232,7 +232,8 @@ gives the exact commands that produced it.
 
 ## Deferred
 
-Not exercised: AWS S3 (signed or unsigned), GCP Batch, the screen plan itself,
-any fixture beyond 3,000 objects, memory or wall-clock figures, retries, a
+Not exercised: AWS S3 (signed or unsigned), any fixture beyond 3,000 objects
+other than the screen plan's one FourCast row on GCP Batch (on the
+[tool page](../README.md#in-the-current-release)), retries, a
 `5xx` or a throttling answer, an `https` custom endpoint, the async and Arrow
 paths, `collect()`, and a key that is exactly `/`.

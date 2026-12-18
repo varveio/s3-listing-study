@@ -2959,3 +2959,42 @@ def test_the_scale_extension_renders_its_registered_allocation_on_spot(
         assert "--cpuset-cpus=8-11,40-43 --memory=16g " in subject
         assert "secretVariables" not in json.dumps(request)
     assert durations == SCALE_EXTENSION[relative]
+
+
+LIVE_SCALE = {
+    "janelia-cosem-datasets": "2405s",
+    "sentinel-cogs": "2405s",
+    "its-live-data": "3005s",
+    "usgs-lidar-public": "3005s",
+    "elevation-tiles-prod": "9605s",
+}
+
+
+@pytest.mark.parametrize("bucket", sorted(LIVE_SCALE))
+def test_the_live_scale_stage_renders_one_unsigned_spot_job_on_its_disk(
+    bucket: str, tmp_path: Path
+) -> None:
+    """Each run renders as one Spot n4-highcpu-64 job with no provider retry,
+    the anonymous worker and no credential reference, the registered
+    maxRunDuration, products not retained, and the 1,500 GB boot disk the
+    stage is submitted with."""
+    plan = Plan.load(
+        ROOT / "benchmark/plans/campaigns/swath-live-scale-20261218" / f"{bucket}.yaml"
+    )
+    (case,) = plan.cases
+    images = image_set(tmp_path)
+    launch = context(plan, case, images, boot_disk_size_gb=1500)
+    attempt = campaign.planned_attempt(case, launch)[2](1)[0]
+    request = gcp_batch.render_batch_job(
+        attempt, images.image_for(case.tool), suite=SUITE, options=launch.options
+    )
+    policy = request["allocationPolicy"]["instances"][0]["policy"]
+    assert (policy["provisioningModel"], policy["machineType"]) == ("SPOT", "n4-highcpu-64")
+    assert policy["bootDisk"]["sizeGb"] == "1500"
+    assert request["allocationPolicy"]["serviceAccount"]["email"] == "anon@example.test"
+    task = request["taskGroups"][0]["taskSpec"]
+    assert (task["maxRetryCount"], task["maxRunDuration"]) == (0, LIVE_SCALE[bucket])
+    commands = task["runnables"][-1]["container"]["commands"]
+    assert commands[commands.index("--retain-products") + 1] == "false"
+    assert "--auth-role" not in commands
+    assert "secretVariables" not in json.dumps(request)

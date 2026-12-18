@@ -599,15 +599,15 @@
     },
     {
       "id": "behaviour-at-scale",
-      "statement": "A listing of millions of keys completes with the staged count, and its wall time and peak memory follow the single-chain, one-page model at that scale.",
+      "statement": "At millions of keys, a listing's wall time and peak memory follow the single-chain, one-page model.",
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "Testable; only fixtures of up to 3,000 objects (replay) and 1,531 (emulator) were listed, locally.",
+      "qualification": "Testable. That a listing of millions of keys completes with the staged count is observed by obstore.98f710ec3615.s1 in 2026-12-functional-screen (4,081,170 of 4,081,170 on the FourCast replay fixture); this proposition is the model's fit at that scale, which one diagnostic attempt does not test.",
       "evidence": [
         {
           "kind": "none",
-          "reason": "Nobody ran it at scale."
+          "reason": "One diagnostic replay attempt ran at scale, obstore.98f710ec3615.s1; no run tests the model's fit, and the release's ceiling permits no wall-time comparison."
         }
       ]
     }

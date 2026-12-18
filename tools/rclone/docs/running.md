@@ -32,8 +32,9 @@ What the move rests on, and what it does not:
   `debug`, `walk-debug` and a plain `-R` header dump issued the same request lines
   on both versions. This was a direct `docker run`, not the retired smoke
   wrapper: no verifier verdict, no reference manifest, no memory sampling.
-- **Not run at v1.76.1:** any verifier-checked receipt, any full-bucket run, any
-  scale or memory run, and any benchmark row. Every receipt in the sections below
+- **Not run at v1.76.1:** any verifier-checked receipt and any benchmark row; its
+  only full-bucket, scale and memory runs are the diagnostic release rows on the
+  [tool page](../README.md#in-the-current-release). Every receipt in the sections below
   is a v1.74.4 run, so [`../data/tool.json`](../data/tool.json) records
   `verification_status: not-attempted` for v1.76.1; the v1.74.4 verifier PASSes
   stand as history (claim `smoke-listing-correct-all-modes`).

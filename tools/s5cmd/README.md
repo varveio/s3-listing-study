@@ -3,51 +3,55 @@
 [s5cmd](https://github.com/peak/s5cmd) is a Go CLI that lists an S3 bucket by walking one ListObjectsV2 continuation chain, printing each object as a text or JSON row; its worker-pool speed reputation is about transfers, not listing.
 The study runs the upstream project unmodified — anonymous access uses s5cmd's own `--no-sign-request` flag, not a fork or patch.
 
-> **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
-> Completed the 66.4M-object fixture with a count that matched it, in 352.2 s, on shard lists the harness supplied (`s5cmd.962211b4b344.s1`); not carried further.
-> The release is diagnostic: no attempt in it carries `purpose = measurement`, so
-> nothing here is a calibrated benchmark or a ranking. Report and data:
-> [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
+> **Study status (2026-12 releases).** This tool's standing in the current releases:
+> Completed FourCast with the staged count in all three configurations; serial or on harness-supplied shards, so not carried further.
+> Each current release is diagnostic: its ceiling permits no wall-time comparison
+> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
+> a field of that row: the timed stages' `measurement` rows keep their release's
+> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
 
-The release `2026-09-scale-diagnostics` is diagnostic: it settles what ran, what
-each run returned, and how much memory it used; no row in it is a calibrated
-measurement, and nothing here is a ranking. s5cmd `v2.3.0` ran in the release
-in adapter modes `recursive`, `recursive-with-dirs`, `fanout-with-dirs` and
-`fanout-fixture-with-dirs`.
+Its rows are in
+[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md).
+s5cmd ran as v2.3.0 in two adapter modes: `recursive-with-dirs`, serial, and
+`fanout-fixture-with-dirs` at widths 64 and 256 on shard lists the harness
+supplied.
 
-| fixture | attempts | outcomes | timing grades of completed rows | row cited in the report |
-| --- | ---: | --- | --- | --- |
-| FourCast 4.08M | 10 | SUCCEEDED 9, CANCELLED 1 | TIMING_VALID 8, NOT_APPLICABLE 1 | none cited |
-| NARA 13.5M | 4 | SUCCEEDED 4 | TIMING_VALID 4 | none cited |
-| NBM 66.4M | 3 | SUCCEEDED 2, FAILED 1 | TIMING_VALID 2 | `s5cmd.962211b4b344.s1` |
+| fixture | subject vCPUs | configuration | purpose | outcome | timing grade | attempts | release |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| FourCast | 2 | `fanout-fixture-with-dirs` c64 | diagnostic | completed, 4,081,170 / 4,081,170 | `PRESSURE_DEGRADED` | `s5cmd.aa2e95836603.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `fanout-fixture-with-dirs` c256 | diagnostic | completed, 4,081,170 / 4,081,170 | `PRESSURE_DEGRADED` | `s5cmd.8d2cb472a090.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `recursive-with-dirs` | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `s5cmd.0e182c90f9cf.s1` | `2026-12-functional-screen` |
 
-The single-process modes `recursive` and `recursive-with-dirs` ran on the
-4.08M fixture only; every row above that fixture is a `fanout-with-dirs` or
-`fanout-fixture-with-dirs` row.
+One table row groups the attempts that share a fixture, configuration, purpose,
+outcome and grade; each attempt's role (rung, control, revisit, instrument
+qualification, calibration arm or measurement block) is in its release's report.
+"a / b" is the row count against the staged count, not key-by-key verification.
+A timing grade describes how the replay instrument delivered its latency
+treatment, not whether the tool succeeded
+([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
+"—" marks a row with none. Each subject's memory ceiling was 8 GiB in the screen
+and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
+timed stages and the scale extension.
 
-Largest fixture attempted: 66.4M. s5cmd has no listing fan-out of its own,
-so the comparable arms ran on shard lists the harness supplied. Not carried
-to 143M (study decision).
+Largest fixture attempted: FourCast, 4,081,170 staged keys.
+`recursive-with-dirs` went no further under rule 3; the assisted fan-out cells
+fill no selection place and were not carried further
+([outcome matrix](../../results/2026-12-functional-screen/REPORT.md#outcome-matrix)).
 
-Setup asymmetry named in the report: the 66.4M arm ran on shard lists the
-harness generated from the fixture (`s5cmd.962211b4b344.s1`). The
-`fanout-with-dirs` arms on the smaller fixtures took their shards from the
-campaign plan, as `--shard` values in the recorded argv.
+s5cmd returns all five contract fields.
 
-On timing grades: what `TIMING_VALID` / `PRESSURE_DEGRADED` /
-`CAPACITY_FAILED` / `INSUFFICIENT_EVIDENCE` / `NOT_APPLICABLE` mean is on
-[`docs/instrument.md`](../../docs/instrument.md); a grade describes the replay
-instrument, not whether the tool succeeded.
+**Historical (2026-09-scale-diagnostics).** In the September 2026 release, the
+Java-era scale diagnostics, s5cmd ran as v2.3.0, to the 66.4M-key NBM fixture on
+harness-supplied shards. Its rows and their reading are in
+[that report](../../results/2026-09-scale-diagnostics/REPORT.md); below this
+section, "the release" and "Release update" refer to that release.
 
-Report: [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
-Findings page: [`RESULTS.md`](../../RESULTS.md). Rows:
-[`results/2026-09-scale-diagnostics/attempts.jsonl`](../../results/2026-09-scale-diagnostics/attempts.jsonl).
-
-The rows are an allowlisted public projection of the campaign ledger; the
-original result files and logs are private. The receipts under `receipts/` in
-this directory are groundwork evidence and do not cover the release rows.
+The rows are an allowlisted public projection of each campaign's ledger; the
+original result files and logs are private. Everything below this section is the
+groundwork layer, and the receipts under `receipts/` in this directory are
+groundwork evidence that does not cover the release rows.
 
 ## At a glance
 

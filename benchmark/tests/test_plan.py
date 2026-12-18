@@ -2588,3 +2588,49 @@ def test_the_scale_extension_expected_counts_follow_the_fixture_audits() -> None
         ROOT / "benchmark/plans/campaigns/nara-replay/go-screen/nara-1950-census.yaml"
     ).read_text()
     assert "so rclone's staged count is 13,540,306" in nara
+
+
+# bucket: (region, limit, the methodology table's row number)
+_LIVE_SCALE = {
+    "janelia-cosem-datasets": ("us-east-1", 1800, 1),
+    "sentinel-cogs": ("us-west-2", 1800, 2),
+    "its-live-data": ("us-west-2", 2400, 3),
+    "usgs-lidar-public": ("us-west-2", 2400, 4),
+    "elevation-tiles-prod": ("us-east-1", 9000, 5),
+}
+_LIVE_SCALE_DIR = ROOT / "benchmark/plans/campaigns/swath-live-scale-20261218"
+
+
+def _live_scale_section() -> str:
+    methodology = (ROOT / "docs/methodology.md").read_text()
+    start = methodology.index("**A live scale stage: five single runs of Swath on live S3")
+    return " ".join(methodology[start : methodology.index("\n### Stage 2", start)].split())
+
+
+def test_the_live_scale_stage_has_exactly_its_five_plans() -> None:
+    assert {path.stem for path in _LIVE_SCALE_DIR.glob("*.yaml")} == set(_LIVE_SCALE)
+
+
+@pytest.mark.parametrize("bucket", sorted(_LIVE_SCALE))
+def test_the_live_scale_runs_are_as_registered(bucket: str) -> None:
+    """One unsigned diagnostic Swath run per plan: list-dataset at 2,048 workers
+    on the whole n4-highcpu-64, live S3, every other tool excluded; the
+    methodology's table states its bucket, region and limit in order."""
+    region, limit, row = _LIVE_SCALE[bucket]
+    plan = bench.Plan.load(_LIVE_SCALE_DIR / f"{bucket}.yaml")
+    assert (plan.bucket, plan.region) == (bucket, region)
+    (case,) = plan.cases
+    assert case.tool == "swath" and case.auth_role is None
+    assert dict(case.config) == {"mode": "list-dataset", "concurrency": 2048}
+    assert (case.timeout_s, case.purpose, case.reps, case.replay) == (limit, "diagnostic", 1, None)
+    resources = case.resources
+    assert (resources.machine_type, resources.vcpus, resources.memory_gb) == (
+        "n4-highcpu-64",
+        64,
+        128,
+    )
+    assert resources.container_memory_gb is None
+    assert {e.tool for e in plan.exclusions} == TOOLBOX_TOOLS - {"swath"}
+    assert f"| {row} | `{bucket}` | {region} | {limit:,} s | {limit + 605:,} s |" in (
+        _live_scale_section()
+    )

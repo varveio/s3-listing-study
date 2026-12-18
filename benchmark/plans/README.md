@@ -93,6 +93,14 @@ Like the screen's, these three stages' plans are bound to their releases,
 `2026-12-scale-extension`, and frozen at each release's tag,
 `release/<release-id>`: they keep their bytes here, are refused at load, and
 run from the tag.
+The live scale stage (the methodology's "A live scale stage: five single runs
+of Swath on live S3 — 2026-12-18"), five single unsigned Swath runs on the
+five public buckets of the 2026-09-03 series under
+[`campaigns/swath-live-scale-2026-12.terms.yaml`](campaigns/swath-live-scale-2026-12.terms.yaml),
+is in
+[`swath-live-scale-20261218/`](campaigns/swath-live-scale-20261218/janelia-cosem-datasets.yaml),
+one plan per bucket; it has not run. The Java-era plans for the same buckets,
+in `swath-real-s3-peak/`, keep their bytes.
 Every other campaign plan is Java-era and refused.
 A plan is execution intent, not a history folder; superseded diagnostic rungs
 stay in Git and their receipts/notes rather than accumulating here.

@@ -305,9 +305,10 @@ declared accumulating and an automatic prefix-discovery mode.
 
 ## Not run
 
-Nothing has run on AWS S3, on GCP Batch, through the worker image, under a
-memory limit, or beyond 32,000 objects (claim `aws-s3-unexercised`); no
-verifier has produced a verdict. Throughput, memory and achieved concurrency are
+Nothing has run on AWS S3 (claim `aws-s3-unexercised`). Outside the release
+rows on the [tool page](../README.md#in-the-current-release), nothing has run
+on GCP Batch, through the worker image, under a memory limit, or beyond 32,000
+objects; no verifier has produced a verdict. Throughput, memory and achieved concurrency are
 unmeasured (claims `throughput-unmeasured`, `peak-memory-unmeasured`,
 `achieved-concurrency-unmeasured`). The `a//` case with sibling prefixes, which
 the source reading predicts repeats work and then falls back, was not run. An

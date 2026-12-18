@@ -125,8 +125,10 @@ count plus cross-mode agreement cannot detect a substituted key. It is not harne
 `tool.json` records smoke as not run and verification as not attempted for v1.11.0, and the v1.5.0
 smoke history is in [Smoked modes](#smoked-modes). The same modes re-run with the stricter
 normalizer gave the same counts and key sets. The prefix is too shallow to reach the leaf-scan
-branch, so it says nothing about the leaf-permit fix (next section). Nothing at scale, no signed
-run, no replay-endpoint run and no interruption has been made at v1.11.0.
+branch, so it says nothing about the leaf-permit fix (next section). At v1.11.0 the only runs at scale
+and on the replay endpoint are the diagnostic release rows on the
+[tool page](../README.md#in-the-current-release); no signed run and no
+interruption has been made.
 
 ## Coverage needed to qualify the leaf-permit fix
 

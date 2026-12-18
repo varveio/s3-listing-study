@@ -17,7 +17,7 @@ x86-64 installer archive,
 detached signature was verified against the AWS CLI Team key when the pin was
 taken ([`research/2.44.1/report.md`](../research/2.44.1/report.md#freezing-the-subject)).
 The 2.36.1 archive (sha256 `6b36b859…`) was selected from 2026-08-10 until the
-2.44.1 retarget on 2026-12-16 and was the selection when the release rows ran. Shared
+2.44.1 retarget on 2026-12-16 and was the selection when the `2026-09-scale-diagnostics` rows ran. Shared
 assembly is defined once in [tool-structure.md](../../../docs/operating/tool-structure.md).
 Historical receipts below continue to describe the images and artifacts they name.
 

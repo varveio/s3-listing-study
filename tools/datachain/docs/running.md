@@ -9,7 +9,8 @@ resolve in [`../data/claims.json`](../data/claims.json), as on
 Nothing on this page is a run record or a measurement. The observations it
 cites are preserved under
 [`../receipts/observations-0.63.4/`](../receipts/observations-0.63.4/); no
-DataChain attempt has run on GCP Batch, against AWS S3 or in a release.
+DataChain attempt has run against AWS S3, and its release rows, on GCP Batch,
+are on the [tool page](../README.md#in-the-current-release).
 
 ## The artifact and how it was built
 

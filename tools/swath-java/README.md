@@ -4,9 +4,10 @@
 > directory is the study's capsule for the Java implementation of Swath, whose
 > final version was 0.3.2. Upstream has since rewritten Swath in Go and retired
 > the Java code. Every `swath` row in the `2026-09-scale-diagnostics` release ran
-> a Java build, and this capsule is kept as their record. Apart from this notice
-> and the heading above it, every file here is byte-identical to `tools/swath/`
-> as it stood before the move: the final Java capsule, describing 0.3.2. Those
+> a Java build, and this capsule is kept as their record. Apart from this notice,
+> the heading above it, the study-status block, the current-release section and
+> the wording that names the 2026-09 release section as historical, every file
+> here is byte-identical to `tools/swath/` as it stood before the move: the final Java capsule, describing 0.3.2. Those
 > rows span several builds (0.2.5-SNAPSHOT to 0.3.2, eleven tool slices), so the
 > build any one row ran is the image digest and tool slice that row records, not
 > necessarily this directory's. Its data files keep the id `swath` the rows
@@ -25,13 +26,29 @@ Swath is built by Varve, which also maintains this study — a conflict we discl
 and control for rather than treat as licence to relax the run-record rules; see
 [Varve and Swath](#varve-and-swath).
 
-> **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
-> Completed the 143M-object fixture with a count that matched it, in 173.7 s at c256 (`swath.be4140354dd1.s1`); every replay row on the small-directory fixtures failed the timing gate because of the instrument's structure-probe defect.
-> The release is diagnostic: no attempt in it carries `purpose = measurement`, so
-> nothing here is a calibrated benchmark or a ranking. Report and data:
-> [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
+> **Study status (2026-12 releases).** This tool's standing in the current releases:
+> No rows: this retired implementation is not run again; the December `swath` rows ran the Go implementation at [`tools/swath/`](../swath/README.md).
+> Each current release is diagnostic: its ceiling permits no wall-time comparison
+> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
+> a field of that row: the timed stages' `measurement` rows keep their release's
+> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
+
+**No rows.** This retired implementation is not run again, and no row in the
+current releases ran it: every `swath` row in
+[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md),
+[`2026-12-nara-timed`](../../results/2026-12-nara-timed/REPORT.md) and
+[`2026-12-blockchain-diagnostics`](../../results/2026-12-blockchain-diagnostics/REPORT.md)
+ran the Go implementation, recorded at [`tools/swath/`](../swath/README.md). The
+largest fixture attempted is therefore none.
+
+**Historical (2026-09-scale-diagnostics).** This capsule is the record of every
+`swath` row in the September 2026 release, the Java-era scale diagnostics
+([that report](../../results/2026-09-scale-diagnostics/REPORT.md)); the next
+section is its account of them, as written when that release was current.
+
+## In the 2026-09 release
 
 The release `2026-09-scale-diagnostics` is diagnostic: it settles what ran,
 what each run returned, and how much memory it used; no row in it is a
@@ -115,7 +132,7 @@ release rows.
 ## At a glance
 
 Groundwork subject: the pinned v0.3.2 image (read at v0.3.1, moved by a bounded delta), the eight-mode adapter
-round-trip and the source study. The current release's rows are in the
+round-trip and the source study. The 2026-09 release's rows are in the
 section above.
 
 The tested-subject facts are stated here; the canonical record is
@@ -127,7 +144,7 @@ The tested-subject facts are stated here; the canonical record is
 | Exercised coverage | During groundwork (on the v0.3.1 image on 2026-09-02, and again on the v0.3.2 image on 2026-09-03): all eight adapter modes — TSV, JSONL and table streams, `seed.mode=none`, plain and zstd TSV directory datasets, direct and sorted Parquet datasets — round-tripped anonymously over the 2,549-key `normals-hourly/` prefix on amd64, each exiting 0 and normalizing to the same key set — claim `round-trip-count-and-cross-mode-agreement`. No full-bucket, credentialed, edge-key, crash, resume, discard-sink, arm64 or high-rate run during groundwork. The release ran whole fixtures to 143M objects and live buckets to 1.07B rows at `--concurrency` up to 2048 (section above); the credentialed, edge-key, crash, resume, discard-sink and arm64 gaps stand in both layers. |
 | Correctness and verifier state | Groundwork: **no verifier verdict exists for any run**, and **no completeness check was performed**: count against the registry's recorded figure plus cross-mode agreement is the only cross-check, and it cannot detect a substituted key or compensating errors — reasons in [`docs/running.md`](docs/running.md#what-the-verifier-could-not-check). Release: the rows check the row count against a staged fixture count where one exists, and against the capture report's count in working notes where none was staged, never key by key; the live-S3 counts have no reference at all (section above). |
 | Receipts | Groundwork: none. The round-trip is a direct `docker run` observation on the maintainer's workstation, not a harness run record; nothing confirms a claim. Evidence boundary: [`docs/running.md`](docs/running.md#no-receipts-and-no-verifier-verdict). The release rows are a separate layer and are not receipts in this directory (section above). |
-| Results | No calibrated benchmark or comparative result exists in this study. The current release's rows for this tool (section above) are diagnostic; the round-trip figures in this table describe single groundwork runs. |
+| Results | No calibrated benchmark or comparative result exists in this study. The 2026-09 release's rows for this tool (section above) are diagnostic; the round-trip figures in this table describe single groundwork runs. |
 
 ## How it works
 
@@ -338,7 +355,7 @@ harness sense; source reading is not a run record either — see
 [`docs/running.md`](docs/running.md#no-receipts-and-no-verifier-verdict).
 The release rows in `results/`, on `0.2.5-SNAPSHOT`, `0.3.0` and `0.3.1`, are
 a separate evidence layer, described in
-[In the current release](#in-the-current-release).
+[In the 2026-09 release](#in-the-2026-09-release).
 
 ## Evidence boundary
 

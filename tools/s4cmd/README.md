@@ -3,28 +3,27 @@
 [s4cmd](https://github.com/bloomreach/s4cmd) is a single-file Python "super S3 CLI" that lists a bucket by walking its pseudo-directory tree and printing one plain-text `ls` line per object, parallelising the walk through client-side delimiter recursion rather than a caller-supplied shard list.
 It is the canonical bloomreach project rather than a fork, and its last release (`2.1.0`) is dormant — the tag is 2018-era — though it still installs and runs under a current boto3.
 
-> **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
-> No attempt in the current release.
-> The release is diagnostic: no attempt in it carries `purpose = measurement`, so
-> nothing here is a calibrated benchmark or a ranking. Report and data:
-> [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
+> **Study status (2026-12 releases).** This tool's standing in the current releases:
+> No rows: it lists with `ListObjects` v1, which the replay server does not serve, and the same exclusion kept it out of the live stage.
+> Each current release is diagnostic: its ceiling permits no wall-time comparison
+> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
+> a field of that row: the timed stages' `measurement` rows keep their release's
+> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
 
-The release `2026-09-scale-diagnostics` is diagnostic: it settles what ran, what each run returned, and how much memory it used; no row in it is a calibrated measurement, and nothing here is a ranking.
-s4cmd has no attempt in the release: the replay instrument serves `ListObjectsV2` only, and s4cmd lists through the legacy `list_objects` v1 API (see [How it works](#how-it-works)), so the adapter refuses the replay endpoint; on live S3 it needs credentials, and no credentialed live run was scheduled.
+**No rows.** s4cmd has no attempt in the current releases
+([what has not run](../../results/2026-12-functional-screen/REPORT.md#what-has-not-run)).
+On the replay server it lists with `ListObjects` v1, which the server does not
+serve, and it stays under the shared exclusion that also keeps it out of the
+live stage. The largest fixture attempted is therefore none.
 
-| fixture | attempts | outcomes | timing grades of completed rows | row cited in the report |
-| --- | ---: | --- | --- | --- |
-| none | 0 | — | — | none cited |
+**Historical (2026-09-scale-diagnostics).** s4cmd had no attempt in the
+September 2026 release either
+([that report](../../results/2026-09-scale-diagnostics/REPORT.md)).
 
-Largest fixture attempted: none. The report lists s4cmd in the roster with no attempt; that is a study decision, not a measured limit of the tool.
-
-A timing grade (`TIMING_VALID`, `PRESSURE_DEGRADED`, `CAPACITY_FAILED`, `INSUFFICIENT_EVIDENCE`, `NOT_APPLICABLE`) describes how well the replay instrument delivered its declared latency treatment on that row, not whether the tool succeeded; the definitions are in [`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment).
-
-Report: [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md); findings page: [`RESULTS.md`](../../RESULTS.md); rows: [`results/2026-09-scale-diagnostics/attempts.jsonl`](../../results/2026-09-scale-diagnostics/attempts.jsonl).
-
-The rows are an allowlisted public projection of the campaign ledger; the original result files and logs are private. The receipts under `receipts/` in this directory are groundwork evidence and do not cover the release rows.
+Everything below this section is the groundwork layer; the receipts under
+`receipts/` in this directory are groundwork evidence.
 
 ## At a glance
 
