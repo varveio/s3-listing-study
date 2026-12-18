@@ -17,7 +17,7 @@ trails cite these questions by number (§1–§8).
 
 ## What the 2026-09 release touched
 
-The release `2026-09-scale-diagnostics` (see [`../RESULTS.md`](../RESULTS.md))
+The release `2026-09-scale-diagnostics` (see [`results-2026-09.md`](results-2026-09.md))
 was a scale screen on a replay instrument, not a run of these questions. It
 touches them as follows; each question below carries the same note in place.
 Nothing here moves a question to `confirmed`: the release has no verifier

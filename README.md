@@ -12,22 +12,32 @@ check. This repo is an attempt to fix that: install each tool, read how it
 works, run it, and write down what happened, with enough detail that you can
 check us.
 
-> **December 2026: four diagnostic releases.** A functional screen of
-> thirteen tools on the Go replay server (`2026-12-functional-screen`, under
-> rules committed before the data, one reading of the selection order adopted
-> after the first fixture's attempts and disclosed; neither Swath
-> configuration, the tool we build, was selected), a timed stage on NARA with
-> three measurements per configuration (`2026-12-nara-timed`), a blockchain
-> stage of which one block ran (`2026-12-blockchain-diagnostics`), and four
-> single diagnostics on NBM and blockchain (`2026-12-scale-extension`). They
-> record what completed and what each run returned, not a benchmark and not a
-> ranking. **[The December summary →](RESULTS.md)**
->
-> **Earlier release: `2026-09-scale-diagnostics`**, not superseded: the
-> Java-era scale diagnostics, ten tools on replay fixtures from 4 million to
-> 143 million objects plus single live-S3 runs of Swath's Java implementation,
-> which listed a billion objects in under four minutes and ten billion in
-> under twenty, on one VM, each once. **[Read what we found →](RESULTS.md)**
+## What we found
+
+In December 2026 we ran thirteen tools against copies of five real buckets,
+from 4 million to 143 million keys.
+
+- **On a small bucket every tool works.** All thirteen returned the full
+  count on the 4-million-key bucket.
+- **Past that, what matters is how a tool splits the work**: one request at
+  a time, folder by folder, or by cutting the key space into ranges.
+- **Tools that walk folders depend on the bucket's shape.** On a bucket with
+  no folders one of them was killed with its memory at 99.8 % of the limit
+  and two fell back to a single chain of requests; on a bucket of many small folders two of them sent 18
+  to 36 times the minimum number of requests.
+- **Tools that split the key space completed every bucket they ran on**,
+  three of the four within twice the minimum number of requests.
+- **Memory differs by more than ten times between tools**: recorded peaks
+  ran from the measurement floor of about 50 MiB to nearly 3 GiB on the same
+  buckets.
+
+There is no speed ranking, on purpose; the results page says why.
+**[Read what we found →](RESULTS.md)**
+
+An earlier release, from September 2026, has the billion-key runs: Swath's
+Java implementation listed 1.07 billion keys on live S3 in under four
+minutes and 10.29 billion in under twenty, on one VM, each once.
+**[The September summary →](docs/results-2026-09.md)**
 
 ## Who is behind this
 
@@ -50,41 +60,18 @@ is being crowned. If you maintain one of these tools and we got it wrong,
 [please tell us](CONTRIBUTING.md); that is the most useful contribution this
 repo can get.
 
-## What the 2026-09 release found, in one paragraph
-
-The interesting result is not who is fastest. It is that the tools use one
-of four strategies, and each strategy runs into a different wall for a
-different reason. **Serial** tools (aws-cli, minio-mc, s3kor, s5cmd on its
-own) returned the fixture's count and used little memory, but page one
-request at a time, so 143
-million objects would be about 143,000 sequential requests. **Prefix
-discovery** (rclone's walk, s7cmd) fans out across directories, which is
-fast on a bushy namespace and collapses on a flat one: rclone's walk filled
-8 GiB and was killed, s7cmd drained the whole bucket on one thread.
-**Speculative range splitting** (s3p, ps3) invents keyspace boundaries and
-lists the ranges in parallel, without needing directories, at the cost of
-probe requests and guesses that can land badly. **Supplied partitions**
-(s3-fast-list with hints, s5cmd with a shard list) parallelise well once
-someone tells them where to cut, and cannot help on an unfamiliar bucket.
-Swath is range splitting that keeps re-splitting while it runs. All of that,
-with the runs behind each sentence, is on the [findings page](RESULTS.md).
-
 ## What you can and cannot take from it
 
-- **Take:** which tool completed which size, what it returned, how much
-  memory it used, what happened at the largest size we tried, and where the
-  study chose not to go further.
-- **Do not take:** a speed ranking. Most runs went through a replay server
-  that imitates S3 with a fixed latency, the Java-era server behind the
-  2026-09 release had a defect that happens to slow our own tool, the setups
-  were not equal everywhere, and most cases in both releases are single runs
-  (276 of 300 in 2026-09, 74 of 76 in the 2026-12 screen). The December
-  timed stage on NARA has three measurements per configuration, and its
-  release still permits no comparison by elapsed time. Each
-  release's `manifest.json` carries its claim ceiling in machine-readable form.
-- **Also do not take:** a promise of reproducibility. You can audit every
-  run (its command, versions, image digests, outcome), but the fixture bytes
-  and the raw logs are not published, so you cannot rerun the identical
+- **Take:** which tool completed which bucket, how many keys it returned,
+  how many requests it sent, how much memory it used, and where the study
+  chose not to go further.
+- **Do not take a speed ranking.** Most runs went through a replay server
+  that imitates S3 with a fixed delay per request, most ran once, and the
+  tools were not set up identically. Each release's `manifest.json` states
+  what the release may be read to claim.
+- **Do not take a promise of reproducibility.** You can audit every run (its
+  command, versions, image digests, outcome), but the recorded listings and
+  the raw logs are not published, so you cannot rerun the identical
   experiment from this repo alone.
 
 ## How to read this repo
@@ -92,16 +79,16 @@ with the runs behind each sentence, is on the [findings page](RESULTS.md).
 | You want | Go to |
 | --- | --- |
 | The short version | [`RESULTS.md`](RESULTS.md) |
-| Every number and attempt id | the release reports: [2026-12 screen](results/2026-12-functional-screen/REPORT.md), [2026-12 NARA timed](results/2026-12-nara-timed/REPORT.md), [2026-12 blockchain](results/2026-12-blockchain-diagnostics/REPORT.md), [2026-12 scale extension](results/2026-12-scale-extension/REPORT.md), [2026-09](results/2026-09-scale-diagnostics/REPORT.md) |
-| The raw rows, one JSON object per run | each release directory under [`results/`](results/README.md), with the release contract |
+| The detailed findings and their supporting attempts | [December 2026](docs/results-2026-12.md), [September 2026](docs/results-2026-09.md) |
+| One release in full | the reports under [`results/`](results/README.md) |
 | How one tool lists, and how it did here | [`tools/`](tools/README.md), one page per tool |
-| How the replay instrument works and where it is wrong | [`docs/instrument.md`](docs/instrument.md) |
-| The plan we wrote before running anything | [`docs/methodology.md`](docs/methodology.md) |
+| How the replay server works and where it is wrong | [`docs/instrument.md`](docs/instrument.md) |
+| The plan, written before the runs, and its dated changes | [`docs/methodology.md`](docs/methodology.md) |
 | The harness itself | [`benchmark/`](benchmark/README.md) |
 
 Every tool page has the same shape: what the tool is, how its listing works
-under the hood (with links into its source), what we saw in the
-`2026-09-scale-diagnostics` release, what we saw in the earlier groundwork runs, and what is still open.
+under the hood (with links into its source), what we saw when we ran it, and
+what is still open.
 
 ## How we work
 
