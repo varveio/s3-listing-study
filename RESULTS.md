@@ -96,7 +96,8 @@ The check is of counts only.
 
 ## Who completed what
 
-✓ completed with the expected count · ✗ did not complete · blank: not run there
+✓ returned the bucket's full key count · ◐ returned the expected count after
+accounting for keys the tool leaves out by design (below) · ✗ did not complete · blank: not run there
 
 | tool | approach | FourCast 4M | NARA 13.5M | flat 13.9M | NBM 66M | blockchain 143M | live FourCast |
 | --- | --- | :-: | :-: | :-: | :-: | :-: | :-: |
@@ -106,12 +107,12 @@ The check is of counts only.
 | s3kor | one at a time | ✓ | | | | | |
 | s5cmd | one at a time, or supplied shards | ✓ | | | | | |
 | s3-fast-list | one at a time, or supplied hints | ✓ | | | | | |
-| rclone | folder walk (forced) | ✓ | ✓ ¹ | ✗ | | ✓ | |
+| rclone | folder walk (forced) | ✓ | ◐ ¹ | ✗ | | ◐ | |
 | s7cmd | folder walk | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Daft | folder walk | ✓ | ✓ | ✓ | | | |
+| Daft | folder walk | ✓ | ◐ | ✓ | | | |
 | s3p | splits the key space | ✓ | ✓ | ✓ | | ✓ | ✓ |
 | ps3 | splits the key space | ✓ ² | ✓ | ✓ | | | |
-| DataChain | splits the key space | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| DataChain | splits the key space | ✓ | ◐ | ✓ | ✓ | ◐ | |
 | Swath | splits the key space | ✓ | ✓ | ✓ | ✓ | ✓ | |
 
 A blank means the study did not run that tool there. It does not mean the
@@ -119,9 +120,13 @@ tool cannot do it. The one-at-a-time tools and the tools given their cut
 points ran on the smallest bucket only, by a rule set before the runs, and
 the later, larger stages each admitted fewer tools under their own rules.
 
-"Expected count" is the bucket's key count, less the zero-byte keys ending
-in `/` that Daft, DataChain and rclone's walk do not return (four on NARA,
-nine on blockchain).
+◐: Daft, DataChain and rclone's walk return no row for some keys by design,
+so their count is checked against the bucket's total less those keys: four
+on NARA and nine on blockchain, all of them zero-byte keys ending in `/`.
+DataChain's page says it returns no row for any key that starts or ends
+with `/`, whether or not the object holds data. If you need every object in
+a bucket, a ◐ is not that. Both marks are a matching count, not a
+key-by-key check.
 
 ¹ With 64 directory workers (`--checkers 64`). At rclone's default of 8 the walk ran out of time under
 a limit shorter than the walk needs, and completed under a longer one.
@@ -264,18 +269,34 @@ implementation of Swath has not been run at that size in this study. The
 [September summary](docs/results-2026-09.md) has those runs, and that
 release's ten-tool results on buckets up to 143 million keys.
 
+## What is not tested
+
+- **Key-by-key correctness.** A run "completed" if it exited cleanly and
+  returned the expected number of keys. No listing was compared key by key,
+  so a missing key offset by a duplicate would not show, and neither would
+  wrong sizes, dates or ETags.
+- **The recorded listings themselves.** Each replay bucket is a listing that
+  one Swath run captured from the live bucket. A key that capture missed is
+  missing for every tool, and Swath matching its own capture proves little.
+  The one outside check is on FourCast: aws-cli's listings of the live bucket
+  returned the same count as the capture, 4,081,170.
+- **What a tool saw on the wire.** The replay server grades its own work
+  against its deadlines. Nothing here measures the delay a client actually
+  experienced.
+- **Real S3 at these sizes.** In December only FourCast was listed on live
+  S3, by aws-cli, s3p and s7cmd, and only counts were compared.
+- **Reproduction from public files.** The rows, commands and versions are
+  published; the recorded listings and raw logs are not. You can audit the
+  runs but not rerun them.
+
 ## Other limits
 
-- **Counts, not keys.** A run "completed" if it exited cleanly and returned
-  the expected number of keys. No listing was compared key by key.
 - **We chose every setting.** The reports disclose unequal settings,
   including a Swath constant tuned using FourCast. The rule choosing Swath
   and DataChain for the later blockchain stage was written after the NARA
   results were known.
 - **Different tool versions and a different replay server from September.**
   The two sets of results are not comparable with each other.
-- **You can audit the runs but not rerun them.** The rows, commands and
-  versions are published; the recorded listings and raw logs are not.
 
 ## Go deeper
 
