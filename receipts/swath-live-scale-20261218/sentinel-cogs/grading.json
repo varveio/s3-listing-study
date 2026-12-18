@@ -1,0 +1,27 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "swath.889768381ce9.s1",
+      "evidence_state": "RESULT_BOUND",
+      "exit": 0,
+      "http_errors": null,
+      "http_requests": null,
+      "http_status_classes": null,
+      "list_index": null,
+      "max_rss_kb": 6557060,
+      "mode": "list-dataset",
+      "replay_state": "-",
+      "replay_timing": "-",
+      "replay_timing_detail": null,
+      "result_sha256": "7bffbac810b05d8588a06991a25f3070b53f0b70dd21742f1e70d11418ddfed2",
+      "row_count": 1099953764,
+      "state": "SUCCEEDED",
+      "tool": "swath",
+      "wall_seconds": 207.097214,
+      "worker_exit": 0
+    }
+  ],
+  "group_id": "sentinel-cogs",
+  "kind": "campaign-grading-extract",
+  "timing_gate_version": 1
+}

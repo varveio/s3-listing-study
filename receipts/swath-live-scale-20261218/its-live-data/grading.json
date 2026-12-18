@@ -1,0 +1,27 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "swath.53623d20129c.s1",
+      "evidence_state": "RESULT_BOUND",
+      "exit": 0,
+      "http_errors": null,
+      "http_requests": null,
+      "http_status_classes": null,
+      "list_index": null,
+      "max_rss_kb": 7747868,
+      "mode": "list-dataset",
+      "replay_state": "-",
+      "replay_timing": "-",
+      "replay_timing_detail": null,
+      "result_sha256": "02143bd2783257ec3c66be9d81003f4ea8791a37e859949ca2185444cfd56b78",
+      "row_count": 1952292277,
+      "state": "SUCCEEDED",
+      "tool": "swath",
+      "wall_seconds": 370.229055,
+      "worker_exit": 0
+    }
+  ],
+  "group_id": "its-live-data",
+  "kind": "campaign-grading-extract",
+  "timing_gate_version": 1
+}

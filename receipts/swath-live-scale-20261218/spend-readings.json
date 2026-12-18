@@ -1,0 +1,132 @@
+{
+  "kind": "live-scale-spend-readings",
+  "terms": "benchmark/plans/campaigns/swath-live-scale-2026-12.terms.yaml",
+  "about": "campaign.py rules reserve output before each dispatch and the spend reading (a zero-second proposal) after each settlement, reduced to these fields; spend prices each provider job record from creation to terminal transition at the n4-highcpu-64 rate in benchmark/plans/spot-rates.yaml; disk is not priced.",
+  "readings": [
+    {
+      "run": 1,
+      "bucket": "janelia-cosem-datasets",
+      "reading": "reserve before dispatch",
+      "fits": true,
+      "comparison_usd": "6787093/5625000 <= 20 (exact)",
+      "comparison_attempts": "0 + 1 = 1 <= 5",
+      "spent_usd": "0.000000000000",
+      "spent_basis": "stated by the operator",
+      "reserved": [
+        {
+          "kind": "proposed",
+          "machine": "n4-highcpu-64",
+          "reserved_s": 3005,
+          "usd": "1.206594311111"
+        }
+      ]
+    },
+    {
+      "run": 1,
+      "bucket": "janelia-cosem-datasets",
+      "reading": "spend after settlement",
+      "spent_usd": "0.072402028062",
+      "spent_basis": "1 provider job record(s), creation to terminal transition"
+    },
+    {
+      "run": 2,
+      "bucket": "sentinel-cogs",
+      "reading": "reserve before dispatch",
+      "fits": true,
+      "comparison_usd": "35971772039244101/28125000000000000 <= 20 (exact)",
+      "comparison_attempts": "1 + 1 = 2 <= 5",
+      "spent_usd": "0.072402028062",
+      "spent_basis": "1 provider job record(s), creation to terminal transition",
+      "reserved": [
+        {
+          "kind": "proposed",
+          "machine": "n4-highcpu-64",
+          "reserved_s": 3005,
+          "usd": "1.206594311111"
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "bucket": "sentinel-cogs",
+      "reading": "spend after settlement",
+      "spent_usd": "0.176333034275",
+      "spent_basis": "2 provider job record(s), creation to terminal transition"
+    },
+    {
+      "run": 3,
+      "bucket": "its-live-data",
+      "reading": "reserve before dispatch",
+      "fits": true,
+      "comparison_usd": "5074514620997427/3125000000000000 <= 20 (exact)",
+      "comparison_attempts": "2 + 1 = 3 <= 5",
+      "spent_usd": "0.176333034275",
+      "spent_basis": "2 provider job record(s), creation to terminal transition",
+      "reserved": [
+        {
+          "kind": "proposed",
+          "machine": "n4-highcpu-64",
+          "reserved_s": 3605,
+          "usd": "1.447511644444"
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "bucket": "its-live-data",
+      "reading": "spend after settlement",
+      "spent_usd": "0.349220230778",
+      "spent_basis": "3 provider job record(s), creation to terminal transition"
+    },
+    {
+      "run": 4,
+      "bucket": "usgs-lidar-public",
+      "reading": "reserve before dispatch",
+      "fits": true,
+      "comparison_usd": "394789718676727/219726562500000 <= 20 (exact)",
+      "comparison_attempts": "3 + 1 = 4 <= 5",
+      "spent_usd": "0.349220230778",
+      "spent_basis": "3 provider job record(s), creation to terminal transition",
+      "reserved": [
+        {
+          "kind": "proposed",
+          "machine": "n4-highcpu-64",
+          "reserved_s": 3605,
+          "usd": "1.447511644444"
+        }
+      ]
+    },
+    {
+      "run": 4,
+      "bucket": "usgs-lidar-public",
+      "reading": "spend after settlement",
+      "spent_usd": "0.503666360154",
+      "spent_basis": "4 provider job record(s), creation to terminal transition"
+    },
+    {
+      "run": 5,
+      "bucket": "elevation-tiles-prod",
+      "reading": "reserve before dispatch",
+      "fits": true,
+      "comparison_usd": "12941068137931837/2812500000000000 <= 20 (exact)",
+      "comparison_attempts": "4 + 1 = 5 <= 5",
+      "spent_usd": "0.503666360154",
+      "spent_basis": "4 provider job record(s), creation to terminal transition",
+      "reserved": [
+        {
+          "kind": "proposed",
+          "machine": "n4-highcpu-64",
+          "reserved_s": 10205,
+          "usd": "4.097602311111"
+        }
+      ]
+    },
+    {
+      "run": 5,
+      "bucket": "elevation-tiles-prod",
+      "reading": "spend after settlement",
+      "spent_usd": "1.146320245764",
+      "spent_basis": "5 provider job record(s), creation to terminal transition"
+    }
+  ]
+}

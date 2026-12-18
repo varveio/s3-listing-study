@@ -1,0 +1,27 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "swath.0e21e57b58b5.s1",
+      "evidence_state": "RESULT_BOUND",
+      "exit": 0,
+      "http_errors": null,
+      "http_requests": null,
+      "http_status_classes": null,
+      "list_index": null,
+      "max_rss_kb": 6309260,
+      "mode": "list-dataset",
+      "replay_state": "-",
+      "replay_timing": "-",
+      "replay_timing_detail": null,
+      "result_sha256": "aa7370a44fc7c28c74d7b3d1b6ac21fcd7402c981439af16f7284970447ae6dc",
+      "row_count": 1985569312,
+      "state": "SUCCEEDED",
+      "tool": "swath",
+      "wall_seconds": 329.049427,
+      "worker_exit": 0
+    }
+  ],
+  "group_id": "usgs-lidar-public",
+  "kind": "campaign-grading-extract",
+  "timing_gate_version": 1
+}
