@@ -66,34 +66,54 @@ It may not be read to say:
   is a fact about that run, not an estimate.
 - **anything compared with 2026-09.** The 2026-09 release's live runs of
   these buckets used the Java implementation of Swath, with compressed TSV
-  and sorted Parquet output. No row here is compared with one of them.
+  and sorted Parquet output. No row here is compared with one of them; the
+  two 2026-09 counts stated below are recorded figures, not a comparison.
 - **that a count is right.** A public bucket that keeps changing has no
   reference count. Each count is what its run returned, and the listings
   were not kept, so no key-level check is possible.
 
 ## Two of the buckets
 
-Two buckets have a count from the 2026-09 release beside this release's,
-each from its release's `attempts.jsonl`. They are recorded counts of buckets that keep
-changing, not a comparison, and nothing more is drawn from them.
-
-| bucket | this release | rows returned | 2026-09 release, Java Swath | rows returned |
-| --- | --- | ---: | --- | ---: |
-| `elevation-tiles-prod` | `swath.c799c364379a.s1` | 10,293,380,300 | `swath.52ab9213be7b.s1` (0.3.2, 2026-09-03) | 10,293,380,300 |
-| `janelia-cosem-datasets` | `swath.ceb71462c5b8.s1` | 703,936,946 | `swath.0d01af45ef74.s1` (0.3.1, started 2026-09-01) | 959,831,933 |
+The registration said no count would be compared with another release's.
+After the data, this section states the 2026-09 count beside this stage's
+for two buckets, as recorded figures with no conclusion drawn
+(`manifest.json`, disclosure `counts-stated-beside-2026-09`).
 
 **`elevation-tiles-prod` is a tile pyramid, not a flat namespace.** It has
 eight top-level folders, and its tiles are keyed by zoom level, column and
 row ([`docs/results-2026-09.md`](../../docs/results-2026-09.md), the
-correction of 2026-12-18).
+correction of 2026-12-18). This run returned 10,293,380,300 rows, and the
+2026-09 run of the same bucket, `swath.52ab9213be7b.s1`, returned
+10,293,380,300. Two runs returning the same count is not a key-by-key
+verification and does not show the bucket was unchanged.
 
-**`janelia-cosem-datasets`.** An operator reading on 2026-12-18 (the
-record) looked up on the live bucket the first and last key of each part of
-the September attempt's sorted dataset: 120 keys. 90 of the 120 keys still
-exist and 30 do not. All 30 are under `<dataset>/<dataset>.n5/em/...` paths
-in seven datasets; each of those seven top-level prefixes still exists. The
-sample is the parts' boundary keys, not a random sample. It says nothing
-about keys added since September.
+**`janelia-cosem-datasets`.** This run returned 703,936,946 rows. The
+2026-09 release's live run of the same bucket, `swath.0d01af45ef74.s1`,
+started 2026-09-01, returned 959,831,933 rows
+([`results/2026-09-scale-diagnostics/attempts.jsonl`](../2026-09-scale-diagnostics/attempts.jsonl)).
+The registration compares no row count with another: a public bucket that
+keeps changing has no reference count, and each count is what its run
+returned. The two figures are given because the operator reading below
+concerns keys of that September capture.
+
+An operator reading, made on 2026-12-18 at about 11:50 UTC, gives one check
+on the September keys:
+
+- **Source.** The manifest of the September attempt's sorted dataset (60
+  parts), kept in the study's private result store beside that attempt's
+  evidence, names a first and a last key for each part: 120 keys.
+- **Method.** Each key was looked up on the live bucket with one unsigned
+  `ListObjectsV2` request (`prefix` set to the key, `max-keys=1`). The
+  lookups were not kept as files.
+- **Result.** 90 of the 120 keys still exist and 30 do not. All 30 are under
+  `<dataset>/<dataset>.n5/em/...` paths in seven datasets:
+  `jrc_mus-liver-zon-2` (16), `jrc_fly-mb-z0419-20` (4), and `jrc_hela-4`,
+  `jrc_mus-liver`, `jrc_mus-liver-2`, `jrc_mus-pacinian-corpuscle` and
+  `jrc_mus-salivary-1` (2 each). Each of those seven top-level prefixes
+  still exists.
+
+The sample is the parts' boundary keys, not a random sample. It says
+nothing about keys added since September.
 
 ## Disclosures
 
@@ -107,8 +127,10 @@ about keys added since September.
   Parquet at this size (the project's figures, not this study's). Every
   elapsed time includes writing the sorted dataset.
 - **Throttling.** Swath's run reports record S3 throttles in two runs,
-  `janelia-cosem-datasets` and `its-live-data` (table above). The stop rule
-  does not include throttling, and the stage continued.
+  `janelia-cosem-datasets` and `its-live-data` (table above). The
+  `elevation-tiles-prod` run recorded 6 retries and 1 request timeout
+  without throttling (the record). The stop rule does not include
+  throttling, and the stage continued.
 - **Unsigned, from GCP.** Every run listed unsigned from GCP `us-east1`; the
   path to each bucket's AWS region is part of every elapsed time.
 - **The count precondition.** The stage required the capsule's count of a

@@ -94,8 +94,8 @@
       "id": "unsigned-from-gcp"
     },
     {
-      "affects": "groups janelia-cosem-datasets, its-live-data",
-      "detail": "Swath's own run reports record S3 throttles and retries in two runs: janelia-cosem-datasets (3,953 throttles, 3,972 retries) and its-live-data (3,272 throttles, 3,283 retries). The registered stop rule does not include throttling; the stage continued after each. These are operator readings of Swath's run report, not release fields. receipts/swath-live-scale-20261218/RECORD.md, \"Swath's run report\".",
+      "affects": "groups janelia-cosem-datasets, its-live-data, elevation-tiles-prod",
+      "detail": "Swath's own run reports record S3 throttling in two runs: janelia-cosem-datasets (3,953 throttles, 3,972 retries) and its-live-data (3,272 throttles, 3,283 retries). A third, elevation-tiles-prod, recorded 6 retries and 1 request timeout without throttling. The registered stop rule does not include throttling; the stage continued after each run. These are operator readings of Swath's run report, not release fields. receipts/swath-live-scale-20261218/RECORD.md, \"Swath's run report\".",
       "id": "throttling-recorded"
     },
     {
@@ -115,13 +115,18 @@
     },
     {
       "affects": "REPORT.md",
-      "detail": "Some statements in REPORT.md rest on Swath's own run reports, the provider exports or the spend calculator rather than on a field of these rows (HTTP attempts, throttles, preemption, spend). The report labels each such statement with its source; the stage's record, receipts/swath-live-scale-20261218/RECORD.md, holds them with their digests.",
+      "detail": "Some statements in REPORT.md rest on Swath's own run reports, the provider exports or the spend calculator rather than on a field of these rows (HTTP attempts, throttles, preemption, spend). The report labels each such statement with its source. The stage's record, receipts/swath-live-scale-20261218/RECORD.md, links the operator readings and identifies the available result and run-report digests.",
       "id": "prose-cites-private-evidence"
     },
     {
       "affects": "every row with state.evidence RESULT_BOUND",
       "detail": "A row's evidence[] result-json digest is the SHA-256 of the result re-serialised with sorted keys and ASCII escapes; the receipts' result_sha256 is the SHA-256 of the file's stored bytes. benchmark/docs/publishing.md, \"Two digests of one result.json\".",
       "id": "result-digest-conventions"
+    },
+    {
+      "affects": "groups elevation-tiles-prod, janelia-cosem-datasets",
+      "detail": "A departure from the registration, which said no count would be compared with another release's. After the data, REPORT.md states the 2026-09 count beside this stage's for two buckets, elevation-tiles-prod and janelia-cosem-datasets, as recorded figures with no conclusion drawn. Two runs returning the same count is not a key-by-key verification and does not show a bucket was unchanged. REPORT.md, \"Two of the buckets\".",
+      "id": "counts-stated-beside-2026-09"
     },
     {
       "affects": "every row",
@@ -137,14 +142,14 @@
   ],
   "files": [
     {
-      "bytes": 7607,
+      "bytes": 8726,
       "path": "REPORT.md",
-      "sha256": "a3fbcfc71522ebfdf0fadf4403a586f75c96b4d63a78b5959ae7f136e9484d44"
+      "sha256": "dfe39de6974c18ed9dc82931f640ef0f5f4a347a101ce401653c9f98cca9c9db"
     },
     {
       "bytes": 16023,
       "path": "attempts.jsonl",
-      "sha256": "6777917258ffbd5e97c1778a59de4b676a3af1ef78916deae8593ea892fc7571"
+      "sha256": "db2c8f312073cfc3a2b1ef238cd01d7116979254bd5f975b77ff947e16170a2d"
     },
     {
       "bytes": 3,
@@ -215,7 +220,7 @@
     "ledger_suite": "swath-live-scale-2026-12",
     "reader_ledger_schema_version": 3,
     "release_spec": "benchmark/publication/2026-12-live-scale.yaml",
-    "repository_commit": "b3816b4174c88eaf4ad376077b0d5d83d3f271a5",
+    "repository_commit": "51bfcc6afd101d0fd4ef7991fc770bad574dd7cd",
     "row_schema_version": 1
   },
   "status": "diagnostic",

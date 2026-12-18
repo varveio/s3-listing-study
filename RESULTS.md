@@ -279,7 +279,11 @@ written. All five runs completed.
 | `elevation-tiles-prod` | 10,293,380,300 | 1,537 s | 8.5 GiB |
 
 `elevation-tiles-prod` is a tile pyramid, not a flat bucket: eight top-level
-folders, with tiles keyed by zoom level, column and row.
+folders, with tiles keyed by zoom level, column and row. This run returned
+10,293,380,300 rows, and the 2026-09 run of the same bucket,
+`swath.52ab9213be7b.s1`, returned 10,293,380,300. Two runs returning the
+same count is not a key-by-key verification and does not show the bucket
+was unchanged.
 
 What is not conclusive:
 
@@ -289,9 +293,12 @@ What is not conclusive:
   nothing here compares tools.
 - **2,048 workers is tuning.** Swath's default is 64. The width comes from
   Swath's own published billion-key runs, and Varve builds Swath.
+- **Only sorted Parquet ran.** Varve chose it knowing that Swath's own
+  published measurements report longer times for compressed text output.
+  Every elapsed time includes writing the dataset.
 - **Counts are what the runs returned.** A public bucket that keeps changing
-  has no reference count, and the listings were not kept, so no key was
-  checked.
+  has no reference count, and the listings were not kept, so none of these
+  five listings was verified key by key.
 - **Two runs met S3 throttling.** Swath's own run reports record throttled
   requests on `janelia-cosem-datasets` and `its-live-data` (the stage's
   [record](receipts/swath-live-scale-20261218/RECORD.md)).
@@ -305,8 +312,10 @@ these.
 
 ## What is not tested
 
-- **Key-by-key correctness.** A run "completed" if it exited cleanly and
-  returned the expected number of keys. No listing was compared key by key,
+- **Key-by-key correctness.** Replay runs were checked against expected
+  counts: a run "completed" if it exited cleanly and returned the expected
+  number of keys. The live scale runs exited successfully and returned
+  counts for which no reference exists. No listing was verified key by key,
   so a missing key offset by a duplicate would not show, and neither would
   wrong sizes, dates or ETags.
 - **The recorded listings themselves.** Each replay bucket is a listing that

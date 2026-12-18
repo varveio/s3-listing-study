@@ -32,10 +32,12 @@ and thirteen on a flat namespace (13.87 million), the serial and
 harness-assisted modes and DataChain's `range_listing` off modes stopping at
 FourCast under the screen's rules; the two configurations the screen's rule selected, s7cmd and
 s3p, then ran once on the 143-million-key blockchain fixture and once against
-the live FourCast bucket. Later stages gave the subject 8 vCPUs: six tools ran
-three measurements each on NARA, Swath and DataChain ran on blockchain,
-Swath, DataChain and s7cmd ran once each on NBM (66.4 million keys), and
-rclone ran once on blockchain.
+the live FourCast bucket. Later replay stages gave the subject 8 vCPUs: six
+tools ran three measurements each on NARA, Swath and DataChain ran on
+blockchain, Swath, DataChain and s7cmd ran once each on NBM (66.4 million
+keys), and rclone ran once on blockchain. A separate live scale stage gave
+Swath a whole 64-vCPU machine to list five large public buckets once each
+on live S3.
 
 Every tool completed FourCast with the full count, apart from ps3 at prefix
 count 5000, whose cell is unresolved. Every configuration of Daft, DataChain,
@@ -56,11 +58,14 @@ the screen from the worker's floor (s7cmd and the serial chains) up to
 tools ran once each in one release and allocation, subject CPU seconds of
 181.52 (Swath), 526.25 (s7cmd) and 845.42 (DataChain).
 
-None of this is a speed result: every December release forbids comparing
-attempts by wall time, the replay server is a fixed-latency instrument with
-known skews rather than S3, most cells ran once, the screen's subject had 2
-vCPUs and the later stages' 8, and the tools return different fields. Varve,
-which maintains this study, builds Swath.
+None of this is a speed result: the four December releases that used
+replay forbid comparing attempts by wall time, the replay server is a
+fixed-latency instrument with known skews rather than S3, most cells ran
+once, the screen's subject had 2 vCPUs and the later replay stages' 8, and
+the tools return different fields. The live scale stage allocated 64 vCPUs
+to Swath alone, and its release does not state the wall-time key; this page
+compares none of its runs. Varve, which maintains this study, builds
+Swath.
 
 ## Completion matrix
 
@@ -204,9 +209,11 @@ How to read the tables below:
 - **Grade** is the replay server's grade of its own work against its
   deadlines. It says nothing about whether the tool succeeded.
 - **`wall_seconds`** is each attempt's recorded subject wall time, rounded to
-  0.1 s. It is a property of that attempt under its own image, fixture,
-  deadlines and allocation; the releases' ceilings permit no comparison by it,
-  within a tool or across tools, and none is made here.
+  0.1 s for replay rows and to 0.01 s for the live scale rows. It is a
+  property of that attempt under its own image, fixture, deadlines and
+  allocation; the replay releases' ceilings permit no comparison by it,
+  within a tool or across tools, the live scale release does not state that
+  key, and no comparison is made here.
 - Tools are in the releases' canonical order, alphabetical, which is not an
   order by any measure.
 
@@ -382,8 +389,8 @@ screen's NARA pass and of the 2026-09 release's completed blockchain row.
 
 Both selected configurations' counts agreed with both references. That is
 all the stage shows: the release sets `live_s3_performance: false`, so this
-page gives no live timing, and the listings were compared by count, not key
-by key.
+section gives no live timing for FourCast, and the listings were compared by
+count, not key by key.
 
 ### Five large buckets on live S3, Swath only (`2026-12-live-scale`)
 
@@ -402,13 +409,28 @@ is the process from start to exit, with the dataset written.
 | `usgs-lidar-public` | `swath.0e21e57b58b5.s1` | 1,985,569,312 | 329.05 | 10,277.13 | 6,309,260 |
 | `elevation-tiles-prod` | `swath.c799c364379a.s1` | 10,293,380,300 | 1,537.36 | 47,438.45 | 8,871,092 |
 
-Each is a single run of one tool; no other tool ran at this size, and 2,048
-workers is tuning (Swath's default is 64). A public bucket that keeps
-changing has no reference count, so each count is what its run returned,
-and the listings were not kept. Swath's own run reports record S3 throttles
-in the `janelia-cosem-datasets` and `its-live-data` runs. The September runs
-of these buckets used Swath's Java implementation and are not compared
-with these. The [release report](../results/2026-12-live-scale/REPORT.md)
+`elevation-tiles-prod` is a tile pyramid, not a flat namespace. This run
+returned 10,293,380,300 rows, and the 2026-09 run of the same bucket,
+`swath.52ab9213be7b.s1`, returned 10,293,380,300. Two runs returning the
+same count is not a key-by-key verification and does not show the bucket
+was unchanged.
+
+What is not conclusive:
+
+- **Single runs of one tool.** Each figure is one run; no other tool ran at
+  this size.
+- **2,048 workers is tuning.** Swath's default is 64.
+- **Only sorted Parquet ran.** Varve chose it knowing that Swath's own
+  published measurements report longer times for compressed text output.
+  Every elapsed time includes writing the dataset.
+- **Counts without a reference.** A public bucket that keeps changing has no
+  reference count, so each count is what its run returned. The listings
+  were not kept, and none of these five listings was verified key by key.
+- **Throttling.** Swath's own run reports record S3 throttles in the
+  `janelia-cosem-datasets` and `its-live-data` runs.
+
+The September runs of these buckets used Swath's Java implementation and
+are not compared with these. The [release report](../results/2026-12-live-scale/REPORT.md)
 and the stage's
 [record](../receipts/swath-live-scale-20261218/RECORD.md) have the rest.
 
@@ -584,8 +606,9 @@ reference, 4,081,170 rows each time.
   rclone's walk returns key, size, mtime and storage class; ps3 key, size and
   mtime; Daft key and size. Wall seconds and CPU seconds include each tool's
   own output work.
-- **Counts, not keys.** Every count is cardinality against an expected
-  count; no listing was verified key by key.
+- **Counts, not keys.** Replay runs were checked against expected counts;
+  the live scale runs exited successfully and returned counts for which no
+  reference exists; no listing was verified key by key.
 - **Unequal setup.** The study chose every configuration; only s7cmd got a
   second discovery depth; s7cmd's connect timeout and descriptor limit, s3p's
   heap ceiling, the launchers around Daft, DataChain and obstore, and Swath's

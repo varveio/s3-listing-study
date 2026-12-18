@@ -105,12 +105,13 @@ disclosures:
     affects: every row
   - id: throttling-recorded
     detail: >-
-      Swath's own run reports record S3 throttles and retries in two runs:
-      janelia-cosem-datasets (3,953 throttles, 3,972 retries) and its-live-data (3,272
-      throttles, 3,283 retries). The registered stop rule does not include throttling; the
-      stage continued after each. These are operator readings of Swath's run report, not
-      release fields. receipts/swath-live-scale-20261218/RECORD.md, "Swath's run report".
-    affects: groups janelia-cosem-datasets, its-live-data
+      Swath's own run reports record S3 throttling in two runs: janelia-cosem-datasets
+      (3,953 throttles, 3,972 retries) and its-live-data (3,272 throttles, 3,283 retries). A
+      third, elevation-tiles-prod, recorded 6 retries and 1 request timeout without
+      throttling. The registered stop rule does not include throttling; the stage continued
+      after each run. These are operator readings of Swath's run report, not release fields.
+      receipts/swath-live-scale-20261218/RECORD.md, "Swath's run report".
+    affects: groups janelia-cosem-datasets, its-live-data, elevation-tiles-prod
   - id: count-precondition
     detail: >-
       The stage ran only on a swath capsule whose count of a dataset is its parts' row total,
@@ -139,8 +140,9 @@ disclosures:
     detail: >-
       Some statements in REPORT.md rest on Swath's own run reports, the provider exports or
       the spend calculator rather than on a field of these rows (HTTP attempts, throttles,
-      preemption, spend). The report labels each such statement with its source; the stage's
-      record, receipts/swath-live-scale-20261218/RECORD.md, holds them with their digests.
+      preemption, spend). The report labels each such statement with its source. The stage's
+      record, receipts/swath-live-scale-20261218/RECORD.md, links the operator readings and
+      identifies the available result and run-report digests.
     affects: REPORT.md
   - id: result-digest-conventions
     detail: >-
@@ -148,6 +150,15 @@ disclosures:
       sorted keys and ASCII escapes; the receipts' result_sha256 is the SHA-256 of the
       file's stored bytes. benchmark/docs/publishing.md, "Two digests of one result.json".
     affects: every row with state.evidence RESULT_BOUND
+  - id: counts-stated-beside-2026-09
+    detail: >-
+      A departure from the registration, which said no count would be compared with another
+      release's. After the data, REPORT.md states the 2026-09 count beside this stage's for
+      two buckets, elevation-tiles-prod and janelia-cosem-datasets, as recorded figures with
+      no conclusion drawn. Two runs returning the same count is not a key-by-key
+      verification and does not show a bucket was unchanged. REPORT.md, "Two of the
+      buckets".
+    affects: groups elevation-tiles-prod, janelia-cosem-datasets
   - id: not-compared-with-other-releases
     detail: >-
       This release changes no eligibility, qualification, calibration or selection of any
