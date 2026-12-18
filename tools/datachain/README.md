@@ -5,7 +5,7 @@ Its listing engine reads key ranges in parallel, starting them at folder names, 
 The study runs upstream's published 0.63.4 wheel unmodified through a small launcher, since the CLI streams no listing with sizes, ETags and times.
 
 > **Study status (2026-12 releases).** This tool's standing in the current releases:
-> Completed every fixture it entered with the staged count, to the blockchain fixture (143,008,665 keys without its nine slash-ending keys), and ran in both timed stages.
+> Completed every fixture it entered with the expected count, to the blockchain fixture (143,008,665 of its 143,008,674 staged keys, without the nine ending in a slash), and ran in both timed stages.
 > Each current release is diagnostic: its ceiling permits no wall-time comparison
 > and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
 > a field of that row: the timed stages' `measurement` rows keep their release's
@@ -44,7 +44,8 @@ and are not pooled.
 One table row groups the attempts that share a fixture, configuration, purpose,
 outcome and grade; each attempt's role (rung, control, revisit, instrument
 qualification, calibration arm or measurement block) is in its release's report.
-"a / b" is the row count against the staged count, not key-by-key verification.
+"a / b" is the row count against the expected count (the fixture's staged count
+less the keys this tool leaves out, below), not key-by-key verification.
 A timing grade describes how the replay instrument delivered its latency
 treatment, not whether the tool succeeded
 ([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
@@ -52,10 +53,10 @@ treatment, not whether the tool succeeded
 and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
 timed stages and the scale extension.
 
-Largest fixture attempted: blockchain, 143,008,665 staged keys (its 143,008,674
-less nine), in the blockchain stage, where all three attempts completed with the
-staged count. That stage ran one of its three registered measurement blocks, so
-no elapsed-time result is published for DataChain
+Largest fixture attempted: blockchain, 143,008,674 staged keys, in the blockchain
+stage, where all three attempts completed with the expected count, 143,008,665
+(the staged keys less nine). That stage ran one of its three registered
+measurement blocks, so no elapsed-time result is published for DataChain
 ([blockchain report](../../results/2026-12-blockchain-diagnostics/REPORT.md#what-this-release-is)).
 In the screen its `range_listing on` configurations passed every rung and were
 set aside at the selection's first preference, all five contract fields
@@ -69,9 +70,10 @@ cause
 ([scale extension](../../results/2026-12-scale-extension/REPORT.md#the-grades)).
 
 DataChain returns four contract fields, without storage class, and produces no
-row for a key ending in a slash, so its staged count is the fixture's less those
-keys: four on NARA (13,540,306) and nine on blockchain (143,008,665). Its child
-processes follow the subject's vCPUs: at most two in the screen
+row for a key ending in a slash, so its expected count is the fixture's staged
+count less those keys: four on NARA (13,540,306) and nine on blockchain
+(143,008,665). Its child processes follow the subject's vCPUs: at most two in
+the screen
 ([configurations and setup](../../results/2026-12-functional-screen/REPORT.md#configurations-and-setup)).
 
 The rows are an allowlisted public projection of each campaign's ledger; the

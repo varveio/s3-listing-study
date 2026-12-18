@@ -1151,7 +1151,7 @@
       "scope": "correctness",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "The local observations matched fixture key sets up to 1,000,000 keys; the current releases' rows to the blockchain fixture matched staged counts, which is cardinality, not completeness.",
+      "qualification": "The local observations matched fixture key sets up to 1,000,000 keys; the current releases' rows to the blockchain fixture matched expected counts, which is cardinality, not completeness.",
       "evidence": [
         {
           "kind": "none",

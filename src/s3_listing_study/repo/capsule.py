@@ -145,15 +145,15 @@ FIXTURE_LABELS = {
     "aws-public-blockchain/seekparquet-c4a42eb4e7fb": "blockchain",
 }
 LIVE_FIXTURE_LABEL = "FourCast, live bucket"
-# Keys a tool does not list by design, so its staged count is the fixture's
-# object_count less these: the four directory markers on NARA for Daft, DataChain
-# and rclone's walk (2026-12-functional-screen REPORT, "The funnel"), and the
+# Keys a tool does not list by design, so its expected count is the fixture's
+# staged object_count less these: the four directory markers on NARA for Daft,
+# DataChain and rclone's walk (2026-12-functional-screen REPORT, "The funnel"), and the
 # nine keys ending in a slash on blockchain for DataChain and rclone's walk
 # (2026-12-blockchain-diagnostics and 2026-12-scale-extension REPORTs). Keyed by
 # fixture, tool and mode; a mode of None covers every mode of the tool.
 _NARA = "nara-1950-census/seekparquet-6ce6d7d12442"
 _BLOCKCHAIN = "aws-public-blockchain/seekparquet-c4a42eb4e7fb"
-STAGED_COUNT_EXCLUSIONS: dict[tuple[str, str, str | None], int] = {
+EXPECTED_COUNT_EXCLUSIONS: dict[tuple[str, str, str | None], int] = {
     (_NARA, "daft", None): 4,
     (_NARA, "datachain", None): 4,
     (_NARA, "rclone", "recursive-walk"): 4,
@@ -545,8 +545,8 @@ def release_fixture_counts(repo: Path, release: str) -> dict[str, int]:
     }
 
 
-def staged_count(repo: Path, release: str, row: dict[str, Any]) -> int | None:
-    """The count a row's listing is expected to return: the fixture's
+def expected_count(repo: Path, release: str, row: dict[str, Any]) -> int | None:
+    """The count a row's listing is expected to return: the fixture's staged
     object_count less the tool's documented exclusions; None for a live row."""
     fixture_id = (row.get("fixture") or {}).get("id")
     if fixture_id is None:
@@ -556,8 +556,8 @@ def staged_count(repo: Path, release: str, row: dict[str, Any]) -> int | None:
         return None
     tool = row.get("tool") or {}
     name, mode = str(tool.get("name")), tool.get("mode")
-    excluded = STAGED_COUNT_EXCLUSIONS.get(
-        (fixture_id, name, mode), STAGED_COUNT_EXCLUSIONS.get((fixture_id, name, None), 0)
+    excluded = EXPECTED_COUNT_EXCLUSIONS.get(
+        (fixture_id, name, mode), EXPECTED_COUNT_EXCLUSIONS.get((fixture_id, name, None), 0)
     )
     return total - excluded
 
@@ -579,9 +579,9 @@ def config_label(tool: dict[str, Any]) -> str:
     return ", ".join(parts)
 
 
-def outcome_error(cell: str, row: dict[str, Any], staged: int | None) -> str | None:
+def outcome_error(cell: str, row: dict[str, Any], expected: int | None) -> str | None:
     """Why an outcome cell misstates its row, or None. Completed is a settled,
-    bound attempt with exit 0 and a count, shown against its staged count;
+    bound attempt with exit 0 and a count, shown against its expected count;
     anything else names its failure."""
     outcome = row.get("outcome") or {}
     state = row.get("state") or {}
@@ -593,10 +593,10 @@ def outcome_error(cell: str, row: dict[str, Any], staged: int | None) -> str | N
     if code == 0 and count is not None:
         if row.get("fixture") is None:
             want = f"completed, {count:,} (no staged count)"
-        elif staged is None:
-            return f"no staged count is known for {row.get('fixture')}"
+        elif expected is None:
+            return f"no expected count is known for {row.get('fixture')}"
         else:
-            want = f"completed, {count:,} / {staged:,}"
+            want = f"completed, {count:,} / {expected:,}"
         return None if cell == want else f"outcome {cell!r}, but the row says {want!r}"
     if code == 124 or outcome.get("timed_out"):
         want = "timed out (subject exit 124), no count"
@@ -606,13 +606,14 @@ def outcome_error(cell: str, row: dict[str, Any], staged: int | None) -> str | N
 
 
 _BLANKS = re.compile(r"[ \t]+")
+_TABLE_END = re.compile(r" {0,3}(#{1,6}(?:[ \t]|$)|>|```|~~~)")
 
 
 def normalize_headings(text: str) -> str:
-    """ATX headings with runs of spaces or tabs collapsed, so a heading cannot
-    escape a match by its spacing."""
+    """ATX headings with up to three spaces of indentation removed and runs of
+    spaces or tabs collapsed, so a heading cannot escape a match by its spacing."""
     return re.sub(
-        r"^(#{1,6})[ \t]+(.*?)[ \t]*$",
+        r"^ {0,3}(#{1,6})[ \t]+(.*?)[ \t]*$",
         lambda m: m.group(1) + " " + _BLANKS.sub(" ", m.group(2)),
         text,
         flags=re.M,
@@ -643,7 +644,9 @@ def release_table(section: str, errors: list[str]) -> list[list[str]] | None:
         errors.append("release section has more than one release table")
     rows: list[list[str]] = []
     for line in lines[headers[0] + 2 :]:
-        if not line.startswith("|"):
+        # Markdown keeps a table going through every non-blank line, indented or
+        # without a leading pipe, until a blank line or another block starts.
+        if not line.strip() or _TABLE_END.match(line):
             break
         rows.append([cell.strip() for cell in line.strip().strip("|").split("|")])
     return rows
@@ -725,7 +728,7 @@ def check_release_section(
                     f"{attempt_id}: configuration {config!r} on the page, {want_config!r} "
                     "in the row"
                 )
-            problem = outcome_error(outcome, row, staged_count(repo, release, row))
+            problem = outcome_error(outcome, row, expected_count(repo, release, row))
             if problem:
                 errors.append(f"{attempt_id}: {problem}")
             classification = row.get("classification") or {}

@@ -87,7 +87,7 @@
       "disposition": "retained",
       "qualification": "The hinted path was blocked because the smoke harness could not mount an input hints file.",
       "legacy_origins": ["M3"],
-      "evidence": [{"kind":"none","reason":"No hinted listing run was possible with the frozen smoke harness. The release rows' hinted-fixture attempts (for example s3-fast-list.330a0615f9a1.s1) matched staged counts, which is cardinality, not key coverage."}]
+      "evidence": [{"kind":"none","reason":"No hinted listing run was possible with the frozen smoke harness. The December 2026 release rows' hinted-fixture attempts (for example s3-fast-list.330a0615f9a1.s1) matched staged counts, which is cardinality, not key coverage."}]
     },
     {
       "id": "no-hints-creates-one-range",
@@ -626,7 +626,7 @@
       "disposition": "retained",
       "qualification": "Channel type is source-established; its measured effect is not.",
       "legacy_origins": ["W2"],
-      "evidence": [{"kind":"none","reason":"The hinted path ran at widths 16 and 100 in the release rows, one peak RSS each; no run isolates the channel's effect."}]
+      "evidence": [{"kind":"none","reason":"The hinted path ran at widths 16 and 100 in the December 2026 release rows, one peak RSS each; no run isolates the channel's effect."}]
     },
     {
       "id": "ctrl-c-shutdown-is-sluggish",

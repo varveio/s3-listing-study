@@ -57,7 +57,7 @@ cell stays unresolved as registered
 pS3 returns key, size and mtime. In both releases each completed pS3 attempt
 recorded one 4xx answer, which neither report explains
 ([screen](../../results/2026-12-functional-screen/REPORT.md#request-counts-the-rows-do-not-explain);
-[NARA stage](../../results/2026-12-nara-timed/REPORT.md#the-18-measurements)).
+[NARA stage](../../results/2026-12-nara-timed/REPORT.md#the-18-measurement-rows)).
 Its signed rows named the credential secret's latest version, and which version
 each received is not recorded
 ([disclosures](../../results/2026-12-functional-screen/REPORT.md#disclosures)).

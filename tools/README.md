@@ -17,8 +17,9 @@ Two things to hold onto while reading. Every release is diagnostic, not a
 ranking: the 2026-09 one says what each tool completed and what happened at
 the largest fixture it was taken to, and "not carried further" is a study
 decision, not a measured limit. And "count matched" means the row count agreed with the
-staged fixture count, or with the capture's count where none was staged; it
-is not key-by-key verification. The short version of the findings is
+expected count (the staged fixture count, less any keys a tool leaves out by
+design), or with the capture's count where none was staged; it is not
+key-by-key verification. The short version of the findings is
 [`../RESULTS.md`](../RESULTS.md); the numbers and attempt ids are in each
 release's report
 ([2026-12](../results/2026-12-functional-screen/REPORT.md),

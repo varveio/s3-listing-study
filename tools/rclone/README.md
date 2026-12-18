@@ -4,7 +4,7 @@
 It is the upstream rclone project's own general-purpose multi-cloud sync/transfer tool, not a fork, and S3 is one of roughly 70 backends.
 
 > **Study status (2026-12 releases).** This tool's standing in the current releases:
-> Every attempt but two completed with the staged count, to the 143M-key blockchain fixture; its walk was killed on the flat fixture at width 64 and timed out on NARA at width 8, below that walk's least possible time.
+> Every attempt but two completed with the expected count, to the 143M-key blockchain fixture; its walk was killed on the flat fixture at width 64 and timed out on NARA at width 8, below that walk's least possible time.
 > Each current release is diagnostic: its ceiling permits no wall-time comparison
 > and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
 > a field of that row: the timed stages' `measurement` rows keep their release's
@@ -33,7 +33,8 @@ and `recursive-walk` at widths 8 (default) and 64.
 One table row groups the attempts that share a fixture, configuration, purpose,
 outcome and grade; each attempt's role (rung, control, revisit, instrument
 qualification, calibration arm or measurement block) is in its release's report.
-"a / b" is the row count against the staged count, not key-by-key verification.
+"a / b" is the row count against the expected count (the fixture's staged count
+less the keys this tool leaves out, below), not key-by-key verification.
 A timing grade describes how the replay instrument delivered its latency
 treatment, not whether the tool succeeded
 ([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
@@ -41,10 +42,10 @@ treatment, not whether the tool succeeded
 and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
 timed stages and the scale extension.
 
-Largest fixture attempted: blockchain, 143,008,665 staged keys (its 143,008,674
-less the nine keys ending in a slash that the walk leaves out), in the scale
-extension, where the walk at width 64 completed with the staged count, graded
-`TIMING_VALID`
+Largest fixture attempted: blockchain, 143,008,674 staged keys, in the scale
+extension, where the walk at width 64 completed with the expected count,
+143,008,665 (the staged keys less the nine ending in a slash that the walk
+leaves out), graded `TIMING_VALID`
 ([scale extension](../../results/2026-12-scale-extension/REPORT.md#the-four-attempts)).
 Width 64 is not its documented default, which is 8
 ([scale extension](../../results/2026-12-scale-extension/REPORT.md#configurations-and-setup)).
@@ -54,7 +55,7 @@ the 8 GiB ceiling and attributes no cause
 ([flat rows](../../results/2026-12-functional-screen/REPORT.md#flat-minimum-13869-pages)).
 On NARA the walk at width 8 reached the plan's 1,800 s timeout on a
 `TIMING_VALID` attempt, a timeout below the least time that walk could take
-there; a revisit under 5,400 s completed with the staged count, and the original
+there; a revisit under 5,400 s completed with the expected count, and the original
 class stands
 ([NARA rows](../../results/2026-12-functional-screen/REPORT.md#nara-minimum-13541-pages)).
 Rule 1 counts both attempts as the tool's result, so neither width was eligible
@@ -64,8 +65,9 @@ for selection
 ([outcome matrix](../../results/2026-12-functional-screen/REPORT.md#outcome-matrix)).
 
 rclone returns four contract fields, without ETag. Its walk omits keys ending in
-a slash, so its staged count is the fixture's less those keys: four directory
-markers on NARA (13,540,306) and nine keys on blockchain (143,008,665).
+a slash, so its expected count is the fixture's staged count less those keys:
+four directory markers on NARA (13,540,306) and nine keys on blockchain
+(143,008,665).
 
 **Historical (2026-09-scale-diagnostics).** In the September 2026 release, the
 Java-era scale diagnostics, rclone ran as 1.74.4, to the 143M-key blockchain

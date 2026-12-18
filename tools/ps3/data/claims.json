@@ -285,7 +285,7 @@
       "disposition": "retained",
       "qualification": "No benchmark measured API-calls-per-unique-key; the cost at scale is unrun.",
       "legacy_origins": ["W1"],
-      "evidence": [{"kind":"none","reason":"No scale benchmark of the discovery tax has run. Every release row run under a scoped credential records its replay request count except ps3.0b5e4e28d5ae.s1, which has no bound evidence (for example ps3.10584f53708d.s1, 18,372 for a 4,082-page fixture); the releases permit no comparison."}]
+      "evidence": [{"kind":"none","reason":"No scale benchmark of the discovery tax has run. Every December 2026 release row run under a scoped credential records its replay request count except ps3.0b5e4e28d5ae.s1, which has no bound evidence (for example ps3.10584f53708d.s1, 18,372 for a 4,082-page fixture); the releases permit no comparison."}]
     },
     {
       "id": "out-of-alphabet-keys-dropped",
@@ -452,7 +452,7 @@
       "scope": "mechanism",
       "status": "supported",
       "disposition": "retained",
-      "qualification": "Source establishes the streaming channel mechanics only; whether this bounds object memory at scale is an unverified hypothesis carried by claim memory-throughput-at-scale. Every release row records its peak RSS except ps3.0b5e4e28d5ae.s1, which has no bound evidence (for example ps3.10584f53708d.s1, 123,960 KiB at 4,081,170 rows); none establishes a bound.",
+      "qualification": "Source establishes the streaming channel mechanics only; whether this bounds object memory at scale is an unverified hypothesis carried by claim memory-throughput-at-scale. Every December 2026 release row records its peak RSS except ps3.0b5e4e28d5ae.s1, which has no bound evidence (for example ps3.10584f53708d.s1, 123,960 KiB at 4,081,170 rows); none establishes a bound.",
       "legacy_origins": ["PROSE-5"],
       "evidence": [{"kind":"source","subject":"tested-variant","repository":"https://github.com/jboothomas/ps3","commit":"9428492","path":"cmd/listObjectsV2.go","lines":"155-188"}]
     },
@@ -462,9 +462,9 @@
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "The streaming model suggests bounded object memory. Every release row records its peak RSS except ps3.0b5e4e28d5ae.s1, which has no bound evidence; those rows reach 13,868,442 rows and include three NARA-stage rows of purpose measurement (ps3.57d25bb903a3.s1 to s3), but establish no bound and derive no rate.",
+      "qualification": "The streaming model suggests bounded object memory. Every December 2026 release row records its peak RSS except ps3.0b5e4e28d5ae.s1, which has no bound evidence; those rows reach 13,868,442 rows and include three NARA-stage rows of purpose measurement (ps3.57d25bb903a3.s1 to s3), but establish no bound and derive no rate.",
       "legacy_origins": ["PROSE-5"],
-      "evidence": [{"kind":"none","reason":"The release rows, run under a scoped credential, record one peak RSS per attempt, except ps3.0b5e4e28d5ae.s1, which has none, and derive no rate, as the releases' ceilings require; they do not settle how memory or throughput behave at scale."}]
+      "evidence": [{"kind":"none","reason":"The December 2026 release rows, run under a scoped credential, record one peak RSS per attempt, except ps3.0b5e4e28d5ae.s1, which has none, and derive no rate, as the releases' ceilings require; they do not settle how memory or throughput behave at scale."}]
     },
     {
       "id": "prefix-count-is-primary-knob",

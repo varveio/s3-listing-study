@@ -242,7 +242,7 @@ def test_rows_prose_comments_rates_and_empty_tables_are_checked(
     assert any(expected in error for error in errors), errors
 
 
-def test_a_wrong_staged_count_fails() -> None:
+def test_a_wrong_expected_count_fails() -> None:
     section = release_section(OBSTORE_ROW.replace("/ 4,081,170 |", "/ 1 |"))
     errors = release_errors("obstore", section)
     assert any("but the row says 'completed, 4,081,170 / 4,081,170'" in e for e in errors), errors
@@ -257,12 +257,26 @@ def test_an_unbackticked_attempt_in_a_row_gets_the_row_checks() -> None:
     assert any(e.startswith("rclone.4c5873f81674.s1: outcome") for e in errors), errors
 
 
-def test_a_second_release_section_is_found_whatever_its_spacing() -> None:
+@pytest.mark.parametrize("heading", ["##  In the current release", "   ## In the current release"])
+def test_a_second_release_section_is_found_whatever_its_spacing(heading: str) -> None:
+    # Markdown renders a heading indented by up to three spaces as a heading.
     page = Path("tools/obstore/README.md").read_text()
     errors: list[str] = []
-    extra = "\n##  In the current release\n\nSee obstore.000000000000.s1.\n"
+    extra = f"\n{heading}\n\nSee obstore.000000000000.s1.\n"
     capsule.check_release_layer(REPO, "obstore", page + extra, errors)
     assert any("more than one" in e for e in errors), errors
+
+
+FALSE_ROW = OBSTORE_ROW.replace("obstore.98f710ec3615.s1", "s3kor.e51a39b221c9.s1").replace(
+    "/ 4,081,170 |", "/ 1 |"
+)
+
+
+@pytest.mark.parametrize("row", ["  " + FALSE_ROW, FALSE_ROW.removeprefix("| ")])
+def test_a_table_row_markdown_renders_is_checked_however_it_starts(row: str) -> None:
+    # An indented row and a row without a leading pipe still render in the table.
+    errors = release_errors("obstore", release_section(OBSTORE_ROW, row))
+    assert any("s3kor.e51a39b221c9.s1 is not an attempt of obstore" in e for e in errors), errors
 
 
 def test_a_second_release_section_or_a_commented_block_fails() -> None:

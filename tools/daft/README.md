@@ -4,7 +4,7 @@
 The study runs upstream's published v0.7.26 wheel unmodified, through a small launcher of the study's own that calls that API and writes its rows as JSON Lines; Daft's analytics and data readers are a different workload and are not exercised.
 
 > **Study status (2026-12 releases).** This tool's standing in the current releases:
-> Completed every fixture it entered with the staged count, to the 13.9M-key flat fixture, and ran the NARA timed stage at width 8.
+> Completed every fixture it entered with the expected count, to the 13.9M-key flat fixture, and ran the NARA timed stage at width 8.
 > Each current release is diagnostic: its ceiling permits no wall-time comparison
 > and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
 > a field of that row: the timed stages' `measurement` rows keep their release's
@@ -32,7 +32,8 @@ as version 0.7.26 in one adapter mode, `glob-jsonl`, at widths 8 (default) and
 One table row groups the attempts that share a fixture, configuration, purpose,
 outcome and grade; each attempt's role (rung, control, revisit, instrument
 qualification, calibration arm or measurement block) is in its release's report.
-"a / b" is the row count against the staged count, not key-by-key verification.
+"a / b" is the row count against the expected count (the fixture's staged count
+less the keys this tool leaves out, below), not key-by-key verification.
 A timing grade describes how the replay instrument delivered its latency
 treatment, not whether the tool succeeded
 ([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
@@ -50,8 +51,9 @@ other tools
 ([blockchain report](../../results/2026-12-blockchain-diagnostics/REPORT.md#who-is-behind-this)).
 
 Daft returns key and size only, and omits directory markers by design, so its
-NARA staged count is the fixture's 13,540,310 less four markers. On two subject
-vCPUs its request permits were 16 at width 8 and 64 at width 32
+NARA expected count is the fixture's 13,540,310 staged keys less four markers,
+13,540,306. On two subject vCPUs its request permits were 16 at width 8 and 64
+at width 32
 ([configurations and setup](../../results/2026-12-functional-screen/REPORT.md#configurations-and-setup)).
 
 The rows are an allowlisted public projection of each campaign's ledger; the

@@ -136,7 +136,7 @@
       "disposition": "retained",
       "qualification": "The waste fraction is scale-dependent and was not measured; a benchmark would count logical LIST requests against unique keys returned. The tool page frames the eager double-LIST-per-node as a claimed strength that trades this extra LIST work for lower discovery latency with no full-scan prepass; that advantage is unverified.",
       "legacy_origins": ["X4", "W1"],
-      "evidence": [{"kind":"none","reason":"The release rows record replay request counts per attempt (for example s3p.eb6e7222bc60.s1, 6,708 requests for a 4,082-page fixture), but not which of them returned no new key."}]
+      "evidence": [{"kind":"none","reason":"The replay attempts record request counts per attempt (for example s3p.eb6e7222bc60.s1, 6,708 requests for a 4,082-page fixture), but not which of them returned no new key."}]
     },
     {
       "id": "lifo-pool-default-100",
