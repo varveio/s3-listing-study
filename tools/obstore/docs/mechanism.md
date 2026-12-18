@@ -98,8 +98,8 @@ up to `chunk_size` converted rows; nothing accumulates across pages unless the
 consumer keeps it (claim `streaming-holds-about-one-page`). `chunk_size`
 (default 50) is only how many rows cross into Python per step; it changes no
 request (claim `chunk-size-is-conversion-only`). There is no checkpoint or
-resume. No memory figure has been measured, and nothing is known about
-behaviour at millions of keys (claim `behaviour-at-scale`).
+resume. Whether wall time and peak memory follow this one-page model at
+millions of keys is unverified (claim `behaviour-at-scale`).
 
 ## Ending, errors and retries
 

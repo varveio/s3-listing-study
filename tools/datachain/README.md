@@ -4,29 +4,79 @@
 Its listing engine reads key ranges in parallel, starting them at folder names, splitting them at computed keys once a listing is long enough, and handing page fetches to child processes.
 The study runs upstream's published 0.63.4 wheel unmodified through a small launcher, since the CLI streams no listing with sizes, ETags and times.
 
-> **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
-> Not in this release: DataChain was added to the study after it was published.
-> The release is diagnostic: no attempt in it carries `purpose = measurement`, so
-> nothing here is a calibrated benchmark or a ranking. Report and data:
-> [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
+> **Study status (2026-12 releases).** This tool's standing in the current releases:
+> Completed every fixture it entered with the staged count, to the blockchain fixture (143,008,665 keys without its nine slash-ending keys), and ran in both timed stages.
+> Each current release is diagnostic: its ceiling permits no wall-time comparison
+> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
+> a field of that row: the timed stages' `measurement` rows keep their release's
+> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
 
-The current release contains no DataChain rows: no version ran in it, in any
-mode, on any fixture, so the largest fixture attempted is none, and there is no
-setup asymmetry to report. Its first scheduled run is a four-cell addendum to
-the 2026-12 functional screen on the FourCast fixture
-([`docs/running.md`](docs/running.md#the-screen-addendum)), not yet run.
+Its rows are in
+[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md),
+[`2026-12-nara-timed`](../../results/2026-12-nara-timed/REPORT.md) and
+[`2026-12-blockchain-diagnostics`](../../results/2026-12-blockchain-diagnostics/REPORT.md).
+DataChain ran as version 0.63.4 in two adapter modes, `list-storage-tsv` and
+`read-storage-snapshot`, with `range_listing` on (its default) and, on FourCast
+only, off, through the study's launcher. The two modes are different products
+and are not pooled.
 
-Everything below this section is the groundwork layer: a source derivation of
-the 0.63.4 tag and local observations of the built subject.
+| fixture | subject vCPUs | configuration | purpose | outcome | timing grade | attempts | release |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| FourCast | 2 | `list-storage-tsv`, range_listing off | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `datachain.8a6158b9732b.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `list-storage-tsv`, range_listing on | diagnostic | completed, 4,081,170 / 4,081,170 | `INSUFFICIENT_EVIDENCE` | `datachain.74de785c6be6.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `read-storage-snapshot`, range_listing off | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `datachain.88763da0ac6b.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `read-storage-snapshot`, range_listing on | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `datachain.c1e2e04545e5.s1` | `2026-12-functional-screen` |
+| NARA | 2 | `list-storage-tsv`, range_listing on | diagnostic | completed, 13,540,306 / 13,540,306 | `TIMING_VALID` | `datachain.6ea4a3a203a0.s1` | `2026-12-functional-screen` |
+| NARA | 2 | `read-storage-snapshot`, range_listing on | diagnostic | completed, 13,540,306 / 13,540,306 | `TIMING_VALID` | `datachain.bb91f1c3ef51.s1` | `2026-12-functional-screen` |
+| NARA | 8 | `list-storage-tsv`, range_listing on | canary | completed, 13,540,306 / 13,540,306 | `TIMING_VALID` | `datachain.2e5114becfc9.s1` | `2026-12-nara-timed` |
+| NARA | 8 | `list-storage-tsv`, range_listing on | diagnostic | completed, 13,540,306 / 13,540,306 | `TIMING_VALID` | `datachain.2e5114becfc9.s2`, `datachain.6a295c4cbc3a.s1`, `datachain.c2cebc5b6ac1.s1` | `2026-12-nara-timed` |
+| NARA | 8 | `list-storage-tsv`, range_listing on | measurement | completed, 13,540,306 / 13,540,306 | `TIMING_VALID` | `datachain.49c913ada219.s1`, `datachain.49c913ada219.s2`, `datachain.49c913ada219.s3` | `2026-12-nara-timed` |
+| flat | 2 | `list-storage-tsv`, range_listing on | diagnostic | completed, 13,868,442 / 13,868,442 | `TIMING_VALID` | `datachain.d2bece0e8879.s1` | `2026-12-functional-screen` |
+| flat | 2 | `read-storage-snapshot`, range_listing on | diagnostic | completed, 13,868,442 / 13,868,442 | `TIMING_VALID` | `datachain.176b440bae8c.s1` | `2026-12-functional-screen` |
+| blockchain | 8 | `list-storage-tsv`, range_listing on | diagnostic | completed, 143,008,665 / 143,008,665 | `TIMING_VALID` | `datachain.10812c7a2aee.s1`, `datachain.741c9dbedbd5.s1` | `2026-12-blockchain-diagnostics` |
+| blockchain | 8 | `list-storage-tsv`, range_listing on | measurement | completed, 143,008,665 / 143,008,665 | `TIMING_VALID` | `datachain.0b8ab8d7ebf6.s1` | `2026-12-blockchain-diagnostics` |
+
+One table row groups the attempts that share a fixture, configuration, purpose,
+outcome and grade; each attempt's role (rung, control, revisit, instrument
+qualification, calibration arm or measurement block) is in its release's report.
+"a / b" is the row count against the staged count, not key-by-key verification.
+A timing grade describes how the replay instrument delivered its latency
+treatment, not whether the tool succeeded
+([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
+"—" marks a row with none. Each subject's memory ceiling was 8 GiB in the screen
+and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
+timed stages.
+
+Largest fixture attempted: blockchain, 143,008,665 staged keys (its 143,008,674
+less nine), in the blockchain stage, where all three attempts completed with the
+staged count. That stage ran one of its three registered measurement blocks, so
+no elapsed-time result is published for DataChain
+([blockchain report](../../results/2026-12-blockchain-diagnostics/REPORT.md#what-this-release-is)).
+In the screen its `range_listing on` configurations passed every rung and were
+set aside at the selection's first preference, all five contract fields
+([the selection](../../results/2026-12-functional-screen/REPORT.md#the-selection));
+the `range_listing off` cells were a first-rung diagnostic of that knob
+([outcome matrix](../../results/2026-12-functional-screen/REPORT.md#outcome-matrix)).
+
+DataChain returns four contract fields, without storage class, and produces no
+row for a key ending in a slash, so its staged count is the fixture's less those
+keys: four on NARA (13,540,306) and nine on blockchain (143,008,665). Its child
+processes follow the subject's vCPUs: at most two in the screen
+([configurations and setup](../../results/2026-12-functional-screen/REPORT.md#configurations-and-setup)).
+
+The rows are an allowlisted public projection of each campaign's ledger; the
+original result files and logs are private. Everything below this section is the
+groundwork layer, and the receipts under `receipts/` in this directory are
+groundwork evidence that does not cover the release rows.
 
 ## At a glance
 
 | Question | Current answer |
 | --- | --- |
 | Tested subject | Upstream DataChain `0.63.4`, unmodified: the PyPI wheel pinned by its SHA-256, whose `datachain/` package was compared byte for byte with the source at tag commit `8b7e923` and found identical (no build attestation was checked, so the wheel is not shown to have been built from that commit), installed with a 144-package dependency closure the study locked by hash (upstream ships none), run unsigned through the study's launcher and adapter. Canonical record: [`data/tool.json`](data/tool.json). |
-| Exercised coverage | Groundwork: both adapter modes ran against a local S3 emulator (321 objects with awkward keys, a 30-key prefix, nine prefixes shaped like options or holding brackets and braces DataChain lists literally, a bucket with TAB and LF keys, `range_listing` on and off; every run unsigned except one signed run of the range-on stream mode) and against the pinned Go replay server serving three generated fixtures of 25,000 to 1,000,000 keys. Nothing ran on AWS S3, at the FourCast rung or on GCP Batch. Release: none (section above). |
+| Exercised coverage | Groundwork: both adapter modes ran against a local S3 emulator (321 objects with awkward keys, a 30-key prefix, nine prefixes shaped like options or holding brackets and braces DataChain lists literally, a bucket with TAB and LF keys, `range_listing` on and off; every run unsigned except one signed run of the range-on stream mode) and against the pinned Go replay server serving three generated fixtures of 25,000 to 1,000,000 keys. In groundwork nothing ran on AWS S3, at the FourCast rung or on GCP Batch. Release: the current releases' rows (section above). |
 | Correctness and verifier | No verifier verdict exists. The local runs' normalised keys equal their populated or fixture keys, less the keys DataChain drops by design; that is agreement on small inputs, not completeness. |
 | Smoke observation | Groundwork, one run per cell: on the replay server, under the adapter's invocation, every request the server counted fell in its listing shapes and was answered 2xx. This is a local observation, not study smoke, not a receipt and not a benchmark result. |
 | Results | No benchmark or comparative result exists. |
@@ -47,8 +97,8 @@ turns the engine into one continuation chain. Full account:
 
 | Mode | Upstream purpose | What this study exercised |
 | --- | --- | --- |
-| `list-storage-tsv` | `dc.list_storage(uri, versions=False)`: the listing as Python rows, nothing persisted; upstream's listing without persistence. | Groundwork: emulator and replay runs above, `range_listing` on and off. Default mode for plans. Release: none. |
-| `read-storage-snapshot` | `dc.read_storage(uri, update=True, versions=False)`: a fresh listing saved as a catalog snapshot; the operation upstream's table that names other listing tools times. | Groundwork: emulator and replay runs above, `range_listing` on and off. Its product is DataChain's SQLite catalog, read back after the run. Release: none. |
+| `list-storage-tsv` | `dc.list_storage(uri, versions=False)`: the listing as Python rows, nothing persisted; upstream's listing without persistence. | Groundwork: emulator and replay runs above, `range_listing` on and off. Default mode for plans. Release: rows in the section above. |
+| `read-storage-snapshot` | `dc.read_storage(uri, update=True, versions=False)`: a fresh listing saved as a catalog snapshot; the operation upstream's table that names other listing tools times. | Groundwork: emulator and replay runs above, `range_listing` on and off. Its product is DataChain's SQLite catalog, read back after the run. Release: rows in the section above. |
 | Default `versions=True`, `versions="all"` | Version-aware listings. | Not offered: the replay server refuses the versioning probe (observed once). |
 | CLI `ls`, `find`, `index` | Names, sizes and types per level or tree; saving a snapshot. | Not exercised; [`docs/running.md`](docs/running.md#why-a-launcher) says why. |
 
@@ -130,10 +180,13 @@ processes engaged (`completeness-at-scale-unverified`).
 
 ### Coverage gaps and benchmark questions
 
-- Nothing has run on AWS S3, on GCP Batch, at the FourCast rung, under a
-  memory limit, or with faults or throttling; no verifier has produced a
-  verdict. How FourCast's 670 uneven top-level prefixes divide is not predicted.
-- Benchmark eligibility is undecided; the screen addendum is the first step.
+- Groundwork ran nothing on GCP Batch, at the FourCast rung or under a memory
+  limit; the current releases' rows (section above) did, on replay only.
+  Nothing has run on AWS S3 or with faults or throttling, and no verifier has
+  produced a verdict. How FourCast's 670 uneven top-level prefixes divide is
+  not predicted.
+- The screen addendum ran, and DataChain went on to the later rungs and both
+  timed stages (section above).
 
 ## Navigate this directory
 

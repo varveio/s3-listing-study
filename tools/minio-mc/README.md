@@ -3,28 +3,51 @@
 [MinIO Client (`mc`)](https://github.com/minio/mc) is MinIO's own command-line client for S3; its `mc ls` and `mc find` subcommands list a bucket by paginating serially through the S3 list API — ListObjectsV2 on the default listing path — printing a humanized text table by default and JSON Lines under `--json`.
 mc is the canonical MinIO project rather than a fork, and its repository is now archived (read-only) on GitHub, so the pinned release is effectively terminal.
 
-> **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
-> Completed the 4.08M-object fixture with a count that matched it, in 419.7 s (`minio-mc.04c17e5ac8da.s1`); serial iterator, not carried further.
-> The release is diagnostic: no attempt in it carries `purpose = measurement`, so
-> nothing here is a calibrated benchmark or a ranking. Report and data:
-> [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
+> **Study status (2026-12 releases).** This tool's standing in the current releases:
+> Completed FourCast with the staged count (`minio-mc.188f3ca76fb1.s1`); serial, run on the first rung only.
+> Each current release is diagnostic: its ceiling permits no wall-time comparison
+> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
+> a field of that row: the timed stages' `measurement` rows keep their release's
+> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
 
-The release `2026-09-scale-diagnostics` is diagnostic: it settles what ran, what each run returned, and how much memory it used; no row in it is a calibrated measurement, and nothing here is a ranking.
-In the release mc ran as `RELEASE.2025-08-13T08-35-41Z` in two adapter modes, `recursive` and `recursive-json`. No fixture count was staged for FourCast in this release; "count matched" on this page means the capture report's 4,081,170 from the study's working notes, not a release field.
+Its rows are in
+[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md).
+mc ran as `RELEASE.2025-08-13T08-35-41Z` in one adapter mode, `recursive-json`,
+serial.
 
-| fixture | attempts | outcomes | timing grades of completed rows | row cited in the report |
-| --- | ---: | --- | --- | --- |
-| FourCast 4.08M | 9 | SUCCEEDED 9 | `TIMING_VALID` 7, `NOT_APPLICABLE` 2 | `minio-mc.04c17e5ac8da.s1` |
+| fixture | subject vCPUs | configuration | purpose | outcome | timing grade | attempts | release |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| FourCast | 2 | `recursive-json` | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `minio-mc.188f3ca76fb1.s1` | `2026-12-functional-screen` |
 
-Largest fixture attempted: FourCast 4.08M. No larger one was scheduled because mc lists through a serial client-side iterator (a reading of the tool's source, not a release field); "not carried further" is a study decision, not a measured limit of the tool.
+One table row groups the attempts that share a fixture, configuration, purpose,
+outcome and grade; each attempt's role (rung, control, revisit, instrument
+qualification, calibration arm or measurement block) is in its release's report.
+"a / b" is the row count against the staged count, not key-by-key verification.
+A timing grade describes how the replay instrument delivered its latency
+treatment, not whether the tool succeeded
+([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
+"—" marks a row with none. Each subject's memory ceiling was 8 GiB in the screen
+and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
+timed stages.
 
-A timing grade (`TIMING_VALID`, `PRESSURE_DEGRADED`, `CAPACITY_FAILED`, `INSUFFICIENT_EVIDENCE`, `NOT_APPLICABLE`) describes how well the replay instrument delivered its declared latency treatment on that row, not whether the tool succeeded; the definitions are in [`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment).
+Largest fixture attempted: FourCast, 4,081,170 staged keys. No later rung was
+run: rule 3 runs a single continuation chain on the first rung only
+([outcome matrix](../../results/2026-12-functional-screen/REPORT.md#outcome-matrix)).
 
-Report: [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md); findings page: [`RESULTS.md`](../../RESULTS.md); rows: [`results/2026-09-scale-diagnostics/attempts.jsonl`](../../results/2026-09-scale-diagnostics/attempts.jsonl).
+mc returns all five contract fields.
 
-The rows are an allowlisted public projection of the campaign ledger; the original result files and logs are private. The receipts under `receipts/` in this directory are groundwork evidence and do not cover the release rows.
+**Historical (2026-09-scale-diagnostics).** In the September 2026 release, the
+Java-era scale diagnostics, mc ran as the same release on FourCast only, in
+modes `recursive` and `recursive-json`. Its rows and their reading are in
+[that report](../../results/2026-09-scale-diagnostics/REPORT.md); below this
+section, "the release" and "Release update" refer to that release.
+
+The rows are an allowlisted public projection of each campaign's ledger; the
+original result files and logs are private. Everything below this section is the
+groundwork layer, and the receipts under `receipts/` in this directory are
+groundwork evidence that does not cover the release rows.
 
 ## At a glance
 

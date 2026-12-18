@@ -3,42 +3,65 @@
 [s3kor](https://github.com/sethkor/s3kor) is a Go re-implementation of a subset of the `aws s3` CLI whose `ls` subcommand lists an S3 bucket and prints one plain-text key per line.
 Its "parallel" reputation is transfer-side only: `ls` is a single serial ListObjectsV2 pagination chain, and its per-page goroutines and `-c` flag only buffer already-fetched pages for the printer rather than issuing concurrent LIST requests; the study tests upstream directly (no fork), under a GPL-3.0 license, at release v0.2.2 of a project revived in December 2026 after more than four years without a release.
 
-> **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
-> Completed the 4.08M-object fixture with a count that matched it, in 411.0 s (`s3kor.8514c3397199.s1`); serial listing, not carried further.
-> The release is diagnostic: no attempt in it carries `purpose = measurement`, so
-> nothing here is a calibrated benchmark or a ranking. Report and data:
-> [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
+> **Study status (2026-12 releases).** This tool's standing in the current releases:
+> Completed FourCast with the staged count, key only (`s3kor.e51a39b221c9.s1`); serial, run on the first rung only.
+> Each current release is diagnostic: its ceiling permits no wall-time comparison
+> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
+> a field of that row: the timed stages' `measurement` rows keep their release's
+> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
 
-The release `2026-09-scale-diagnostics` is diagnostic: it settles what ran, what each run returned, and how much memory it used; no row in it is a calibrated measurement, and nothing here is a ranking.
-In the release s3kor ran as `v0.0.37` in one adapter mode, `list`, under a scoped list-only credential.
+Its rows are in
+[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md).
+s3kor ran as v0.2.2 in one adapter mode, `list`, serial; it signs its requests.
 
-| fixture | attempts | outcomes | timing grades of completed rows | row cited in the report |
-| --- | ---: | --- | --- | --- |
-| FourCast 4.08M | 9 | SUCCEEDED 9 | `NOT_APPLICABLE` 2, `TIMING_VALID` 7 | `s3kor.8514c3397199.s1` |
+| fixture | subject vCPUs | configuration | purpose | outcome | timing grade | attempts | release |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| FourCast | 2 | `list` | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `s3kor.e51a39b221c9.s1` | `2026-12-functional-screen` |
 
-Three of the nine rows returned 4,081,171 rows and six returned 4,081,170; the capture report's count is 4,081,170 (from the study's working notes; no count was staged for FourCast, and `fixtures.json` records both observed values), so the cited row matched it and three rows carried a one-row surplus.
+One table row groups the attempts that share a fixture, configuration, purpose,
+outcome and grade; each attempt's role (rung, control, revisit, instrument
+qualification, calibration arm or measurement block) is in its release's report.
+"a / b" is the row count against the staged count, not key-by-key verification.
+A timing grade describes how the replay instrument delivered its latency
+treatment, not whether the tool succeeded
+([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
+"—" marks a row with none. Each subject's memory ceiling was 8 GiB in the screen
+and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
+timed stages.
 
-Largest fixture attempted: FourCast 4.08M. No larger one was scheduled because s3kor's listing is serial and its parallelism is in transfers (a reading of the tool's source, not a release field); "not carried further" is a study decision, not a measured limit of the tool.
+Largest fixture attempted: FourCast, 4,081,170 staged keys. No later rung was
+run: rule 3 runs a single continuation chain on the first rung only
+([outcome matrix](../../results/2026-12-functional-screen/REPORT.md#outcome-matrix)).
 
-A timing grade (`TIMING_VALID`, `PRESSURE_DEGRADED`, `CAPACITY_FAILED`, `INSUFFICIENT_EVIDENCE`, `NOT_APPLICABLE`) describes how well the replay instrument delivered its declared latency treatment on that row, not whether the tool succeeded; the definitions are in [`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment).
+s3kor returns the key only: no size, ETag, mtime or storage class. Its signed
+row named the credential secret's latest version, and which version it received
+is not recorded
+([disclosures](../../results/2026-12-functional-screen/REPORT.md#disclosures)).
 
-Report: [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md); findings page: [`RESULTS.md`](../../RESULTS.md); rows: [`results/2026-09-scale-diagnostics/attempts.jsonl`](../../results/2026-09-scale-diagnostics/attempts.jsonl).
+**Historical (2026-09-scale-diagnostics).** In the September 2026 release, the
+Java-era scale diagnostics, s3kor ran as v0.0.37 on FourCast only. Its rows and
+their reading are in
+[that report](../../results/2026-09-scale-diagnostics/REPORT.md); below this
+section, "the release" and "Release update" refer to that release.
 
-The rows are an allowlisted public projection of the campaign ledger; the original result files and logs are private. The receipts under `receipts/` in this directory are groundwork evidence and do not cover the release rows.
+The rows are an allowlisted public projection of each campaign's ledger; the
+original result files and logs are private. Everything below this section is the
+groundwork layer, and the receipts under `receipts/` in this directory are
+groundwork evidence that does not cover the release rows.
 
 ## At a glance
 
-Current subject: s3kor **v0.2.2**, retargeted on 2026-12-16. The current release's rows describe v0.0.37 (section above), and so do the groundwork receipts under `receipts/smoke/`.
+Current subject: s3kor **v0.2.2**, retargeted on 2026-12-16; the current release's one row ran v0.2.2 (section above). The `2026-09-scale-diagnostics` rows and the groundwork receipts under `receipts/smoke/` describe v0.0.37.
 
 | Question | Current answer |
 | --- | --- |
 | Tested subject | Upstream s3kor at release tag `v0.2.2`, commit `f6531dc`, installed from the official GoReleaser Linux amd64 archive (no upstream image or Dockerfile was found). The binary self-reports `0.2.2 f6531dcc7d4d… 2026-12-15T15:25:19Z`. The groundwork receipts describe the earlier pin `v0.0.37` (`844fe3d`). Canonical identity is in [`data/tool.json`](data/tool.json). |
-| Exercised coverage | v0.2.2: one local observation against a local S3-compatible server (2,500 keys, three pages), both modes, plus credential, flag and prefix-spelling edge cases; no credentialed listing against AWS S3 (one credential-starved probe against AWS S3 failed before listing), no listing longer than three pages, no release row. v0.0.37: the anonymous groundwork smoke (blocked, arm64). Groundwork era: three authenticated `list` diagnostic attempts on amd64 over `s3://noaa-normals-pds/normals-hourly/` (each exit 0, 2,549 lines, no verifier verdict); only attempt 3 records its tool version (v0.0.37), while attempts 1 and 2 record none and ran a different subject image. v0.0.37 in the release: `list` rows to 4.08M objects (section above). |
+| Exercised coverage | v0.2.2: one local observation against a local S3-compatible server (2,500 keys, three pages), both modes, plus credential, flag and prefix-spelling edge cases; no credentialed listing against AWS S3 (one credential-starved probe against AWS S3 failed before listing), no local listing longer than three pages; the current release's one row (section above) is its only listing beyond that. v0.0.37: the anonymous groundwork smoke (blocked, arm64). Groundwork era: three authenticated `list` diagnostic attempts on amd64 over `s3://noaa-normals-pds/normals-hourly/` (each exit 0, 2,549 lines, no verifier verdict); only attempt 3 records its tool version (v0.0.37), while attempts 1 and 2 record none and ran a different subject image. v0.0.37 in the release: `list` rows to 4.08M objects (section above). |
 | Correctness | No verdict for either version. In the v0.2.2 local observation every listing's normalized key set equalled the seeded set, which is agreement with a seed list, not verification against a manifest. The groundwork-era authenticated attempts produced listings that nothing audited against a reference manifest. |
 | Observation | At v0.2.2, under the study's retired credential-starved environment, `ls` exits 2 with `role ARN is not set` and no panic; with no credential at all it exits 1. Single local runs, not receipts. |
-| Results | No calibrated benchmark or comparative result exists in this study. The current release's rows (section above) are diagnostic and ran v0.0.37. |
+| Results | No calibrated benchmark or comparative result exists in this study. The current release's row (section above) is diagnostic and ran v0.2.2; the `2026-09-scale-diagnostics` rows ran v0.0.37. |
 
 ## How it works
 
@@ -110,10 +133,10 @@ resolve in [`data/claims.json`](data/claims.json).
 
 ### Coverage gaps
 
-- No credentialed v0.2.2 listing has run against AWS S3 or the replay
-  instrument, and no release row describes it; its coverage is local
-  observations of at most three pages per listing, plus one credential-starved
-  probe against AWS S3 that failed before listing.
+- No credentialed v0.2.2 listing has run against AWS S3. On the replay
+  instrument v0.2.2 has one row, the FourCast listing in the section above;
+  its other coverage is local observations of at most three pages per listing,
+  plus one credential-starved probe against AWS S3 that failed before listing.
 - Every listing mode is blocked without credentials. A scoped, list-only
   credential is the minimal grant needed to run at all.
   **Release update:** the release ran v0.0.37's `list` under such a credential; `list-versions` did not run.

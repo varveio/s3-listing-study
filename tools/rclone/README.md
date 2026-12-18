@@ -3,65 +3,77 @@
 [rclone](https://github.com/rclone/rclone) lists an S3 bucket by paging ListObjectsV2 — either as a single flat recursive chain or as a per-directory hierarchical walk — and prints the result as JSON or delimited text through its `ls*` command family (lsjson/lsf/ls/lsl/lsd).
 It is the upstream rclone project's own general-purpose multi-cloud sync/transfer tool, not a fork, and S3 is one of roughly 70 backends.
 
-> **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
-> Completed the 143M-object fixture in 667.0 s at c64 (`rclone.6319ec57665d.s1`), nine rows short of the fixture count; its walk was killed at the 8 GiB limit on the flat 13.9M fixture.
-> The release is diagnostic: no attempt in it carries `purpose = measurement`, so
-> nothing here is a calibrated benchmark or a ranking. Report and data:
-> [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
+> **Study status (2026-12 releases).** This tool's standing in the current releases:
+> Its walk was killed on the flat fixture at width 64 and timed out on NARA at width 8, below that walk's least possible time; every other attempt completed with the staged count.
+> Each current release is diagnostic: its ceiling permits no wall-time comparison
+> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
+> a field of that row: the timed stages' `measurement` rows keep their release's
+> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
 
-The release `2026-09-scale-diagnostics` is diagnostic: it settles what ran, what
-each run returned, and how much memory it used; no row in it is a calibrated
-measurement, and nothing here is a ranking. rclone `1.74.4` ran in the release
-in adapter modes `recursive-walk`, `recursive-fastlist` and
-`recursive-hierarchical`.
+Its rows are in
+[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md).
+rclone ran as version 1.76.1 in two adapter modes, `recursive-fastlist` (serial)
+and `recursive-walk` at widths 8 (default) and 64.
 
-| fixture | attempts | outcomes | timing grades of completed rows | row cited in the report |
-| --- | ---: | --- | --- | --- |
-| FourCast 4.08M | 17 | SUCCEEDED 16, CANCELLED 1 | INSUFFICIENT_EVIDENCE 9, CAPACITY_FAILED 5, NOT_APPLICABLE 1, TIMING_VALID 1 | none cited |
-| NARA 13.5M | 6 | SUCCEEDED 6 | PRESSURE_DEGRADED 6 | none cited |
-| real-changesets 13.9M (flat) | 5 | FAILED 3, SUCCEEDED 2 | TIMING_VALID 2 | `rclone.795fbd66217b.s1`, `rclone.d92a513cb0f2.s1`, `rclone.997236778cca.s3` |
-| NBM 66.4M | 1 | SUCCEEDED 1 | TIMING_VALID 1 | none cited |
-| blockchain 143M | 2 | SUCCEEDED 2 | PRESSURE_DEGRADED 1, TIMING_VALID 1 | `rclone.6319ec57665d.s1`, `rclone.3eff2ab4f661.s1` |
+| fixture | subject vCPUs | configuration | purpose | outcome | timing grade | attempts | release |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| FourCast | 2 | `recursive-fastlist` | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `rclone.31f17338721a.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `recursive-walk` c8 | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `rclone.83e61925433d.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `recursive-walk` c64 | diagnostic | completed, 4,081,170 / 4,081,170 | `CAPACITY_FAILED` | `rclone.50d9c15c3d2c.s1`, `rclone.8c9f50840322.s1` | `2026-12-functional-screen` |
+| NARA | 2 | `recursive-walk` c8 | diagnostic | timed out (subject exit 124), no count | `TIMING_VALID` | `rclone.4c5873f81674.s1` | `2026-12-functional-screen` |
+| NARA | 2 | `recursive-walk` c8 | diagnostic | completed, 13,540,306 / 13,540,306 | `TIMING_VALID` | `rclone.25c8b8362867.s1` | `2026-12-functional-screen` |
+| NARA | 2 | `recursive-walk` c64 | diagnostic | completed, 13,540,306 / 13,540,306 | `TIMING_VALID` | `rclone.be6a4c234f71.s1` | `2026-12-functional-screen` |
+| flat | 2 | `recursive-walk` c64 | diagnostic | killed (subject exit −9), no count | `TIMING_VALID` | `rclone.e730bce12faf.s1` | `2026-12-functional-screen` |
 
-Only `recursive-walk` went above the 4.08M fixture, except on the flat fixture,
-where `recursive-fastlist` also ran. On the 13.5M fixture none of its six rows
-matched the capture report's count (no count was staged for that fixture, so
-the reference is in the study's working notes, not a release field); the
-report's standing notes give the two counts returned.
+One table row groups the attempts that share a fixture, configuration, purpose,
+outcome and grade; each attempt's role (rung, control, revisit, instrument
+qualification, calibration arm or measurement block) is in its release's report.
+"a / b" is the row count against the staged count, not key-by-key verification.
+A timing grade describes how the replay instrument delivered its latency
+treatment, not whether the tool succeeded
+([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
+"—" marks a row with none. Each subject's memory ceiling was 8 GiB in the screen
+and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
+timed stages.
 
-Largest fixture attempted: 143M, the largest replay fixture in the release.
-The c64 arm completed in 667.0 s (`rclone.6319ec57665d.s1`). Its row count
-was 143,008,665. That is nine rows short of the fixture count; the
-directory-marker explanation for the shortfall is a diagnosis from the runner
-log and working notes, not a release field. The c128 arm took 821.0 s
-(`rclone.3eff2ab4f661.s1`); both are single rows and the release does not
-establish a width effect.
+Largest fixture attempted: flat, 13,868,442 staged keys, where the walk at width
+64 was killed with subject exit −9; the flat record puts its peak at 99.8 % of
+the 8 GiB ceiling and attributes no cause
+([flat rows](../../results/2026-12-functional-screen/REPORT.md#flat-minimum-13869-pages)).
+On NARA the walk at width 8 reached the plan's 1,800 s timeout on a
+`TIMING_VALID` attempt, a timeout below the least time that walk could take
+there; a revisit under 5,400 s completed with the staged count, and the original
+class stands
+([NARA rows](../../results/2026-12-functional-screen/REPORT.md#nara-minimum-13541-pages)).
+Rule 1 counts both attempts as the tool's result, so neither width was eligible
+for selection
+([the selection](../../results/2026-12-functional-screen/REPORT.md#the-selection));
+`recursive-fastlist` ran on the first rung only, under rule 3
+([outcome matrix](../../results/2026-12-functional-screen/REPORT.md#outcome-matrix)).
 
-Setup asymmetry named in the report: its blockchain row ran against a
-20-vCPU replay server, while Swath's fastest blockchain row ran against a
-64-vCPU server; subject allocations were equal at 8 vCPU / 8 GiB.
+rclone returns four contract fields, without ETag. Its walk omits directory
+markers by design, so its NARA staged count is the fixture's 13,540,310 less
+four markers.
 
-On timing grades: what `TIMING_VALID` / `PRESSURE_DEGRADED` /
-`CAPACITY_FAILED` / `INSUFFICIENT_EVIDENCE` / `NOT_APPLICABLE` mean is on
-[`docs/instrument.md`](../../docs/instrument.md); a grade describes the replay
-instrument, not whether the tool succeeded.
+**Historical (2026-09-scale-diagnostics).** In the September 2026 release, the
+Java-era scale diagnostics, rclone ran as 1.74.4, to the 143M-key blockchain
+fixture. Its rows and their reading are in
+[that report](../../results/2026-09-scale-diagnostics/REPORT.md); below this
+section, "the release" and "Release update" refer to that release.
 
-Report: [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
-Findings page: [`RESULTS.md`](../../RESULTS.md). Rows:
-[`results/2026-09-scale-diagnostics/attempts.jsonl`](../../results/2026-09-scale-diagnostics/attempts.jsonl).
-
-The rows are an allowlisted public projection of the campaign ledger; the
-original result files and logs are private. The receipts under `receipts/` in
-this directory are groundwork evidence and do not cover the release rows.
+The rows are an allowlisted public projection of each campaign's ledger; the
+original result files and logs are private. Everything below this section is the
+groundwork layer, and the receipts under `receipts/` in this directory are
+groundwork evidence that does not cover the release rows.
 
 ## At a glance
 
 Groundwork subject: v1.74.4, the version the smoke receipts, the source study
-and the current release all describe. The capsule now pins v1.76.1, moved there
+and `2026-09-scale-diagnostics` all describe. The capsule now pins v1.76.1, moved there
 by a source delta of the listing path and a paired observation, not by new
-receipts. The current release's rows are in the section above.
+receipts. The current releases' rows, which ran v1.76.1, are in the section above.
 
 | Question | Current answer |
 | --- | --- |
@@ -164,7 +176,8 @@ resolve in [`data/claims.json`](data/claims.json).
   default `--s3-list-chunk` ran; neither was swept. The release rows carry
   `recursive-walk` arms at several `--checkers` values (section above), as
   single runs, not a sweep.
-- v1.76.1 has no verifier-checked receipt and no release row. Its listing path
+- v1.76.1 has no verifier-checked receipt; its only runs through the harness
+  are the current releases' rows (section above). Its listing path
   was bounded against v1.74.4 by source diff and by one paired observation on a
   2,549-key prefix; the AWS SDK, `smithy-go`, `x/net`, `extsort` and Go
   toolchain moves underneath it were not read ([`docs/mechanism.md`](docs/mechanism.md#what-changed-at-v1761)).

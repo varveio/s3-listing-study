@@ -1173,7 +1173,7 @@
    "evidence": [
     {
      "kind": "none",
-     "reason": "Nobody has run this subject in a measured attempt."
+     "reason": "No rate is derived for any attempt: the current releases' ceilings permit none. The NARA stage's measurement rows (daft.2517619b61a1.s1 to s3) record raw wall seconds only."
     }
    ]
   },
@@ -1187,7 +1187,7 @@
    "evidence": [
     {
      "kind": "none",
-     "reason": "No run recorded the subject's memory."
+     "reason": "The current releases record one peak RSS per attempt at three fixture sizes (for example daft.b27d791aa664.s1, daft.0f81b7ab0de8.s1, daft.f92a0a6ac942.s1); single attempts on fixtures of different shapes do not establish how memory grows with the listing."
     }
    ]
   },

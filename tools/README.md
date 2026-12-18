@@ -27,7 +27,7 @@ release's report
 
 | You want | Where to look |
 | --- | --- |
-| What a tool is and what we observed | `<tool>/README.md`, the tool page; its release section carries its `2026-09-scale-diagnostics` rows |
+| What a tool is and what we observed | `<tool>/README.md`, the tool page; its release section carries its rows in the current 2026-12 releases and a dated line for `2026-09-scale-diagnostics` |
 | How its listing works under the hood | `<tool>/docs/mechanism.md` |
 | To run it the way the study ran it | `<tool>/docs/running.md` |
 | The evidence behind a claim | `<tool>/data/claims.json`; raw groundwork run records live in `<tool>/receipts/` |

@@ -2217,11 +2217,11 @@
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "Seed, probes, end checks, token checks and range-end over-reads add requests in amounts that depend on the bucket.",
+      "qualification": "Seed, probes, end checks, token checks and range-end over-reads add requests in amounts that depend on the bucket. The current releases count the requests the replay server answered for default-width runs on replay fixtures, not the client's HTTP attempts against a bucket.",
       "evidence": [
         {
           "kind": "none",
-          "reason": "Nobody ran it."
+          "reason": "No default run has listed a real bucket; the current releases' rows ran replay fixtures, and the replay server counts the requests it answered, not the client's attempts."
         }
       ]
     },
@@ -2235,7 +2235,7 @@
       "evidence": [
         {
           "kind": "none",
-          "reason": "Nobody ran it."
+          "reason": "No default run has listed a real bucket; the current releases' rows ran replay fixtures and count requests by replay shape, not by purpose."
         }
       ]
     },
@@ -2249,7 +2249,7 @@
       "evidence": [
         {
           "kind": "none",
-          "reason": "Nobody ran it."
+          "reason": "The current releases' rows record each attempt's peak RSS but not the resolved --sort-buffer, so no row relates the two."
         }
       ]
     },

@@ -2,59 +2,58 @@
 
 [s3-fast-list](https://github.com/aws-samples/s3-fast-list) is an AWS Samples Rust tool that lists an S3 bucket through ListObjectsV2 and exports the object metadata to a Parquet file.
 Its distinctive trick is to split the keyspace into byte-range slices — supplied as a hints file — and list those slices concurrently instead of walking one serial pagination chain.
-This page now tracks unmodified upstream at commit `f36fe97`, which includes the `--no-sign-request` option this study's maintainer contributed upstream; the receipts here and the release rows below came from the study's earlier fork build of that same source tree (`6c72f59`).
+This page now tracks unmodified upstream at commit `f36fe97`, which includes the `--no-sign-request` option this study's maintainer contributed upstream; the receipts here and the `2026-09-scale-diagnostics` rows came from the study's earlier fork build of that same source tree (`6c72f59`).
 
-> **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
-> Completed the 66.4M-object fixture with a count that matched it, in 333.8 s, on harness-supplied cut-points (`s3-fast-list.246cf7252988.s1`); one other attempt was killed at 8 GiB and one failed at 16 GiB with exit 0.
-> The release is diagnostic: no attempt in it carries `purpose = measurement`, so
-> nothing here is a calibrated benchmark or a ranking. Report and data:
-> [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
+> **Study status (2026-12 releases).** This tool's standing in the current releases:
+> Completed FourCast with the staged count in all three configurations; not carried further (rules 2 and 3; assisted modes).
+> Each current release is diagnostic: its ceiling permits no wall-time comparison
+> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
+> a field of that row: the timed stages' `measurement` rows keep their release's
+> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
 
-The release `2026-09-scale-diagnostics` is diagnostic: it settles what ran, what
-each run returned, and how much memory it used; no row in it is a calibrated
-measurement, and nothing here is a ranking. s3-fast-list `1.1.0` (the
-anonymous-access fork build, checkout `6c72f59`; the commit is from this
-repository's recipe history, not a release field) ran in the release in adapter modes `list`,
-`list-hinted` and `list-hinted-fixture`.
+Its rows are in
+[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md).
+s3-fast-list ran as version 1.1.0 in two adapter modes: `list`, serial, and
+`list-hinted-fixture` at widths 16 and 100 on 1,000 cut-point segments the
+harness supplied.
 
-| fixture | attempts | outcomes | timing grades of completed rows | row cited in the report |
-| --- | ---: | --- | --- | --- |
-| FourCast 4.08M | 32 | SUCCEEDED 30, FAILED 2 | INSUFFICIENT_EVIDENCE 19, NOT_APPLICABLE 7, TIMING_VALID 4 | none cited |
-| NARA 13.5M | 6 | SUCCEEDED 6 | TIMING_VALID 3, PRESSURE_DEGRADED 3 | none cited |
-| NBM 66.4M | 3 | SUCCEEDED 1, FAILED 2 | PRESSURE_DEGRADED 1 | `s3-fast-list.246cf7252988.s1` |
+| fixture | subject vCPUs | configuration | purpose | outcome | timing grade | attempts | release |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| FourCast | 2 | `list` | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `s3-fast-list.a0096d44a5ba.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `list-hinted-fixture` c16 | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `s3-fast-list.330a0615f9a1.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `list-hinted-fixture` c100 | diagnostic | completed, 4,081,170 / 4,081,170 | `INSUFFICIENT_EVIDENCE` | `s3-fast-list.be461f30ca65.s1` | `2026-12-functional-screen` |
 
-`list` and `list-hinted` ran on the 4.08M and 13.5M fixtures; only
-`list-hinted-fixture` ran on the 66.4M fixture.
+One table row groups the attempts that share a fixture, configuration, purpose,
+outcome and grade; each attempt's role (rung, control, revisit, instrument
+qualification, calibration arm or measurement block) is in its release's report.
+"a / b" is the row count against the staged count, not key-by-key verification.
+A timing grade describes how the replay instrument delivered its latency
+treatment, not whether the tool succeeded
+([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
+"—" marks a row with none. Each subject's memory ceiling was 8 GiB in the screen
+and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
+timed stages.
 
-Largest fixture attempted: 66.4M. Memory is the reason no larger one was
-scheduled. One of the three attempts on that fixture failed with subject
-exit -9 under an 8 GiB limit; that the memory limit killed it is a diagnosis
-from the runner log, not a release field. A second failed at 16 GiB with exit
-0 and no recorded reason. The one that completed, at 16 GiB, peaked at
-11,347,320 KiB (`s3-fast-list.246cf7252988.s1`). Not carried further (study
-decision).
+Largest fixture attempted: FourCast, 4,081,170 staged keys. `list` went no
+further under rule 3, and under rule 2: projected to NARA, its peak came to
+125.8 % of the serial cohort's 2 GiB ceiling. The assisted `list-hinted-fixture`
+cells fill no selection place and were not carried further
+([outcome matrix](../../results/2026-12-functional-screen/REPORT.md#outcome-matrix)).
 
-Setup asymmetry named in the report: the 66.4M arm was fed keyspace
-cut-points generated from the fixture (`list-hinted-fixture`). The
-`list-hinted` arms on the smaller fixtures took their cut-points from a
-chained prior `list` attempt through the adapter's inline split step; that the
-inline step runs the upstream `ks-tool split` is an adapter declaration, not a
-release field.
+s3-fast-list returns four contract fields, without storage class.
 
-On timing grades: what `TIMING_VALID` / `PRESSURE_DEGRADED` /
-`CAPACITY_FAILED` / `INSUFFICIENT_EVIDENCE` / `NOT_APPLICABLE` mean is on
-[`docs/instrument.md`](../../docs/instrument.md); a grade describes the replay
-instrument, not whether the tool succeeded.
+**Historical (2026-09-scale-diagnostics).** In the September 2026 release, the
+Java-era scale diagnostics, s3-fast-list ran as 1.1.0 from the study's fork
+build, to the 66.4M-key NBM fixture. Its rows and their reading are in
+[that report](../../results/2026-09-scale-diagnostics/REPORT.md); below this
+section, "the release" and "Release update" refer to that release.
 
-Report: [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
-Findings page: [`RESULTS.md`](../../RESULTS.md). Rows:
-[`results/2026-09-scale-diagnostics/attempts.jsonl`](../../results/2026-09-scale-diagnostics/attempts.jsonl).
-
-The rows are an allowlisted public projection of the campaign ledger; the
-original result files and logs are private. The receipts under `receipts/` in
-this directory are groundwork evidence and do not cover the release rows.
+The rows are an allowlisted public projection of each campaign's ledger; the
+original result files and logs are private. Everything below this section is the
+groundwork layer, and the receipts under `receipts/` in this directory are
+groundwork evidence that does not cover the release rows.
 
 ## At a glance
 

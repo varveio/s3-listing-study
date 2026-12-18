@@ -10,12 +10,14 @@ Reached as ``s3-listing-study validate-capsule``.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import re
 import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 try:
     import jsonschema
@@ -59,31 +61,71 @@ REQUIRED_H2 = {
 }
 FIXTURE_TOOLS = {"s3p", "s4cmd"}
 
-# The one release a tool page must currently point at. A capsule page's status
-# is a fact about the study as a whole, not about the tool, so it is declared
-# once here and every page is required to carry the same block rather than each
-# page inventing its own wording. Bump this and the block below together when a
-# new release supersedes this one; the validator will then name every page that
-# still points at the old release.
-CURRENT_RELEASE = "2026-09-scale-diagnostics"
+# The releases a tool page cites as current, and those it may cite only as
+# history. A page's status is a fact about the study as a whole, not about the
+# tool, so it is declared once here. The current releases are one family: adding
+# a release to it is one line in CURRENT_RELEASES, and the validator then names
+# every page whose release table lacks that release's rows for its tool, and no
+# other page. A family that supersedes this one changes CURRENT_FAMILY and the
+# block together, and moves these ids to HISTORICAL_RELEASES.
+CURRENT_FAMILY = "2026-12"
+CURRENT_RELEASES = (
+    "2026-12-functional-screen",
+    "2026-12-nara-timed",
+    "2026-12-blockchain-diagnostics",
+)
+HISTORICAL_RELEASES = ("2026-09-scale-diagnostics",)
+
+# What the block's shared wording asserts about every current release, read from
+# each release's manifest: its status, and the ceiling flags the wording relies
+# on. A release whose manifest says otherwise fails every page until the wording
+# is revised to match it.
+CURRENT_RELEASE_STATUS = "diagnostic"
+STATUS_BLOCK_CEILING = {
+    "calibrated_replay_benchmark": False,
+    "universal_tool_ranking": False,
+    "wall_time_comparison": False,
+}
 
 # The required status block, verbatim except for the one line each page fills in
-# with its own outcome. The previous contract required a single stale sentence
-# ("no benchmark comparison has been run"), which was true when it was written,
-# stayed in eleven pages after it stopped being true, and had no way to say what
-# a reader should read instead. A block is required in its place: what the
-# current release is, that its ceiling forbids reading it as a benchmark, where
-# to find it, and one line of this tool's own outcome in it.
+# with its own outcome. It says what the current releases are, that their
+# ceilings forbid reading them as a benchmark, and where to find them. A release's
+# status and a row's purpose are different things: the timed stages publish rows
+# of purpose `measurement` inside diagnostic releases, so the block names the
+# ceiling rather than claiming no row is a measurement. It links the index of
+# releases rather than each report, so a release added to the family changes no
+# page's block.
 STATUS_BLOCK = re.compile(
-    r"^> \*\*Study status \(" + re.escape(CURRENT_RELEASE) + r"\)\.\*\* "
-    r"This tool's standing in the current release:\n"
-    r"^> .+\n"
-    r"^> The release is diagnostic: no attempt in it carries "
-    r"`purpose = measurement`, so\n"
-    r"^> nothing here is a calibrated benchmark or a ranking\. Report and data:\n"
-    r"^> \[`results/" + re.escape(CURRENT_RELEASE) + r"/REPORT\.md`\]"
-    r"\(\.\./\.\./results/" + re.escape(CURRENT_RELEASE) + r"/REPORT\.md\)\.$",
+    r"^> \*\*Study status \(" + re.escape(CURRENT_FAMILY) + r" releases\)\.\*\* "
+    r"This tool's standing in the current releases:\n"
+    r"^> (?P<line>.+)\n"
+    r"^> Each current release is diagnostic: its ceiling permits no wall-time comparison\n"
+    r"^> and no ranking, so nothing here is a calibrated benchmark\. A row's `purpose` is\n"
+    r"^> a field of that row: the timed stages' `measurement` rows keep their release's\n"
+    r"^> ceiling\. Every release: \[`results/README\.md`\]"
+    r"\(\.\./\.\./results/README\.md#releases\); "
+    + "".join(f"`{re.escape(release)}`" for release in HISTORICAL_RELEASES)
+    + r" is historical\.$",
     re.M,
+)
+
+# The release layer of a page: one H2, one table in exactly this shape, one row
+# per group of attempts that share a fixture, configuration, purpose, outcome and
+# grade. The validator checks every attempt id against the release it names, and
+# that the table lists every attempt of this tool in the current releases.
+RELEASE_SECTION = "In the current release"
+RELEASE_TABLE_HEADER = (
+    "| fixture | subject vCPUs | configuration | purpose | outcome | timing grade "
+    "| attempts | release |"
+)
+NO_ROWS = "**No rows.**"
+LARGEST_FIXTURE = "Largest fixture attempted:"
+# No current release permits a wall-time comparison, a rate or a ranking, so the
+# status line and the release section may not use the words that make one.
+COMPARISON_WORDS = re.compile(
+    r"\b(?:faster|slower|fastest|slowest|quicker|outperform\w*|speed-?ups?|rank(?:ed|s)?)\b"
+    r"|\b(?:keys|objects|rows|requests|pages)\s*(?:/|per)\s*(?:s|sec|second)\b",
+    re.I,
 )
 # Which capsules came through the legacy consolidated layout. Whether a capsule
 # was migrated is a fact about its history, so it is declared here rather than
@@ -404,6 +446,190 @@ def mask_markdown_link_targets(text: str) -> str:
         lambda match: match.group(1) + "<TARGET>" + (match.group(3) or "") + match.group(4),
         text,
     )
+
+
+@functools.cache
+def release_attempts(repo: Path, release: str) -> tuple[dict[str, Any], ...]:
+    """Every row of a committed release's ``attempts.jsonl``; empty if it is absent."""
+    path = repo / "results" / release / "attempts.jsonl"
+    if not path.is_file():
+        return ()
+    return tuple(json.loads(line) for line in path.read_text(encoding="utf-8").splitlines())
+
+
+def capsule_of_row(row: dict[str, Any]) -> str:
+    """The capsule directory a release row belongs to: routed by tool slice to a
+    retired record (benchmark.contract.RETIRED_CAPSULES), otherwise its tool id."""
+    tool = row.get("tool") or {}
+    name = str(tool.get("name"))
+    tool_slice = tool.get("tool_slice_sha256")
+    for directory, retired in RETIRED_CAPSULES.items():
+        if retired.tool == name and tool_slice in retired.tool_slices:
+            return directory
+    return name
+
+
+def check_release_family(repo: Path, errors: list[str]) -> None:
+    """Each current release exists and its manifest still says what the shared
+    status block says of it; each historical release still exists."""
+    for release in CURRENT_RELEASES:
+        manifest_path = repo / "results" / release / "manifest.json"
+        manifest = load_json(manifest_path, errors)
+        if not isinstance(manifest, dict):
+            continue
+        if manifest.get("status") != CURRENT_RELEASE_STATUS:
+            errors.append(
+                f"current release {release} has status {manifest.get('status')!r}; the "
+                f"shared status block (capsule.STATUS_BLOCK) calls it {CURRENT_RELEASE_STATUS!r}"
+            )
+        ceiling = manifest.get("claim_ceiling")
+        ceiling = ceiling if isinstance(ceiling, dict) else {}
+        for flag, value in STATUS_BLOCK_CEILING.items():
+            if ceiling.get(flag) is not value:
+                errors.append(
+                    f"current release {release} sets claim_ceiling.{flag} to "
+                    f"{ceiling.get(flag)!r}; the shared status block's wording relies on {value!r}"
+                )
+        if not release_attempts(repo, release):
+            errors.append(f"current release {release} has no attempts.jsonl rows")
+    for release in HISTORICAL_RELEASES:
+        if not (repo / "results" / release / "REPORT.md").is_file():
+            errors.append(f"historical release {release} has no REPORT.md")
+
+
+def release_section(readme: str) -> str | None:
+    match = re.search(
+        rf"^## {re.escape(RELEASE_SECTION)}\s*$\n(?P<body>.*?)(?=^## |\Z)",
+        readme,
+        re.M | re.S,
+    )
+    return match.group("body") if match else None
+
+
+def release_table(section: str, errors: list[str]) -> list[list[str]] | None:
+    """The cells of each row of the section's release table, or None if it has none."""
+    lines = section.splitlines()
+    headers = [index for index, line in enumerate(lines) if line.strip() == RELEASE_TABLE_HEADER]
+    if not headers:
+        if any(line.startswith("| fixture |") for line in lines):
+            errors.append(
+                f"release table header must be exactly {RELEASE_TABLE_HEADER!r} "
+                "(capsule.RELEASE_TABLE_HEADER)"
+            )
+        return None
+    if len(headers) > 1:
+        errors.append("release section has more than one release table")
+    rows: list[list[str]] = []
+    for line in lines[headers[0] + 2 :]:
+        if not line.startswith("|"):
+            break
+        rows.append([cell.strip() for cell in line.strip().strip("|").split("|")])
+    return rows
+
+
+def check_release_section(
+    repo: Path, capsule_name: str, status_line: str | None, section: str, errors: list[str]
+) -> None:
+    """The page's release layer cites the current releases, lists every one of
+    this capsule's attempts in them against the rows, and cites a historical
+    release only as history."""
+    for text in (status_line or "", section):
+        for match in COMPARISON_WORDS.finditer(text):
+            errors.append(
+                f"release text uses {match.group(0)!r}: no current release's ceiling permits a "
+                "wall-time comparison, a rate or a ranking"
+            )
+    cited = set(re.findall(r"\(\.\./\.\./results/([^/)#]+)/REPORT\.md", section))
+    if not cited & set(CURRENT_RELEASES):
+        errors.append(
+            f"release section cites no current release report ({', '.join(CURRENT_RELEASES)})"
+        )
+    named = set(re.findall(r"\b(\d{4}-\d{2}-[a-z][a-z0-9-]*[a-z0-9])\b", section))
+    for release in sorted(named - set(CURRENT_RELEASES) - set(HISTORICAL_RELEASES)):
+        errors.append(f"release section names {release!r}, which is no registered release")
+
+    expected: dict[str, tuple[str, dict[str, Any]]] = {}
+    for release in CURRENT_RELEASES:
+        for row in release_attempts(repo, release):
+            if capsule_of_row(row) == capsule_name:
+                expected[str(row.get("attempt_id"))] = (release, row)
+
+    rows = release_table(section, errors)
+    listed: set[str] = set()
+    for cells in rows or []:
+        if len(cells) != 8:
+            errors.append(f"release table row has {len(cells)} cells, not 8: {cells}")
+            continue
+        _fixture, vcpus, _config, purpose, _outcome, grade, attempts, release_cell = cells
+        release = release_cell.strip("`")
+        if release not in CURRENT_RELEASES:
+            errors.append(f"release table row names {release_cell}, not a current release")
+            continue
+        ids = re.findall(r"`([^`]+)`", attempts)
+        if not ids:
+            errors.append(f"release table row names no attempt: {cells}")
+        for attempt_id in ids:
+            if attempt_id in listed:
+                errors.append(f"release table lists {attempt_id} twice")
+            listed.add(attempt_id)
+            found = expected.get(attempt_id)
+            if found is None or found[0] != release:
+                errors.append(f"{attempt_id} is not an attempt of {capsule_name} in {release}")
+                continue
+            row = found[1]
+            classification = row.get("classification") or {}
+            if purpose != classification.get("purpose"):
+                errors.append(
+                    f"{attempt_id}: purpose {purpose!r} on the page, "
+                    f"{classification.get('purpose')!r} in the row"
+                )
+            machine = row.get("machine") or {}
+            subject = machine.get("subject_vcpus")
+            want_vcpus = str(subject) if subject is not None else f"all {machine.get('vcpus')}"
+            if vcpus != want_vcpus:
+                errors.append(
+                    f"{attempt_id}: subject vCPUs {vcpus!r} on the page, {want_vcpus!r} in the row"
+                )
+            timing = (row.get("replay") or {}).get("timing_state")
+            want_grade = f"`{timing}`" if timing else "—"
+            if grade != want_grade:
+                errors.append(
+                    f"{attempt_id}: timing grade {grade!r} on the page, {want_grade!r} in the row"
+                )
+    missing = sorted(set(expected) - listed)
+    if missing:
+        errors.append(
+            f"release table omits {len(missing)} attempt(s) of {capsule_name} in the current "
+            f"releases: {', '.join(missing[:6])}{' ...' if len(missing) > 6 else ''}"
+        )
+    if expected:
+        if NO_ROWS in section:
+            errors.append(f"release section says {NO_ROWS} but {capsule_name} has current rows")
+        if LARGEST_FIXTURE not in section:
+            errors.append(f"release section does not state {LARGEST_FIXTURE!r}")
+    elif rows is None and NO_ROWS not in section:
+        errors.append(
+            f"{capsule_name} has no rows in the current releases; its release section must "
+            f"say {NO_ROWS} and why"
+        )
+
+    paragraphs = re.split(r"\n\s*\n", section)
+    for release in HISTORICAL_RELEASES:
+        marker = f"**Historical ({release}).**"
+        for paragraph in paragraphs:
+            if release in paragraph and not paragraph.lstrip().startswith(marker):
+                errors.append(
+                    f"release section names {release} outside a paragraph opening {marker!r}"
+                )
+        has_rows = any(
+            capsule_of_row(row) == capsule_name for row in release_attempts(repo, release)
+        )
+        report = f"(../../results/{release}/REPORT.md)"
+        if has_rows and not any(p.lstrip().startswith(marker) and report in p for p in paragraphs):
+            errors.append(
+                f"{capsule_name} has rows in {release}; the release section needs one "
+                f"paragraph opening {marker!r} that links its report"
+            )
 
 
 def check_research_preservation(
@@ -791,10 +1017,19 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"README introduction of retired capsule {args.tool} must open with the "
                 f"retirement notice ({RETIRED_NOTICE!r}) before the first H2"
             )
-        if not STATUS_BLOCK.search(intro):
+        status = STATUS_BLOCK.search(intro)
+        if not status:
             errors.append(
-                "README introduction must carry the required study-status block for "
-                f"{CURRENT_RELEASE} (see capsule.STATUS_BLOCK) before the first H2"
+                "README introduction must carry the required study-status block for the "
+                f"{CURRENT_FAMILY} releases (see capsule.STATUS_BLOCK) before the first H2"
+            )
+        check_release_family(repo, errors)
+        section = release_section(readme)
+        if section is None:
+            errors.append(f"README has no '## {RELEASE_SECTION}' section")
+        else:
+            check_release_section(
+                repo, args.tool, status.group("line") if status else None, section, errors
             )
         h2 = set(re.findall(r"^## ([^#\n]+?)\s*$", readme, re.M))
         missing_h2 = REQUIRED_H2 - h2

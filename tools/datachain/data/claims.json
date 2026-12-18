@@ -1123,11 +1123,11 @@
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "No run at scale exists.",
+      "qualification": "The current releases record each attempt's peak RSS to the blockchain fixture (the tool page's release section); whether that figure covers DataChain's child processes is not established here.",
       "evidence": [
         {
           "kind": "none",
-          "reason": "No committed run measured memory; the local observations ran 25,000 to 1,000,000 keys without a memory limit or a memory measurement."
+          "reason": "No run measured the memory of a run with child processes as a whole; the local observations ran 25,000 to 1,000,000 keys without a memory limit or a memory measurement."
         }
       ]
     },
@@ -1141,7 +1141,7 @@
       "evidence": [
         {
           "kind": "none",
-          "reason": "No run has measured it; the study states no speed for DataChain."
+          "reason": "The release rows' wall seconds are subject wall time, launcher and output included, not listing time, and no rate is derived; the current releases' ceilings permit no rate and no wall-time comparison."
         }
       ]
     },
@@ -1151,11 +1151,11 @@
       "scope": "correctness",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "The local observations matched fixture key sets up to 1,000,000 keys; nothing larger has run.",
+      "qualification": "The local observations matched fixture key sets up to 1,000,000 keys; the current releases' rows to the blockchain fixture matched staged counts, which is cardinality, not completeness.",
       "evidence": [
         {
           "kind": "none",
-          "reason": "No run at the FourCast rung or above exists."
+          "reason": "No key-level check has run at the FourCast rung or above."
         }
       ]
     }

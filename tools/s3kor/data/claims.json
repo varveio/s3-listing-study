@@ -194,9 +194,9 @@
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "Source settles the mechanism, not the cost at 10^6 to 10^8 keys. No benchmark exists; the release's diagnostic rows ran v0.0.37.",
+      "qualification": "Source settles the mechanism, not the cost at 10^6 to 10^8 keys. No benchmark exists; the 2026-09-scale-diagnostics rows ran v0.0.37, and the one v0.2.2 row (s3kor.e51a39b221c9.s1, 2026-12-functional-screen) is diagnostic.",
       "legacy_origins": ["X3", "W1"],
-      "evidence": [{"kind": "none", "reason": "No v0.2.2 listing beyond three pages has run, the release rows describe v0.0.37, and neither smoke nor a local observation is a benchmark."}]
+      "evidence": [{"kind": "none", "reason": "One v0.2.2 listing beyond three pages has run, the diagnostic replay row s3kor.e51a39b221c9.s1; the 2026-09-scale-diagnostics rows describe v0.0.37, and neither smoke, a local observation nor a diagnostic row is a benchmark."}]
     },
     {
       "id": "not-a-s5cmd-corollary",
@@ -255,9 +255,9 @@
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "No performance was measured as a benchmark; the release rows are diagnostic and ran v0.0.37. The comparative claim is vague.",
+      "qualification": "No performance was measured as a benchmark; the release rows are diagnostic (v0.0.37 in 2026-09-scale-diagnostics, v0.2.2 in 2026-12-functional-screen). The comparative claim is vague.",
       "legacy_origins": ["S3"],
-      "evidence": [{"kind": "none", "reason": "No benchmark of s3kor exists; the release rows are diagnostic and describe v0.0.37."}]
+      "evidence": [{"kind": "none", "reason": "No benchmark of s3kor exists; the release rows are diagnostic, and no release permits a comparison."}]
     },
     {
       "id": "ls-concurrency-race-source",
@@ -283,7 +283,7 @@
       "disposition": "retained",
       "qualification": "The v0.0.37 shutdown race this question was first asked about is gone from source (see ls-concurrency-race-source); the per-page goroutine hand-off remains.",
       "legacy_origins": ["N3"],
-      "evidence": [{"kind": "none", "reason": "No v0.2.2 listing beyond three pages has run; the local observations completed with the seeded key set in sorted order, which says nothing about scale, and the release rows describe v0.0.37."}]
+      "evidence": [{"kind": "none", "reason": "One v0.2.2 listing beyond three pages has run, s3kor.e51a39b221c9.s1, which completed with the staged count; a count shows neither row order nor that the hand-off can never hang, and the local observations completed with the seeded key set in sorted order, which says nothing about scale."}]
     },
     {
       "id": "region-flag-doc-drift",
@@ -359,9 +359,9 @@
       "scope": "performance",
       "status": "unverified",
       "disposition": "retained",
-      "qualification": "No scale listing of v0.2.2 exists; local observations ran three pages and recorded no memory figure.",
+      "qualification": "One scale listing of v0.2.2 exists, s3kor.e51a39b221c9.s1 (4,081,170 keys, completed); one completed attempt does not settle whether the design can run out of memory.",
       "legacy_origins": ["PROSE-1"],
-      "evidence": [{"kind": "none", "reason": "No v0.2.2 listing beyond three pages has run, and the release rows describe v0.0.37."}]
+      "evidence": [{"kind": "none", "reason": "One completed v0.2.2 listing at scale, s3kor.e51a39b221c9.s1, cannot show that the design never runs out of memory."}]
     },
     {
       "id": "list-versions-manifest-comparable-only-unversioned",

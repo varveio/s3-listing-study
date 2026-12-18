@@ -3,54 +3,74 @@
 [s3p](https://github.com/generalui/s3p) ("S3 Parallel") lists an S3 bucket and prints one object key per line, discovering the keyspace by recursive bisection — synthetic midpoint keys and two concurrent ListObjectsV2 calls per range node — instead of the serial continuation-token page loop used by the other tools in this survey. By this study's reading it is the only keyspace bisector among the tools surveyed here — a comparative claim this study has not audited.
 It is an upstream tool published by GenUI; this study tested the npm distribution unmodified rather than a fork.
 
-> **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
-> Completed the 143M-object fixture with a count that matched it, in 4,238.8 s at c16 (`s3p.1b77f20ed931.s1`), in its key-only mode.
-> The release is diagnostic: no attempt in it carries `purpose = measurement`, so
-> nothing here is a calibrated benchmark or a ranking. Report and data:
-> [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
+> **Study status (2026-12 releases).** This tool's standing in the current releases:
+> Completed every fixture it entered with the staged count, to the 143M-key blockchain fixture, and the live FourCast bucket; its width-100 configuration was selected by the screen's seeded draw.
+> Each current release is diagnostic: its ceiling permits no wall-time comparison
+> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
+> a field of that row: the timed stages' `measurement` rows keep their release's
+> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
 
-The release `2026-09-scale-diagnostics` is diagnostic: it settles what ran,
-what each run returned, and how much memory it used; no row in it is a
-calibrated measurement, and nothing here is a ranking. s3p ran as version
-3.7.2 in one adapter mode, `ls` (upstream `ls`, one key per line); the
-`--list-concurrency` of each arm is in its row.
+Its rows are in
+[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md)
+and [`2026-12-nara-timed`](../../results/2026-12-nara-timed/REPORT.md). s3p ran
+as version 3.7.2 in one adapter mode, `ls-raw`, at widths 16 and 100 (default);
+it signs its requests.
 
-| fixture | attempts | outcomes | timing grades of completed rows | row cited in the report |
-| --- | ---: | --- | --- | --- |
-| FourCast 4.08M | 12 | SUCCEEDED 11, CANCELLED 1 | TIMING_VALID 3, PRESSURE_DEGRADED 6, CAPACITY_FAILED 1, NOT_APPLICABLE 1 | none cited |
-| NARA 13.5M | 9 | SUCCEEDED 9 | TIMING_VALID 9 | none cited |
-| NBM 66.4M | 1 | SUCCEEDED 1 | TIMING_VALID 1 | none cited |
-| blockchain 143M | 1 | SUCCEEDED 1 | TIMING_VALID 1 | `s3p.1b77f20ed931.s1` |
+| fixture | subject vCPUs | configuration | purpose | outcome | timing grade | attempts | release |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| FourCast | 2 | `ls-raw` c16 | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `s3p.e932cd6e2002.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `ls-raw` c100 | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `s3p.eb6e7222bc60.s1` | `2026-12-functional-screen` |
+| FourCast, live bucket | all 8 | `ls-raw` c100 | diagnostic | completed, 4,081,170 (no staged count) | — | `s3p.62877bf517c9.s1` | `2026-12-functional-screen` |
+| NARA | 2 | `ls-raw` c16 | diagnostic | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `s3p.8f4c619f29ab.s1` | `2026-12-functional-screen` |
+| NARA | 2 | `ls-raw` c100 | diagnostic | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `s3p.099244649241.s1`, `s3p.0d74940a3dbf.s1`, `s3p.d83137f25469.s1`, `s3p.f65153832eb5.s1` | `2026-12-functional-screen` |
+| NARA | 8 | `ls-raw` c100 | diagnostic | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `s3p.828617678b71.s1`, `s3p.865e822d0000.s1`, `s3p.ffb42eb6cf9a.s1` | `2026-12-nara-timed` |
+| NARA | 8 | `ls-raw` c100 | measurement | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `s3p.99961d31e0a9.s1`, `s3p.99961d31e0a9.s2`, `s3p.99961d31e0a9.s3` | `2026-12-nara-timed` |
+| flat | 2 | `ls-raw` c16 | diagnostic | completed, 13,868,442 / 13,868,442 | `TIMING_VALID` | `s3p.378ecfcaee33.s1` | `2026-12-functional-screen` |
+| flat | 2 | `ls-raw` c100 | diagnostic | completed, 13,868,442 / 13,868,442 | `TIMING_VALID` | `s3p.43e7d667dda5.s1` | `2026-12-functional-screen` |
+| blockchain | 2 | `ls-raw` c100 | diagnostic | completed, 143,008,674 / 143,008,674 | `TIMING_VALID` | `s3p.38cc6330df3c.s1` | `2026-12-functional-screen` |
 
-Largest fixture attempted: 143M, which is the largest replay fixture in the
-release, so no larger one was available to schedule. The report's "largest
-fixture attempted" table records that the c16 key-only arm completed with a
-count that matched the fixture, and that this release does not establish CPU
-or width effects.
+One table row groups the attempts that share a fixture, configuration, purpose,
+outcome and grade; each attempt's role (rung, control, revisit, instrument
+qualification, calibration arm or measurement block) is in its release's report.
+"a / b" is the row count against the staged count, not key-by-key verification.
+A timing grade describes how the replay instrument delivered its latency
+treatment, not whether the tool succeeded
+([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
+"—" marks a row with none. Each subject's memory ceiling was 8 GiB in the screen
+and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
+timed stages.
 
-One row of the report's "Where the setup was not equal" table names s3p, the
-replay server size on the 143M fixture; subject allocations were equal.
+Largest fixture attempted: blockchain, 143,008,674 staged keys, in the screen's
+post-selection diagnostic, which completed with the staged count
+([post-selection diagnostic](../../results/2026-12-functional-screen/REPORT.md#the-post-selection-diagnostic));
+no larger fixture is in these releases. Width 100 was selected for range
+splitting by the screen's seeded draw, a rule's output and not a ranking
+([the selection](../../results/2026-12-functional-screen/REPORT.md#the-selection)),
+and ran once against the live FourCast bucket, where its count agreed with both
+aws-cli references
+([the live stage](../../results/2026-12-functional-screen/REPORT.md#the-live-stage)).
+The blockchain stage's rule advanced two other tools
+([blockchain report](../../results/2026-12-blockchain-diagnostics/REPORT.md#who-is-behind-this)).
 
-| asymmetry | s3p row | Swath's fastest 143M row |
-| --- | --- | --- |
-| replay server vCPU on blockchain | 20 (`s3p.1b77f20ed931.s1`) | 64 (`swath.be4140354dd1.s1`) |
+s3p returns all five contract fields. Its adapter fixes the Node heap ceiling at
+75 % of the container
+([configurations and setup](../../results/2026-12-functional-screen/REPORT.md#configurations-and-setup)).
+Its signed rows, the live one included, named the credential secret's latest
+version, and which version each received is not recorded
+([disclosures](../../results/2026-12-functional-screen/REPORT.md#disclosures)).
 
-What `TIMING_VALID`, `PRESSURE_DEGRADED`, `CAPACITY_FAILED`,
-`INSUFFICIENT_EVIDENCE` and `NOT_APPLICABLE` mean is on
-[`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment);
-a grade describes how the replay instrument delivered its latency treatment
-during the run, not whether the tool succeeded.
+**Historical (2026-09-scale-diagnostics).** In the September 2026 release, the
+Java-era scale diagnostics, s3p ran as 3.7.2 in its key-only mode `ls`, to the
+143M-key blockchain fixture. Its rows and their reading are in
+[that report](../../results/2026-09-scale-diagnostics/REPORT.md); below this
+section, "the release" and "Release update" refer to that release.
 
-Report:
-[`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
-Findings: [`RESULTS.md`](../../RESULTS.md). Rows:
-[`results/2026-09-scale-diagnostics/attempts.jsonl`](../../results/2026-09-scale-diagnostics/attempts.jsonl).
-
-The rows are an allowlisted public projection of the campaign ledger; the
-original result files and logs are private. The receipts under `receipts/` in
-this directory are groundwork evidence and do not cover the release rows.
+The rows are an allowlisted public projection of each campaign's ledger; the
+original result files and logs are private. Everything below this section is the
+groundwork layer, and the receipts under `receipts/` in this directory are
+groundwork evidence that does not cover the release rows.
 
 ## At a glance
 
@@ -85,13 +105,13 @@ actual coverage are shown in separate columns.
 | Mode | Upstream purpose | What this study exercised |
 | --- | --- | --- |
 | `ls` | List a bucket and print one key per line via bisection. | Groundwork: attempted as a capability probe; blocked at AWS-SDK credential resolution before any LIST. **Release:** ran in `2026-09-scale-diagnostics` as adapter mode `ls` (fixtures to 143M objects; section above). |
-| `ls --raw` | Print one JSON `listObjectsV2` Contents element per line. | Attempted as a capability probe; blocked at auth. Its normalizer is validated only against synthetic fixtures. |
+| `ls --raw` | Print one JSON `listObjectsV2` Contents element per line. | Groundwork: attempted as a capability probe; blocked at auth, and its normalizer was validated only against synthetic fixtures. **Release:** ran in the current releases as adapter mode `ls-raw` (fixtures to 143M objects and the live FourCast bucket; section above). |
 | `ls --long` | Print a human date, human-rounded size, and key per line (lossy). | Not re-run; blocked by inheritance from the `ls` receipts. Lossy, so not a verification mode. |
 | `summarize` | Emit an aggregate report with no per-object records. | Attempted as a capability probe on a genuinely different subcommand; blocked at auth. |
 | `compare` / `each` / `map` | Two-bucket diff and the library primitives underlying `ls`. | Not run; out of scope for a single anonymous smoke bucket. |
 
-Only adapter mode `ls` ran in the release; the other modes have no release
-rows. `cp`, `sync`, and `delete` are mutating and excluded by the study guardrails.
+Only adapter mode `ls` ran in `2026-09-scale-diagnostics`, and only `ls-raw`
+in the current releases; the other modes have no release rows. `cp`, `sync`, and `delete` are mutating and excluded by the study guardrails.
 Detailed mode and source coverage is in
 [`docs/mechanism.md`](docs/mechanism.md#modes-and-output-contracts), while the
 blocked smoke coverage is in

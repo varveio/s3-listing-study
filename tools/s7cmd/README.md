@@ -1,82 +1,89 @@
 # s7cmd
 
-[s7cmd](https://github.com/nidor1998/s7cmd) is an umbrella Rust CLI whose `ls` subcommand lists an S3 bucket and prints the result as aligned text, TSV, one-line, or JSON; its listing engine is the separate [s3ls-rs](https://github.com/nidor1998/s3ls-rs) crate, pinned at `=1.4.3` in v1.11.0 (the capsule's current subject) and at `=1.0.3` in v1.5.0 (the version every run below used), which discovers common-prefixes in parallel to a fixed depth and then drains each leaf with sequential pagination.
+[s7cmd](https://github.com/nidor1998/s7cmd) is an umbrella Rust CLI whose `ls` subcommand lists an S3 bucket and prints the result as aligned text, TSV, one-line, or JSON; its listing engine is the separate [s3ls-rs](https://github.com/nidor1998/s3ls-rs) crate, pinned at `=1.4.3` in v1.11.0 (the capsule's current subject) and at `=1.0.3` in v1.5.0 (the version of every groundwork receipt and every `2026-09-scale-diagnostics` row), which discovers common-prefixes in parallel to a fixed depth and then drains each leaf with sequential pagination.
 It is not a fork: the study installs s7cmd unmodified from its own releases, and every listing-engine source anchor resolves in the s3ls-rs crate it depends on rather than in a reimplementation.
 
-> **Study status (2026-09-scale-diagnostics).** This tool's standing in the current release:
-> Matched the 13.5M-object fixture's count in 601.0 s (`s7cmd.bdba69aad415.s1`); returned no count at 66.4M and reached the 7,200 s cap at 143M.
-> The release is diagnostic: no attempt in it carries `purpose = measurement`, so
-> nothing here is a calibrated benchmark or a ranking. Report and data:
-> [`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
+> **Study status (2026-12 releases).** This tool's standing in the current releases:
+> Completed every fixture it entered with the staged count, to the 143M-key blockchain fixture, and the live FourCast bucket; its width-64, depth-2 configuration was selected by the screen's rule.
+> Each current release is diagnostic: its ceiling permits no wall-time comparison
+> and no ranking, so nothing here is a calibrated benchmark. A row's `purpose` is
+> a field of that row: the timed stages' `measurement` rows keep their release's
+> ceiling. Every release: [`results/README.md`](../../results/README.md#releases); `2026-09-scale-diagnostics` is historical.
 
 ## In the current release
 
-The release `2026-09-scale-diagnostics` is diagnostic: it settles what ran,
-what each run returned, and how much memory it used; no row in it is a
-calibrated measurement, and nothing here is a ranking. s7cmd ran as version
-1.5.0 in three adapter modes, `recursive-one-nosort`, `recursive-tsv` and
-`recursive-tsv-nosort`, all of them upstream `ls -r`; the
-`--max-parallel-listings` of each arm is in its row.
+Its rows are in
+[`2026-12-functional-screen`](../../results/2026-12-functional-screen/REPORT.md)
+and [`2026-12-nara-timed`](../../results/2026-12-nara-timed/REPORT.md). s7cmd
+ran as version 1.11.0 in one adapter mode, `recursive-tsv-nosort`, at widths 16
+and 64 (default) with discovery depth 2 (default), and at width 64 with depth 4.
 
-| fixture | attempts | outcomes | timing grades of completed rows | row cited in the report |
-| --- | ---: | --- | --- | --- |
-| FourCast 4.08M | 10 | SUCCEEDED 10 | CAPACITY_FAILED 5, PRESSURE_DEGRADED 3, NOT_APPLICABLE 2 | none cited |
-| NARA 13.5M | 8 | SUCCEEDED 8 | INSUFFICIENT_EVIDENCE 3, CAPACITY_FAILED 5 | `s7cmd.bdba69aad415.s1` |
-| real-changesets 13.9M (flat) | 1 | SUCCEEDED 1 | TIMING_VALID 1 | `s7cmd.97b265107a89.s1` |
-| NBM 66.4M | 4 | SUCCEEDED 4 | INSUFFICIENT_EVIDENCE 4 | none cited |
-| blockchain 143M | 1 | SUCCEEDED 1 | CAPACITY_FAILED 1 | `s7cmd.a9b999169187.s1` |
+| fixture | subject vCPUs | configuration | purpose | outcome | timing grade | attempts | release |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| FourCast | 2 | `recursive-tsv-nosort` c16, depth 2 | diagnostic | completed, 4,081,170 / 4,081,170 | `PRESSURE_DEGRADED` | `s7cmd.8e506aee29f3.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `recursive-tsv-nosort` c16, depth 2 | diagnostic | completed, 4,081,170 / 4,081,170 | `TIMING_VALID` | `s7cmd.1fea6144ab80.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `recursive-tsv-nosort` c64, depth 2 | diagnostic | completed, 4,081,170 / 4,081,170 | `CAPACITY_FAILED` | `s7cmd.260b333d7336.s1`, `s7cmd.f47bf138c161.s1` | `2026-12-functional-screen` |
+| FourCast | 2 | `recursive-tsv-nosort` c64, depth 4 | diagnostic | completed, 4,081,170 / 4,081,170 | `INSUFFICIENT_EVIDENCE` | `s7cmd.733971b3a877.s1`, `s7cmd.7737a126156f.s1` | `2026-12-functional-screen` |
+| FourCast, live bucket | all 8 | `recursive-tsv-nosort` c64, depth 2 | diagnostic | completed, 4,081,170 (no staged count) | — | `s7cmd.d5f1ebeb2873.s1` | `2026-12-functional-screen` |
+| NARA | 2 | `recursive-tsv-nosort` c16, depth 2 | diagnostic | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `s7cmd.cc80ceb60bce.s1` | `2026-12-functional-screen` |
+| NARA | 2 | `recursive-tsv-nosort` c64, depth 2 | diagnostic | completed, 13,540,310 / 13,540,310 | `CAPACITY_FAILED` | `s7cmd.13d9eeb44e9a.s1`, `s7cmd.d7b231ca3105.s1` | `2026-12-functional-screen` |
+| NARA | 2 | `recursive-tsv-nosort` c64, depth 2 | diagnostic | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `s7cmd.24e2e5261d92.s1`, `s7cmd.db0e3fd007c9.s1` | `2026-12-functional-screen` |
+| NARA | 2 | `recursive-tsv-nosort` c64, depth 4 | diagnostic | completed, 13,540,310 / 13,540,310 | `PRESSURE_DEGRADED` | `s7cmd.308133dc986b.s1`, `s7cmd.89d899bd1301.s1` | `2026-12-functional-screen` |
+| NARA | 8 | `recursive-tsv-nosort` c64, depth 2 | diagnostic | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `s7cmd.35b21be560f2.s1`, `s7cmd.5a442971ff05.s1`, `s7cmd.a0f16f86a477.s1` | `2026-12-nara-timed` |
+| NARA | 8 | `recursive-tsv-nosort` c64, depth 2 | measurement | completed, 13,540,310 / 13,540,310 | `TIMING_VALID` | `s7cmd.7c090b86e151.s1`, `s7cmd.7c090b86e151.s2`, `s7cmd.7c090b86e151.s3` | `2026-12-nara-timed` |
+| flat | 2 | `recursive-tsv-nosort` c16, depth 2 | diagnostic | completed, 13,868,442 / 13,868,442 | `TIMING_VALID` | `s7cmd.4f01a872d32f.s1` | `2026-12-functional-screen` |
+| flat | 2 | `recursive-tsv-nosort` c64, depth 2 | diagnostic | completed, 13,868,442 / 13,868,442 | `TIMING_VALID` | `s7cmd.f0e29f24ea95.s1` | `2026-12-functional-screen` |
+| flat | 2 | `recursive-tsv-nosort` c64, depth 4 | diagnostic | completed, 13,868,442 / 13,868,442 | `TIMING_VALID` | `s7cmd.e8bc3a595ffb.s1` | `2026-12-functional-screen` |
+| blockchain | 2 | `recursive-tsv-nosort` c64, depth 2 | diagnostic | completed, 143,008,674 / 143,008,674 | `TIMING_VALID` | `s7cmd.66ceb4eaabe2.s1` | `2026-12-functional-screen` |
 
-"Outcomes" is the settled state of the attempt, and a settled row can carry
-no count: the four NBM rows have no `row_count` and a subject exit code of 1,
-and the 143M row has no `row_count` and a subject exit code of 124, the
-7,200 s cap. On the flat 13.9M fixture the cited row's count matched the
-staged fixture count. On the 13.5M fixture the cited row's count matched the
-capture report's count, which is in the study's working notes because no
-fixture count was staged there (the report's "Per-tool dispositions" labels it
-"= capture").
+One table row groups the attempts that share a fixture, configuration, purpose,
+outcome and grade; each attempt's role (rung, control, revisit, instrument
+qualification, calibration arm or measurement block) is in its release's report.
+"a / b" is the row count against the staged count, not key-by-key verification.
+A timing grade describes how the replay instrument delivered its latency
+treatment, not whether the tool succeeded
+([`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment));
+"—" marks a row with none. Each subject's memory ceiling was 8 GiB in the screen
+and its live stage (2 GiB on the screen's serial-cohort box) and 16 GiB in the
+timed stages.
 
-Largest fixture attempted: 143M, with no count. The report's "largest fixture
-attempted" table gives the reason no larger one was scheduled: parallel prefix
-discovery, then serial pagination per leaf (from its source); on the skewed
-143M fixture it reached the 7,200 s cap with exit 124, and that one dominant
-leaf was still draining is a diagnosis from the runner log, not a release
-field.
+Largest fixture attempted: blockchain, 143,008,674 staged keys, in the screen's
+post-selection diagnostic, which completed with the staged count
+([post-selection diagnostic](../../results/2026-12-functional-screen/REPORT.md#the-post-selection-diagnostic));
+no larger fixture is in these releases. Width 64 at depth 2 was selected for
+prefix discovery as the only configuration left after the rule's preferences, a
+rule's output and not a ranking
+([the selection](../../results/2026-12-functional-screen/REPORT.md#the-selection)),
+and ran once against the live FourCast bucket, where its count agreed with both
+aws-cli references
+([the live stage](../../results/2026-12-functional-screen/REPORT.md#the-live-stage)).
+The blockchain stage's rule advanced two other tools
+([blockchain report](../../results/2026-12-blockchain-diagnostics/REPORT.md#who-is-behind-this)).
 
-No row of the report's "Where the setup was not equal" table names s7cmd. Every s7cmd row's
-recorded argv does carry `--connect-timeout-milliseconds 15000`, a non-default connect timeout
-(the AWS SDK default is 3.1 s) that the capsule's adapter passes in every mode as inherited study
-setup.
+s7cmd returns all five contract fields. Every s7cmd row, the live one included,
+passed `--connect-timeout-milliseconds 15000`, inherited study setup whose
+reason no committed record states (the SDK default is 3.1 s), and ran with a
+`nofile=1048576` container limit no other subject gets; only s7cmd got a second
+discovery depth
+([configurations and setup](../../results/2026-12-functional-screen/REPORT.md#configurations-and-setup)).
 
-What `TIMING_VALID`, `PRESSURE_DEGRADED`, `CAPACITY_FAILED`,
-`INSUFFICIENT_EVIDENCE` and `NOT_APPLICABLE` mean is on
-[`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment);
-a grade describes how the replay instrument delivered its latency treatment
-during the run, not whether the tool succeeded.
+**Historical (2026-09-scale-diagnostics).** In the September 2026 release, the
+Java-era scale diagnostics, s7cmd ran as 1.5.0, to the 143M-key blockchain
+fixture. Its rows and their reading are in
+[that report](../../results/2026-09-scale-diagnostics/REPORT.md); below this
+section, "the release" and "Release update" refer to that release.
 
-Report:
-[`results/2026-09-scale-diagnostics/REPORT.md`](../../results/2026-09-scale-diagnostics/REPORT.md).
-Findings: [`RESULTS.md`](../../RESULTS.md). Rows:
-[`results/2026-09-scale-diagnostics/attempts.jsonl`](../../results/2026-09-scale-diagnostics/attempts.jsonl).
-
-The rows are an allowlisted public projection of the campaign ledger; the
-original result files and logs are private. The receipts under `receipts/` in
-this directory are groundwork evidence and do not cover the release rows.
-
-Every row above ran s7cmd 1.5.0, whose engine (s3ls-rs 1.0.3) did not hold its
-concurrency permit while scanning a deep leaf prefix, so the
-`--max-parallel-listings` in a row is not proof of the width those leaf scans
-actually reached; no count, timing or memory conclusion follows from that
-source reading alone
-([open question](../../docs/open-questions.md#s7cmd-historical-deep-leaf-concurrency),
-claim `parallel-path-algorithm`). The capsule has since moved to s7cmd 1.11.0
-(below); no release row has run it.
+The rows are an allowlisted public projection of each campaign's ledger; the
+original result files and logs are private. Everything below this section is the
+groundwork layer, and the receipts under `receipts/` in this directory are
+groundwork evidence that does not cover the release rows.
 
 ## At a glance
 
 Current subject: s7cmd v1.11.0, re-derived from source on 2026-12-16 and
 observed on one small prefix. Groundwork subject: s7cmd v1.5.0, the pinned
 build, smoke runs and source study from July 2026 (receipts dated 2026-07-17), and the version behind
-every release row in the section above.
+every `2026-09-scale-diagnostics` row; the current releases' rows in the section above ran v1.11.0.
 
 | Question | Current answer |
 | --- | --- |
@@ -106,7 +113,7 @@ actual coverage are shown in separate columns. Only `ls` is in study scope.
 
 | Mode | Upstream purpose | What this study exercised |
 | --- | --- | --- |
-| `ls` object listing | List a bucket or prefix, recursively or at one delimiter level, in aligned / TSV / one-line / JSON form. | v1.5.0 groundwork: twelve anonymous runs against one public bucket across a full scope and several prefixes; all PASSED the verifier. **Release (v1.5.0):** ran in `2026-09-scale-diagnostics` as adapter modes `recursive-one-nosort`, `recursive-tsv` and `recursive-tsv-nosort`, all `ls -r` (fixtures to 143M objects; section above). v1.11.0: every listing mode run on a 2,549-key prefix in two passes (seven listing modes agreeing on 2,549 keys, two one-level modes on six prefixes; the untargeted `bucket-list` probe exit 1), observations with no verifier. |
+| `ls` object listing | List a bucket or prefix, recursively or at one delimiter level, in aligned / TSV / one-line / JSON form. | v1.5.0 groundwork: twelve anonymous runs against one public bucket across a full scope and several prefixes; all PASSED the verifier. **Release (v1.5.0):** ran in `2026-09-scale-diagnostics` as adapter modes `recursive-one-nosort`, `recursive-tsv` and `recursive-tsv-nosort`, all `ls -r` (fixtures to 143M objects; section above). v1.11.0: every listing mode run on a 2,549-key prefix in two passes (seven listing modes agreeing on 2,549 keys, two one-level modes on six prefixes; the untargeted `bucket-list` probe exit 1), observations with no verifier. **Release (v1.11.0):** ran in the current releases as adapter mode `recursive-tsv-nosort` (section above). |
 | `ls --all-versions` | Switch the API to `ListObjectVersions`, adding `VersionId` and delete-marker rows. | Groundwork: run once; passed only because the smoke bucket has single null-version objects, so genuine multi-version collapse was never exercised; the v1.11.0 observation is the same case. Not run in the release: the adapter refuses this mode against the replay endpoint because it does not issue `ListObjectsV2` (from the adapter source). |
 | `ls` with no target | Call `ListBuckets` to enumerate buckets. | Groundwork: probed as a capability only; anonymous `ListBuckets` is blocked (307, exit 1), and was again at v1.11.0. Not run in the release, for the same adapter reason as `--all-versions`. |
 | `cp` / `mv` / `rm` / `sync` / `clean` and bucket admin | The umbrella's other subcommands, composing three sibling crates. | Out of scope; not exercised. |
@@ -180,10 +187,11 @@ resolve in [`data/claims.json`](data/claims.json).
 
 ### Coverage gaps
 
-- Run s7cmd v1.11.0 through the harness at all: no verifier, scale, replay,
-  signed or interruption run exists at the current subject. A re-run of the
-  release fixtures would change the version and the enforcement of the
-  concurrency ceiling together, which may or may not change the width a run
+- Beyond the current releases' rows (section above), which ran v1.11.0 unsigned
+  on replay and once on the live FourCast bucket, no verifier, signed or
+  interruption run exists at the current subject. Those rows changed the
+  version and the enforcement of the concurrency ceiling together relative to
+  the `2026-09-scale-diagnostics` rows, which may or may not change the width a run
   actually reaches (on a flat fixture it plausibly does not), so it cannot by
   itself attribute a difference to either. What a fixture needs to qualify the
   leaf-permit fix is in
@@ -243,8 +251,9 @@ resolve in [`data/claims.json`](data/claims.json).
 - `--no-sort` memory is not constant: three 200,000-entry queues bound only
   the entries queued between stages, and prefix lists, pending tasks and
   blocked pages sit outside them (claim `default-mode-buffers-all`). Peak RSS
-  was recorded for the v1.5.0 smoke and for the 21 `--no-sort` release rows;
-  how it scales is unverified, and nothing was recorded at v1.11.0.
+  was recorded for the v1.5.0 smoke, for the 21 `--no-sort` rows of
+  `2026-09-scale-diagnostics` and for every v1.11.0 row of the current
+  releases; how it scales is unverified.
 - An object returned without `LastModified` is dropped from the listing
   without a message, by source; harmless on Amazon S3, a risk on an endpoint
   that omits the field ([mechanism](docs/mechanism.md#pagination-and-anti-stuck-token-bails)).
