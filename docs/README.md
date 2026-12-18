@@ -58,6 +58,10 @@ record of the Java-era scale diagnostics, with its companion at
 Both are **diagnostic** releases: no attempt in either carries
 `purpose = measurement`, so nothing in them is a calibrated benchmark or a
 ranking. The machine-readable ceiling is in each release's `manifest.json`.
+The later December stages each have a release of their own:
+`2026-12-nara-timed`, `2026-12-blockchain-diagnostics`,
+`2026-12-scale-extension` and `2026-12-live-scale` (five single runs of
+Swath on live S3); [`results-2026-12.md`](results-2026-12.md) covers them.
 
 Groundwork findings also exist for every subject and live on those tools' own
 pages, with receipts under `tools/<tool>/receipts/`. Smoke receipts carry

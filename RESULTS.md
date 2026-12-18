@@ -10,7 +10,9 @@ them against copies of five real public buckets, from 4 million to 143
 million keys. The copies are served by a replay server: a local program that
 answers S3's list requests from a recorded listing, with a fixed delay per
 request, so every tool sees the same bucket. Two tools were also checked
-against one of the real buckets on S3.
+against one of the real buckets on S3. Separately, Swath listed five much
+larger public buckets on live S3, from 0.70 to 10.29 billion keys, once
+each.
 
 Varve maintains this study and builds Swath, one of the tools. Swath ran
 under the same rules as the others.
@@ -259,15 +261,47 @@ The [detail tables](docs/results-2026-12.md#the-rows-by-fixture) give the
 supporting attempts, and each release's `attempts.jsonl` records elapsed
 time for every run that has one, other settings included.
 
-## What about a billion keys?
+## A billion keys and more, on live S3
 
-December did not run one. The September 2026 release did, with Swath's
-earlier Java implementation on live S3: single runs from one 64-vCPU VM
-returned 1.07 billion keys in 3 minutes 44 seconds and 10.29 billion in 18
-minutes 45 seconds. No other tool ran at that size, and the current Go
-implementation of Swath has not been run at that size in this study. The
-[September summary](docs/results-2026-09.md) has those runs, and that
-release's ten-tool results on buckets up to 143 million keys.
+On 2026-12-18 Swath v0.6.0 listed five large public buckets on live S3,
+once each, unsigned. Each run wrote one globally sorted Parquet dataset,
+with all five fields, to the local disk of its own fresh Spot VM in GCP
+`us-east1`: an `n4-highcpu-64`, with all 64 vCPUs and 128 GiB given to
+Swath. Elapsed is the whole process, from start to exit, with the dataset
+written. All five runs completed.
+
+| bucket | keys returned | elapsed | peak memory |
+| --- | ---: | ---: | ---: |
+| `janelia-cosem-datasets` | 703,936,946 | 118 s | 5.6 GiB |
+| `sentinel-cogs` | 1,099,953,764 | 207 s | 6.3 GiB |
+| `its-live-data` | 1,952,292,277 | 370 s | 7.4 GiB |
+| `usgs-lidar-public` | 1,985,569,312 | 329 s | 6.0 GiB |
+| `elevation-tiles-prod` | 10,293,380,300 | 1,537 s | 8.5 GiB |
+
+`elevation-tiles-prod` is a tile pyramid, not a flat bucket: eight top-level
+folders, with tiles keyed by zoom level, column and row.
+
+What is not conclusive:
+
+- **Single runs.** Each figure is one run on one day, not an estimate of
+  what another run would take.
+- **Swath only.** No other tool has been run at this size in the study, so
+  nothing here compares tools.
+- **2,048 workers is tuning.** Swath's default is 64. The width comes from
+  Swath's own published billion-key runs, and Varve builds Swath.
+- **Counts are what the runs returned.** A public bucket that keeps changing
+  has no reference count, and the listings were not kept, so no key was
+  checked.
+- **Two runs met S3 throttling.** Swath's own run reports record throttled
+  requests on `janelia-cosem-datasets` and `its-live-data` (the stage's
+  [record](receipts/swath-live-scale-20261218/RECORD.md)).
+
+The [release report](results/2026-12-live-scale/REPORT.md) has the attempts
+and the disclosures. The September 2026 release listed the same buckets
+with Swath's earlier Java implementation, writing compressed TSV
+([September summary](docs/results-2026-09.md)). Those runs used a different
+implementation and wrote different output, and they are not compared with
+these.
 
 ## What is not tested
 
@@ -283,8 +317,10 @@ release's ten-tool results on buckets up to 143 million keys.
 - **What a tool saw on the wire.** The replay server grades its own work
   against its deadlines. Nothing here measures the delay a client actually
   experienced.
-- **Real S3 at these sizes.** In December only FourCast was listed on live
-  S3, by aws-cli, s3p and s7cmd, and only counts were compared.
+- **Other tools on real S3.** In December, aws-cli, s3p and s7cmd listed
+  FourCast on live S3, and only counts were compared. No other tool has
+  listed the four larger replay buckets on live S3, and no tool but Swath
+  has been run there at a billion keys.
 - **Reproduction from public files.** The rows, commands and versions are
   published; the recorded listings and raw logs are not. You can audit the
   runs but not rerun them.
@@ -303,8 +339,8 @@ release's ten-tool results on buckets up to 143 million keys.
 | You want | Go to |
 | --- | --- |
 | The detailed December findings and their supporting attempts | [`docs/results-2026-12.md`](docs/results-2026-12.md) |
-| The September 2026 results, including the billion-key runs | [`docs/results-2026-09.md`](docs/results-2026-09.md) |
-| One release in full | [2026-12 screen](results/2026-12-functional-screen/REPORT.md), [2026-12 NARA timed](results/2026-12-nara-timed/REPORT.md), [2026-12 blockchain](results/2026-12-blockchain-diagnostics/REPORT.md), [2026-12 scale extension](results/2026-12-scale-extension/REPORT.md), [2026-09](results/2026-09-scale-diagnostics/REPORT.md) |
+| The September 2026 results, including its Java-era billion-key runs | [`docs/results-2026-09.md`](docs/results-2026-09.md) |
+| One release in full | [2026-12 screen](results/2026-12-functional-screen/REPORT.md), [2026-12 NARA timed](results/2026-12-nara-timed/REPORT.md), [2026-12 blockchain](results/2026-12-blockchain-diagnostics/REPORT.md), [2026-12 scale extension](results/2026-12-scale-extension/REPORT.md), [2026-12 live scale](results/2026-12-live-scale/REPORT.md), [2026-09](results/2026-09-scale-diagnostics/REPORT.md) |
 | The raw rows, and how to check a release yourself | [`results/README.md`](results/README.md) |
 | How one tool lists, and how we ran it | [`tools/`](tools/README.md) |
 | How the replay server works and where it is wrong | [`docs/instrument.md`](docs/instrument.md) |

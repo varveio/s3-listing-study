@@ -9,6 +9,8 @@ releases. What a release may be used to claim is set by its
 
 ## Releases
 
+- [`2026-12-live-scale/`](2026-12-live-scale/) — 2026-12 live scale stage, five single runs of Swath on live S3
+  (`diagnostic`, published 2026-12-18)
 - [`2026-12-scale-extension/`](2026-12-scale-extension/) — 2026-12 scale extension, four single diagnostics on NBM and the blockchain fixture
   (`diagnostic`, published 2026-12-18)
 - [`2026-12-blockchain-diagnostics/`](2026-12-blockchain-diagnostics/) — 2026-12 timed stage on the blockchain fixture, closed after one block
@@ -126,9 +128,9 @@ and why. A matching count is not key-by-key agreement.
 ```
 uv run python -m benchmark.public_export \
     --state <campaign.db> \
-    --release benchmark/publication/2026-12-scale-extension.yaml \
+    --release benchmark/publication/2026-12-live-scale.yaml \
     --output results
-uv run python -m benchmark.public_validate --release-dir results/2026-12-scale-extension
+uv run python -m benchmark.public_validate --release-dir results/2026-12-live-scale
 ```
 
 The exporter needs the private ledger and the private evidence store, and it

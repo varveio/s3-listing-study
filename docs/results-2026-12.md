@@ -6,10 +6,13 @@ and the limits. The short version is [`RESULTS.md`](../RESULTS.md).
 Varve maintains this repository and builds Swath, one of the tools in it.
 Swath ran under the same rules as every other tool.
 
-Four releases, each diagnostic. Every one sets `wall_time_comparison`,
+Five releases, each diagnostic. Every one sets
 `calibrated_replay_benchmark`, `live_s3_performance` and
-`universal_tool_ranking` to `false` in its `manifest.json.claim_ceiling`, and
-this section claims no more than that permits.
+`universal_tool_ranking` to `false` in its `manifest.json.claim_ceiling`.
+The first four also set `wall_time_comparison` to `false`; the live scale
+release does not state it, so its rows carry a derived rate, and this page
+compares none of its runs with another. This section claims no more than
+that permits.
 
 | release | what ran | subject vCPUs |
 | --- | --- | ---: |
@@ -17,6 +20,7 @@ this section claims no more than that permits.
 | [`2026-12-nara-timed`](../results/2026-12-nara-timed/REPORT.md) | six tools, one configuration each, three measurements per configuration on NARA, and four ungraded Swath width-64 diagnostics | 8 |
 | [`2026-12-blockchain-diagnostics`](../results/2026-12-blockchain-diagnostics/REPORT.md) | Swath and DataChain on blockchain; one of three registered measurement blocks ran | 8 |
 | [`2026-12-scale-extension`](../results/2026-12-scale-extension/REPORT.md) | single diagnostics: Swath, DataChain and s7cmd on NBM, rclone on blockchain | 8 |
+| [`2026-12-live-scale`](../results/2026-12-live-scale/REPORT.md) | Swath alone, once each on five public buckets on live S3, 0.70 to 10.29 billion keys | 64 |
 
 ## In short
 
@@ -381,6 +385,33 @@ all the stage shows: the release sets `live_s3_performance: false`, so this
 page gives no live timing, and the listings were compared by count, not key
 by key.
 
+### Five large buckets on live S3, Swath only (`2026-12-live-scale`)
+
+On 2026-12-18 Swath v0.6.0 (`list-dataset`, a globally sorted Parquet
+dataset with all five fields on local disk, `--workers 2048`, unsigned)
+listed five public buckets once each, one fresh Spot `n4-highcpu-64` per
+run with all 64 vCPUs and 128 GiB to the subject. Every run settled
+`SUCCEEDED`, `RESULT_BOUND`, with subject and worker exit 0. `wall_seconds`
+is the process from start to exit, with the dataset written.
+
+| bucket | attempt | rows returned | `wall_seconds` | subject CPU s | peak RSS KiB |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `janelia-cosem-datasets` | `swath.ceb71462c5b8.s1` | 703,936,946 | 117.98 | 3,153.83 | 5,846,200 |
+| `sentinel-cogs` | `swath.889768381ce9.s1` | 1,099,953,764 | 207.10 | 6,757.46 | 6,557,060 |
+| `its-live-data` | `swath.53623d20129c.s1` | 1,952,292,277 | 370.23 | 11,696.91 | 7,747,868 |
+| `usgs-lidar-public` | `swath.0e21e57b58b5.s1` | 1,985,569,312 | 329.05 | 10,277.13 | 6,309,260 |
+| `elevation-tiles-prod` | `swath.c799c364379a.s1` | 10,293,380,300 | 1,537.36 | 47,438.45 | 8,871,092 |
+
+Each is a single run of one tool; no other tool ran at this size, and 2,048
+workers is tuning (Swath's default is 64). A public bucket that keeps
+changing has no reference count, so each count is what its run returned,
+and the listings were not kept. Swath's own run reports record S3 throttles
+in the `janelia-cosem-datasets` and `its-live-data` runs. The September runs
+of these buckets used Swath's Java implementation and are not compared
+with these. The [release report](../results/2026-12-live-scale/REPORT.md)
+and the stage's
+[record](../receipts/swath-live-scale-20261218/RECORD.md) have the rest.
+
 ## Where each tool holds up and where it breaks
 
 From the rows above and the records they cite. A mechanism is named only
@@ -517,9 +548,11 @@ reference, 4,081,170 rows each time.
 
 ## What may and may not be read from this
 
-- **The ceilings.** All four December releases are diagnostic: no ranking,
-  no calibrated benchmark, nothing about performance on live S3, and no
-  comparison of attempts by wall time or by any rate derived from it. The
+- **The ceilings.** All five December releases are diagnostic: no ranking,
+  no calibrated benchmark and nothing about performance on live S3. The
+  first four also permit no comparison of attempts by wall time or by any
+  rate derived from it; the live scale release carries a derived rate per
+  row, and this page compares none of its runs. The
   NARA measurements are calibrated rows, but their release still forbids
   comparing them; its medians describe each configuration on its own.
   Completion, counts, request counts, CPU seconds and peak RSS are recorded
@@ -536,13 +569,14 @@ reference, 4,081,170 rows each time.
   and Swath `PRESSURE_DEGRADED` for 2 of its 131 structure probes, on a
   reader no attempt has qualified.
 - **Mostly single runs.** Each screen cell ran once (one replacement, ten
-  controls and revisits), each scale-extension cell once, and each
-  blockchain-stage arm once. The NARA stage's three runs per configuration
+  controls and revisits), each scale-extension cell once, each
+  blockchain-stage arm once, and each live-scale bucket once. The NARA stage's three runs per configuration
   describe; they estimate no variance.
 - **Different allocations.** The screen's subject had 2 vCPUs and an 8 GiB
   ceiling (2 GiB for the serial chains and DataChain's `range_listing` off
   modes); the NARA, blockchain and NBM stages
-  gave it 8 vCPUs and 16 GiB on a larger host; the live stage 8 vCPUs. Two
+  gave it 8 vCPUs and 16 GiB on a larger host; the live stage 8 vCPUs; the
+  live scale stage a whole 64-vCPU, 128 GiB machine. Two
   server images served the rows. No row of one release is compared here with
   a row of another.
 - **Unequal products.** s3p, s7cmd and Swath return all five contract fields
@@ -570,7 +604,8 @@ reference, 4,081,170 rows each time.
   [2026-12-functional-screen](../results/2026-12-functional-screen/REPORT.md),
   [2026-12-nara-timed](../results/2026-12-nara-timed/REPORT.md),
   [2026-12-blockchain-diagnostics](../results/2026-12-blockchain-diagnostics/REPORT.md),
-  [2026-12-scale-extension](../results/2026-12-scale-extension/REPORT.md), and
+  [2026-12-scale-extension](../results/2026-12-scale-extension/REPORT.md),
+  [2026-12-live-scale](../results/2026-12-live-scale/REPORT.md), and
   for the [September summary](results-2026-09.md)
   [2026-09-scale-diagnostics](../results/2026-09-scale-diagnostics/REPORT.md).
 - The tool pages, one per tool, with how each lists and how the study ran it:

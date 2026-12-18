@@ -1,8 +1,8 @@
 {
-  "path": "results/2026-12-scale-extension/",
-  "published_at": "2026-12-18T00:25:40.682434+00:00",
-  "release_id": "2026-12-scale-extension",
+  "path": "results/2026-12-live-scale/",
+  "published_at": "2026-12-18T12:28:28.070208+00:00",
+  "release_id": "2026-12-live-scale",
   "schema_version": 1,
-  "source_commit": "8560f9b568ca10af3d799b2344423107beee4f1f",
+  "source_commit": "b3816b4174c88eaf4ad376077b0d5d83d3f271a5",
   "status": "diagnostic"
 }

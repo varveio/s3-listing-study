@@ -12,11 +12,13 @@ the four 2026-12 releases on the Go replay server:
 `results/2026-12-functional-screen/` (thirteen tools, with a four-cell
 live-S3 stage), `results/2026-12-nara-timed/`,
 `results/2026-12-blockchain-diagnostics/` and
-`results/2026-12-scale-extension/`; the earlier
+`results/2026-12-scale-extension/`; and `results/2026-12-live-scale/`, five
+single runs of Swath on live S3 with no replay row. The earlier
 `results/2026-09-scale-diagnostics/` is not superseded and remains the record
-of the Java-era scale diagnostics. All five are **diagnostic** releases: each
+of the Java-era scale diagnostics. All six are **diagnostic** releases: each
 `manifest.json.claim_ceiling` says it is not a calibrated benchmark and not a
-ranking, the four 2026-12 ones also permit no comparison by wall time, and no
+ranking, the four replay-server 2026-12 ones also permit no comparison by
+wall time (the live scale release, like 2026-09, does not state that key), and no
 page in this repository may claim more than the ceiling of the release it
 cites permits. The vocabulary for that is in
 [`benchmark/docs/publishing.md`](benchmark/docs/publishing.md).
