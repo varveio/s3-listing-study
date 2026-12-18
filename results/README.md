@@ -96,9 +96,9 @@ staged count.
 ```
 uv run python -m benchmark.public_export \
     --state <campaign.db> \
-    --release benchmark/publication/2026-12-blockchain-diagnostics.yaml \
+    --release benchmark/publication/2026-12-scale-extension.yaml \
     --output results
-uv run python -m benchmark.public_validate --release-dir results/2026-12-blockchain-diagnostics
+uv run python -m benchmark.public_validate --release-dir results/2026-12-scale-extension
 ```
 
 The exporter needs the private ledger and the private evidence store, and it
@@ -116,6 +116,8 @@ by hand for that.
 
 ## Releases
 
+- [`2026-12-scale-extension/`](2026-12-scale-extension/) — 2026-12 scale extension, four single diagnostics on NBM and the blockchain fixture
+  (`diagnostic`, published 2026-12-18)
 - [`2026-12-blockchain-diagnostics/`](2026-12-blockchain-diagnostics/) — 2026-12 timed stage on the blockchain fixture, closed after one block
   (`diagnostic`, published 2026-12-17)
 - [`2026-12-nara-timed/`](2026-12-nara-timed/) — 2026-12 timed stage on the NARA fixture

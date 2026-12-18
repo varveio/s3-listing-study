@@ -1,0 +1,117 @@
+{
+  "aws-public-blockchain/seekparquet-c4a42eb4e7fb": {
+    "availability": "not-published",
+    "capture_attempt_id": null,
+    "capture_image_digest": null,
+    "capture_tool": null,
+    "capture_tool_version": null,
+    "captured_at": null,
+    "id": "aws-public-blockchain/seekparquet-c4a42eb4e7fb",
+    "latency_model": {
+      "deadlines_ms": {
+        "pivot_probe": 46,
+        "structure_probe": 55,
+        "worker_page": 94
+      },
+      "jitter": "none",
+      "scale": 1.0
+    },
+    "manifest_sha256": "c4a42eb4e7fb2a9627972cc1e457ed55d60ef3d3560813eff8e13e65ef182b29",
+    "metadata_staged": false,
+    "object_count": 143008674,
+    "object_count_source": "seekparquet-manifest",
+    "observed_row_counts": {
+      "distinct": [
+        143008665
+      ],
+      "max": 143008665,
+      "min": 143008665
+    },
+    "recapture": "Re-list the source bucket with the pinned capture tool at the recorded version and sorted output; the manifest digest identifies the bundle.",
+    "serving_mode": "sorted",
+    "shape": {
+      "alphabet_positions_observed": null,
+      "bytes": null,
+      "delimiter_fanout_max": null,
+      "distinct_keys": null,
+      "distinct_prefixes_by_depth": null,
+      "divergence_depth_histogram": null,
+      "duplicate_keys": null,
+      "first_characters": null,
+      "mass_skew_gini": null
+    },
+    "source": {
+      "bucket": "aws-public-blockchain",
+      "prefix": null,
+      "region": "us-east-2"
+    }
+  },
+  "noaa-nbm-grib2-pds/current-eba31d9": {
+    "availability": "not-published",
+    "capture_attempt_id": null,
+    "capture_image_digest": "sha256:771adb5d8d5f9edafe0b21f0780d6a75e4663cb2eb6e43663b9c3138361df6d3",
+    "capture_tool": "swath",
+    "capture_tool_version": "0.2.5-SNAPSHOT",
+    "captured_at": "2026-08-28T22:37:56.715725+00:00",
+    "id": "noaa-nbm-grib2-pds/current-eba31d9",
+    "latency_model": {
+      "deadlines_ms": {
+        "pivot_probe": 37,
+        "structure_probe": 51,
+        "worker_page": 87
+      },
+      "jitter": "none",
+      "scale": 1.0
+    },
+    "manifest_sha256": "de7e0487fe7237590b421299853ff7f88f27a006f5d8528ece23f3be26a2624a",
+    "metadata_staged": true,
+    "object_count": 66405936,
+    "object_count_source": "staged-bundle-summary",
+    "observed_row_counts": {
+      "distinct": [
+        66405936
+      ],
+      "max": 66405936,
+      "min": 66405936
+    },
+    "recapture": "Re-list the source bucket with the pinned capture tool at the recorded version and sorted output; the manifest digest identifies the bundle.",
+    "serving_mode": "sorted",
+    "shape": {
+      "alphabet_positions_observed": 8,
+      "bytes": 1614435629,
+      "delimiter_fanout_max": 1000,
+      "distinct_keys": 66405936,
+      "distinct_prefixes_by_depth": {
+        "1": 2292,
+        "2": 54931,
+        "3": 118527
+      },
+      "divergence_depth_histogram": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        7,
+        28,
+        231,
+        211,
+        481
+      ],
+      "duplicate_keys": 0,
+      "first_characters": "bi",
+      "mass_skew_gini": 0.37689556782449735
+    },
+    "source": {
+      "bucket": "noaa-nbm-grib2-pds",
+      "prefix": "",
+      "region": "us-east-1"
+    }
+  }
+}
