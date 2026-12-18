@@ -1,0 +1,15 @@
+# The live scale stage's terms, as `campaign.py rules reserve` reads them for
+# every reserve of the stage. They are docs/methodology.md's "A live scale
+# stage: five single runs of Swath on live S3 — 2026-12-18": a ceiling of its
+# own, approved by the owner on 2026-12-18, separate from the 2026-12
+# campaign's USD 25 and 130 attempts, which are unchanged. The stage runs in a
+# ledger and suite of its own, so its reserves count only its own attempts and
+# price only its own jobs. A refused reserve means that run and every later
+# one are not dispatched. A change here needs a dated methodology change
+# first; benchmark/tests/test_rules.py checks the two agree.
+terms_version: 1
+name: swath-live-scale-2026-12
+draw_seed: 20261218            # required by the format; this stage makes no draw
+ceiling_usd: "20.00"
+ceiling_attempts: 5
+provisioning_allowance_s: 600  # the reserve's ten-minute allowance

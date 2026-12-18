@@ -1,0 +1,68 @@
+# The live scale stage, run 1 of 5: one live-S3 listing of janelia-cosem-datasets
+# (us-east-1) by Swath v0.6.0. NOT YET RUN. Registered by docs/methodology.md,
+# "A live scale stage: five single runs of Swath on live S3 — 2026-12-18",
+# which governs every reading below; the stage runs in a ledger of its own,
+# under ../swath-live-scale-2026-12.terms.yaml.
+#
+# Order, one dispatch at a time, smallest bucket first: janelia-cosem-datasets,
+# sentinel-cogs, its-live-data, usgs-lidar-public, elevation-tiles-prod. This
+# is run 1; sentinel-cogs follows it only after this run settles and the stop rule allows.
+#
+# Precondition: the swath capsule at the dispatch revision counts a dataset
+# by its parts' row total, checked against the manifest and the run report
+# (varveio/s3-listing-study#109). The earlier count decoded every row after the
+# tool had exited and would outlast this job's run duration, leaving no result.
+#
+# Cell, purpose diagnostic, one attempt, unsigned (--anonymous):
+#   swath list-dataset (sorted Parquet dataset), --workers 2048
+# Varve, which maintains this study, builds Swath. 2,048 is not Swath's default
+# width (64): it is the width of Swath's own published billion-key runs on a
+# 64-vCPU host (its docs at tag v0.6.0, docs/measurements/listing-runs.md,
+# "Sentinel COGs, 2026-11-17", and docs/guide/known-limits.md). Those runs
+# were made with Swath 0.4.0, not the 0.6.0 this stage runs.
+#
+# Count: September's run returned 959,831,933 keys for this bucket
+# (results/2026-09-scale-diagnostics/attempts.jsonl). A public bucket keeps
+# changing and has no reference count, so this run's count is what it
+# returned, nothing more; it is not compared with September's.
+#
+# Box: Spot n4-highcpu-64 (64 vCPU, 128 GiB), the whole box to the subject,
+# one fresh VM, submitted with --boot-disk-gb 1500 (a submit setting, recorded
+# in the row's executor_env, outside case identity). Products are not
+# retained: submitted without --retain-products.
+#
+# Limit: 1,800 s (rendered maxRunDuration 2,405 s), about 8.6 times
+# 209 s, Swath's published 238 s for 1,091,787,122 keys scaled linearly
+# to September's count. An allowance, not an estimate.
+spec_version: 2
+
+bucket: janelia-cosem-datasets
+region: us-east-1
+auth_role: public-read
+
+defaults:
+  reps: 1
+  timeout_s: 1800
+  vcpus: 64
+  memory_gb: 128
+
+tools:
+  swath:
+    cases:
+      - {mode: list-dataset, concurrency: 2048, purpose: diagnostic}
+
+exclude:
+  - {tool: aws-cli, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: daft, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: datachain, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: disky, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: minio-mc, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: obstore, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: ps3, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: rclone, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: s3-fast-list, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: s3kor, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: s3p, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: s4cmd, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: s5cmd, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}
+  - {tool: s7cmd, reason: "this stage runs Swath alone; no other tool ran on live S3 in the September release either"}

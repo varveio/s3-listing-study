@@ -859,3 +859,91 @@ def test_the_scale_extension_reserves_are_the_calculators() -> None:
     assert rclone["reserve"][0]["reserved_s"] == 4805
     assert f"reserved 4,805 s (USD {Decimal(rclone['reserve'][0]['usd']):.4f})" in change
     assert "at or under USD 4.99" in change
+
+
+def _live_scale_change() -> str:
+    methodology = (ROOT / "docs/methodology.md").read_text()
+    start = methodology.index("**A live scale stage: five single runs of Swath on live S3")
+    return " ".join(methodology[start : methodology.index("\n### Stage 2", start)].split())
+
+
+LIVE_SCALE_TERMS = ROOT / "benchmark/plans/campaigns/swath-live-scale-2026-12.terms.yaml"
+LIVE_SCALE_RENDERS = [2405, 2405, 3005, 3005, 9605]
+"""The five runs' rendered maxRunDuration, in dispatch order (test_campaign.py
+checks the renders)."""
+
+
+def test_the_live_scale_terms_are_its_own() -> None:
+    """USD 20 and five attempts, under a name no other stage's ledger uses."""
+    change = _live_scale_change()
+    terms_ = rules.load_terms(LIVE_SCALE_TERMS)
+    assert (terms_.ceiling_usd, terms_.ceiling_attempts, terms_.allowance_s) == (
+        Decimal("20.00"),
+        5,
+        600,
+    )
+    assert "USD 20 and 5 attempts" in change
+    assert f"with the suite label `{terms_.name}`" in change
+    assert len(terms_.name) <= 37
+    others = (ROOT / "benchmark/plans/campaigns").glob("*.terms.yaml")
+    names = {rules.load_terms(path).name for path in others if path != LIVE_SCALE_TERMS}
+    assert terms_.name not in names
+
+
+def test_the_live_scale_reserves_are_the_calculators() -> None:
+    """Each run's reservation, as the methodology's table states it; all five
+    fit from nothing; the last fits while the stage's spend is at or under
+    USD 15.90, with four attempts used."""
+    change = _live_scale_change()
+    rates = rules.load_rates(ROOT / "benchmark/plans/spot-rates.yaml", [])
+    terms_ = rules.load_terms(LIVE_SCALE_TERMS)
+
+    def reserve(durations: list[int], spend: Fraction, used: int) -> dict[str, Any]:
+        result: dict[str, Any] = rules.reserve(
+            terms_,
+            rates,
+            spent=spend,
+            spent_basis="the stage's ledger",
+            attempts_used=used,
+            outstanding=[],
+            proposed=[("n4-highcpu-64", "us-east1", seconds) for seconds in durations],
+        )
+        return result
+
+    whole = reserve(LIVE_SCALE_RENDERS, Fraction(0), 0)
+    assert whole["fits"] is True and whole["comparison_attempts"] == "0 + 5 = 5 <= 5"
+    assert f"reserves USD {Decimal(whole['reserve_usd']):.4f} for all five" in change
+    for render, entry in zip(LIVE_SCALE_RENDERS, whole["reserve"], strict=True):
+        assert entry["reserved_s"] == render + 600
+        row = f"| {render:,} s | {render + 600:,} s | {Decimal(entry['usd']):.4f} |"
+        assert row in change
+    last = reserve([9605], Fraction("15.90"), 4)
+    assert last["fits"] is True and last["comparison_attempts"] == "4 + 1 = 5 <= 5"
+    assert reserve([9605], Fraction("15.91"), 4)["fits"] is False
+    assert "fits at USD 15.90 of prior spend and fails at USD 15.91" in change
+
+
+def test_the_live_scale_claim_ceiling_is_the_september_releases() -> None:
+    """The stage registers the 2026-09 release's ceiling, key for key, with
+    controlled_replay_diagnostics false (no replay row), and, as 2026-09, does
+    not state wall_time_comparison, so its rows keep their derived rate."""
+    change = _live_scale_change()
+    publishing = (ROOT / "benchmark/docs/publishing.md").read_text()
+    september = json.loads((ROOT / "results/2026-09-scale-diagnostics/manifest.json").read_text())[
+        "claim_ceiling"
+    ]
+    assert september == {
+        "calibrated_replay_benchmark": False,
+        "controlled_replay_diagnostics": True,
+        "live_s3_performance": False,
+        "universal_tool_ranking": False,
+    }
+    for key in september:
+        assert f"| `{key}` |" in publishing
+        assert f"`{key}`" in change
+    assert (
+        "`calibrated_replay_benchmark`, `live_s3_performance` and "
+        "`universal_tool_ranking` false, and `controlled_replay_diagnostics` false here"
+    ) in change
+    assert "does not state `wall_time_comparison`" in change
+    assert "A key a release does not state claims nothing" in publishing
