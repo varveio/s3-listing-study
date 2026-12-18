@@ -523,7 +523,7 @@ def test_a_malformed_page_is_rejected_before_any_absence_is_derived(body: bytes)
 
 
 def test_a_one_row_page_without_a_truncation_flag_proves_nothing() -> None:
-    """The reviewer's case: read as complete, it would have proven absence."""
+    """Read as complete, a one-row page without the flag would prove absence."""
     body = listing_body(OBJECTS[:1], truncated=None)
     fake = FakeS3(
         overrides={
@@ -823,8 +823,8 @@ def test_no_refusal_carries_a_caller_string_however_credential_shaped(
     reasons: list[str],
     form: str,
 ) -> None:
-    """The reviewer's case: a refusal before the credential was parsed let a
-    credential-shaped prefix through. A refusal records no caller string."""
+    """A refusal records no caller string, a credential-shaped prefix included,
+    whether the credential parsed or could not be parsed, and sends nothing."""
     argv = run_args(tmp_path)
     argv[argv.index("--prefix") + 1] = f"gfs/{form}/"
     argv[argv.index("--job-name") + 1] = "a" + form.lower()[:40]
@@ -1160,7 +1160,7 @@ def test_a_refused_connection_counts_an_attempt_and_no_connection(tmp_path: Path
 
 
 # ---------------------------------------------------------------------------
-# Third review: refusals without values, hex in any case, strict key decoding
+# Refusals without values, hex in any case, strict key decoding
 
 
 def raw_listing(encoded_keys: list[str], *, truncated: str = "false") -> bytes:
@@ -1185,7 +1185,7 @@ def raw_listing(encoded_keys: list[str], *, truncated: str = "false") -> bytes:
 def test_a_refusal_without_the_credentials_values_records_no_target(
     tmp_path: Path, environ: dict[str, str]
 ) -> None:
-    """The reviewer's case: a valid bucket name carrying the hex of the key id."""
+    """A bucket name carrying the hex of the key id: the refusal records no target."""
     hex_id = SAFE_KEY_ID.encode().hex()
     argv = run_args(tmp_path)
     argv[argv.index("--bucket") + 1] = hex_id
@@ -1213,8 +1213,8 @@ def test_hex_in_any_case_and_escapes_in_either_case_are_caught() -> None:
 
 
 def test_a_prefix_carrying_mixed_case_hex_of_the_secret_is_withheld(tmp_path: Path) -> None:
-    """The reviewer's case, on a run that is not refused: the prefix is recorded,
-    so the scan must catch the secret in it in any case of hex."""
+    """On a run that is not refused the prefix is recorded, so the scan must
+    catch the secret in it in any case of hex."""
     prefix = mixed_case(SAFE_SECRET.encode().hex()) + "/"
     argv = run_args(tmp_path)
     argv[argv.index("--prefix") + 1] = prefix
@@ -1248,8 +1248,8 @@ def test_a_malformed_escape_or_invalid_utf8_is_refused(encoded: str) -> None:
 
 
 def test_distinct_invalid_keys_never_collapse_into_a_pass() -> None:
-    """The reviewer's case: unsigned %FF and signed %FE once both decoded to
-    U+FFFD and passed. Both pages are now malformed and no HEAD is sent."""
+    """Unsigned %FF and signed %FE must not both decode to U+FFFD and pass:
+    both pages are malformed and no HEAD is sent."""
     fake = FakeS3(
         overrides={
             ("list", False): Response(200, None, None, raw_listing(["gfs/%FF"])),

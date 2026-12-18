@@ -2,26 +2,30 @@
 
 Release `2026-12-scale-extension` · data as of 2026-12-18 · 4 settled attempts
 
-This is the written companion to the data in this directory. Every number is
-quoted from `attempts.jsonl`, `summary.csv`, `fixtures.json` or
-`manifest.json` unless the text says where else it comes from, and every
-claim names its attempt in a table. Anything the public rows do not carry is
-cited to the stage's [record](../../receipts/scale-extension-20261217/RECORD.md).
-The instrument is explained once in
-[`docs/instrument.md`](../../docs/instrument.md).
+Four listing tools each ran once against a replay fixture, and all four
+completed with their expected counts. Swath, DataChain and s7cmd listed the
+NBM fixture of 66,405,936 objects. rclone listed the blockchain fixture of
+143,008,674 objects.
+
+The replay timing grades describe the replay server, not the tools. The
+server met its timing gate during the s7cmd and rclone runs
+(`TIMING_VALID`). It missed the gate during Swath's run without crossing a
+capacity limit (`PRESSURE_DEGRADED`), and crossed a capacity limit during
+DataChain's (`CAPACITY_FAILED`), both times on structure probes. Each
+configuration ran once, on an uncalibrated allocation.
 
 ## What this release is
 
-Four cells, one scheduled attempt each, under the stage registered in
+The stage is registered in
 [`docs/methodology.md`](../../docs/methodology.md), "A scale extension: four
-single diagnostics — 2026-12-17". Three tools ran on the NBM fixture
-(`noaa-nbm-grib2-pds`) and one on the blockchain fixture
+single diagnostics — 2026-12-17": four cells, one scheduled attempt each, on
+the NBM fixture (`noaa-nbm-grib2-pds`) and the blockchain fixture
 (`aws-public-blockchain`). Every attempt is a diagnostic on an uncalibrated
 replay allocation, and each row is a single run.
 
-It is a **diagnostic release**. It keeps each row's raw wall seconds, derives
-no rate, and supports no comparison of elapsed times between tools. The
-machine-readable ceiling in `manifest.json`:
+It is a **diagnostic release**. It keeps each row's recorded wall seconds,
+derives no rate, and supports no comparison of elapsed times between tools.
+The machine-readable ceiling in `manifest.json`:
 
 | flag | value |
 | --- | --- |
@@ -30,6 +34,13 @@ machine-readable ceiling in `manifest.json`:
 | `live_s3_performance` | `false` |
 | `universal_tool_ranking` | `false` |
 | `wall_time_comparison` | `false` |
+
+Every number here is quoted from `attempts.jsonl`, `summary.csv`,
+`fixtures.json` or `manifest.json` unless the text names another source, and
+every claim names its attempt in a table. Anything the rows do not carry is
+cited to the stage's [record](../../receipts/scale-extension-20261217/RECORD.md).
+The instrument is explained once in
+[`docs/instrument.md`](../../docs/instrument.md).
 
 ## Who is behind this
 
@@ -50,11 +61,13 @@ on both fixtures.
 | s7cmd | 1.11.0 | `recursive-tsv-nosort`, width 64, depth 2 | yes | all five | 7,200 s |
 | rclone | 1.76.1 | `recursive-walk`, width 64 | no: its default is 8 | key, size, mtime, storage class | 3,000 s |
 
-rclone's width 64 is the width of the 2026-09 release's completed row on the
-blockchain fixture and one of the widths the 2026-12 screen ran. The limits are the
-registered allowances, not estimates, and come from the section rather than
-the rows. DataChain runs through a study-authored launcher, and s7cmd's
-connect timeout and file limit are in `manifest.json`'s disclosures.
+rclone ran 64 checkers (`--checkers`), not its documented default of 8. The
+2026-09 release's blockchain attempt `rclone.6319ec57665d.s1` completed at
+width 64, which is also one of the two widths the 2026-12 screen ran. s7cmd ran with
+a 15-second connect timeout (`--connect-timeout-milliseconds 15000`). Every
+s7cmd subject also gets a file-descriptor limit of 1,048,576 that no other
+subject gets. DataChain runs through a study-authored launcher. The subject
+limits are the allowances the methodology section registers, not estimates.
 
 **The NBM instrument.** The NBM fixture is the 2026-09 release's Java-era
 Parquet parts, which the Go server reads through its legacy reader without
@@ -63,62 +76,72 @@ server, under load or otherwise. All three staged the fixture and completed
 with bound evidence; nothing here qualifies that reader.
 
 **Expected counts.** The NBM fixture holds no key ending in or starting with
-a slash, so each NBM cell expects the staged parts' count. rclone's walk
-leaves out a zero-byte key ending in a slash (a source reading), and the
-blockchain fixture holds nine, so its cell expects the manifest's count less
-nine.
+a slash, so each NBM cell expects all 66,405,936 staged rows. The blockchain
+fixture holds 143,008,674 objects, nine of them keys ending in a slash.
+rclone's files-only walk leaves out a zero-byte key ending in a slash (a
+source reading), so its cell expects 143,008,665.
 
 ## The four attempts
 
-Each figure below is a raw per-attempt field of a single run. `wall_seconds`
-is the attempt's recorded subject wall time against its fixture under the
-named image, deadlines and allocation. The release's ceiling permits no
-comparison of elapsed times between tools and derives no rates. The tools
-return unequal output fields (the table above), and elapsed time includes
-each tool's own output work.
+All four tools exited successfully: every attempt settled `SUCCEEDED` with
+evidence `RESULT_BOUND`, replay evidence `COMPLETE` and both exit codes 0.
+Every one is `diagnostic` under `UNCALIBRATED`. The replay timing grade
+records whether the replay server's own work, as the server timed it, stayed
+within its request deadlines; it says nothing about whether the tool
+succeeded.
 
-Every attempt settled `SUCCEEDED` with evidence `RESULT_BOUND`, replay
-evidence `COMPLETE` and both exit codes 0, and every one is `diagnostic`
-under `UNCALIBRATED`. CPU seconds are `outcome.user_cpu_seconds` plus
-`outcome.system_cpu_seconds`. Requests are `replay.requests_by_shape`, and
-overruns come from the record's grading extract; both read `worker_page` /
-`pivot_probe` / `structure_probe`, and a dash is a shape the tool sent none of.
+Rows, `wall_seconds`, peak RSS and request counts are fields of the attempt
+records; `wall_seconds` is the subject's recorded wall time. CPU seconds are
+the sum of `outcome.user_cpu_seconds` and `outcome.system_cpu_seconds`.
+Expected counts follow the exclusions above. The tools return different
+fields (the table above), and each recorded time includes the work of
+producing that output.
 
-| fixture | tool | attempt | rows / expected | `wall_seconds` | subject CPU s | peak RSS KiB | requests by shape | overruns by shape (record) | grade |
-| --- | --- | --- | --- | ---: | ---: | ---: | --- | --- | --- |
-| NBM | Swath | `swath.084d2fb2af17.s1` | 66,405,936 / 66,405,936 | 99.876223 | 181.52 | 2,222,592 | 66,839 / 1 / 131 | 0 / 0 / 2 | `PRESSURE_DEGRADED` |
-| NBM | DataChain | `datachain.43e98ba5f0de.s1` | 66,405,936 / 66,405,936 | 294.591052 | 845.42 | 126,560 | 68,919 / 8 / 1 | 0 / 0 / 1 | `CAPACITY_FAILED` |
-| NBM | s7cmd | `s7cmd.6114b2766a9d.s1` | 66,405,936 / 66,405,936 | 246.677196 | 526.25 | 291,172 | 140,057 / – / 57,224 | 0 / – / 2 | `TIMING_VALID` |
-| blockchain | rclone | `rclone.b8b585c7d1a9.s1` | 143,008,665 / 143,008,665 | 772.053433 | 4,458.28 | 2,442,412 | – / – / 295,111 | – / – / 0 | `TIMING_VALID` |
+| fixture | tool | attempt | rows / expected | `wall_seconds` | subject CPU s | peak RSS KiB | replay timing grade |
+| --- | --- | --- | --- | ---: | ---: | ---: | --- |
+| NBM | Swath | `swath.084d2fb2af17.s1` | 66,405,936 / 66,405,936 | 99.876223 | 181.52 | 2,222,592 | `PRESSURE_DEGRADED` |
+| NBM | DataChain | `datachain.43e98ba5f0de.s1` | 66,405,936 / 66,405,936 | 294.591052 | 845.42 | 126,560 | `CAPACITY_FAILED` |
+| NBM | s7cmd | `s7cmd.6114b2766a9d.s1` | 66,405,936 / 66,405,936 | 246.677196 | 526.25 | 291,172 | `TIMING_VALID` |
+| blockchain | rclone | `rclone.b8b585c7d1a9.s1` | 143,008,665 / 143,008,665 | 772.053433 | 4,458.28 | 2,442,412 | `TIMING_VALID` |
 
 Each count matched its expected count. No attempt was preempted (the
 record's reading of the provider exports), and nothing was replaced or
 re-run.
 
+Requests the replay server answered, by shape (`replay.requests_by_shape`),
+with overruns in brackets. An overrun is a request whose server-side work
+left no time for the injected hold; the overrun counts come from the stage
+record's grading extract, not from the rows.
+
+| attempt | worker pages | pivot probes | structure probes |
+| --- | --- | --- | --- |
+| `swath.084d2fb2af17.s1` | 66,839 (0) | 1 (0) | 131 (2) |
+| `datachain.43e98ba5f0de.s1` | 68,919 (0) | 8 (0) | 1 (1) |
+| `s7cmd.6114b2766a9d.s1` | 140,057 (0) | none sent | 57,224 (2) |
+| `rclone.b8b585c7d1a9.s1` | none sent | none sent | 295,111 (0) |
+
 ## The grades
 
 The grades are as the gate gave them, read against the grade table in
 [`docs/instrument.md`](../../docs/instrument.md#how-a-release-grades-the-delivered-treatment).
-No cause is inferred, and the records hold no per-request timing.
+The gate reads each request shape separately. No cause is inferred, and the
+records hold no per-request timing.
 
-| attempt | grade | the gate's reading (record) |
+| attempt | replay timing grade | the gate's reading (record) |
 | --- | --- | --- |
 | `swath.084d2fb2af17.s1` | `PRESSURE_DEGRADED` | 2 of 131 structure probes overran, at or above the 1 % gate and under 10 %; every shape's mean was within its deadline |
-| `datachain.43e98ba5f0de.s1` | `CAPACITY_FAILED` | its one structure probe overran, so that shape's overruns were 100 %, beyond the 10 % limit |
+| `datachain.43e98ba5f0de.s1` | `CAPACITY_FAILED` | 68,928 requests in all; its only structure probe overran, so that one overrun was 100 % of the shape, beyond the 10 % limit |
 | `s7cmd.6114b2766a9d.s1` | `TIMING_VALID` | 2 of 57,224 structure probes overran, under the 1 % gate |
 | `rclone.b8b585c7d1a9.s1` | `TIMING_VALID` | no overrun |
-
-A grade describes the replay server's own work against its deadlines. It says
-nothing about whether the tool succeeded: all four completed with their
-expected counts.
 
 ## What this release does not establish
 
 - **No comparison.** Each row is one attempt on one Spot VM. Nothing here is a
   median, a spread, a calibrated measurement or a ranking, and no elapsed time
   is compared between tools, between fixtures or with any earlier release.
-- **An uncalibrated allocation,** on both fixtures. Nothing here qualifies the
-  Go server's legacy reader on NBM.
+- **Calibration.** The allocation was not calibrated for these
+  configurations on either fixture. Nothing here qualifies the Go server's
+  legacy reader on NBM.
 - **The grade reads the server's own work.** A `TIMING_VALID` grade does not
   show that clients saw the deadlines.
 - **Replay, not S3.** Fixed deadlines with no tail, no throttling and no rise
