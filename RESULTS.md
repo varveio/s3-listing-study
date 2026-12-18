@@ -96,8 +96,8 @@ The check is of counts only.
 
 ## Who completed what
 
-✓ returned the bucket's full key count · ◐ returned every key except those
-it leaves out by design (below) · ✗ did not complete · blank: not run there
+✓ returned the bucket's full key count · ◐ returned the expected count after
+accounting for keys the tool leaves out by design (below) · ✗ did not complete · blank: not run there
 
 | tool | approach | FourCast 4M | NARA 13.5M | flat 13.9M | NBM 66M | blockchain 143M | live FourCast |
 | --- | --- | :-: | :-: | :-: | :-: | :-: | :-: |
