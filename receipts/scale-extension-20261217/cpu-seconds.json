@@ -1,0 +1,33 @@
+{
+  "source": "each result.json's execution.user_cpu_seconds and execution.system_cpu_seconds, unchanged",
+  "attempts": [
+    {
+      "group": "nbm",
+      "attempt_id": "swath.084d2fb2af17.s1",
+      "result_sha256": "36de5aa450ece131b7950512748d9755bc4085fa5382f5b3a4ee0b42dde36683",
+      "user_cpu_seconds": 165.571921,
+      "system_cpu_seconds": 15.944059
+    },
+    {
+      "group": "nbm",
+      "attempt_id": "datachain.43e98ba5f0de.s1",
+      "result_sha256": "539a6987ccf4fc44d2375adc2999172567530b1bbb9274795516e2c90cd7789b",
+      "user_cpu_seconds": 810.928617,
+      "system_cpu_seconds": 34.487801
+    },
+    {
+      "group": "nbm",
+      "attempt_id": "s7cmd.6114b2766a9d.s1",
+      "result_sha256": "61be1f95942f2ffe4efa0bd633b3370db0111bd30039de6cfa5ebea31d11c091",
+      "user_cpu_seconds": 488.527304,
+      "system_cpu_seconds": 37.718834
+    },
+    {
+      "group": "rclone-bc",
+      "attempt_id": "rclone.b8b585c7d1a9.s1",
+      "result_sha256": "a0ec556ff9fe59f43a73e3777d4ec87d5ffb44f1cbdcc49cfdff392a0ee90718",
+      "user_cpu_seconds": 4183.322189,
+      "system_cpu_seconds": 274.961203
+    }
+  ]
+}
