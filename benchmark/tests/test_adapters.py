@@ -1535,12 +1535,34 @@ def test_swath_dataset_round_trips_the_observed_listing(tmp_path: Path) -> None:
 
 
 def test_swath_dataset_reads_only_the_parts_its_manifest_names(tmp_path: Path) -> None:
+    """A part on disk the manifest does not name is read by neither entry point."""
     native = _swath_sink(tmp_path, "list-dataset")
     data = native / "listing" / "data"
     shutil.copy(data / "part-00000.parquet", data / "part-00001.parquet")
     done = _swath_dataset(native)
     assert done.returncode == 0, done.stderr
     assert len(done.stdout.splitlines()) == len(SWATH_KEYS)
+    adapter = load_adapter(REPO, "swath")
+    assert adapter.count_rows(b"", "list-dataset", native_root=str(native)) == len(SWATH_KEYS)
+
+
+@pytest.mark.parametrize(
+    ("damage", "reason"),
+    [
+        ("missing", "part named by the manifest is missing: data/part-00000.parquet"),
+        ("truncated", "part data/part-00000.parquet is 100 bytes; the manifest records"),
+    ],
+)
+def test_swath_dataset_refuses_a_missing_or_truncated_named_part(
+    tmp_path: Path, damage: str, reason: str
+) -> None:
+    native = _swath_sink(tmp_path, "list-dataset")
+    part = native / "listing/data/part-00000.parquet"
+    if damage == "missing":
+        part.unlink()
+    else:
+        part.write_bytes(part.read_bytes()[:100])
+    assert _swath_agree("list-dataset", native, reason=reason) == "refuse"
 
 
 def _no_manifest(native: Path) -> None:
@@ -1794,16 +1816,18 @@ def test_swath_zst_refuses_a_stream_that_is_not_zstandard() -> None:
     assert b"not a Zstandard frame" in done.stderr
 
 
-# ── swath: counting and normalizing agree on every payload ───────────────────
+# ── swath: counting and normalizing, on every payload ───────────────────────
 #
-# One property, one table. Every payload below — the observed products, each
-# class of damage to their bytes, each mutation of the run report and the
+# One table per product kind. Every payload below — the observed products,
+# each class of damage to their bytes, each mutation of the run report and the
 # manifest — goes through BOTH the worker's ``count_rows`` (handed the sink, as
 # ``measure.py`` hands it) and ``normalize.py`` (handed the product the way the
-# verifier hands a published sink), and the two must accept or refuse together,
-# with the same row count when they accept. Content damage is applied with the
-# report's byte count corrected, so it is the content check, not the report,
-# that has to catch it.
+# verifier hands a published sink). For the text modes the two must accept or
+# refuse together, with the same row count when they accept. For a dataset they
+# must too, except for the defects only row-level validation can see
+# (``SWATH_VERIFIER_ONLY``): there the count accepts with a stated row count and
+# ``normalize`` refuses. Content damage is applied with the report's byte count
+# corrected, so it is the content check, not the report, that has to catch it.
 
 SWATH_TEXT_PRODUCTS = {"list-tsv": "listing.tsv", "list-tsv-zst": "listing.tsv.zst"}
 
@@ -2057,19 +2081,18 @@ def _swath_normalize(mode: str, native: Path, prefix: str) -> tuple[str, object]
     return "refuse", done.stderr.decode(errors="replace")
 
 
-SWATH_VERIFIER_ONLY = frozenset(
-    {
-        "part-digest",
-        "footer-without-stamps",
-        "footer-key-not-required",
-        "rows-outside-part-bounds",
-        "wrong-max-key",
-    }
-)
-"""Dataset payloads only ``normalize`` refuses. The worker's dataset count is
-cardinality checked against the manifest and the run report; it does not hash
-the parts or read their rows, so a wrong digest, footer or row passes it and is
-the verifier's to refuse."""
+SWATH_VERIFIER_ONLY = {
+    "part-digest": len(SWATH_KEYS),
+    "footer-without-stamps": len(SWATH_KEYS),
+    "footer-key-not-required": len(SWATH_KEYS),
+    "rows-outside-part-bounds": 2 * len(SWATH_KEYS),
+    "wrong-max-key": len(SWATH_KEYS),
+}
+"""Dataset payloads only ``normalize`` refuses, with the count the worker
+returns for each. The worker's dataset count is cardinality from Parquet
+metadata, checked against the manifest and the run report; it does not hash the
+parts or read their rows, so a wrong digest, footer or row passes it and is the
+verifier's to refuse."""
 
 
 def _swath_agree(
@@ -2078,15 +2101,21 @@ def _swath_agree(
     prefix: str = "",
     rows: int | None = None,
     reason: str | tuple[str, ...] = "",
-    verifier_only: bool = False,
+    verifier_only: int | None = None,
 ) -> str:
-    """Both entry points' outcome; for a dataset defect at the row or byte level
-    (``verifier_only``), the count accepts and ``normalize`` refuses."""
+    """Both entry points' outcome, which must be the same. For a dataset defect
+    at the row or byte level, ``verifier_only`` is the count the worker returns:
+    the count must accept with exactly that many rows, and the outcome is
+    ``normalize``'s, which must refuse."""
     counted = _swath_count(mode, native, prefix)
     normalized = _swath_normalize(mode, native, prefix)
-    if verifier_only and mode == "list-dataset":
-        assert counted[0] == "accept" and normalized[0] == "refuse", (counted, normalized)
-        counted = normalized
+    if verifier_only is not None and mode == "list-dataset":
+        assert counted == ("accept", verifier_only), counted
+        assert normalized[0] == "refuse", normalized
+        if reason:
+            reasons = (reason,) if isinstance(reason, str) else reason
+            assert any(text in str(normalized[1]) for text in reasons), (reasons, normalized)
+        return "refuse"
     assert counted[0] == normalized[0], (counted, normalized)
     if counted[0] == "refuse" and reason:
         reasons = (reason,) if isinstance(reason, str) else reason
@@ -2270,8 +2299,11 @@ SWATH_DATASET_PAYLOADS: dict[str, Any] = {
 
 SWATH_DATASET_REASONS: dict[str, str | tuple[str, ...]] = {
     **{name: message.decode() for name, (_damage, message) in SWATH_DATASET_REFUSALS.items()},
-    # The verifier reads the footer; the count reads the parts' total.
-    "part-rows": ("holds 318 rows; the manifest records 1", "the parts hold 318 rows"),
+    # The verifier reads the footer; the count reads the parts' metadata.
+    "part-rows": (
+        "holds 318 rows; the manifest records 1",
+        "key values are [318, 318, 318]; the manifest records 1",
+    ),
     "key-not-unique": "key declaration",
     "draft-revision-true": "draft revision 1",
     "missing-min-key": "manifest parts[0] members are",
@@ -2314,7 +2346,7 @@ def test_swath_count_and_normalize_agree_on_every_dataset_payload(
     accepted = {"valid", "extra-manifest-at-sink-root"}
     reason = SWATH_DATASET_REASONS.get(name, "")
     outcome = _swath_agree(
-        "list-dataset", native, reason=reason, verifier_only=name in SWATH_VERIFIER_ONLY
+        "list-dataset", native, reason=reason, verifier_only=SWATH_VERIFIER_ONLY.get(name)
     )
     assert outcome == ("accept" if name in accepted else "refuse")
     assert name in accepted or reason, f"{name} names no expected refusal reason"
@@ -2389,13 +2421,16 @@ def test_swath_a_prefix_starting_with_a_dash_through_the_harness_invocation(
 def test_swath_a_correctly_hashed_row_the_contract_cannot_carry_is_read_and_refused(
     tmp_path: Path, mode: str
 ) -> None:
-    """A real product holding a key with a TAB byte, every digest intact: both
-    paths read the rows, so both refuse it at the contract."""
+    """A real product holding a key with a TAB byte, every digest intact. The
+    verifier reads the rows and refuses it at the contract, and so does the
+    worker's count of a text product; the worker's count of a dataset reads
+    only metadata and returns its two rows."""
     native = _swath_copy(SWATH_EDGES / "tab" / mode, tmp_path)
     dataset = mode == "list-dataset"
-    assert _swath_agree(mode, native, "tab/", verifier_only=dataset) == "refuse"
-    where = _swath_normalize if dataset else _swath_count
-    assert "key contains" in str(where(mode, native, "tab/")[1])
+    outcome = _swath_agree(
+        mode, native, "tab/", reason="key contains", verifier_only=2 if dataset else None
+    )
+    assert outcome == "refuse"
 
 
 def test_swath_dataset_count_is_the_manifest_and_report_total(tmp_path: Path) -> None:
@@ -2414,7 +2449,7 @@ def test_swath_dataset_count_is_the_manifest_and_report_total(tmp_path: Path) ->
 
     native = _swath_sink(tmp_path / "manifest", "list-dataset")
     _part_rows_one(native)
-    with pytest.raises(Exception, match="the parts hold 318 rows; the manifest and run report"):
+    with pytest.raises(Exception, match=r"are \[318, 318, 318\]; the manifest records 1"):
         adapter.count_rows(b"", "list-dataset", "", str(native))
 
     native = _swath_sink(tmp_path / "unreadable", "list-dataset")
@@ -2422,6 +2457,52 @@ def test_swath_dataset_count_is_the_manifest_and_report_total(tmp_path: Path) ->
     part.write_bytes(b"\0" * part.stat().st_size)
     with pytest.raises(Exception, match="a part is unreadable"):
         adapter.count_rows(b"", "list-dataset", "", str(native))
+
+
+def _row_group_says_319(native: Path) -> None:
+    """Rewrite only the row group's row count in the part's footer, 318 to 319,
+    and make the manifest and the run report say 319. The footer's file-level
+    row count and the key column's value count stay 318. In the Thrift compact
+    footer each of those counts is the field header ``0x16`` and the zigzag
+    varint of 318, ``fc 04``; the row group's is the last, and 319 encodes in as
+    many bytes (``fe 04``), so nothing else moves."""
+    part = native / "listing/data/part-00000.parquet"
+    data = bytearray(part.read_bytes())
+    length = int.from_bytes(data[-8:-4], "little")
+    footer = len(data) - 8 - length
+    at = bytes(data[footer:-8]).rindex(b"\x16\xfc\x04")
+    data[footer + at + 1 : footer + at + 3] = b"\xfe\x04"
+    part.write_bytes(bytes(data))
+    _manifest(native, _part("rows", 319))
+    _manifest(native, _part("sha256", hashlib.sha256(bytes(data)).hexdigest()))
+    for name in ("rows_fetched", "rows_emitted", "rows_committed", "rows_durable"):
+        _report(native, _set(f"output.{name}", 319))
+
+
+def test_swath_dataset_count_refuses_parquet_metadata_that_disagrees(tmp_path: Path) -> None:
+    """DuckDB's ``count(*)`` takes the row groups' counts: with only the row
+    group saying 319, it returns 319, agreeing with the manifest and the report.
+    The count compares the three metadata counts per part and refuses."""
+    import duckdb
+
+    native = _swath_sink(tmp_path, "list-dataset")
+    _row_group_says_319(native)
+    part = str(native / "listing/data/part-00000.parquet")
+    connection = duckdb.connect()
+    assert connection.execute(
+        "SELECT num_rows FROM parquet_file_metadata(?)", [part]
+    ).fetchall() == [(318,)]
+    assert connection.execute(
+        "SELECT row_group_num_rows, num_values FROM parquet_metadata(?) "
+        "WHERE path_in_schema = 'key'",
+        [part],
+    ).fetchall() == [(319, 318)]
+    assert connection.execute("SELECT count(*) FROM read_parquet(?)", [part]).fetchall() == [(319,)]
+    reason = (
+        "footer rows, row-group rows and key values are [318, 319, 318]; the manifest records 319",
+        "holds 318 rows; the manifest records 319",
+    )
+    assert _swath_agree("list-dataset", native, reason=reason) == "refuse"
 
 
 def test_swath_a_multi_part_dataset_is_read_part_by_part(tmp_path: Path) -> None:
@@ -2652,7 +2733,7 @@ def test_swath_years_outside_0000_to_9999_from_the_release_binary_are_refused(
         if mode == "list-dataset"
         else "not a Swath UTC time: '-0001-12-31T23:30:00.000000Z'"
     )
-    outcome = _swath_agree(mode, native, "u/", reason=reason, verifier_only=True)
+    outcome = _swath_agree(mode, native, "u/", reason=reason, verifier_only=2)
     assert outcome == "refuse"
 
 

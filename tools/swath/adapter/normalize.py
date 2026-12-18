@@ -11,23 +11,25 @@ the contract takes five of its nine columns. Keys are FULL bucket keys in every
 mode; ``prefix`` (argv[2]) is the listed prefix the harness asked for, and the
 product must be a listing of exactly that prefix.
 
-BOUNDARY. This adapter accepts a product when every row is representable as a
-contract row and the product passes every check it can make: its own format,
+BOUNDARY. ``normalize`` accepts a product when every row is representable as
+a contract row and the product passes every check it can make: its own format,
 the requested prefix, and Swath's report for the attempt where that report is
 beside it. It refuses the inconsistencies those checks detect, and it also
 refuses some products Swath writes legitimately (a key holding a TAB, a time
 whose year the contract cannot spell). It does not establish that a listing
 is complete, it cannot tell apart products whose recorded facts coincide, and
-it is no defence against a product crafted to be consistent. The one place
-the two entry points can differ is stated under "The run report" below.
+it is no defence against a product crafted to be consistent.
 
 TWO ENTRY POINTS. ``normalize`` (the verifier) decodes and validates every
 row as a contract record, checks the product for truncation, and checks the
 run report wherever it can be reached. ``count_rows`` (the worker, after the
-clock stops) runs the same pipeline for the text modes. For a dataset it
-counts instead: the cardinality of the parts the manifest names, checked
-against the manifest and the run report (:meth:`Dataset.count`); row-level
-validation of a dataset is the verifier's.
+clock stops) runs that same per-row pipeline for the two text modes, so for
+text the two accept and refuse alike, except where "The run report" below
+says. For a dataset ``count_rows`` does not read rows: it counts the parts the
+manifest names from their Parquet metadata and checks that cardinality against
+the manifest and the run report (:meth:`Dataset.count`). Row-level validation
+of a dataset is the verifier's alone, so a dataset the count accepts can still
+be refused by ``normalize``.
 
 Text (``list-tsv``, ``list-tsv-zst``). TSV starts with one header line of
 column names; columns are located by NAME from it (``docs/reference/text-rows.md``
@@ -62,10 +64,14 @@ after it); a scope other than the requested prefix; coverage that is not
 complete, unfiltered and unexcluded; parts not named ``data/part-NNNNN.parquet``
 densely from 0; a part whose size, SHA-256, footer stamps, top-level
 registered schema or row count disagree; and any row whose key is null, over
-1,024 bytes, out of ascending order or outside its part's bounds. DuckDB
-never sees a dataset path: each part is copied, while it is hashed, into a
-private temporary directory and read from that copy with Hive partitioning
-and the other discovery options off (:meth:`Dataset.records`).
+1,024 bytes, out of ascending order or outside its part's bounds. Those are
+``normalize``'s checks (:meth:`Dataset.records`): each part is copied, while
+it is hashed, into a private temporary directory and read from that copy with
+Hive partitioning and the other discovery options off, so DuckDB never sees a
+dataset path. The worker's count checks the manifest, the scope, the
+coverage, the part names and sizes and the run report the same way, then
+reads only Parquet metadata, through a symlink with a fixed name
+(:meth:`Dataset.count`); it neither hashes parts nor reads rows.
 
 The run report. Swath's ``--report`` (``swath-report.json`` at the sink root,
 ``docs/reference/run-report.md`` @4428c7ce) is the only record that a listing
@@ -83,7 +89,9 @@ in the sink the verifier stages); for ``list-tsv`` it checks one beside the
 ``--input`` file when there is one, because the verifier hands that mode a
 decompressed copy outside the sink, where no report can be found. That one
 path, a ``list-tsv`` product with no report beside it, is where counting and
-normalizing can differ; ``../docs/running.md`` states the consequence.
+normalizing a text product can differ; ``../docs/running.md`` states the
+consequence. For a dataset they also differ wherever only row-level
+validation can see a defect (TWO ENTRY POINTS, above).
 
 What these checks are, and are not. ``complete``, ``end_of_scope`` and the
 row counters are Swath's own account of its run. In the range engine's source
@@ -1289,15 +1297,20 @@ class Dataset:
         return uri, prefix
 
     def count(self) -> int:
-        """The rows of the parts the manifest names, by DuckDB ``count(*)``.
+        """The rows of the parts the manifest names, from their Parquet metadata.
 
         Constructing the dataset has already checked the manifest, each part's
         size on disk, and the run report and ``run.json`` against the
-        manifest's row total. This reads only the parts' Parquet metadata: the
-        total must equal the manifest's, and a part DuckDB cannot read is
-        refused. Nothing is hashed or decoded. DuckDB reads each part through a
-        symlink under a private name, so no glob syntax or ``key=value``
-        directory in the dataset's own path is interpreted.
+        manifest's row total. Here, for every part, the footer's row count, the
+        sum of its row groups' row counts and the ``key`` column's value count
+        must agree with each other and with the manifest's entry, and DuckDB's
+        ``count(*)`` over all parts must equal the manifest's total. A part
+        DuckDB cannot read is refused. Nothing is hashed or decoded: even
+        consistent metadata does not establish that every data page is
+        readable, which is the verifier's to check (:meth:`records`). DuckDB
+        reads each part through a symlink with a fixed name in a temporary
+        directory, so no glob syntax or ``key=value`` directory in the
+        dataset's own path is interpreted.
         """
         if not self.parts:
             return 0
@@ -1306,9 +1319,19 @@ class Dataset:
             for link, part in zip(links, self.parts, strict=True):
                 os.symlink(part.path.resolve(), link)
             try:
-                row = connect().execute(COUNT_QUERY, {"paths": links}).fetchone()
+                connection = connect()
+                files = connection.execute(METADATA_COUNT_QUERY, {"paths": links}).fetchall()
+                row = connection.execute(COUNT_QUERY, {"paths": links}).fetchone()
             except Exception as exc:  # DuckDB's error classes are not importable here
                 raise SwathOutputError(f"a part is unreadable: {exc}") from None
+        found = {name: counts for name, *counts in files}
+        for link, part in zip(links, self.parts, strict=True):
+            counts = found.get(link)
+            _require(
+                counts is not None and all(value == part.rows for value in counts),
+                f"part {part.relative}: footer rows, row-group rows and key values are "
+                f"{counts}; the manifest records {part.rows}",
+            )
         counted = int(row[0]) if row is not None and row[0] is not None else 0
         _require(
             counted == self.rows,
@@ -1384,6 +1407,30 @@ COUNT_QUERY = """
     SELECT count(*)
     FROM read_parquet($paths, hive_partitioning = false, union_by_name = false)
 """
+
+METADATA_COUNT_QUERY = """
+    WITH files AS (
+        SELECT file_name, num_rows FROM parquet_file_metadata($paths)
+    ),
+    groups AS (
+        SELECT file_name, sum(row_group_num_rows) AS rows
+        FROM (
+            SELECT DISTINCT file_name, row_group_id, row_group_num_rows
+            FROM parquet_metadata($paths)
+        )
+        GROUP BY file_name
+    ),
+    keys AS (
+        SELECT file_name, sum(num_values) AS key_values
+        FROM parquet_metadata($paths)
+        WHERE path_in_schema = 'key'
+        GROUP BY file_name
+    )
+    SELECT file_name, files.num_rows, groups.rows, keys.key_values
+    FROM files LEFT JOIN groups USING (file_name) LEFT JOIN keys USING (file_name)
+"""
+"""Per part: the footer's row count, its row groups' summed row counts and the
+``key`` column's value count, each read from Parquet metadata alone."""
 
 # Every option that would let DuckDB find, rename or add columns or files is
 # off: the staged path is one literal file.
@@ -1472,13 +1519,13 @@ def count_rows(data: Any, mode: str, prefix: str = "", native_root: str = "") ->
     is required in every mode, and the dataset is the sink's declared
     ``listing`` directory.
 
-    Text: the normalizer's own pipeline with no output, so every row is decoded
-    and validated as ``normalize`` does. Dataset: the cardinality of the parts
-    the manifest names, read from their Parquet footers by DuckDB and checked
-    against the manifest's row total and the run report
-    (:meth:`Dataset.count`); rows are not decoded, so a product the count
-    accepts can still be refused by ``normalize``. At a billion rows the
-    row-by-row pipeline took hours after the tool had exited.
+    Text (``list-tsv``, ``list-tsv-zst``): the normalizer's own pipeline with
+    no output, so every row is decoded and validated as ``normalize`` does.
+    Dataset: the cardinality of the parts the manifest names, from their
+    Parquet metadata, checked against the manifest and the run report
+    (:meth:`Dataset.count`). Rows are not decoded, so a dataset the count
+    accepts can still be refused by ``normalize``, the verifier's row-level
+    check.
     """
     if mode not in MODES:
         raise ValueError(f"unknown mode: {mode}")
